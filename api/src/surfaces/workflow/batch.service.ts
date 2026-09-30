@@ -57,7 +57,7 @@ function exceptionsNotViewed(subjectCount: number, threshold: number): DomainErr
   })
 }
 
-/** PD-633/636: a shared destination is insufficient if sheet-specific authorization
+/** PD-652/636: a shared destination is insufficient if sheet-specific authorization
  * makes the actor carry through differently (including a different delegation).
  */
 export function assertCommonDailySheetRouteSignature(
@@ -190,13 +190,15 @@ async function hasValidReceipt(
   receiptId: string,
   actorId: string,
   stationId: string,
+  scope: { department_id: string; date_from: string; date_to: string },
   ttlMinutes: number,
 ): Promise<boolean> {
   const { rows } = await runner.query<{ id: string }>(
     `SELECT id FROM station_view_receipt
       WHERE id = $1 AND actor_id = $2 AND station_id = $3
-        AND now() - viewed_at < ($4 || ' minutes')::interval`,
-    [receiptId, actorId, stationId, ttlMinutes],
+        AND scope_ref = $4::jsonb
+        AND now() - viewed_at < ($5 || ' minutes')::interval`,
+    [receiptId, actorId, stationId, JSON.stringify(scope), ttlMinutes],
   )
   return rows.length > 0
 }
@@ -253,7 +255,14 @@ async function batchDailySheets(
   const setting = await loadWorkflowSetting(pool, actor.legalEntityId)
   if (sheetIds.length > setting.threshold) {
     const valid = input.view_receipt_id
-      ? await hasValidReceipt(pool, input.view_receipt_id, actor.actorId, stationId, setting.ttlMinutes)
+      ? await hasValidReceipt(
+          pool,
+          input.view_receipt_id,
+          actor.actorId,
+          stationId,
+          input.scope,
+          setting.ttlMinutes,
+        )
       : false
     if (!valid) throw exceptionsNotViewed(sheetIds.length, setting.threshold)
   }

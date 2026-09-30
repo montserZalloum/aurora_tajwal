@@ -67,7 +67,6 @@ type ChainDbRow = {
   scope_kind: ApprovalChainRow['scope_kind']
   scope_ref: string
   name_ar: string
-  client_approval_enabled: boolean
   valid_from: string
   valid_to: string | null
   created_by: string | null
@@ -81,7 +80,6 @@ function mapChainRow(row: ChainDbRow): ApprovalChainRow {
     scope_kind: row.scope_kind,
     scope_ref: row.scope_ref,
     name_ar: row.name_ar,
-    client_approval_enabled: row.client_approval_enabled,
     valid_from: row.valid_from,
     valid_to: row.valid_to,
     created_by: row.created_by,
@@ -128,7 +126,7 @@ export function mapStationRow(row: StationDbRow): ApprovalStationRow {
 }
 
 const CHAIN_COLUMNS =
-  `id, legal_entity_id, scope_kind, scope_ref, name_ar, client_approval_enabled, ` +
+  `id, legal_entity_id, scope_kind, scope_ref, name_ar, ` +
   `valid_from::text AS valid_from, valid_to::text AS valid_to, created_by, created_at`
 
 const STATION_COLUMNS =
@@ -176,7 +174,7 @@ async function loadChainWithStations(runner: Queryable, id: string): Promise<App
 /**
  * `approval_station.station_kind` decides `is_external`/`holds_subject`/
  * `gates` — byte-for-byte `fixtures/p6/chains.ts:deriveFromStationKind`
- * (PD-631 / PD-634: an external client station still holds the daily sheet).
+ * (PD-650 / PD-653: an external client station still holds the daily sheet).
  */
 function deriveFromStationKind(
   stationKind: StationKind,
@@ -314,7 +312,7 @@ async function insertStation(
 }
 
 /**
- * PD-635 (F-6/D-4) does not use delegation in the warning: this advisory asks
+ * PD-654 (F-6/D-4) does not use delegation in the warning: this advisory asks
  * whether one currently assigned person could satisfy every required station
  * on any department belonging to the client. It never blocks a save.
  */
@@ -447,7 +445,7 @@ export function createPgChainService(): ChainService {
   return {
     async resolve(subject, tx, attendanceOnly = false) {
       const runner: Queryable = tx ?? appPool()
-      // PD-632 (F-9): the daily-sheet engine opts into client-only resolution.
+      // PD-651 (F-9): the daily-sheet engine opts into client-only resolution.
       // Existing non-attendance callers keep the legacy specificity ladder.
       const { rows } = attendanceOnly
         ? await runner.query(
@@ -558,17 +556,40 @@ export function createPgChainService(): ChainService {
         `WITH active_clients AS (
            SELECT DISTINCT c.id, c.name_ar
              FROM client c
-             JOIN site s ON s.client_id = c.id
+             JOIN site s ON s.client_id = c.id AND s.archived_at IS NULL
              JOIN department d ON d.site_id = s.id
-            WHERE c.legal_entity_id = $1 AND c.archived_at IS NULL AND c.status <> 'ended'
-         ), live_chain AS (
-           SELECT DISTINCT ON (ac.id) ac.id AS client_id, ch.id AS chain_id, ch.valid_to
-             FROM active_clients ac
-             LEFT JOIN approval_chain ch
-               ON ch.legal_entity_id = $1 AND ch.scope_kind = 'client' AND ch.scope_ref = ac.id
+              AND d.opened_on <= CURRENT_DATE
+              AND (d.closed_on IS NULL OR CURRENT_DATE < d.closed_on)
+            WHERE c.legal_entity_id = $1 AND c.archived_at IS NULL
+         ), valid_chains AS (
+           SELECT ch.id AS chain_id, ch.scope_ref AS client_id, ch.valid_to
+             FROM approval_chain ch
+             JOIN approval_station station ON station.chain_id = ch.id
+             JOIN role ON role.id = station.role_id
+            WHERE ch.legal_entity_id = $1 AND ch.scope_kind = 'client'
               AND ch.valid_from <= CURRENT_DATE
               AND (ch.valid_to IS NULL OR CURRENT_DATE < ch.valid_to)
-            ORDER BY ac.id, ch.valid_from DESC NULLS LAST
+            GROUP BY ch.id, ch.scope_ref, ch.valid_to
+           HAVING count(*) >= 2
+              AND min(station.sequence) = 1
+              AND max(station.sequence) = count(*)
+              AND count(DISTINCT station.sequence) = count(*)
+              AND count(*) FILTER (WHERE station.station_kind = 'preparer') = 1
+              AND count(*) FILTER (WHERE station.sequence = 1 AND station.station_kind = 'preparer' AND station.required) = 1
+              AND bool_or(station.required AND station.sequence = (
+                SELECT max(last_station.sequence) FROM approval_station last_station WHERE last_station.chain_id = ch.id
+              ))
+              AND bool_and((station.station_kind = 'client_rep' AND role.realm = 'external')
+                         OR (station.station_kind <> 'client_rep' AND role.realm = 'staff'))
+              AND bool_or(station.sequence = 1 AND EXISTS (
+                SELECT 1 FROM role_permission rp JOIN permission p ON p.id = rp.permission_id
+                 WHERE rp.role_id = station.role_id AND p.code = 'attendance.attendance_record.manage'
+              ))
+         ), live_chain AS (
+           SELECT DISTINCT ON (ac.id) ac.id AS client_id, vc.chain_id, vc.valid_to
+             FROM active_clients ac
+             LEFT JOIN valid_chains vc ON vc.client_id = ac.id
+            ORDER BY ac.id, vc.valid_to ASC NULLS FIRST
          )
          SELECT ac.id AS client_id, ac.name_ar AS client_name_ar,
                 CASE WHEN lc.chain_id IS NULL THEN 'missing' ELSE 'ending_soon' END AS reason,
@@ -576,7 +597,13 @@ export function createPgChainService(): ChainService {
            FROM active_clients ac
            LEFT JOIN live_chain lc ON lc.client_id = ac.id
           WHERE lc.chain_id IS NULL
-             OR lc.valid_to <= CURRENT_DATE + $2::int
+             OR (lc.valid_to <= CURRENT_DATE + $2::int AND NOT EXISTS (
+                  SELECT 1 FROM approval_chain successor
+                   WHERE successor.legal_entity_id = $1
+                     AND successor.scope_kind = 'client'
+                     AND successor.scope_ref = ac.id
+                     AND successor.valid_from = lc.valid_to
+                ))
           ORDER BY ac.name_ar, ac.id`,
         [legalEntityId, query.ending_within_days],
       )
@@ -615,15 +642,14 @@ export function createPgChainService(): ChainService {
         try {
           await tx.query(
             `INSERT INTO approval_chain
-               (id, legal_entity_id, scope_kind, scope_ref, name_ar, client_approval_enabled, valid_from)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::date)`,
+               (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from)
+             VALUES ($1, $2, $3, $4, $5, $6::date)`,
             [
               chainId,
               legalEntityId,
               input.scope_kind,
               input.scope_ref,
               input.name_ar,
-              input.client_approval_enabled,
               input.valid_from,
             ],
           )
@@ -685,15 +711,14 @@ export function createPgChainService(): ChainService {
         try {
           await tx.query(
             `INSERT INTO approval_chain
-               (id, legal_entity_id, scope_kind, scope_ref, name_ar, client_approval_enabled, valid_from)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::date)`,
+               (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from)
+             VALUES ($1, $2, $3, $4, $5, $6::date)`,
             [
               newChainId,
               oldChain.legal_entity_id,
               oldChain.scope_kind,
               oldChain.scope_ref,
               oldChain.name_ar,
-              input.client_approval_enabled,
               input.valid_from,
             ],
           )
@@ -742,10 +767,23 @@ export function createPgChainService(): ChainService {
       const before = (beforeRows as StationDbRow[])[0]
       if (!before) throw new Error(`approval_station ${stationId} does not exist on chain ${chainId}`)
 
-      const [mismatch] = await realmMismatchErrors(pool, [
-        { role_id: input.role_id, station_kind: before.station_kind },
-      ])
-      if (mismatch) throw validationFailed([{ ...mismatch, path: 'role_id' }])
+      const chain = await loadChainDbRow(pool, chainId)
+      if (!chain) throw new Error(`approval_chain ${chainId} does not exist`)
+      const currentStations = await loadStations(pool, chainId)
+      const candidateStations = currentStations.map((current) => ({
+        sequence: current.sequence,
+        role_id: current.id === stationId ? input.role_id : current.role_id,
+        station_kind: current.station_kind,
+        required: current.required,
+      }))
+      const validityErrorsForCandidate = await validateClientChain(
+        pool,
+        chain.legal_entity_id,
+        chain.scope_kind,
+        chain.scope_ref,
+        candidateStations,
+      )
+      if (validityErrorsForCandidate.length > 0) throw validationFailed(validityErrorsForCandidate)
 
       return inTransaction(async (tx) => {
         const { rows } = await tx.query(

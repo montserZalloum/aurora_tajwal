@@ -33,7 +33,7 @@ let app: TestApp
 
 /**
  * P3-T27 — THE SUPERVISOR'S SIGNATURE, online and offline (FR-ATT-7; `0305_daily_sheet_sync.sql`;
- * PD-145). Re-pinned by PD-637: a sign without a valid attendance chain is refused with
+ * PD-145). Re-pinned by PD-656: a sign without a valid attendance chain is refused with
  * `ApprovalChainMissing`, and the sheet remains open. The orchestrator's falsifier, written FIRST (PD-179; tasks.md P3-T27: «the
  * orchestrator writes it FIRST»). Two routes, one act:
  *
@@ -49,11 +49,9 @@ let app: TestApp
  * below answers Nest's router-miss 404 (`Cannot POST /api/daily-sheets/…/sign`) in the real
  * envelope today; every assertion states the FUTURE 200/409/422/404/403.
  *
- * OFFLINE: the route exists (P3-T13) but `dispatchCommand` throws `SyncCommandRejected('sheet_sign
- * commands are not implemented yet — P3-T26/T27 …')` (`sync.service.ts:822-833`), so every
- * `sheet_sign` answers a `rejected` receipt TODAY. A case that expects `rejected` for a DOMAIN
- * reason (a signed sheet, a missing department, a foreign department) therefore pins the
- * REASON — never the bare result — so it cannot be green for the wrong reason.
+ * OFFLINE: the route exists (P3-T13). Per PD-658, a domain refusal from the sheet-sign
+ * transaction becomes a durable `rejected` receipt and later commands in the same outbox keep
+ * processing; malformed slice/tenant claims still fail the batch without burning a key.
  *
  * ## What this file guards (the rulings it builds to)
  *
@@ -881,7 +879,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(rowFor(allowed, key)?.result, `preparer: expected applied — got ${JSON.stringify(rowFor(allowed, key))}`).toBe('applied')
     })
 
-    it('case 11 — a batch [manual_entry, sheet_sign] leaves the entry applied but refuses the sign when no valid attendance chain exists', async () => {
+    it('case 11 — PD-658: a missing-chain sheet_sign gets a rejected receipt while the earlier manual entry stays applied', async () => {
       const world = await seedWorld({ chain: false })
       const existing = await seedDailySheetFixture({
         departmentId: world.departmentId,
@@ -895,15 +893,21 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         device_client_id: world.deviceId,
         commands: [manualEntryCommand(world, entryKey, BATCH_DATE), sheetSignCommand(world, signKey, BATCH_DATE)],
       })
-      expect(response.status, response.text).toBe(409)
-      expect((response.body as ErrorEnvelope).code).toBe('ApprovalChainMissing')
+      expect(response.status, response.text).toBe(201)
+      expect(response.body.rows.map((row: SyncOutboxResult) => row.result)).toEqual(['applied', 'rejected'])
+      expect(rowFor(response, signKey)?.rejection_reason).toContain('ApprovalChainMissing')
       expect((await readReceipt(entryKey))?.result, 'the earlier command committed before the refused sign').toBe('applied')
-      expect(await readReceipt(signKey), 'the refused sign is not receipted').toBeUndefined()
+      expect((await readReceipt(signKey))?.result, 'a domain refusal becomes a clean receipt').toBe('rejected')
 
       const sheet = await readSheet(existing.id)
       expect(sheet?.status).toBe('open')
       expect(sheet?.supervisor_signed_by).toBeNull()
       expect(sheet?.supervisor_signed_at).toBeNull()
+      const { rows: instances } = await ownerPool().query<{ id: string }>(
+        'SELECT id FROM approval_instance WHERE daily_sheet_id = $1',
+        [existing.id],
+      )
+      expect(instances, 'the refused sign creates no approval instance').toHaveLength(0)
       const { rows: records } = await ownerPool().query<{ n: string }>(
         'SELECT count(*)::text AS n FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
         [world.contractId, BATCH_DATE],

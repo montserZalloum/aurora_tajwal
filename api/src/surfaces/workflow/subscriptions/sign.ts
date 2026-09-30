@@ -3,7 +3,7 @@ import { createApprovalService } from '../index.js'
 
 /**
  * Attendance sheet signature starts the pinned client chain in the same transaction
- * as the signature (PD-631, PD-632, PD-633, PD-637). Sync owns the sign hook and
+ * as the signature (PD-650, PD-651, PD-652, PD-656). Sync owns the sign hook and
  * workflow subscribes, so sync never imports the approval engine.
  */
 async function onDailySheetSigned(event: DailySheetSignedEvent): Promise<void> {

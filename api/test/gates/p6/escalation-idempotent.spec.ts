@@ -10,7 +10,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * Re-pinned by PD-633: attendance SLA state belongs to the daily-sheet instance and
+ * Re-pinned by PD-652: attendance SLA state belongs to the daily-sheet instance and
  * its current station. The record-level escalation assertions from the worker-item
  * model no longer describe attendance approval routing.
  */
@@ -167,6 +167,13 @@ describe('gates/p6 · escalation-idempotent for daily-sheet instances', () => {
     expect(first).toBe(1)
     expect(second).toBe(0)
     expect(await notificationCount(world.firstEscalationTarget.userAccountId)).toBe(1)
+    const { rows: notificationRows } = await ownerPool().query<{ body_ar: string }>(
+      `SELECT body_ar FROM notification
+        WHERE kind = 'sla_breach' AND recipient_user_id = $1 AND entity_id = $2`,
+      [world.firstEscalationTarget.userAccountId, world.sheetId],
+    )
+    expect(notificationRows[0]?.body_ar).toContain('05/05/2026')
+    expect(notificationRows[0]?.body_ar).not.toContain('2026-05-05')
 
     const { rows } = await ownerPool().query<{ escalated_at: Date | null; current_station_id: string | null }>(
       'SELECT escalated_at, current_station_id FROM approval_instance WHERE id = $1',

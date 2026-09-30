@@ -120,7 +120,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     !!rejectTarget && !!stationId && !!rejectReasonCodeId && !reject.isPending &&
     (!rejectNoteRequired || reasonGiven(rejectNote))
 
-  const historyQuery = useHistory('attendance_record', historyTarget?.attendance_record_id)
+  const historyQuery = useHistory('daily_sheet', historyTarget?.daily_sheet_id)
 
   // INV-9 / gate.md §2: the SERVER'S two numbers — never rows.length. N is
   // `pending_count − flagged_count` (this task's own defect (a): the button used to
@@ -150,8 +150,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   function approveRow(r: ClientSheetRow) {
     act.mutate({
-      subject_kind: 'attendance_record',
-      subject_ref: r.attendance_record_id,
+      subject_kind: 'daily_sheet',
+      subject_ref: r.daily_sheet_id,
       decision: 'approve',
       note: null,
     })
@@ -166,8 +166,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!canReject || !rejectTarget || !stationId || !rejectReasonCodeId) return
     reject.mutate(
       {
-        subjectKind: 'attendance_record',
-        subjectRef: rejectTarget.attendance_record_id,
+        subjectKind: 'daily_sheet',
+        subjectRef: rejectTarget.daily_sheet_id,
         body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
       },
       { onSuccess: () => setRejectTarget(null) },

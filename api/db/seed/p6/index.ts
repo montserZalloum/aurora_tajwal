@@ -12,7 +12,7 @@ import { loadWalk } from './walk.js'
  * P6-T16a).
  *
  * ORDER IS A DEPENDENCY ORDER:
- *   1. chains       — one dated client-scoped attendance chain per seeded client (PD-632).
+ *   1. chains       — one dated client-scoped attendance chain per seeded client (PD-651).
  *   2. external      — U-171's link + scopes, the Cementra admin, the lapsed rep.
  *   3. delegations   — needs chains' station ids; also grants U-112 the extra
  *                      `site_supervisor` role `walk.ts` acts as.
@@ -23,7 +23,7 @@ import { loadWalk } from './walk.js'
  *   7. close reason codes — independent (P6-FIX-08); the close-override path
  *                      (`periods.service.ts`) and P-11's override modal read
  *                      `domain = 'close'` (spec §3).
- *   8. the walk layer — LAST: creates the ESS demo account only. PD-631/634 leave all
+ *   8. the walk layer — LAST: creates the ESS demo account only. PD-650/634 leave all
  *                       attendance records captured and all sheets unsigned for QA.
  *
  * Every loader is idempotent on its own terms (a natural-key detection query before
@@ -31,6 +31,8 @@ import { loadWalk } from './walk.js'
  * for a direct row) — see each module's own header.
  */
 export async function seedPhase6(options: { walk?: boolean } = {}): Promise<void> {
+  // Reset first so p7's later walk is the only seed path that leaves attendance approved.
+  await resetAttendanceApprovalState()
   await loadChains()
   await loadExternal()
   await loadDelegations()
@@ -44,9 +46,6 @@ export async function seedPhase6(options: { walk?: boolean } = {}): Promise<void
   // `gates/p6/seed-idempotent`-style whole-schema check) leaves it out the same way
   // `seedPhase5`'s own `walk` option does.
   if (options.walk !== false) await loadWalk()
-  // PD-631/634: every P6 seed ends with unsigned sheets and no legacy attendance
-  // actions or client approvals, ready for QA to exercise the sign boundary.
-  await resetAttendanceApprovalState()
 }
 
 export { departmentChain, type DepartmentChain } from './chains.js'

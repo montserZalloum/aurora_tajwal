@@ -107,6 +107,7 @@ const DEPT_C_NAME = 'الصيانة — اختبار'
 const DEPT_OOS_NAME = 'قسم خارج النطاق — لا يظهر'
 const DATE = '2026-08-24'
 const STATION_ID = '01STATION0000000000C01ST1'
+const SHEET_ID = '01DAILYSHEET000000000C01'
 const VIEW_RECEIPT_ID = '01RECEIPT000000000C01RC1'
 
 const ROW1_ID = '01AREC00000000000C01ROW01'
@@ -142,7 +143,7 @@ const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
 
 function sheetRow(over: Partial<ClientSheetRow> = {}): ClientSheetRow {
   return {
-    daily_sheet_id: '01DAILYSHEET000000000C01',
+    daily_sheet_id: SHEET_ID,
     attendance_record_id: ROW1_ID,
     person_id: PERSON1,
     person_display_name: 'عامل اختبار واحد',
@@ -232,22 +233,20 @@ const COUNT_MISMATCH_409 = {
 }
 
 const ACT_RESPONSE: ActResponse = {
-  subject: { kind: 'attendance_record', ref: ROW1_ID, status: 'in_chain', current_station_id: STATION_ID },
+  subject: { kind: 'daily_sheet', ref: SHEET_ID, status: 'at_station', current_station_id: STATION_ID },
   moved_to_station: null,
-  client_approval: null,
   dual_progress: null,
 }
 
 const REJECT_RESPONSE: RejectResponse = {
   moved_to_station: null,
-  client_approval_state: null,
 }
 
 const HISTORY_ROW: ApprovalActionHistoryRow = {
   id: '01ACTION0000000000C01ACT1',
   legal_entity_id: 'TAJWAL',
-  subject_kind: 'attendance_record',
-  subject_ref: ROW1_ID,
+  subject_kind: 'daily_sheet',
+  subject_ref: SHEET_ID,
   station_id: STATION_ID,
   actor_id: 'U-DELEGATE',
   acting_for_user_id: 'U-C01-REP',
@@ -340,12 +339,12 @@ function serveC1(sheet: ClientSheetResponse = SHEET_RESPONSE) {
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
     body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} },
   })
-  serve('GET', new RegExp(`^/api/approvals/attendance_record/${ROW1_ID}/history(\\?.*)?$`), {
+  serve('GET', new RegExp(`^/api/approvals/daily_sheet/${SHEET_ID}/history(\\?.*)?$`), {
     body: HISTORY_RESPONSE,
   })
   serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { body: BATCH_RESPONSE })
   serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/act$`), { body: ACT_RESPONSE })
-  serve('POST', new RegExp(`^/api/approvals/attendance_record/${ROW1_ID}/reject$`), { body: REJECT_RESPONSE })
+  serve('POST', new RegExp(`^/api/approvals/daily_sheet/${SHEET_ID}/reject$`), { body: REJECT_RESPONSE })
 }
 
 function mount(initialPath: string = C1.path) {
@@ -595,7 +594,7 @@ describe('C-1 batch approval posts the server-verified count and the view receip
 // ── single act (spec §4) ──────────────────────────────────────────────────────
 
 describe('C-1 approves one row through POST /api/approvals/{station}/act', () => {
-  it('posts subject_kind=attendance_record, subject_ref=the row id, decision=approve', async () => {
+  it('posts subject_kind=daily_sheet, subject_ref=the sheet id, decision=approve', async () => {
     serveC1()
     mount()
     await awaitSheetRead()
@@ -614,16 +613,16 @@ describe('C-1 approves one row through POST /api/approvals/{station}/act', () =>
       ).toBeGreaterThan(0),
     )
     const body = bodyOf(callsTo('POST', new RegExp(`/approvals/${STATION_ID}/act$`))[0]) as Record<string, unknown>
-    expect(body.subject_kind).toBe('attendance_record')
+    expect(body.subject_kind).toBe('daily_sheet')
     expect(body.decision).toBe('approve')
-    expect(body.subject_ref, 'subject_ref is not the row\'s attendance_record_id').toBeTruthy()
+    expect(body.subject_ref).toBe(SHEET_ID)
   })
 })
 
 // ── reject modal: reason CODE (not free text) + note (spec §2.2, §4) ─────────
 
 describe('C-1 reject modal reads GET /api/reason-codes?domain=workflow, not the prototype\'s local list', () => {
-  it('posts POST /api/approvals/attendance_record/{id}/reject with station_id, reason_code_id, note', async () => {
+  it('posts POST /api/approvals/daily_sheet/{id}/reject with station_id, reason_code_id, note', async () => {
     serveC1()
     mount()
     await awaitSheetRead()
@@ -655,11 +654,11 @@ describe('C-1 reject modal reads GET /api/reason-codes?domain=workflow, not the 
 
     await waitFor(() =>
       expect(
-        callsTo('POST', new RegExp(`/approvals/attendance_record/${ROW1_ID}/reject$`)).length,
-        'no POST /api/approvals/attendance_record/{id}/reject',
+        callsTo('POST', new RegExp(`/approvals/daily_sheet/${SHEET_ID}/reject$`)).length,
+        'no POST /api/approvals/daily_sheet/{id}/reject',
       ).toBeGreaterThan(0),
     )
-    const body = bodyOf(callsTo('POST', new RegExp(`/approvals/attendance_record/${ROW1_ID}/reject$`))[0]) as Record<
+    const body = bodyOf(callsTo('POST', new RegExp(`/approvals/daily_sheet/${SHEET_ID}/reject$`))[0]) as Record<
       string,
       unknown
     >
@@ -698,7 +697,7 @@ describe('C-1 reject modal reads GET /api/reason-codes?domain=workflow, not the 
 
 // ── history drawer (spec §2.10; C-1's history) ───────────────────────────────
 
-describe('C-1 history drawer reads GET /api/approvals/attendance_record/{id}/history', () => {
+describe('C-1 history drawer reads GET /api/approvals/daily_sheet/{id}/history', () => {
   it('renders «نيابةً عن» and acting_for_display_name for a delegated row', async () => {
     serveC1()
     mount()
@@ -718,8 +717,8 @@ describe('C-1 history drawer reads GET /api/approvals/attendance_record/{id}/his
     await waitFor(
       () =>
         expect(
-          callsTo('GET', new RegExp(`/approvals/attendance_record/${ROW1_ID}/history`)).length,
-          'no GET /api/approvals/attendance_record/{id}/history — the "history" card is still the static HISTORY array',
+          callsTo('GET', new RegExp(`/approvals/daily_sheet/${SHEET_ID}/history`)).length,
+          'no GET /api/approvals/daily_sheet/{id}/history — the "history" card is still the static HISTORY array',
         ).toBeGreaterThan(0),
       { timeout: 1500 },
     )

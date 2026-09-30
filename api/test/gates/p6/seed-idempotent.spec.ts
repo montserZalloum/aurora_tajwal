@@ -7,7 +7,7 @@ import { ownerPool, truncateAll } from '../../setup.js'
  * the same name, over the phase-6 tables: `pnpm db:seed` twice must add, delete and
  * duplicate nothing.
  *
- * `seedThrough('p6', { walk: false })` isolates the deterministic seed. PD-631/634
+ * `seedThrough('p6', { walk: false })` isolates the deterministic seed. PD-650/634
  * additionally require the seed to reset all attendance approval state, so this gate
  * checks that no old-model client items/actions or new instances survive a re-seed.
  *

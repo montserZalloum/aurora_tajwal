@@ -40,13 +40,8 @@ import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type ListResponse } fro
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
- * Three rulings this module is built against (pinned by `app/test/pages/a14.spec.tsx` /
- * `a19.spec.tsx`):
- *
- *   `PUT /approval-chains/{id}` never edits `client_approval_enabled` in place — it
- *   FORKS a new dated chain (`updateApprovalChainSchema` — EXACTLY
- *   `{client_approval_enabled, valid_from}`, never a PATCH, chain.ts:104-116). A-14's
- *   client-approval toggle is `useForkChain`, not a field on some other mutation.
+ * The chain contract carries a complete station list plus validity date for version forks;
+ * A-14 no longer exposes the retired client-approval toggle.
  *
  *   `PUT /approval-chains/{id}/stations/{sid}` (`updateStationSchema` — EXACTLY
  *   `{role_id, allows_dual, rotating, turnaround_sla_hours, escalates_to_role_id}`,
@@ -183,9 +178,8 @@ export function useCreateChain(): UseMutationResult<
 
 /**
  * `PUT /approval-chains/{id}` — FORKS a new dated chain, never an in-place edit
- * (`updateApprovalChainSchema`, EXACTLY `{client_approval_enabled, valid_from}`).
- * A-14's client-approval toggle is this mutation; a 409 `ChainOverlap` surfaces on
- * `.error` for the page to show verbatim.
+ * (`updateApprovalChainSchema`, complete station list plus `valid_from`). Overlap
+ * validation returns 422 `ValidationFailed` with field errors.
  */
 export function useForkChain(): UseMutationResult<
   ApprovalChainWithStations,

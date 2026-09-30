@@ -4,7 +4,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 
 /**
- * Re-pinned by PD-631/PD-634: an attendance client approval is a holding path
+ * Re-pinned by PD-650/PD-653: an attendance client approval is a holding path
  * step on the daily sheet; legacy client_approval items are not written.
  * Edit reconciliation is handled by the changed-after-submit ledger in phase 4.
  */

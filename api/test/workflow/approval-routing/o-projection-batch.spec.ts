@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DomainError } from '@tajwal/contracts'
 import { appPool } from '../../../src/platform/db/pool.js'
 import { assertCommonDailySheetRouteSignature } from '../../../src/surfaces/workflow/batch.service.js'
+import { fixtureId } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
-import { seedRoutingWorld } from './fixtures.js'
+import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
 
 describe('O · temporary payroll projection and common-route batch', () => {
   let app: TestApp
@@ -75,6 +76,15 @@ describe('O · temporary payroll projection and common-route batch', () => {
     )
     expect(batchedActions[0]?.count).toBe(2)
     expect(batchedActions[0]?.batch_id).toBe(response.body.batch_id)
+    const { rows: completionNotice } = await ownerPool().query<{ kind: string; recipient_user_id: string }>(
+      `SELECT kind, recipient_user_id FROM notification
+        WHERE entity_type = 'approval_batch' AND entity_id = $1`,
+      [response.body.batch_id],
+    )
+    expect(completionNotice).toEqual([{
+      kind: 'batch_completed',
+      recipient_user_id: world.approver.userAccountId,
+    }])
     const { rows: projection } = await ownerPool().query<{ status: string }>(
       'SELECT status FROM attendance_record WHERE id = $1',
       [world.records[0]!.id],
@@ -184,6 +194,27 @@ describe('O · temporary payroll projection and common-route batch', () => {
     )
     expect(appFlags).toContainEqual({ flag: 'out_of_roster' })
 
+    const staleCount = await world.approver.agent.post(`/api/approvals/${world.final.id}/batch`).send({
+      scope: {
+        department_id: world.org.openDepartmentId,
+        date_from: '2026-09-01',
+        date_to: '2026-09-02',
+      },
+      filter: { exclude_flagged: true },
+      expected_count: 2,
+      reason: 'اختبار عدد قديم مع كشف معلّم',
+      route: [],
+    })
+    expect(staleCount.status).toBe(409)
+    expect(staleCount.body.code).toBe('CountMismatch')
+    expect(staleCount.body.details).toMatchObject({ current_count: 1, flagged_count: 1 })
+    const { rows: noBatchYet } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM approval_batch
+        WHERE station_id = $1 AND actor_id = $2 AND scope_ref ->> 'department_id' = $3`,
+      [world.final.id, world.approver.userAccountId, world.org.openDepartmentId],
+    )
+    expect(noBatchYet[0]?.count).toBe(0)
+
     const response = await world.approver.agent.post(`/api/approvals/${world.final.id}/batch`).send({
       scope: {
         department_id: world.org.openDepartmentId,
@@ -244,4 +275,91 @@ describe('O · temporary payroll projection and common-route batch', () => {
     )
     expect(batches[0]?.n).toBe(0)
   })
+
+  it('O1 · rolls back when the common destination is eligible for only some selected sheet dates', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'])
+    const chain = await configureRoutingChain(world, 8205, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+      { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head', required: true },
+      { sequence: 3, stationKind: 'custom', roleCode: 'project_manager', required: false },
+      { sequence: 4, stationKind: 'custom', roleCode: 'hr', required: true },
+    ])
+    const current = chain.stations[1]!
+    const optional = chain.stations[2]!
+    const final = chain.stations[3]!
+    for (const sheet of world.sheets) {
+      const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+        signed_by: null, note: null, route: [current.id],
+      })
+      expect(signed.status, signed.text).toBe(200)
+    }
+
+    const { rows: projectManagerRole } = await ownerPool().query<{ id: string }>(
+      "SELECT id FROM role WHERE code = 'project_manager'",
+    )
+    await ownerPool().query(
+      `INSERT INTO user_role (id, user_account_id, role_id, granted_by, valid_from, valid_to)
+       VALUES ($1, $2, $3, 'seed', DATE '2026-09-01', DATE '2026-09-02')`,
+      [fixtureId('URBATCHPM', 1), world.approver.userAccountId, projectManagerRole[0]!.id],
+    )
+
+    const response = await world.approver.agent.post(`/api/approvals/${current.id}/batch`).send({
+      scope: {
+        department_id: world.org.openDepartmentId,
+        date_from: '2026-09-01',
+        date_to: '2026-09-02',
+      },
+      filter: { exclude_flagged: true },
+      expected_count: 2,
+      reason: 'اختبار وجهة صالحة لبعض الكشوف فقط',
+      route: [optional.id, final.id],
+    })
+    expect(response.status).toBe(422)
+    expect(response.body.code).toBe('InvalidRoute')
+    const { rows: evidence } = await ownerPool().query<{ batches: number; approvals: number }>(
+      `SELECT
+         (SELECT count(*)::int FROM approval_batch WHERE station_id = $1 AND actor_id = $2) AS batches,
+         (SELECT count(*)::int FROM approval_action WHERE subject_kind = 'daily_sheet'
+            AND subject_ref = ANY($3::text[]) AND decision = 'approve') AS approvals`,
+      [current.id, world.approver.userAccountId, world.sheets.map((sheet) => sheet.id)],
+    )
+    expect(evidence[0]).toEqual({ batches: 0, approvals: 0 })
+    const { rows: states } = await ownerPool().query<{ current_station_id: string | null }>(
+      'SELECT current_station_id FROM approval_instance WHERE daily_sheet_id = ANY($1::text[])',
+      [world.sheets.map((sheet) => sheet.id)],
+    )
+    expect(states).toHaveLength(2)
+    expect(states.every((row) => row.current_station_id === current.id)).toBe(true)
+  })
+
+  it('scales the sheet inbox and common-route transaction across 16 daily sheets', async () => {
+    const dates = Array.from({ length: 16 }, (_, index) => `2026-09-${String(index + 1).padStart(2, '0')}`)
+    const world = await seedRoutingWorld(app, dates)
+    for (const sheet of world.sheets) {
+      const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+        signed_by: null, note: null, route: [world.final.id],
+      })
+      expect(signed.status, signed.text).toBe(200)
+    }
+
+    const response = await world.approver.agent.post(`/api/approvals/${world.final.id}/batch`).send({
+      scope: {
+        department_id: world.org.openDepartmentId,
+        date_from: dates[0],
+        date_to: dates.at(-1),
+      },
+      filter: { exclude_flagged: true },
+      expected_count: world.sheets.length,
+      reason: 'اعتماد دفعة من ستة عشر كشفاً',
+      route: [],
+    })
+    expect(response.status, response.text).toBe(200)
+    expect(response.body.approved_count).toBe(16)
+    const { rows: completed } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM approval_instance
+        WHERE daily_sheet_id = ANY($1::text[]) AND state = 'completed'`,
+      [world.sheets.map((sheet) => sheet.id)],
+    )
+    expect(completed[0]?.count).toBe(16)
+  }, 60_000)
 })

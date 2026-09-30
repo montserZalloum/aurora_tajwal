@@ -2,49 +2,41 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  SUBJECT_FLAG_REASON_AR,
   type ActInput,
   type ActResponse,
   type ApprovalActionHistoryRow,
   type ApprovalInboxQuery,
   type ApprovalInboxResponse,
   type ApprovalPathStep,
-  type ApprovalQueueQuery,
-  type ApprovalQueueResponse,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
-  type ClientApprovalRow,
-  type ClientApprovalState,
-  type ClientPendingQuery,
-  type ClientPendingResponse,
   type FieldError,
   type HistoryQuery,
   type HistoryResponse,
-  type NotificationKind,
   type RejectInput,
   type RejectResponse,
-  type SubmitResponse,
   type DailySheetApprovalResponse,
   type DailySheetWorkerApprovalRow,
+  type SubjectFlag,
 } from '@tajwal/contracts'
-import { resolveActiveDelegations, scoped, type ScopeContext } from '../../kernel/iam/index.js'
+import { resolveActiveDelegations } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
-import { businessDateStart, today } from '../../platform/time.js'
-import { queueItemSubject } from '../../operations/attendance/index.js'
-import { loadStationById, loadStationsForChain, mapStationRow } from './chain.service.js'
+import { businessDateStart, humanDate, today } from '../../platform/time.js'
+import { loadStationById, loadStationsForChain } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
-import { allowedNext, nextHoldingStation, previousHoldingStation, previousStation } from './state-machine.js'
+import { allowedNext } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
-import { createBatchService } from './batch.factories.js'
 import { createChainService } from './chain.factories.js'
-import { loadDailySheetSnapshot, type SheetSnapshotRow } from './sheet-fingerprint.js'
+import { loadDailySheetSnapshot, loadDailySheetSnapshots, type SheetSnapshotRow } from './sheet-fingerprint.js'
 
 /**
- * `PgApprovalService` — the one-subject act/reject path, the queue, the
- * history read and the two cross-module entry points `submit`/`reopen` (spec
- * §2.2, §2.4, §2.8; `index.ts`'s own `ApprovalService` doc comments).
+ * `PgApprovalService` — daily-sheet instance start, routed act/reject, the
+ * sheet inbox, and history (PD-650…PD-659). Attendance records are a temporary
+ * projection; every station action and audit row belongs to the sheet instance.
  *
  * `act`/`reject` take an `ActorContext`, never a `ScopeContext` — the
  * authorisation question this file answers is narrower than the ordinary
@@ -54,23 +46,12 @@ import { loadDailySheetSnapshot, type SheetSnapshotRow } from './sheet-fingerpri
  * fact `assertStationAuthorization` below checks directly against
  * `user_role`/`data_scope`, not the caller's whole `ScopeContext.scopes` array.
  * Every query in this file still carries an explicit
- * `legal_entity_id = actor.legalEntityId` (or the caller's `ScopeContext` via
- * `scoped()`, for `clientPendingRead`) predicate — CONVENTIONS §4's mandatory
+ * `legal_entity_id = actor.legalEntityId` predicate — CONVENTIONS §4's mandatory
  * scope, written directly because the interfaces this file implements do not
  * carry a `ScopeContext` to run `kernel/iam`'s `scoped()` through.
  */
 
 // -------------------------------------------------------------- error builders
-
-function notAtStation(stationId: string, subjectRef: string): DomainError {
-  return new DomainError({
-    code: DOMAIN_ERROR_CODES.NotAtStation,
-    status: 409,
-    messageAr: 'السجل ليس في هذه المحطة حالياً',
-    messageEn: `attendance_record ${subjectRef} is not currently at station ${stationId}`,
-    details: { station_id: stationId, subject_ref: subjectRef },
-  })
-}
 
 function sameApproverTwice(stationId: string, effectiveActorId: string): DomainError {
   return new DomainError({
@@ -185,105 +166,6 @@ async function assertReasonCodeResolves(
 }
 
 // -------------------------------------------------------------------- rows
-
-type RecordContextRow = {
-  id: string
-  status: string
-  current_station_id: string | null
-  current_station_since: Date | null
-  payable_seconds: number
-  device_seconds: number
-  department_id: string | null
-  site_id: string
-  legal_entity_id: string
-  entry_date: string
-  entry_date_label: string
-  created_by: string | null
-  person_id: string
-  person_name_ar: string
-  client_id: string
-  department_name_ar: string | null
-}
-
-/** `attendance_record` + its site's `client_id`, tenancy-scoped, `FOR UPDATE`
- *  (the brief: "load the subject FOR UPDATE inside `withTransaction`"). */
-async function loadRecordForUpdate(
-  tx: Tx,
-  recordId: string,
-  legalEntityId: string,
-): Promise<RecordContextRow | undefined> {
-  const { rows } = await tx.query<RecordContextRow>(
-    `SELECT ar.id, ar.status, ar.current_station_id, ar.current_station_since,
-            ar.payable_seconds, ar.device_seconds, ar.department_id, ar.site_id,
-            ar.legal_entity_id, ar.entry_date::text AS entry_date,
-            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
-            ar.created_by, ar.person_id,
-            person.name_ar AS person_name_ar, s.client_id, department.name_ar AS department_name_ar
-       FROM attendance_record ar
-       JOIN site s ON s.id = ar.site_id
-       JOIN person ON person.id = ar.person_id
-       LEFT JOIN department ON department.id = ar.department_id
-      WHERE ar.id = $1 AND ar.legal_entity_id = $2
-      FOR UPDATE OF ar`,
-    [recordId, legalEntityId],
-  )
-  return rows[0]
-}
-
-type ClientApprovalDbRow = {
-  id: string
-  legal_entity_id: string
-  attendance_record_id: string
-  station_id: string
-  commercial_contract_id: string | null
-  state: ClientApprovalState
-  required_approvals: number
-  opened_at: Date
-  first_action_at: Date | null
-  completed_at: Date | null
-  reopened_count: number
-  last_reason_code_id: string | null
-  escalated_at: Date | null
-}
-
-function mapClientApprovalRow(row: ClientApprovalDbRow): ClientApprovalRow {
-  return {
-    id: row.id,
-    legal_entity_id: row.legal_entity_id,
-    attendance_record_id: row.attendance_record_id,
-    station_id: row.station_id,
-    commercial_contract_id: row.commercial_contract_id,
-    state: row.state,
-    required_approvals: row.required_approvals,
-    opened_at: row.opened_at.toISOString(),
-    first_action_at: row.first_action_at ? row.first_action_at.toISOString() : null,
-    completed_at: row.completed_at ? row.completed_at.toISOString() : null,
-    reopened_count: row.reopened_count,
-    last_reason_code_id: row.last_reason_code_id,
-    escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
-  }
-}
-
-const CLIENT_APPROVAL_COLUMNS =
-  `id, legal_entity_id, attendance_record_id, station_id, commercial_contract_id, state, ` +
-  `required_approvals, opened_at, first_action_at, completed_at, reopened_count, ` +
-  `last_reason_code_id, escalated_at`
-
-async function loadClientApprovalForUpdate(
-  tx: Tx,
-  recordId: string,
-  stationId: string,
-): Promise<ClientApprovalDbRow | undefined> {
-  const { rows } = await tx.query<ClientApprovalDbRow>(
-    `SELECT ${CLIENT_APPROVAL_COLUMNS} FROM client_approval
-      WHERE attendance_record_id = $1 AND station_id = $2
-      FOR UPDATE`,
-    [recordId, stationId],
-  )
-  return rows[0]
-}
-
-// ----------------------------------------------------------- authorisation
 
 type StationScope = {
   departmentId: string | null
@@ -411,42 +293,12 @@ export async function assertStationAuthorization(
 // ------------------------------------------------------------- notifications
 
 /**
- * Spec §2.4/§2.2 need `client_approval_pending` and `rejection` notifications written
- * from INSIDE this transaction (the SAME transaction the reject/reopen happens in) —
- * the router takes the caller's `tx` and pushes over SSE only after it commits.
+ * Sheet rejection and station escalation notifications are written in the same
+ * transaction as their instance event; the router pushes over SSE after commit.
  */
-async function writeNotificationDirect(
-  tx: Tx,
-  params: {
-    kind: NotificationKind
-    legalEntityId: string
-    recipientUserId: string
-    entityType: string
-    entityId: string
-    titleAr: string
-    bodyAr: string
-  },
-): Promise<void> {
-  // P6-T08 landed: the router owns the dedupe side table, the row and the post-commit
-  // SSE push. The key keeps this file's shape (kind:entity:recipient:day — spec §1.4).
-  await createNotificationRouter().notify(
-    {
-      kind: params.kind,
-      severity: 'warning',
-      entity: { type: params.entityType, id: params.entityId },
-      recipients: { userIds: [params.recipientUserId] },
-      titleAr: params.titleAr,
-      bodyAr: params.bodyAr,
-      dedupeKey: `${params.kind}:${params.entityId}:${params.recipientUserId}:${today()}`,
-    },
-    tx,
-  )
-}
-
 /** Every active user holding `roleId` with a data scope covering `scope` — spec §2.2's
- *  pool. Exported for `client-approval.service.ts` (P6-T04, same module boundary,
- *  CONVENTIONS §1) — `reopenOnEdit`'s own `client_approval_pending` notification reuses
- *  this exact query rather than a second copy of it. */
+ *  pool. Shared by sheet rejection and escalation so notifications reach the same
+ *  in-scope station holders. */
 export async function recipientsForRoleWithinScope(
   tx: Tx,
   roleId: string,
@@ -476,83 +328,6 @@ export async function recipientsForRoleWithinScope(
   return rows.map((r) => r.user_account_id)
 }
 
-// -------------------------------------------------------------- the client item
-
-/** Opens a `pending` `client_approval` item, or returns the one already there
- *  (a reopened item, spec §2.4 — "or, if the item already exists, leave it"). */
-async function openOrGetClientApproval(
-  tx: Tx,
-  record: RecordContextRow,
-  clientStation: ApprovalStationRow,
-): Promise<ClientApprovalRow> {
-  const existing = await tx.query<ClientApprovalDbRow>(
-    `SELECT ${CLIENT_APPROVAL_COLUMNS} FROM client_approval WHERE attendance_record_id = $1`,
-    [record.id],
-  )
-  const existingRow = existing.rows[0]
-  if (existingRow) return mapClientApprovalRow(existingRow)
-
-  const { rows: contractRows } = await tx.query<{ id: string }>(
-    `SELECT id FROM commercial_contract
-      WHERE client_id = $1 AND valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)
-      ORDER BY valid_from DESC
-      LIMIT 1`,
-    [record.client_id, record.entry_date],
-  )
-  const commercialContractId = contractRows[0]?.id ?? null
-
-  const id = ulid()
-  const requiredApprovals = clientStation.allows_dual ? 2 : 1
-  const { rows } = await tx.query<ClientApprovalDbRow>(
-    `INSERT INTO client_approval
-       (id, legal_entity_id, attendance_record_id, station_id, commercial_contract_id, state, required_approvals)
-     VALUES ($1, $2, $3, $4, $5, 'pending', $6)
-     RETURNING ${CLIENT_APPROVAL_COLUMNS}`,
-    [id, record.legal_entity_id, record.id, clientStation.id, commercialContractId, requiredApprovals],
-  )
-  const row = rows[0]
-  if (!row) throw new Error(`client_approval insert for attendance_record ${record.id} returned no row`)
-  return mapClientApprovalRow(row)
-}
-
-// -------------------------------------------------------------------- act()
-
-async function insertApprovalAction(
-  tx: Tx,
-  params: {
-    subjectRef: string
-    stationId: string
-    actor: ActorContext
-    decision: 'approve' | 'reject'
-    reasonCodeId?: string | null
-    note?: string | null
-    fromStationId: string | null
-    toStationId: string | null
-    subjectHoursSnapshot: number | null
-  },
-): Promise<void> {
-  await tx.query(
-    `INSERT INTO approval_action
-       (id, subject_kind, subject_ref, station_id, actor_id, acting_for_user_id, delegation_id,
-        decision, reason_code_id, note, at, from_station_id, to_station_id, subject_hours_snapshot)
-     VALUES ($1, 'attendance_record', $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11, $12)`,
-    [
-      ulid(),
-      params.subjectRef,
-      params.stationId,
-      params.actor.actorId,
-      params.actor.actingForUserId,
-      params.actor.delegationId,
-      params.decision,
-      params.reasonCodeId ?? null,
-      params.note ?? null,
-      params.fromStationId,
-      params.toStationId,
-      params.subjectHoursSnapshot,
-    ],
-  )
-}
-
 type DailySheetContext = {
   id: string
   legal_entity_id: string
@@ -569,6 +344,7 @@ async function loadDailySheetForUpdate(
   tx: Tx,
   dailySheetId: string,
   legalEntityId: string,
+  forUpdate = true,
 ): Promise<DailySheetContext | undefined> {
   const { rows } = await tx.query<DailySheetContext>(
     `SELECT ds.id, ds.legal_entity_id, ds.site_id, ds.department_id,
@@ -579,7 +355,7 @@ async function loadDailySheetForUpdate(
        JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
        JOIN client c ON c.id = s.client_id AND c.legal_entity_id = ds.legal_entity_id
       WHERE ds.id = $1 AND ds.legal_entity_id = $2
-      FOR UPDATE OF ds`,
+      ${forUpdate ? 'FOR UPDATE OF ds' : ''}`,
     [dailySheetId, legalEntityId],
   )
   return rows[0]
@@ -605,7 +381,7 @@ function approvalChainMissing(sheet: DailySheetContext): DomainError {
   })
 }
 
-/** PD-632: an external account is hard-scoped by its external_user_link client. */
+/** PD-651: an external account is hard-scoped by its external_user_link client. */
 async function assertDailySheetActorClient(
   tx: Tx,
   sheet: DailySheetContext,
@@ -613,15 +389,6 @@ async function assertDailySheetActorClient(
   station?: ApprovalStationRow,
 ): Promise<void> {
   if (actor.realm !== 'external') return
-  if (station && station.station_kind !== 'client_rep') {
-    throw new DomainError({
-      code: DOMAIN_ERROR_CODES.PermissionDenied,
-      status: 403,
-      messageAr: 'ليست لديك صلاحية لهذا الإجراء',
-      messageEn: 'an external actor may only act at a client station',
-      details: { daily_sheet_id: sheet.id },
-    })
-  }
   const { rows } = await tx.query<{ client_id: string }>(
     `SELECT link.client_id
        FROM external_user_link link
@@ -632,11 +399,15 @@ async function assertDailySheetActorClient(
     [actor.actorId, sheet.legal_entity_id, businessDateStart(today())],
   )
   if (rows[0]?.client_id !== sheet.client_id) {
+    // Keep cross-client sheet ids indistinguishable from missing ids for external actors.
+    throw new Error(`daily_sheet ${sheet.id} does not exist`)
+  }
+  if (station && station.station_kind !== 'client_rep') {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.PermissionDenied,
       status: 403,
       messageAr: 'ليست لديك صلاحية لهذا الإجراء',
-      messageEn: 'daily sheet is outside the external actor client scope',
+      messageEn: 'an external actor may only act at a client station',
       details: { daily_sheet_id: sheet.id },
     })
   }
@@ -652,7 +423,11 @@ function invalidNextStation(
     status: 422,
     messageAr: 'المحطة التالية غير مسموحة حسب ترتيب السلسلة',
     messageEn: `station ${requested ?? '—'} is not allowed after ${current.id}`,
-    details: { current_station_id: current.id, requested_station_id: requested, allowed_next_station_ids: allowed.map((s) => s.id) },
+    details: {
+      current_station_id: current.id,
+      requested_station_id: requested,
+      allowed_next: allowed.map((s) => s.id),
+    },
   })
 }
 
@@ -676,13 +451,21 @@ function dailySheetNotAtStation(stationId: string, dailySheetId: string): Domain
   })
 }
 
-function attendanceRequiresDailySheet(subjectRef: string): DomainError {
+function stationSubjectKindInvalid(subjectKind: string, subjectRef: string): DomainError {
+  const fields: FieldError[] = [
+    {
+      path: 'subject_kind',
+      code: 'daily_sheet_required',
+      message_en: 'station approval actions accept daily_sheet subjects only',
+      message_ar: 'تُنفَّذ موافقات المحطات على الكشف اليومي فقط',
+    },
+  ]
   return new DomainError({
-    code: DOMAIN_ERROR_CODES.InvalidRoute,
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
     status: 422,
-    messageAr: 'يجب اعتماد الحضور على مستوى الكشف اليومي',
-    messageEn: `attendance decisions must use subject_kind daily_sheet; ${subjectRef} is an attendance_record`,
-    details: { subject_kind: 'daily_sheet', subject_ref: subjectRef },
+    messageAr: 'نوع موضوع الاعتماد غير مدعوم لمحطات الموافقة',
+    messageEn: `station approval routes only accept daily_sheet; received ${subjectKind} ${subjectRef}`,
+    details: { fields, subject_kind: subjectKind, subject_ref: subjectRef },
   })
 }
 
@@ -727,26 +510,36 @@ async function validateDailySheetRoute(
 ): Promise<ValidatedRoute> {
   const last = [...stations].sort((a, b) => a.sequence - b.sequence).at(-1)
   if (!last) throw new Error('approval chain has no stations')
-  if (route.length === 0) {
+  let effectiveRoute = [...route]
+  if (effectiveRoute.length === 0) {
     if (current.id === last.id) return { entries: [], pendingStation: null, completed: true }
-    throw invalidNextStation(current, null, allowedNext(stations, current))
+    let from = current
+    while (from.id !== last.id) {
+      const candidates = allowedNext(stations, from)
+      if (candidates.length !== 1) throw invalidNextStation(from, null, candidates)
+      const destination = candidates[0]!
+      effectiveRoute.push(destination.id)
+      const authorization = await eligibilityAtStation(tx, actor, destination, scope)
+      if (!authorization || destination.allows_dual || destination.id === last.id) break
+      from = destination
+    }
   }
 
   const entries: ValidatedRouteEntry[] = []
   let from = current
   let activeGroupId = currentGroupId
-  for (let index = 0; index < route.length; index += 1) {
-    const requestedId = route[index]!
+  for (let index = 0; index < effectiveRoute.length; index += 1) {
+    const requestedId = effectiveRoute[index]!
     const destination = stations.find((station) => station.id === requestedId)
     const allowed = allowedNext(stations, from)
     if (!destination || !allowed.some((station) => station.id === requestedId)) {
       throw invalidNextStation(from, requestedId, allowed)
     }
     const authorization = await eligibilityAtStation(tx, actor, destination, scope)
-    if (index < route.length - 1 && !authorization) {
+    if (index < effectiveRoute.length - 1 && !authorization) {
       throw invalidRoute('the actor cannot carry through a station they are not eligible to approve', index, requestedId)
     }
-    if (destination.allows_dual && authorization && index < route.length - 1) {
+    if (destination.allows_dual && authorization && index < effectiveRoute.length - 1) {
       throw invalidRoute('carry-through stops at a dual station until a second approver acts', index, requestedId)
     }
 
@@ -755,13 +548,13 @@ async function validateDailySheetRoute(
     entries.push({ station: destination, groupId, carried, authorization })
 
     if (!carried || destination.allows_dual) {
-      if (index !== route.length - 1) {
+      if (index !== effectiveRoute.length - 1) {
         throw invalidRoute('route continues after a station where the sheet must wait', index, requestedId)
       }
       return { entries, pendingStation: destination, completed: false }
     }
     if (destination.id === last.id) {
-      if (index !== route.length - 1) {
+      if (index !== effectiveRoute.length - 1) {
         throw invalidRoute('route continues after the final station', index, requestedId)
       }
       return { entries, pendingStation: null, completed: true }
@@ -770,7 +563,11 @@ async function validateDailySheetRoute(
     activeGroupId = groupId
   }
 
-  throw invalidRoute('the actor is eligible at the chosen destination and must continue the route', route.length - 1, route.at(-1) ?? null)
+  throw invalidRoute(
+    'the actor is eligible at the chosen destination and must continue the route',
+    effectiveRoute.length - 1,
+    effectiveRoute.at(-1) ?? null,
+  )
 }
 
 async function insertDailySheetAction(
@@ -828,9 +625,12 @@ async function appendInstanceStep(
 ): Promise<number> {
   const { rows } = await tx.query<{ ordinal: number }>(
     `INSERT INTO approval_instance_step
-       (instance_id, ordinal, station_id, group_id, entered_by_action_id)
-     SELECT $1, COALESCE(MAX(ordinal), 0) + 1, $2, $3, $4
-       FROM approval_instance_step WHERE instance_id = $1
+       (instance_id, legal_entity_id, ordinal, station_id, group_id, entered_by_action_id)
+     SELECT instance.id, instance.legal_entity_id, COALESCE(MAX(step.ordinal), 0) + 1, $2, $3, $4
+       FROM approval_instance instance
+       LEFT JOIN approval_instance_step step ON step.instance_id = instance.id
+      WHERE instance.id = $1
+      GROUP BY instance.id, instance.legal_entity_id
      RETURNING ordinal`,
     [params.instanceId, params.stationId, params.groupId, params.enteredByActionId],
   )
@@ -919,6 +719,102 @@ async function loadApprovalPath(tx: Tx, instanceId: string): Promise<ApprovalPat
   }))
 }
 
+async function loadApprovalPaths(tx: Tx, instanceIds: readonly string[]): Promise<Map<string, ApprovalPathStep[]>> {
+  const result = new Map<string, ApprovalPathStep[]>()
+  if (instanceIds.length === 0) return result
+  const { rows } = await tx.query<{
+    instance_id: string
+    ordinal: number
+    station_id: string
+    station_kind: ApprovalPathStep['station_kind']
+    role_id: string
+    group_id: string
+    required: boolean
+    entered_at: Date
+    popped_at: Date | null
+    carried: boolean
+  }>(
+    `SELECT step.instance_id, step.ordinal, step.station_id, station.station_kind,
+            station.role_id, step.group_id, station.required, step.entered_at,
+            step.popped_at,
+            EXISTS (
+              SELECT 1 FROM approval_action action
+               WHERE action.instance_id = step.instance_id
+                 AND action.station_id = step.station_id
+                 AND action.group_id = step.group_id AND action.carried
+            ) AS carried
+       FROM approval_instance_step step
+       JOIN approval_station station ON station.id = step.station_id
+      WHERE step.instance_id = ANY($1::text[])
+      ORDER BY step.instance_id, step.ordinal`,
+    [instanceIds],
+  )
+  for (const row of rows) {
+    const path = result.get(row.instance_id) ?? []
+    path.push({
+      ordinal: row.ordinal,
+      station_id: row.station_id,
+      station_kind: row.station_kind,
+      role_id: row.role_id,
+      group_id: row.group_id,
+      required: row.required,
+      entered_at: row.entered_at.toISOString(),
+      popped_at: row.popped_at?.toISOString() ?? null,
+      carried: row.carried,
+    })
+    result.set(row.instance_id, path)
+  }
+  return result
+}
+
+type InboxFlag = { flag: SubjectFlag; reason_ar: string }
+
+async function loadInboxFlags(
+  tx: Tx,
+  recordIds: readonly string[],
+  actorId: string,
+): Promise<Map<string, InboxFlag[]>> {
+  const result = new Map<string, InboxFlag[]>()
+  if (recordIds.length === 0) return result
+  const append = (recordId: string, flag: InboxFlag) => {
+    const flags = result.get(recordId) ?? []
+    flags.push(flag)
+    result.set(recordId, flags)
+  }
+  const { rows: stableFlags } = await tx.query<{ attendance_record_id: string; flag: SubjectFlag; reason_ar: string }>(
+    `SELECT attendance_record_id, flag, reason_ar
+       FROM approval_subject_flag
+      WHERE attendance_record_id = ANY($1::text[])`,
+    [recordIds],
+  )
+  for (const row of stableFlags) append(row.attendance_record_id, { flag: row.flag, reason_ar: row.reason_ar })
+
+  const { rows: editedRows } = await tx.query<{ attendance_record_id: string }>(
+    `SELECT DISTINCT ae.entity_id AS attendance_record_id
+       FROM audit_event ae
+       JOIN attendance_record ar
+         ON ar.id = ae.entity_id AND ar.legal_entity_id = ae.legal_entity_id
+      WHERE ae.entity_type = 'attendance_record'
+        AND ae.entity_id = ANY($1::text[])
+        AND EXISTS (
+          SELECT 1 FROM station_view_receipt receipt
+           WHERE receipt.actor_id = $2
+             AND receipt.scope_ref ->> 'department_id' = ar.department_id
+             AND receipt.scope_ref ->> 'date_from' <= ar.entry_date::text
+             AND receipt.scope_ref ->> 'date_to' >= ar.entry_date::text
+             AND receipt.viewed_at < ae.at
+        )`,
+    [recordIds, actorId],
+  )
+  for (const row of editedRows) {
+    append(row.attendance_record_id, {
+      flag: 'edited_since_last_view',
+      reason_ar: SUBJECT_FLAG_REASON_AR.edited_since_last_view,
+    })
+  }
+  return result
+}
+
 async function dailySheetPreparerContext(
   sheet: DailySheetContext,
   by: WriteContext,
@@ -958,13 +854,11 @@ async function applyDailySheetRoute(
       enteredByActionId: senderActionId,
     })
     if (entry.carried && entry.authorization) {
-      const carriedActor: ActorContext = entry.authorization.actingForUserId
-        ? {
-            ...params.actor,
-            actingForUserId: entry.authorization.actingForUserId,
-            delegationId: entry.authorization.delegationId,
-          }
-        : params.actor
+      const carriedActor: ActorContext = {
+        ...params.actor,
+        actingForUserId: entry.authorization.actingForUserId,
+        delegationId: entry.authorization.delegationId,
+      }
       senderActionId = await insertDailySheetAction(tx, {
         sheet: params.sheet,
         instanceId: params.instanceId,
@@ -1009,7 +903,7 @@ async function applyDailySheetRoute(
   )
 }
 
-/** PD-633/636: one atomic member of the common-route daily-sheet batch. */
+/** PD-652/636: one atomic member of the common-route daily-sheet batch. */
 export async function approveDailySheetBatchMember(
   tx: Tx,
   stationId: string,
@@ -1040,8 +934,8 @@ export async function approveDailySheetBatchMember(
   if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
     throw dailySheetNotAtStation(station.id, sheet.id)
   }
-  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string }>(
-    `SELECT station_id, group_id FROM approval_instance_step
+  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string; entered_at: Date }>(
+    `SELECT station_id, group_id, entered_at FROM approval_instance_step
       WHERE instance_id = $1 AND popped_at IS NULL
       ORDER BY ordinal DESC LIMIT 1`,
     [instance.id],
@@ -1049,16 +943,18 @@ export async function approveDailySheetBatchMember(
   const head = headRows[0]
   if (!head || head.station_id !== station.id) throw dailySheetNotAtStation(station.id, sheet.id)
   const authorization = await assertStationAuthorization(tx, actor, station.role_id, station.id, stationScopeForSheet(sheet))
-  const effectiveActor: ActorContext = authorization.actingForUserId
-    ? { ...actor, actingForUserId: authorization.actingForUserId, delegationId: authorization.delegationId }
-    : actor
+  const effectiveActor: ActorContext = {
+    ...actor,
+    actingForUserId: authorization.actingForUserId,
+    delegationId: authorization.delegationId,
+  }
   const chainStations = await loadStationsForChain(tx, instance.chain_id)
   const plan = await validateDailySheetRoute(
     tx,
     actor,
     chainStations,
     station,
-    head.group_id,
+    instance.state === 'returned' ? ulid() : head.group_id,
     route,
     stationScopeForSheet(sheet),
   )
@@ -1115,7 +1011,7 @@ async function actAtDailySheet(
   const route = input.route ?? []
   const sheet = await loadDailySheetForUpdate(tx, input.subject_ref, actor.legalEntityId)
   if (!sheet) throw new Error(`daily_sheet ${input.subject_ref} does not exist`)
-  // PD-632: external identities are tied to exactly one client, even if a stale
+  // PD-651: external identities are tied to exactly one client, even if a stale
   // data_scope or role assignment would otherwise make another client visible.
   await assertDailySheetActorClient(tx, sheet, actor, station)
   const { rows: instanceRows } = await tx.query<{
@@ -1132,22 +1028,29 @@ async function actAtDailySheet(
     [sheet.id, sheet.legal_entity_id],
   )
   const instance = instanceRows[0]
-  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
+  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned')) {
     throw dailySheetNotAtStation(station.id, sheet.id)
   }
-  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string }>(
-    `SELECT station_id, group_id FROM approval_instance_step
-      WHERE instance_id = $1 AND popped_at IS NULL
-      ORDER BY ordinal DESC LIMIT 1`,
+  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string; entered_at: Date }>(
+    `SELECT step.station_id, step.group_id, step.entered_at
+       FROM approval_instance_step step
+      WHERE step.instance_id = $1 AND step.popped_at IS NULL
+        AND step.group_id = (
+          SELECT group_id FROM approval_instance_step
+           WHERE instance_id = $1 AND popped_at IS NULL ORDER BY ordinal DESC LIMIT 1
+        )
+      ORDER BY step.ordinal DESC`,
     [instance.id],
   )
-  const head = headRows[0]
-  if (!head || head.station_id !== station.id) throw dailySheetNotAtStation(station.id, sheet.id)
+  const head = headRows.find((row) => row.station_id === station.id)
+  if (!head) throw dailySheetNotAtStation(station.id, sheet.id)
 
   const authorization = await assertStationAuthorization(tx, actor, station.role_id, station.id, stationScopeForSheet(sheet))
-  const effectiveActor: ActorContext = authorization.actingForUserId
-    ? { ...actor, actingForUserId: authorization.actingForUserId, delegationId: authorization.delegationId }
-    : actor
+  const effectiveActor: ActorContext = {
+    ...actor,
+    actingForUserId: authorization.actingForUserId,
+    delegationId: authorization.delegationId,
+  }
   const effectiveActorId = effectiveActor.actingForUserId ?? effectiveActor.actorId
   let dualReceived = 0
   let dualCompletes = true
@@ -1155,8 +1058,8 @@ async function actAtDailySheet(
     const { rows } = await tx.query<{ effective: string }>(
       `SELECT DISTINCT coalesce(acting_for_user_id, actor_id) AS effective
          FROM approval_action
-        WHERE instance_id = $1 AND station_id = $2 AND group_id = $3 AND decision = 'approve'`,
-      [instance.id, station.id, head.group_id],
+        WHERE instance_id = $1 AND station_id = $2 AND decision = 'approve' AND at >= $3`,
+      [instance.id, station.id, head.entered_at],
     )
     const effectiveIds = rows.map((row) => row.effective)
     if (effectiveIds.includes(effectiveActorId)) throw sameApproverTwice(station.id, effectiveActorId)
@@ -1175,7 +1078,7 @@ async function actAtDailySheet(
         actor,
         chainStations,
         station,
-        head.group_id,
+        instance.state === 'returned' ? ulid() : head.group_id,
         route,
         stationScopeForSheet(sheet),
       )
@@ -1190,24 +1093,23 @@ async function actAtDailySheet(
     actor: effectiveActor,
     decision,
     fromStationId: station.id,
-    toStationId: route[0] ?? null,
+        toStationId: (plan.entries[0]?.station.id) ?? null,
     subjectHoursSnapshot: totalSeconds,
     note: input.note,
   })
 
   if (station.allows_dual && !dualCompletes) {
-    return {
-      subject: { kind: 'daily_sheet', ref: sheet.id, status: instance.state, current_station_id: station.id },
-      moved_to_station: null,
-      client_approval: null,
-      dual_progress: { required: 2, received: dualReceived },
+      return {
+        subject: { kind: 'daily_sheet', ref: sheet.id, status: instance.state, current_station_id: station.id },
+        moved_to_station: null,
+        dual_progress: { required: 2, received: dualReceived },
     }
   }
 
   await applyDailySheetRoute(tx, {
     sheet,
     instanceId: instance.id,
-    route,
+    route: plan.entries.map((entry) => entry.station.id),
     plan,
     sourceStation: station,
     sourceActionId,
@@ -1219,7 +1121,6 @@ async function actAtDailySheet(
   return {
     subject: { kind: 'daily_sheet', ref: sheet.id, status: nextState, current_station_id: plan.pendingStation?.id ?? null },
     moved_to_station: plan.pendingStation ?? null,
-    client_approval: null,
     dual_progress: station.allows_dual ? { required: 2, received: 2 } : null,
   }
 }
@@ -1253,20 +1154,22 @@ async function rejectAtDailySheet(
     [sheet.id, sheet.legal_entity_id],
   )
   const instance = instanceRows[0]
-  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
+  if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned')) {
     throw dailySheetNotAtStation(station.id, sheet.id)
   }
-  const { rows: pathRows } = await tx.query<Array<{ station_id: string; group_id: string; ordinal: number }>[number]>(
-    `SELECT station_id, group_id, ordinal
-       FROM approval_instance_step
-      WHERE instance_id = $1 AND popped_at IS NULL
-      ORDER BY ordinal DESC`,
+  const { rows: pathRows } = await tx.query<{ station_id: string; group_id: string; ordinal: number; sequence: number; station_kind: string }>(
+    `SELECT step.station_id, step.group_id, step.ordinal, station.sequence, station.station_kind
+       FROM approval_instance_step step
+       JOIN approval_station station ON station.id = step.station_id
+      WHERE step.instance_id = $1 AND step.popped_at IS NULL
+      ORDER BY step.ordinal DESC`,
     [instance.id],
   )
-  const head = pathRows[0]
-  if (!head || head.station_id !== station.id) throw dailySheetNotAtStation(station.id, sheet.id)
-  const previousGroupHead = pathRows.find((step) => step.group_id !== head.group_id)
-  if (!previousGroupHead) {
+  const activeGroupId = pathRows[0]?.group_id
+  const head = activeGroupId ? pathRows.find((step) => step.group_id === activeGroupId && step.station_id === station.id) : undefined
+  if (!head) throw dailySheetNotAtStation(station.id, sheet.id)
+  const previousGroupHead = pathRows.find((step) => step.group_id !== activeGroupId && step.sequence < station.sequence)
+  if (station.station_kind === 'preparer' || !previousGroupHead) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.OriginCannotReject,
       status: 409,
@@ -1275,7 +1178,16 @@ async function rejectAtDailySheet(
       details: { daily_sheet_id: sheet.id, station_id: station.id },
     })
   }
-  const previousStation = await loadStationById(tx, previousGroupHead.station_id, sheet.legal_entity_id)
+  const returningSteps = pathRows
+    .filter((step) => step.group_id === previousGroupHead.group_id)
+    .toSorted((a, b) => a.ordinal - b.ordinal)
+  const returningStations: ApprovalStationRow[] = []
+  for (const step of returningSteps) {
+    if (returningStations.some((candidate) => candidate.id === step.station_id)) continue
+    const returningStation = await loadStationById(tx, step.station_id, sheet.legal_entity_id)
+    if (returningStation) returningStations.push(returningStation)
+  }
+  const previousStation = returningStations.at(-1)
   if (!previousStation) throw new Error(`previous approval station ${previousGroupHead.station_id} does not exist`)
 
   const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
@@ -1283,7 +1195,7 @@ async function rejectAtDailySheet(
   const actionId = await insertDailySheetAction(tx, {
     sheet,
     instanceId: instance.id,
-    groupId: head.group_id,
+    groupId: activeGroupId!,
     stationId: station.id,
     actor: effectiveActor,
     decision: 'reject',
@@ -1293,15 +1205,24 @@ async function rejectAtDailySheet(
     reasonCodeId: input.reason_code_id,
     note: input.note,
   })
-  // PD-636/639: rejection hands the same immutable sheet back to the prior group;
+  // PD-653/658: rejection hands the same immutable sheet back to a fresh visit of the prior group;
   // preserve the exact contents alongside the rejection evidence.
   await saveSheetSnapshot(tx, instance.id, actionId, sheet, snapshot)
   await tx.query(
     `UPDATE approval_instance_step
         SET popped_at = now(), popped_by_action_id = $3
       WHERE instance_id = $1 AND group_id = $2 AND popped_at IS NULL`,
-    [instance.id, head.group_id, actionId],
+    [instance.id, activeGroupId, actionId],
   )
+  const returnedGroupId = ulid()
+  for (const returningStation of returningStations) {
+    await appendInstanceStep(tx, {
+      instanceId: instance.id,
+      stationId: returningStation.id,
+      groupId: returnedGroupId,
+      enteredByActionId: actionId,
+    })
+  }
   await tx.query(
     `UPDATE approval_instance
         SET state = 'returned', current_station_id = $2,
@@ -1316,12 +1237,17 @@ async function rejectAtDailySheet(
     [input.reason_code_id, sheet.legal_entity_id],
   )
   const reasonName = reasonRows[0]?.name_ar ?? input.reason_code_id
-  const recipients = await recipientsForRoleWithinScope(tx, previousStation.role_id, {
-    departmentId: sheet.department_id,
-    siteId: sheet.site_id,
-    clientId: sheet.client_id,
-    legalEntityId: sheet.legal_entity_id,
-  })
+  const recipientSet = new Set<string>()
+  for (const returningStation of returningStations) {
+    const recipients = await recipientsForRoleWithinScope(tx, returningStation.role_id, {
+      departmentId: sheet.department_id,
+      siteId: sheet.site_id,
+      clientId: sheet.client_id,
+      legalEntityId: sheet.legal_entity_id,
+    })
+    for (const recipient of recipients) recipientSet.add(recipient)
+  }
+  const recipients = [...recipientSet]
   if (recipients.length > 0) {
     await createNotificationRouter().notify(
       {
@@ -1330,7 +1256,7 @@ async function rejectAtDailySheet(
         entity: { type: 'daily_sheet', id: sheet.id },
         recipients: { userIds: recipients },
         titleAr: 'أُعيد كشف يومي إلى محطتكم',
-        bodyAr: `أُعيد كشف ${sheet.department_name_ar} بتاريخ ${sheet.sheet_date} بسبب «${reasonName}»${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`,
+        bodyAr: `أُعيد كشف ${sheet.department_name_ar} بتاريخ ${humanDate(sheet.sheet_date)} بسبب «${reasonName}»${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`,
         link: `/daily-sheets/${sheet.id}/approval`,
         dedupeKey: `daily-sheet-rejection:${instance.id}:${instance.cycle}:${actionId}`,
         sourceRef: { instance_id: instance.id, cycle: instance.cycle, action_id: actionId, reason_code_id: input.reason_code_id },
@@ -1338,386 +1264,7 @@ async function rejectAtDailySheet(
       tx,
     )
   }
-  return { moved_to_station: previousStation, client_approval_state: null }
-}
-
-async function actAtHoldingStation(
-  tx: Tx,
-  station: ApprovalStationRow,
-  input: ActInput,
-  actor: ActorContext,
-): Promise<ActResponse> {
-  const record = await loadRecordForUpdate(tx, input.subject_ref, actor.legalEntityId)
-  if (!record) throw new Error(`attendance_record ${input.subject_ref} does not exist`)
-  if (record.status !== 'in_chain' || record.current_station_id !== station.id) {
-    throw notAtStation(station.id, record.id)
-  }
-  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
-    departmentId: record.department_id,
-    siteId: record.site_id,
-    clientId: record.client_id,
-    legalEntityId: record.legal_entity_id,
-    entryDate: record.entry_date,
-  })
-  const effectiveActor: ActorContext =
-    resolution.actingForUserId !== null
-      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
-      : actor
-
-  const effectiveActorId = effectiveActor.actingForUserId ?? effectiveActor.actorId
-  let completes = true
-  let received = 1
-  if (station.allows_dual) {
-    const { rows } = await tx.query<{ effective: string }>(
-      `SELECT DISTINCT coalesce(acting_for_user_id, actor_id) AS effective
-         FROM approval_action
-        WHERE subject_kind = 'attendance_record' AND subject_ref = $1 AND station_id = $2
-          AND decision = 'approve' AND at > $3`,
-      [record.id, station.id, record.current_station_since],
-    )
-    const effectiveIds = rows.map((r) => r.effective)
-    if (effectiveIds.includes(effectiveActorId)) throw sameApproverTwice(station.id, effectiveActorId)
-    received = effectiveIds.length + 1
-    completes = received >= 2
-  }
-  // rotating (any one member completes) and the plain single-approver station
-  // both complete on the first `approve` — spec §2.2.
-
-  const stations = await loadStationsForChain(tx, station.chain_id)
-  const nextHolding = completes ? nextHoldingStation(stations, station) : null
-  const immediateNext = completes ? stations.find((s) => s.sequence === station.sequence + 1) : undefined
-
-  await insertApprovalAction(tx, {
-    subjectRef: record.id,
-    stationId: station.id,
-    actor: effectiveActor,
-    decision: 'approve',
-    note: input.note,
-    fromStationId: station.id,
-    toStationId: completes ? (nextHolding?.id ?? null) : null,
-    subjectHoursSnapshot: record.payable_seconds,
-  })
-
-  let clientApprovalRow: ClientApprovalRow | null = null
-  if (completes) {
-    if (immediateNext && immediateNext.station_kind === 'client_rep') {
-      clientApprovalRow = await openOrGetClientApproval(tx, record, immediateNext)
-    }
-    if (nextHolding) {
-      // P6-T09 (spec §2.6): the subject is ENTERING a new station, so a breach recorded
-      // against the station it just left must not silently suppress that new station's own
-      // SLA notification — `escalated_at IS NULL` is the escalation job's whole idempotency
-      // guard, and a carried-forward timestamp from the PREVIOUS station would read as
-      // "already notified" for a breach that has not happened yet.
-      await tx.query(
-        `UPDATE attendance_record
-            SET status = 'in_chain', current_station_id = $2, current_station_since = now(), escalated_at = NULL
-          WHERE id = $1`,
-        [record.id, nextHolding.id],
-      )
-    } else {
-      await tx.query(
-        `UPDATE attendance_record SET status = 'approved', current_station_id = NULL, current_station_since = NULL
-          WHERE id = $1`,
-        [record.id],
-      )
-    }
-  }
-
-  const { rows: afterRows } = await tx.query<{ status: string; current_station_id: string | null }>(
-    'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
-    [record.id],
-  )
-  const after = afterRows[0]
-  if (!after) throw new Error(`attendance_record ${record.id} vanished mid-transaction`)
-
-  return {
-    subject: { kind: 'attendance_record', ref: record.id, status: after.status, current_station_id: after.current_station_id },
-    moved_to_station: completes && nextHolding ? mapStationRow(nextHolding) : null,
-    client_approval: clientApprovalRow,
-    dual_progress: station.allows_dual ? { required: 2, received: completes ? 2 : received } : null,
-  }
-}
-
-async function actAtClientStation(
-  tx: Tx,
-  station: ApprovalStationRow,
-  input: ActInput,
-  actor: ActorContext,
-): Promise<ActResponse> {
-  const record = await loadRecordForUpdate(tx, input.subject_ref, actor.legalEntityId)
-  if (!record) throw new Error(`attendance_record ${input.subject_ref} does not exist`)
-
-  const item = await loadClientApprovalForUpdate(tx, record.id, station.id)
-  if (!item || (item.state !== 'pending' && item.state !== 'reopened')) {
-    throw notAtStation(station.id, record.id)
-  }
-  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
-    departmentId: record.department_id,
-    siteId: record.site_id,
-    clientId: record.client_id,
-    legalEntityId: record.legal_entity_id,
-    entryDate: record.entry_date,
-  })
-  const effectiveActor: ActorContext =
-    resolution.actingForUserId !== null
-      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
-      : actor
-
-  const effectiveActorId = effectiveActor.actingForUserId ?? effectiveActor.actorId
-  let completes = true
-  let received = 1
-  if (station.allows_dual) {
-    // The client item's own "current visit" — `opened_at` (this file's own
-    // approximation: `client_approval` carries no `reopened_at` column, only
-    // `reopened_count`, so a reopened item's dual count restarts from its
-    // ORIGINAL opening rather than its latest reopen; untouched by any M-file
-    // in this task's verification loop — see the task's structured report).
-    const { rows } = await tx.query<{ effective: string }>(
-      `SELECT DISTINCT coalesce(acting_for_user_id, actor_id) AS effective
-         FROM approval_action
-        WHERE subject_kind = 'attendance_record' AND subject_ref = $1 AND station_id = $2
-          AND decision = 'approve' AND at > $3`,
-      [record.id, station.id, item.opened_at],
-    )
-    const effectiveIds = rows.map((r) => r.effective)
-    if (effectiveIds.includes(effectiveActorId)) throw sameApproverTwice(station.id, effectiveActorId)
-    received = effectiveIds.length + 1
-    completes = received >= item.required_approvals
-  }
-
-  await insertApprovalAction(tx, {
-    subjectRef: record.id,
-    stationId: station.id,
-    actor: effectiveActor,
-    decision: 'approve',
-    note: input.note,
-    fromStationId: station.id,
-    toStationId: null,
-    subjectHoursSnapshot: record.payable_seconds,
-  })
-
-  const { rows: updatedRows } = await tx.query<ClientApprovalDbRow>(
-    `UPDATE client_approval
-        SET state = CASE WHEN $2 THEN 'approved' ELSE state END,
-            completed_at = CASE WHEN $2 THEN now() ELSE completed_at END,
-            first_action_at = coalesce(first_action_at, now())
-      WHERE id = $1
-      RETURNING ${CLIENT_APPROVAL_COLUMNS}`,
-    [item.id, completes],
-  )
-  const updated = updatedRows[0]
-  if (!updated) throw new Error(`client_approval ${item.id} UPDATE returned no row`)
-
-  return {
-    subject: { kind: 'attendance_record', ref: record.id, status: record.status, current_station_id: record.current_station_id },
-    moved_to_station: null,
-    client_approval: mapClientApprovalRow(updated),
-    dual_progress: station.allows_dual
-      ? { required: item.required_approvals, received: completes ? item.required_approvals : received }
-      : null,
-  }
-}
-
-// ----------------------------------------------------------------- reject()
-
-async function notifyClientApprovalPending(tx: Tx, record: RecordContextRow, clientStation: ApprovalStationRow): Promise<void> {
-  const recipients = await recipientsForRoleWithinScope(tx, clientStation.role_id, {
-    departmentId: record.department_id,
-    siteId: record.site_id,
-    clientId: record.client_id,
-    legalEntityId: record.legal_entity_id,
-  })
-  for (const recipientUserId of recipients) {
-    await writeNotificationDirect(tx, {
-      kind: 'client_approval_pending',
-      legalEntityId: record.legal_entity_id,
-      recipientUserId,
-      entityType: 'attendance_record',
-      entityId: record.id,
-      titleAr: 'إعادة فتح بند موافقة العميل',
-      bodyAr: `تم رفض السجل ${queueItemSubject(record)} من داخل السلسلة الداخلية — أُعيد فتح بند موافقة العميل`,
-    })
-  }
-}
-
-async function notifyRejection(tx: Tx, record: RecordContextRow, chain: ApprovalStationRow[]): Promise<void> {
-  const recipients = new Set<string>()
-  if (record.created_by) {
-    const { rows } = await tx.query<{ id: string }>('SELECT id FROM user_account WHERE id = $1', [record.created_by])
-    // "when it names a user account" — attendance_record.created_by carries no FK (0301).
-    if (rows[0]) recipients.add(rows[0].id)
-  }
-  const supervisorStation = chain.find((s) => s.station_kind === 'supervisor')
-  if (supervisorStation) {
-    const supervisorPool = await recipientsForRoleWithinScope(tx, supervisorStation.role_id, {
-      departmentId: record.department_id,
-      siteId: record.site_id,
-      clientId: record.client_id,
-      legalEntityId: record.legal_entity_id,
-    })
-    for (const id of supervisorPool) recipients.add(id)
-  }
-  for (const recipientUserId of recipients) {
-    await writeNotificationDirect(tx, {
-      kind: 'rejection',
-      legalEntityId: record.legal_entity_id,
-      recipientUserId,
-      entityType: 'attendance_record',
-      entityId: record.id,
-      titleAr: 'رفض العميل',
-      bodyAr: `رفض العميل بند الموافقة للسجل ${queueItemSubject(record)}`,
-    })
-  }
-}
-
-async function rejectAtHoldingStation(
-  tx: Tx,
-  station: ApprovalStationRow,
-  record: RecordContextRow,
-  input: RejectInput,
-  actor: ActorContext,
-): Promise<RejectResponse> {
-  if (record.status !== 'in_chain' || record.current_station_id !== station.id) {
-    throw notAtStation(station.id, record.id)
-  }
-  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
-    departmentId: record.department_id,
-    siteId: record.site_id,
-    clientId: record.client_id,
-    legalEntityId: record.legal_entity_id,
-    entryDate: record.entry_date,
-  })
-  const effectiveActor: ActorContext =
-    resolution.actingForUserId !== null
-      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
-      : actor
-
-  const stations = await loadStationsForChain(tx, station.chain_id)
-  // sequence − 1, EXACTLY (may be the non-holding client station) — what the
-  // ACTION records as `to_station_id` (spec §2.4 ¶4).
-  const stepBack = previousStation(stations, station)
-  // The previous HOLDING station — where the subject actually LANDS.
-  const holdingLanding = previousHoldingStation(stations, station)
-
-  await insertApprovalAction(tx, {
-    subjectRef: record.id,
-    stationId: station.id,
-    actor: effectiveActor,
-    decision: 'reject',
-    reasonCodeId: input.reason_code_id,
-    note: input.note,
-    fromStationId: station.id,
-    toStationId: stepBack?.id ?? null,
-    subjectHoursSnapshot: record.payable_seconds,
-  })
-
-  if (holdingLanding) {
-    // P6-T09: the same reset as `act`'s own forward move, above — a reject steps the
-    // subject BACK to a holding station it may re-breach independently; the station it just
-    // left having been escalated must not suppress that.
-    await tx.query(
-      `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now(), escalated_at = NULL
-        WHERE id = $1`,
-      [record.id, holdingLanding.id],
-    )
-  } else {
-    await tx.query(
-      `UPDATE attendance_record SET status = 'captured', current_station_id = NULL, current_station_since = NULL
-        WHERE id = $1`,
-      [record.id],
-    )
-  }
-
-  let clientApprovalState: ClientApprovalState | null = null
-  if (stepBack && stepBack.station_kind === 'client_rep') {
-    const item = await loadClientApprovalForUpdate(tx, record.id, stepBack.id)
-    if (item && item.state === 'approved') {
-      const { rows } = await tx.query<{ state: ClientApprovalState }>(
-        `UPDATE client_approval
-            SET state = 'reopened', reopened_count = reopened_count + 1, last_reason_code_id = $2
-          WHERE id = $1
-          RETURNING state`,
-        [item.id, input.reason_code_id],
-      )
-      clientApprovalState = rows[0]?.state ?? null
-      await notifyClientApprovalPending(tx, record, stepBack)
-    } else if (item) {
-      clientApprovalState = item.state
-    }
-  }
-
-  return { moved_to_station: holdingLanding ? mapStationRow(holdingLanding) : null, client_approval_state: clientApprovalState }
-}
-
-async function rejectAtClientStation(
-  tx: Tx,
-  station: ApprovalStationRow,
-  record: RecordContextRow,
-  input: RejectInput,
-  actor: ActorContext,
-): Promise<RejectResponse> {
-  const item = await loadClientApprovalForUpdate(tx, record.id, station.id)
-  if (!item || (item.state !== 'pending' && item.state !== 'reopened')) {
-    throw notAtStation(station.id, record.id)
-  }
-  const resolution = await assertStationAuthorization(tx, actor, station.role_id, station.id, {
-    departmentId: record.department_id,
-    siteId: record.site_id,
-    clientId: record.client_id,
-    legalEntityId: record.legal_entity_id,
-    entryDate: record.entry_date,
-  })
-  const effectiveActor: ActorContext =
-    resolution.actingForUserId !== null
-      ? { ...actor, actingForUserId: resolution.actingForUserId, delegationId: resolution.delegationId }
-      : actor
-
-  await insertApprovalAction(tx, {
-    subjectRef: record.id,
-    stationId: station.id,
-    actor: effectiveActor,
-    decision: 'reject',
-    reasonCodeId: input.reason_code_id,
-    note: input.note,
-    fromStationId: station.id,
-    toStationId: null,
-    subjectHoursSnapshot: record.payable_seconds,
-  })
-
-  const { rows } = await tx.query<{ state: ClientApprovalState }>(
-    `UPDATE client_approval SET state = 'rejected', last_reason_code_id = $2 WHERE id = $1 RETURNING state`,
-    [item.id, input.reason_code_id],
-  )
-
-  // Spec §2.4's last bullet — the ONLY reject that never moves `current_station_id`;
-  // the sheet is not blocked, so the record stays exactly where it is.
-  const stations = await loadStationsForChain(tx, station.chain_id)
-  await notifyRejection(tx, record, stations)
-
-  return { moved_to_station: null, client_approval_state: rows[0]?.state ?? null }
-}
-
-// Kept temporarily for the phase-2 edit/reopen transition code; new approval
-// requests are dispatched only through the daily-sheet instance engine.
-void rejectAtHoldingStation
-void rejectAtClientStation
-
-// --------------------------------------------------------------------- queue
-
-type QueueDbRow = {
-  attendance_record_id: string
-  person_id: string
-  person_display_name: string
-  entry_date: string
-  payable_seconds: number
-  device_seconds: number
-  status: string
-  current_station_since: Date | null
-  ca_state: ClientApprovalState | null
-  ca_required: number | null
-  ca_first_action_at: Date | null
-  total_row_count: string
+  return { moved_to_station: previousStation }
 }
 
 // ------------------------------------------------------------------- history
@@ -1776,87 +1323,6 @@ function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
 
 export function createPgApprovalService(): ApprovalService {
   return {
-    async submit(recordIds: string[], _by: WriteContext, tx?: Tx): Promise<SubmitResponse> {
-      const run = async (t: Tx): Promise<SubmitResponse> => {
-        let submitted = 0
-        const skipped: SubmitResponse['skipped'] = []
-        for (const recordId of recordIds) {
-          const { rows } = await t.query<{
-            id: string
-            status: string
-            department_id: string | null
-            site_id: string
-            legal_entity_id: string
-            entry_date: string
-            client_id: string
-          }>(
-            `SELECT ar.id, ar.status, ar.department_id, ar.site_id, ar.legal_entity_id,
-                    ar.entry_date::text AS entry_date, s.client_id
-               FROM attendance_record ar
-               JOIN site s ON s.id = ar.site_id
-              WHERE ar.id = $1
-              FOR UPDATE OF ar`,
-            [recordId],
-          )
-          const record = rows[0]
-          if (!record) throw new Error(`attendance_record ${recordId} does not exist`)
-          if (record.status !== 'captured' && record.status !== 'reopened') {
-            // Already `in_chain`/`approved` (or any other status this phase names) —
-            // untouched, never a second move. P6-FIX-03's `SubmitResponse` reports it
-            // under the same `not_captured` reason `POST /approvals/submit` uses for
-            // an `approved` subject named by id.
-            skipped.push({ attendance_record_id: recordId, reason: 'not_captured' })
-            continue
-          }
-
-          const { rows: chainRows } = await t.query<{ id: string }>(
-            `SELECT id FROM approval_chain
-              WHERE legal_entity_id = $1
-                AND valid_from <= $2::date AND (valid_to IS NULL OR $2::date < valid_to)
-                AND (
-                  (scope_kind = 'department' AND scope_ref = $3)
-                  OR (scope_kind = 'work_package' AND scope_ref = $4)
-                  OR (scope_kind = 'site' AND scope_ref = $5)
-                  OR (scope_kind = 'client' AND scope_ref = $6)
-                  OR (scope_kind = 'legal_entity' AND scope_ref = $1)
-                )
-              ORDER BY CASE scope_kind
-                         WHEN 'department' THEN 1 WHEN 'work_package' THEN 2 WHEN 'site' THEN 3
-                         WHEN 'client' THEN 4 WHEN 'legal_entity' THEN 5 END
-              LIMIT 1`,
-            [record.legal_entity_id, record.entry_date, record.department_id, null, record.site_id, record.client_id],
-          )
-          const chainId = chainRows[0]?.id
-          const stations = chainId ? await loadStationsForChain(t, chainId) : []
-          const first = stations[0]
-          if (!chainId || !first) {
-            // P6-FIX-03: a department (or its site/client/legal-entity ancestor, §2.1)
-            // with NO configured `approval_chain` — or a configured chain with no
-            // stations, a save-time configuration error `ChainService.create`/`.fork`
-            // already refuses — has nowhere to move this record TO. SKIPPED, never
-            // thrown: this method now runs from TWO bulk producers (the daily-sheet
-            // SIGN path, a creator's own multi-record submission) where one record's
-            // missing configuration must not roll back every OTHER record's move.
-            // `ChainNotResolved` (409) stays reserved for `ChainService.resolve`,
-            // called from a place the caller can act on the refusal directly
-            // (`chain.service.ts`'s own resolve route, `subscriptions/close.ts`'s
-            // fallback) — never here.
-            skipped.push({ attendance_record_id: recordId, reason: 'no_chain' })
-            continue
-          }
-          await t.query(
-            `UPDATE attendance_record SET status = 'in_chain', current_station_id = $2, current_station_since = now()
-              WHERE id = $1`,
-            [recordId, first.id],
-          )
-          submitted += 1
-        }
-        return { submitted, skipped }
-      }
-      if (tx) return run(tx)
-      return withTransaction(run)
-    },
-
     async startDailySheet(
       dailySheetId: string,
       route: string[],
@@ -1908,6 +1374,7 @@ export function createPgApprovalService(): ApprovalService {
           route,
           stationScopeForSheet(sheet),
         )
+        const effectiveRoute = plan.entries.map((entry) => entry.station.id)
         const instanceId = ulid()
         await t.query(
           `INSERT INTO approval_instance
@@ -1937,7 +1404,7 @@ export function createPgApprovalService(): ApprovalService {
           actor,
           decision: 'submit',
           fromStationId: null,
-          toStationId: route[0] ?? null,
+          toStationId: effectiveRoute[0] ?? null,
           subjectHoursSnapshot: totalSeconds,
         })
         await appendInstanceStep(t, {
@@ -1949,7 +1416,7 @@ export function createPgApprovalService(): ApprovalService {
         await applyDailySheetRoute(t, {
           sheet,
           instanceId,
-          route,
+          route: effectiveRoute,
           plan,
           sourceStation: preparer,
           sourceActionId: actionId,
@@ -1963,14 +1430,13 @@ export function createPgApprovalService(): ApprovalService {
     },
 
     async act(stationId: string, input: ActInput, actor: ActorContext): Promise<ActResponse> {
-      if (input.subject_kind === 'attendance_record') throw attendanceRequiresDailySheet(input.subject_ref)
+      if ((input as { subject_kind: string }).subject_kind !== 'daily_sheet') {
+        throw stationSubjectKindInvalid((input as { subject_kind: string }).subject_kind, input.subject_ref)
+      }
       return withTransaction(async (tx) => {
         const station = await loadStationById(tx, stationId, actor.legalEntityId)
         if (!station) throw new Error(`approval_station ${stationId} does not exist`)
-        if (input.subject_kind === 'daily_sheet') return actAtDailySheet(tx, station, input, actor)
-        return station.station_kind === 'client_rep'
-          ? actAtClientStation(tx, station, input, actor)
-          : actAtHoldingStation(tx, station, input, actor)
+        return actAtDailySheet(tx, station, input, actor)
       })
     },
 
@@ -1980,24 +1446,17 @@ export function createPgApprovalService(): ApprovalService {
       input: RejectInput,
       actor: ActorContext,
     ): Promise<RejectResponse> {
-      if (subjectKind === 'daily_sheet') {
-        return withTransaction(async (tx) => {
-          const station = await loadStationById(tx, input.station_id, actor.legalEntityId)
-          if (!station) throw new Error(`approval_station ${input.station_id} does not exist`)
-          return rejectAtDailySheet(tx, station, subjectRef, input, actor)
-        })
-      }
-      if (subjectKind !== 'attendance_record') {
-        // accounting_period/leave_request/advance rejection is a different
-        // workflow's own route (spec §2.3, §2.7).
-        throw new Error(`ApprovalService.reject: subject_kind ${subjectKind} is not implemented by P6-T03`)
-      }
-      throw attendanceRequiresDailySheet(subjectRef)
+      if (subjectKind !== 'daily_sheet') throw stationSubjectKindInvalid(subjectKind, subjectRef)
+      return withTransaction(async (tx) => {
+        const station = await loadStationById(tx, input.station_id, actor.legalEntityId)
+        if (!station) throw new Error(`approval_station ${input.station_id} does not exist`)
+        return rejectAtDailySheet(tx, station, subjectRef, input, actor)
+      })
     },
 
     async dailySheetApproval(dailySheetId: string, actor: ActorContext): Promise<DailySheetApprovalResponse> {
       return withTransaction(async (tx) => {
-        const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId)
+        const sheet = await loadDailySheetForUpdate(tx, dailySheetId, actor.legalEntityId, false)
         if (!sheet) throw new Error(`daily_sheet ${dailySheetId} does not exist`)
         // Verify client ownership before reading worker rows or exposing the path.
         await assertDailySheetActorClient(tx, sheet, actor)
@@ -2131,7 +1590,26 @@ export function createPgApprovalService(): ApprovalService {
 
     async inbox(query: ApprovalInboxQuery, actor: ActorContext): Promise<ApprovalInboxResponse> {
       return withTransaction(async (tx) => {
-        const { rows } = await tx.query<{
+        if (query.with_receipt && (!query.station_id || !query.department_id || !query.date_from || !query.date_to)) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'يتطلب تسجيل عرض الاستثناءات تحديد المحطة والقسم وفترة التاريخ',
+            messageEn: 'with_receipt requires station_id, department_id, date_from and date_to',
+            details: {
+              fields: ['station_id', 'department_id', 'date_from', 'date_to']
+                .filter((field) => !query[field as keyof ApprovalInboxQuery])
+                .map((path) => ({
+                  path,
+                  code: 'required_for_receipt',
+                  message_en: `${path} is required when with_receipt=true`,
+                  message_ar: 'هذا الحقل مطلوب عند تسجيل عرض قائمة الاستثناءات',
+                })),
+            },
+          })
+        }
+
+        const { rows: candidates } = await tx.query<{
           daily_sheet_id: string
           instance_id: string
           cycle: number
@@ -2149,7 +1627,10 @@ export function createPgApprovalService(): ApprovalService {
           current_station_id: string
           current_station_kind: ApprovalStationRow['station_kind']
           current_station_since: Date
+          action_station_id: string
+          action_station_ordinal: number
           rejection_reason_code_id: string | null
+          rejection_reason_ar: string | null
           rejection_note: string | null
           rejection_at: Date | null
           worker_count: number
@@ -2162,26 +1643,45 @@ export function createPgApprovalService(): ApprovalService {
                   ds.sheet_date::text AS sheet_date, sender.actor_id AS submitted_by,
                   submitter.display_name AS submitted_by_name_ar,
                   station.id AS current_station_id, station.station_kind AS current_station_kind,
-                  ai.current_station_since, rejection.reason_code_id,
+                  ai.current_station_since, action_station.id AS action_station_id,
+                  active_step.ordinal AS action_station_ordinal, rejection.reason_code_id,
+                  rejection.reason_ar AS rejection_reason_ar,
                   rejection.note AS rejection_note, rejection.at AS rejection_at,
                   worker_stats.worker_count, worker_stats.payable_seconds
              FROM approval_instance ai
-             JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
+             JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
              JOIN department d ON d.id = ds.department_id
              JOIN site s ON s.id = ds.site_id
              JOIN client c ON c.id = s.client_id
              JOIN approval_station station ON station.id = ai.current_station_id
+             JOIN LATERAL (
+               SELECT step.station_id, step.ordinal
+                 FROM approval_instance_step step
+                WHERE step.instance_id = ai.id AND step.popped_at IS NULL
+                  AND (
+                    (ai.state = 'at_station' AND step.station_id = ai.current_station_id)
+                    OR (ai.state = 'returned' AND step.group_id = (
+                      SELECT current_step.group_id
+                        FROM approval_instance_step current_step
+                       WHERE current_step.instance_id = ai.id AND current_step.popped_at IS NULL
+                       ORDER BY current_step.ordinal DESC LIMIT 1
+                    ))
+                  )
+                ORDER BY step.ordinal DESC
+             ) active_step ON true
+             JOIN approval_station action_station ON action_station.id = active_step.station_id
              LEFT JOIN LATERAL (
                SELECT action.actor_id
-                 FROM approval_instance_step step
-                 JOIN approval_action action ON action.id = step.entered_by_action_id
-                WHERE step.instance_id = ai.id AND step.popped_at IS NULL
-                ORDER BY step.ordinal DESC LIMIT 1
+                 FROM approval_action action
+                WHERE action.instance_id = ai.id AND action.decision = 'submit'
+                ORDER BY action.at DESC, action.id DESC LIMIT 1
              ) sender ON true
              LEFT JOIN user_account submitter ON submitter.id = sender.actor_id
              LEFT JOIN LATERAL (
-               SELECT action.reason_code_id, action.note, action.at
+               SELECT action.reason_code_id, reason.name_ar AS reason_ar, action.note, action.at
                  FROM approval_action action
+                 LEFT JOIN reason_code reason
+                   ON reason.id = action.reason_code_id AND reason.legal_entity_id = ai.legal_entity_id
                 WHERE action.instance_id = ai.id AND action.decision = 'reject'
                 ORDER BY action.at DESC, action.id DESC LIMIT 1
              ) rejection ON true
@@ -2197,9 +1697,9 @@ export function createPgApprovalService(): ApprovalService {
               AND ($4::text IS NULL OR d.id = $4)
               AND ($5::date IS NULL OR ds.sheet_date >= $5::date)
               AND ($6::date IS NULL OR ds.sheet_date <= $6::date)
-              AND ($7::text IS NULL OR station.id = $7)
+              AND ($7::text IS NULL OR action_station.id = $7)
               AND ($8::text <> 'external' OR (
-                station.station_kind = 'client_rep' AND EXISTS (
+                action_station.station_kind = 'client_rep' AND EXISTS (
                   SELECT 1 FROM external_user_link link
                   JOIN user_account external_account ON external_account.id = link.user_account_id
                   WHERE link.user_account_id = $9 AND link.client_id = c.id
@@ -2207,7 +1707,9 @@ export function createPgApprovalService(): ApprovalService {
                     AND link.offboarded_at IS NULL
                     AND (link.reverify_due_at IS NULL OR link.reverify_due_at >= $10::timestamptz)
                 )
-              ))`,
+              ))
+            ORDER BY CASE ai.state WHEN 'returned' THEN 0 ELSE 1 END,
+                     ai.current_station_since, ds.sheet_date, ds.id, active_step.ordinal DESC`,
           [
             actor.legalEntityId,
             query.client_id ?? null,
@@ -2221,11 +1723,21 @@ export function createPgApprovalService(): ApprovalService {
             businessDateStart(today()),
           ],
         )
-        const visible: ApprovalInboxResponse['rows'] = []
-        for (const row of rows) {
-          const station = await loadStationById(tx, row.current_station_id, actor.legalEntityId)
-          if (!station) continue
-          const authorization = await eligibilityAtStation(tx, actor, station, {
+        const stationCache = new Map<string, ApprovalStationRow>()
+        const visible = new Map<string, {
+          row: (typeof candidates)[number]
+          actingForUserId: string | null
+        }>()
+        for (const row of candidates) {
+          if (visible.has(row.instance_id)) continue
+          let actionStation = stationCache.get(row.action_station_id)
+          if (!actionStation) {
+            const loaded = await loadStationById(tx, row.action_station_id, actor.legalEntityId)
+            if (!loaded) continue
+            actionStation = loaded
+            stationCache.set(actionStation.id, actionStation)
+          }
+          const authorization = await eligibilityAtStation(tx, actor, actionStation, {
             departmentId: row.department_id,
             siteId: row.site_id,
             clientId: row.client_id,
@@ -2233,66 +1745,149 @@ export function createPgApprovalService(): ApprovalService {
             entryDate: row.sheet_date,
           })
           if (!authorization) continue
-          visible.push({
-            daily_sheet_id: row.daily_sheet_id,
-            instance_id: row.instance_id,
-            cycle: row.cycle,
-            state: row.state,
-            client_id: row.client_id,
-            client_name_ar: row.client_name_ar,
-            site_id: row.site_id,
-            site_name_ar: row.site_name_ar,
-            department_id: row.department_id,
-            department_name_ar: row.department_name_ar,
-            sheet_date: row.sheet_date,
-            submitted_by: row.submitted_by ?? '',
-            submitted_by_name_ar: row.submitted_by_name_ar ?? 'غير معروف',
-            current_station_id: row.current_station_id,
-            current_station_kind: row.current_station_kind,
-            current_station_since: row.current_station_since.toISOString(),
-            acting_for_user_id: authorization.actingForUserId,
-            latest_rejection: row.rejection_reason_code_id && row.rejection_at
-              ? {
-                  reason_code_id: row.rejection_reason_code_id,
-                  note: row.rejection_note,
-                  at: row.rejection_at.toISOString(),
-                }
-              : null,
-            worker_count: row.worker_count,
-            payable_seconds: row.payable_seconds,
-            path: await loadApprovalPath(tx, row.instance_id),
-            workers: (await loadDailySheetSnapshot(tx, row.daily_sheet_id)).rows.map((worker) => ({
-              attendance_record_id: worker.attendance_record_id,
-              person_id: worker.person_id,
-              person_name_ar: worker.person_name_ar,
-              employment_contract_id: worker.employment_contract_id,
-              payable_seconds: worker.payable_seconds,
-              manual_in_at: worker.manual_in_at ? new Date(worker.manual_in_at).toISOString() : null,
-              manual_out_at: worker.manual_out_at ? new Date(worker.manual_out_at).toISOString() : null,
-              first_in_at: worker.first_in_at ? new Date(worker.first_in_at).toISOString() : null,
-              last_out_at: worker.last_out_at ? new Date(worker.last_out_at).toISOString() : null,
-              times_unknown: worker.times_unknown,
-              out_of_roster: worker.out_of_roster,
-              out_of_roster_accepted: worker.out_of_roster_accepted_by !== null,
-              day_kind: worker.day_kind,
-              basic_seconds: worker.basic_seconds,
-              overtime_seconds: worker.overtime_seconds,
-              rest_day_seconds: worker.rest_day_seconds,
-              holiday_seconds: worker.holiday_seconds,
-              authorised_overtime_seconds: worker.authorised_overtime_seconds,
-              unauthorised_overtime_seconds: worker.unauthorised_overtime_seconds,
-              source_flag: worker.source_flag,
-            })),
-          })
+          visible.set(row.instance_id, { row, actingForUserId: authorization.actingForUserId })
         }
-        visible.sort((a, b) => {
-          if (a.state !== b.state) return a.state === 'returned' ? -1 : 1
-          return a.current_station_since.localeCompare(b.current_station_since) || a.sheet_date.localeCompare(b.sheet_date)
+
+        const visibleRows = [...visible.values()].map((item) => item.row)
+        const sheetIds = visibleRows.map((row) => row.daily_sheet_id)
+        const { rows: sheetRecords } = await tx.query<{
+          daily_sheet_id: string
+          attendance_record_id: string
+        }>(
+          `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id
+             FROM daily_sheet ds
+             JOIN attendance_record ar
+               ON ar.legal_entity_id = ds.legal_entity_id
+              AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+            WHERE ds.id = ANY($1::text[])
+            ORDER BY ds.id, ar.employment_contract_id, ar.id`,
+          [sheetIds],
+        )
+        const flagsByRecord = await loadInboxFlags(tx, sheetRecords.map((row) => row.attendance_record_id), actor.actorId)
+        const flaggedRecordsBySheet = new Map<string, number>()
+        for (const record of sheetRecords) {
+          if ((flagsByRecord.get(record.attendance_record_id)?.length ?? 0) > 0) {
+            flaggedRecordsBySheet.set(record.daily_sheet_id, (flaggedRecordsBySheet.get(record.daily_sheet_id) ?? 0) + 1)
+          }
+        }
+        const flaggedCount = visibleRows.filter((row) => (flaggedRecordsBySheet.get(row.daily_sheet_id) ?? 0) > 0).length
+
+        const actorForIds = [...new Set([...visible.values()].flatMap((item) => item.actingForUserId ? [item.actingForUserId] : []))]
+        const namesByActor = new Map<string, string>()
+        if (actorForIds.length > 0) {
+          const { rows: names } = await tx.query<{ id: string; display_name: string }>(
+            'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[])',
+            [actorForIds],
+          )
+          for (const name of names) namesByActor.set(name.id, name.display_name)
+        }
+
+        let viewReceiptId: string | null = null
+        if (query.with_receipt) {
+          viewReceiptId = ulid()
+          await tx.query(
+            `INSERT INTO station_view_receipt
+               (id, legal_entity_id, station_id, actor_id, scope_ref, subject_count, flagged_count)
+             VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)`,
+            [
+              viewReceiptId,
+              actor.legalEntityId,
+              query.station_id,
+              actor.actorId,
+              JSON.stringify({
+                department_id: query.department_id,
+                date_from: query.date_from,
+                date_to: query.date_to,
+              }),
+              visibleRows.length,
+              flaggedCount,
+            ],
+          )
+        }
+
+        const filteredRows = visibleRows.filter((row) => {
+          if (query.flagged === undefined) return true
+          const hasFlags = (flaggedRecordsBySheet.get(row.daily_sheet_id) ?? 0) > 0
+          return query.flagged ? hasFlags : !hasFlags
         })
         const offset = (query.page - 1) * query.limit
+        const { rows: pageIds } = await tx.query<{ instance_id: string }>(
+          `SELECT page.instance_id
+             FROM unnest($1::text[]) WITH ORDINALITY AS page(instance_id, position)
+            ORDER BY page.position OFFSET $2 LIMIT $3`,
+          [filteredRows.map((row) => row.instance_id), offset, query.limit],
+        )
+        const pageEntries = pageIds.flatMap((page) => {
+          const entry = visible.get(page.instance_id)
+          return entry ? [entry] : []
+        })
+        const pageInstanceIds = pageEntries.map((entry) => entry.row.instance_id)
+        const pageSheetIds = pageEntries.map((entry) => entry.row.daily_sheet_id)
+        const [paths, snapshots] = await Promise.all([
+          loadApprovalPaths(tx, pageInstanceIds),
+          loadDailySheetSnapshots(tx, pageSheetIds),
+        ])
+        const pageRows: ApprovalInboxResponse['rows'] = pageEntries.map(({ row, actingForUserId }) => ({
+          daily_sheet_id: row.daily_sheet_id,
+          instance_id: row.instance_id,
+          cycle: row.cycle,
+          state: row.state,
+          client_id: row.client_id,
+          client_name_ar: row.client_name_ar,
+          site_id: row.site_id,
+          site_name_ar: row.site_name_ar,
+          department_id: row.department_id,
+          department_name_ar: row.department_name_ar,
+          sheet_date: row.sheet_date,
+          submitted_by: row.submitted_by ?? '',
+          submitted_by_name_ar: row.submitted_by_name_ar ?? 'غير معروف',
+          current_station_id: row.current_station_id,
+          current_station_kind: row.current_station_kind,
+          current_station_since: row.current_station_since.toISOString(),
+          action_station_id: row.action_station_id,
+          acting_for_user_id: actingForUserId,
+          acting_for_display_name: actingForUserId ? namesByActor.get(actingForUserId) ?? 'غير معروف' : null,
+          latest_rejection: row.rejection_reason_code_id && row.rejection_at
+            ? {
+                reason_code_id: row.rejection_reason_code_id,
+                reason_ar: row.rejection_reason_ar ?? row.rejection_reason_code_id,
+                note: row.rejection_note,
+                at: row.rejection_at.toISOString(),
+              }
+            : null,
+          worker_count: row.worker_count,
+          payable_seconds: row.payable_seconds,
+          flagged_count: flaggedRecordsBySheet.get(row.daily_sheet_id) ?? 0,
+          path: paths.get(row.instance_id) ?? [],
+          workers: (snapshots.get(row.daily_sheet_id)?.rows ?? []).map((worker) => ({
+            attendance_record_id: worker.attendance_record_id,
+            person_id: worker.person_id,
+            person_name_ar: worker.person_name_ar,
+            employment_contract_id: worker.employment_contract_id,
+            payable_seconds: worker.payable_seconds,
+            manual_in_at: worker.manual_in_at ? new Date(worker.manual_in_at).toISOString() : null,
+            manual_out_at: worker.manual_out_at ? new Date(worker.manual_out_at).toISOString() : null,
+            first_in_at: worker.first_in_at ? new Date(worker.first_in_at).toISOString() : null,
+            last_out_at: worker.last_out_at ? new Date(worker.last_out_at).toISOString() : null,
+            times_unknown: worker.times_unknown,
+            out_of_roster: worker.out_of_roster,
+            out_of_roster_accepted: worker.out_of_roster_accepted_by !== null,
+            day_kind: worker.day_kind,
+            basic_seconds: worker.basic_seconds,
+            overtime_seconds: worker.overtime_seconds,
+            rest_day_seconds: worker.rest_day_seconds,
+            holiday_seconds: worker.holiday_seconds,
+            authorised_overtime_seconds: worker.authorised_overtime_seconds,
+            unauthorised_overtime_seconds: worker.unauthorised_overtime_seconds,
+            source_flag: worker.source_flag,
+            flags: flagsByRecord.get(worker.attendance_record_id) ?? [],
+          })),
+        }))
         return {
-          rows: visible.slice(offset, offset + query.limit),
-          total_row_count: visible.length,
+          rows: pageRows,
+          total_row_count: filteredRows.length,
+          flagged_count: flaggedCount,
+          view_receipt_id: viewReceiptId,
           totals: {},
         }
       })
@@ -2302,216 +1897,31 @@ export function createPgApprovalService(): ApprovalService {
       subjectKind: ApprovalSubjectKind,
       subjectRef: string,
       query: HistoryQuery,
+      actor: ActorContext,
     ): Promise<HistoryResponse> {
-      const pool = appPool()
-      return pagedList<ApprovalActionHistoryRow, Record<string, never>>(pool, {
-        select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
-          'aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at, ' +
-          'aa.batch_id, aa.instance_id, aa.group_id, aa.carried, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
-          'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name',
-        from: 'approval_action aa JOIN user_account actor ON actor.id = aa.actor_id ' +
-          'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id',
-        where: 'aa.subject_kind = $1 AND aa.subject_ref = $2',
-        values: [subjectKind, subjectRef],
-        orderBy: ['at DESC', 'id DESC'],
-        mapRow: (raw) => mapHistoryRow(raw as unknown as HistoryDbRow),
-        mapTotals: () => ({}),
-        page: pageOf(query),
+      if (subjectKind !== 'daily_sheet') throw new Error(`${subjectKind} ${subjectRef} does not exist`)
+      return withTransaction(async (tx) => {
+        const sheet = await loadDailySheetForUpdate(tx, subjectRef, actor.legalEntityId, false)
+        if (!sheet) throw new Error(`daily_sheet ${subjectRef} does not exist`)
+        await assertDailySheetActorClient(tx, sheet, actor)
+        return pagedList<ApprovalActionHistoryRow, Record<string, never>>(tx, {
+          select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
+            'aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at, ' +
+            'aa.batch_id, aa.instance_id, aa.group_id, aa.carried, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
+            'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name',
+          from: 'approval_action aa JOIN user_account actor ON actor.id = aa.actor_id ' +
+            'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id',
+          where: 'aa.subject_kind = $1 AND aa.subject_ref = $2 AND aa.legal_entity_id = $3',
+          values: [subjectKind, subjectRef, actor.legalEntityId],
+          orderBy: ['at DESC', 'id DESC'],
+          mapRow: (raw) => mapHistoryRow(raw as unknown as HistoryDbRow),
+          mapTotals: () => ({}),
+          page: pageOf(query),
+        })
       })
     },
 
-    async queue(stationId: string, query: ApprovalQueueQuery, actor: ActorContext): Promise<ApprovalQueueResponse> {
-      const pool = appPool()
-      const station = await loadStationById(pool, stationId, actor.legalEntityId)
-      if (!station) throw new Error(`approval_station ${stationId} does not exist`)
-      // PD-472: an external session reads a CLIENT station's queue and nothing else —
-      // `portals.client.view` opens the route, the station's kind decides the station
-      // (M5 §2: a rep on the HR station's queue is 403, realm first).
-      if (actor.realm === 'external' && station.station_kind !== 'client_rep') {
-        throw new DomainError({
-          code: DOMAIN_ERROR_CODES.PermissionDenied,
-          status: 403,
-          messageAr: 'ليست لديك صلاحية لهذا الإجراء',
-          messageEn: `an external session may read a client station's queue only — ${stationId} is ${station.station_kind}`,
-          details: { station_id: stationId, station_kind: station.station_kind },
-        })
-      }
 
-      const values: unknown[] = [actor.legalEntityId, stationId]
-      const filters = ['ar.legal_entity_id = $1']
-      if (station.holds_subject) {
-        filters.push(`ar.current_station_id = $2`, `ar.status = 'in_chain'`)
-      } else {
-        filters.push(`ca.station_id = $2`, `ca.state IN ('pending', 'reopened')`)
-      }
-      if (query.department_id !== undefined) {
-        values.push(query.department_id)
-        filters.push(`ar.department_id = $${values.length}`)
-      }
-      if (query.date_from !== undefined) {
-        values.push(query.date_from)
-        filters.push(`ar.entry_date >= $${values.length}::date`)
-      }
-      if (query.date_to !== undefined) {
-        values.push(query.date_to)
-        filters.push(`ar.entry_date <= $${values.length}::date`)
-      }
-
-      {
-        const flagActorParam = values.length + 1
-        values.push(actor.actorId)
-        const flagDepartmentParam = values.length + 1
-        values.push(query.department_id ?? '')
-        const flagDateFromParam = values.length + 1
-        values.push(query.date_from ?? '')
-        const flagDateToParam = values.length + 1
-        values.push(query.date_to ?? '')
-        const flagExpression = [
-          'EXISTS (SELECT 1 FROM approval_subject_flag asf',
-          ' WHERE asf.attendance_record_id = ar.id)',
-          'OR EXISTS (SELECT 1 FROM audit_event ae',
-          " WHERE ae.entity_type = 'attendance_record'",
-          '   AND ae.entity_id = ar.id',
-          '   AND EXISTS (SELECT 1 FROM station_view_receipt svr',
-          '    WHERE svr.actor_id = $' + flagActorParam,
-          "      AND svr.scope_ref ->> 'department_id' = $" + flagDepartmentParam,
-          "      AND svr.scope_ref ->> 'date_from' = $" + flagDateFromParam,
-          "      AND svr.scope_ref ->> 'date_to' = $" + flagDateToParam,
-          '      AND svr.viewed_at < ae.at',
-          '   ))',
-        ].join(' ')
-        if (query.flagged !== undefined) {
-          values.push(query.flagged)
-        }
-        const flaggedParam = values.length
-        const flaggedWhere = query.flagged === undefined ? '' : 'WHERE has_flag = $' + flaggedParam
-        const limitParam = values.length + 1
-        const offsetParam = values.length + 2
-        const candidateSelect = [
-          'ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,',
-          'ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,',
-          'ar.current_station_since, ca.state AS ca_state, ca.required_approvals AS ca_required,',
-          'ca.first_action_at AS ca_first_action_at,',
-          'CASE WHEN (' + flagExpression + ') THEN TRUE ELSE FALSE END AS has_flag',
-        ].join(' ')
-        const sql = [
-          'WITH candidate AS MATERIALIZED (',
-          '  SELECT ' + candidateSelect,
-          '    FROM attendance_record ar',
-          '    JOIN person p ON p.id = ar.person_id',
-          '    LEFT JOIN client_approval ca ON ca.attendance_record_id = ar.id',
-          '   WHERE ' + filters.join(' AND '),
-          '),',
-          'filtered AS MATERIALIZED (',
-          '  SELECT * FROM candidate',
-          '  ' + flaggedWhere,
-          '),',
-          'aggregate AS (',
-          '  SELECT (SELECT count(*)::int FROM filtered) AS total_row_count,',
-          '         (SELECT count(*)::int FROM candidate WHERE has_flag) AS flagged_count,',
-          '         (SELECT count(*)::int FROM candidate) AS subject_count',
-          '),',
-          'page AS (',
-          '  SELECT filtered.*, TRUE AS __paged_list_row_present',
-          '    FROM filtered',
-          '   ORDER BY entry_date ASC, attendance_record_id ASC',
-          '   LIMIT $' + limitParam + ' OFFSET $' + offsetParam,
-          ')',
-          'SELECT page.*, aggregate.total_row_count, aggregate.flagged_count, aggregate.subject_count',
-          '  FROM aggregate',
-          '  LEFT JOIN page ON true',
-          ' ORDER BY page.entry_date ASC, page.attendance_record_id ASC',
-        ].join('\n')
-        const { rows } = await pool.query<Record<string, unknown>>(
-          sql,
-          [...values, query.limit, (query.page - 1) * query.limit],
-        )
-        const aggregate = rows[0] ?? {}
-        const pageRows = rows.filter((row) => row.__paged_list_row_present === true)
-        const pageIds = pageRows.map((row) => String(row.attendance_record_id))
-        const flagsMap = await createBatchService().flagsFor(pageIds, actor.actorId, {
-          departmentId: query.department_id ?? '',
-          dateFrom: query.date_from ?? '',
-          dateTo: query.date_to ?? '',
-        })
-        const flaggedCount = Number(aggregate.flagged_count ?? 0)
-        let viewReceiptId: string | null = null
-        if (query.with_receipt) {
-          const id = ulid()
-          await pool.query(
-            `INSERT INTO station_view_receipt (id, station_id, actor_id, scope_ref, subject_count, flagged_count)
-             VALUES ($1, $2, $3, $4::jsonb, $5, $6)`,
-            [
-              id,
-              stationId,
-              actor.actorId,
-              JSON.stringify({
-                department_id: query.department_id ?? null,
-                date_from: query.date_from ?? null,
-                date_to: query.date_to ?? null,
-              }),
-              Number(aggregate.subject_count ?? 0),
-              flaggedCount,
-            ],
-          )
-          viewReceiptId = id
-        }
-        return {
-          rows: pageRows.map((raw) => {
-            const row = raw as unknown as QueueDbRow
-            return {
-              attendance_record_id: row.attendance_record_id,
-              person_id: row.person_id,
-              person_display_name: row.person_display_name,
-              entry_date: row.entry_date,
-              payable_seconds: row.payable_seconds,
-              device_seconds: row.device_seconds,
-              status: row.status,
-              current_station_since: row.current_station_since
-                ? row.current_station_since.toISOString()
-                : null,
-              flags: flagsMap[row.attendance_record_id] ?? [],
-              client_approval:
-                row.ca_state && row.ca_required !== null
-                  ? {
-                      state: row.ca_state,
-                      required_approvals: row.ca_required,
-                      received: row.ca_first_action_at ? 1 : 0,
-                    }
-                  : null,
-            }
-          }),
-          total_row_count: Number(aggregate.total_row_count ?? 0),
-          flagged_count: flaggedCount,
-          view_receipt_id: viewReceiptId,
-          totals: {},
-        }
-      }
-
-    },
-
-    async reopen(recordIds: string[], _reason: string, tx?: Tx): Promise<void> {
-      const run = async (t: Tx): Promise<void> => {
-        for (const recordId of recordIds) {
-          const { rows } = await t.query<{ id: string }>(
-            `UPDATE attendance_record SET status = 'reopened', current_station_id = NULL, current_station_since = NULL, escalated_at = NULL
-              WHERE id = $1 AND status = 'approved'
-              RETURNING id`,
-            [recordId],
-          )
-          // FR-ROS-6: "re-opens the touched APPROVED days only" — a record not
-          // currently `approved` is silently skipped, never forced.
-          if (rows.length === 0) continue
-          await t.query(
-            `UPDATE client_approval SET state = 'reopened', reopened_count = reopened_count + 1
-              WHERE attendance_record_id = $1 AND state = 'approved'`,
-            [recordId],
-          )
-        }
-      }
-      if (tx) await run(tx)
-      else await withTransaction(run)
-    },
   }
 }
 
@@ -2534,129 +1944,5 @@ export async function subjectLegalEntityId(
     )
     return rows[0]?.legal_entity_id
   }
-  if (subjectKind !== 'attendance_record') return undefined
-  const { rows } = await appPool().query<{ legal_entity_id: string }>(
-    'SELECT legal_entity_id FROM attendance_record WHERE id = $1',
-    [subjectRef],
-  )
-  return rows[0]?.legal_entity_id
-}
-
-// ---------------------------------------------------------- client/pending read
-
-type ClientPendingDbRow = {
-  id: string
-  legal_entity_id: string
-  attendance_record_id: string
-  station_id: string
-  commercial_contract_id: string | null
-  state: ClientApprovalState
-  required_approvals: number
-  opened_at: Date
-  first_action_at: Date | null
-  completed_at: Date | null
-  reopened_count: number
-  last_reason_code_id: string | null
-  escalated_at: Date | null
-  person_id: string
-  entry_date: string
-  department_id: string | null
-  person_name_ar: string
-  department_name_ar: string | null
-  age_hours: number
-}
-
-/**
- * NOT part of `ApprovalService` — `GET /approvals/client/pending` (spec §2.6,
- * §4). `ClientApprovalService.pending` (`index.ts`) is P6-T04's, and its
- * factory still throws `owedBy(...)`; the brief assigns THIS read to T03
- * ("the aging/escalation half is T09's, this is the read"), so
- * `approval.controller.ts` calls this function directly rather than the
- * still-throwing T04 service. Takes the caller's `ScopeContext` (unlike this
- * file's other exports) because it is the one route here answering a LIST
- * shape addressed by a `client_id` query param, not a path `:id` — the same
- * `scoped()` fail-closed predicate CONVENTIONS §4 asks for everywhere else.
- */
-export async function clientPendingRead(query: ClientPendingQuery, ctx: ScopeContext): Promise<ClientPendingResponse> {
-  const scopedQuery = scoped(
-    {
-      text: `
-        SELECT ca.id, ca.legal_entity_id, ca.attendance_record_id, ca.station_id, ca.commercial_contract_id,
-               ca.state, ca.required_approvals, ca.opened_at, ca.first_action_at, ca.completed_at,
-               ca.reopened_count, ca.last_reason_code_id, ca.escalated_at,
-               ar.person_id, person.name_ar AS person_name_ar,
-               ar.entry_date::text AS entry_date, ar.department_id,
-               department.name_ar AS department_name_ar,
-               GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - ca.opened_at)) / 3600))::int AS age_hours
-          FROM client_approval ca
-          JOIN attendance_record ar ON ar.id = ca.attendance_record_id
-          JOIN site s ON s.id = ar.site_id
-          JOIN person ON person.id = ar.person_id
-          LEFT JOIN department ON department.id = ar.department_id
-         WHERE s.client_id = $1
-           AND ar.entry_date >= $2::date
-           AND ar.entry_date < ($2::date + INTERVAL '1 month')
-           AND ca.state = 'pending'
-      `,
-      values: [query.client_id, `${query.period}-01`],
-    },
-    ctx,
-    { legal_entity: 'ca.legal_entity_id' },
-  )
-  const result = await pagedList<ClientPendingResponse['rows'][number], {
-    pending_person_days: number
-    oldest_age_hours: number | null
-    oldest_attendance_record_id: string | null
-  }>(appPool(), {
-    select: 'pending.*',
-    from: '(' + scopedQuery.text + ') AS pending',
-    values: scopedQuery.values,
-    orderBy: ['opened_at ASC', 'id ASC'],
-    aggregates: {
-      pending_person_days: 'count(*)::int',
-      oldest_age_hours: '(array_agg(age_hours ORDER BY opened_at ASC, id ASC))[1]::int',
-      oldest_attendance_record_id: '(array_agg(attendance_record_id ORDER BY opened_at ASC, id ASC))[1]',
-    },
-    mapRow: (raw) => {
-      const row = raw as unknown as ClientPendingDbRow
-      return {
-        id: row.id,
-        legal_entity_id: row.legal_entity_id,
-        attendance_record_id: row.attendance_record_id,
-        station_id: row.station_id,
-        commercial_contract_id: row.commercial_contract_id,
-        state: row.state,
-        required_approvals: row.required_approvals,
-        opened_at: row.opened_at.toISOString(),
-        first_action_at: row.first_action_at ? row.first_action_at.toISOString() : null,
-        completed_at: row.completed_at ? row.completed_at.toISOString() : null,
-        reopened_count: row.reopened_count,
-        last_reason_code_id: row.last_reason_code_id,
-        escalated_at: row.escalated_at ? row.escalated_at.toISOString() : null,
-        person_id: row.person_id,
-        person_name_ar: row.person_name_ar,
-        entry_date: row.entry_date,
-        department_id: row.department_id ?? '',
-        department_name_ar: row.department_name_ar,
-        age_hours: row.age_hours,
-      }
-    },
-    mapTotals: (raw) => ({
-      pending_person_days: Number(raw.pending_person_days ?? 0),
-      oldest_age_hours: raw.oldest_age_hours === null || raw.oldest_age_hours === undefined
-        ? null
-        : Number(raw.oldest_age_hours),
-      oldest_attendance_record_id: raw.oldest_attendance_record_id
-        ? String(raw.oldest_attendance_record_id)
-        : null,
-    }),
-    page: pageOf(query),
-  })
-  return {
-    rows: result.rows,
-    total_row_count: result.total_row_count,
-    ...result.totals,
-    totals: {},
-  }
-
+  return undefined
 }

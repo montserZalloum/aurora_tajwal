@@ -888,6 +888,12 @@ async function processSheetSign(
           `signed_by ${error.signedBy} does not name an active staff user_account in this legal entity`,
         )
       }
+      // PD-651: workflow refusals are deterministic command outcomes; roll back the
+      // signature and instance, then write a per-command rejected receipt so later
+      // offline commands in this batch still replay.
+      if (error instanceof DomainError) {
+        throw new SyncCommandRejected(`${error.code}: ${error.messageAr}`)
+      }
       throw error
     }
   })

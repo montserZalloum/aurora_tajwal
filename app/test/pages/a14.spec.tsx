@@ -23,13 +23,13 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *     `GET /approvals/stats?department_id=` — `{stations:[{station_id, station_kind,
  *       chain_id, in_flight, past_sla}], departments:[{department_id, sla_breaches,
  *       blocking_queue_items}]}` (`packages/contracts/src/workflow/chain.ts:169-193`)
- *     `PUT /approval-chains/{id}` FORKS — body is EXACTLY `{client_approval_enabled,
- *       valid_from}` (`chain.ts:104-116`), never a PATCH and never any other key.
+ *     `PUT /approval-chains/{id}` FORKS — body is EXACTLY `{stations, valid_from}`
+ *       (`chain.ts`), never a PATCH and never any other key.
  *     `PUT /approval-chains/{id}/stations/{sid}` — body is EXACTLY `{role_id,
  *       allows_dual, rotating, turnaround_sla_hours, escalates_to_role_id}`
  *       (`chain.ts:122-138`).
- *   `ChainOverlap` 409 — `packages/contracts/src/errors.ts:453-461`, shown verbatim
- *   (`message_ar`, `app/src/api/client.ts`'s `ApiError.messageAr`).
+ *   Invalid chain versions return field-level `ValidationFailed` 422 errors; chain
+ *   composition is rebuilt in phase 5, so this page only edits station properties.
  *   Dual/rotating mode literals «فرد / مزدوج / دوّار» are the prototype's own
  *   `ApproverMode` vocabulary (`A14ApprovalChains.tsx:22`) — pinned by the brief
  *   verbatim, computed from the served `allows_dual`/`rotating` booleans, never a
@@ -85,7 +85,7 @@ const STATIONS: ApprovalChainWithStations['stations'] = [
 
 const CHAIN: ApprovalChainWithStations = {
   id: CHAIN_ID, legal_entity_id: 'TAJWAL', scope_kind: 'client', scope_ref: DEPT_ID,
-  name_ar: 'سلسلة اختبار A14', client_approval_enabled: true, valid_from: '2026-01-01',
+  name_ar: 'سلسلة اختبار A14', valid_from: '2026-01-01',
   valid_to: null, created_by: null, created_at: LEDGER, stations: STATIONS, warnings: [],
 }
 
@@ -104,22 +104,6 @@ const ROLES: { rows: RoleRow[]; total_row_count: number; totals: Record<string, 
   ],
   total_row_count: 3,
   totals: {},
-}
-
-const CHAIN_OVERLAP = {
-  code: 'ValidationFailed',
-  message_ar: 'فشل التحقق من صحة الطلب',
-  message_en: 'the client already has an approval chain for part of this validity period',
-  details: {
-    fields: [{
-      path: 'valid_from',
-      code: 'overlap',
-      message_ar: 'تتداخل فترة السريان مع سلسلة اعتماد قائمة لهذا العميل',
-      message_en: 'the requested validity period overlaps an existing chain for this client',
-    }],
-    standing_chain_id: CHAIN_ID,
-  },
-  trace_id: '01TRACE00000000000000A14X',
 }
 
 // ── the fetch stub (PD-164, mirrors p11.spec.tsx / a13.spec.tsx) ────────────
@@ -295,62 +279,19 @@ describe('A-14 in-flight KPIs come from the served approvals/stats aggregate, ne
   })
 })
 
-// ── the client-approval toggle forks a DATED chain (spec §4, §5, tasks.md T12) ──
+// ── client chain composition is rebuilt in P5; the legacy toggle is retired here ──
 
-describe('A-14 toggling client approval explains and forks a dated chain — never an in-place PATCH', () => {
-  function findToggle(): Element | null {
-    const label = Array.from(document.querySelectorAll('label')).find((l) => /اعتماد العميل/.test(l.textContent ?? ''))
-    if (!label) return null
-    return label.querySelector('span') ?? label
-  }
-
-  it('explains the fork («سلسلة جديدة مؤرَّخة») and PUTs the dated chain with its stations — never PATCH', async () => {
+describe('A-14 does not expose the retired client-approval toggle', () => {
+  it('keeps the station editor available without showing a client toggle or a false fork message', async () => {
     serveBase()
-    serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { body: { ...CHAIN, client_approval_enabled: false } })
     mount()
     await settle()
 
-    const toggle = findToggle()
-    if (!toggle) throw new Error('A-14 offers no client-approval toggle bound to the served chain')
-    fireEvent.click(toggle)
-    await settle()
-
-    expect(
-      document.body.textContent ?? '',
-      'toggling client approval never explains that a DATED successor chain is forked (expected «سلسلة جديدة مؤرَّخة»)',
-    ).toContain('سلسلة جديدة مؤرَّخة')
-
-    // A confirm step may exist; try one, then require the PUT either way.
-    clickIf(/تأكيد|حفظ|متابعة/)
-    await waitFor(() => {
-      if (callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/).length === 0) {
-        throw new Error('the client-approval toggle never reached PUT /approval-chains/{id} — it still writes local `clientApprovalOn` state')
-      }
-    })
-    expect(callsTo('PATCH', /^\/api\/approval-chains\//).length, 'client approval must FORK via PUT, never PATCH in place').toBe(0)
-    const body = bodyOf(callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/)[0])
-    expect(Object.keys(body).sort(), 'the fork body is not updateApprovalChainSchema with stations').toEqual(
-      ['client_approval_enabled', 'stations', 'valid_from'],
-    )
-  })
-
-  it('shows a field-level 422 validation message for an overlapping chain', async () => {
-    serveBase()
-    serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { status: 422, body: CHAIN_OVERLAP })
-    mount()
-    await settle()
-
-    const toggle = findToggle()
-    if (!toggle) throw new Error('A-14 offers no client-approval toggle')
-    fireEvent.click(toggle)
-    await settle()
-    clickIf(/تأكيد|حفظ|متابعة/)
-    await waitFor(() => {
-      if (callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/).length === 0) throw new Error('no PUT reached the server')
-    })
-    await waitFor(() =>
-      expect(document.body.textContent ?? '', 'the 422 ValidationFailed message_ar was swallowed').toContain(CHAIN_OVERLAP.message_ar),
-    )
+    expect(document.body.textContent ?? '').not.toContain('سلسلة جديدة مؤرَّخة')
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull()
+    expect(callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/)).toHaveLength(0)
+    expect(callsTo('PATCH', /^\/api\/approval-chains\//)).toHaveLength(0)
+    expect(Array.from(document.querySelectorAll('button')).some((button) => /تحرير السلسلة/.test(button.textContent ?? ''))).toBe(true)
   })
 })
 

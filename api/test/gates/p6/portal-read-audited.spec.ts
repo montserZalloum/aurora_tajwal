@@ -7,7 +7,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 
-/** Re-pinned by PD-631/PD-634: portal reads enumerate sheet instances and worker rows. */
+/** Re-pinned by PD-650/PD-653: portal reads enumerate sheet instances and worker rows. */
 
 const PERIOD = '2026-09'
 const DATES = Array.from({ length: 5 }, (_, index) => `${PERIOD}-${String(index + 1).padStart(2, '0')}`)

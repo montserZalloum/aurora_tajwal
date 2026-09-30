@@ -35,10 +35,9 @@ export type AttendanceRecordWriteEvent = {
    * record's `payable_seconds`/`device_seconds`/`manual_*`/`source_flag`, distinct from a
    * create (`manualEntry`, `POST /attendance/manual`) or an out-of-roster acceptance
    * (`acceptOutOfRoster`), neither of which touches those columns. Carries the
-   * adjustment's reason code so a downstream subscriber (`surfaces/workflow/
-   * subscriptions/edits.ts`) can attribute a client-item reopen to it
-   * (`client_approval.last_reason_code_id`) and record it on the `approval_action` row.
-   * `undefined` for every other writer.
+   * adjustment's reason code for the phase-4 sheet-level change reconciliation seam
+   * (`PD-658`). P1 keeps this event metadata without changing approval state or writing
+   * attendance `client_approval` rows. `undefined` for every other writer.
    */
   adjustment?: { reasonCodeId: string | null }
 }

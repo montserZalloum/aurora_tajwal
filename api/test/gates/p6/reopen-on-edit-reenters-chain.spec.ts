@@ -4,12 +4,12 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 
 /**
- * Re-pinned by PD-639: hand-over snapshots and the approved fingerprint are
+ * Re-pinned by PD-658: hand-over snapshots and the approved fingerprint are
  * the phase-1 baseline for change reconciliation. The old record-level
  * reopen-on-edit transition is superseded; edit reconciliation lands in phase 4.
  */
 
-describe('gates/p6 · PD-639 fingerprint baseline for future edit reconciliation', () => {
+describe('gates/p6 · PD-658 fingerprint baseline for future edit reconciliation', () => {
   let app: TestApp
 
   beforeAll(async () => { app = await createTestApp() })

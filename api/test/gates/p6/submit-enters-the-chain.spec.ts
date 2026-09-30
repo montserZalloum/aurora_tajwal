@@ -3,9 +3,9 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 
-/** Re-pinned by PD-637: a daily-sheet sign starts one client-chain instance atomically. */
+/** Re-pinned by PD-656: a daily-sheet sign starts one client-chain instance atomically. */
 
-describe('gates/p6 · PD-637 sign enters the pinned daily-sheet chain', () => {
+describe('gates/p6 · PD-656 sign enters the pinned daily-sheet chain', () => {
   let app: TestApp
 
   beforeAll(async () => { app = await createTestApp() })

@@ -21,9 +21,9 @@ import { assertDepartmentInClient, externalClientOf, monthEnd } from './portal-s
  *   - SCOPED by `externalClientOf`/`assertDepartmentInClient` (`portal-scope.ts`) —
  *     the hard `client_id` predicate, never `data_scope` (spec §2.9's last
  *     paragraph, restated for the portal);
- *   - a SINGLE query for the rows (department + date/period, with the person and
- *     `client_approval` joins) plus ONE `flagsFor()` call — no per-row read, which
- *     is what the 456-row/1.5 s budget (spec §7) needs;
+ *   - a sheet-instance query for each dated sheet/path plus one worker-row query
+ *     and ONE `flagsFor()` call — no per-row read, which is what the 456-row/1.5 s
+ *     budget (spec §7) needs;
  *   - PD-620: sheet views, including denied attempts, do not write read audits.
  *
  * `clientSheetRowSchema` is `.strictObject()` and never carries `national_id`/
@@ -106,7 +106,7 @@ async function loadPortalSheets(
             ai.id AS instance_id, ai.cycle, ai.state AS instance_state,
             ai.current_station_id, current_station.station_kind AS current_station_kind,
             ai.current_station_since,
-            client_station.id AS client_station_id,
+            CASE WHEN current_station.station_kind = 'client_rep' THEN current_station.id ELSE NULL END AS client_station_id,
             worker_totals.worker_count, worker_totals.payable_seconds,
             COALESCE(path.steps, '[]'::jsonb) AS path,
             rejection.reason_code_id AS rejection_reason_code_id,
@@ -119,12 +119,6 @@ async function loadPortalSheets(
           ORDER BY instance.cycle DESC LIMIT 1
        ) ai ON true
        LEFT JOIN approval_station current_station ON current_station.id = ai.current_station_id
-       LEFT JOIN LATERAL (
-         SELECT station.id
-           FROM approval_station station
-          WHERE station.chain_id = ai.chain_id AND station.station_kind = 'client_rep'
-          ORDER BY station.sequence LIMIT 1
-       ) client_station ON true
        LEFT JOIN LATERAL (
          SELECT count(ar.id)::int AS worker_count,
                 COALESCE(sum(ar.payable_seconds), 0)::int AS payable_seconds
@@ -242,11 +236,8 @@ async function readSheet(
     dateTo,
   })
 
-  // This task's own defect (a): a row with no `client_approval` ITEM yet (the record has
-  // not reached the client station this visit — still at the supervisor, say) used to be
-  // synthesised as `pending` and counted by the button. `pending_count`/`flagged_count`
-  // are now both keyed on the item's actual state — `pending`/`reopened` — never on
-  // "every row of the day" (`total_row_count`, unchanged, stays every row).
+  // Actionability belongs to the sheet instance's actual head station. Counts and
+  // flags below are restricted to sheets currently at a client_rep station.
   const flaggedSheetIds = new Set<string>()
   const mappedRows: ClientSheetRow[] = rows.map((row) => {
     const flags = flagsMap[row.attendance_record_id] ?? []
@@ -260,7 +251,7 @@ async function readSheet(
       payable_seconds: row.payable_seconds,
       device_seconds: row.device_seconds,
       flags,
-      // Attendance client_approval rows are retired by the sheet engine.
+      // Retained as a null compatibility field while C-1/C-2 UI moves to sheet state.
       client_approval: null,
       status: row.status,
       current_station_id: row.current_station_id,

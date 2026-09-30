@@ -145,9 +145,9 @@ async function writeCloseAction(
 ): Promise<void> {
   await tx.query(
     `INSERT INTO approval_action
-       (id, subject_kind, subject_ref, station_id, actor_id, decision, reason_code_id, note, at)
-     VALUES ($1, 'accounting_period', $2, NULL, $3, $4, $5, $6, now())`,
-    [ulid(), period.id, actor.actorId, decision, reason.reasonCodeId, reason.note],
+       (id, legal_entity_id, subject_kind, subject_ref, station_id, actor_id, decision, reason_code_id, note, at)
+     VALUES ($1, $2, 'accounting_period', $3, NULL, $4, $5, $6, $7, now())`,
+    [ulid(), period.legal_entity_id, period.id, actor.actorId, decision, reason.reasonCodeId, reason.note],
   )
 }
 

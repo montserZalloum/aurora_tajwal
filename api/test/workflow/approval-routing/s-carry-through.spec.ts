@@ -210,6 +210,126 @@ describe('S · same-user carry-through and delegated eligibility', () => {
       delegation_id: delegation.id,
       carried: true,
     }])
+    const history = await world.preparer.agent.get(`/api/approvals/daily_sheet/${sheet.id}/history?page=1&limit=100`)
+    expect(history.status, history.text).toBe(200)
+    expect(history.body.rows.find((row: { station_id: string; carried: boolean }) =>
+      row.station_id === middleId && row.carried,
+    )).toMatchObject({
+      acting_for_user_id: delegator.userAccountId,
+      actor_display_name: expect.any(String),
+      acting_for_display_name: expect.any(String),
+    })
+  })
+
+  it('clears the source delegation when the sender carries at a destination they hold in their own right', async () => {
+    const world = await seedRoutingWorld(app)
+    const chain = await configureRoutingChain(world, 8302, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+      { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head', required: true },
+      { sequence: 3, stationKind: 'custom', roleCode: 'project_manager', required: true, allowsDual: true },
+    ])
+    const source = chain.stations[1]!
+    const destination = chain.stations[2]!
+    const delegator = await seedStationActor(app, {
+      roleCode: 'department_head', scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act'],
+    })
+    const sender = await seedStationActor(app, {
+      roleCode: 'project_manager', scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act'],
+    })
+    const delegation = await seedDelegationFixture({
+      from: delegator.userAccountId,
+      to: sender.userAccountId,
+      scopeRef: world.org.openDepartmentId,
+      stationId: source.id,
+      fromDate: '2020-01-01',
+      toDate: '2999-12-31',
+    })
+    const sheet = world.sheets[0]!
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [source.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+    const sent = await sender.agent.post(`/api/approvals/${source.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [destination.id],
+    })
+    expect(sent.status, sent.text).toBe(200)
+    const { rows } = await ownerPool().query<{
+      actor_id: string; acting_for_user_id: string | null; delegation_id: string | null; carried: boolean
+    }>(
+      `SELECT actor_id, acting_for_user_id, delegation_id, carried FROM approval_action
+        WHERE subject_kind = 'daily_sheet' AND subject_ref = $1 AND station_id = $2 AND decision = 'approve'`,
+      [sheet.id, destination.id],
+    )
+    expect(rows).toEqual([{
+      actor_id: sender.userAccountId, acting_for_user_id: null, delegation_id: null, carried: true,
+    }])
+    const duplicate = await sender.agent.post(`/api/approvals/${destination.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(duplicate.status).toBe(409)
+    expect(duplicate.body.code).toBe('SameApproverTwice')
+    expect(delegation.id).toBeTruthy()
+  })
+
+  it('requires two fresh approvals when a rejection returns to a dual station', async () => {
+    const world = await seedRoutingWorld(app)
+    const chain = await configureRoutingChain(world, 8304, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+      { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head', required: true, allowsDual: true },
+      { sequence: 3, stationKind: 'custom', roleCode: 'hr', required: true },
+    ])
+    const dual = chain.stations[1]!
+    const final = chain.stations[2]!
+    const secondDualApprover = await seedStationActor(app, {
+      roleCode: 'department_head',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act'],
+    })
+    const finalApprover = await seedStationActor(app, {
+      roleCode: 'hr',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act', 'workflow.approval.reject'],
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'ROUTING_DUAL_REVISIT' })
+    const sheet = world.sheets[0]!
+
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [dual.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+    const firstVisitA = await world.approver.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(firstVisitA.body.dual_progress).toEqual({ required: 2, received: 1 })
+    const firstVisitB = await secondDualApprover.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [final.id],
+    })
+    expect(firstVisitB.status, firstVisitB.text).toBe(200)
+    expect(firstVisitB.body.dual_progress).toEqual({ required: 2, received: 2 })
+
+    const rejection = await finalApprover.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
+      station_id: final.id, reason_code_id: reasonCodeId, note: null,
+    })
+    expect(rejection.status, rejection.text).toBe(200)
+    expect(rejection.body.moved_to_station?.id).toBe(dual.id)
+
+    const revisitA = await world.approver.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(revisitA.status, revisitA.text).toBe(200)
+    expect(revisitA.body.dual_progress).toEqual({ required: 2, received: 1 })
+    const revisitB = await secondDualApprover.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(revisitB.status, revisitB.text).toBe(200)
+    expect(revisitB.body.dual_progress).toEqual({ required: 2, received: 2 })
+    const { rows } = await ownerPool().query<{ state: string; current_station_id: string | null }>(
+      'SELECT state, current_station_id FROM approval_instance WHERE daily_sheet_id = $1',
+      [sheet.id],
+    )
+    expect(rows[0]).toEqual({ state: 'at_station', current_station_id: final.id })
   })
 
   it('S7 · rejecting from a carried group pops the entire group and returns to the previous group once', async () => {
@@ -261,12 +381,25 @@ describe('S · same-user carry-through and delegated eligibility', () => {
     })
     expect(finalReject.status, finalReject.text).toBe(200)
     expect(finalReject.body.moved_to_station?.id).toBe(carriedStation.id)
+    const { rows: rejectionNotices } = await ownerPool().query<{ recipient_user_id: string; body_ar: string }>(
+      `SELECT recipient_user_id, body_ar FROM notification
+        WHERE kind = 'rejection' AND entity_id = $1`,
+      [sheet.id],
+    )
+    const { rows: reasonRows } = await ownerPool().query<{ name_ar: string }>(
+      'SELECT name_ar FROM reason_code WHERE id = $1',
+      [reasonCodeId],
+    )
+    expect(rejectionNotices.map((notice) => notice.recipient_user_id)).toEqual(
+      expect.arrayContaining([supervisor.userAccountId, delegator.userAccountId]),
+    )
+    expect(rejectionNotices.every((notice) => notice.body_ar.includes(reasonRows[0]!.name_ar))).toBe(true)
 
     const carriedReject = await supervisor.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
       station_id: carriedStation.id, reason_code_id: reasonCodeId, note: null,
     })
     expect(carriedReject.status, carriedReject.text).toBe(200)
-    expect(carriedReject.body.moved_to_station?.id).toBe(chain.stations[0]!.id)
+    expect(carriedReject.body.moved_to_station?.id).toBe(carriedStation.id)
     const { rows: path } = await ownerPool().query<{ station_id: string; group_id: string; popped_by_action_id: string | null }>(
       `SELECT station_id, group_id, popped_by_action_id FROM approval_instance_step
         WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
@@ -275,10 +408,18 @@ describe('S · same-user carry-through and delegated eligibility', () => {
     )
     expect(path.map((step) => step.station_id)).toEqual([
       chain.stations[0]!.id, supervisorStation.id, carriedStation.id, finalStation.id,
+      supervisorStation.id, carriedStation.id, supervisorStation.id, carriedStation.id,
     ])
     expect(path[1]?.group_id).toBe(path[2]?.group_id)
     expect(path[1]?.popped_by_action_id).toBe(path[2]?.popped_by_action_id)
-    expect(path[1]?.popped_by_action_id).not.toBeNull()
+    expect(path[1]?.popped_by_action_id).toBeNull()
+    expect(path[2]?.popped_by_action_id).toBeNull()
+    expect(path[4]?.group_id).toBe(path[5]?.group_id)
+    expect(path[4]?.popped_by_action_id).not.toBeNull()
+    expect(path[5]?.popped_by_action_id).toBe(path[4]?.popped_by_action_id)
+    expect(path[6]?.group_id).toBe(path[7]?.group_id)
+    expect(path[6]?.popped_by_action_id).toBeNull()
+    expect(path[7]?.popped_by_action_id).toBeNull()
     expect(path[0]?.popped_by_action_id).toBeNull()
     expect(delegation.id).toBeTruthy()
   })

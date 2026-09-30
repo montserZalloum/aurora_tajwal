@@ -74,6 +74,70 @@ describe('R · signed daily-sheet routing', () => {
     expect(projection[0]).toEqual({ status: 'approved', current_station_id: null })
   })
 
+  it('Re-pinned by PD-652: a rotating final station completes on its first approval', async () => {
+    const world = await seedRoutingWorld(app)
+    const sheet = world.sheets[0]!
+    await ownerPool().query('UPDATE approval_station SET rotating = true WHERE id = $1', [world.final.id])
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+
+    const approval = await world.approver.agent.post(`/api/approvals/${world.final.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(approval.status, approval.text).toBe(200)
+    const { rows: instance } = await ownerPool().query<{ state: string }>(
+      'SELECT state FROM approval_instance WHERE daily_sheet_id = $1', [sheet.id],
+    )
+    const { rows: approvals } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM approval_action
+        WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
+          AND station_id = $2 AND decision = 'approve'`,
+      [sheet.id, world.final.id],
+    )
+    expect(instance[0]?.state).toBe('completed')
+    expect(approvals[0]?.count).toBe(1)
+  })
+
+  it('replays an approval once and does not retain an idempotency key for a rejected route', async () => {
+    const world = await seedRoutingWorld(app)
+    const sheet = world.sheets[0]!
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+
+    const key = 'approval-routing-failed-then-replayed'
+    const refused = await world.approver.agent.post(`/api/approvals/${world.final.id}/act`)
+      .set('Idempotency-Key', key)
+      .send({
+        subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [world.origin.id],
+      })
+    expect(refused.status).toBe(422)
+    expect(refused.body.code).toBe('InvalidNextStation')
+
+    const approvedBody = {
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    }
+    const approved = await world.approver.agent.post(`/api/approvals/${world.final.id}/act`)
+      .set('Idempotency-Key', key)
+      .send(approvedBody)
+    expect(approved.status, approved.text).toBe(200)
+    const replay = await world.approver.agent.post(`/api/approvals/${world.final.id}/act`)
+      .set('Idempotency-Key', key)
+      .send(approvedBody)
+    expect(replay.status, replay.text).toBe(200)
+    expect(replay.body).toEqual(approved.body)
+
+    const { rows: sideEffects } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM approval_action
+        WHERE subject_ref = $1 AND station_id = $2 AND decision = 'approve'`,
+      [sheet.id, world.final.id],
+    )
+    expect(sideEffects[0]?.count).toBe(1)
+  })
+
   it('R2 · lets the required supervisor skip one optional station to the final station', async () => {
     const world = await seedRoutingWorld(app)
     const chain = await configureRoutingChain(world, 8101, [
@@ -220,7 +284,7 @@ describe('R · signed daily-sheet routing', () => {
     })
     expect(afterFinal.status).toBe(422)
     expect(afterFinal.body.code).toBe('InvalidNextStation')
-    expect(afterFinal.body.details.allowed_next_station_ids).toEqual([])
+    expect(afterFinal.body.details.allowed_next).toEqual([])
   })
 
   it('counts a carried dual approval as one of two, keeps the group at the station, and keys identity by effective approver', async () => {
@@ -245,7 +309,7 @@ describe('R · signed daily-sheet routing', () => {
       [sheet.id, world.final.id],
     )
     expect(carried).toHaveLength(1)
-    expect(carried[0]?.carried, 'PD-636: carry-through is the first approval in the dual group').toBe(true)
+    expect(carried[0]?.carried, 'PD-655: carry-through is the first approval in the dual group').toBe(true)
 
     const sameApprover = await world.preparer.agent.post(`/api/approvals/${world.final.id}/act`).send({
       subject_kind: 'daily_sheet',

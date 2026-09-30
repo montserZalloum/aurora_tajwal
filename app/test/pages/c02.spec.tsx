@@ -235,8 +235,8 @@ function serveC2(sheet: ClientSheetResponse = SHEET_RESPONSE, reasonRows: Reason
   serve('GET', /^\/api\/portal\/client\/sheets\/monthly(\?.*)?$/, { body: sheet })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: reasonRows, total_row_count: reasonRows.length, totals: {} } })
   serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { body: BATCH_RESPONSE })
-  serve('POST', new RegExp(`^/api/approvals/attendance_record/${ROWS[0]!.attendance_record_id}/reject$`), {
-    body: { moved_to_station: null, client_approval_state: null },
+  serve('POST', new RegExp(`^/api/approvals/daily_sheet/${ROWS[0]!.daily_sheet_id}/reject$`), {
+    body: { moved_to_station: null },
   })
 }
 
@@ -408,6 +408,8 @@ describe('C-2 primary button states the server\'s two person-day numbers', () =>
 
 describe('C-2 batch posts the period\'s date range, not a single day', () => {
   it('posts scope.date_from/date_to spanning the whole period and the server-verified expected_count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))
     serveC2()
     mount()
     await awaitSheetRead()

@@ -25,7 +25,7 @@ type SeedStation = {
   escalatesToRoleCode: RoleCode | null
 }
 
-/** PD-632: every seeded client gets one date-versioned chain. */
+/** PD-651: every seeded client gets one date-versioned chain. */
 function stationsFor(clientApproval: boolean): SeedStation[] {
   const stations: SeedStation[] = [
     {
@@ -103,7 +103,6 @@ async function ensureClientChain(clientId: string, clientName: string, clientApp
     scope_kind: 'client',
     scope_ref: clientId,
     name_ar: `سلسلة اعتماد ${clientName}`,
-    client_approval_enabled: clientApproval,
     valid_from: CHAIN_VALID_FROM,
     stations: stationsFor(clientApproval).map((station) => ({
       sequence: station.sequence,
@@ -125,39 +124,47 @@ export async function loadChains(): Promise<void> {
   }
 }
 
-/** PD-631/634: dev and QA seeds always start attendance with unsigned sheets and no old-model actions. */
+/** PD-650/634: dev and QA seeds always start attendance with unsigned sheets and no old-model actions. */
 export async function resetAttendanceApprovalState(): Promise<void> {
-  const pool = ownerPool()
-  await pool.query(`DELETE FROM approval_sheet_snapshot`)
-  await pool.query(`DELETE FROM approval_instance_event`)
-  await pool.query(`DELETE FROM approval_instance_step`)
-  await pool.query(
-    `DELETE FROM approval_batch
-      WHERE id IN (
-        SELECT batch_id FROM approval_action
-         WHERE subject_kind IN ('attendance_record', 'daily_sheet') AND batch_id IS NOT NULL
-      )`,
-  )
-  await pool.query(`DELETE FROM approval_action WHERE subject_kind IN ('attendance_record', 'daily_sheet')`)
-  await pool.query(`DELETE FROM client_approval`)
-  await pool.query(`DELETE FROM approval_instance`)
-  await pool.query(
-    `UPDATE attendance_record
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    // Sanctioned bypass for 0724/1110 write guards. This is seed-only and transaction-local.
+    await client.query(`SELECT set_config('tajwal.closed_period_write', 'on', true)`)
+    await client.query(`DELETE FROM approval_sheet_snapshot`)
+    await client.query(`DELETE FROM approval_instance_event`)
+    await client.query(`DELETE FROM approval_instance_step`)
+    await client.query(`DELETE FROM approval_action WHERE subject_kind IN ('attendance_record', 'daily_sheet')`)
+    // Every approval_batch row is attendance-only; its FK requires actions to be removed first.
+    await client.query(`DELETE FROM approval_batch`)
+    await client.query(`DELETE FROM client_approval`)
+    await client.query(`DELETE FROM approval_instance`)
+    await client.query(`DELETE FROM station_view_receipt`)
+    await client.query(`UPDATE attendance_record
         SET status = 'captured', current_station_id = NULL,
             current_station_since = NULL, escalated_at = NULL
       WHERE status <> 'captured' OR current_station_id IS NOT NULL
-         OR current_station_since IS NOT NULL OR escalated_at IS NOT NULL`,
-  )
-  await pool.query(
-    `UPDATE daily_sheet
+         OR current_station_since IS NOT NULL OR escalated_at IS NOT NULL`)
+    await client.query(`UPDATE daily_sheet
         SET status = 'open', supervisor_signed_by = NULL, supervisor_signed_at = NULL,
             supervisor_signed_title_ar = NULL, client_signed_by = NULL,
             client_signed_at = NULL, client_signed_title_ar = NULL
       WHERE status <> 'open' OR supervisor_signed_by IS NOT NULL
          OR supervisor_signed_at IS NOT NULL OR supervisor_signed_title_ar IS NOT NULL
          OR client_signed_by IS NOT NULL OR client_signed_at IS NOT NULL
-         OR client_signed_title_ar IS NOT NULL`,
-  )
+         OR client_signed_title_ar IS NOT NULL`)
+    // P1 replaces seeded department-scoped attendance chains with one client chain per client.
+    await client.query(`DELETE FROM approval_station WHERE chain_id IN (
+      SELECT id FROM approval_chain WHERE scope_kind = 'department'
+    )`)
+    await client.query(`DELETE FROM approval_chain WHERE scope_kind = 'department'`)
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 /** The client chain for one department, used by seed delegations and examples. */

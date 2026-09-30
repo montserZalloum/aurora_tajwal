@@ -64,6 +64,7 @@ export type ShutdownFlaggedRecord = {
   personId: string
   employmentContractId: string
   entryDate: string
+  legalEntityId: string
 }
 
 export type ShutdownBatchFixture = {
@@ -297,6 +298,7 @@ async function flagPriorRejection(
     subjectRef: record.recordId,
     stationId: station.id,
     actorId: supervisor.userAccountId,
+    legalEntityId: record.legalEntityId,
     decision: 'reject',
     reasonCodeId,
     note: 'p6t02c fixture: an earlier rejection',
@@ -396,6 +398,7 @@ export async function seedShutdownBatchFixture(app: TestApp): Promise<ShutdownBa
         personId: row.person_id,
         employmentContractId: row.employment_contract_id,
         entryDate: row.entry_date,
+      legalEntityId: org.legalEntityId,
       })
     }
   }

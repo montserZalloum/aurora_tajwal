@@ -5,7 +5,7 @@ import { seedChainFixture, seedSubjectAtStation } from './chains.js'
 import { seedChainWorld } from './subjects.js'
 
 /**
- * Re-pinned by PD-631/PD-634: a client station holds the approval subject.
+ * Re-pinned by PD-650/PD-653: a client station holds the approval subject.
  * This smoke spec covers legacy helpers used by phase-2/3 regression cases;
  * engine cases use the daily-sheet fixture.
  *
@@ -75,7 +75,7 @@ describe('p6 fixtures · seedChainWorld composes with the landed 06xx migrations
   })
 })
 
-describe('p6 fixtures · PD-631/PD-634: every attendance station holds the daily sheet', () => {
+describe('p6 fixtures · PD-650/PD-653: every attendance station holds the daily sheet', () => {
   it('client approval OFF: supervisor → hr → payroll_intake, in order, holding the subject throughout', async () => {
     const chain = await seedChainFixture({
       n: 901,

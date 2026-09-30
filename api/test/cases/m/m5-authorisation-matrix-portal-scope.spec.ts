@@ -14,7 +14,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * Re-pinned by PD-631/PD-634. M5 keeps the portal authorization invariants and now
+ * Re-pinned by PD-650/PD-653. M5 keeps the portal authorization invariants and now
  * reads/acts on signed daily sheets at the client's configured holding station.
  * It covers realm-first refusals, cross-client scope, hidden fields, admin-vs-rep
  * permissions, and the phase-1 daily-sheet route shape.

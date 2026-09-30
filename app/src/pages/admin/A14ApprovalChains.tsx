@@ -7,17 +7,15 @@ import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Toggle, Select, Input } from '../../ui/Field'
-import { Modal } from '../../ui/Modal'
+import { Select, Input } from '../../ui/Field'
 import { Num } from '../../ui/Num'
 import { Pager } from '../../ui/Pager'
 import {
-  useApprovalStats, useChains, useForkChain, useUpdateStation,
+  useApprovalStats, useChains, useUpdateStation,
   STATION_KIND_AR,
   type ApprovalChainWithStations, type ApprovalStationRow, type StationKind,
 } from '../../api/workflow'
 import { useRoles } from '../../api/users'
-import { businessToday } from '../../lib/business-date'
 import { useFlash } from '../../lib/use-flash'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
@@ -35,10 +33,8 @@ import { usePage } from '../../api/query-plumbing'
  * KPI row that used to count the local `INFLIGHT` array now reads `GET
  * /approvals/stats?department_id=` (INV-9 — a served aggregate, never `rows.length`).
  *
- * Toggling client approval never PATCHes the live chain — `client_approval_enabled`
- * is dated (`approval_chain.valid_from`), so the toggle explains the fork and PUTs
- * `{client_approval_enabled, valid_from}` through `useForkChain`; a 409 `ChainOverlap`
- * renders its `message_ar` verbatim, never a generic failure.
+ * Chain composition and dated forks are handled through the chain contract; this screen
+ * keeps only the station role/mode/SLA editor until phase 5 rebuilds A-14.
  */
 
 type ApproverMode = 'فرد' | 'مزدوج' | 'دوّار'
@@ -167,49 +163,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     notify('تم إرسال تعديلات السلسلة')
   }
 
-  // ── the client-approval toggle — forks a DATED chain, never a PATCH ─────────
-  const forkChain = useForkChain()
-  const [forkOpen, setForkOpen] = useState(false)
-  const [forkTarget, setForkTarget] = useState<boolean | null>(null)
-  const [todayIso] = useState(() => businessToday())
-  const [forkDate, setForkDate] = useState(todayIso)
-
-  function openFork() {
-    if (!selectedChain) return
-    setForkTarget(!selectedChain.client_approval_enabled)
-    setForkDate(todayIso)
-    forkChain.reset()
-    setForkOpen(true)
-  }
-  function confirmFork() {
-    if (!selectedChain || forkTarget === null || !forkDate || forkChain.isPending) return
-    forkChain.mutate(
-      {
-        id: selectedChain.id,
-        body: {
-          client_approval_enabled: forkTarget,
-          valid_from: forkDate,
-          stations: selectedChain.stations.map((station) => ({
-            sequence: station.sequence,
-            role_id: station.role_id,
-            station_kind: station.station_kind,
-            required: station.required,
-            allows_dual: station.allows_dual,
-            rotating: station.rotating,
-            turnaround_sla_hours: station.turnaround_sla_hours,
-            escalates_to_role_id: station.escalates_to_role_id,
-          })),
-        },
-      },
-      {
-        onSuccess: () => {
-          notify(forkTarget ? 'تم تفعيل اعتماد العميل عبر سلسلة جديدة مؤرَّخة' : 'تم تعطيل اعتماد العميل عبر سلسلة جديدة مؤرَّخة')
-          setForkOpen(false)
-        },
-      },
-    )
-  }
-
   const loading = chainsQuery.isPending
   const failed = chainsQuery.isError
 
@@ -229,12 +182,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {chains.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
               </select>
             </Control>
-            <Toggle
-              checked={selectedChain.client_approval_enabled}
-              onChange={() => openFork()}
-              label="اعتماد العميل مفعّل"
-              className="mr-1"
-            />
             <span className="text-[11px] text-slate-500 mr-auto">
               <Num value={chainsQuery.data?.total_row_count ?? 0} kind="int" bold /> سلسلة معرَّفة
               <Pager
@@ -372,42 +319,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )
             })}
           </div>
-          {!selectedChain.client_approval_enabled && (
-            <Callout tone="slate" icon={<Users2 className="w-3.5 h-3.5" />} className="mt-2">
-              اعتماد العميل معطَّل لهذه السلسلة — محطة «ممثل العميل»، إن وُجدت، تُتخطّى تلقائياً.
-            </Callout>
-          )}
         </Card>
       )}
 
-      <Modal
-        open={forkOpen}
-        onClose={() => setForkOpen(false)}
-        title={forkTarget ? 'تفعيل اعتماد العميل' : 'تعطيل اعتماد العميل'}
-        icon={<UserCheck className="w-4 h-4" />}
-        width="max-w-md"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setForkOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={confirmFork} disabled={forkChain.isPending || !forkDate}>تأكيد</Button>
-          </>
-        }
-      >
-        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-          هذا التبديل لا يعدّل السلسلة الحالية — سيُنشئ <strong>سلسلة جديدة مؤرَّخة</strong> اعتباراً من التاريخ أدناه؛
-          السلاسل الجارية الآن تكمل مسارها على السلسلة التي بدأت عليها (§2.1).
-        </Callout>
-        <label className="block">
-          <span className="lbl">سارية اعتباراً من</span>
-          <Input type="date" numeric value={forkDate} onChange={(e) => setForkDate(e.target.value)} className="mt-1" />
-        </label>
-        {forkChain.isError && (
-          <Callout tone="red" title="تعذّر إنشاء السلسلة الجديدة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-            {forkChain.error.messageAr || forkChain.error.messageEn || 'تعذّر الاتصال بالخادم'}
-            {forkChain.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {forkChain.error.traceId}</span>}
-          </Callout>
-        )}
-      </Modal>
     </Page>
   )
 }

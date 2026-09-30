@@ -1,8 +1,10 @@
--- 1100 · daily-sheet approval routing (PD-631…PD-640)
+-- 1120 · daily-sheet approval routing (PD-650…PD-659)
 --
 -- Attendance approvals move from one workflow position per worker-day to one
 -- dated, client-configured path per signed department/day sheet. Nothing is
 -- back-filled: F-3 says this is a development-only model reset.
+
+ALTER TABLE approval_chain DROP COLUMN client_approval_enabled;
 
 ALTER TABLE approval_station
   ADD COLUMN required BOOLEAN NOT NULL DEFAULT true;
@@ -16,9 +18,9 @@ ALTER TABLE approval_station
     CHECK (station_kind IN ('preparer', 'supervisor', 'client_rep', 'hr', 'payroll_intake', 'custom'));
 
 COMMENT ON COLUMN approval_station.required IS
-  'PD-633 (F-4): required stations cannot be skipped by attendance routing.';
+  'PD-652 (F-4): required stations cannot be skipped by attendance routing.';
 COMMENT ON COLUMN approval_station.holds_subject IS
-  'PD-631 / PD-634: every attendance station, including client_rep, holds the daily sheet.';
+  'PD-650 / PD-653: every attendance station, including client_rep, holds the daily sheet.';
 
 CREATE TABLE approval_instance (
   id                       TEXT PRIMARY KEY,
@@ -40,9 +42,11 @@ CREATE TABLE approval_instance (
     (state IN ('at_station', 'returned')) = (current_station_id IS NOT NULL)
   ),
   CONSTRAINT approval_instance_completion_matches_state CHECK (
-    (state = 'completed') = (completed_at IS NOT NULL AND approved_fingerprint IS NOT NULL)
+    (state <> 'completed' OR (completed_at IS NOT NULL AND approved_fingerprint IS NOT NULL))
+    AND (state NOT IN ('at_station', 'returned') OR (completed_at IS NULL AND approved_fingerprint IS NULL))
   ),
-  UNIQUE (daily_sheet_id, cycle)
+  UNIQUE (daily_sheet_id, cycle),
+  UNIQUE (id, legal_entity_id)
 );
 
 CREATE UNIQUE INDEX approval_instance_one_current_per_sheet
@@ -55,7 +59,7 @@ CREATE INDEX approval_instance_entity_sheet
   ON approval_instance (legal_entity_id, daily_sheet_id, cycle DESC);
 
 COMMENT ON TABLE approval_instance IS
-  'PD-631/633/634: one pinned-chain attendance approval instance per daily sheet and cycle; the path is stored in approval_instance_step.';
+  'PD-650/633/634: one pinned-chain attendance approval instance per daily sheet and cycle; the path is stored in approval_instance_step.';
 
 ALTER TABLE approval_action
   DROP CONSTRAINT approval_action_subject_kind_check,
@@ -74,7 +78,9 @@ ALTER TABLE approval_action
   ADD CONSTRAINT approval_action_daily_sheet_group
     CHECK (subject_kind <> 'daily_sheet' OR group_id IS NOT NULL),
   ADD CONSTRAINT approval_action_carried_is_approval
-    CHECK (NOT carried OR decision = 'approve');
+    CHECK (NOT carried OR decision = 'approve'),
+  ADD CONSTRAINT approval_action_instance_entity_fk
+    FOREIGN KEY (instance_id, legal_entity_id) REFERENCES approval_instance(id, legal_entity_id);
 
 ALTER TABLE approval_action DROP CONSTRAINT approval_action_decision_check;
 ALTER TABLE approval_action ADD CONSTRAINT approval_action_decision_check
@@ -83,11 +89,12 @@ ALTER TABLE approval_action ADD CONSTRAINT approval_action_decision_check
 CREATE INDEX approval_action_instance ON approval_action (instance_id, at, station_id)
   WHERE instance_id IS NOT NULL;
 
-COMMENT ON COLUMN approval_action.instance_id IS 'PD-631: daily-sheet approval instance for attendance routing.';
-COMMENT ON COLUMN approval_action.group_id IS 'PD-636: path group satisfied by one physical approval.';
-COMMENT ON COLUMN approval_action.carried IS 'PD-636: this station approval was carried through by the sender.';
+COMMENT ON COLUMN approval_action.instance_id IS 'PD-650: daily-sheet approval instance for attendance routing.';
+COMMENT ON COLUMN approval_action.group_id IS 'PD-655: path group satisfied by one physical approval.';
+COMMENT ON COLUMN approval_action.carried IS 'PD-655: this station approval was carried through by the sender.';
 
 CREATE TABLE approval_instance_step (
+  legal_entity_id         TEXT NOT NULL DEFAULT default_legal_entity_id() REFERENCES legal_entity(id),
   instance_id             TEXT NOT NULL REFERENCES approval_instance(id),
   ordinal                 INTEGER NOT NULL CHECK (ordinal >= 1),
   station_id              TEXT NOT NULL REFERENCES approval_station(id),
@@ -97,7 +104,9 @@ CREATE TABLE approval_instance_step (
   popped_at               TIMESTAMPTZ,
   popped_by_action_id     TEXT REFERENCES approval_action(id),
   PRIMARY KEY (instance_id, ordinal),
-  CONSTRAINT approval_instance_step_pop_pair CHECK ((popped_at IS NULL) = (popped_by_action_id IS NULL))
+  CONSTRAINT approval_instance_step_pop_pair CHECK ((popped_at IS NULL) = (popped_by_action_id IS NULL)),
+  CONSTRAINT approval_instance_step_instance_entity_fk
+    FOREIGN KEY (instance_id, legal_entity_id) REFERENCES approval_instance(id, legal_entity_id)
 );
 
 CREATE INDEX approval_instance_step_active
@@ -115,11 +124,13 @@ CREATE TABLE approval_sheet_snapshot (
   rows              JSONB NOT NULL CHECK (jsonb_typeof(rows) = 'array'),
   captured_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (instance_id, action_id),
-  UNIQUE (action_id)
+  UNIQUE (action_id),
+  CONSTRAINT approval_sheet_snapshot_instance_entity_fk
+    FOREIGN KEY (instance_id, legal_entity_id) REFERENCES approval_instance(id, legal_entity_id)
 );
 
 COMMENT ON TABLE approval_sheet_snapshot IS
-  'PD-636/639: immutable sheet contents and stable fingerprint captured at every hand-over and completion.';
+  'PD-655/639: immutable sheet contents and stable fingerprint captured at every hand-over and completion.';
 
 CREATE TABLE approval_instance_event (
   id                  TEXT PRIMARY KEY,
@@ -133,7 +144,9 @@ CREATE TABLE approval_instance_event (
   source              TEXT NOT NULL CHECK (source IN ('user', 'job')),
   reason_code_id      TEXT REFERENCES reason_code(id),
   details             JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object'),
-  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT approval_instance_event_instance_entity_fk
+    FOREIGN KEY (instance_id, legal_entity_id) REFERENCES approval_instance(id, legal_entity_id)
 );
 
 CREATE INDEX approval_instance_event_history
@@ -161,10 +174,13 @@ END
 $$;
 
 CREATE OR REPLACE FUNCTION approval_instance_step_pop_once() RETURNS trigger
-  LANGUAGE plpgsql AS $$
+  LANGUAGE plpgsql
+  SET search_path = public
+  AS $$
 BEGIN
   IF OLD.popped_at IS NOT NULL
      OR NEW.instance_id IS DISTINCT FROM OLD.instance_id
+     OR NEW.legal_entity_id IS DISTINCT FROM OLD.legal_entity_id
      OR NEW.ordinal IS DISTINCT FROM OLD.ordinal
      OR NEW.station_id IS DISTINCT FROM OLD.station_id
      OR NEW.group_id IS DISTINCT FROM OLD.group_id

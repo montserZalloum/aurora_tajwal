@@ -19,7 +19,6 @@ export const approvalChainRowSchema = z.strictObject({
   scope_kind: chainScopeKind,
   scope_ref: id,
   name_ar: nameAr,
-  client_approval_enabled: z.boolean(),
   valid_from: dateString,
   valid_to: dateString.nullable(),
   created_by: id.nullable(),
@@ -67,7 +66,7 @@ export type ApprovalChainsResponse = z.infer<typeof approvalChainsResponseSchema
 /**
  * One station in a `POST /approval-chains` payload. `is_external`, `holds_subject` and
  * `gates` are derived server-side and are never accepted from the client. For attendance,
- * all stations hold the daily sheet, including `client_rep` (PD-631/634); the role realm
+ * all stations hold the daily sheet, including `client_rep` (PD-650/634); the role realm
  * determines `is_external`, while `gates` remains a legacy downstream projection.
  */
 const newStationInputSchema = z.strictObject({
@@ -81,14 +80,12 @@ const newStationInputSchema = z.strictObject({
   escalates_to_role_id: id.nullable().default(null),
 })
 
-/** `POST /approval-chains` (spec §4). Toggling `client_approval_enabled` on a LIVE
- *  chain forks a new dated chain — that path is `updateApprovalChainSchema`, below. */
+/** `POST /approval-chains` (spec §4). Attendance chains are configured by their stations. */
 export const createApprovalChainSchema = z
   .strictObject({
     scope_kind: chainScopeKind,
     scope_ref: id,
     name_ar: nameAr,
-    client_approval_enabled: z.boolean(),
     valid_from: dateString,
     stations: z.array(newStationInputSchema).min(2),
   })
@@ -133,12 +130,10 @@ export type CreateApprovalChainInput = z.infer<typeof createApprovalChainSchema>
 
 /**
  * `PUT /approval-chains/{id}` (spec §4). Never an in-place edit — it FORKS a new dated
- * chain starting `valid_from` (`approval_chain.client_approval_enabled`'s own comment,
- * 0601): subjects already in flight finish on the chain they started on. The two fields
- * are exactly what a fork needs to know: what changes, and from when.
+ * chain starting `valid_from`; subject kind stays pinned to the predecessor version.
+ * The payload supplies the successor's complete station sequence and start date.
  */
 export const updateApprovalChainSchema = z.strictObject({
-  client_approval_enabled: z.boolean(),
   valid_from: dateString,
   stations: z.array(newStationInputSchema).min(2),
 })
@@ -186,7 +181,7 @@ export const resolveChainQuerySchema = z.strictObject({
 })
 export type ResolveChainQuery = z.infer<typeof resolveChainQuerySchema>
 
-/** A-14's client configuration blocker panel (PD-632). */
+/** A-14's client configuration blocker panel (PD-651). */
 export const clientChainCoverageQuerySchema = z.strictObject({
   ending_within_days: z.preprocess((value) => value === undefined ? 30 : Number(value), z.int().min(0).max(365)),
 })

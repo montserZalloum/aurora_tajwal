@@ -149,3 +149,70 @@ export async function loadDailySheetSnapshot(
   }))
   return { rows: snapshotRows, fingerprint: buildSheetFingerprint(snapshotRows) }
 }
+
+/** Load the worker-day rows for a paged set of sheets with one query. */
+export async function loadDailySheetSnapshots(
+  tx: Tx,
+  dailySheetIds: readonly string[],
+): Promise<Map<string, { rows: SheetSnapshotRow[]; fingerprint: string }>> {
+  const result = new Map<string, { rows: SheetSnapshotRow[]; fingerprint: string }>()
+  if (dailySheetIds.length === 0) return result
+
+  const { rows } = await tx.query<SheetSnapshotRow & { daily_sheet_id: string }>(
+    `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id,
+            ar.person_id, person.name_ar AS person_name_ar,
+            ar.employment_contract_id, ar.payable_seconds, dc.actual_seconds,
+            ar.manual_in_at, ar.manual_out_at,
+            COALESCE(punches.first_in_at, ar.manual_in_at) AS first_in_at,
+            COALESCE(punches.last_out_at, ar.manual_out_at) AS last_out_at,
+            ar.times_unknown, ar.out_of_roster,
+            ar.out_of_roster_accepted_by, ar.out_of_roster_accepted_at,
+            dc.roster_day_kind AS day_kind, dc.classification_source,
+            dc.roster_seconds, dc.ph_allowance_seconds, dc.standard_day_applied,
+            dc.qualifies_as_worked_day, dc.basic_seconds, dc.overtime_seconds,
+            dc.rest_day_seconds, dc.holiday_seconds,
+            dc.authorised_overtime_seconds, dc.unauthorised_overtime_seconds,
+            dc.midnight_split_applied, dc.midnight_split_source, ar.source_flag
+       FROM daily_sheet ds
+       JOIN attendance_record ar
+         ON ar.legal_entity_id = ds.legal_entity_id
+        AND ar.department_id = ds.department_id
+        AND ar.entry_date = ds.sheet_date
+       JOIN person ON person.id = ar.person_id
+       LEFT JOIN LATERAL (
+         SELECT MIN(pp.in_at) AS first_in_at, MAX(pp.out_at) AS last_out_at
+           FROM punch_pair pp
+          WHERE pp.person_id = ar.person_id
+            AND pp.employment_contract_id = ar.employment_contract_id
+            AND pp.entry_date = ar.entry_date
+            AND pp.superseded_by_pair_id IS NULL
+       ) punches ON true
+       LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
+      WHERE ds.id = ANY($1::text[])
+      ORDER BY ds.id, ar.employment_contract_id, ar.id`,
+    [dailySheetIds],
+  )
+
+  const grouped = new Map<string, SheetSnapshotRow[]>()
+  for (const row of rows) {
+    const snapshotRow: SheetSnapshotRow = {
+      ...row,
+      manual_in_at: instant(row.manual_in_at),
+      manual_out_at: instant(row.manual_out_at),
+      first_in_at: instant(row.first_in_at),
+      last_out_at: instant(row.last_out_at),
+      out_of_roster_accepted_at: instant(row.out_of_roster_accepted_at),
+    }
+    const list = grouped.get(row.daily_sheet_id) ?? []
+    list.push(snapshotRow)
+    grouped.set(row.daily_sheet_id, list)
+  }
+  for (const dailySheetId of dailySheetIds) {
+    const snapshotRows = grouped.get(dailySheetId) ?? []
+    result.set(dailySheetId, {
+      rows: snapshotRows,
+      fingerprint: buildSheetFingerprint(snapshotRows),
+    })
+  }
+  return result
+}

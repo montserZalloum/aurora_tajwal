@@ -7,16 +7,12 @@ import type {
   ActResponse,
   ApprovalChainWithStations,
   ApprovalChainRow,
-  ApprovalQueueQuery,
-  ApprovalQueueResponse,
   ApprovalStationRow,
   ApprovalStatsResponse,
   ApprovalSubjectKind,
   BatchInput,
   BatchResponse,
   ChainsQuery,
-  ClientPendingQuery,
-  ClientPendingResponse,
   ClosePoliciesQuery,
   ClosePolicyRow,
   CloseBlockersResponse,
@@ -30,7 +26,6 @@ import type {
   RejectInput,
   RejectResponse,
   SubjectFlag,
-  SubmitResponse,
   DailySheetApprovalResponse,
   ApprovalInboxQuery,
   ApprovalInboxResponse,
@@ -38,42 +33,15 @@ import type {
   UpdateClosePolicyInput,
   UpdateStationInput,
 } from '@tajwal/contracts'
-import type { Realm, ScopeContext } from '../../kernel/iam/index.js'
+import type { Realm } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 
 /**
- * surfaces/workflow — approval chains, stations, the subject state machine, bulk
- * approval, the parallel client track, delegation-aware actions, notifications,
- * escalation and close policy (PRD §2.3, phase-6 spec §1–§2, CONVENTIONS §1).
- *
- * THIS FILE IS THE MODULE'S PUBLIC API, landed by the orchestrator (P6-T02a,
- * ORCHESTRATION §2.3) BEFORE the wave-1/2 lanes start: every interface below is
- * the seam a lane's spec reaches the unit under test through, and every factory
- * at the foot of the file THROWS `owedBy(...)` naming the task that owes it
- * (`not-implemented.ts`, the classification/attendance idiom) until that lane
- * replaces the body. A stub that returned a plausible empty object would be a
- * control that is present, green and dead — the reason `createTestApp()` must
- * keep compiling with every factory still throwing (ORCHESTRATION §2.5 A "red
- * for the right reason"): NO controller is registered by this task
- * (`workflow.module.ts` is `@Module({})`), so every phase-6 route still answers
- * 404 in the real error envelope, never a 500 from a stub that pretended to run.
- *
- * Doc comments cite `docs/phases/phase-6-workflow-portals/spec.md` line ranges
- * and `docs/phases/DECISIONS.md` PDs the way `operations/attendance/index.ts`
- * and `operations/classification/index.ts` do — the signature is the test API
- * and does not change when the owning lane fills it in.
- *
- * Eight of this phase's refusal codes (`CountMismatch`, `ExceptionsNotViewed`,
- * `SameApproverTwice`, `DelegationOutOfScope`, `DelegationCrossesRealm`,
- * `NotAtStation`, `ChainNotResolved`, `StationRoleMismatch`) carry NO typed
- * `DomainError` subclass — `packages/contracts/src/errors.ts`'s own comment at
- * that block says why: each carries a small, self-describing detail object a
- * route builds inline, the house pattern phase 2's `AssignmentOverlap` onward
- * reserves for a detail payload complex enough to be worth a dedicated
- * constructor. A doc comment below that says a method "throws `ChainNotResolved`"
- * means the owning lane raises `new DomainError({code: DOMAIN_ERROR_CODES
- * .ChainNotResolved, ...})` inline, not that this file declares a class.
+ * Public API for approval chains, sheet-level attendance routing, batch actions,
+ * notifications, escalation, and close policy. Attendance station actions run
+ * through one daily-sheet instance; accounting-period, leave, and advance actions
+ * retain their existing station-less paths. Decisions are recorded in PD-650…PD-660.
  */
 
 /**
@@ -97,14 +65,9 @@ export type ActorContext = {
 /* ──────────────────────────────────────── T03 · chain resolution and stations */
 
 /**
- * Chain CRUD, resolution and the subject's position (spec §1.1, §2.1, §2.3,
- * §4). `resolve` is the engine §2.1 describes: candidates valid on
- * `subject.entryDate`, picked by specificity department > work_package > site >
- * client > legal_entity; two chains at the same specificity valid on the same
- * date is a configuration error the `approval_chain_no_overlap` EXCLUDE (0601)
- * refuses at save time, never at resolve time. Throws a `DomainError` coded
- * `ChainNotResolved` (409) when nothing covers the subject — see this file's
- * header for why that is not a typed subclass here.
+ * Chain CRUD and resolution. Attendance calls resolve with `attendanceOnly=true`:
+ * only the client's chain valid on the sheet date is considered (PD-651). Existing
+ * non-attendance callers keep the original specificity resolution behavior.
  */
 export interface ChainService {
   resolve(
@@ -138,10 +101,8 @@ export interface ChainService {
   create(input: CreateApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
 
   /**
-   * `PUT /approval-chains/{id}` (spec §4). NEVER an in-place edit — FORKS a new
-   * dated chain starting `input.valid_from` (0601's own comment on
-   * `client_approval_enabled`): subjects already in flight finish on the chain
-   * they started on.
+   * `PUT /approval-chains/{id}`. Structural attendance edits fork a dated version;
+   * an in-flight instance remains pinned to the chain id it started on (PD-652/658).
    */
   fork(id: string, input: UpdateApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
 
@@ -162,36 +123,12 @@ export interface ChainService {
 /* ───────────────────────────────── T03 · single act/reject, queue, history */
 
 /**
- * The one-subject act/reject path, the station queue and the history read
- * (spec §2.2, §2.4, §2.8, §4). `submit` and `reopen` are the two methods that
- * cross the module boundary (CONVENTIONS §1): phase 3's record creators call
- * `submit` (captured → in_chain @ the first station, resolved via
- * `ChainService.resolve`), and phase 2's flip service / a phase-3 adjustment
- * call `reopen` (FR-ROS-6).
+ * The sheet-level act/reject path, station queue, history, and sign hook entry
+ * point. Attendance edits are a phase-4 reconciliation seam (PD-658); they do not
+ * reopen per-record state.
  */
 export interface ApprovalService {
-  /**
-   * captured/reopened → in_chain @ the first station (spec §2.2). Two producers, both
-   * cross the module boundary the same way: the daily-sheet SIGN path (`sync`'s
-   * `dailySheetSignedHooks`, `surfaces/workflow/subscriptions/sign.ts`) and the
-   * creator's own `POST /approvals/submit` (`approval.controller.ts`) — P6-FIX-03,
-   * requirements.md §6 ("the supervisor's signature of the daily sheet IS the sheet's
-   * submission to the chain").
-   *
-   * NEVER THROWS FOR AN ORDINARY BUSINESS REASON. A record not `captured`/`reopened`
-   * (already `in_chain`/`approved`, left untouched) or `captured`/`reopened` but
-   * covered by NO `approval_chain` is SKIPPED, not thrown — `ChainNotResolved` (409)
-   * stays `ChainService.resolve`'s own code, for a caller (a route, `subscriptions/
-   * close.ts`'s fallback) that can act on the refusal directly; a bulk submission
-   * (every record of a signed sheet, or a creator's whole day) must not roll back
-   * every OTHER record's move over one record's missing chain configuration. The
-   * returned `{submitted, skipped}` — ADDITIVE (this method used to return `void`) —
-   * is what `POST /approvals/submit` reports back; the sign path and the seed/specs
-   * that call this directly ignore it.
-   */
-  submit(recordIds: string[], by: WriteContext, tx?: Tx): Promise<SubmitResponse>
-
-  /** PD-631…PD-638: daily-sheet sign is the origin submit, in the sign transaction. */
+  /** PD-650…PD-657: daily-sheet sign is the origin submit, in the sign transaction. */
   startDailySheet(dailySheetId: string, route: string[], legalEntityId: string, by: WriteContext, tx?: Tx): Promise<void>
 
   /** Sheet approval read model used by T-2, C-1/C-2 and the approval inbox. */
@@ -212,14 +149,9 @@ export interface ApprovalService {
   act(stationId: string, input: ActInput, actor: ActorContext): Promise<ActResponse>
 
   /**
-   * `POST /approvals/{subject_kind}/{subject_ref}/reject` (spec §2.2, §2.4,
-   * §4). One worker, one day, ONE station back (`to_station_id = sequence −
-   * 1`, or `captured` when the rejected station was the first);
-   * `payable_seconds`/`device_seconds` untouched and `subject_hours_snapshot`
-   * proves it (FR-WFL-3). With client approval ON, a reject at HR steps back
-   * to the previous HOLDING station (supervisor) and re-opens the client item
-   * if it was `approved` (§2.4) via `ClientApprovalService.reopenOnEdit`-shaped
-   * behaviour, recording `to_station_id = ` the client station on the action.
+   * `POST /approvals/{subject_kind}/{subject_ref}/reject` (PD-653). Pops the
+   * active path group and returns the sheet to the preceding group's last station;
+   * the preparer origin cannot reject. The worker-day payable projection is unchanged.
    */
   reject(
     subjectKind: ApprovalSubjectKind,
@@ -229,46 +161,14 @@ export interface ApprovalService {
   ): Promise<RejectResponse>
 
   /** `GET /approvals/{subject_kind}/{subject_ref}/history` (spec §2.8, §4). «نيابةً عن» — C-1's history drawer, A-14/RP-4's timeline. */
-  history(subjectKind: ApprovalSubjectKind, subjectRef: string, query: HistoryQuery): Promise<HistoryResponse>
+  history(subjectKind: ApprovalSubjectKind, subjectRef: string, query: HistoryQuery, actor: ActorContext): Promise<HistoryResponse>
 
-  /** `GET /approvals/{station}/queue?...` (spec §2.5, §4). `?with_receipt=true` writes a `station_view_receipt` for this actor/scope. */
-  queue(stationId: string, query: ApprovalQueueQuery, actor: ActorContext): Promise<ApprovalQueueResponse>
 
-  /**
-   * FR-ROS-6: re-opens the touched APPROVED days only — phase 2's flip service
-   * and a phase-3 post-approval adjustment both call this. The client item, if
-   * any, re-opens too (`client_approval.reopened_count + 1`) through
-   * `ClientApprovalService.reopenOnEdit`.
-   */
-  reopen(recordIds: string[], reason: string, tx?: Tx): Promise<void>
 }
 
-/* ──────────────────────────────────────── T04 · the parallel client gate */
-
-/**
- * The parallel client-track item (spec §2.4, FR-WFL-4). `pending` is §2.6's
- * client-side aging read; `reopenOnEdit` is the EDIT path (a phase-3
- * adjustment, or `ApprovalService.reopen`'s roster flip) touching a record
- * whose client item was `approved` — distinct from `ApprovalService.reject`'s
- * own client-reopen, which is the REJECTION path (§2.4's second bullet).
- */
-export interface ClientApprovalService {
-  /**
-   * `GET /approvals/client/pending?client_id=&period=` (spec §2.6, §4). Takes the
-   * caller's `ScopeContext` — P6-T04 ADDITIVE on this interface (the route itself calls
-   * `approval.service.ts`'s `clientPendingRead` directly, per that function's own doc
-   * comment; this method delegates to the SAME function so the interface is whole, never
-   * a second, divergent read).
-   */
-  pending(query: ClientPendingQuery, ctx: ScopeContext): Promise<ClientPendingResponse>
-
-  /**
-   * Re-opens an `approved` client item with the given reason; `reasonCodeId`
-   * is `null` for the roster-flip caller (FR-ROS-6 names no reason code on
-   * that path) and set for a phase-3 reasoned adjustment.
-   */
-  reopenOnEdit(recordId: string, reasonCodeId: string | null, tx?: Tx): Promise<void>
-}
+/* ──────────────────────────────────────── retired per-record client gate */
+/** Attendance client actions now run through the daily-sheet instance engine. */
+export interface ClientApprovalService {}
 
 /* ─────────────────────────────────── T05 · bulk approval and view receipts */
 
@@ -280,7 +180,7 @@ export interface ClientApprovalService {
  * with no recent `station_view_receipt` throws `ExceptionsNotViewed` (409).
  */
 export interface BatchService {
-  /** `POST /approvals/{station}/batch` (spec §2.5, §4). One `approval_action` per unflagged subject, one transaction. */
+  /** `POST /approvals/{station}/batch` (PD-652/655). One `approval_action` per unflagged sheet, one transaction. */
   batch(stationId: string, input: BatchInput, actor: ActorContext): Promise<BatchResponse>
 
   /**
@@ -341,17 +241,14 @@ export interface NotificationService {
 /* ──────────────────────────────────────────── T09 · escalation and stats */
 
 /**
- * Station SLAs, queue-kind SLAs, client-side aging and the close blockers
- * read (spec §2.6, PD-450). The pg-boss job runs every 15 minutes; both
+ * Instance station SLAs, queue-kind SLAs, and close blockers read (spec §2.6, PD-659).
+ * The pg-boss job runs every 15 minutes; both
  * escalation methods are idempotent on `escalated_at IS NULL`, so a re-run
  * after a partial failure never double-notifies.
  */
 export interface EscalationJob {
   /** §2.6: subjects past `station.turnaround_sla_hours` with `escalated_at IS NULL` — notifies `escalates_to_role_id` within scope, sets `escalated_at`. Returns the count escalated. */
   runStationEscalation(tx: Tx, asOf: string): Promise<number>
-
-  /** §2.6 "client-side aging": `client_approval.pending` past the client station's SLA — notifies the commercial owner, sets `escalated_at`. Returns the count escalated. */
-  runClientAging(tx: Tx, asOf: string): Promise<number>
 
   /**
    * PD-450: `workflow.closeBlockers()` IS phase 5's `collectBlockers()` — this

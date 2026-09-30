@@ -5,21 +5,16 @@ import {
   batchSchema,
   chainsQuerySchema,
   clientChainCoverageQuerySchema,
-  clientPendingQuerySchema,
   historyQuerySchema,
   createApprovalChainSchema,
   resolveChainQuerySchema,
   rejectSchema,
-  submitSchema,
   updateApprovalChainSchema,
   updateStationSchema,
-  approvalQueueQuerySchema,
   approvalInboxQuerySchema,
   type ActInput,
   type ActResponse,
   type ApprovalChainWithStations,
-  type ApprovalQueueQuery,
-  type ApprovalQueueResponse,
   type ApprovalInboxQuery,
   type ApprovalInboxResponse,
   type ApprovalStationRow,
@@ -29,16 +24,12 @@ import {
   type ChainsQuery,
   type ClientChainCoverageQuery,
   type ClientChainCoverageResponse,
-  type ClientPendingQuery,
-  type ClientPendingResponse,
   type CreateApprovalChainInput,
   type HistoryResponse,
   type HistoryQuery,
   type RejectInput,
   type RejectResponse,
   type ResolveChainQuery,
-  type SubmitInput,
-  type SubmitResponse,
   type UpdateApprovalChainInput,
   type UpdateStationInput,
   type DailySheetApprovalResponse,
@@ -47,7 +38,7 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { clientPendingRead, subjectLegalEntityId } from './approval.service.js'
+import { subjectLegalEntityId } from './approval.service.js'
 import { loadDepartmentSubjectContext } from './chain.service.js'
 import { createApprovalService, createBatchService, createChainService, type ActorContext } from './index.js'
 
@@ -161,6 +152,16 @@ export class ApprovalController {
     return createApprovalService().inbox(query, actorContextFrom(req))
   }
 
+  @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage')
+  @Get('approvals/:station/queue')
+  async stationQueue(
+    @Param('station') stationId: string,
+    @Query(zodBody(approvalInboxQuerySchema)) query: ApprovalInboxQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalInboxResponse> {
+    return createApprovalService().inbox({ ...query, station_id: stationId }, actorContextFrom(req))
+  }
+
   @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage', 'portals.client.view')
   @Get('daily-sheets/:id/approval')
   async dailySheetApproval(
@@ -230,75 +231,6 @@ export class ApprovalController {
   // ------------------------------------------------------------- approvals
 
   /**
-   * `GET /approvals/client/pending` (spec §2.6, §4, M2 case 5/6). Declared
-   * BEFORE `:station/queue` (static path first is the house convention, even
-   * though the two never actually collide — `queue`'s third segment is a
-   * fixed literal 'queue', which 'pending' can never match). `ClientApproval
-   * Service.pending` (`index.ts`) is P6-T04's and still throws `owedBy(...)`;
-   * this route calls `approval.service.ts`'s own `clientPendingRead` directly
-   * — the brief's own words: "the aging/escalation half is T09's, this is the
-   * read."
-   */
-  @RequirePermission('workflow.approval.read', 'portals.client.view')
-  @Get('approvals/client/pending')
-  async clientPending(
-    @Query(zodBody(clientPendingQuerySchema)) query: ClientPendingQuery,
-    @Req() req: HttpRequest,
-  ): Promise<ClientPendingResponse> {
-    return clientPendingRead(query, requestScope(req))
-  }
-
-  /**
-   * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic
-   * for آلي/مقترح)"). The OTHER production producer of spec §2.2's `captured → submit
-   * → in_chain @ first station` — the daily-sheet SIGN path is the first
-   * (`sync`'s `dailySheetSignedHooks`, `subscriptions/sign.ts`). Declared as a
-   * STATIC path, same convention `clientPending` above documents (never collides
-   * with `:station/...` — `submit` names no station segment).
-   *
-   * TENANCY (CONVENTIONS §5): `ApprovalService.submit` carries no `ActorContext`/
-   * `ScopeContext` of its own (`index.ts`'s signature — it is also called from
-   * INTERNAL producers that have already resolved their own subjects), so this
-   * route checks every named `subject_ref` against the caller's own
-   * `legal_entity_id` BEFORE calling it — `subjectLegalEntityId`, the SAME
-   * per-subject tenancy read `history()` below already reuses for its own
-   * id-addressed check ("the actor's own scope must cover the records'
-   * department" collapses to this: `ActorContext` carries only
-   * `legalEntityId`, the one scope fact `queue()` above checks for a staff
-   * actor too). A foreign or unknown subject reads as 404, never 403 — M1
-   * 10a–c's rule, applied here.
-   *
-   * Idempotent like every other write (`IdempotencyInterceptor` is global,
-   * `batch()`'s own comment above) — no per-route wiring needed.
-   */
-  @RequirePermission('workflow.approval.act')
-  @HttpCode(200)
-  @Post('approvals/submit')
-  async submit(
-    @Body(zodBody(submitSchema)) body: SubmitInput,
-    @Req() req: HttpRequest,
-  ): Promise<SubmitResponse> {
-    const actor = actorContextFrom(req)
-    for (const subjectRef of body.subject_refs) {
-      const legalEntityId = await subjectLegalEntityId(body.subject_kind, subjectRef)
-      if (legalEntityId === undefined || legalEntityId !== actor.legalEntityId) {
-        throw new NotFoundException(`${body.subject_kind} ${subjectRef} does not exist`)
-      }
-    }
-    return createApprovalService().submit(body.subject_refs, writeContextFrom(req))
-  }
-
-  @RequirePermission('workflow.approval.read', 'portals.client.view')
-  @Get('approvals/:station/queue')
-  async queue(
-    @Param('station') station: string,
-    @Query(zodBody(approvalQueueQuerySchema)) query: ApprovalQueueQuery,
-    @Req() req: HttpRequest,
-  ): Promise<ApprovalQueueResponse> {
-    return notFoundOn404(() => createApprovalService().queue(station, query, actorContextFrom(req)))
-  }
-
-  /**
    * `POST /approvals/{station}/batch` (spec §2.5, §4; PD-454). Separate permission
    * from `.act` (M3 case 5a: `.act` without `.batch` is 403 by name, not merely a
    * narrower route). Idempotency as every other write — `IdempotencyInterceptor` is
@@ -351,6 +283,6 @@ export class ApprovalController {
     if (legalEntityId === undefined || legalEntityId !== principal.legalEntityId) {
       throw new NotFoundException(`${subjectKind} ${subjectRef} does not exist`)
     }
-    return createApprovalService().history(subjectKind, subjectRef, query)
+    return createApprovalService().history(subjectKind, subjectRef, query, actorContextFrom(req))
   }
 }

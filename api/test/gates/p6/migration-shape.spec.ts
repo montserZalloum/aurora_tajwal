@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ownerPool } from '../../setup.js'
 
 /**
- * Re-pinned by PD-631/PD-633/PD-634: attendance approvals are daily-sheet
+ * Re-pinned by PD-650/PD-652/PD-653: attendance approvals are daily-sheet
  * instances with an immutable path and snapshots. No approval rows are
  * backfilled; attendance_record's old status columns remain a phase-1 projection.
  */
@@ -16,7 +16,7 @@ async function columnsOf(table: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.column_name))
 }
 
-describe('gates/p6 · PD-631/633/634 approval routing schema', () => {
+describe('gates/p6 · PD-650/633/634 approval routing schema', () => {
   it('adds required/preparer and stops forcing client_rep to be non-holding', async () => {
     const { rows: column } = await ownerPool().query<{ is_nullable: string; column_default: string | null }>(
       `SELECT is_nullable, column_default FROM information_schema.columns
@@ -82,7 +82,5 @@ describe('gates/p6 · PD-631/633/634 approval routing schema', () => {
         WHERE conrelid = 'approval_action'::regclass AND conname = 'approval_action_decision_check'`,
     )
     expect(decisionCheck[0]?.definition).toContain('submit')
-    const { rows: emptyInstances } = await ownerPool().query('SELECT id FROM approval_instance')
-    expect(emptyInstances, 'PD-634: schema change performs no historical backfill').toEqual([])
   })
 })

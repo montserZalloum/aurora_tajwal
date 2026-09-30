@@ -6,7 +6,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 import { expectPagedList } from '../../support/paging.js'
 
 /**
- * Re-pinned by PD-632: attendance portal reads identify the client through
+ * Re-pinned by PD-651: attendance portal reads identify the client through
  * department → site → client; `data_scope` cannot make another client's sheet visible.
  * `gates/p6/portal-scope-predicate.spec.ts` — P6-T10's own gate (the brief's "Change"
  * section, item 4): the hard predicate `portal-scope.ts` implements (`externalClientOf`/

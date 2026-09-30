@@ -559,19 +559,13 @@ export const DOMAIN_ERROR_CODES = {
    * own role, not the route's permission, is what refuses here.
    */
   StationRoleMismatch: 'StationRoleMismatch',
-  /**
-   * Legacy overlap response retained for older callers. P1 attendance chain create/fork
-   * translates the same exclusion constraint into field-level `ValidationFailed` (422),
-   * including `details.standing_chain_id`, so A-14 can bind the refusal to `valid_from`.
-   */
-  ChainOverlap: 'ChainOverlap',
-  /** T-2 refuses to sign a daily sheet when its client's dated chain is absent or invalid. 409 (PD-632). */
+  /** T-2 refuses to sign a daily sheet when its client's dated chain is absent or invalid. 409 (PD-651). */
   ApprovalChainMissing: 'ApprovalChainMissing',
-  /** A chosen destination is not in allowedNext for the current station. 422 (PD-633). */
+  /** A chosen destination is not in allowedNext for the current station. 422 (PD-652). */
   InvalidNextStation: 'InvalidNextStation',
-  /** Carry-through route claims an ineligible hop or stops while the actor can continue. 422 (PD-636). */
+  /** Carry-through route claims an ineligible hop or stops while the actor can continue. 422 (PD-655). */
   InvalidRoute: 'InvalidRoute',
-  /** The preparer origin corrects and sends again; it cannot reject the sheet. 409 (PD-634). */
+  /** The preparer origin corrects and sends again; it cannot reject the sheet. 409 (PD-653). */
   OriginCannotReject: 'OriginCannotReject',
 
   // ---------------------------------------------------------------- A-8 confirmation

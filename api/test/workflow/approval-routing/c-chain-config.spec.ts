@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DomainError } from '@tajwal/contracts'
 import { createChainService } from '../../../src/surfaces/workflow/index.js'
+import { fixtureId, seedReasonCode } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
-import { seedRoutingWorld } from './fixtures.js'
+import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
 
 describe('C · dated client chain configuration and resolution', () => {
   let app: TestApp
@@ -48,7 +49,6 @@ describe('C · dated client chain configuration and resolution', () => {
         scope_kind: 'department',
         scope_ref: world.org.openDepartmentId,
         name_ar: 'سلسلة قسم غير صالحة',
-        client_approval_enabled: false,
         valid_from: '2026-01-01',
         stations: [
           {
@@ -96,7 +96,6 @@ describe('C · dated client chain configuration and resolution', () => {
         scope_kind: 'client',
         scope_ref: world.org.clientId,
         name_ar: 'سلسلة غير صالحة',
-        client_approval_enabled: false,
         valid_from: '2027-01-01',
         stations: [
           {
@@ -146,7 +145,6 @@ describe('C · dated client chain configuration and resolution', () => {
         scope_kind: 'client',
         scope_ref: externalWorld.org.clientId,
         name_ar: 'مُعِدّ خارجي غير صالح',
-        client_approval_enabled: false,
         valid_from: '2027-01-01',
         stations: [
           {
@@ -194,7 +192,6 @@ describe('C · dated client chain configuration and resolution', () => {
         scope_kind: 'client',
         scope_ref: overlapWorld.org.clientId,
         name_ar: 'سلسلة متداخلة',
-        client_approval_enabled: false,
         valid_from: '2026-01-01',
         stations: [
           {
@@ -237,6 +234,179 @@ describe('C · dated client chain configuration and resolution', () => {
     expect(overlapError.details?.['standing_chain_id']).toBe(overlapWorld.chain.chainId)
   })
 
+  it('keeps approval_chain_no_overlap as a database exclusion for client scope', async () => {
+    const world = await seedRoutingWorld(app)
+    await expect(ownerPool().query(
+      `INSERT INTO approval_chain
+         (id, legal_entity_id, scope_kind, scope_ref, name_ar, valid_from, valid_to)
+       VALUES ($1, $2, 'client', $3, 'سلسلة عميل متداخلة', DATE '2026-06-01', NULL)`,
+      [fixtureId('CHOVERLAP', 7705), world.org.legalEntityId, world.org.clientId],
+    )).rejects.toMatchObject({ code: '23P01', constraint: 'approval_chain_no_overlap' })
+  })
+
+  it('revalidates preparer role eligibility on station edits and audits an SLA PUT', async () => {
+    const world = await seedRoutingWorld(app)
+    const chainAdmin = await seedStationActor(app, {
+      roleCode: 'hr',
+      scopes: [],
+      permissions: ['workflow.approval_chain.update'],
+    })
+    const payrollActor = await seedStationActor(app, {
+      roleCode: 'payroll_accountant',
+      scopes: [],
+    })
+    const invalidPreparer = await chainAdmin.agent.put(
+      `/api/approval-chains/${world.chain.chainId}/stations/${world.origin.id}`,
+    ).send({
+      role_id: payrollActor.roleId,
+      allows_dual: false,
+      rotating: false,
+      turnaround_sla_hours: 24,
+      escalates_to_role_id: null,
+    })
+    expect(invalidPreparer.status, invalidPreparer.text).toBe(422)
+    expect(invalidPreparer.body.code).toBe('ValidationFailed')
+    expect(invalidPreparer.body.details.fields).toContainEqual(expect.objectContaining({
+      path: 'stations.0.role_id',
+      code: 'preparer_cannot_sign',
+    }))
+
+    const updated = await chainAdmin.agent.put(
+      `/api/approval-chains/${world.chain.chainId}/stations/${world.final.id}`,
+    ).send({
+      role_id: world.final.roleId,
+      allows_dual: false,
+      rotating: false,
+      turnaround_sla_hours: 36,
+      escalates_to_role_id: null,
+    })
+    expect(updated.status, updated.text).toBe(200)
+    expect(updated.body.turnaround_sla_hours).toBe(36)
+    const { rows: auditRows } = await ownerPool().query<{ action: string; entity_id: string; after: { turnaround_sla_hours?: number } }>(
+      `SELECT action, entity_id, after FROM audit_event
+        WHERE entity_type = 'approval_station' AND entity_id = $1 AND actor_id = $2
+        ORDER BY at DESC, id DESC LIMIT 1`,
+      [world.final.id, chainAdmin.userAccountId],
+    )
+    expect(auditRows[0]).toMatchObject({
+      action: 'update',
+      entity_id: world.final.id,
+      after: { turnaround_sla_hours: 36 },
+    })
+  })
+
+  it('C2 · returns field errors over HTTP for a staff-role client_rep station', async () => {
+    const world = await seedRoutingWorld(app)
+    const chainAdmin = await seedStationActor(app, {
+      roleCode: 'hr',
+      scopes: [],
+      permissions: ['workflow.approval_chain.update'],
+    })
+    const response = await chainAdmin.agent.post('/api/approval-chains').send({
+      scope_kind: 'client',
+      scope_ref: world.org.clientId,
+      name_ar: 'سلسلة بمحطة عميل بدور داخلي',
+      valid_from: '2027-01-01',
+      stations: [
+        {
+          sequence: 1,
+          role_id: world.origin.roleId,
+          station_kind: 'preparer',
+          required: true,
+          allows_dual: false,
+          rotating: false,
+          turnaround_sla_hours: 24,
+          escalates_to_role_id: null,
+        },
+        {
+          sequence: 2,
+          role_id: world.origin.roleId,
+          station_kind: 'client_rep',
+          required: true,
+          allows_dual: false,
+          rotating: false,
+          turnaround_sla_hours: 24,
+          escalates_to_role_id: null,
+        },
+      ],
+    })
+    expect(response.status, response.text).toBe(422)
+    expect(response.body.code).toBe('ValidationFailed')
+    expect(response.body.details.fields).toContainEqual(expect.objectContaining({
+      path: 'stations.1.role_id',
+      code: 'realm_mismatch',
+    }))
+  })
+
+  it('C6 · rejects on the pinned predecessor after forking a version with a changed required station', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-10-02'])
+    const predecessor = await configureRoutingChain(world, 7704, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+      { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head', required: true },
+      { sequence: 3, stationKind: 'custom', roleCode: 'hr', required: true },
+    ])
+    const oldMiddle = predecessor.stations[1]!
+    const oldSheet = world.sheets[0]!
+    const signedOld = await world.preparer.agent.post(`/api/daily-sheets/${oldSheet.id}/sign`).send({
+      signed_by: null, note: null, route: [oldMiddle.id],
+    })
+    expect(signedOld.status, signedOld.text).toBe(200)
+
+    const forked = await createChainService().fork(predecessor.chainId, {
+      valid_from: '2026-10-01',
+      stations: [
+        {
+          sequence: 1, role_id: predecessor.stations[0]!.roleId, station_kind: 'preparer', required: true,
+          allows_dual: false, rotating: false, turnaround_sla_hours: 24, escalates_to_role_id: null,
+        },
+        {
+          sequence: 2, role_id: predecessor.stations[0]!.roleId, station_kind: 'supervisor', required: false,
+          allows_dual: false, rotating: false, turnaround_sla_hours: 24, escalates_to_role_id: null,
+        },
+        {
+          sequence: 3, role_id: predecessor.stations[1]!.roleId, station_kind: 'custom', required: true,
+          allows_dual: false, rotating: false, turnaround_sla_hours: 24, escalates_to_role_id: null,
+        },
+      ],
+    }, {
+      actorId: world.preparer.userAccountId,
+      actorRole: 'site_supervisor',
+      realm: 'staff',
+      requestId: 'c-chain-pinned-reject',
+      legalEntityId: world.org.legalEntityId,
+    })
+    expect(forked.stations[1]?.required).toBe(false)
+
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'ROUTING_PINNED_REJECT' })
+    const rejectOld = await world.approver.agent.post(`/api/approvals/daily_sheet/${oldSheet.id}/reject`).send({
+      station_id: oldMiddle.id, reason_code_id: reasonCodeId, note: null,
+    })
+    expect(rejectOld.status, rejectOld.text).toBe(200)
+    expect(rejectOld.body.moved_to_station?.id).toBe(predecessor.stations[0]!.id)
+    const { rows: oldInstance } = await ownerPool().query<{ chain_id: string; state: string; current_station_id: string | null }>(
+      'SELECT chain_id, state, current_station_id FROM approval_instance WHERE daily_sheet_id = $1',
+      [oldSheet.id],
+    )
+    expect(oldInstance[0]).toEqual({
+      chain_id: predecessor.chainId,
+      state: 'returned',
+      current_station_id: predecessor.stations[0]!.id,
+    })
+
+    const newSheet = world.sheets[1]!
+    const signedNew = await world.preparer.agent.post(`/api/daily-sheets/${newSheet.id}/sign`).send({
+      signed_by: null,
+      note: null,
+      route: [forked.stations[1]!.id, forked.stations[2]!.id],
+    })
+    expect(signedNew.status, signedNew.text).toBe(200)
+    const { rows: newInstance } = await ownerPool().query<{ chain_id: string; current_station_id: string | null }>(
+      'SELECT chain_id, current_station_id FROM approval_instance WHERE daily_sheet_id = $1',
+      [newSheet.id],
+    )
+    expect(newInstance[0]).toEqual({ chain_id: forked.id, current_station_id: forked.stations[2]!.id })
+  })
+
   it('pins in-flight work to the old version while new sheets use a fork; save returns the single-person warning', async () => {
     const world = await seedRoutingWorld(app, ['2026-09-01', '2026-10-02'])
     const firstSheet = world.sheets[0]!
@@ -249,7 +419,6 @@ describe('C · dated client chain configuration and resolution', () => {
 
     const forked = await createChainService().fork(world.chain.chainId, {
       valid_from: '2026-10-01',
-      client_approval_enabled: false,
       stations: [
         {
           sequence: 1,

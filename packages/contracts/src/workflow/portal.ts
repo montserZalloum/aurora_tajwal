@@ -50,13 +50,9 @@ export const clientSheetRowSchema = z.strictObject({
   payable_seconds: z.int().nonnegative(),
   device_seconds: z.int().nonnegative(),
   flags: z.array(z.strictObject({ flag: subjectFlag, reason_ar: z.string().min(1) })),
-  /** NULL when the record carries no `client_approval` item yet — spec §2.4: the client
-   *  station is a PARALLEL gate opened only once the preceding station approves, so a
-   *  record still short of it (at the supervisor, say) has no item at all, never a
-   *  synthesised `pending` one (this task's own defect (a): the sheet used to render
-   *  every item-less row as `pending` and the primary button counted it). A department
-   *  whose chain has no client_rep station at all (PD-472, `station_id: null` on the
-   *  response) never opens one either, so it renders the same way: null, «لم يصل بعد». */
+  /** Legacy display compatibility only. P1 attendance actions use daily_sheet instance
+   *  state and never read or write per-record client_approval rows; phase 5 replaces this
+   *  field in C-1/C-2. */
   client_approval: z
     .strictObject({
       state: clientApprovalState,
@@ -97,20 +93,14 @@ export type ClientPortalSheet = z.infer<typeof clientPortalSheetSchema>
 export const clientSheetResponseSchema = z.strictObject({
   sheets: z.array(clientPortalSheetSchema),
   rows: z.array(clientSheetRowSchema),
-  /** Every row of the day/period, whether or not it carries a client item yet — unchanged
-   *  by this task. */
+  /** Every worker row of the selected day/period. */
   total_row_count: nonNegativeInt,
-  /** Rows whose item is `pending`/`reopened` at the sheet's client station — the button's
-   *  own subject set (spec §2.5's "the button's number must be true", restated at the
-   *  portal: it is the SAME set `POST /approvals/{clientStation}/batch` acts on). A row
-   *  with no item yet (`client_approval: null`) is never counted here. */
+  /** Sheets currently at a client_rep station in this date range. */
   pending_count: nonNegativeInt,
-  /** Flagged AMONG `pending_count`'s own rows — never among every row of the day (this
-   *  task's own defect (a) again: a record still at the supervisor cannot be "flagged at
-   *  the client station" when it never reached one). */
+  /** Flagged sheets among pending_count. */
   flagged_count: nonNegativeInt,
-  /** NULL when the department's chain has no client_rep station (client approval off):
-   *  the sheet is read-only — there is no station to act at (PD-472). */
+  /** Convenience station for the current client-station queue; sheet.current_station_id
+   *  is authoritative when a period spans chain versions. */
   station_id: id.nullable(),
   view_receipt_id: id.nullable(),
 })
@@ -127,7 +117,7 @@ export const clientDepartmentRowSchema = z.strictObject({
   name_ar: z.string().min(1),
   site_id: id,
   site_name_ar: z.string().min(1),
-  /** The chain's client_rep station for this department, or null when client approval is off (read-only). */
+  /** Whether a served department has a client_rep station in its effective chain. */
   client_approval_enabled: z.boolean(),
 })
 export type ClientDepartmentRow = z.infer<typeof clientDepartmentRowSchema>

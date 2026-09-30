@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { appRolePool } from '../../setup.js'
 
-/** Re-pinned by PD-634/PD-636: approval actions, snapshots, and events are append-only. */
+/** Re-pinned by PD-653/PD-655: approval actions, snapshots, and events are append-only. */
 
 describe('gates/p6 · sheet approval evidence is append-only', () => {
   let pool: ReturnType<typeof appRolePool>
@@ -54,5 +54,13 @@ describe('gates/p6 · sheet approval evidence is append-only', () => {
       step_group: false,
       can_delete: false,
     })
+  })
+
+  it('keeps approval_batch rows append-only for the app role', async () => {
+    const { rows } = await pool.query<{ update_table: boolean; delete_table: boolean }>(
+      `SELECT has_table_privilege(current_user, 'approval_batch', 'UPDATE') AS update_table,
+              has_table_privilege(current_user, 'approval_batch', 'DELETE') AS delete_table`,
+    )
+    expect(rows[0]).toEqual({ update_table: false, delete_table: false })
   })
 })

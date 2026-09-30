@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { seedClientRepActor } from '../../fixtures/p6/index.js'
+import { seedDelegationFixture, seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
-import { seedRoutingWorld } from './fixtures.js'
+import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
 
 describe('C · external client portal acts on daily-sheet approvals', () => {
   let app: TestApp
@@ -88,18 +88,51 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('refuses direct external reads while the sheet waits at an internal station', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01'])
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const route = await configureRoutingChain(world, 9903, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+      { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head' },
+      { sequence: 3, stationKind: 'client_rep', roleCode: 'external_client_rep' },
+    ])
     const sheet = world.sheets[0]!
     const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
       signed_by: null,
       note: null,
-      route: [world.final.id],
+      route: [route.stations[1]!.id],
     })
     expect(sign.status, sign.text).toBe(200)
-    const external = await seedClientRepActor(app, { clientId: world.org.clientId })
 
-    const read = await external.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
+    const read = await world.approver.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
     expect(read.status).toBe(403)
     expect(read.body.code).toBe('PermissionDenied')
+  })
+
+  it('the delegation realm trigger refuses either cross-realm path into a client_rep station', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const staff = await seedStationActor(app, {
+      roleCode: 'site_manager',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act'],
+    })
+    const external = world.approver
+    const delegationOptions = {
+      scopeRef: world.org.openDepartmentId,
+      stationId: world.final.id,
+      fromDate: '2026-01-01',
+      toDate: '2026-12-31',
+    }
+
+    await expect(seedDelegationFixture({
+      ...delegationOptions,
+      from: staff.userAccountId,
+      to: external.userAccountId,
+      n: 9901,
+    })).rejects.toMatchObject({ code: '23514' })
+    await expect(seedDelegationFixture({
+      ...delegationOptions,
+      from: external.userAccountId,
+      to: staff.userAccountId,
+      n: 9902,
+    })).rejects.toMatchObject({ code: '23514' })
   })
 })

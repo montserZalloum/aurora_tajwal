@@ -61,9 +61,7 @@ import { registerSignSubscriptions } from './subscriptions/sign.js'
  * daily-sheet SIGN subscriber on `sync`'s `dailySheetSignedHooks` (`subscriptions/
  * sign.ts`) — the arrow is `sync → nothing`, `WFL → sync`'s registry, never the reverse
  * (`sync` does not import `surfaces/workflow`). Same name-keyed replace-on-reconstruct
- * reasoning. `POST /approvals/submit` (`ApprovalController`, this module's own route) is
- * the OTHER producer spec §2.2 names — a route, not a subscription, so it needs no entry
- * here.
+ * reasoning. The only attendance instance entry point is this daily-sheet sign hook.
  *
  * P7 wave 1 (FR-WFL-4, CONVENTIONS §1 — the arrow is `WFL → BIL`): `onModuleInit` ADDITIVELY
  * also registers the invoice issue's client-approval blocker on `money/billing`'s

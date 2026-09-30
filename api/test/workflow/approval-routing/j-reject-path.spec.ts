@@ -28,6 +28,13 @@ describe('J · rejection pops path groups and returns the sheet', () => {
       .send({ station_id: world.final.id, reason_code_id: reasonCodeId, note: null })
     expect(reject.status, reject.text).toBe(200)
     expect(reject.body.moved_to_station?.id).toBe(world.origin.id)
+    const { rows: rejectionNotifications } = await ownerPool().query<{ body_ar: string }>(
+      `SELECT body_ar FROM notification
+        WHERE kind = 'rejection' AND entity_id = $1`,
+      [sheet.id],
+    )
+    expect(rejectionNotifications[0]?.body_ar).toContain('01/09/2026')
+    expect(rejectionNotifications[0]?.body_ar).not.toContain('2026-09-01')
     const { rows: returned } = await ownerPool().query<{
       id: string
       cycle: number
@@ -42,14 +49,15 @@ describe('J · rejection pops path groups and returns the sheet', () => {
       'SELECT station_id, popped_by_action_id FROM approval_instance_step WHERE instance_id = $1 ORDER BY ordinal',
       [returned[0]!.id],
     )
-    expect(popped).toHaveLength(2)
+    expect(popped).toHaveLength(3)
     expect(popped[0]?.popped_by_action_id).toBeNull()
     expect(popped[1]?.popped_by_action_id).not.toBeNull()
+    expect(popped[2]?.popped_by_action_id, 'the return is a fresh visit to the prior group').toBeNull()
     const { rows: afterRejectSnapshots } = await ownerPool().query<{ n: number }>(
       'SELECT count(*)::int AS n FROM approval_sheet_snapshot WHERE instance_id = $1',
       [returned[0]!.id],
     )
-    expect(afterRejectSnapshots[0]?.n, 'PD-636: rejection preserves the sheet at the return hand-over').toBe(2)
+    expect(afterRejectSnapshots[0]?.n, 'PD-655: rejection preserves the sheet at the return hand-over').toBe(2)
 
     const resubmit = await world.preparer.agent.post(`/api/approvals/${world.origin.id}/act`).send({
       subject_kind: 'daily_sheet',
@@ -68,7 +76,7 @@ describe('J · rejection pops path groups and returns the sheet', () => {
       'SELECT count(*)::int AS n FROM approval_sheet_snapshot WHERE instance_id = $1',
       [returned[0]!.id],
     )
-    expect(afterResubmitSnapshots[0]?.n, 'PD-636: resubmission records a fresh hand-over snapshot').toBe(3)
+    expect(afterResubmitSnapshots[0]?.n, 'PD-655: resubmission records a fresh hand-over snapshot').toBe(3)
   })
 
   it('J1 · rejection after skipping an optional station returns to the prior actual path step', async () => {
@@ -112,9 +120,10 @@ describe('J · rejection pops path groups and returns the sheet', () => {
         ORDER BY ordinal`,
       [sheet.id],
     )
-    expect(rows.map((row) => row.station_id)).toEqual([origin.id, required.id, final.id])
+    expect(rows.map((row) => row.station_id)).toEqual([origin.id, required.id, final.id, required.id])
     expect(rows[1]?.popped_at).toBeNull()
     expect(rows[2]?.popped_at).not.toBeNull()
+    expect(rows[3]?.popped_at).toBeNull()
     expect(rows.some((row) => row.station_id === optional.id)).toBe(false)
   })
 
@@ -190,6 +199,11 @@ describe('J · rejection pops path groups and returns the sheet', () => {
       scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
       permissions: ['workflow.approval.act'],
     })
+    const returnedActorB = await seedStationActor(app, {
+      roleCode: 'site_manager',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act'],
+    })
     const optionalActor = await seedStationActor(app, {
       roleCode: 'project_manager',
       scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
@@ -232,7 +246,7 @@ describe('J · rejection pops path groups and returns the sheet', () => {
     expect(rejected.status, rejected.text).toBe(200)
     expect(rejected.body.moved_to_station?.id).toBe(supervisorId)
 
-    const forwarded = await returnedActor.agent.post(`/api/approvals/${supervisorId}/act`).send({
+    const forwarded = await returnedActorB.agent.post(`/api/approvals/${supervisorId}/act`).send({
       subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [optionalId],
     })
     expect(forwarded.status, forwarded.text).toBe(200)
@@ -243,18 +257,48 @@ describe('J · rejection pops path groups and returns the sheet', () => {
     expect(state[0]).toEqual({ state: 'at_station', current_station_id: optionalId })
     const { rows: path } = await ownerPool().query<{
       station_id: string
+      group_id: string
       popped_at: Date | null
       popped_by_action_id: string | null
     }>(
-      `SELECT station_id, popped_at, popped_by_action_id FROM approval_instance_step
+      `SELECT station_id, group_id, popped_at, popped_by_action_id FROM approval_instance_step
         WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
         ORDER BY ordinal`,
       [sheet.id],
     )
-    expect(path.map((step) => step.station_id)).toEqual([world.origin.id, supervisorId, world.final.id, optionalId])
+    expect(path.map((step) => step.station_id)).toEqual([
+      world.origin.id, supervisorId, world.final.id, supervisorId, optionalId,
+    ])
     expect(path[2]?.popped_at).not.toBeNull()
     expect(path[2]?.popped_by_action_id).not.toBeNull()
     expect(path[3]?.popped_at).toBeNull()
+    expect(path[4]?.popped_at).toBeNull()
+
+    const returnedSupervisorGroup = path[3]!.group_id
+    const forwardedOptionalGroup = path[4]!.group_id
+    expect(forwardedOptionalGroup).not.toBe(returnedSupervisorGroup)
+
+    const rejectedAgain = await optionalActor.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
+      station_id: optionalId, reason_code_id: reasonCodeId, note: null,
+    })
+    expect(rejectedAgain.status, rejectedAgain.text).toBe(200)
+    expect(rejectedAgain.body.moved_to_station?.id).toBe(supervisorId)
+    const { rows: afterSecondReject } = await ownerPool().query<{
+      station_id: string
+      group_id: string
+      popped_at: Date | null
+    }>(
+      `SELECT station_id, group_id, popped_at FROM approval_instance_step
+        WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
+        ORDER BY ordinal`,
+      [sheet.id],
+    )
+    const forwardedStep = afterSecondReject.find((step) => step.group_id === forwardedOptionalGroup)
+    const returnedStep = afterSecondReject.find((step) => step.group_id === returnedSupervisorGroup)
+    expect(forwardedStep?.station_id).toBe(optionalId)
+    expect(forwardedStep?.popped_at).not.toBeNull()
+    expect(returnedStep?.station_id).toBe(supervisorId)
+    expect(returnedStep?.popped_at).toBeNull()
   })
 
   it('a rejection lapses a partial dual approval before the origin resubmits', async () => {
@@ -306,6 +350,71 @@ describe('J · rejection pops path groups and returns the sheet', () => {
     expect(partials[0]?.group_id).not.toBe(partials[1]?.group_id)
   })
 
+  it('counts a dual station revisit from its fresh entry time, so the first approver can approve again', async () => {
+    const world = await seedRoutingWorld(app)
+    const chain = await configureRoutingChain(world, 8202, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+      { sequence: 2, stationKind: 'custom', roleCode: 'department_head', required: true, allowsDual: true },
+      { sequence: 3, stationKind: 'custom', roleCode: 'hr', required: true },
+    ])
+    const dual = chain.stations[1]!
+    const final = chain.stations[2]!
+    const first = await seedStationActor(app, {
+      roleCode: 'department_head', scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act', 'workflow.approval.reject'],
+    })
+    const second = await seedStationActor(app, {
+      roleCode: 'department_head', scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act'],
+    })
+    const finalApprover = await seedStationActor(app, {
+      roleCode: 'hr', scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['workflow.approval.act', 'workflow.approval.reject'],
+    })
+    const sheet = world.sheets[0]!
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'ROUTING_DUAL_REVISIT' })
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [dual.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+    const firstVisit = await first.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(firstVisit.status, firstVisit.text).toBe(200)
+    const secondVisit = await second.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [final.id],
+    })
+    expect(secondVisit.status, secondVisit.text).toBe(200)
+    const rejected = await finalApprover.agent.post(`/api/approvals/daily_sheet/${sheet.id}/reject`).send({
+      station_id: final.id, reason_code_id: reasonCodeId, note: null,
+    })
+    expect(rejected.status, rejected.text).toBe(200)
+    expect(rejected.body.moved_to_station?.id).toBe(dual.id)
+
+    const revisitedOnce = await first.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [],
+    })
+    expect(revisitedOnce.status, revisitedOnce.text).toBe(200)
+    expect(revisitedOnce.body.dual_progress).toEqual({ required: 2, received: 1 })
+    const revisitedTwice = await second.agent.post(`/api/approvals/${dual.id}/act`).send({
+      subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: [final.id],
+    })
+    expect(revisitedTwice.status, revisitedTwice.text).toBe(200)
+    expect(revisitedTwice.body.subject.current_station_id).toBe(final.id)
+    const { rows: visits } = await ownerPool().query<{ entered_at: Date; approvals: number }>(
+      `SELECT step.entered_at,
+              (SELECT count(*)::int FROM approval_action action
+                WHERE action.instance_id = step.instance_id AND action.station_id = step.station_id
+                  AND action.decision = 'approve' AND action.at >= step.entered_at) AS approvals
+         FROM approval_instance_step step
+        WHERE step.instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1)
+          AND step.station_id = $2 AND step.popped_at IS NULL
+        ORDER BY step.ordinal DESC LIMIT 1`,
+      [sheet.id, dual.id],
+    )
+    expect(visits[0]?.approvals).toBe(2)
+  })
+
   it('requires a live same-tenant reason code and the note it requires', async () => {
     const world = await seedRoutingWorld(app)
     const sheet = world.sheets[0]!
@@ -313,6 +422,22 @@ describe('J · rejection pops path groups and returns the sheet', () => {
       signed_by: null, note: null, route: [world.final.id],
     })
     expect(sign.status, sign.text).toBe(200)
+
+    const { rows: activeHead } = await ownerPool().query<{ instance_id: string; group_id: string }>(
+      `SELECT ai.id AS instance_id, step.group_id
+         FROM approval_instance ai
+         JOIN approval_instance_step step ON step.instance_id = ai.id
+        WHERE ai.daily_sheet_id = $1 AND step.station_id = $2 AND step.popped_at IS NULL
+        ORDER BY step.ordinal DESC LIMIT 1`,
+      [sheet.id, world.final.id],
+    )
+    await expect(ownerPool().query(
+      `INSERT INTO approval_action
+         (id, legal_entity_id, subject_kind, subject_ref, station_id, actor_id, decision, instance_id, group_id)
+       VALUES ($1, $2, 'daily_sheet', $3, $4, $5, 'reject', $6, $7)`,
+      [ulid(), world.org.legalEntityId, sheet.id, world.final.id, world.approver.userAccountId,
+        activeHead[0]!.instance_id, activeHead[0]!.group_id],
+    )).rejects.toMatchObject({ code: '23514', constraint: 'approval_action_reject_has_reason' })
 
     const foreign = await seedSecondLegalEntity()
     const foreignReasonId = `REASON-${ulid()}`

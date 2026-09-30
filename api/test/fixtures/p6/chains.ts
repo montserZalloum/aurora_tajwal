@@ -44,7 +44,7 @@ async function ensureRoleId(code: RoleCode): Promise<string> {
 
 /**
  * `approval_station.station_kind` decides `is_external`/`holds_subject`/
- * `gates` (PD-631 / PD-634): every attendance station, including an external
+ * `gates` (PD-650 / PD-653): every attendance station, including an external
  * `client_rep`, holds the daily sheet and gates payroll and the invoice.
  */
 function deriveFromStationKind(
@@ -153,14 +153,13 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
   const stationInputs = options.stations ?? defaultStations(options.clientApprovalEnabled)
 
   await ownerPool().query(
-    `INSERT INTO approval_chain (id, scope_kind, scope_ref, name_ar, client_approval_enabled, valid_from)
-     VALUES ($1, $2, $3, $4, $5, $6::date)`,
+    `INSERT INTO approval_chain (id, scope_kind, scope_ref, name_ar, valid_from)
+     VALUES ($1, $2, $3, $4, $5::date)`,
     [
       chainId,
       scopeKind,
       options.scopeRef,
       options.nameAr ?? `سلسلة ${options.scopeRef}`,
-      options.clientApprovalEnabled,
       validFrom,
     ],
   )
@@ -335,6 +334,7 @@ export async function seedClientApprovalItem(
  */
 export type SeedApprovalActionOptions = {
   n?: number
+  legalEntityId: string
   subjectKind?: ApprovalSubjectKind
   subjectRef: string
   stationId: string | null
@@ -360,12 +360,13 @@ export async function seedApprovalActionFixture(
   const id = fixtureId('AACT', n)
   await ownerPool().query(
     `INSERT INTO approval_action
-       (id, subject_kind, subject_ref, station_id, actor_id, acting_for_user_id,
+       (id, legal_entity_id, subject_kind, subject_ref, station_id, actor_id, acting_for_user_id,
         delegation_id, decision, reason_code_id, note, at, batch_id,
         from_station_id, to_station_id, subject_hours_snapshot)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamptz, $12, $13, $14, $15)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, $13, $14, $15, $16)`,
     [
       id,
+      options.legalEntityId,
       options.subjectKind ?? 'attendance_record',
       options.subjectRef,
       options.stationId,

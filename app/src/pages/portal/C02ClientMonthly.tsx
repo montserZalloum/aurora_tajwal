@@ -150,7 +150,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function approveRow(r: ClientSheetRow) {
-    act.mutate({ subject_kind: 'attendance_record', subject_ref: r.attendance_record_id, decision: 'approve', note: null })
+    act.mutate({ subject_kind: 'daily_sheet', subject_ref: r.daily_sheet_id, decision: 'approve', note: null })
   }
   function openReject(r: ClientSheetRow) {
     reject.reset()
@@ -162,8 +162,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!canReject || !rejectTarget || !stationId || !rejectReasonCodeId) return
     reject.mutate(
       {
-        subjectKind: 'attendance_record',
-        subjectRef: rejectTarget.attendance_record_id,
+        subjectKind: 'daily_sheet',
+        subjectRef: rejectTarget.daily_sheet_id,
         body: { station_id: stationId, reason_code_id: rejectReasonCodeId, note: rejectNoteTrimmed || null },
       },
       { onSuccess: () => setRejectTarget(null) },

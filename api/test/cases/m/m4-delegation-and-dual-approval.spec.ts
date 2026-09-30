@@ -1,5 +1,5 @@
 /**
- * Re-pinned by PD-635/PD-636: daily-sheet dual groups require distinct effective
+ * Re-pinned by PD-654/PD-655: daily-sheet dual groups require distinct effective
  * identities, and delegated eligibility is evaluated at every station. The routing
  * suites carry the replacement cases; attendance_record action fixtures are retired.
  */
