@@ -26,7 +26,7 @@ import { appPool } from '../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
-import { today } from '../../platform/time.js'
+import { businessDateStart, today } from '../../platform/time.js'
 import { queueItemSubject } from '../../operations/attendance/index.js'
 import { loadStationById, loadStationsForChain, mapStationRow } from './chain.service.js'
 import type { ActorContext, ApprovalService } from './index.js'
@@ -440,16 +440,21 @@ export async function recipientsForRoleWithinScope(
     `SELECT DISTINCT ur.user_account_id
        FROM user_role ur
        JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
+       JOIN user_account ua ON ua.id = ur.user_account_id
+       LEFT JOIN external_user_link l ON l.user_account_id = ua.id
       WHERE ur.role_id = $1 AND ur.withdrawn_at IS NULL
         AND ur.valid_from <= $2 AND (ur.valid_to IS NULL OR $2 < ur.valid_to)
         AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2 AND (ds.valid_to IS NULL OR $2 < ds.valid_to)
+        -- The daily suspension job may not have run yet. An external link whose
+        -- Amman due date has passed is already ineligible for a new notice.
+        AND (ua.realm <> 'external' OR l.reverify_due_at IS NULL OR l.reverify_due_at >= $7::timestamptz)
         AND (
           (ds.scope_kind = 'department' AND ds.scope_ref = $3)
           OR (ds.scope_kind = 'site' AND ds.scope_ref = $4)
           OR (ds.scope_kind = 'client' AND ds.scope_ref = $5)
           OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
         )`,
-    [roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId],
+    [roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId, businessDateStart(day)],
   )
   return rows.map((r) => r.user_account_id)
 }

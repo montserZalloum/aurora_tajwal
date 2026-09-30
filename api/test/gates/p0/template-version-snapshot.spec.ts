@@ -15,6 +15,7 @@ import {
   type SeededTemplate,
 } from '../../fixtures/p0/index.js'
 import { appRolePool, ownerPool } from '../../setup.js'
+import { RuleTemplateController } from '../../../src/kernel/rules/rule-template.controller.js'
 
 /**
  * Phase-0 exit gate, scenario 5 — "a template version change leaves an activated
@@ -408,6 +409,31 @@ describe('phase-0 gate · v1 cannot be removed while a non-draft set references 
         },
       ],
     })
+  })
+
+  it('retires an unpinned version from the registry and HTTP catalogue without deleting its row', async () => {
+    const registry = createTemplateRegistry()
+    await registry.retire(world.unreferencedTemplateId, 'system')
+
+    expect((await registry.byKind('queue_sla')).map((row) => row.id)).not.toContain(world.unreferencedTemplateId)
+    const catalogue = await new RuleTemplateController().list({ kind: 'queue_sla' })
+    expect(catalogue.rows.map((row) => row.id)).not.toContain(world.unreferencedTemplateId)
+    const { rows } = await ownerPool().query<{ retired_at: Date | null }>(
+      'SELECT retired_at FROM rule_template WHERE id = $1',
+      [world.unreferencedTemplateId],
+    )
+    expect(rows[0]?.retired_at).toBeInstanceOf(Date)
+  })
+
+  it('keeps the non-draft pin refusal and lets an existing draft pin resolve', async () => {
+    const registry = createTemplateRegistry()
+    await expect(registry.retire(world.v1.id, 'system')).rejects.toThrow(/cannot be retired/)
+    await registry.retire(world.v2.id, 'system')
+    const draftId = fixtureId('SETDRAFTONV', 2)
+    const service = createRuleSetService()
+    const pinned = (await service.get(draftId)).rules.find((rule) => rule.templateId === world.v2.id)
+    expect(pinned).toBeDefined()
+    await expect(service.saveRule(draftId, pinned!)).resolves.toMatchObject({ templateId: world.v2.id })
   })
 
   it('the removal gate scan names v1 and not v2', async () => {
