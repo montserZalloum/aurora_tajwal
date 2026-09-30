@@ -16,6 +16,7 @@ const ADJUST = 'attendance.adjustment.create'
 
 type WriteBody = {
   record?: { id: string; source_flag: string; corrected?: boolean }
+  adjustment?: { id: string; kind: string; from_seconds: { seconds: number }; to_seconds: { seconds: number } } | null
   code?: string
   details?: { fields?: Array<{ path: string }> }
 }
@@ -179,6 +180,30 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const payrollInputs = await readPayrollInputs(run.id)
     const contractInput = payrollInputs.find((input) => input.contract.id === contract.id)
     expect(contractInput?.classifiedDays.find((day) => day.date === ENTRY_DATE)?.hasRecord).toBe(true)
+  })
+
+  it('PD-619 returns the from-to history row on the online correction response', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_FROM_TO' })
+    const { agent } = await app.asStaff()
+    const created = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id, entry_date: ENTRY_DATE,
+      in_at: '08:00', out_at: '17:00', reason_code_id: reasonCodeId,
+    })
+    expect(created.status, created.text).toBe(201)
+    const recordId = (created.body as WriteBody).record?.id
+    expect(recordId).toBeTruthy()
+    const changed = await agent.put(`/api/attendance/${recordId}`).send({
+      kind: 'correction', in_at: '08:00', out_at: '16:00',
+      reason_code_id: reasonCodeId, note: null, override_id: null, expected_version: 1,
+    })
+    expect(changed.status, changed.text).toBe(200)
+    expect((changed.body as WriteBody).adjustment).toMatchObject({
+      kind: 'correction', from_seconds: { seconds: 8 * HOUR }, to_seconds: { seconds: 8 * HOUR },
+    })
   })
 
   it('stores a totals-only create as times_unknown', async () => {

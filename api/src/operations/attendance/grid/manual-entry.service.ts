@@ -770,11 +770,13 @@ async function adjust(
         provenance: ctx.provenance ?? 'grid',
         importAudit: ctx.importAudit,
       }
-      await applyOfflineAdjustment(recordId, input, offline, ctx)
-      // `applyOfflineAdjustment` moves device_seconds directly and writes no
-      // `attendance_adjustment` row of its own (offline-capture.ts's own header) — a gap
-      // reported here rather than silently patched: `AttendanceWriteResult.adjustment`
-      // stays `null` for a from-to correction/repair, same as the create/accept paths.
+      const applied = await applyOfflineAdjustment(recordId, input, offline, ctx)
+      // PD-619: from-to repairs now write a neutral fold row in the same transaction.
+      // Return its persisted identity and instant just as the to_seconds arm does.
+      adjustment = mapAdjustmentRow(
+        applied.adjustmentId, recordId, input, applied.adjustmentSeconds,
+        applied.adjustmentSeconds, applied.adjustmentAt, ctx.actorId,
+      )
     }
 
     const trace = await createPayableService().payable(recordId)

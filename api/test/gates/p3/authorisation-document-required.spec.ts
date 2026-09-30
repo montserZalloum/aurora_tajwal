@@ -3,7 +3,7 @@ import type { OvertimeAuthorizationListResponse, OvertimeAuthorizationRow } from
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedReasonCode, seedStoredObjectFixture, seedUser } from '../../fixtures/p0/index.js'
-import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedOvertimeAuthorizationFixture, withAttendanceSettings } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -165,6 +165,105 @@ describe('authorisation-document-required · the end-to-end path INV-21 leaves t
       const org = await seedOrgFixture()
       departmentId = org.openDepartmentId
       reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: 'OTAUTH' })
+    })
+
+    it('PD-619 refuses an overlapping active department grant with a named 409', async () => {
+      await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+        const requestedBy = (await seedUser({ id: 'p3-ot-overlap-requester' })).id
+        const existing = await seedOvertimeAuthorizationFixture({
+          departmentId,
+          fromDate: FROM_DATE,
+          toDate: TO_DATE,
+          requestedBy,
+          authorisedBy: userAccountId,
+        })
+        const response = await agent.post('/api/overtime-authorizations')
+          .set('Idempotency-Key', 'p3-ot-overlap-create')
+          .field('scope_kind', 'department_period')
+          .field('scope_ref', departmentId)
+          .field('department_id', departmentId)
+          .field('from_date', '2026-08-20')
+          .field('to_date', '2026-08-21')
+          .field('hours_ceiling', '2.00')
+          .field('reason_code_id', reasonCodeId)
+          .field('requested_by', requestedBy)
+          .attach(AUTHORIZATION_DOCUMENT_PART, Buffer.from('%PDF-1.4 overlap witness'), {
+            filename: 'overlap.pdf', contentType: 'application/pdf',
+          })
+        expect(response.status, response.text).toBe(409)
+        expect(response.body.code).toBe('OvertimeGrantOverlap')
+        const { rows } = await ownerPool().query<{ id: string }>(
+          'SELECT id FROM overtime_authorization WHERE scope_kind = $1 AND scope_ref = $2',
+          ['department_period', departmentId],
+        )
+        expect(rows.map((row) => row.id)).toEqual([existing.id])
+      })
+    })
+
+    it('PD-619 groups person-day and person-period grants for the same person', async () => {
+      await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+        const person = await seedPersonFixture()
+        const requestedBy = (await seedUser({ id: 'p3-ot-person-overlap-requester' })).id
+        await seedOvertimeAuthorizationFixture({
+          scopeKind: 'person_period', scopeRef: person.id, departmentId,
+          fromDate: FROM_DATE, toDate: TO_DATE, requestedBy, authorisedBy: userAccountId,
+        })
+        const response = await agent.post('/api/overtime-authorizations')
+          .set('Idempotency-Key', 'p3-ot-person-overlap-create')
+          .field('scope_kind', 'person_day')
+          .field('scope_ref', person.id)
+          .field('department_id', departmentId)
+          .field('from_date', '2026-08-15')
+          .field('to_date', '2026-08-15')
+          .field('reason_code_id', reasonCodeId)
+          .field('requested_by', requestedBy)
+          .attach(AUTHORIZATION_DOCUMENT_PART, Buffer.from('%PDF-1.4 person overlap'), {
+            filename: 'person-overlap.pdf', contentType: 'application/pdf',
+          })
+        expect(response.status, response.text).toBe(409)
+        expect(response.body.code).toBe('OvertimeGrantOverlap')
+      })
+    })
+
+    it('PD-619 database rail refuses a concurrent-style direct overlapping insert', async () => {
+      const existing = await seedOvertimeAuthorizationFixture({
+        departmentId, fromDate: FROM_DATE, toDate: TO_DATE,
+      })
+      await expect(ownerPool().query(
+        `INSERT INTO overtime_authorization
+           (id, legal_entity_id, scope_kind, scope_ref, department_id, from_date, to_date,
+            document_key, reason_code_id, requested_by, authorised_by)
+         SELECT 'p3-ot-db-overlap', legal_entity_id, scope_kind, scope_ref, department_id,
+                DATE '2026-08-20', DATE '2026-08-21', document_key, reason_code_id,
+                requested_by, authorised_by
+           FROM overtime_authorization WHERE id = $1`,
+        [existing.id],
+      )).rejects.toMatchObject({ code: '23P01', constraint: 'overtime_authorization_active_no_overlap' })
+    })
+
+    it('PD-619 revoked and expired grants leave the same dates available', async () => {
+      await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+        await seedOvertimeAuthorizationFixture({
+          departmentId, fromDate: FROM_DATE, toDate: TO_DATE, status: 'revoked',
+        })
+        await seedOvertimeAuthorizationFixture({
+          departmentId, fromDate: FROM_DATE, toDate: TO_DATE, status: 'expired',
+        })
+        const requestedBy = (await seedUser({ id: 'p3-ot-past-overlap-requester' })).id
+        const response = await agent.post('/api/overtime-authorizations')
+          .set('Idempotency-Key', 'p3-ot-past-overlap-create')
+          .field('scope_kind', 'department_period')
+          .field('scope_ref', departmentId)
+          .field('department_id', departmentId)
+          .field('from_date', FROM_DATE)
+          .field('to_date', TO_DATE)
+          .field('reason_code_id', reasonCodeId)
+          .field('requested_by', requestedBy)
+          .attach(AUTHORIZATION_DOCUMENT_PART, Buffer.from('%PDF-1.4 past grant'), {
+            filename: 'past-grant.pdf', contentType: 'application/pdf',
+          })
+        expect(response.status, response.text).toBe(201)
+      })
     })
 
     it('POST /api/overtime-authorizations with a real document answers 201, and the document is already a real stored_object row — RED until P3-T10 registers the controller', async () => {
