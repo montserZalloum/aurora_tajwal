@@ -2,6 +2,7 @@ import type { AttributionOutcome, AttributionService } from '../index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { upsertAttributedRecord } from './record-upsert.js'
+import { createPayableService } from './payable.service.js'
 import { legalEntityCodeById, openQueueItemId, queueItemSlaFor } from './records-support.js'
 import { instantWithinWindow, shiftWindowFor } from './shift-window.js'
 
@@ -273,7 +274,7 @@ async function attribute(
       year_month: closed.year_month,
     }
   }
-  const { recordId } = await upsertAttributedRecord(tx, pairId, {
+  const { recordId, previousRecordId } = await upsertAttributedRecord(tx, pairId, {
     personId: pair.personId,
     employmentContractId: contract.id,
     entryDate: pair.entryDate,
@@ -285,9 +286,15 @@ async function attribute(
     // explicit, rather than an optional field an editor can forget to set.
     actorId: null,
   })
+  // PD-619: both payable rows follow their pair sums in this same transaction. The
+  // import/manual callers schedule classification for both returned record ids.
+  const payable = createPayableService()
+  if (previousRecordId !== null) await payable.payable(previousRecordId)
+  await payable.payable(recordId)
   return {
     outcome: 'attributed',
     record_id: recordId,
+    previous_record_id: previousRecordId,
     employment_contract_id: contract.id,
     entry_date: pair.entryDate,
     step,

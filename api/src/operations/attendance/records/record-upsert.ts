@@ -26,6 +26,7 @@ export type RecordUpsertInput = {
 export type RecordUpsertResult = {
   recordId: string
   deviceSeconds: number
+  previousRecordId: string | null
 }
 
 /**
@@ -44,15 +45,20 @@ export type RecordUpsertResult = {
  * `out_of_roster` is left off the column list entirely — `0301:289-297`'s AFTER INSERT/
  * UPDATE statement trigger sets it, never a service (PD-109).
  *
- * Re-attribution proper — a pair whose contract CHANGES moving between two different
- * `attendance_record` rows — is PD-204's deferred half and is NOT implemented here: this
- * function only ever upserts the ONE key `input` names.
+ * PD-619 resolves PD-204's deferred half: retain the previous key's row and recompute
+ * its sum after the move, including zero when the moved pair was its last contributor.
  */
 export async function upsertAttributedRecord(
   tx: Tx,
   pairId: string,
   input: RecordUpsertInput,
 ): Promise<RecordUpsertResult> {
+  const { rows: priorRows } = await tx.query<{ employment_contract_id: string | null }>(
+    'SELECT employment_contract_id FROM punch_pair WHERE id = $1 FOR UPDATE',
+    [pairId],
+  )
+  if (!priorRows[0]) throw new Error(`upsertAttributedRecord: no punch_pair ${pairId}`)
+  const previousContractId = priorRows[0].employment_contract_id
   await tx.query('UPDATE punch_pair SET employment_contract_id = $1 WHERE id = $2', [
     input.employmentContractId,
     pairId,
@@ -111,5 +117,22 @@ export async function upsertAttributedRecord(
   if (!recordId) {
     throw new Error('upsertAttributedRecord: INSERT ... RETURNING produced no row')
   }
-  return { recordId, deviceSeconds }
+  let previousRecordId: string | null = null
+  if (previousContractId !== null && previousContractId !== input.employmentContractId) {
+    const { rows: previousRows } = await tx.query<{ id: string }>(
+      `UPDATE attendance_record ar
+          SET device_seconds = (
+            SELECT COALESCE(SUM(pp.duration_seconds), 0)
+              FROM punch_pair pp
+             WHERE pp.person_id = $1 AND pp.employment_contract_id = $2
+               AND pp.entry_date = $3::date AND pp.duration_seconds IS NOT NULL
+               AND pp.superseded_by_pair_id IS NULL
+          )
+        WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date
+        RETURNING ar.id`,
+      [input.personId, previousContractId, input.entryDate],
+    )
+    previousRecordId = previousRows[0]?.id ?? null
+  }
+  return { recordId, deviceSeconds, previousRecordId }
 }
