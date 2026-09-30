@@ -25,6 +25,7 @@ import {
   type ShiftTypesFixture,
 } from '../../fixtures/p2/index.js'
 import { ownerPool } from '../../setup.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -830,6 +831,37 @@ describe('G4 · the confirm — two segments, one override, one event', () => {
     expect(row.preview_report.transition_days).toHaveLength(1)
     expect(row.preview_report.transition_days[0]?.outgoing_seconds).toBe(OUTGOING_SECONDS)
     expect(row.preview_report.reopen_source).toBe('NoApprovals')
+  })
+})
+
+describe('G4 · proposed-month confirm governance', () => {
+  it('refuses the confirm without writes and applies that same preview after withdrawClose', async () => {
+    const previewed = await postPreview(world)
+    expect(previewed.status, previewed.text).toBeLessThan(300)
+    const previewId = (previewed.body as FlipPreviewReport).preview_id
+    if (world.departmentId === null) throw new Error('precondition: flip contract has a department')
+    const period = await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+    const before = await countsFor(world.contractId)
+
+    const refused = await postConfirm(world, previewId, { key: '01JAG4FL0PPROPOSEDFAIL0001' })
+    expect(refused.status, refused.text).toBe(409)
+    expect((refused.body as ErrorEnvelope).code).toBe('PeriodProposed')
+    expect(await countsFor(world.contractId)).toEqual(before)
+
+    const { agent: closeAgent } = await app.asStaff()
+    const withdrawn = await closeAgent
+      .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+      .set('Idempotency-Key', 'g4-proposed-withdraw')
+      .send({ note: 'سحب الاقتراح قبل قلب الروستر' })
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+
+    const retried = await postConfirm(world, previewId, { key: '01JAG4FL0PPROPOSEDSUCCESS01' })
+    expect(retried.status, retried.text).toBeLessThan(300)
+    expect(await countsFor(world.contractId)).toMatchObject({ segments: before.segments + 1, overrides: 1, events: 1 })
   })
 })
 

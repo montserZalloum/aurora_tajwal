@@ -1,5 +1,6 @@
 import type { AttributionOutcome, AttributionService } from '../index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { upsertAttributedRecord } from './record-upsert.js'
 import { createPayableService } from './payable.service.js'
@@ -234,22 +235,18 @@ export function createAttributionService(): AttributionService {
  * is never locked by this check — the same convention `createAccountingPeriodLock` already
  * accepts for that case.
  */
-async function closedPeriodFor(
+async function frozenPeriodFor(
   tx: Tx,
   departmentId: string | null,
   entryDate: string,
-): Promise<{ id: string; year_month: string } | null> {
+): Promise<{ id: string; departmentId: string; yearMonth: string; status: 'proposed' | 'closed' } | null> {
   if (departmentId === null) return null
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT id, trim(year_month) AS year_month
-       FROM accounting_period
-      WHERE department_id = $1
-        AND year_month = to_char($2::date, 'YYYY-MM')
-        AND status = 'closed'
-      LIMIT 1`,
-    [departmentId, entryDate],
-  )
-  return rows[0] ?? null
+  const [first] = await findFrozenPeriods(tx, {
+    departmentIds: [departmentId],
+    from: entryDate,
+    to: entryDate,
+  })
+  return first ?? null
 }
 
 async function attribute(
@@ -259,19 +256,19 @@ async function attribute(
   contract: ContractRow,
   step: 'work_code' | 'roster_window' | 'sole_active_contract',
 ): Promise<AttributionOutcome> {
-  // RE-012: refuse the WRITE, not the resolution — the chain above already answered whose
-  // day this is; a closed month just means the answer is never persisted (§2.9's فروقات
-  // path, PeriodClosed's own words). `pairId`'s punch stays exactly as `resolveBatch` left
+  // RE-012 + classification freshness (30 Sep 2026): refuse the WRITE, not the resolution —
+  // the chain above already answered whose day this is; a frozen month means the answer is
+  // never persisted. `pairId`'s punch stays exactly as `resolveBatch` left
   // it — no attendance_record, no device_seconds, no payable, nothing for classification to
   // enqueue — and the caller (`attributeAndPay`) counts and reports it.
-  const closed = await closedPeriodFor(tx, contract.departmentId, pair.entryDate)
-  if (closed && contract.departmentId !== null) {
+  const frozen = await frozenPeriodFor(tx, contract.departmentId, pair.entryDate)
+  if (frozen && contract.departmentId !== null) {
     return {
-      outcome: 'period_closed',
+      outcome: frozen.status === 'proposed' ? 'period_proposed' : 'period_closed',
       employment_contract_id: contract.id,
       entry_date: pair.entryDate,
-      department_id: contract.departmentId,
-      year_month: closed.year_month,
+      department_id: frozen.departmentId,
+      year_month: frozen.yearMonth,
     }
   }
   const { recordId, previousRecordId } = await upsertAttributedRecord(tx, pairId, {

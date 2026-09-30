@@ -43,8 +43,10 @@ export async function findFrozenPeriods(tx: Tx, scope: FrozenPeriodScope): Promi
     department_id: string
     year_month: string
     status: 'proposed' | 'closed'
+    status_priority: number
   }>(
-    `SELECT DISTINCT ap.id, ap.department_id, trim(ap.year_month) AS year_month, ap.status
+    `SELECT DISTINCT ap.id, ap.department_id, trim(ap.year_month) AS year_month, ap.status,
+            CASE ap.status WHEN 'proposed' THEN 0 ELSE 1 END AS status_priority
        FROM accounting_period ap
       WHERE ap.status IN ('proposed', 'closed')
         AND (ap.department_id = ANY($1::text[])
@@ -52,7 +54,7 @@ export async function findFrozenPeriods(tx: Tx, scope: FrozenPeriodScope): Promi
                                       WHERE ec.id = ANY($2::text[])))
         AND trim(ap.year_month) >= to_char($3::date, 'YYYY-MM')
         AND ($4::date IS NULL OR trim(ap.year_month) <= to_char($4::date, 'YYYY-MM'))
-      ORDER BY 3, CASE ap.status WHEN 'proposed' THEN 0 ELSE 1 END, ap.department_id`,
+      ORDER BY 3, status_priority, ap.department_id`,
     [departmentIds, contractIds, scope.from, scope.to],
   )
   return rows.map((row) => ({

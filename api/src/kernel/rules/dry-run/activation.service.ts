@@ -168,17 +168,14 @@ async function evaluateEffectiveFrom(
       { ruleSetId: set.id, effectiveFrom: requested, today: todayDate },
     )
   }
-  // `today` is the default the product already had; naming it explicitly must behave
-  // exactly like naming no date (the historical path makes no accounting-period check).
-  if (requested === todayDate) return { ok: true, effectiveFrom: requested }
-
   const { rows: periodRows } = await tx.query<{ year_month: string; status: string }>(
     `SELECT trim(year_month) AS year_month, status FROM accounting_period
       WHERE legal_entity_id = $1`,
     [set.legalEntityId],
   )
 
-  // PD-582 — the WHOLE window from the backdate through today. A month with no row never
+  // PD-582 — the WHOLE window from the effective date through today, including the current
+  // month when requested === todayDate. A month with no row never
   // appears here: only proposed/closed rows block. Ordered by month, and proposed before
   // closed within a month, so the FIRST blocking month (and its condition) is deterministic.
   const fromMonth = requested.slice(0, 7)
@@ -605,12 +602,11 @@ export function createPgActivationService(): ActivationService {
           { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
         )
 
-        // PD-582 — by construction. A backdate is accepted only when every month from the
-        // backdate through today is open, so the hook can never reach a closed period: a
-        // non-zero count means the evaluator's window and the hook's window have drifted
-        // apart, and the honest answer is to fail the whole activation rather than report a
-        // partial, silent reprocessing. The no-date path (today, historical) is unchanged
-        // and may legitimately skip a closed month, so this only guards real backdates.
+        // PD-582 — by construction. A dated activation is accepted only when every month
+        // from its effective date through today is open, so the hook can never reach a
+        // closed period: a non-zero count means the evaluator's window and the hook's window
+        // have drifted apart, and the honest answer is to fail the whole activation rather
+        // than report partial reprocessing. The no-date path retains its historical behavior.
         if (
           requested !== null &&
           effectiveFrom < todayDate &&

@@ -393,6 +393,13 @@ export type AttributionOutcome =
       department_id: string
       year_month: string
     }
+  | {
+      outcome: 'period_proposed'
+      employment_contract_id: string
+      entry_date: string
+      department_id: string
+      year_month: string
+    }
 
 /** FR-EMP-15 — one pair to one (person, contract, entry day), or to a supervisor. */
 export interface AttributionService {

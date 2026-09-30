@@ -1,4 +1,4 @@
-import { DOMAIN_ERROR_CODES, DomainError, PeriodClosed } from '@tajwal/contracts'
+import { DOMAIN_ERROR_CODES, DomainError, PeriodClosed, PeriodProposed } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { rosterDaysChangedHooks } from './coverage-exception/hooks.js'
@@ -11,7 +11,8 @@ import { rosterDaysChangedHooks } from './coverage-exception/hooks.js'
  *   1. A LOCKED MONTH'S ROSTER DOES NOT MOVE. The effective roster (`rostering_day`) of every
  *      date of a `closed` or close-`proposed` accounting month the edit's range touches is
  *      read before the write and again after it (and after 0735's cache fill, which never
- *      fills a closed month); any difference refuses the write (`PeriodClosed`). A backdated
+ *      fills a closed month); any difference refuses the write (`PeriodClosed` or
+ *      `PeriodProposed`). A backdated
  *      assignment whose range merely starts in a closed month that it does not change — the
  *      cycle cache leaves that month empty — is allowed, exactly as 0735 intends.
  *   2. NOT UNDER A COVERAGE EXCEPTION. A pending or approved coverage exception proved its
@@ -141,6 +142,7 @@ export async function assertLockedRosterUnchanged(tx: Tx, range: ChangedRange, b
   const moved = before.dates.find((date) => after.get(date) !== before.picture.get(date))
   if (!moved) return
   const month = before.months.find((m) => moved.startsWith(m.year_month)) ?? before.months[0]!
+  if (month.status === 'proposed') throw new PeriodProposed({ periodId: month.id, yearMonth: month.year_month })
   throw new PeriodClosed({ periodId: month.id, yearMonth: month.year_month, status: month.status })
 }
 

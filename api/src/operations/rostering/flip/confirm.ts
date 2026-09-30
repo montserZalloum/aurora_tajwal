@@ -9,6 +9,7 @@ import {
 import { appPool } from '../../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { flipHooks, type ApprovalReopenSource, type PayImpactEvaluator } from '../index.js'
 import { drainRefreshQueue } from '../projections/drain.js'
 import { assignablePatternId, ensureCycleCoverage } from '../generator/cycle-cache.js'
@@ -322,6 +323,15 @@ export async function confirmFlip(
   )
 
   return inTransaction(async (tx) => {
+    // Classification freshness (30 Sep 2026): confirm closes the current assignment and
+    // opens the replacement from effective_from onward for every affected contract. Check
+    // that exact contract/date scope before recording the event or changing the roster.
+    await assertNoFrozenPeriod(tx, {
+      contractIds: report.affected_contract_ids,
+      from: report.effective_from,
+      to: null,
+    })
+
     const assignments = new ConfirmAssignmentRepository()
     const events = new FlipEventRepository()
 

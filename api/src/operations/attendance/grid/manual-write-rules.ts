@@ -6,6 +6,7 @@ import {
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { composeFromTo } from '../offline/offline-capture.js'
 import { assertContractInWriteScope } from '../write-scope.js'
 
@@ -183,22 +184,26 @@ export async function checkManualWrite(
     })
   }
 
-  const { rows: closedRows } = await tx.query<{ id: string; year_month: string; status: string }>(
-    `SELECT ap.id, trim(ap.year_month) AS year_month, ap.status
-       FROM accounting_period ap
-       JOIN employment_contract ec ON ec.department_id = ap.department_id
-      WHERE ec.id = $1 AND ap.year_month = to_char($2::date, 'YYYY-MM') AND ap.status = 'closed'
-      LIMIT 1`,
-    [contract.id, input.entry_date],
-  )
-  const closed = closedRows[0]
-  if (closed) {
+  const [frozen] = await findFrozenPeriods(tx, {
+    contractIds: [contract.id],
+    from: input.entry_date,
+    to: input.entry_date,
+  })
+  if (frozen?.status === 'proposed') {
+    refusals.push({
+      code: DOMAIN_ERROR_CODES.PeriodProposed,
+      status: 409,
+      message_ar: 'الشهر مقترح للإقفال — اسحب اقتراح الإقفال أولاً',
+      message_en: `accounting period ${frozen.yearMonth} is proposed for close; withdraw the proposal first`,
+      details: { period_id: frozen.id, year_month: frozen.yearMonth, status: frozen.status },
+    })
+  } else if (frozen?.status === 'closed') {
     refusals.push({
       code: DOMAIN_ERROR_CODES.PeriodClosed,
       status: 409,
-      message_ar: `الفترة المحاسبية ${closed.year_month} مقفلة — بعد الإقفال المسار هو الفروقات، لا تعديل`,
-      message_en: `accounting period ${closed.year_month} is closed; corrections use settlement components`,
-      details: { period_id: closed.id, year_month: closed.year_month, status: closed.status },
+      message_ar: `الفترة المحاسبية ${frozen.yearMonth} مقفلة — بعد الإقفال المسار هو الفروقات، لا تعديل`,
+      message_en: `accounting period ${frozen.yearMonth} is closed; corrections use settlement components`,
+      details: { period_id: frozen.id, year_month: frozen.yearMonth, status: frozen.status },
     })
   }
 
