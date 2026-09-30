@@ -4,6 +4,7 @@ import {
   ACCOUNTING_PERIOD_STATUS_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
+  UNAPPROVED_DAYS_BLOCKER,
   PeriodClosed,
   SameActor,
 } from '@tajwal/contracts'
@@ -477,6 +478,17 @@ export async function overrideBlocker(
       messageAr: 'سبب تجاوز البند الحاجب للإقفال مطلوب (رمز سبب أو ملاحظة)',
       messageEn: 'override-blocker requires a reason_code_id or a note (BR-16)',
       details: { period_id: period.id },
+    })
+  }
+
+  // PD-624: pending person-days are approved through the chain, never waved through.
+  if (input.queue_item_id.startsWith(`${UNAPPROVED_DAYS_BLOCKER}:`)) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'لا يمكن تجاوز أيام العمل بانتظار الاعتماد — تُعتمد الأيام عبر سلسلة الاعتماد',
+      messageEn: 'unapproved person-days cannot be overridden; approve them through the chain (PD-624)',
+      details: { period_id: period.id, queue_item_id: input.queue_item_id },
     })
   }
 

@@ -398,6 +398,7 @@ export const TESTIDS = {
     confirmReopen: 'p11-confirm-reopen', reopenNote: 'p11-reopen-note', confirmOverride: 'p11-confirm-override', overrideReason: 'p11-override-reason', overrideNote: 'p11-override-note',
     payrollRunLink: 'p11-payroll-run-link', classificationLink: 'p11-classification-link', auditPager: 'p11-audit-pager', periodsPager: 'p11-periods-pager',
     blockerRunLink: 'p11-blocker-run-link', blockerLink: 'p11-blocker-link',
+    unapprovedDays: 'p11-unapproved-days', unapprovedDay: 'p11-unapproved-day',
   },
   p12: {
     person: 'p12-person', month: 'p12-month', assemble: 'p12-assemble',

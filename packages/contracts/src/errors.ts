@@ -836,12 +836,22 @@ export class PeriodClosed extends DomainError {
 export class BlockingItems extends DomainError {
   constructor(args: {
     items: Array<{
-      kind: QueueKind
+      /** PD-624: `unapproved_days` is the one blocker kind that is not a queue kind. */
+      kind: QueueKind | 'unapproved_days'
       owner_role: string
       owner_role_name_ar?: string | null
       subject?: string | null
       queue_item_id: string
       halt_reason?: PayslipHaltReason | null
+      day_count?: number
+      days?: Array<{
+        attendance_record_id: string
+        person_name_ar: string | null
+        job_no: string | null
+        entry_date: string
+        status: string
+        station_name_ar: string | null
+      }>
     }>
   }) {
     super({

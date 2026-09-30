@@ -15,7 +15,8 @@ import {
   type PayrollPeriodRow,
   type PayrollRunStatus,
   type PayslipHaltReason,
-  type QueueKind,
+  type CloseBlockerKind,
+  type UnapprovedDay,
   type ClassificationRequestStatus,
 } from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState, Timeline } from '../../ui/Page'
@@ -133,10 +134,42 @@ function classificationHaltLabel(halt: Record<string, unknown> | null): string |
  * queue kind the owner is resolved from (`ss_pot_missing` has none and falls back to
  * `negative_net`), so reading `kind` alone told the accountant «صافي سالب».
  */
-function blockerLabel(item: { kind: QueueKind; halt_reason?: PayslipHaltReason | null }): string {
-  return item.halt_reason
-    ? `قسيمة محجوبة — ${PAYSLIP_HALT_REASON_AR[item.halt_reason]}`
-    : QUEUE_KIND_AR[item.kind]
+function blockerLabel(item: { kind: CloseBlockerKind; halt_reason?: PayslipHaltReason | null }): string {
+  if (item.halt_reason) return `قسيمة محجوبة — ${PAYSLIP_HALT_REASON_AR[item.halt_reason]}`
+  return item.kind === 'unapproved_days' ? UNAPPROVED_DAYS_LABEL_AR : QUEUE_KIND_AR[item.kind]
+}
+
+/**
+ * PD-624: person-days not yet approved up to payroll intake (`payroll_eligible = false`).
+ * The run still computes them; the close and the payment run's freeze wait for them. The
+ * blocker is approved through the chain, never overridden, so it has no «تجاوز».
+ */
+const UNAPPROVED_DAYS_LABEL_AR = 'أيام بانتظار الاعتماد'
+const UNAPPROVED_DAY_STATUS_AR: Record<string, string> = {
+  captured: 'لم تُرسَل للاعتماد',
+  in_chain: 'في سلسلة الاعتماد',
+  reopened: 'أُعيد فتحها',
+}
+
+function UnapprovedDaysList({ count, days }: { count: number; days: UnapprovedDay[] }) {
+  return (
+    <div data-testid={TESTIDS.p11.unapprovedDays} className="px-2.5 pb-2.5 text-[10px] text-slate-600">
+      <div className="mb-1">
+        <Num value={count} kind="int" bold tone="bad" /> يوم عمل لم يكتمل اعتماده — تُعتمد عبر سلسلة الاعتماد ثم يُعاد الاقتراح.
+        {count > days.length && <span> (أول <Num value={days.length} kind="int" /> يوماً معروضة)</span>}
+      </div>
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5">
+        {days.map((day) => (
+          <li key={day.attendance_record_id} data-testid={TESTIDS.p11.unapprovedDay} data-row-key={day.attendance_record_id} className="flex items-center gap-2">
+            <span className="font-bold text-slate-800">{day.person_name_ar ?? '—'}</span>
+            {day.job_no && <span className="text-slate-500">({day.job_no})</span>}
+            <span>{fmtDate(day.entry_date)}</span>
+            <span className="text-slate-500">— {day.station_name_ar ? `عند ${day.station_name_ar}` : (UNAPPROVED_DAY_STATUS_AR[day.status] ?? day.status)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 /** A payment run approve-close can freeze (`latestPaymentRun`, `close/support.ts`). */
@@ -176,7 +209,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [reopenNote, setReopenNote] = useState('')
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [withdrawNote, setWithdrawNote] = useState('')
-  const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: QueueKind; halt_reason?: PayslipHaltReason | null } | null>(null)
+  const [overrideTarget, setOverrideTarget] = useState<{ queue_item_id: string; kind: CloseBlockerKind; halt_reason?: PayslipHaltReason | null } | null>(null)
   const [overrideReasonCode, setOverrideReasonCode] = useState('')
   const [overrideNote, setOverrideNote] = useState('')
   const periodsPage = usePage('periods')
@@ -321,12 +354,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const classificationReadinessHref = departmentId && periodRef
     ? `/payroll/close?department=${encodeURIComponent(departmentId)}&period=${encodeURIComponent(periodRef)}`
     : '/payroll/close'
-  const blockerHref = (kind: QueueKind) => kind === 'classification_missing'
+  const blockerHref = (kind: CloseBlockerKind) => kind === 'classification_missing'
     ? classificationReadinessHref
-    : `/attendance/queues?kind=${encodeURIComponent(kind)}`
-  const blockerLinkLabel = (kind: QueueKind) => kind === 'classification_missing'
+    : kind === 'unapproved_days'
+      ? '/attendance/monthly-grid'
+      : `/attendance/queues?kind=${encodeURIComponent(kind)}`
+  const blockerLinkLabel = (kind: CloseBlockerKind) => kind === 'classification_missing'
     ? 'افتح جاهزية التصنيف'
-    : 'حل في T-7'
+    : kind === 'unapproved_days'
+      ? 'افتح شبكة الدوام'
+      : 'حل في T-7'
 
   const blockingCols: Col<PayrollBlockingItems[number]>[] = [
     { key: 'kind', header: 'نوع الطابور', render: (item) => <span className="font-bold text-slate-800">{blockerLabel(item)}</span> },
@@ -341,12 +378,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ) : (
         <a
           data-testid={TESTIDS.p11.blockerLink}
-          href={item.kind === 'classification_missing'
+          href={item.kind === 'classification_missing' || item.kind === 'unapproved_days'
             ? blockerHref(item.kind)
             : `${blockerHref(item.kind)}&queue_item_id=${encodeURIComponent(item.queue_item_id)}`}
           className="text-[10px] font-bold text-blue-700 underline"
         >
-          {blockerLinkLabel(item.kind as QueueKind)}
+          {blockerLinkLabel(item.kind)}
         </a>
       ),
     },
@@ -717,7 +754,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ) : (
               <div className="divide-y divide-slate-100">
                 {closeBlockerItems.map((item) => (
-                  <div key={item.queue_item_id} className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                  <div key={item.queue_item_id}>
+                  <div className="p-2.5 flex items-center justify-between gap-2 text-[11px]">
                     <span className="flex items-center gap-2">
                       <span className="font-bold text-slate-800">{blockerLabel(item)}</span>
                       <span className="text-slate-500">— المالك: {item.owner_role_name_ar ?? '—'}</span>
@@ -734,18 +772,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           افتح جاهزية التصنيف
                         </Link>
                       )}
-                      {!canOverride && <Badge tone="slate" dot><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
-                      <Button
-                        data-testid={TESTIDS.p11.override}
-                        data-row-key={item.queue_item_id}
-                        variant="secondary"
-                        icon={<LockOpen className="w-3 h-3" />}
-                        disabled={!canOverride}
-                        onClick={() => setOverrideTarget({ queue_item_id: item.queue_item_id, kind: item.kind, halt_reason: item.halt_reason })}
-                      >
-                        تجاوز
-                      </Button>
+                      {item.kind === 'unapproved_days' ? (
+                        <Link data-testid={TESTIDS.p11.blockerLink} to={blockerHref(item.kind)} className="text-[10px] font-bold text-blue-700 underline">
+                          {blockerLinkLabel(item.kind)}
+                        </Link>
+                      ) : (
+                        <>
+                          {!canOverride && <Badge tone="slate" dot><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
+                          <Button
+                            data-testid={TESTIDS.p11.override}
+                            data-row-key={item.queue_item_id}
+                            variant="secondary"
+                            icon={<LockOpen className="w-3 h-3" />}
+                            disabled={!canOverride}
+                            onClick={() => setOverrideTarget({ queue_item_id: item.queue_item_id, kind: item.kind, halt_reason: item.halt_reason })}
+                          >
+                            تجاوز
+                          </Button>
+                        </>
+                      )}
                     </span>
+                  </div>
+                  {item.kind === 'unapproved_days' && (
+                    <UnapprovedDaysList count={item.day_count ?? item.days?.length ?? 0} days={item.days ?? []} />
+                  )}
                   </div>
                 ))}
               </div>
