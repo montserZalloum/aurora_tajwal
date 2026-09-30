@@ -245,6 +245,7 @@ export function createIncomeTaxBracketService(): IncomeTaxBracketService {
         // with the whole set it created, as every other configuration write is.
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: entityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'income_tax_bracket',

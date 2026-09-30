@@ -651,6 +651,7 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // either — see fork()'s own note in rule-set.service.ts for the same gap.
         await createAuditWriter().write({
           actorId: by,
+          legalEntityId: set.legal_entity_id,
           actorRole: null,
           realm: null,
           entityType: 'rule_set',
@@ -716,8 +717,10 @@ export function createPgCompletenessChecker(deps: { cohorts: CohortSource }): Co
         // RE-006/RE-007: a warning acknowledgement is a decision that unblocks
         // activation (INV-16) — it needs the same audit trail as the activation
         // it unblocks, naming who accepted which codes and when.
+        const subjectSet = await loadSet(tx, current.rule_set_id)
         await createAuditWriter().write({
           actorId: by,
+          legalEntityId: subjectSet.legal_entity_id,
           actorRole: null,
           realm: null,
           entityType: 'rule_set',

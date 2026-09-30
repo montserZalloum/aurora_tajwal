@@ -116,6 +116,7 @@ function writeAudit(
 ): Promise<string> {
   return createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'report_template',

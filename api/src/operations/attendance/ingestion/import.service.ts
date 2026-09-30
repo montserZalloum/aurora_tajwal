@@ -951,6 +951,7 @@ async function closeResolvedUnknownBadgeItems(
   await createAuditWriter().writeMany(
     closed.map((row) => ({
       actorId: writeCtx.actorId,
+      legalEntityId,
       actorRole: writeCtx.actorRole,
       realm: writeCtx.realm,
       entityType: 'review_queue_item',

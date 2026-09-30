@@ -478,7 +478,12 @@ async function writeClassificationRefusalAudit(
   details: ClassificationIncompleteDetails,
   error: unknown,
 ): Promise<void> {
+  // A worker may have inserted the failed run; the synchronous refusal has no row.
+  const { rows: runs } = await appPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM payroll_run WHERE id = $1', [runId],
+  )
   await createAuditWriter().write({
+    legalEntityId: runs[0]?.legal_entity_id ?? ctx.legalEntityId,
     actorId: ctx.actorId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,

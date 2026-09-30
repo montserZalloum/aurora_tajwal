@@ -160,6 +160,7 @@ export async function signDailySheetRow(
   // an action, so this is where the word is decided).
   await createAuditWriter().write({
     actorId: audit.actorId,
+    legalEntityId: sheet.legal_entity_id,
     actorRole: audit.actorRole,
     realm: audit.realm,
     entityType: 'daily_sheet',

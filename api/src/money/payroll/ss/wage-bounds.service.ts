@@ -203,6 +203,7 @@ export function createSsWageBoundService(): SsWageBoundService {
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: entityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'ss_wage_bound',

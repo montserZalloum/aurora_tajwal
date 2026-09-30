@@ -464,8 +464,11 @@ export function createInternalTransferService(): InternalTransferService {
             input.reason,
           ],
         )
+        const insertedRow = await loadTransfer(tx, id, legalEntityId, ctx)
+        if (!insertedRow) throw new Error(`internal_transfer ${id} does not exist`)
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: insertedRow.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'internal_transfer',
@@ -479,8 +482,6 @@ export function createInternalTransferService(): InternalTransferService {
           station: ctx.station ?? null,
           requestId: ctx.requestId,
         })
-        const insertedRow = await loadTransfer(tx, id, legalEntityId, ctx)
-        if (!insertedRow) throw new Error(`internal_transfer ${id} does not exist`)
         return { transfer: mapTransferRow(insertedRow) }
       })
     },
@@ -580,6 +581,7 @@ export function createInternalTransferService(): InternalTransferService {
         )
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'internal_transfer',
@@ -729,7 +731,7 @@ export function createInternalTransferService(): InternalTransferService {
             RETURNING ${TRANSFER_COLUMNS}`,
           [id, appliedAt, [...movedIds], sourcePayslipId, targetPayslipId],
         )
-        await auditApply(ctx, id, transfer.reason, sourcePayslipId, targetPayslipId, movedSum)
+        await auditApply(ctx, id, transfer.legal_entity_id, transfer.reason, sourcePayslipId, targetPayslipId, movedSum)
         const appliedRow = await loadTransfer(tx, id, legalEntityId, ctx)
         if (!appliedRow) throw new Error(`internal_transfer ${id} does not exist`)
         return { transfer: mapTransferRow(appliedRow) }
@@ -762,6 +764,7 @@ export function createInternalTransferService(): InternalTransferService {
         )
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: transfer.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'internal_transfer',
@@ -786,6 +789,7 @@ export function createInternalTransferService(): InternalTransferService {
 async function auditApply(
   ctx: WriteContext,
   id: string,
+  legalEntityId: string,
   reason: string,
   sourcePayslipId: string | null,
   targetPayslipId: string | null,
@@ -793,6 +797,7 @@ async function auditApply(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'internal_transfer',

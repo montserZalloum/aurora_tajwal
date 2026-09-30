@@ -157,6 +157,7 @@ export function createPaymentInstructionService(): PaymentInstructionService {
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: row.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'payment_instruction',
@@ -472,6 +473,7 @@ async function auditInstruction(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId: after.legal_entity_id,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'payment_instruction',

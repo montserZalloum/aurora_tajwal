@@ -337,6 +337,7 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         // the revoke body is where the authoriser's «لماذا» lives (`authorisation.ts:263-267`).
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: before.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'overtime_authorization',

@@ -675,6 +675,7 @@ export async function manualPair(
     const attributionResult = { outcome: attribution.outcome, record_id: recordId } as const
     await createAuditWriter().write({
       actorId: writeCtx.actorId, actorRole: writeCtx.actorRole, realm: writeCtx.realm,
+      legalEntityId: anchor.legal_entity_id,
       entityType: 'punch_pair', entityId: pairId, action: 'create',
       before: beforeRecord ? {
         device_seconds: beforeRecord.device_seconds,

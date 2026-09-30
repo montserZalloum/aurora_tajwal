@@ -253,6 +253,7 @@ export async function siteProfileApply(
     // موقع» finds them, alongside the reason.
     await createAuditWriter().write({
       actorId: by,
+      legalEntityId: draft.legalEntityId,
       actorRole: null,
       realm: 'staff',
       entityType: 'rule_set',

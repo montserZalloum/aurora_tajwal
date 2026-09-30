@@ -382,6 +382,7 @@ async function performQueueAction(
 
     const auditEventId = await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: before.legal_entity_id,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'review_queue_item',

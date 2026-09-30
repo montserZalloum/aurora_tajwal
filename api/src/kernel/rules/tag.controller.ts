@@ -133,15 +133,17 @@ export class TagController {
   ): Promise<TagRow> {
     const ctx = requestScope(request)
     const id = ulid()
-    const { rows } = await appPool().query<TagRow>(
+    const { rows } = await appPool().query<TagRow & { legal_entity_id: string }>(
       `INSERT INTO tag (id, code, name_ar, description, applies_to)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, code, name_ar, description, applies_to, created_at, retired_at`,
+       RETURNING id, code, name_ar, description, applies_to, created_at, retired_at, legal_entity_id`,
       [id, body.code, body.name_ar, body.description ?? null, body.applies_to],
     )
     const row = rows[0]
     if (!row) throw new Error('tag insert returned nothing')
+    const { legal_entity_id: legalEntityId, ...tag } = row
     await createAuditWriter().write({
+      legalEntityId,
       actorId: ctx.principal.userAccountId,
       actorRole: ctx.principal.roles[0] ?? null,
       realm: ctx.principal.realm,
@@ -149,14 +151,14 @@ export class TagController {
       entityId: id,
       action: 'create',
       before: null,
-      after: { ...row },
+      after: { ...tag },
       reason: null,
       reasonCodeId: null,
       ip: null,
       station: null,
       requestId: request.traceId,
     })
-    return row
+    return tag
   }
 
   /**
@@ -193,7 +195,12 @@ export class TagController {
     )
     const row = rows[0]
     if (!row) throw new Error('tag membership insert returned nothing')
+    const { rows: tags } = await appPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM tag WHERE id = $1', [row.tag_id],
+    )
+    if (!tags[0]) throw new Error(`tag ${row.tag_id} does not exist`)
     await createAuditWriter().write({
+      legalEntityId: tags[0].legal_entity_id,
       actorId: ctx.principal.userAccountId,
       actorRole: ctx.principal.roles[0] ?? null,
       realm: ctx.principal.realm,
@@ -236,7 +243,12 @@ export class TagController {
     )
     const row = rows[0]
     if (!row) throw new NotFoundException(`tag membership ${memberId} does not exist`)
+    const { rows: tags } = await appPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM tag WHERE id = $1', [row.tag_id],
+    )
+    if (!tags[0]) throw new Error(`tag ${row.tag_id} does not exist`)
     await createAuditWriter().write({
+      legalEntityId: tags[0].legal_entity_id,
       actorId: ctx.principal.userAccountId,
       actorRole: ctx.principal.roles[0] ?? null,
       realm: ctx.principal.realm,

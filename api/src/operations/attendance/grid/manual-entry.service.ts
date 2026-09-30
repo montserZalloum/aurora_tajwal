@@ -788,6 +788,7 @@ async function adjust(
       )
       await createAuditWriter().write({
         actorId: ctx.actorId,
+        legalEntityId: ctx.legalEntityId,
         actorRole: ctx.actorRole,
         realm: ctx.realm,
         entityType: 'attendance_record',
@@ -917,6 +918,7 @@ async function acceptOutOfRoster(
 
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: ctx.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'attendance_record',

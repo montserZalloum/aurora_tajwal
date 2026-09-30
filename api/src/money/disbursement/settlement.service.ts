@@ -580,6 +580,7 @@ async function auditSettlement(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId: after.legal_entity_id,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'settlement',

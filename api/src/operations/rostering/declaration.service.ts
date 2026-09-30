@@ -278,8 +278,16 @@ export class PgDeclarationService implements DeclarationService {
         // `mobilization.service.ts`'s commit makes, for the same reason): up to 2,000 rows
         // saying «import» would bury the per-row detail the preview already carries.
         if (wroteAnything) {
+          const { rows: subjectEntities } = await tx.query<{ legal_entity_id: string }>(
+            `SELECT DISTINCT legal_entity_id FROM client_roster_declaration
+              WHERE commercial_contract_id = $1 AND department_id IS NOT DISTINCT FROM $2
+                AND period = $3`,
+            [input.commercial_contract_id, input.department_id, input.period],
+          )
+          if (subjectEntities.length !== 1) throw new Error('declaration batch has no single legal entity')
           await createAuditWriter().write({
             actorId: ctx.actorId,
+            legalEntityId: subjectEntities[0]!.legal_entity_id,
             actorRole: ctx.actorRole,
             realm: ctx.realm,
             entityType: 'client_roster_declaration',

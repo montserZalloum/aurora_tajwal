@@ -255,6 +255,7 @@ export function createPgClosePolicyService(): ClosePolicyService {
       if (!row) throw new Error(`close_policy ${id} does not exist`)
       await createAuditWriter().write({
         actorId: by.actorId,
+        legalEntityId: row.legal_entity_id,
         actorRole: by.actorRole,
         realm: by.realm,
         entityType: 'close_policy',

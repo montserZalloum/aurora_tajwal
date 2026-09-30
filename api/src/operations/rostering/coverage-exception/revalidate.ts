@@ -123,6 +123,7 @@ export async function revalidateCoverageExceptions(
     const actorId = ctx?.actorId || exception.decided_by || exception.requested_by
     await createAuditWriter().write({
       actorId,
+      legalEntityId: exception.legal_entity_id,
       actorRole: ctx?.actorRole || 'system',
       realm: ctx?.realm ?? 'staff',
       entityType: 'roster_coverage_exception',

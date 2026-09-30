@@ -724,6 +724,7 @@ export class PgPriceListService implements PriceListService {
 
       await createAuditWriter().write({
         actorId: ctx.actorId,
+        legalEntityId: current.legal_entity_id,
         actorRole: ctx.actorRole,
         realm: ctx.realm,
         entityType: 'price_list',

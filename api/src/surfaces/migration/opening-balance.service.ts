@@ -182,8 +182,13 @@ async function auditWrite(
     reasonCodeId?: string | null
   },
 ): Promise<void> {
+  const legalEntityId = input.after?.['legal_entity_id'] ?? input.before?.['legal_entity_id']
+  if (typeof legalEntityId !== 'string') {
+    throw new Error(`missing subject legal entity for ${input.entityType} audit`)
+  }
   await createAuditWriter().write({
     ...writeAuditContext(ctx),
+    legalEntityId,
     entityType: input.entityType,
     entityId: input.entityId,
     action: input.action,
@@ -1628,7 +1633,7 @@ async function postSuspense(
     `INSERT INTO suspense_balance
        (id, legal_entity_id, person_id, amount, opened_at, reason, source, source_ref)
      VALUES ($1,$2,$3,$4::numeric,($5::date::timestamp AT TIME ZONE 'UTC'),$6,$7,$8)
-     RETURNING id, person_id, amount::text AS amount, source, source_ref`,
+     RETURNING id, legal_entity_id, person_id, amount::text AS amount, source, source_ref`,
     [id, entityId, plan.person_id, plan.amount, asOf, reason, source, plan.id],
   )
   const row = rows[0]

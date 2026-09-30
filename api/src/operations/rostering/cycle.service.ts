@@ -200,7 +200,7 @@ export class PgCycleService implements CycleService {
     return inTransaction(async () => {
       // Confirms the cycle exists before spending a transaction expanding it — the same
       // "does not exist" → 404 the controller's `notFoundOn404` translates.
-      await readCycleRow(id)
+      const cycle = await readCycleRow(id)
 
       const summary = await generatePatternsFromCycle({
         cycleId: id,
@@ -214,6 +214,7 @@ export class PgCycleService implements CycleService {
       if (!summary.unchanged) {
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: cycle.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'roster_pattern',

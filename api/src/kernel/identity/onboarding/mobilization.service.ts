@@ -549,7 +549,12 @@ export class PgMobilizationService implements MobilizationService {
 
       // One event for the batch, not one per row: 452 audit rows saying «import» would bury
       // the 904 the person and contract writes already left, each of which names its own man.
+      const { rows: sites } = await tx.query<{ legal_entity_id: string }>(
+        'SELECT legal_entity_id FROM site WHERE id = $1', [batch.site_id],
+      )
+      if (!sites[0]) throw new Error(`site ${batch.site_id} does not exist`)
       await createAuditWriter().write({
+        legalEntityId: sites[0].legal_entity_id,
         actorId: by,
         actorRole: null,
         realm: 'staff',
