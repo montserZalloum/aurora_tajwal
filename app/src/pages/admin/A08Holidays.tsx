@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate, dayOfWeekAr, DAYS_AR, MONTHS_AR, daysInMonth, isoDay } from '../../lib/format'
+import { parseIntegerInput } from '../../lib/integer-input'
 import { cn } from '../../lib/utils'
 import {
   BILLING_TREATMENTS,
@@ -371,7 +372,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // the first `POST /holidays` is refused with `HolidayInPaidPayroll`.
   const newHolidayDates = useMemo(() => {
     if (!newHolidayOpen || !/^\d{4}-\d{2}-\d{2}$/.test(holidayForm.date)) return []
-    const length = Math.min(31, Math.max(1, Number.parseInt(holidayForm.days, 10) || 1))
+    const length = Math.min(31, Math.max(1, parseIntegerInput(holidayForm.days) || 1))
     return Array.from({ length }, (_, i) => addDays(holidayForm.date, i))
   }, [newHolidayOpen, holidayForm.date, holidayForm.days])
   const newHolidayImpact = useHolidayDateImpact(newHolidayOpen ? calendar?.id : undefined, newHolidayDates)
@@ -511,7 +512,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function submitNewCalendar() {
-    const parsedYear = Number.parseInt(newCalendarYear, 10)
+    const parsedYear = parseIntegerInput(newCalendarYear)
     if (!Number.isFinite(parsedYear)) return
     createCalendar.mutate(
       { year: parsedYear },
@@ -526,7 +527,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   async function submitNewHoliday() {
     if (!calendar || !holidayForm.date || !holidayForm.name.trim() || newHolidayLocked) return
-    const length = Math.max(1, Number.parseInt(holidayForm.days, 10) || 1)
+    const length = Math.max(1, parseIntegerInput(holidayForm.days) || 1)
     const blockId = length > 1 ? ulid() : null
     try {
       for (let i = 0; i < length; i += 1) {

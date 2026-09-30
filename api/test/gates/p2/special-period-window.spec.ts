@@ -11,6 +11,12 @@ import type {
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
+  applySpecialPeriod,
+  type ContractSpecialPeriodBillingFace,
+  type SpecialPeriodFace,
+  type SpecialPeriodWindow,
+} from '../../../src/operations/rostering/special-period.js'
+import {
   RAMADAN_FROM,
   RAMADAN_TO,
   datesOf,
@@ -511,6 +517,110 @@ describe('phase-2 gate · a special period is a dated WINDOW (FR-ROS-5a, BR-17, 
     // Fully permitted on purpose: `rostering.special_period.*` is not the subject here, and
     // a 403 arriving in the middle of a window assertion tells nobody anything useful.
     ;({ agent } = await app.asStaff())
+  })
+
+  it('keeps the pure special-period helper in conformance with the live SQL projection (PD-62, PD-64)', async () => {
+    type Case = {
+      label: string
+      contractId: string
+      windowId: string
+      date: string
+      baseSeconds: number
+      face: SpecialPeriodFace
+      billingFace: ContractSpecialPeriodBillingFace
+    }
+    const cases: Case[] = [
+      {
+        label: 'ratio payroll face',
+        contractId: world.accepting.employmentContractId,
+        windowId: world.accepting.windowId,
+        date: '2026-03-01',
+        baseSeconds: TWELVE_HOURS,
+        face: 'payroll',
+        billingFace: 'accept_adjustment',
+      },
+      {
+        label: 'ratio accepted billing face',
+        contractId: world.accepting.employmentContractId,
+        windowId: world.accepting.windowId,
+        date: '2026-03-01',
+        baseSeconds: TWELVE_HOURS,
+        face: 'billing',
+        billingFace: 'accept_adjustment',
+      },
+      {
+        label: 'bill-original billing face',
+        contractId: world.refusing.employmentContractId,
+        windowId: world.refusing.windowId,
+        date: '2026-03-01',
+        baseSeconds: TWELVE_HOURS,
+        face: 'billing',
+        billingFace: 'bill_original',
+      },
+      {
+        label: 'explicit-hours payroll face',
+        contractId: world.explicit.employmentContractId,
+        windowId: world.explicit.windowId,
+        date: '2026-03-01',
+        baseSeconds: EIGHT_HOURS,
+        face: 'payroll',
+        billingFace: 'accept_adjustment',
+      },
+      {
+        label: 'increasing ratio payroll face',
+        contractId: world.increasing.employmentContractId,
+        windowId: world.increasing.windowId,
+        date: '2026-03-01',
+        baseSeconds: EIGHT_HOURS,
+        face: 'payroll',
+        billingFace: 'accept_adjustment',
+      },
+      {
+        label: 'half-open end date',
+        contractId: world.accepting.employmentContractId,
+        windowId: world.accepting.windowId,
+        date: RAMADAN_TO,
+        baseSeconds: TWELVE_HOURS,
+        face: 'payroll',
+        billingFace: 'accept_adjustment',
+      },
+    ]
+
+    for (const fixture of cases) {
+      const { rows: windows } = await ownerPool().query<SpecialPeriodWindow>(
+        `SELECT id, name_ar, valid_from::text AS valid_from, valid_to::text AS valid_to,
+                roster_pattern_id, adjust_kind, adjust_value::text AS adjust_value,
+                billing_adjust_kind, billing_adjust_value::text AS billing_adjust_value
+           FROM special_period_adjustment WHERE id = $1`,
+        [fixture.windowId],
+      )
+      const window = windows[0] ?? null
+      const pure = applySpecialPeriod(
+        fixture.baseSeconds,
+        fixture.date,
+        window,
+        fixture.face,
+        fixture.billingFace,
+      )
+      const { rows: projectionRows } = await ownerPool().query<{
+        entry: BreakdownEntry
+      }>(
+        `SELECT item.entry
+           FROM rostering_projection_walk($1::text[], $2::text[], '{}'::jsonb) projection
+           CROSS JOIN LATERAL jsonb_array_elements(projection.breakdown) AS item(entry)
+          WHERE projection.face = $3 AND item.entry ->> 'date' = $4`,
+        [[fixture.contractId], [MARCH], fixture.face, fixture.date],
+      )
+      const sql = projectionRows[0]?.entry
+      expect(sql, `${fixture.label}: live SQL projection returned no date row`).toBeDefined()
+      expect(
+        {
+          seconds: sql?.roster_seconds,
+          special_period: sql?.special_period,
+        },
+        `${fixture.label}: TypeScript and SQL must resolve the same face and seconds`,
+      ).toEqual({ seconds: pure.seconds, special_period: pure.special_period })
+    }
   })
 
   describe('the window crosses a month boundary and both months feel it', () => {

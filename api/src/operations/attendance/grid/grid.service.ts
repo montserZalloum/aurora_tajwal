@@ -36,7 +36,7 @@ import {
 } from './grid-support.js'
 import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
 import { closedMonthDays } from './closed-month-days.js'
-import { personMonth } from './person-month.service.js'
+import { fetchPersonDayAlertsForPeople, personMonth } from './person-month.service.js'
 
 /**
  * `PgGridService` — §2.12 and §4's `GET /attendance/grid` (P3-T11a). `personMonth` is
@@ -285,6 +285,17 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
   })
 
   const groups = buildGroups(built, query.exceptions_only)
+  const alertsByPerson = await fetchPersonDayAlertsForPeople(
+    appPool(),
+    ctx,
+    groups.map((group) => group.person_id),
+    start,
+    lastDay,
+  )
+  const groupsWithPersonDayAlerts = groups.map((group) => ({
+    ...group,
+    alerts: alertsByPerson.get(group.person_id) ?? [],
+  }))
 
   let rootTotalSeconds = 0
   const columnAgg = new Map<string, { total: number; people: Set<string> }>()
@@ -316,7 +327,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
 
   const totalRowCount = groups.reduce((sum, group) => sum + group.rows.length, 0)
   const totalPersonCount = groups.length
-  const groupsWithAlerts = groups.filter((group) => group.alerts.length > 0).length
+  const groupsWithAlerts = groupsWithPersonDayAlerts.filter((group) => group.alerts.length > 0).length
 
   const rootTotals: GridTotals = {
     actual: hoursOf(rootTotalSeconds),
@@ -335,7 +346,7 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
     classification_coverage: classificationCoverage.coverage,
     days_in_month: daysInMonth,
     locked_days: lockedDays,
-    groups,
+    groups: groupsWithPersonDayAlerts,
     column_totals: columnTotals,
     total_row_count: totalRowCount,
     total_person_count: totalPersonCount,
