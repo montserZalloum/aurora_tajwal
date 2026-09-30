@@ -998,7 +998,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               (DD-9). يُغلق العقد الحالي في ذلك التاريخ ويُفتح خلَفه فيه، فلا يشتركان بيوم واحد.
             </Callout>
 
-            {amendContract.isError && (
+            {amendContract.isError && amendContract.error.code !== 'PeriodProposed' && (
               <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التعديل">
                 {messageOf(amendContract.error)}
               </Callout>

@@ -52,6 +52,8 @@ export type RuleActivationPreviewSummary = {
   openPeriodsAffected: number
   /** Distinct (department, month) accounting periods this activation left untouched, closed. */
   closedPeriodsSkipped: number
+  /** Distinct proposed periods left untouched until their close proposal is withdrawn. */
+  proposedPeriodsSkipped: number
 }
 
 export type RuleActivationQueuedScope = {

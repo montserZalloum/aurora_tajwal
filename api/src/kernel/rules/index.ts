@@ -396,6 +396,7 @@ export type DryRunReprocessingSummary = {
   recordsReclassified: number
   openPeriodsAffected: number
   closedPeriodsSkipped: number
+  proposedPeriodsSkipped: number
 }
 
 export type DryRunReport = {

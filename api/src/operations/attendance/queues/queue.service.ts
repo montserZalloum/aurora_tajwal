@@ -154,7 +154,9 @@ export class PgQueueService implements QueueService {
     const contractCandidates = await activeAttributionContractCandidates(row)
     return {
       ...mapQueueItemRow(row, new Date()),
-      admissible_resolutions: admissibleResolutionKinds(row.kind),
+      admissible_resolutions: admissibleResolutionKinds(row.kind).filter((kind) =>
+        kind !== 'corrected' || row.kind === 'tax_brackets_missing' || hasAttendanceAdjustmentDay(row),
+      ),
       resolution_ref_field: RESOLUTION_REF_FIELD,
       ...(contractCandidates === undefined ? {} : { contract_candidates: contractCandidates }),
     }
@@ -255,6 +257,18 @@ export class PgQueueService implements QueueService {
       // (reading RESOLUTION_KINDS_BY_QUEUE_KIND, PD-116) is the ONE table this checks
       // against; nothing here hand-types the list a second time.
       const admissible = admissibleResolutionKinds(before.kind)
+      if (
+        input.resolution_kind === 'corrected' &&
+        before.kind !== 'tax_brackets_missing' &&
+        !hasAttendanceAdjustmentDay(before)
+      ) {
+        throw repairConflict(
+          before,
+          'corrected',
+          'صحّح مصدر هذا البند ثم أقرّ به؛ لا يُسجّل كتعديل حضور',
+          'fix this item at its source, then acknowledge it; it is not an attendance adjustment',
+        )
+      }
       if (!admissible.includes(input.resolution_kind)) {
         const details: InadmissibleResolutionDetails = {
           queue_item_id: id,
@@ -275,7 +289,10 @@ export class PgQueueService implements QueueService {
         })
       }
 
-      await performClaimedResolutionRepair(tx, before, input, ctx)
+      const verifiedAdjustmentId = await performClaimedResolutionRepair(tx, before, input, ctx)
+      const resolutionRef = verifiedAdjustmentId
+        ? { attendance_adjustment_id: verifiedAdjustmentId }
+        : input.resolution_ref
 
       // The ticket closes only after a claimed repair has happened or its repaired fact has
       // been verified. A decision-only resolution still changes only review_queue_item.
@@ -292,7 +309,7 @@ export class PgQueueService implements QueueService {
         [
           id,
           input.resolution_kind,
-          input.resolution_ref ? JSON.stringify(input.resolution_ref) : null,
+          resolutionRef ? JSON.stringify(resolutionRef) : null,
           input.note ?? null,
           ctx.actorId,
           input.reason_code_id ?? null,
@@ -332,11 +349,13 @@ async function activeAttributionContractCandidates(
 
   const { rows } = await appPool().query<{
     id: string
+    start_date: string
     job_title_name_ar: string | null
     department_name_ar: string | null
     site_name_ar: string | null
   }>(
-    `SELECT ec.id, jt.name_ar AS job_title_name_ar,
+    `SELECT ec.id, to_char(ec.effective_from, 'DD/MM/YYYY') AS start_date,
+            jt.name_ar AS job_title_name_ar,
             department.name_ar AS department_name_ar, site.name_ar AS site_name_ar
        FROM employment_contract ec
        LEFT JOIN job_title jt ON jt.id = ec.job_title_id
@@ -353,7 +372,7 @@ async function activeAttributionContractCandidates(
     employment_contract_id: row.id,
     label_ar: [row.job_title_name_ar, row.department_name_ar, row.site_name_ar]
       .filter((part): part is string => Boolean(part))
-      .join(' — '),
+      .join(' — ') + ` — من ${row.start_date}`,
   }))
 }
 
@@ -362,43 +381,64 @@ async function performClaimedResolutionRepair(
   item: QueueItemDbRow,
   input: ResolveQueueItemInput,
   ctx: QueueWriteContext,
-): Promise<void> {
+): Promise<string | null> {
   if (
     item.kind === 'attribution_ambiguous' &&
     input.resolution_kind === 'assigned_contract' &&
     phase3CandidateIds(item.evidence) !== undefined
   ) {
     await assignAttributionContracts(tx, item, input, ctx)
-    return
+    return null
   }
 
   switch (input.resolution_kind) {
     case 'paired':
       await verifyPairExistsForQueuePunch(tx, item, input.resolution_ref?.punch_pair_id)
-      return
+      return null
     case 'mapped_identifier':
       await verifyBadgeReprocessed(tx, item, input.resolution_ref?.person_identifier_id)
-      return
+      return null
     case 'corrected':
       if (item.kind === 'tax_brackets_missing') {
         await verifyTaxBracketsCoverPeriod(tx, item)
+        return null
       } else {
-        await verifyAttendanceCorrection(tx, item, input.resolution_ref?.attendance_adjustment_id)
+        return await verifyAttendanceCorrection(tx, item, input.resolution_ref?.attendance_adjustment_id)
       }
-      return
     case 'candidate_chosen':
       await verifyMidnightDecision(tx, item, input.resolution_ref?.candidate_key)
-      return
+      return null
     case 'authorisation_attached':
       await verifyOvertimeAuthorisation(tx, item, input.resolution_ref?.overtime_authorization_id)
-      return
+      return null
     case 'override_applied':
       await verifyPayrollOverride(tx, item, input.resolution_ref?.payroll_override_id)
-      return
+      return null
     default:
       // Acknowledgements and decisions deliberately settle only the ticket.
-      return
+      return null
   }
+}
+
+/** Corrected is an attendance action only when this item identifies the affected day. */
+function hasAttendanceAdjustmentDay(item: QueueItemDbRow): boolean {
+  const attendanceRecordId = stringField(item.subject_ref, 'attendance_record_id') ??
+    stringField(item.evidence, 'attendance_record_id')
+  if (item.kind === 'stale_reference_disagreement') return attendanceRecordId !== null
+  if (
+    item.kind === 'geographic_implausibility' &&
+    stringField(item.subject_ref, 'punch_event_id') !== null
+  ) return false
+  if (
+    item.kind !== 'over_20h_span' &&
+    item.kind !== 'over_16h_person_day' &&
+    item.kind !== 'over_24h_person_day' &&
+    item.kind !== 'geographic_implausibility' &&
+    item.kind !== 'negative_rest_gap'
+  ) return false
+  const personId = item.person_id ?? stringField(item.subject_ref, 'person_id')
+  const entryDate = stringField(item.subject_ref, 'entry_date') ?? stringField(item.evidence, 'entry_date')
+  return attendanceRecordId !== null || (personId !== null && entryDate !== null)
 }
 
 async function assignAttributionContracts(
@@ -543,10 +583,7 @@ async function verifyAttendanceCorrection(
   tx: Tx,
   item: QueueItemDbRow,
   adjustmentId: string | undefined,
-): Promise<void> {
-  if (!adjustmentId) {
-    throw repairConflict(item, 'corrected', 'لا يوجد تعديل حضور يثبت التصحيح', 'the referenced attendance adjustment does not exist')
-  }
+): Promise<string> {
   const attendanceRecordId = stringField(item.subject_ref, 'attendance_record_id') ??
     stringField(item.evidence, 'attendance_record_id')
   const personId = item.person_id ?? stringField(item.subject_ref, 'person_id')
@@ -557,16 +594,20 @@ async function verifyAttendanceCorrection(
   const { rows } = await tx.query<{ id: string }>(
     `SELECT aa.id FROM attendance_adjustment aa
        JOIN attendance_record ar ON ar.id = aa.attendance_record_id
-      WHERE aa.id = $1 AND aa.kind IN ('correction', 'repair', 'discretion')
+      WHERE ($1::text IS NULL OR aa.id = $1)
+        AND aa.kind IN ('correction', 'repair', 'discretion')
         AND ($2::text IS NULL OR ar.id = $2)
         AND ($3::text IS NULL OR ar.person_id = $3)
         AND ($4::date IS NULL OR ar.entry_date = $4::date)
+        AND aa.at > $5::timestamptz
+      ORDER BY aa.at DESC, aa.seq DESC
       LIMIT 1`,
-    [adjustmentId, attendanceRecordId ?? null, personId, entryDate ?? null],
+    [adjustmentId ?? null, attendanceRecordId ?? null, personId, entryDate ?? null, item.detected_at],
   )
   if (!rows[0]) {
-    throw repairConflict(item, 'corrected', 'لا يوجد تعديل حضور يثبت تصحيح هذا البند', 'the referenced attendance adjustment does not repair this queue item')
+    throw repairConflict(item, 'corrected', 'لا يوجد تعديل حضور أحدث من تاريخ رصد هذا البند ويثبت تصحيحه', 'no attendance adjustment created after detection proves this item was repaired')
   }
+  return rows[0].id
 }
 
 async function verifyTaxBracketsCoverPeriod(tx: Tx, item: QueueItemDbRow): Promise<void> {

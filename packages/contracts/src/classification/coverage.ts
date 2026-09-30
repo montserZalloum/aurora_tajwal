@@ -33,6 +33,13 @@ export const classificationCoverageSchema = z.strictObject({
   refresh_state: z.enum(['current', 'refreshing', 'attention', 'frozen']).optional(),
   /** Plain Arabic recovery reason, supplied by the coverage reader. */
   refresh_reason: z.string().nullable().optional(),
+  /** Machine-readable recovery path; only retryable failures expose a manual retry. */
+  refresh_reason_code: z.enum([
+    'retry_budget_exhausted',
+    'request_failed',
+    'halted',
+    'no_active_rule_set',
+  ]).nullable().optional(),
   /**
    * E2E-012: true when EVERY contract in scope sits in a closed accounting period for the
    * month, so the runner would skip them all (`locked_skipped`) and a re-classify request

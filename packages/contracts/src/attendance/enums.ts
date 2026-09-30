@@ -399,8 +399,8 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   unknown_badge: ['mapped_identifier', 'discarded'],
   ambiguous_badge: ['mapped_identifier', 'discarded'],
   foreign_candidate: ['accepted_foreign', 'returned'],
-  department_string_mismatch: ['acknowledged', 'corrected'],
-  roster_mismatch: ['acknowledged', 'corrected'],
+  department_string_mismatch: ['acknowledged'],
+  roster_mismatch: ['acknowledged'],
   punch_state_breach: ['discarded', 'acknowledged'],
   geographic_implausibility: ['acknowledged', 'corrected'],
   sync_conflict: ['server_version_kept', 'offline_version_applied'],
@@ -409,17 +409,17 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   unauthorised_overtime: ['authorisation_attached', 'accepted_unauthorised'],
   cross_statement_duplicate: ['acknowledged', 'discarded'],
   negative_rest_gap: ['acknowledged', 'corrected'],
-  advance_recovery: ['acknowledged', 'corrected'],
+  advance_recovery: ['acknowledged'],
   // Phase 5 (spec §2.19). A payroll override is the reasoned decision; resolution points
   // at that override so the queue history and decision history cannot drift apart.
   // `ss_pot_divergence` is a warning: the reason is what settles it, so there is no
   // `corrected` data change to record.
   negative_net: ['override_applied'],
   tax_brackets_missing: ['corrected'],
-  roster_exceeds_nominal: ['acknowledged', 'corrected'],
-  cycle_window_breach: ['acknowledged', 'corrected'],
+  roster_exceeds_nominal: ['acknowledged'],
+  cycle_window_breach: ['acknowledged'],
   ss_pot_divergence: ['acknowledged'],
-  advance_reconciliation_gap: ['acknowledged', 'corrected'],
+  advance_reconciliation_gap: ['acknowledged'],
   // Phase 7 (spec §2.2 step 5, §2.7). Both are settled OUTSIDE the queue: the commercial
   // owner sets the missing rate (A-1/A-4) or chooses the correction route
   // (`POST /billing/corrections/{id}/choose`), and the billing line / correction row carries

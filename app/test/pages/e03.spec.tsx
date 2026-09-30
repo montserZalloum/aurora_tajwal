@@ -1424,8 +1424,8 @@ describe('amending a rate', () => {
     })
     const describedBy = effectiveDate.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
-    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('اسحب اقتراح الإقفال أولاً')
-    expect(screen.getAllByText(PROPOSED_PERIOD_AMENDMENT.message_ar).length).toBeGreaterThan(0)
+    expect(document.getElementById(describedBy ?? '')?.textContent).toBe(PROPOSED_PERIOD_AMENDMENT.message_ar)
+    expect(screen.getAllByText(PROPOSED_PERIOD_AMENDMENT.message_ar)).toHaveLength(1)
     expect(within(row(C_DAILY)).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
   })
 

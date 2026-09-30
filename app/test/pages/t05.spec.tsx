@@ -1060,6 +1060,41 @@ describe('the cleaning report (PD-128, gate.md:156)', () => {
     serveReports({ [JULY_BATCH_ID]: JULY_REPORT, [FILO_BATCH_ID]: FILO_REPORT })
   })
 
+  it('renders proposed-period warning names and gives every duplicate warning a unique key', async () => {
+    const firstPersonId = '01PERSON0000000000T5WARN01'
+    const secondPersonId = '01PERSON0000000000T5WARN02'
+    serveReports({
+      [JULY_BATCH_ID]: JULY_REPORT,
+      [FILO_BATCH_ID]: {
+        ...FILO_REPORT,
+        warnings: [firstPersonId, secondPersonId].map((person_id) => ({
+          code: 'proposed_period_skipped',
+          message_ar: 'تعذر الاحتساب لأن الشهر مقترح للإقفال',
+          message_en: 'proposed period skipped',
+          source_row_no: null,
+          detail: { person_id, entry_date: '2026-08-19' },
+        })),
+      },
+    })
+    serve('GET', new RegExp(`^/api/persons/${firstPersonId}$`), {
+      body: { id: firstPersonId, name_ar: 'سارة العلي' },
+    })
+    serve('GET', new RegExp(`^/api/persons/${secondPersonId}$`), {
+      body: { id: secondPersonId, name_ar: 'ليلى الحسن' },
+    })
+    const consoleError = vi.spyOn(console, 'error')
+
+    mount()
+    await selectBatch(FILO_BATCH_ID)
+    await screen.findByText(/الموظف: سارة العلي/)
+    await screen.findByText(/الموظف: ليلى الحسن/)
+
+    expect(document.body.textContent).not.toContain(firstPersonId)
+    expect(document.body.textContent).not.toContain(secondPersonId)
+    expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/same key|duplicate key/i)
+    consoleError.mockRestore()
+  })
+
   it('downloads an Excel-readable Arabic cleaning-action spreadsheet for the completed batch (BD-B11)', async () => {
     const report: CleaningReportResponse = {
       ...JULY_REPORT,

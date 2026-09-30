@@ -469,6 +469,7 @@ describe('P4-FIX-09 · the classification footer names classified day rows, neve
         ...coverageState('none'),
         refresh_state: 'attention',
         refresh_reason: 'تعذّر التحديث بعد ثلاث محاولات.',
+        refresh_reason_code: 'retry_budget_exhausted',
         in_flight: 'failed',
         in_flight_error: 'تعذّر التحديث بعد ثلاث محاولات.',
       },

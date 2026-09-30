@@ -35,6 +35,7 @@ const DAYS = 31
 function coverage(
   status: ClassificationCoverage['status'],
   inFlight: ClassificationCoverage['in_flight'] = null,
+  reasonCode: ClassificationCoverage['refresh_reason_code'] = inFlight === 'failed' ? 'request_failed' : null,
 ): ClassificationCoverage {
   const records = status === 'empty' ? 0 : 3
   const missing = status === 'none' ? records : status === 'partial' ? 1 : 0
@@ -46,14 +47,19 @@ function coverage(
     stale: status === 'stale' ? 1 : 0,
     halted: status === 'partial' ? 1 : 0,
     in_flight: inFlight,
-    in_flight_error: inFlight === 'failed' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : null,
+    in_flight_error: inFlight === 'failed'
+      ? reasonCode === 'no_active_rule_set' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : 'تعذّر التصنيف بعد محاولات تلقائية.'
+      : null,
     last_run_at: null,
     refresh_state: inFlight === 'failed'
       ? 'attention'
       : inFlight === 'pending' || inFlight === 'running' || missing > 0 || status === 'stale'
         ? 'refreshing'
         : 'current',
-    refresh_reason: inFlight === 'failed' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : null,
+    refresh_reason: inFlight === 'failed'
+      ? reasonCode === 'no_active_rule_set' ? 'لا توجد مجموعة قواعد فعّالة لهذا الشهر' : 'تعذّر التصنيف بعد محاولات تلقائية.'
+      : null,
+    refresh_reason_code: reasonCode,
   }
 }
 
@@ -312,14 +318,14 @@ describe('T-4 classification coverage callout (PD-542)', () => {
     await waitFor(() => expect(monthRequests).toBeGreaterThan(before))
   })
 
-  it('shows the Arabic failure and lets an authorised user retry each department/contract scope', async () => {
+  it('shows a retryable request failure and lets an authorised user retry each department/contract scope', async () => {
     await mount({
       coverage: coverage('none', 'failed'),
       permissions: ['classification.run.execute'],
     })
     await loadedMonth()
     expect(screen.getByText('تعذّر تحديث التصنيف تلقائياً')).toBeTruthy()
-    expect(screen.getByText('لا توجد مجموعة قواعد فعّالة لهذا الشهر')).toBeTruthy()
+    expect(screen.getByText('تعذّر التصنيف بعد محاولات تلقائية.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'إعادة المحاولة يدوياً' }))
 
     await waitFor(() => expect(callsTo('POST', /^\/api\/classification\/requests\?/)).toHaveLength(2))
@@ -328,6 +334,36 @@ describe('T-4 classification coverage callout (PD-542)', () => {
       ['department', DEPARTMENT_ID, PERIOD],
       ['contract', CONTRACT_WITHOUT_DEPARTMENT, PERIOD],
     ])
+  })
+
+  it('does not offer retry for missing active rules and directs the rules owner', async () => {
+    await mount({
+      coverage: coverage('none', 'failed', 'no_active_rule_set'),
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.getByText('لا توجد مجموعة قواعد فعّالة لهذا الشهر')).toBeTruthy()
+    expect(screen.getByText('المسؤول عن تفعيل القواعد أو مراجعتها: مالك القواعد.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
+  })
+
+  it('shows halted-day attention without polling or retry and includes the halted count', async () => {
+    await mount({
+      coverage: {
+        ...coverage('partial'),
+        refresh_state: 'attention',
+        refresh_reason: 'أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.',
+        refresh_reason_code: 'halted',
+        halted: 1,
+      },
+      permissions: ['classification.run.execute'],
+    })
+    await loadedMonth()
+    expect(screen.getByText('أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.')).toBeTruthy()
+    expect(screen.getByText('عدد الأيام المتوقفة: 1')).toBeTruthy()
+    expect(screen.queryByLabelText('جارٍ التحديث')).toBeNull()
+    expect(screen.getByText('المسؤول عن تفعيل القواعد أو مراجعتها: مالك القواعد.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'إعادة المحاولة يدوياً' })).toBeNull()
   })
 
   it('renders current quietly and keeps frozen months free of stale wording or actions', async () => {
