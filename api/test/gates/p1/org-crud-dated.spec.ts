@@ -222,7 +222,7 @@ it('BD-B16: entity-B org creates keep B and its lists and by-id reads exclude A'
       ['/api/work-packages', workPackage.id, first.workPackageId],
       ['/api/commercial-contracts', commercial.id, first.commercialContractId],
       [`/api/price-lists?contract=${commercial.id}`, priceList.id, firstLookups.priceListId],
-    ]) {
+    ] as Array<[string, string, string | undefined]>) {
       const response = await agent.get(path)
       expect(response.status, response.text).toBe(200)
       const ids = (response.body.rows as Array<{ id: string }>).map((row) => row.id)

@@ -486,7 +486,7 @@ function projected(row: ContractDbRow, ctx: ScopeContext): EmploymentContractRow
 function successorFieldsFrom(
   predecessor: ContractDbRow,
   changes: AmendContractInput['changes'],
-): Omit<Parameters<typeof insertContract>[1], 'id' | 'effectiveFrom' | 'createdBy'> {
+): Omit<Parameters<typeof insertContract>[1], 'id' | 'effectiveFrom' | 'createdBy' | 'legalEntityId'> {
   const pick = <T>(named: T | undefined, current: T): T => (named === undefined ? current : named)
   return {
     personId: predecessor.person_id,
