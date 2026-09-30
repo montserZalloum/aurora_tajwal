@@ -8,7 +8,7 @@ import type {
   PairConfidence,
   PairingMethod,
   PersonListRow,
-  PunchEventRow,
+  PunchDayEventRow,
   PunchListResponse,
   PunchPairRow,
   PunchState,
@@ -381,7 +381,7 @@ function punch(
   cleaningState: CleaningState,
   entryDateProvisional: string,
   personId: string,
-): PunchEventRow {
+): PunchDayEventRow {
   return {
     id,
     punched_at: punchedAt,
@@ -404,6 +404,7 @@ function punch(
     entry_date_provisional: entryDateProvisional,
     cleaning_state: cleaningState,
     created_at: punchedAt,
+    paired: false,
   }
 }
 
@@ -450,7 +451,7 @@ const NAJEH_NOISE_OUT_AT = '2026-07-31T12:04:30+03:00' // 90s later — inside t
 /** corpus/index.ts:459-465, `NAJEH_MONTH_CROSSING.duration_seconds` — quoted, not computed (see header). */
 const NAJEH_DURATION_SECONDS = 44_160
 
-const NAJEH_ROWS: PunchEventRow[] = [
+const NAJEH_ROWS: PunchDayEventRow[] = [
   punch(NAJEH_NOISE_IN_ID, NAJEH_NOISE_IN_AT, 'check_in', 'discarded_noise', NAJEH_DATE, NAJEH_PERSON_ID),
   punch(NAJEH_NOISE_OUT_ID, NAJEH_NOISE_OUT_AT, 'check_out', 'discarded_noise', NAJEH_DATE, NAJEH_PERSON_ID),
   punch(NAJEH_IN_ID, NAJEH_IN_AT, 'check_in', 'kept', NAJEH_DATE, NAJEH_PERSON_ID),
@@ -843,6 +844,25 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     expect((document.querySelector('input[type="date"]') as HTMLInputElement).value).toBe(UNPAIRED_DATE)
   })
 
+  it('does not offer a next-day OUT already paired to an IN from the previous entry day', async () => {
+    const outDate = '2026-08-19'
+    const pairedOut = {
+      ...punch('EVT-PAIRED-OVERNIGHT-OUT', '2026-08-19T06:36:00+03:00', 'check_out', 'kept', outDate, UNPAIRED_PERSON_ID),
+      paired: true,
+    }
+    serve('GET', PUNCHES_PATH, () => ({ body: {
+      rows: new URL(calls.at(-1)!.url, 'http://localhost').searchParams.get('date') === outDate ? [pairedOut] : [],
+      total_row_count: new URL(calls.at(-1)!.url, 'http://localhost').searchParams.get('date') === outDate ? 1 : 0,
+      totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0, device_time: { seconds: 0 } },
+      pairs: [],
+    } satisfies PunchListResponse }))
+    mount()
+    fireEvent.change(dateInput(), { target: { value: outDate } })
+    await waitForPunchesRequest(outDate)
+    await screen.findByTitle(/06:36/)
+    expect(realOptionValues(screen.getByTestId('t6-out-punch') as HTMLSelectElement), 'the OUT is already in an effective pair whose entry date is the previous day').toEqual([])
+  })
+
   it('writes manual_pair, not manual — out_at stays absent because both punches are real events', async () => {
     serve('GET', PUNCHES_PATH, () => ({ body: unpairedResponse() }))
     serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
@@ -986,8 +1006,8 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
   const PAIRED_OUT_ID = 'EVT-PAIRED-OUT'
   const PAIRED_IN_AT = '2026-08-18T06:55:00+03:00'
   const PAIRED_OUT_AT = '2026-08-18T07:40:00+03:00'
-  const PAIRED_IN = punch(PAIRED_IN_ID, PAIRED_IN_AT, 'check_in', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID)
-  const PAIRED_OUT = punch(PAIRED_OUT_ID, PAIRED_OUT_AT, 'check_out', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID)
+  const PAIRED_IN = { ...punch(PAIRED_IN_ID, PAIRED_IN_AT, 'check_in', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID), paired: true }
+  const PAIRED_OUT = { ...punch(PAIRED_OUT_ID, PAIRED_OUT_AT, 'check_out', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID), paired: true }
   const EXISTING_PAIR: PunchPairRow = {
     ...NAJEH_PAIR,
     id: 'PAIR-EXISTING-0818',

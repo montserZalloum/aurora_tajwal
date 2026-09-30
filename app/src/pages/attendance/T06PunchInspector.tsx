@@ -154,17 +154,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const manualPair = useManualPair()
 
-  // A punch the server already paired — as either end, by any method — is never offered again
-  // (`punch_pair_one_per_in_event`/`_out_event`; `manualPair` refuses it with a 422).
-  const pairedIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const pair of [...pairs, ...(nextPunchesQuery.data?.pairs ?? [])]) {
-      if (pair.in_event_id !== null) ids.add(pair.in_event_id)
-      if (pair.out_event_id !== null) ids.add(pair.out_event_id)
-    }
-    return ids
-  }, [pairs, nextPunchesQuery.data?.pairs])
-  const inCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_in' && !pairedIds.has(p.id)), [rows, pairedIds])
+  // The API marks event claims across entry dates, so an overnight OUT is unavailable on its calendar day.
+  const inCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_in' && !p.paired), [rows])
   const outCandidates = useMemo(() => {
     const selectedIn = inCandidates.find((p) => p.id === manualIn)
     const following = repairMode === 'existing' && selectedIn
@@ -173,8 +164,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         return ammanDate(p.punched_at) === nextDate && span > 0 && span <= 20 * 3_600_000
       })
       : []
-    return [...rows, ...following].filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_out' && !pairedIds.has(p.id))
-  }, [rows, nextPunchesQuery.data?.rows, inCandidates, manualIn, repairMode, nextDate, pairedIds])
+    return [...rows, ...following].filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_out' && !p.paired)
+  }, [rows, nextPunchesQuery.data?.rows, inCandidates, manualIn, repairMode, nextDate])
 
   // §2.5's «no audit endpoint has a contract» — pairs.pairing_method !== 'state_machine'
   // are the repair history this screen CAN show (spec.md:467, no second endpoint needed).
@@ -343,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           <Card className="shrink-0" title="البصمات الخام" icon={<Fingerprint className="w-4 h-4" />} refId="FR-ATT-1/2" dense>
             <DataTable
-              cols={punchCols} rows={rows as PunchEventRow[]} rowKey={(p) => p.id}
+              cols={punchCols} rows={[...rows] as PunchEventRow[]} rowKey={(p) => p.id}
               rowTone={(p) => CLEANING_STATE_ROW_TONE[p.cleaning_state]}
               footer countLabel="بصمة"
             />

@@ -22,9 +22,8 @@ export async function readPunchesForPersonDay(page:ActionPage,input:{alias:strin
     const r=await p
     if(r.status()!==200)throw new ProductError('API_NON_2XX',`T-6 punches HTTP ${r.status()}`)
     const body=await r.json();const rows=body.rows??[];const pairs=body.pairs??[]
-    const used=new Set(pairs.flatMap((x:any)=>[x.in_event_id,x.out_event_id]).filter(Boolean))
-    const availableIn=rows.filter((x:any)=>x.cleaning_state==='kept'&&x.punch_state==='check_in'&&!used.has(x.id)).map((x:any)=>x.id)
-    const availableOut=rows.filter((x:any)=>x.cleaning_state==='kept'&&x.punch_state==='check_out'&&!used.has(x.id)).map((x:any)=>x.id)
+    const availableIn=rows.filter((x:any)=>x.cleaning_state==='kept'&&x.punch_state==='check_in'&&!x.paired).map((x:any)=>x.id)
+    const availableOut=rows.filter((x:any)=>x.cleaning_state==='kept'&&x.punch_state==='check_out'&&!x.paired).map((x:any)=>x.id)
     const modes=[
       ['existing','t6-pair-existing','اقتران بصمتين موجودتين'],
       ['complete-out','t6-complete-out','إكمال الخروج المفقود'],

@@ -3,7 +3,12 @@ import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
 import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedLookupsFixture, seedOrgFixture, seedPersonFixture, seedSiteGeoFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import {
+  seedAttendanceRecordFixture,
+  seedImportBatchFixture,
+  seedPunchEventsFixture,
+  seedPunchPairFixture,
+} from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture, seedPayrollRuleLayer, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
@@ -17,7 +22,11 @@ const ADJUST = 'attendance.adjustment.create'
 type WriteBody = {
   record?: { id: string; source_flag: string; corrected?: boolean }
   code?: string
-  details?: { fields?: Array<{ path: string }> }
+  details?: {
+    fields?: Array<{ path: string }>
+    other_contract_id?: string
+    other_interval?: { in_at: string; out_at: string }
+  }
 }
 
 async function seedTwoContractsSamePerson(): Promise<{
@@ -60,6 +69,56 @@ async function countRecords(contractId: string, entryDate: string): Promise<numb
     [contractId, entryDate],
   )
   return rows[0]?.count ?? 0
+}
+
+async function seedAutomaticPair(
+  personId: string,
+  siteId: string,
+  contractId: string,
+  entryDate: string,
+  inAt: string,
+  outAt: string,
+): Promise<string> {
+  const batch = await seedImportBatchFixture({ siteId })
+  const { events } = await seedPunchEventsFixture(batch.id, [
+    {
+      deviceSerial: `MAA-${entryDate}-${contractId.slice(-4)}`,
+      rawBadge: `MAA-${entryDate}-${contractId.slice(-4)}`,
+      punchedAt: inAt,
+      punchState: 'check_in',
+      entryDateProvisional: entryDate,
+      personId,
+      resolutionStatus: 'resolved',
+      resolutionReason: 'matched_identifier',
+      cleaningState: 'kept',
+    },
+    {
+      deviceSerial: `MAA-${entryDate}-${contractId.slice(-4)}`,
+      rawBadge: `MAA-${entryDate}-${contractId.slice(-4)}`,
+      punchedAt: outAt,
+      punchState: 'check_out',
+      entryDateProvisional: entryDate,
+      personId,
+      resolutionStatus: 'resolved',
+      resolutionReason: 'matched_identifier',
+      cleaningState: 'kept',
+    },
+  ], { deviceSiteId: siteId })
+  const [inEvent, outEvent] = events
+  if (!inEvent || !outEvent) throw new Error('automatic pair fixture requires two device events')
+  const pair = await seedPunchPairFixture({
+    inEventId: inEvent.id,
+    inEventPunchedAt: inEvent.punchedAt,
+    outEventId: outEvent.id,
+    outEventPunchedAt: outEvent.punchedAt,
+    inAt,
+    outAt,
+    entryDate,
+    personId,
+    employmentContractId: contractId,
+    importBatchId: batch.id,
+  })
+  return pair.id
 }
 
 describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
@@ -335,6 +394,239 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     expect(response.status, response.text).toBe(409)
     expect((response.body as WriteBody).code).toBe('AttendanceOverlap')
     expect(await countRecords(world.contractAId, '2026-08-25')).toBe(0)
+  })
+
+  it('corrects an automatic pair on its own day and supersedes only that day, for overnight and same-day pairs', async () => {
+    await seedPayrollRuleLayer()
+    const world = await seedTwoContractsSamePerson()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_PAIR_CORRECTION' })
+    const cases = [
+      {
+        date: '2026-08-20',
+        inAt: '2026-08-20T06:06:00+03:00',
+        outAt: '2026-08-21T00:19:00+03:00',
+        correctedIn: '06:30',
+        correctedOut: '00:30',
+        deviceSeconds: 65_580,
+        correctedSeconds: 64_800,
+      },
+      {
+        date: '2026-08-22',
+        inAt: '2026-08-22T08:00:00+03:00',
+        outAt: '2026-08-22T17:00:00+03:00',
+        correctedIn: '08:15',
+        correctedOut: '17:15',
+        deviceSeconds: 32_400,
+        correctedSeconds: 32_400,
+      },
+    ] as const
+    const { agent } = await app.asStaff()
+
+    for (const item of cases) {
+      const originalPairId = await seedAutomaticPair(
+        world.personId,
+        world.siteId,
+        world.contractAId,
+        item.date,
+        item.inAt,
+        item.outAt,
+      )
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: world.contractAId,
+        departmentId: world.departmentId,
+        entryDate: item.date,
+        deviceSeconds: item.deviceSeconds,
+        payableSeconds: item.deviceSeconds,
+        sourceFlag: 'آلي',
+        punchPairId: null,
+      })
+
+      const response = await agent.put(`/api/attendance/${record.id}`).send({
+        kind: 'correction',
+        in_at: item.correctedIn,
+        out_at: item.correctedOut,
+        reason_code_id: reasonCodeId,
+        note: null,
+        override_id: null,
+        expected_version: record.version,
+      })
+      expect(response.status, response.text).toBe(200)
+
+      const { rows } = await ownerPool().query<{
+        device_seconds: number
+        payable_seconds: number
+        punch_pair_id: string
+        pairing_method: string
+        in_event_id: string | null
+        out_event_id: string | null
+        superseded_by_pair_id: string | null
+        replacement_supersedes: string | null
+      }>(
+        `SELECT ar.device_seconds, ar.payable_seconds, ar.punch_pair_id,
+                replacement.pairing_method, replacement.in_event_id, replacement.out_event_id,
+                old.superseded_by_pair_id,
+                replacement.superseded_by_pair_id AS replacement_supersedes
+           FROM attendance_record ar
+           JOIN punch_pair old ON old.id = $2
+           JOIN punch_pair replacement ON replacement.id = ar.punch_pair_id
+          WHERE ar.id = $1`,
+        [record.id, originalPairId],
+      )
+      expect(rows[0]).toMatchObject({
+        device_seconds: item.correctedSeconds,
+        payable_seconds: item.correctedSeconds,
+        pairing_method: 'manual',
+        in_event_id: null,
+        out_event_id: null,
+        superseded_by_pair_id: rows[0]?.punch_pair_id,
+        replacement_supersedes: null,
+      })
+      expect(rows[0]?.punch_pair_id).not.toBe(originalPairId)
+
+      const { rows: classificationRuns } = await ownerPool().query<{ status: string; scope_kind: string; record_count: number }>(
+        `SELECT status, scope_kind, record_count FROM classification_run
+          WHERE scope_ref = $1 AND trigger_kind = 'attendance_change'
+          ORDER BY started_at DESC LIMIT 1`,
+        [record.id],
+      )
+      expect(classificationRuns[0]).toMatchObject({ status: 'complete', scope_kind: 'record', record_count: 1 })
+      const { rows: classifications } = await ownerPool().query<{ count: number }>(
+        'SELECT count(*)::int AS count FROM day_classification WHERE attendance_record_id = $1',
+        [record.id],
+      )
+      expect(classifications[0]?.count).toBeGreaterThan(0)
+    }
+  })
+
+  it('still refuses an automatic correction that overlaps the previous entry day', async () => {
+    const world = await seedTwoContractsSamePerson()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_PREVIOUS_DAY' })
+    const previousPairId = await seedAutomaticPair(
+      world.personId,
+      world.siteId,
+      world.contractAId,
+      '2026-08-24',
+      '2026-08-24T22:00:00+03:00',
+      '2026-08-25T06:00:00+03:00',
+    )
+    await seedAutomaticPair(
+      world.personId,
+      world.siteId,
+      world.contractAId,
+      '2026-08-25',
+      '2026-08-25T06:00:00+03:00',
+      '2026-08-25T14:00:00+03:00',
+    )
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: '2026-08-25',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      sourceFlag: 'آلي',
+      punchPairId: null,
+    })
+    const { agent } = await app.asStaff()
+
+    const response = await agent.put(`/api/attendance/${record.id}`).send({
+      kind: 'correction',
+      in_at: '05:00',
+      out_at: '13:00',
+      reason_code_id: reasonCodeId,
+      note: null,
+      override_id: null,
+      expected_version: record.version,
+    })
+    expect(response.status, response.text).toBe(409)
+    expect((response.body as WriteBody).code).toBe('AttendanceOverlap')
+    const { rows } = await ownerPool().query<{ superseded_by_pair_id: string | null }>(
+      'SELECT superseded_by_pair_id FROM punch_pair WHERE id = $1',
+      [previousPairId],
+    )
+    expect(rows[0]?.superseded_by_pair_id).toBeNull()
+  })
+
+  it('still counts another contract pair and another record manual interval as correction overlaps', async () => {
+    const world = await seedTwoContractsSamePerson()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_FOREIGN_OVERLAP' })
+    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-26', '2026-08-26T08:00:00+03:00', '2026-08-26T16:00:00+03:00')
+    await seedAutomaticPair(world.personId, world.siteId, world.contractBId, '2026-08-26', '2026-08-26T15:00:00+03:00', '2026-08-26T18:00:00+03:00')
+    const target = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: '2026-08-26',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      sourceFlag: 'آلي',
+    })
+    const { agent } = await app.asStaff()
+    const foreignPair = await agent.put(`/api/attendance/${target.id}`).send({
+      kind: 'correction', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
+      note: null, override_id: null, expected_version: target.version,
+    })
+    expect(foreignPair.status, foreignPair.text).toBe(409)
+    expect((foreignPair.body as WriteBody).code).toBe('AttendanceOverlap')
+    expect((foreignPair.body as WriteBody).details).toMatchObject({
+      other_contract_id: world.contractBId,
+      other_interval: { in_at: '2026-08-26T12:00:00.000Z' },
+    })
+
+    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-27', '2026-08-27T08:00:00+03:00', '2026-08-27T16:00:00+03:00')
+    const manual = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractBId,
+      departmentId: world.departmentId,
+      entryDate: '2026-08-27',
+      deviceSeconds: 3 * HOUR,
+      payableSeconds: 3 * HOUR,
+      sourceFlag: 'يدوي',
+      manualInAt: '2026-08-27T15:00:00+03:00',
+      manualOutAt: '2026-08-27T18:00:00+03:00',
+    })
+    const manualTarget = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: '2026-08-27',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      sourceFlag: 'آلي',
+    })
+    const manualOverlap = await agent.put(`/api/attendance/${manualTarget.id}`).send({
+      kind: 'correction', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
+      note: null, override_id: null, expected_version: manualTarget.version,
+    })
+    expect(manualOverlap.status, manualOverlap.text).toBe(409)
+    expect((manualOverlap.body as WriteBody).code).toBe('AttendanceOverlap')
+    expect((manualOverlap.body as WriteBody).details).toMatchObject({
+      other_attendance_record_id: manual.id,
+      other_contract_id: world.contractBId,
+      other_interval: { in_at: '2026-08-27T12:00:00.000Z' },
+    })
+  })
+
+  it('still counts an effective pair from the following entry day when an overnight correction reaches it', async () => {
+    const world = await seedTwoContractsSamePerson()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_NEXT_DAY' })
+    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-28', '2026-08-28T08:00:00+03:00', '2026-08-28T16:00:00+03:00')
+    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-29', '2026-08-29T00:00:00+03:00', '2026-08-29T03:00:00+03:00')
+    const target = await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: '2026-08-28',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      sourceFlag: 'آلي',
+    })
+    const { agent } = await app.asStaff()
+    const response = await agent.put(`/api/attendance/${target.id}`).send({
+      kind: 'correction', in_at: '08:00', out_at: '00:30', reason_code_id: reasonCodeId,
+      note: null, override_id: null, expected_version: target.version,
+    })
+    expect(response.status, response.text).toBe(409)
+    expect((response.body as WriteBody).code).toBe('AttendanceOverlap')
+    expect((response.body as WriteBody).details).toMatchObject({
+      other_contract_id: world.contractAId,
+      other_interval: { in_at: '2026-08-28T21:00:00.000Z' },
+    })
   })
 
   it('requires a live correction reason and a note when the catalogue requires one; a fresh suggestion needs no reason', async () => {

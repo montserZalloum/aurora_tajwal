@@ -7,6 +7,7 @@ import {
   type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
+  type PunchDayEventRow,
   type PunchEventRow,
   type PunchListResponse,
   type PunchPairRow,
@@ -150,7 +151,7 @@ export async function unresolvedPunches(
  * renders `::text` (wave 1A's; recorded, not changed here). Dates (`entry_date_provisional`,
  * `entry_date`) stay `::text`.
  */
-type PunchEventDbRow = Omit<PunchEventRow, 'punched_at' | 'created_at'> & { punched_at: Date; created_at: Date }
+type PunchEventDbRow = Omit<PunchDayEventRow, 'punched_at' | 'created_at'> & { punched_at: Date; created_at: Date }
 type PunchPairDbRow = Omit<
   PunchPairRow,
   'in_event_punched_at' | 'out_event_punched_at' | 'in_at' | 'out_at' | 'created_at'
@@ -173,7 +174,16 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
                     pe.work_code, pe.work_code_alias, pe.temperature, pe.mask, pe.data_source,
                     pe.person_id, pe.resolution_status, pe.resolution_reason, pe.foreign_evidence,
                     pe.entry_date_provisional::text AS entry_date_provisional, pe.cleaning_state,
-                    pe.created_at
+                    pe.created_at,
+                    -- Any pair claims its events, superseded or not: 0300's
+                    -- punch_pair_one_per_in/out_event indexes span both, so a superseded
+                    -- pair's punches can never be paired again either.
+                    EXISTS (
+                      SELECT 1 FROM punch_pair claiming_pair
+                       WHERE claiming_pair.legal_entity_id = pe.legal_entity_id
+                         AND ((claiming_pair.in_event_id = pe.id AND claiming_pair.in_event_punched_at = pe.punched_at)
+                              OR (claiming_pair.out_event_id = pe.id AND claiming_pair.out_event_punched_at = pe.punched_at))
+                    ) AS paired
                FROM punch_event pe
               WHERE pe.person_id = $1 AND pe.entry_date_provisional = $2::date`,
       values: [query.person, query.date],
@@ -210,17 +220,11 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
       })
     }
 
-    const claimedIds = new Set<string>()
-    for (const pair of pairs) {
-      if (pair.in_event_id !== null) claimedIds.add(pair.in_event_id)
-      if (pair.out_event_id !== null) claimedIds.add(pair.out_event_id)
-    }
-
     // INV-9: the totals are over the WHOLE person-day; only `rows` follows `include_cleaned`.
     const totals = { kept: 0, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0 }
     for (const punch of day) {
       totals[punch.cleaning_state] += 1
-      if (punch.cleaning_state === 'kept' && !claimedIds.has(punch.id)) totals.unpaired += 1
+      if (punch.cleaning_state === 'kept' && !punch.paired) totals.unpaired += 1
     }
 
     // FR-ATT-14: exact, integer seconds. `punch_pair_duration_is_exact` (0300:343-348) makes
@@ -231,7 +235,7 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
       if (pair.superseded_by_pair_id === null) deviceSeconds += pair.duration_seconds ?? 0
     }
 
-    const rows: PunchEventRow[] = []
+    const rows: PunchDayEventRow[] = []
     for (const punch of day) {
       if (!query.include_cleaned && punch.cleaning_state !== 'kept') continue
       rows.push({ ...punch, punched_at: punch.punched_at.toISOString(), created_at: punch.created_at.toISOString() })
