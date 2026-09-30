@@ -1403,3 +1403,28 @@ export async function settlementOf(
 
 // Re-exported for the month helper's callers.
 export { seedAttendanceMonthFixture, seedLookupsFixture, seedOrgFixture }
+
+/**
+ * PD-624: the close and the payment run's freeze refuse while any person-day of the
+ * department-month is not `payroll_eligible` (0602 — the holding stations up to payroll
+ * intake approved). A fixture that closes a month seeds its days `captured` (0301's
+ * default), so it approves them here, as the end of a chain would — `status = 'approved'`
+ * with no station (0602's `attendance_record_station_matches_status`) — rather than the
+ * rule being weakened for fixtures.
+ */
+export async function approveAttendanceDaysFixture(options: {
+  departmentId: string
+  yearMonth: string
+}): Promise<number> {
+  const { rowCount } = await ownerPool().query(
+    `UPDATE attendance_record ar
+        SET status = 'approved', current_station_id = NULL, current_station_since = NULL
+       FROM employment_contract ec
+      WHERE ec.id = ar.employment_contract_id
+        AND ec.department_id = $1
+        AND to_char(ar.entry_date, 'YYYY-MM') = $2
+        AND NOT ar.payroll_eligible`,
+    [options.departmentId, options.yearMonth],
+  )
+  return rowCount ?? 0
+}

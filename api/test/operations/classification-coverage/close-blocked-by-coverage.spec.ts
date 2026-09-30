@@ -18,7 +18,11 @@ import {
   supersedeActiveSystemRuleSetFixture,
 } from '../../fixtures/p3/index.js'
 import { seedRoles } from '../../../db/seed/access-control.js'
-import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
+import {
+  approveAttendanceDaysFixture,
+  seedAccountingPeriodFixture,
+  seedPayrollRunFixture,
+} from '../../fixtures/p5/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -44,7 +48,7 @@ async function seedGap(
     effectiveFrom: '2026-01-01',
   })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8, restWeekdays: [] })
-  return seedAttendanceRecordFixture({
+  const record = await seedAttendanceRecordFixture({
     employmentContractId: contract.id,
     departmentId: org.openDepartmentId,
     entryDate: `${PERIOD}-05`,
@@ -52,6 +56,10 @@ async function seedGap(
     payableSeconds: HOURS,
     timesUnknown: true,
   })
+  // PD-624: the day is approved through payroll intake, so this file's close sees only the
+  // classification gap it is about, not an `unapproved_days` blocker beside it.
+  await approveAttendanceDaysFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
+  return record
 }
 
 async function ageGapRecord(recordId: string): Promise<void> {

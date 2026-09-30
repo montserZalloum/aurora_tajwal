@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import {
+  BlockingItems,
   ClassificationIncomplete,
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -41,6 +42,7 @@ import {
   type PayrollInputs,
 } from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
+import { unapprovedDaysBlocker } from '../close/support.js'
 
 /**
  * P5-T05 — `PayrollRunService` (spec §2.1, §2.17; PD-374/PD-376): start (rule snapshot +
@@ -857,6 +859,18 @@ export function createPayrollRunService() {
       const run = await loadRunScoped(scope, runId)
       if (run.version_kind !== 'payment') {
         throw new Error('freeze: only the payment version of a run can be frozen (spec §2.17)')
+      }
+      // PD-624: the payment run is final only once every person-day of its month is approved
+      // up to payroll intake — the same entry (and predicate) the close's blocker list uses.
+      if (run.accounting_period_id) {
+        const blocker = await withTransaction(async (tx) => {
+          const { rows } = await tx.query<{ legal_entity_id: string; department_id: string; year_month: string }>(
+            'SELECT legal_entity_id, department_id, year_month FROM accounting_period WHERE id = $1',
+            [run.accounting_period_id],
+          )
+          return rows[0] ? unapprovedDaysBlocker(tx, rows[0]) : null
+        })
+        if (blocker) throw new BlockingItems({ items: [blocker] })
       }
       await appPool().query(
         `UPDATE payroll_run SET frozen = true, status = 'frozen' WHERE id = $1`,

@@ -322,6 +322,37 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     expect(rerun?.getAttribute('href')).toBe('/payroll/run')
   })
 
+  it('PD-624: names pending person-days «أيام بانتظار الاعتماد», lists them, and offers no override', async () => {
+    serveBase({ coverage: coverage('complete') })
+    servePeriod('halted')
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+      body: {
+        items: [{
+          kind: 'unapproved_days',
+          owner_role: 'payroll_accountant',
+          owner_role_name_ar: 'محاسب الرواتب',
+          subject: '2 يوم عمل بانتظار الاعتماد عن شهر 2026-09 — 1 موظف',
+          queue_item_id: `unapproved_days:DEPT:2026-09`,
+          halt_reason: null,
+          day_count: 2,
+          days: [
+            { attendance_record_id: 'ATR1', person_name_ar: 'سامي الموظف', job_no: '9001', entry_date: '2026-09-03', status: 'captured', station_name_ar: null },
+            { attendance_record_id: 'ATR2', person_name_ar: 'سامي الموظف', job_no: '9001', entry_date: '2026-09-04', status: 'in_chain', station_name_ar: 'مشرف الموقع' },
+          ],
+        }],
+      },
+    })
+    mount()
+    await waitFor(() => expect(document.body.textContent).toContain('أيام بانتظار الاعتماد'))
+    const list = screen.getByTestId(TESTIDS.p11.unapprovedDays)
+    expect(screen.getAllByTestId(TESTIDS.p11.unapprovedDay)).toHaveLength(2)
+    expect(list.textContent).toContain('لم تُرسَل للاعتماد')
+    expect(list.textContent).toContain('عند مشرف الموقع')
+    expect(screen.queryAllByTestId(TESTIDS.p11.override)).toHaveLength(0)
+    const grid = Array.from(document.querySelectorAll('a')).find((link) => link.textContent?.includes('افتح شبكة الدوام'))
+    expect(grid?.getAttribute('href')).toBe('/attendance/monthly-grid')
+  })
+
   it('keeps the checklist red after every blocker is overridden while the payment run is halted', async () => {
     serveBase({ coverage: coverage('complete') })
     servePeriod('halted')

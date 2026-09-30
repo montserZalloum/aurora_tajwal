@@ -7,6 +7,7 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
 import {
   P5_PERIOD_MAY,
+  approveAttendanceDaysFixture,
   seedAccountingPeriodFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
@@ -215,6 +216,8 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       [proposal.id],
     )
     expect(ledgerAfterRerun[0]?.count, 'a re-run never duplicates the apply-trigger ledger entry').toBe('1')
+    // PD-624: the month's days are approved before the close (the fixture seeds them captured).
+    await approveAttendanceDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
     const closeCtx = { ...CTX, legalEntityId: month.org.legalEntityId }
     await expect(
       createAccountingPeriodService().proposeClose(
@@ -371,6 +374,8 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     )
     expect(openItem[0]).toMatchObject({ status: 'open', amount: '59.6200' })
 
+    // PD-624: the month's days are approved before the close (the fixture seeds them captured).
+    await approveAttendanceDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
     const close = createAccountingPeriodService()
     const closeCtx = { ...CTX, legalEntityId: month.org.legalEntityId }
     await expect(close.proposeClose(period.id, { reason_code_id: null, note: null }, closeCtx)).resolves.toMatchObject({ status: 'proposed' })
