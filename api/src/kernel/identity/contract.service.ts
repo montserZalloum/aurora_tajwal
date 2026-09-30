@@ -17,6 +17,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
+import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
 import { createAuditWriter } from '../audit/index.js'
@@ -31,6 +32,7 @@ import type {
   ListResult,
 } from './index.js'
 import { assertNoClosedPeriodOver } from './closed-period-guard.js'
+import { contractChangeHooks } from './contract-change-hooks.js'
 import {
   clearOtherPrimaries,
   closeContractAllowance,
@@ -757,6 +759,41 @@ export class PgContractService implements ContractService {
         after: mapContractRow(successor),
         reason: input.reason,
       })
+
+      // Only contracts that still own attendance at or after the amendment boundary are
+      // affected. The successor normally owns every such row after moveDaysToSuccessor();
+      // retaining this lookup also covers legacy/orphaned predecessor rows without widening
+      // the classification scope beyond this person's changed days.
+      const { rows: attendanceScope } = await tx.query<{
+        employment_contract_id: string
+        last_date: string
+      }>(
+        `SELECT employment_contract_id, MAX(entry_date)::text AS last_date
+           FROM attendance_record
+          WHERE employment_contract_id = ANY($1::text[])
+            AND entry_date >= $2::date
+          GROUP BY employment_contract_id
+          ORDER BY MAX(entry_date) DESC, employment_contract_id`,
+        [[contractId, successorId], input.effective_from],
+      )
+      if (attendanceScope.length > 0) {
+        const writeContext: WriteContext = {
+          actorId: ctx.principal.userAccountId,
+          actorRole: ctx.principal.roles[0] ?? '',
+          realm: ctx.principal.realm,
+          requestId: ulid(),
+          reason: input.reason,
+          legalEntityId: ctx.principal.legalEntityId,
+        }
+        await contractChangeHooks.run({
+          tx,
+          ctx: writeContext,
+          legalEntityId: ctx.principal.legalEntityId,
+          contractIds: attendanceScope.map((row) => row.employment_contract_id),
+          fromDate: input.effective_from,
+          toDate: attendanceScope[0]!.last_date,
+        })
+      }
 
       return {
         closed: projected(closed, ctx),

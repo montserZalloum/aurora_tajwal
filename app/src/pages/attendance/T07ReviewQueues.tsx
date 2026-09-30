@@ -140,6 +140,13 @@ function payslipHrefForNegativeNet(item: ReviewQueueItemDetail): string | null {
   return `/payroll/payslip?person_id=${encodeURIComponent(personId)}&period=${encodeURIComponent(period)}`
 }
 
+/** Phase-3 ambiguity carries candidate_contract_ids; person-day overlap findings carry
+ *  contributions and keep their pre-existing decision-only resolve behaviour. */
+function hasPhase3AttributionEvidence(item: ReviewQueueItemDetail): boolean {
+  const candidateIds = item.evidence['candidate_contract_ids']
+  return item.kind === 'attribution_ambiguous' && Array.isArray(candidateIds)
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
    *  (PD-146: the payload is in `QUEUE_KINDS` order, so that is `unpaired_punch`).
@@ -157,6 +164,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [overdueOnly, setOverdueOnly] = useState(false)
 
   const [choice, setChoice] = useState<Record<string, string>>({})
+  /** Contract candidate indexes keep wire ids out of the visible control state. */
+  const [contractCandidateIndex, setContractCandidateIndex] = useState<Record<string, string>>({})
   const { message: flash, flash: notify } = useFlash()
 
   useEffect(() => {
@@ -223,6 +232,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const payloadItem = detail ?? selectedRow
   /** The kind's dedicated payload renderer, when one exists (P4-T11). */
   const PayloadRenderer = payloadItem ? CLASSIFICATION_PAYLOADS[payloadItem.kind] : undefined
+  const isPhase3Attribution = detail !== null && hasPhase3AttributionEvidence(detail)
+  const assignedContractIndex = detail ? contractCandidateIndex[detail.id] : undefined
+  const assignedContract =
+    detail && assignedContractIndex !== undefined
+      ? detail.contract_candidates?.[Number(assignedContractIndex)]
+      : undefined
+  const evidenceEntries = detail
+    ? Object.entries(detail.evidence).filter(([key]) => !(isPhase3Attribution && key === 'candidate_contract_ids'))
+    : []
 
   // ── the four writes (each invalidates the ['review-queue'] prefix on success) ──
   const assignMutation = useAssignQueueItem()
@@ -241,6 +259,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setSelectedItemId(id)
     setResolvingWith(null)
     setRefText('')
+    setContractCandidateIndex((previous) => {
+      const next = { ...previous }
+      delete next[id]
+      return next
+    })
     assignMutation.reset()
     escalateMutation.reset()
     resolveMutation.reset()
@@ -301,6 +324,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  uses the candidate the operator already chose (the must-pick guard survives);
    *  anything else opens the inline ref form for its one required key. */
   function startResolve(item: ReviewQueueItemDetail, rk: ResolutionKind) {
+    // A payroll run raises this item when no bracket covers the month's final date.
+    // The API verifies that source fact directly; it is not an attendance adjustment id.
+    if (item.kind === 'tax_brackets_missing' && rk === 'corrected') {
+      postResolve(item, rk, null)
+      return
+    }
     const action = resolveAction(item, rk, choice[item.id])
     switch (action.kind) {
       case 'post':
@@ -322,6 +351,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const value = refText.trim()
     if (!refField || !value) return
     postResolve(item, resolvingWith, { [refField]: value } as ResolutionRef)
+  }
+
+  function assignChosenContract(item: ReviewQueueItemDetail) {
+    const index = contractCandidateIndex[item.id]
+    const candidate = index === undefined ? undefined : item.contract_candidates?.[Number(index)]
+    if (!candidate || resolveMutation.isPending) return
+    postResolve(item, 'assigned_contract', { employment_contract_id: candidate.employment_contract_id })
   }
 
   /** P4-T11 — a midnight decision closes its own item; `useDecideMidnightPh` invalidates
@@ -577,11 +613,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </div>
                     <div className="mt-2">
                       <div className="micro">الأدلة</div>
-                      {Object.keys(detail.evidence).length === 0 ? (
+                      {evidenceEntries.length === 0 ? (
                         <p className="text-[10px] text-slate-400 mt-1">لا أدلة مرفقة</p>
                       ) : (
                         <dl className="mt-1 space-y-1">
-                          {Object.entries(detail.evidence).map(([key, value]) => (
+                          {evidenceEntries.map(([key, value]) => (
                             <div key={key} className="flex items-baseline gap-2 text-[11px]">
                               <dt className="shrink-0 text-[9px] text-slate-400">مفتاح تقني: <Code>{key}</Code></dt>
                               <dd className="text-slate-500 break-all min-w-0">{evidenceText(value)}</dd>
@@ -611,6 +647,47 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {' '}(«بطاقات غير محلولة»)، ثم أعد تشغيل الدفعة من{' '}
                       <Link data-testid={TESTIDS.t7.importBatchLink} to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>
                       . يُغلق البند تلقائياً حين تُنسب كل بصماته.
+                    </Callout>
+                  )}
+
+                  {(detail.kind === 'unpaired_punch' || detail.kind === 'orphan_out') && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="إتمام الاقتران من فاحص البصمات">
+                      اربط البصمة بنظيرها من شاشة{' '}
+                      <Link data-testid={TESTIDS.t7.repairRoute} to="/attendance/punch-inspector" className="font-bold underline">فاحص البصمات</Link>؛ يُغلق البند بعد حفظ الاقتران الفعلي.
+                    </Callout>
+                  )}
+
+                  {detail.kind === 'ambiguous_badge' && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="حل البطاقة من شاشة ربط المعرّفات">
+                      حدّد الموظف والرقم الصحيح من{' '}
+                      <Link data-testid={TESTIDS.t7.repairRoute} to="/employee/id-mapping" className="font-bold underline">شاشة ربط معرّفات البصمة</Link>، ثم أعد تشغيل الدفعة من{' '}
+                      <Link data-testid={TESTIDS.t7.importBatchLink} to="/attendance/import" className="font-bold underline">وحدة استيراد البصمة</Link>.
+                    </Callout>
+                  )}
+
+                  {detail.kind === 'unauthorised_overtime' && detail.admissible_resolutions.includes('authorisation_attached') && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="أرفق التفويض من شاشة العمل الإضافي">
+                      سجّل تفويضاً يغطي العقد واليوم من{' '}
+                      <Link data-testid={TESTIDS.t7.repairRoute} to="/admin/ot-authorisations" className="font-bold underline">تفويضات العمل الإضافي</Link>؛ يعيد الاحتساب فحص البند بعد الحفظ.
+                    </Callout>
+                  )}
+
+                  {detail.kind === 'attribution_ambiguous' && isPhase3Attribution && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="إسناد العقد ينشئ الحضور">
+                      اختر عقداً من المرشحين الساريين في هذا اليوم؛ عند التأكيد تُنشأ سجلات الحضور من البصمات، ثم تُحتسب وتُصنّف.
+                    </Callout>
+                  )}
+
+                  {detail.kind === 'tax_brackets_missing' && detail.admissible_resolutions.includes('corrected') && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="أضف شرائح الضريبة ثم تحقّق">
+                      يجب أن تغطي شريحة واحدة على الأقل آخر يوم من الشهر. يُرفض الحل حتى تصبح الشرائح سارية.
+                    </Callout>
+                  )}
+
+                  {detail.kind !== 'tax_brackets_missing' && detail.admissible_resolutions.includes('corrected') && (
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="التصحيح يُسجّل من شاشة الدوام">
+                      أنشئ تعديل الحضور من{' '}
+                      <Link data-testid={TESTIDS.t7.repairRoute} to="/attendance/adjustments" className="font-bold underline">شاشة إدخال التعديلات والتجاوزات</Link>، ثم اربط البند بالتعديل المسجّل.
                     </Callout>
                   )}
 
@@ -690,7 +767,39 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {users.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
                         </Select>
                       </Field>
-                      {detail.admissible_resolutions.map((rk) => (
+                      {isPhase3Attribution && (
+                        <div className="flex flex-wrap items-end gap-2">
+                          <Field label="العقد المراد إسناد اليوم إليه" className="min-w-[240px]">
+                            <Select
+                              data-testid={TESTIDS.t7.contractCandidate}
+                              value={contractCandidateIndex[detail.id] ?? ''}
+                              disabled={detail.period_closed === true || (detail.contract_candidates?.length ?? 0) === 0}
+                              onChange={(event) => setContractCandidateIndex((previous) => ({ ...previous, [detail.id]: event.target.value }))}
+                            >
+                              <option value="">— اختر عقداً —</option>
+                              {(detail.contract_candidates ?? []).map((candidate, index) => (
+                                <option key={candidate.employment_contract_id} value={String(index)}>{candidate.label_ar || 'عقد بلا مسمى'}</option>
+                              ))}
+                            </Select>
+                          </Field>
+                          <Button
+                            data-testid={TESTIDS.t7.assignedContractConfirm}
+                            touch={isTouch}
+                            variant="success"
+                            icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                            disabled={!assignedContract || resolveMutation.isPending || detail.period_closed === true}
+                            onClick={() => assignChosenContract(detail)}
+                          >
+                            إسناد وإنشاء الحضور
+                          </Button>
+                        </div>
+                      )}
+                      {detail.admissible_resolutions.filter((rk) => {
+                        if (isPhase3Attribution && rk === 'assigned_contract') return false
+                        if (rk === 'paired' || rk === 'mapped_identifier' || rk === 'authorisation_attached') return false
+                        if (rk === 'candidate_chosen' && PayloadRenderer) return false
+                        return true
+                      }).map((rk) => (
                         <Button
                           data-testid={TESTIDS.t7.resolve}
                           key={rk}
@@ -702,7 +811,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         >
                           {/* Exactly one admissible judgement (no ref to name) is the
                               single outright «حل»; anything else is named. */}
-                          {detail.admissible_resolutions.length === 1 && detail.resolution_ref_field[rk] === null ? 'حل' : RESOLUTION_LABEL_AR[rk]}
+                          {rk === 'corrected'
+                            ? detail.kind === 'tax_brackets_missing' ? 'تحقق من شرائح الضريبة' : 'تحقق من التصحيح'
+                            : detail.admissible_resolutions.length === 1 && detail.resolution_ref_field[rk] === null
+                              ? 'حل'
+                              : RESOLUTION_LABEL_AR[rk]}
                         </Button>
                       ))}
                       <Button data-testid={TESTIDS.t7.defer} touch={isTouch} variant="secondary" icon={<PauseCircle className="w-3.5 h-3.5" />} disabled={detail.period_closed === true} onClick={() => openDefer(detail)}>تأجيل مع سبب</Button>

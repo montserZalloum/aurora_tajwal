@@ -824,6 +824,8 @@ export type ReviewQueueListResponse = {
  */
 export type ReviewQueueItemDetail = ReviewQueueItemRow & {
   admissible_resolutions: readonly ResolutionKind[]
+  /** Named active contracts for a phase-3 attribution ambiguity; ids are only form values. */
+  contract_candidates?: readonly { employment_contract_id: string; label_ar: string }[]
   /** `RESOLUTION_REF_FIELD` itself: which key of `resolution_ref` each resolution requires,
    *  `null` for a judgement. The detail pane uses it to decide whether the button opens a
    *  picker or resolves outright.

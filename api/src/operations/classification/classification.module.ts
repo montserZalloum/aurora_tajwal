@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { ulid } from 'ulid'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { ruleSetActivationHooks } from '../../kernel/rules/index.js'
+import { contractChangeHooks } from '../../kernel/identity/contract-change-hooks.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
@@ -23,6 +24,7 @@ import {
   createClassificationTriggerDispatcher,
 } from './index.js'
 import { drainClassificationRefresh } from './roster-refresh-drain.js'
+import { drainContractChange } from './contract-change-drain.js'
 import {
   scheduleClassificationRequestDrain,
   startClassificationRequestDrain,
@@ -193,6 +195,7 @@ export class ClassificationModule {
     // transaction, so the write and its classification runs commit together, and the writing
     // actor reaches `triggered_by` through the queue's new `ctx` parameter.
     registerRefreshDrainHook(REFRESH_CONSUMERS.classification, drainClassificationRefresh)
+    contractChangeHooks.register('classification', drainContractChange)
 
     // P4-FIX-12c — the holiday recognition subscription (spec §2.9, PD-349). A recognition
     // edit writes no `pattern_day`, so it never reaches the queue. PD-621 also needs

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createPayrollOverrideService, createPayrollRunService } from '../../../src/money/payroll/index.js'
-import { createQueueService } from '../../../src/operations/attendance/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import {
   P5_PERIOD_MAY,
@@ -20,6 +20,7 @@ const CTX: WriteContext = {
 
 async function seedNegativeProneMonth(registeredWage: string) {
   await seedPayrollRuleLayer()
+  await loadPayrollReasonCodes()
   const month = await seedPayrollMonthFixture({
     period: P5_PERIOD_MAY,
     attendanceType: 'شهري',
@@ -35,6 +36,27 @@ async function seedNegativeProneMonth(registeredWage: string) {
     yearMonth: P5_PERIOD_MAY,
   })
   return { month, period }
+}
+
+async function applyNegativeNetDecision(personId: string, appliedValue: string, suffix: string) {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM reason_code WHERE code = 'RC-P09' AND domain = 'payroll'`,
+  )
+  const reasonCode = rows[0]
+  if (!reasonCode) throw new Error('missing seeded payroll reason RC-P09')
+  const overrides = createPayrollOverrideService()
+  const proposal = await overrides.propose(
+    {
+      subject: { person_id: personId, period_ref: P5_PERIOD_MAY },
+      applied_value: appliedValue,
+      reason_code_id: reasonCode.id,
+      note: `قرار صافي سالب ${suffix}`,
+    },
+    CTX,
+  )
+  await overrides.approve(proposal.id, { ...CTX, actorId: 'p5-override-inv12-approver' })
+  await overrides.apply(proposal.id, CTX)
+  return proposal.id
 }
 
 async function applySsOverride(lineId: string, appliedValue: string, suffix: string) {
@@ -89,7 +111,7 @@ describe('p5 gate · INV-12 evaluates the net after applied overrides', () => {
     expect(settlements[0]?.count, 'a negative final net has no settlement to pay').toBe('0')
   })
 
-  it('does not re-halt a negative-net person when an applied override lifts the final net to zero or more', async () => {
+  it('does not re-halt a negative-net person after the payroll decision flow resolves its queue item', async () => {
     const { month, period } = await seedNegativeProneMonth('3000.0000')
     const runs = createPayrollRunService()
     const first = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
@@ -107,16 +129,25 @@ describe('p5 gate · INV-12 evaluates the net after applied overrides', () => {
     )
     expect(originalQueue).toHaveLength(1)
 
-    const appliedOverrideId = await applySsOverride(sourceLines[0]!.id, '0.0000', 'RECOVER')
-    await createQueueService().resolve(
-      originalQueue[0]!.id,
-      {
-        resolution_kind: 'override_applied',
-        resolution_ref: { payroll_override_id: appliedOverrideId },
-        note: 'حُسم القرار بالتجاوز المعتمد',
-      },
-      { ...CTX, actorId: 'p5-override-inv12-queue-reviewer' },
+    const appliedOverrideId = await applyNegativeNetDecision(
+      month.person.id,
+      sourceLines[0]!.net.slice(1),
+      'RECOVER',
     )
+    const { rows: decisionQueue } = await ownerPool().query<{
+      status: string
+      resolution_kind: string
+      override_id: string
+    }>(
+      `SELECT status, resolution_kind, resolution_ref->>'payroll_override_id' AS override_id
+         FROM review_queue_item WHERE id = $1`,
+      [originalQueue[0]!.id],
+    )
+    expect(decisionQueue[0]).toMatchObject({
+      status: 'resolved',
+      resolution_kind: 'override_applied',
+      override_id: appliedOverrideId,
+    })
 
     const rerun = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
     const { rows: result } = await ownerPool().query<{

@@ -31,11 +31,12 @@ import {
 import { useAllDepartments, useSites } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
-import { fieldErrorFor, messageOf } from '../../lib/api-errors'
+import { messageOf } from '../../lib/api-errors'
 import { dayAfter, todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 import {
   CONTRACT_ALLOWANCE_SCOPE_LABEL_AR, CONTRACT_ALLOWANCE_SCOPE_TYPES,
+  contractAmendDateError,
   LUMP_SUM_DEFAULT_RATE_KIND, allowanceIsLive, allowanceScopeLabelAr, emptyAddAllowanceForm,
   emptyAllowanceForm, liveAllowances, monthRange, overlapIndicatorFor, overtimeAllowedFor,
   payRateKindFor, payRateKindIsLocked, toAddAllowanceBody, toAllowanceAmendChanges,
@@ -438,7 +439,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ? addOverlap.details.overlapping_contract_id
       : undefined
 
-  const amendDateError = fieldErrorFor(amendContract.error, 'effective_from')
+  const amendDateError = contractAmendDateError(amendContract.error)
 
   const primaryContract = rows.find((c) => c.is_primary)
   const activeCount = contracts.data?.totals?.active_count ?? 0
