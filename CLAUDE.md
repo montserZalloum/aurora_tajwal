@@ -43,6 +43,17 @@ This project is indexed by GitNexus as **aurora_tajwal** (62283 symbols, 142290 
 
 <!-- gitnexus:end -->
 
+# Code lookup order (owner, 30 Sep 2026)
+
+For a plain-language "where is X handled / defined / enforced" question, this order overrides the GitNexus block's `query` rule above (benchmark: GitNexus `query` found 1 of 10 such questions; see `.claude/skills/jev-explore/SKILL.md`):
+
+1. **Jev** — `node .claude/skills/jev-explore/jev-explore.mjs "<question>" --top 5`.
+2. **Read the top 5** and answer from them; never answer from the ranking alone.
+3. **Explore** agent if those files don't answer it.
+4. **GitNexus `context` / `impact`** once the symbol or area is known, and always before an edit, as the block above requires. Use GitNexus `query` only with keyword-style searches.
+
+GitNexus no longer rebuilds on a Stop hook; rebuild by hand with `node .gitnexus/run.cjs analyze --embeddings 0` when the index is stale.
+
 # QA orchestration — standing rules (owner, 29 Sep 2026)
 
 When you plan, delegate or review Tajwal QA (lifecycle runs, QP-n programmes, fix retests), load `.claude/skills/tajwal-qa-orchestration/SKILL.md` first. Core rules:
