@@ -78,7 +78,7 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 - **Errors** use one envelope `{ code, message_ar, message_en, details, trace_id }`; domain halts (e.g. `AmbiguousRuleResolution`) are `409` with both rule ids in `details`.
 - **Data scope is a mandatory predicate** applied in the repository layer for every operations/money query; a query without a scope context throws in tests. **As of 6 Sep 2026 this is a claim, not a fact**: `WriteContext` carries no legal entity, `repository.ts:62` describes a `scoped()` call `writeAudited` never makes, and three attendance modules each wrote their own `scopedByLegalEntity`. Until carried-forward 41 closes it, the tenancy probe in §5 is the only thing that enforces this line.
 - **Field visibility is projection filtering server-side**; the UI reflects it, never implements it.
-- **Reads of person-identifying data are audited** (an `audit_event` with `action = 'read'`), including the employee file.
+- **Reads are not audited** (PD-620, owner 30 Sep 2026): `audit_event` records writes, approvals, overrides and other sensitive state-changing actions only — never list, detail, report, preview or export reads.
 - SSE (`/api/events`) for job progress (payroll runs, imports) and notifications.
 
 ## 5. Testing rules
