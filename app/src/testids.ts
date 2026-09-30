@@ -228,6 +228,10 @@ export const TESTIDS = {
     pager: 'r3-pager', detailsDialog: 'dialog-pattern-details', openCycle: 'r3-open-cycle', duplicateRow: 'r3-row', error: 'r3-error',
     markDuplicate: 'r3-mark-duplicate', markDialog: 'dialog-mark-pattern-duplicate', markReason: 'r3-mark-reason', confirmMark: 'r3-confirm-mark',
     createDialog: 'dialog-create-pattern', cancelMark: 'r3-cancel-mark',
+    addPattern: 'r3-add-pattern', editDialog: 'dialog-edit-pattern', editDays: 'r3-edit-days',
+    daysDialog: 'dialog-edit-pattern-days', code: 'r3-code', site: 'r3-site', department: 'r3-department',
+    nameEn: 'r3-name-en', periodKind: 'r3-period-kind', periodStart: 'r3-period-start', periodEnd: 'r3-period-end',
+    dayDate: 'r3-day-date', dayKind: 'r3-day-kind', saveDay: 'r3-save-day', person: 'r3-person',
   },
   r5: {
     addAssignment: 'r5-add-assignment', row: 'r5-row', person: 'r5-person', site: 'r5-site',
