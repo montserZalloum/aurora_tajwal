@@ -1,6 +1,9 @@
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError } from '../errors.js'
-import { businessRow, chooseMonth, choosePerson, onScreen, readLineTrace as trace } from './_ui.js'
+import { loadConfig } from '../config.js'
+import { businessRow, chooseMonth, choosePerson, onScreen, readLineTrace as trace, withEvidence } from './_ui.js'
+import { gotoScreen } from '../nav.js'
+import path from 'node:path'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type SlipKey = { person: string; month: string; version?: string; slip?: 'primary' | 'sibling' }
@@ -28,6 +31,7 @@ export async function readPayslip(page: ActionPage, input: SlipKey, opts: Action
         : contractTabs.filter({ hasNotText: 'رئيسي' }).first()
       if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
       await tab.click()
+      await page.waitForLoadState('networkidle')
       await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
     }
     const lines = await page.getByTestId('p4-row').evaluateAll((items) => items.filter((item) => item.querySelector('button[title="لماذا هذا الرقم؟"]')).map((item) => {
@@ -40,11 +44,35 @@ export async function readPayslip(page: ActionPage, input: SlipKey, opts: Action
   })
 }
 export async function readLineTrace(page: ActionPage, input: SlipKey & { line: string }, opts: ActionOptions = {}) {
-  return onScreen(page, 'P-4', 'readLineTrace', opts, async () => {
-    await enter(page, input)
+  const result = await withEvidence(page, opts, { name: 'readLineTrace', screen: 'P-4', expected: 'The selected payslip line trace is visible and readable.' }, async () => {
+    const existingLine = page.locator(`[data-testid="p4-row"][data-row-key="${input.line.replaceAll('"', '\\"')}"]`)
+    if (!await existingLine.count()) {
+      await gotoScreen(page, 'P-4', {}, { config: opts.config })
+      await enter(page, input)
+      if (input.slip) {
+        const contractTabs = page.locator('[data-testid="p4-tab"][data-row-key]:not([data-row-key="assembled"])')
+        const tab = input.slip === 'primary'
+          ? contractTabs.filter({ hasText: 'رئيسي' }).first()
+          : contractTabs.filter({ hasNotText: 'رئيسي' }).first()
+        if (!await tab.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `P-4 ${input.slip} slip tab is not available for ${input.person} ${input.month}.`)
+        await tab.click()
+        await page.waitForLoadState('networkidle')
+        await page.getByTestId('p4-row').first().waitFor({ state: 'visible' })
+      }
+    }
     const line = await businessRow(page, 'p4-row', input.line)
-    return { line: input.line, trace: await trace(page, line) }
+    return { line: input.line, trace: await trace(page, line, { keepOpen: opts.evidence === 'shot' }) }
   })
+  if (opts.evidence === 'shot' && opts.evidenceKey) {
+    const line = page.locator(`[data-testid="p4-row"][data-row-key="${input.line.replaceAll('"', '\\"')}"]`)
+    const popover = line.locator('button[title="لماذا هذا الرقم؟"]').first().locator('xpath=following-sibling::div').first()
+    await popover.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+      while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent?.replace(/#[A-Z0-9]{20,}/g, '#[record]') ?? ''
+    })
+    await popover.screenshot({ path: path.join((opts.config ?? loadConfig()).runDir, 'screenshots', `${opts.evidenceKey}.png`), animations: 'disabled' })
+  }
+  return result
 }
 export async function proposeOverride(page: ActionPage, input: SlipKey & { line: string; appliedValue: string; reason: string; note?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-4', 'proposeOverride', opts, async () => {

@@ -244,6 +244,11 @@ export async function checkManualWrite(
                    AND writing.entry_date = $4::date
                    AND writing.punch_pair_id = pp.id
               ))
+              -- A from-to adjustment supersedes every effective pair on this exact
+              -- person/contract day, including automatic pairs not linked from the record.
+              AND NOT ($7::text IS NOT NULL
+                       AND pp.employment_contract_id = $3
+                       AND pp.entry_date = $4::date)
               AND pp.entry_date BETWEEN ($4::date - 1) AND ($4::date + 1)
               AND pp.superseded_by_pair_id IS NULL
               AND pp.in_at IS NOT NULL AND pp.out_at IS NOT NULL

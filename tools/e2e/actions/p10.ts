@@ -103,12 +103,24 @@ export async function voidFile(page: ActionPage, input: { scope: string; channel
   })
 }
 export async function hold(page: ActionPage, input: { scope: string; channel: Channel; instruction: string; reason: string }, opts: ActionOptions = {}) {
-  return onScreen(page, 'P-10', 'holdInstruction', opts, async () => {
-    await enter(page, input.scope, input.channel)
-    const row = await businessRow(page, 'p10-row', input.instruction)
-    await row.getByTestId('p10-hold').click()
-    const dialog = page.getByTestId('dialog-p10-hold')
-    await dialog.getByTestId('p10-hold-reason').selectOption({ label: input.reason })
-    return clickAndWaitForApi(dialog.getByTestId('p10-confirm-hold'), { page, method: 'POST', urlPattern: '/hold' })
-  })
+  try {
+    return await onScreen(page, 'P-10', 'holdInstruction', opts, async () => {
+      await enter(page, input.scope, input.channel)
+      const row = await businessRow(page, 'p10-row', input.instruction)
+      await row.getByTestId('p10-hold').click()
+      const dialog = page.getByTestId('dialog-p10-hold')
+      await dialog.getByTestId('p10-hold-reason').selectOption({ label: input.reason })
+      return clickAndWaitForApi(dialog.getByTestId('p10-confirm-hold'), { page, method: 'POST', urlPattern: '/hold' })
+    })
+  } catch (error) {
+    // For a refusal screenshot, keep only the dialog: the surrounding P-10
+    // instruction table can contain names and bank account details.
+    if (opts.evidence === 'shot' && opts.evidenceKey && error instanceof ProductError && error.status === 409) {
+      await page.getByTestId('dialog-p10-hold').screenshot({
+        path: path.join((opts.config ?? loadConfig()).runDir, 'screenshots', `${opts.evidenceKey}.png`),
+        animations: 'disabled',
+      })
+    }
+    throw error
+  }
 }

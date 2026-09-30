@@ -59,6 +59,16 @@ The script, selector and evidence reductions do not depend on the model.
 
 Lane B's 63 run scripts are thin scenario files: 1,101 lines in total and 19 selector calls, against Part 1's 2,358 lines and 242 calls.
 
+### C. QP-1 fix retests, 30 Sep 2026 (first consumers of the library on a newer build)
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| R1: QP1-040/090/001, T-8 history, T-6 observation on `702aea5b` (+ 3 smoke suites) | new | luna/high | 86 min | 216 | 45 | 8 (+0), incl. 4 stack helpers | 0 | 7 | 9 / 0 / 10 | 5 | ~43 | 2 harness (T-6 repeated-date read, T-7 rail timing — fixed in the library) / 0 product |
+| R2: PD-621 (QP1-091) both orientations, T-6 cross-date repair, T-1 undo, on `aca13d96` | new; 3 DERIVED fixtures | sol/high | 89 min | 209 | 32 | 20 (+0), incl. fixture/redaction utilities | 0 | 17 | 16 / 3 / 19 | 4 | ~52 | 3 harness retries / 3 product filed (QP1-093, QP1-094 real; QP1-095 withdrawn in review) |
+| R3: QP1-093/094 retest on `409d96a0` | new; reused R2 scripts | luna/high | 19 min | 60 | 10 | 6 (+0) | 0 | 7 | 19 total | 2 | ~30 | 3 harness retries / 0 product |
+
+Every lane kept selector calls in run scripts at **0**. Commands per case (30–52) sit well under the old style's ~74 but above L2a's ~33: R1 re-ran all three smoke suites and fixed two actions on a build 98 commits newer than the one they were verified on, and R2 designed DERIVED fixtures for cases the real data cannot produce. R3, which reused R2's scripts unchanged, is the representative steady-state cost.
+
 ## Expectation for Run 03
 
 With the E/P/A/R/T actions in the library, a Run 03 lane should show:

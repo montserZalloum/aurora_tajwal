@@ -45,15 +45,17 @@ export async function archiveHoliday(page: ActionPage, input: { holiday: string 
 
 export async function setClientRecognition(page: ActionPage, input: { holiday: string; client: string; recognised: boolean; billingTreatment?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-8', 'setClientRecognition', opts, async () => {
-    const row = await businessRow(page, 'a8-row', input.holiday)
+    // A-8 renders the same holiday in both the calendar and client matrix.
+    const matrix = page.locator('main table').filter({ has: page.getByTestId('a8-recognition') }).first()
+    const row = matrix.getByTestId('a8-row').filter({ hasText: input.holiday })
     await row.waitFor({ state: 'visible' })
-    const checkbox = page.getByLabel(new RegExp(input.client)).and(page.getByTestId('a8-recognition')).first()
+    const checkbox = row.getByLabel(new RegExp(input.client)).and(row.getByTestId('a8-recognition')).first()
     if (!(await checkbox.count())) throw new Error(`A-8 recognition cell for ${input.client} is not visible for ${input.holiday}`)
     if ((await checkbox.isChecked()) !== input.recognised) {
       await clickAndWaitForApi(checkbox, { page, method: 'PUT', urlPattern: /\/api\/holidays\/[^/]+\/recognition$/ })
     }
     if (input.billingTreatment && input.recognised) {
-      const select = page.getByTestId('a8-billing-treatment').first()
+      const select = row.getByLabel(new RegExp(input.client)).and(row.getByTestId('a8-billing-treatment')).first()
       const response = page.waitForResponse(r => r.request().method() === 'PUT' && /\/api\/holidays\/[^/]+\/recognition$/.test(new URL(r.url()).pathname))
       await choose(select, input.billingTreatment)
       const result = await response

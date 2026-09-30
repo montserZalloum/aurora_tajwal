@@ -286,6 +286,7 @@ export const TESTIDS = {
   },
   t6: {
     screen: 'screen-t6', pairExisting: 't6-pair-existing', completeOut: 't6-complete-out', completeIn: 't6-complete-in',
+    search: 't6-search', person: 't6-person', date: 't6-date', inPunch: 't6-in-punch', outPunch: 't6-out-punch',
     typedTime: 't6-typed-time', reason: 't6-reason', note: 't6-note', submit: 't6-submit', pairRow: 't6-pair-row',
     ambiguousQueueLink: 't6-ambiguous-queue-link',
   },

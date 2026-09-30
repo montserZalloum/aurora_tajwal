@@ -19,6 +19,9 @@ function apiResponse(page: ActionPage, suffix: string, predicate: (url: URL) => 
 export async function listQueueByKind(page: ActionPage, input: { kind: string; siteCode?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
   return evidence(page, opts, `T-7 list ${input.kind}`, async () => {
     await gotoScreen(page, 'T-7', {}, { config: opts.config })
+    await page.getByTestId('t7-kind').first().waitFor({ state: 'visible', timeout: 30_000 })
+    await page.waitForFunction(kind => [...document.querySelectorAll('[data-testid="t7-kind"]')]
+      .some(element => element.getAttribute('data-row-key') === kind), input.kind, { timeout: 30_000 })
     let site: string | null = null
     if (input.siteCode) {
       const select = page.getByTestId('t7-site-filter')
@@ -33,6 +36,7 @@ export async function listQueueByKind(page: ActionPage, input: { kind: string; s
     }
     const rail = page.getByTestId('t7-kind').and(page.locator(`[data-row-key="${input.kind}"]`))
     const fallback = page.locator(`aside button[data-row-key="${input.kind}"]`)
+    await rail.or(fallback).first().waitFor({ state: 'visible', timeout: 15_000 })
     const button = await rail.count() ? rail.first() : fallback.first()
     if (!await button.count()) {
       const all = page.getByTestId('t7-kind')

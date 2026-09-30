@@ -482,6 +482,11 @@ export type PunchEventRow = {
   created_at: string
 }
 
+export type PunchDayEventRow = PunchEventRow & {
+  /** Whether any pair claims this event (superseded included — the unique index still holds it), regardless of that pair's entry date. */
+  paired: boolean
+}
+
 /**
  * `GET /punches?person=&date=`. BOTH are required, deliberately.
  *
@@ -492,7 +497,9 @@ export type PunchEventRow = {
  * job, below.
  *
  * `date` is the ENTRY day (BR-5), not the punch's own local date: a 31-07 17:44 → 01-08
- * 06:00 shift answers on 31 July, and asking for 1 August must not return half of it.
+ * 06:00 shift answers on 31 July, and asking for 1 August must not return half of it. The
+ * `paired` marker still follows effective event claims across entry dates, so T-6 cannot
+ * offer the calendar-day OUT of an already-paired overnight shift.
  */
 export const listPunchesQuerySchema = z.strictObject({
   person: id,
@@ -519,7 +526,7 @@ export type ListPunchesQuery = z.infer<typeof listPunchesQuerySchema>
  * never have two implementations of.
  */
 export type PunchListResponse = {
-  rows: readonly PunchEventRow[]
+  rows: readonly PunchDayEventRow[]
   total_row_count: number
   totals: {
     kept: number

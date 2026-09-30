@@ -1288,33 +1288,46 @@ export function buildClassificationRunner(
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
 
-    // The entry-day cover picks the orientation: a work cover can cross INTO a PH, the
-    // converted public_holiday cover crosses OUT of it (PD-349). A rest cover has nothing
-    // to subtract. The next day only gates whether the crossing touches a PH (below).
-    const crossing =
-      dayInput.roster.kind === 'public_holiday'
-        ? 'reverse'
-        : dayInput.roster.kind === 'work'
-          ? 'forward'
-          : null
-    if (crossing === null) {
-      return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
-    }
-
     // E2E-004 — BR-5a splits only a crossing that TOUCHES a recognised PH: one side of the
-    // midnight is the PH and the other is not. The day the shift lands on is read from the
-    // same contract's roster, whose `public_holiday` cover is this phase's recognition
-    // evidence (PD-349, `day-input.ts`). A work day into a non-PH day is an ordinary night
-    // shift; a PH into another PH day (a holiday block) stays whole-day holiday.
+    // midnight is the PH and the other is not. A converted `public_holiday` cover is
+    // evidence on work days (PD-349); a rest cover keeps its kind, so PD-621 checks the
+    // confirmed holiday and client recognition separately. Two PH sides stay unsplit.
     const nextDate = addDays(inDate, 1)
     const nextDay =
       preload === undefined
         ? await rosterDay(record.employment_contract_id, nextDate, 'payroll', tx)
         : (preload.rosterWindow.get(runKey(record.employment_contract_id, nextDate)) ?? null)
-    const nextIsPh = nextDay?.day_kind === 'public_holiday'
-    if ((crossing === 'forward') !== nextIsPh) {
+    // PD-621: holiday creation preserves a rest cover, so its kind alone cannot answer
+    // recognition. Check the confirmed holiday for this contract's client on rest sides.
+    const restDates = [
+      ...(dayInput.roster.kind === 'rest' ? [inDate] : []),
+      ...(nextDay?.day_kind === 'rest' ? [nextDate] : []),
+    ]
+    const recognisedRestDates = new Set<string>()
+    if (restDates.length > 0) {
+      const { rows } = await tx.query<{ date: string }>(
+        `SELECT to_char(h.date, 'YYYY-MM-DD') AS date
+           FROM employment_contract ec
+           JOIN site s ON s.id = ec.site_id AND s.legal_entity_id = ec.legal_entity_id
+           JOIN commercial_contract cc ON cc.client_id = s.client_id
+             AND cc.legal_entity_id = ec.legal_entity_id
+           JOIN client_holiday_recognition chr ON chr.commercial_contract_id = cc.id
+             AND chr.recognised = true
+           JOIN holiday h ON h.id = chr.holiday_id
+           JOIN holiday_calendar hc ON hc.id = h.calendar_id
+             AND hc.legal_entity_id = ec.legal_entity_id
+          WHERE ec.id = $1 AND h.date = ANY($2::date[])
+            AND h.archived_at IS NULL AND h.confirmed_at IS NOT NULL`,
+        [record.employment_contract_id, restDates],
+      )
+      for (const row of rows) recognisedRestDates.add(row.date)
+    }
+    const entryIsPh = dayInput.roster.kind === 'public_holiday' || recognisedRestDates.has(inDate)
+    const nextIsPh = nextDay?.day_kind === 'public_holiday' || recognisedRestDates.has(nextDate)
+    if (entryIsPh === nextIsPh) {
       return { applied: false, source: defaultSource, splitResult: null, decisionId: null, openChoice: false, choicePayload: null }
     }
+    const crossing = entryIsPh ? 'reverse' : 'forward'
 
     // Amman's local midnight after the entry day, as an instant. Jordan is UTC+03, the
     // same fixed offset the phase-2/3 fixtures and their spans use.
@@ -1333,7 +1346,7 @@ export function buildClassificationRunner(
     const splitResult = secondPass.compute({
       firstPass,
       roster: {
-        kind: dayInput.roster.kind === 'public_holiday' ? 'public_holiday' : 'work',
+        kind: dayInput.roster.kind,
         seconds: dayInput.roster.seconds,
       },
       phSeconds,

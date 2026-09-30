@@ -15,8 +15,10 @@ import * as t8 from './t8.js'
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
 const config = loadConfig()
-if (config.expectedDb !== 'tajwal_qa_e2elib_attx' || config.apiPort !== 3830 || config.appPort !== 5003) {
-  throw new HarnessError('CONFIGURATION', 'Attendance smoke is restricted to tajwal_qa_e2elib_attx on ports 3830/5003.')
+// Any clone of the QP-1 attendance QA DB carries the seeded aliases below; the base guard
+// (loadConfig / assertGuardedDatabase) still refuses every non-`tajwal_qa_*` database.
+if (!/^tajwal_qa_\w*att\w*$/.test(config.expectedDb ?? '')) {
+  throw new HarnessError('CONFIGURATION', 'Attendance smoke needs a clone of the QP-1 attendance QA DB (tajwal_qa_*att*).')
 }
 const health = await fetch(`${config.appUrl}/api/health`)
 const apiHealth = await fetch(`${config.apiUrl}/api/health`)
@@ -94,8 +96,13 @@ FROM day_classification WHERE person_id='${E02.id}' AND entry_date=DATE '2026-06
   },
   t6: async () => {
     const result = await t6.readPunchesForPersonDay(await pageFor('U-140'), { alias: E01.job, date: '2026-07-08' }, { config })
-    if (!result.rows.length || !result.pairs.length || result.alias !== E01.job || result.date !== '2026-07-08') {
-      throw new Error(`T-6 E01 July 8 expected punch and pair rows: ${JSON.stringify(result)}`)
+    if (!result.rows.length || !result.pairs.length || result.alias !== E01.job || result.date !== '2026-07-08' || result.repairModes.length !== 3) {
+      throw new Error(`T-6 E01 July 8 expected punch/pair rows and all three repair modes: ${JSON.stringify(result)}`)
+    }
+    const offers = await t6.readPairOffers(await pageFor('U-140'), { alias: E01.job, date: '2026-07-08' }, { config })
+    const paired = new Set((result.pairs as Array<{in_event_id?:string;out_event_id?:string}>).flatMap(pair=>[pair.in_event_id,pair.out_event_id]).filter(Boolean))
+    if (offers.inEventIds.some(id=>paired.has(id)) || offers.outEventIds.some(id=>paired.has(id))) {
+      throw new Error('T-6 offered an already-paired punch for manual repair')
     }
   },
   t7: async () => {
@@ -110,10 +117,10 @@ FROM day_classification WHERE person_id='${E02.id}' AND entry_date=DATE '2026-06
   },
   t8: async () => {
     const result = await t8.readAdjustments(await pageFor('U-140'), { alias: E01.job, date: '2026-07-08', siteName: scope.site, departmentName: scope.department }, { config })
-    // This build exposes session-local T-8 write history only; PD-145 tracks the
-    // missing GET for persisted audit rows. T-1 above verifies the adjusted 13.5 h outcome.
-    if (result.alias !== E01.job || result.date !== '2026-07-08' || !Array.isArray(result.rows) || !result.limitationText.includes('PD-145')) {
-      throw new Error(`T-8 read did not expose its documented audit limitation: ${JSON.stringify(result)}`)
+    const history = result.rows.join('\n')
+    if (result.alias !== E01.job || result.date !== '2026-07-08' || !result.rows.length ||
+        !/12[.,]5/.test(history) || !/13[.,]5/.test(history) || !/تصحيح إداري/.test(history)) {
+      throw new Error(`T-8 persisted adjustment history missing the 12.5→13.5 change or reason for ${result.date}: ${JSON.stringify(result)}`)
     }
   },
   e4: async () => {

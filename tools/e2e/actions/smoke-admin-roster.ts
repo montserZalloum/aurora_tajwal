@@ -17,8 +17,10 @@ import * as t2 from './t2.js'
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
 const config = loadConfig()
-if (config.expectedDb !== 'tajwal_qa_e2elib_att' || config.apiPort !== 3810 || config.appPort !== 4983) {
-  throw new HarnessError('CONFIGURATION', 'Admin/roster smoke is restricted to tajwal_qa_e2elib_att on ports 3810/4983.')
+// Any clone of the QP-1 attendance QA DB carries the seeded aliases below; the base guard
+// (loadConfig / assertGuardedDatabase) still refuses every non-`tajwal_qa_*` database.
+if (!/^tajwal_qa_\w*att\w*$/.test(config.expectedDb ?? '')) {
+  throw new HarnessError('CONFIGURATION', 'Admin/roster smoke needs a clone of the QP-1 attendance QA DB (tajwal_qa_*att*).')
 }
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok) throw new HarnessError('CONFIGURATION', 'QA app proxy health check failed.')

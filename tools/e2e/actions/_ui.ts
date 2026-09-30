@@ -142,7 +142,7 @@ export async function feedback(page: Page, expected?: string | RegExp): Promise<
   return message
 }
 
-export async function readLineTrace(page: Page, line: Locator): Promise<string> {
+export async function readLineTrace(page: Page, line: Locator, options: { keepOpen?: boolean } = {}): Promise<string> {
   void page
   const trigger = line.locator('button[title="لماذا هذا الرقم؟"]').first()
   const backdrop = page.locator('span.fixed.inset-0.z-40')
@@ -154,7 +154,10 @@ export async function readLineTrace(page: Page, line: Locator): Promise<string> 
   const popover = trigger.locator('xpath=following-sibling::div').first()
   await popover.waitFor({ state: 'visible' })
   const text = (await popover.innerText()).trim()
-  await backdrop.click({ position: { x: 1, y: 1 } })
-  await popover.waitFor({ state: 'hidden' })
+  if (options.keepOpen) await popover.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  if (!options.keepOpen) {
+    await backdrop.click({ position: { x: 1, y: 1 } })
+    await popover.waitFor({ state: 'hidden' })
+  }
   return text
 }

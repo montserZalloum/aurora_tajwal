@@ -21,7 +21,7 @@ import type {
  * leaves. The barrel's unchanged `createMidnightPhSecondPass(): MidnightPhSecondPass`
  * is the compatibility check.
  *
- * THE TWO ORIENTATIONS (spec §2.3, PD-349):
+ * THE TWO ORIENTATIONS (spec §2.3, PD-349, PD-621):
  *
  *   - FORWARD (`roster.kind = 'work'`): the entry day is a work day and the shift
  *     crosses INTO the PH. This is a REDISTRIBUTION of the stored first pass: move
@@ -37,6 +37,10 @@ import type {
  *     identical and the weighted-hours delta is exactly zero. No next-day roster is
  *     invented and the whole-PH first pass is not inspected.
  *
+ *   - REST ENTRY: the recognised PH may be on either side while the roster remains
+ *     `rest`. The in-PH seconds leave `restDay` and enter `holiday`; the other segment
+ *     remains `restDay`. Both candidates coincide and their delta is zero (PD-621).
+ *
  * `phAllowance` is preserved verbatim: it is the day's own pattern seconds on an
  * unworked PH, an input to phase 5's `holiday_allowance`, and is deliberately
  * OUTSIDE the actual-seconds continuity identity — it is not a bucket to redistribute.
@@ -44,7 +48,7 @@ import type {
 
 /** The entry-day covers the second pass can legally read (spec §2.3, PD-349). */
 export type MidnightPhEntryCover = {
-  kind: 'work' | 'public_holiday'
+  kind: 'work' | 'rest' | 'public_holiday'
   seconds: number
 }
 
@@ -102,6 +106,26 @@ export function buildMidnightPhSecondPass(): MidnightPhSecondPassShape {
       const buckets = input.firstPass.buckets
       const phAllowance = buckets.phAllowance
 
+      if (input.roster.kind === 'rest') {
+        // PD-621 — the entry cover remains rest, but each physical PH second leaves
+        // that bucket. Neither source order can change this distribution.
+        const distribution: BucketDistribution = {
+          basic: 0,
+          overtime: 0,
+          restDay: input.nonPhSeconds,
+          holiday: input.phSeconds,
+          phAllowance,
+        }
+        assertContinuity('rest', distribution, input.firstPass.actualSeconds)
+        return {
+          firstPass: input.firstPass,
+          overtimeFirst: distribution,
+          basicFirst: { ...distribution },
+          weightedHoursDelta: { overtime_first: '0', basic_first: '0' },
+          defaultSource: input.defaultSource,
+        }
+      }
+
       if (input.roster.kind === 'public_holiday') {
         // PD-349 — the entry day is the PH; classify by physical segment against the
         // carried R. Both bucket_source candidates are identical by construction.
@@ -153,7 +177,7 @@ export function buildMidnightPhSecondPass(): MidnightPhSecondPassShape {
 }
 
 /**
- * `move` seconds are drawn into `holiday` in `bucket_source` order (spec §2.3):
+ * On a work entry, `move` seconds are drawn into `holiday` in `bucket_source` order (spec §2.3):
  * `overtime_first` consumes overtime then basic, `basic_first` the reverse. An
  * over-draw is a defect (a negative bucket must never be produced) and throws
  * rather than silently clamping.
@@ -257,10 +281,10 @@ function assertSplitInput(input: MidnightPhSplitInput): void {
     )
   }
 
-  if (input.roster.seconds <= 0) {
+  if (input.roster.kind === 'rest' ? input.roster.seconds !== 0 : input.roster.seconds <= 0) {
     throw new MidnightPhSplitViolation(
-      `midnight/PH second pass: the entry cover carries ${input.roster.seconds}s — both legal ` +
-        `covers (work, public_holiday) carry POSITIVE scheduled seconds (PD-349).`,
+      `midnight/PH second pass: the entry cover carries ${input.roster.seconds}s — ` +
+        `work/public_holiday covers carry positive seconds (PD-349), rest carries zero (PD-621).`,
     )
   }
 }

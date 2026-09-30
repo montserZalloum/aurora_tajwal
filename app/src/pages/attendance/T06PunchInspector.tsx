@@ -140,6 +140,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the day's punches (both are required — punch.ts:471-492) ────────────
   const punchesQuery = usePunches({ person: effectivePersonId || undefined, date, includeCleaned: true })
+  const nextDate = addDateDays(date, 1)
+  const nextPunchesQuery = usePunches({ person: effectivePersonId || undefined, date: nextDate, includeCleaned: true })
   // The person's one-day table remains bounded; this separate queue is the paged work list.
   const unresolvedQuery = useUnresolvedPunches({ period: date.slice(0, 7), page, limit })
   const data = punchesQuery.data ?? null
@@ -152,18 +154,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const manualPair = useManualPair()
 
-  // A punch the server already paired — as either end, by any method — is never offered again
-  // (`punch_pair_one_per_in_event`/`_out_event`; `manualPair` refuses it with a 422).
-  const pairedIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const pair of pairs) {
-      if (pair.in_event_id !== null) ids.add(pair.in_event_id)
-      if (pair.out_event_id !== null) ids.add(pair.out_event_id)
-    }
-    return ids
-  }, [pairs])
-  const inCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_in' && !pairedIds.has(p.id)), [rows, pairedIds])
-  const outCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_out' && !pairedIds.has(p.id)), [rows, pairedIds])
+  // The API marks event claims across entry dates, so an overnight OUT is unavailable on its calendar day.
+  const inCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_in' && !p.paired), [rows])
+  const outCandidates = useMemo(() => {
+    const selectedIn = inCandidates.find((p) => p.id === manualIn)
+    const following = repairMode === 'existing' && selectedIn
+      ? (nextPunchesQuery.data?.rows ?? []).filter((p) => {
+        const span = new Date(p.punched_at).getTime() - new Date(selectedIn.punched_at).getTime()
+        return ammanDate(p.punched_at) === nextDate && span > 0 && span <= 20 * 3_600_000
+      })
+      : []
+    return [...rows, ...following].filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_out' && !p.paired)
+  }, [rows, nextPunchesQuery.data?.rows, inCandidates, manualIn, repairMode, nextDate])
 
   // §2.5's «no audit endpoint has a contract» — pairs.pairing_method !== 'state_machine'
   // are the repair history this screen CAN show (spec.md:467, no second endpoint needed).
@@ -229,10 +231,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={
         <>
           <Control label="بحث">
-            <Input value={search} onChange={(e) => { resetPage(); setSearch(e.target.value) }} placeholder="اسم أو رقم وظيفي…" className="w-40 !border-0 !p-0 focus:!ring-0 bg-transparent" />
+            <Input data-testid={TESTIDS.t6.search} value={search} onChange={(e) => { resetPage(); setSearch(e.target.value) }} placeholder="اسم أو رقم وظيفي…" className="w-40 !border-0 !p-0 focus:!ring-0 bg-transparent" />
           </Control>
           <Control label="الموظف">
-            <select
+            <select data-testid={TESTIDS.t6.person}
               value={effectivePersonId}
               onChange={(e) => { resetPage(); setPersonId(e.target.value) }}
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0 cursor-pointer max-w-[220px]"
@@ -243,7 +245,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </select>
           </Control>
           <Control label="التاريخ">
-            <Input type="date" value={date} onChange={(e) => { if (e.target.value) { resetPage(); setDate(e.target.value) } }} className="!border-0 !p-0 focus:!ring-0 bg-transparent num font-bold" />
+            <Input data-testid={TESTIDS.t6.date} type="date" value={date} onChange={(e) => { if (e.target.value) { resetPage(); setDate(e.target.value) } }} className="!border-0 !p-0 focus:!ring-0 bg-transparent num font-bold" />
           </Control>
           {toast && <div className="mr-auto flex items-center gap-2 animate-fadeIn">
             <Badge tone="emerald" dot><CheckCircle2 className="w-3 h-3" />{toast}</Badge>
@@ -332,7 +334,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           <Card className="shrink-0" title="البصمات الخام" icon={<Fingerprint className="w-4 h-4" />} refId="FR-ATT-1/2" dense>
             <DataTable
-              cols={punchCols} rows={rows as PunchEventRow[]} rowKey={(p) => p.id}
+              cols={punchCols} rows={[...rows] as PunchEventRow[]} rowKey={(p) => p.id}
               rowTone={(p) => CLEANING_STATE_ROW_TONE[p.cleaning_state]}
               footer countLabel="بصمة"
             />
@@ -419,15 +421,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             <div className="flex flex-wrap items-end gap-2">
               {repairMode !== 'complete-in' && <Field label="بصمة الدخول" className="w-48">
-                <Select value={manualIn} onChange={(e) => setManualIn(e.target.value)}>
+                <Select data-testid={TESTIDS.t6.inPunch} value={manualIn} onChange={(e) => { setManualIn(e.target.value); setManualOut('') }}>
                   <option value="">اختر…</option>
                   {inCandidates.map((p) => <option key={p.id} value={p.id}>{hm(p.punched_at)} — {CLEANING_STATE_LABEL[p.cleaning_state]}</option>)}
                 </Select>
               </Field>}
               {repairMode !== 'complete-out' && <Field label="بصمة الخروج" className="w-48">
-                <Select value={manualOut} onChange={(e) => setManualOut(e.target.value)}>
+                <Select data-testid={TESTIDS.t6.outPunch} value={manualOut} onChange={(e) => setManualOut(e.target.value)}>
                   <option value="">اختر…</option>
-                  {outCandidates.map((p) => <option key={p.id} value={p.id}>{hm(p.punched_at)} — {CLEANING_STATE_LABEL[p.cleaning_state]}</option>)}
+                  {outCandidates.map((p) => <option key={p.id} value={p.id}>{ammanDate(p.punched_at) === date ? '' : `${fmtDate(ammanDate(p.punched_at))} · `}{hm(p.punched_at)} — {CLEANING_STATE_LABEL[p.cleaning_state]}</option>)}
                 </Select>
               </Field>}
               {repairMode !== 'existing' && <Field label={repairMode === 'complete-out' ? 'وقت الخروج' : 'وقت الدخول'} className="w-36">

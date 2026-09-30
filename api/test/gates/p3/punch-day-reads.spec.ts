@@ -1,4 +1,4 @@
-import type { ErrorEnvelope, PunchEventRow, PunchListResponse, PunchPairRow } from '@tajwal/contracts'
+import type { ErrorEnvelope, PunchDayEventRow, PunchListResponse, PunchPairRow } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedPersonFixture } from '../../fixtures/p1/index.js'
@@ -127,7 +127,7 @@ const IN_NEXT_DAY = ammanInstant(NEXT_DAY, '07:00')
 const IN_Q = ammanInstant(DAY, '07:10')
 const IN_UNRESOLVED = ammanInstant(DAY, '22:30')
 
-const PUNCH_EVENT_KEYS: readonly (keyof PunchEventRow)[] = [
+const PUNCH_EVENT_KEYS: readonly (keyof PunchDayEventRow)[] = [
   'id',
   'punched_at',
   'legal_entity_id',
@@ -149,6 +149,7 @@ const PUNCH_EVENT_KEYS: readonly (keyof PunchEventRow)[] = [
   'entry_date_provisional',
   'cleaning_state',
   'created_at',
+  'paired',
 ]
 
 const PUNCH_PAIR_KEYS: readonly (keyof PunchPairRow)[] = [
@@ -290,6 +291,7 @@ describe('GET /api/punches?person=&date=&include_cleaned= — P3-T32 (PD-179; pu
         [IN_REAL, IN_STRAY, OUT_REAL].map((instant) => Date.parse(instant)),
       )
       expect(body.total_row_count).toBe(3)
+      expect(body.rows.map((row) => row.paired)).toEqual([true, false, true])
       for (const row of body.rows) {
         expect(Object.keys(row).toSorted()).toEqual([...PUNCH_EVENT_KEYS].toSorted())
         expect(row.person_id).toBe(day.personId)
@@ -319,6 +321,47 @@ describe('GET /api/punches?person=&date=&include_cleaned= — P3-T32 (PD-179; pu
       expect(pair.person_id).toBe(day.personId)
 
       expect(body.totals).toEqual(DAY_TOTALS)
+    })
+
+    it('marks an OUT paired from the previous entry day even though that pair is not in this day list', async () => {
+      const day = await seedDay()
+      const seeded = await seedPunchEventsFixture(day.batchId, [
+        { deviceSerial: SERIAL, rawBadge: BADGE_P, punchedAt: ammanInstant(DAY, '21:00'), punchState: 'check_in', entryDateProvisional: DAY, cleaningState: 'kept', personId: day.personId, resolutionStatus: 'resolved', resolutionReason: 'matched_identifier' },
+        { deviceSerial: SERIAL, rawBadge: BADGE_P, punchedAt: ammanInstant(NEXT_DAY, '05:00'), punchState: 'check_out', entryDateProvisional: NEXT_DAY, cleaningState: 'kept', personId: day.personId, resolutionStatus: 'resolved', resolutionReason: 'matched_identifier' },
+      ])
+      const [overnightIn, overnightOut] = seeded.events
+      if (!overnightIn || !overnightOut) throw new Error('cross-date pair fixture requires both events')
+      const overnightPair = await seedPunchPairFixture({
+        inEventId: overnightIn.id,
+        inEventPunchedAt: overnightIn.punchedAt,
+        outEventId: overnightOut.id,
+        outEventPunchedAt: overnightOut.punchedAt,
+        inAt: ammanInstant(DAY, '21:00'),
+        outAt: ammanInstant(NEXT_DAY, '05:00'),
+        entryDate: DAY,
+        personId: day.personId,
+        importBatchId: day.batchId,
+      })
+
+      const { agent } = await app.asStaff()
+      const response = await agent.get(url({ person: day.personId, date: NEXT_DAY, include_cleaned: 'true' }))
+      assertSanity(response, [200])
+      const body = response.body as PunchListResponse
+      expect(body.pairs).toEqual([])
+      expect(body.rows.find((row) => row.id === overnightOut.id)?.paired).toBe(true)
+      expect(body.rows.find((row) => row.id === day.ids.get(IN_NEXT_DAY)!.id)?.paired).toBe(false)
+      expect(body.totals.unpaired).toBe(1)
+
+      // A from-to correction supersedes the device pair (0930) but its punches stay claimed:
+      // punch_pair_one_per_in/out_event span superseded pairs, so re-offering them could only 422.
+      const replacement = await seedPunchPairFixture({
+        inAt: ammanInstant(DAY, '21:30'), outAt: ammanInstant(NEXT_DAY, '05:00'),
+        entryDate: DAY, personId: day.personId, importBatchId: day.batchId,
+      })
+      await ownerPool().query('UPDATE punch_pair SET superseded_by_pair_id = $1 WHERE id = $2', [replacement.id, overnightPair.id])
+      const afterSupersede = (await agent.get(url({ person: day.personId, date: NEXT_DAY, include_cleaned: 'true' }))).body as PunchListResponse
+      expect(afterSupersede.rows.find((row) => row.id === overnightOut.id)?.paired).toBe(true)
+      expect(afterSupersede.totals.unpaired).toBe(1)
     })
 
     it('`?include_cleaned=true` — the STRING (PD-294/PD-316) — shows all six punches with their cleaning_state, and the totals do not move (PD-319)', async () => {
