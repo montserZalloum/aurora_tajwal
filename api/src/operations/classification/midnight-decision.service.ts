@@ -398,6 +398,8 @@ export function buildMidnightPhDecisionService(
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          // The decision belongs to the locked day, even when the actor is a system identity.
+          legalEntityId: day.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'midnight_ph_decision',

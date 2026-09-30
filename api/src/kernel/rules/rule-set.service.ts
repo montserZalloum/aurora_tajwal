@@ -329,6 +329,7 @@ export class PgRuleSetService implements RuleSetService {
       // created_at columns alone.
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: source.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule_set',
@@ -584,6 +585,7 @@ export class PgRuleSetService implements RuleSetService {
       // rely on for "what did this rule use to say".
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: set.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule',
@@ -624,6 +626,7 @@ export class PgRuleSetService implements RuleSetService {
 
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: set.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule_set',
@@ -693,6 +696,7 @@ export class PgRuleSetService implements RuleSetService {
 
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: set.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule',
@@ -877,6 +881,7 @@ export class PgRuleSetService implements RuleSetService {
 
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: newDraft.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule_set',

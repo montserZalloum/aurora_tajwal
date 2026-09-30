@@ -19,7 +19,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter, type AuditAction } from '../audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
-import { currentTx, withTransaction, type Tx } from '../../platform/db/tx.js'
+import { currentTx, inTransaction, withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate, type BusinessDate } from '../../platform/time.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { Principal, Realm } from './index.js'
@@ -213,20 +213,33 @@ type AuditInput = {
  * smaller problem, it is a suspension nobody can account for.
  */
 export async function writeAudit(event: AuditInput): Promise<void> {
-  await createAuditWriter().write({
-    actorId: event.actorId,
-    actorRole: event.actorRole ?? null,
-    realm: event.realm ?? null,
-    entityType: event.entityType,
-    entityId: event.entityId,
-    action: event.action,
-    before: event.before ?? null,
-    after: event.after ?? null,
-    reason: event.reason ?? null,
-    reasonCodeId: null,
-    ip: event.ip ?? null,
-    station: null,
-    requestId: null,
+  await inTransaction(async (tx) => {
+    // Administrative actors may manage an account in another entity. Resolve the
+    // audited account on the same transaction that created or changed it.
+    const { rows: subjects } = event.entityType === 'user_account'
+      ? await tx.query<{ legal_entity_id: string }>(
+          'SELECT legal_entity_id FROM user_account WHERE id = $1', [event.entityId],
+        )
+      : { rows: [] }
+    if (event.entityType === 'user_account' && !subjects[0]) {
+      throw new Error(`audited user_account ${event.entityId} does not exist`)
+    }
+    await createAuditWriter().write({
+      actorId: event.actorId,
+      legalEntityId: subjects[0]?.legal_entity_id,
+      actorRole: event.actorRole ?? null,
+      realm: event.realm ?? null,
+      entityType: event.entityType,
+      entityId: event.entityId,
+      action: event.action,
+      before: event.before ?? null,
+      after: event.after ?? null,
+      reason: event.reason ?? null,
+      reasonCodeId: null,
+      ip: event.ip ?? null,
+      station: null,
+      requestId: null,
+    })
   })
 }
 

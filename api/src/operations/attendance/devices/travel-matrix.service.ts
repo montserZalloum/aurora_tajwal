@@ -261,6 +261,7 @@ export class PgTravelMatrixService implements TravelMatrixService {
         // actor_id, as that spec's own header records.
         await createAuditWriter().write({
           actorId: writeCtx.actorId,
+          legalEntityId: writeCtx.legalEntityId,
           actorRole: writeCtx.actorRole,
           realm: writeCtx.realm,
           entityType: 'travel_time_matrix',

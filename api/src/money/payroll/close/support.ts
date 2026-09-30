@@ -400,6 +400,7 @@ export async function latestPaymentRun(
 export async function writePeriodAudit(args: {
   ctx: ActorCtx
   entityId: string
+  legalEntityId: string
   action: 'update' | 'approve'
   before: Record<string, unknown>
   after: Record<string, unknown>
@@ -407,6 +408,7 @@ export async function writePeriodAudit(args: {
 }): Promise<void> {
   await createAuditWriter().write({
     actorId: args.ctx.actorId,
+    legalEntityId: args.legalEntityId,
     actorRole: args.ctx.actorRole,
     realm: args.ctx.realm,
     entityType: 'accounting_period',

@@ -102,6 +102,7 @@ async function auditRead(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: actor.actorId,
+    legalEntityId: actor.legalEntityId,
     actorRole: null,
     realm: 'external',
     entityType: 'attendance_sheet',

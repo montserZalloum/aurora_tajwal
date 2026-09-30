@@ -433,6 +433,7 @@ export async function applyOfflineManualEntry(
     // record and its punch_pair. `before: null` — a CREATE has no prior state.
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: offline.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'attendance_record',
@@ -671,6 +672,7 @@ export async function applyOfflineAdjustment(
     // recoverable, plus the identity/version context that makes the row findable.
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: offline.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'attendance_record',

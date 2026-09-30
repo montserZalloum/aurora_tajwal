@@ -173,6 +173,7 @@ export function createPaymentFileService(): PaymentFileService {
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: file.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'payment_file',
@@ -519,6 +520,7 @@ async function auditFile(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId: after.legal_entity_id,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'payment_file',

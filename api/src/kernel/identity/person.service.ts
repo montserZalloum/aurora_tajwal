@@ -57,6 +57,7 @@ async function shouldAuditPersonRead(ctx: ScopeContext, personId: string): Promi
 async function auditPersonRead(ctx: ScopeContext, personId: string): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'person',
@@ -252,6 +253,7 @@ export class PgPersonService implements PersonService {
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'person',
@@ -315,6 +317,7 @@ export class PgPersonService implements PersonService {
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'person',
@@ -341,6 +344,7 @@ export class PgPersonService implements PersonService {
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'person',

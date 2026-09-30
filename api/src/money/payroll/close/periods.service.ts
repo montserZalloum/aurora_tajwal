@@ -128,6 +128,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'update',
           before: { status: period.status },
           after: { status: 'proposed', proposed_by: actorCtx.actorId },
@@ -211,6 +212,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'approve',
           before: { status: period.status },
           after: { status: 'closed', snapshot_run_id: run.id },
@@ -274,6 +276,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: note ? { ...actorCtx, reason: note } : actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'update',
           before: { status: period.status, proposed_by: period.proposed_by },
           after: { status, proposed_by: null, withdrawn: true },
@@ -340,6 +343,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'update',
           before: { status: 'closed' },
           after: {

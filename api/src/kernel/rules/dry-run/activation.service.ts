@@ -625,6 +625,7 @@ export function createPgActivationService(): ActivationService {
 
         await createAuditWriter().write({
           actorId: by,
+          legalEntityId: set.legalEntityId,
           actorRole: null,
           realm,
           entityType: 'rule_set',

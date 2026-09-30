@@ -130,6 +130,7 @@ export async function siteProfileClone(
     // can follow the clone to its rules without a second query.
     await createAuditWriter().write({
       actorId: by,
+      legalEntityId: source.legalEntityId,
       actorRole: null,
       realm: 'staff',
       entityType: 'site_profile',

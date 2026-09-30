@@ -180,6 +180,7 @@ async function auditPersonRead(
   if (ctx.principal.roles.includes('super_admin')) return
   await createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'person',
@@ -377,6 +378,7 @@ export class PgMergeService implements MergeService {
       // the one event nobody may lose indistinguishable from a corrected spelling.
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'person',
@@ -435,6 +437,7 @@ export class PgMergeService implements MergeService {
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'merge_candidate',

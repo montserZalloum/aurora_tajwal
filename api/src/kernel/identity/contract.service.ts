@@ -371,6 +371,7 @@ async function auditContractRead(
   if (!(await shouldAuditRead(ctx, personId))) return
   await createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'person',
@@ -399,6 +400,7 @@ async function auditContractWrite(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'employment_contract',
@@ -432,6 +434,7 @@ async function auditAllowanceWrite(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'employment_contract',
@@ -457,6 +460,7 @@ async function auditAllowanceRead(
   if (!(await shouldAuditRead(ctx, personId))) return
   await createAuditWriter().write({
     actorId: ctx.principal.userAccountId,
+    legalEntityId: ctx.principal.legalEntityId,
     actorRole: ctx.principal.roles[0] ?? null,
     realm: ctx.principal.realm,
     entityType: 'employment_contract',

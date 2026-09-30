@@ -237,6 +237,12 @@ async function assertReasonCode(
   }
 }
 
+function auditSubjectEntity(row: Record<string, unknown>): string {
+  const id = row['legal_entity_id']
+  if (typeof id !== 'string' || id.length === 0) throw new Error('audited billing subject has no legal entity')
+  return id
+}
+
 async function audit(
   ctx: BillingWriteContext,
   entityType: string,
@@ -248,6 +254,7 @@ async function audit(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId: auditSubjectEntity(after),
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType,
@@ -660,6 +667,7 @@ export class PgNonLaborService implements NonLaborService {
       await createAuditWriter().writeMany([
         {
           actorId: ctx.actorId,
+          legalEntityId: auditSubjectEntity(updatedUsage),
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'non_labor_usage',
@@ -675,6 +683,7 @@ export class PgNonLaborService implements NonLaborService {
         },
         {
           actorId: ctx.actorId,
+          legalEntityId: auditSubjectEntity(updatedUsage),
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'billing_line',
@@ -779,6 +788,7 @@ export class PgNonLaborService implements NonLaborService {
       await createAuditWriter().writeMany([
         {
           actorId: ctx.actorId,
+          legalEntityId: auditSubjectEntity(after),
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'billing_line',
@@ -794,6 +804,7 @@ export class PgNonLaborService implements NonLaborService {
         },
         {
           actorId: ctx.actorId,
+          legalEntityId: auditSubjectEntity(after),
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'non_labor_usage',

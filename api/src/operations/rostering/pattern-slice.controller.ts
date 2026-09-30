@@ -34,11 +34,16 @@ export class PatternSliceController {
     // One transaction for the slice rows AND their audit event — `sliceYearlyPlan`'s own
     // `inTransaction()` (generator/slices.ts) joins this one ambiently rather than opening
     // its own, so a failure after the write rolls both back together.
-    return inTransaction(async () => {
+    return inTransaction(async (tx) => {
       const slices = await notFoundOn404(() => sliceYearlyPlan({ patternId: id, months: body.months }))
+      const { rows: patterns } = await tx.query<{ legal_entity_id: string }>(
+        'SELECT legal_entity_id FROM roster_pattern WHERE id = $1', [id],
+      )
+      if (!patterns[0]) throw new Error(`roster_pattern ${id} does not exist after slicing`)
 
       await createAuditWriter().write({
         actorId: ctx.actorId,
+        legalEntityId: patterns[0].legal_entity_id,
         actorRole: ctx.actorRole,
         realm: ctx.realm,
         entityType: 'roster_pattern',

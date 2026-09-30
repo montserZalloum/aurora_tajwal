@@ -405,6 +405,7 @@ async function writeQuotationAudit(args: {
 }): Promise<void> {
   await createAuditWriter().write({
     actorId: args.ctx.actorId,
+    legalEntityId: args.after.legal_entity_id,
     actorRole: args.ctx.actorRole,
     realm: args.ctx.realm,
     entityType: 'quotation',

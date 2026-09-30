@@ -250,6 +250,7 @@ export async function putAlertRules(input: PutAlertRulesInput, rawCtx: WriteCont
     const afterImages = rows.map(toImage)
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: ctx.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'device_alert_rule',

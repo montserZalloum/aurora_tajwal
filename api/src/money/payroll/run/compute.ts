@@ -1485,7 +1485,12 @@ async function markNegativeNetDecisionStale(
 
   // The durable status columns are the run-time tombstones; this event records the actor,
   // run, approved amount and which downstream obligation was deactivated.
+  const { rows: overrides } = await tx.query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM "override" WHERE id = $1', [decision.overrideId],
+  )
+  if (!overrides[0]) throw new Error(`override ${decision.overrideId} does not exist`)
   await createAuditWriter().write({
+    legalEntityId: overrides[0].legal_entity_id,
     actorId: ctx.actorId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,

@@ -251,6 +251,7 @@ export async function searchPersons(
   if (!ctx.principal.roles.includes('super_admin')) {
     await createAuditWriter().write({
       actorId: ctx.principal.userAccountId,
+      legalEntityId: ctx.principal.legalEntityId,
       actorRole: ctx.principal.roles[0] ?? null,
       realm: ctx.principal.realm,
       entityType: 'person',

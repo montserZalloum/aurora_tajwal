@@ -855,6 +855,7 @@ export function createTimesheetImportService() {
         )
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'timesheet_import',

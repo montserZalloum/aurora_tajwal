@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import {
   seedContractFixture,
   seedLookupsFixture,
@@ -11,6 +11,7 @@ import { seedAttendanceRecordFixture, seedReviewQueueItemFixture } from '../../f
 import { createMidnightPhDecisionService } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { appRolePool, ownerPool } from '../../setup.js'
+import { seedSecondLegalEntity } from '../../support/app.js'
 
 /**
  * `gate.md` §2, `gates/p4/midnight-decision-audit.spec.ts` — `midnight_ph_decision`
@@ -223,5 +224,39 @@ describe('P4 · midnight_ph_decision append-only supersession and the decide wri
         WHERE action = 'update' AND entity_type = 'midnight_ph_decision'`,
     )
     expect(audited[0]?.n).not.toBe('0')
+  })
+
+  it('audits a second-entity decision under the subject entity, even for an actor from the default entity', async () => {
+    const pool = ownerPool()
+    const { rows: defaults } = await pool.query<{ id: string }>(
+      'SELECT id FROM legal_entity WHERE is_default = true',
+    )
+    const defaultEntityId = defaults[0]!.id
+    const actor = await seedUser({ login: 'p4-mda-default-actor' })
+    const second = await seedSecondLegalEntity()
+
+    // Existing P4 fixtures resolve default_legal_entity_id() while seeding. Make
+    // their entire subject chain in B, then restore A before the decision write.
+    let world: World
+    try {
+      await pool.query('UPDATE legal_entity SET is_default = false WHERE id = $1', [defaultEntityId])
+      await pool.query('UPDATE legal_entity SET is_default = true WHERE id = $1', [second.id])
+      world = await seedDecisionWorld(false)
+    } finally {
+      await pool.query('UPDATE legal_entity SET is_default = false WHERE id = $1', [second.id])
+      await pool.query('UPDATE legal_entity SET is_default = true WHERE id = $1', [defaultEntityId])
+    }
+
+    const response = await createMidnightPhDecisionService().decide(
+      world.secondItemId,
+      { chosen_source: 'basic_first', reason_code_id: world.reasonCodeId, note: 'قرار في الكيان الثاني' },
+      { ...CTX, actorId: actor.id, legalEntityId: second.id },
+    )
+    const { rows } = await pool.query<{ legal_entity_id: string }>(
+      `SELECT legal_entity_id FROM audit_event
+        WHERE entity_type = 'midnight_ph_decision' AND entity_id = $1 AND action = 'update'`,
+      [response.decision.id],
+    )
+    expect(rows).toEqual([{ legal_entity_id: second.id }])
   })
 })
