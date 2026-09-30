@@ -8,6 +8,7 @@ import {
   type CycleRow,
   type GenerateInput,
   type GenerateSummary,
+  type GeneratedCyclePattern,
   type ListCyclesQuery,
   type UpdateCycleInput,
 } from '@tajwal/contracts'
@@ -41,6 +42,13 @@ export class CycleController {
   @Get(':id')
   async get(@Param('id') id: string, @Req() req: HttpRequest): Promise<CycleRow> {
     return await notFoundOn404(() => createCycleService().get(id, requestScope(req)))
+  }
+
+  /** PD-628: R-2's «generated» state — the cycle's live generated snapshots, their range and time. */
+  @RequirePermission('rostering.cycle.read')
+  @Get(':id/generated-patterns')
+  async generatedPatterns(@Param('id') id: string, @Req() req: HttpRequest): Promise<GeneratedCyclePattern[]> {
+    return await notFoundOn404(() => createCycleService().generatedPatterns(id, requestScope(req)))
   }
 
   @RequirePermission('rostering.cycle.write')

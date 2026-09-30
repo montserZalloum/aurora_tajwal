@@ -1,5 +1,12 @@
 import { ulid } from 'ulid'
-import type { CreateCycleInput, CycleRow, GenerateInput, GenerateSummary, ListCyclesQuery } from '@tajwal/contracts'
+import type {
+  CreateCycleInput,
+  CycleRow,
+  GenerateInput,
+  GenerateSummary,
+  GeneratedCyclePattern,
+  ListCyclesQuery,
+} from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -30,6 +37,22 @@ import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
  */
 
 /**
+ * PD-628 — R-2's «generated» state, read with every cycle row: the live SHARED snapshots
+ * generated from it (not the `period_kind = 'cycle'` roster cache an assignment creates, not
+ * a personal pattern) and when the generator last wrote one (migration 1090). Correlated
+ * subqueries so the same text serves `INSERT … RETURNING`, `UPDATE … RETURNING` and the reads;
+ * every read that uses it keeps its OWN top-level WHERE, so `scoped()`'s appended predicate
+ * never lands inside one of these.
+ */
+const LIVE_SNAPSHOT = `g.generated_from_cycle_id = cycle_definition.id AND g.period_kind <> 'cycle'
+                         AND g.retired_at IS NULL AND g.person_id IS NULL`
+const GENERATED_STATE_COLUMNS = `
+  (SELECT count(*)::int FROM roster_pattern g WHERE ${LIVE_SNAPSHOT}) AS generated_pattern_count,
+  (SELECT to_char(max(g.last_generated_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+     FROM roster_pattern g WHERE ${LIVE_SNAPSHOT}) AS last_generated_at
+`
+
+/**
  * `name_en` is a real column as of migration 0203 (PD-93).
  *
  * It was not, for the length of this lane's work: `cycle_definition` had none, although
@@ -42,7 +65,8 @@ import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
 const CYCLE_COLUMNS = `
   id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar, name_en,
   cycle_length_days, boundary_day, anchor_date::text AS anchor_date, shift_sequence,
-  transition_day_rule, retired_at::text AS retired_at, created_by, created_at::text AS created_at
+  transition_day_rule, retired_at::text AS retired_at, created_by, created_at::text AS created_at,
+  ${GENERATED_STATE_COLUMNS}
 `
 
 class CycleRepository extends Repository<CycleRow> {
@@ -188,10 +212,24 @@ export class PgCycleService implements CycleService {
     await assertScopeUnchangedOnceGenerated(before, input)
     return inTransaction(async (tx) => {
       const row = await this.repo.update(id, input, ctx, before)
-      // 0735: the cycle is the source of truth for its cycle patterns — their open (not
-      // closed) cached days are re-derived from the edited definition, and the projections
-      // of every contract that moved are drained on this same transaction.
-      if ((await refreshCycleCache(tx, id)) > 0) await drainRefreshQueue(tx, ctx)
+      // 0735 + PD-628: the cycle is the source of truth for everything generated from it —
+      // the continuous roster cache AND every live snapshot R-3 shows are re-derived from the
+      // edited definition, locked (closed / proposed) months excepted. Each pattern that moved
+      // is audited, and the projections of every contract that moved are drained on this
+      // same transaction.
+      const synced = await refreshCycleCache(tx, id)
+      if (synced.length > 0) {
+        await createAuditWriter().writeMany(
+          synced.map((pattern) => ({
+            ...auditBase(ctx, before.legal_entity_id),
+            entityId: pattern.roster_pattern_id,
+            action: 'update' as const,
+            before: null,
+            after: { cycle_id: id, mode: 'sync', trigger: 'cycle_edit', ...pattern },
+          })),
+        )
+        await drainRefreshQueue(tx, ctx)
+      }
       return row
     })
   }
@@ -202,7 +240,7 @@ export class PgCycleService implements CycleService {
       // "does not exist" → 404 the controller's `notFoundOn404` translates.
       const cycle = await readCycleRow(id)
 
-      const summary = await generatePatternsFromCycle({
+      const { records, ...summary } = await generatePatternsFromCycle({
         cycleId: id,
         from: input.from,
         to: input.to,
@@ -211,34 +249,66 @@ export class PgCycleService implements CycleService {
         patternCodes: input.pattern_codes,
       })
 
-      if (!summary.unchanged) {
-        await createAuditWriter().write({
-          actorId: ctx.actorId,
-          legalEntityId: cycle.legal_entity_id,
-          actorRole: ctx.actorRole,
-          realm: ctx.realm,
-          entityType: 'roster_pattern',
-          entityId: summary.patterns[0]?.roster_pattern_id ?? null,
-          action: 'create',
-          before: null,
-          after: {
-            cycle_id: summary.cycle_id,
-            generator_version: summary.generator_version,
-            patterns: summary.patterns.map((pattern) => ({
-              roster_pattern_id: pattern.roster_pattern_id,
-              code: pattern.code,
-              crew_offset: pattern.crew_offset,
-            })),
-          },
-          reason: ctx.reason ?? null,
-          reasonCodeId: null,
-          ip: ctx.ip ?? null,
-          station: ctx.station ?? null,
-          requestId: ctx.requestId,
-        })
+      // PD-628: one event per pattern this call created or changed — who, which cycle, which
+      // pattern, the requested range and type, create vs regenerate. A re-run that changed
+      // nothing writes nothing (`generate-idempotent.spec.ts`).
+      const changed = records.filter((record) => record.changed)
+      if (changed.length > 0) {
+        await createAuditWriter().writeMany(
+          changed.map((record) => ({
+            ...auditBase(ctx, cycle.legal_entity_id),
+            entityId: record.roster_pattern_id,
+            action: record.mode === 'create' ? ('create' as const) : ('update' as const),
+            before: record.before,
+            after: {
+              cycle_id: id,
+              code: record.code,
+              crew_offset: record.crew_offset,
+              period_kind: input.period_kind,
+              from: input.from,
+              to: input.to,
+              mode: record.mode,
+              days_written: record.days_written,
+              locked_days_kept: record.locked_days_kept,
+              retired_pattern_id: record.retired_pattern_id,
+              generator_version: summary.generator_version,
+            },
+          })),
+        )
       }
 
       return summary
     })
+  }
+
+  async generatedPatterns(id: string, ctx: ScopeContext): Promise<GeneratedCyclePattern[]> {
+    await this.get(id, ctx)
+    const { rows } = await appPool().query<GeneratedCyclePattern>(
+      `SELECT id AS roster_pattern_id, code, crew_offset, period_kind,
+              period_start::text AS period_start, period_end::text AS period_end,
+              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
+              to_char(last_generated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_generated_at
+         FROM roster_pattern
+        WHERE generated_from_cycle_id = $1 AND period_kind <> 'cycle'
+          AND retired_at IS NULL AND person_id IS NULL
+        ORDER BY period_start, code, crew_offset, id`,
+      [id],
+    )
+    return rows
+  }
+}
+
+function auditBase(ctx: WriteContext, legalEntityId: string) {
+  return {
+    actorId: ctx.actorId,
+    legalEntityId,
+    actorRole: ctx.actorRole,
+    realm: ctx.realm,
+    entityType: 'roster_pattern',
+    reason: ctx.reason ?? null,
+    reasonCodeId: null,
+    ip: ctx.ip ?? null,
+    station: ctx.station ?? null,
+    requestId: ctx.requestId,
   }
 }

@@ -221,6 +221,8 @@ export const TESTIDS = {
     projectFrom: 'r2-project-from', generate: 'r2-generate', generateDialog: 'dialog-generate-cycle',
     generateFrom: 'r2-generate-from', generateTo: 'r2-generate-to', periodKind: 'r2-period-kind', patternCode: 'r2-pattern-code',
     pager: 'r2-pager', openPatterns: 'r2-open-patterns', closeGenerate: 'r2-close-generate', previewRow: 'r2-row', error: 'r2-error',
+    generatedState: 'r2-generated-state', generatedPatterns: 'r2-generated-patterns', generatedRow: 'r2-generated-row',
+    regenerate: 'r2-regenerate', duplicateWarning: 'r2-duplicate-warning', useExisting: 'r2-use-existing', generateMode: 'r2-generate-mode',
   },
   r3: {
     row: 'r3-row', name: 'r3-name', shiftType: 'r3-shift-type', save: 'r3-save',

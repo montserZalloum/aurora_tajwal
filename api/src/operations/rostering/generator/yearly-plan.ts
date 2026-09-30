@@ -5,6 +5,7 @@ import { UlidRowIds, type RowIdSource } from '../row-ids.js'
 import type { ShiftWindow } from './boundary.js'
 import { applyHolidayCalendar, expandCycle, type CycleSegmentInput, type GeneratedDay } from './cycle.js'
 import { drainRefreshQueue } from '../projections/drain.js'
+import { lockedDatesOf } from './cycle-cache.js'
 
 /**
  * `POST /cycles/{id}/generate` — the DB orchestration around `generator/cycle.ts`'s pure
@@ -47,6 +48,27 @@ export type GeneratePatternsRequest = {
    * which passes a derived source so a from-scratch re-seed reproduces every id (PD-100).
    */
   ids?: RowIdSource
+}
+
+/**
+ * What one crew offset of a generation did — `CycleService.generate` audits it (one event per
+ * pattern that changed). Not part of the HTTP summary.
+ */
+export type GenerationRecord = {
+  roster_pattern_id: string
+  code: string
+  crew_offset: number
+  /** `create` = a new row (first generation, or the replacement of a version-bumped one). */
+  mode: 'create' | 'regenerate'
+  /** The row a version bump retired in favour of this one. */
+  retired_pattern_id: string | null
+  /** The pattern's recorded range before this call (regenerate only). */
+  before: { period_start: string; period_end: string } | null
+  days_written: number
+  /** Dates of the requested range kept as they were because their month is locked. */
+  locked_days_kept: number
+  /** False when the call changed nothing on this pattern. */
+  changed: boolean
 }
 
 export type CycleRow = {
@@ -123,7 +145,7 @@ export async function loadHolidayDates(tx: Tx, legalEntityId: string, from: stri
   return new Set(rows.map((row) => row.date))
 }
 
-type ExistingPattern = { id: string; generator_version: number | null }
+type ExistingPattern = { id: string; generator_version: number | null; period_start: string; period_end: string }
 
 async function findLivePattern(
   tx: Tx,
@@ -133,7 +155,7 @@ async function findLivePattern(
   periodStart: string,
 ): Promise<ExistingPattern | undefined> {
   const { rows } = await tx.query<ExistingPattern>(
-    `SELECT id, generator_version
+    `SELECT id, generator_version, period_start::text AS period_start, period_end::text AS period_end
        FROM roster_pattern
       WHERE legal_entity_id = $1
         AND scope_site_id = $2
@@ -177,8 +199,8 @@ async function insertPattern(
     `INSERT INTO roster_pattern
        (id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar,
         period_kind, period_start, period_end, generated_from_cycle_id, generator_version,
-        crew_offset, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, $12, 'generator')`,
+        crew_offset, created_by, last_generated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, $12, 'generator', now())`,
     [
       id,
       cycle.legal_entity_id,
@@ -244,13 +266,32 @@ async function upsertPatternDays(tx: Tx, rosterPatternId: string, days: readonly
 
 type Summary = GenerateSummary['patterns'][number]
 
+/** `days` with every date NOT in `written` replaced by the row the pattern already holds for it. */
+async function withStoredDays(
+  tx: Tx,
+  rosterPatternId: string,
+  days: readonly GeneratedDay[],
+  written: readonly GeneratedDay[],
+): Promise<GeneratedDay[]> {
+  const fresh = new Set(written.map((day) => day.date))
+  const kept = days.filter((day) => !fresh.has(day.date)).map((day) => day.date)
+  const { rows } = await tx.query<GeneratedDay>(
+    `SELECT to_char(date, 'YYYY-MM-DD') AS date, day_kind, seconds, shift_type_id, boundary_split, boundary_role
+       FROM pattern_day
+      WHERE roster_pattern_id = $1 AND to_char(date, 'YYYY-MM-DD') = ANY($2::text[])`,
+    [rosterPatternId, kept],
+  )
+  const stored = new Map(rows.map((row) => [row.date, row]))
+  return days.map((day) => (fresh.has(day.date) ? day : stored.get(day.date) ?? day))
+}
+
 /**
  * The summary is an account of the days that were just written, computed from the SAME
  * in-memory vector the upsert above wrote — not a second query that happens to sit beside
  * it, which is what `b3-phosphate-403-day-plan.spec.ts` checks by comparing the summary
  * against the rows read back independently.
  */
-function summarize(rosterPatternId: string, code: string, crewOffset: number, days: readonly GeneratedDay[]): Summary {
+function summarize(rosterPatternId: string, code: string, crewOffset: number, days: readonly GeneratedDay[]): Omit<Summary, 'mode'> {
   const months = new Map<string, { required_seconds: number; roster_seconds: number }>()
   let workDays = 0
   let restDays = 0
@@ -289,7 +330,9 @@ function summarize(rosterPatternId: string, code: string, crewOffset: number, da
 }
 
 /** `generateFromCycle` (`operations/rostering/index.ts`) and `CycleService.generate` both call this. */
-export async function generatePatternsFromCycle(request: GeneratePatternsRequest): Promise<GenerateSummary> {
+export async function generatePatternsFromCycle(
+  request: GeneratePatternsRequest,
+): Promise<GenerateSummary & { records: GenerationRecord[] }> {
   return inTransaction(async (tx) => {
     const ids = request.ids ?? UlidRowIds
     const cycle = await loadCycle(tx, request.cycleId)
@@ -328,12 +371,13 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
     // producing 25 months of queue rows per contract in the first place.
     let mayHaveDirtiedLiveAssignments = false
     const patterns: Summary[] = []
+    const records: GenerationRecord[] = []
 
     for (const [index, crewOffset] of request.crewOffsets.entries()) {
       const code = request.patternCodes[index]
       if (code === undefined) throw new Error('pattern_codes must have one entry per crew_offsets entry')
 
-      const days = applyHolidayCalendar(
+      let days = applyHolidayCalendar(
         expandCycle({
           anchorDate: cycle.anchor_date,
           cycleLengthDays: cycle.cycle_length_days,
@@ -350,9 +394,17 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
 
       let patternId: string
       let created = false
+      let written = days
+      let lockedDays = 0
       if (existing && existing.generator_version === generatorVersion) {
         patternId = existing.id
         mayHaveDirtiedLiveAssignments = true
+        // PD-628: a regeneration never rewrites a locked (closed / close-proposed) month's day.
+        const locked = await lockedDatesOf(tx, patternId, request.from, request.to)
+        if (locked.size > 0) {
+          lockedDays = locked.size
+          written = days.filter((day) => !locked.has(day.date))
+        }
       } else {
         if (existing) {
           // A bumped generator_version cannot share the live identity slot (migration
@@ -376,10 +428,35 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
         created = true
       }
 
-      const touchedDays = await upsertPatternDays(tx, patternId, days)
-      if (created || touchedDays > 0) unchanged = false
+      const touchedDays = await upsertPatternDays(tx, patternId, written)
+      // A longer range under the same identity (same code, type and start) extends the
+      // snapshot's recorded end; a shorter one keeps it — its later days stay (INV-10: nothing
+      // is deleted), so the recorded range still covers every day the pattern has.
+      const extended =
+        !created && existing !== undefined && request.to > existing.period_end
+          ? (await tx.query('UPDATE roster_pattern SET period_end = $2::date WHERE id = $1', [patternId, request.to])).rowCount ?? 0
+          : 0
+      const changed = created || touchedDays > 0 || extended > 0
+      if (changed) unchanged = false
+      if (changed && !created) {
+        await tx.query('UPDATE roster_pattern SET last_generated_at = now() WHERE id = $1', [patternId])
+      }
+      records.push({
+        roster_pattern_id: patternId,
+        code,
+        crew_offset: crewOffset,
+        mode: created ? 'create' : 'regenerate',
+        retired_pattern_id: created && existing ? existing.id : null,
+        before: created || !existing ? null : { period_start: existing.period_start, period_end: existing.period_end },
+        days_written: touchedDays,
+        locked_days_kept: lockedDays,
+        changed,
+      })
 
-      patterns.push(summarize(patternId, code, crewOffset, days))
+      // The summary accounts for the range as it now stands: a locked date reads the day it kept.
+      if (lockedDays > 0) days = await withStoredDays(tx, patternId, days, written)
+
+      patterns.push({ ...summarize(patternId, code, crewOffset, days), mode: created ? 'create' : 'regenerate' })
     }
 
     // spec §2.1's own pseudocode applies the holiday calendar as it generates, so a
@@ -395,6 +472,6 @@ export async function generatePatternsFromCycle(request: GeneratePatternsRequest
     // backlog is sitting outstanding in the table for no reason connected to this call.
     if (mayHaveDirtiedLiveAssignments) await drainRefreshQueue(tx)
 
-    return { cycle_id: request.cycleId, generator_version: generatorVersion, patterns, unchanged }
+    return { cycle_id: request.cycleId, generator_version: generatorVersion, patterns, unchanged, records }
   })
 }

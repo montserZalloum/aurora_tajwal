@@ -51,6 +51,7 @@ import {
   type FlipScopeKind,
   type GenerateInput,
   type GenerateSummary,
+  type GeneratedCyclePattern,
   type HolidayCalendarRow,
   type HolidayConfirmationInput,
   type HolidayConfirmationResponse,
@@ -196,6 +197,7 @@ export type {
   FlipScopeKind,
   GenerateInput,
   GenerateSummary,
+  GeneratedCyclePattern,
   HolidayCalendarRow,
   HolidayConfirmationInput,
   HolidayConfirmationResponse,
@@ -333,6 +335,7 @@ const KEYS = {
   cycles: (params?: CycleListParams) => ['rostering', 'cycles', 'list', params ?? {}] as const,
   cyclesAll: () => ['rostering', 'cycles'] as const,
   cycle: (id: string | undefined) => ['rostering', 'cycles', 'detail', id] as const,
+  cycleGenerated: (id: string | undefined) => ['rostering', 'cycles', 'generated', id] as const,
 
   patterns: (params: PatternListParams) => ['rostering', 'patterns', 'list', params] as const,
   patternsAll: () => ['rostering', 'patterns'] as const,
@@ -563,6 +566,11 @@ export function useUpdateCycle(): UseMutationResult<CycleRow, ApiError, { id: st
         api.put<CycleRow>(`/cycles/${id}`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.cyclesAll() })
+        // PD-628: a saved edit re-derives the generated snapshots (R-3) and the roster of
+        // every contract assigned to the cycle, outside locked months.
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
       },
     },
     client,
@@ -588,11 +596,26 @@ export function useGenerateCycle(): UseMutationResult<
         api.post<GenerateSummary>(`/cycles/${id}/generate`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        // R-2's «generated» state (count, last generation, the snapshot list).
+        void client.invalidateQueries({ queryKey: KEYS.cyclesAll() })
         // The generated year's days feed straight into المطلوب and `roster_hours` for any
         // contract already assigned onto one of its patterns.
         void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
         void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
       },
+    },
+    client,
+  )
+}
+
+/** PD-628: `GET /cycles/{id}/generated-patterns` — the cycle's live generated snapshots (R-2). */
+export function useCycleGeneratedPatterns(id: string | undefined): UseQueryResult<GeneratedCyclePattern[], ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.cycleGenerated(id),
+      queryFn: () => api.get<GeneratedCyclePattern[]>(`/cycles/${id}/generated-patterns`),
+      enabled: hasProvider && !!id,
     },
     client,
   )
