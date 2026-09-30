@@ -1290,14 +1290,14 @@ export function buildClassificationRunner(
 
     // E2E-004 — BR-5a splits only a crossing that TOUCHES a recognised PH: one side of the
     // midnight is the PH and the other is not. A converted `public_holiday` cover is
-    // evidence on work days (PD-349); a rest cover keeps its kind, so PD-619 checks the
+    // evidence on work days (PD-349); a rest cover keeps its kind, so PD-621 checks the
     // confirmed holiday and client recognition separately. Two PH sides stay unsplit.
     const nextDate = addDays(inDate, 1)
     const nextDay =
       preload === undefined
         ? await rosterDay(record.employment_contract_id, nextDate, 'payroll', tx)
         : (preload.rosterWindow.get(runKey(record.employment_contract_id, nextDate)) ?? null)
-    // PD-619: holiday creation preserves a rest cover, so its kind alone cannot answer
+    // PD-621: holiday creation preserves a rest cover, so its kind alone cannot answer
     // recognition. Check the confirmed holiday for this contract's client on rest sides.
     const restDates = [
       ...(dayInput.roster.kind === 'rest' ? [inDate] : []),

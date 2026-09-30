@@ -167,7 +167,7 @@ function holidaySelections(
     trigger.scope === 'recognition'
       ? [{ date: trigger.date, commercialContractId: trigger.commercialContractId }]
       : trigger.dates.map((date) => ({ date }))
-  // BR-5a / PD-619: a crossing INTO a holiday is attributed to the preceding entry
+  // BR-5a / PD-621: a crossing INTO a holiday is attributed to the preceding entry
   // date. Include it even across a month boundary; the runner still checks whether
   // the record actually touches a recognised PH before changing any bucket.
   const byScope = holidayDates.flatMap((item) => [

@@ -195,7 +195,7 @@ export class ClassificationModule {
     registerRefreshDrainHook(REFRESH_CONSUMERS.classification, drainClassificationRefresh)
 
     // P4-FIX-12c — the holiday recognition subscription (spec §2.9, PD-349). A recognition
-    // edit writes no `pattern_day`, so it never reaches the queue. PD-619 also needs
+    // edit writes no `pattern_day`, so it never reaches the queue. PD-621 also needs
     // confirmation/archive to reclassify rest covers: they leave `pattern_day` untouched.
     // A named commercial contract narrows recognition; absent ids mean the whole date.
     holidayRecognitionHooks.register('classification', async (event) => {

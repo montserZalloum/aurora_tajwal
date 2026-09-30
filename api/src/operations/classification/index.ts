@@ -229,7 +229,7 @@ export type MidnightPhDecisionDependencies = {
  * which carries that day's scheduled seconds (PD-349). A `rest` cover is
  * deliberately EXCLUDED — it carries zero seconds, and the implemented algorithm's
  * a rest cover also participates when either physical side is a recognised PH
- * (PD-619). A date no pattern day covers has no cover at all, so `null` is not a
+ * (PD-621). A date no pattern day covers has no cover at all, so `null` is not a
  * member. `seconds` is zero for rest, positive for work/public_holiday.
  */
 export type MidnightPhEntryCover = {
@@ -242,7 +242,7 @@ export type MidnightPhEntryCover = {
  * `MidnightPhEntryCover` carries the physical precondition: a work cover is the
  * forward orientation (a work day crossing INTO the PH), the PH cover is PD-349's
  * reverse orientation (a PH day crossing OUT, read against its carried `R`), and
- * the rest cover uses physical segments in either orientation (PD-619).
+ * the rest cover uses physical segments in either orientation (PD-621).
  * `phSeconds` / `nonPhSeconds` are the physical segments at Asia/Amman local
  * midnight.
  */

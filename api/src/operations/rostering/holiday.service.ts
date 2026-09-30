@@ -320,7 +320,7 @@ class HolidayRepository extends Repository<HolidayRow> {
       // classification consumer (P4-FIX-12c).
       await drainRefreshQueue(tx, ctx)
       // A PH on a rest cover changed no pattern day, so the refresh queue has no
-      // pair for it. PD-619 still requires both midnight orientations to reclassify.
+      // pair for it. PD-621 still requires both midnight orientations to reclassify.
       await holidayRecognitionHooks.run({ tx, legalEntityId, holidayId: id,
         date: before.date, ctx })
       return await readHolidayRow(tx, id)

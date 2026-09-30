@@ -57,7 +57,7 @@ const pureChoicePayload = (result: MidnightPhSplitResult): MidnightPhChoicePaylo
 
 describe('P4-FIX-02 · the fixed seam contracts are implementable and narrowed', () => {
   it('holds at compile time', () => {
-    // PD-619: a rest cover is a legal midnight/PH entry cover.
+    // PD-621: a rest cover is a legal midnight/PH entry cover.
     const restCover: MidnightPhEntryCover = { kind: 'rest', seconds: 0 }
 
     const preloadedRows: PersonDayClassificationInput = {

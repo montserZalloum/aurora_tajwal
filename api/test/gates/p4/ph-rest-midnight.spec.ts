@@ -80,7 +80,7 @@ async function result(recordId: string) {
   return { day: rows[0]!, choices }
 }
 
-describe('PD-619 · a confirmed, client-recognised PH on a roster rest day', () => {
+describe('PD-621 · a confirmed, client-recognised PH on a roster rest day', () => {
   it.each([
     ['out', 23760, 23940],
     ['in', 24240, 23460],

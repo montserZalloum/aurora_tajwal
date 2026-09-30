@@ -1582,7 +1582,7 @@ rest_day := 0
 
 Both `bucket_source` candidates therefore equal **basic 8 · overtime 0 · rest 0 · holiday 6**, and the mandatory per-occurrence choice is still queued recording both identical distributions. `bucket_source` orders the draw **only** when a work day's first pass crosses *into* a PH; it never invents a next-day roster attribution.
 
-**PH on a roster rest day (PD-619, QP1-091).** The roster stays `rest` with zero scheduled seconds. In either crossing direction, the physically in-PH seconds are `holiday_work`; the other seconds remain `rest_day_work` from the entry day's rest cover. No second rest premium is added to the holiday seconds. Both source orders coincide, but the choice still opens. A confirmed holiday must be recognised for the contract's client.
+**PH on a roster rest day (PD-621, QP1-091).** The roster stays `rest` with zero scheduled seconds. In either crossing direction, the physically in-PH seconds are `holiday_work`; the other seconds remain `rest_day_work` from the entry day's rest cover. No second rest premium is added to the holiday seconds. Both source orders coincide, but the choice still opens. A confirmed holiday must be recognised for the contract's client.
 
 **A choice is mandatory at every occurrence.** The system detects each crossing touching a holiday, queues it (`midnight_ph_choice`), and presents **both computations, priced** to an authorized user before close. The choice is recorded with a reason and enters the audit log. A site/contract default exists, **and the case is still surfaced for confirmation even when the default applies.**
 

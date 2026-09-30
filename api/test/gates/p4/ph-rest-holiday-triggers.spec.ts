@@ -92,7 +92,7 @@ async function recognition(agent: Agent, holidayId: string, commercialContractId
   expect(response.status).toBeLessThan(300)
 }
 
-describe('PD-619 · rest-day holiday lifecycle reclassifies both midnight orientations', () => {
+describe('PD-621 · rest-day holiday lifecycle reclassifies both midnight orientations', () => {
   it('confirmation reclassifies the holiday entry and preceding entry, opening both choices', async () => {
     const w = await world()
     await recognition(w.agent, w.holidayId, w.commercialContractId, true)

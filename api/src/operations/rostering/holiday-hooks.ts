@@ -3,7 +3,7 @@ import type { Tx } from '../../platform/db/tx.js'
 import { createHookRegistry } from '../../platform/hooks.js'
 
 /**
- * P4-FIX-12c / PD-619 — the holiday classification hook point (spec §2.9).
+ * P4-FIX-12c / PD-621 — the holiday classification hook point (spec §2.9).
  *
  * A CLIENT RECOGNITION CHANGE IS NOT A ROSTER CHANGE, so it does not ride the refresh queue:
  * `setRecognition()` writes `client_holiday_recognition` only. Confirmation and archival
@@ -18,7 +18,7 @@ import { createHookRegistry } from '../../platform/hooks.js'
  * `operations/rostering` imports `operations/classification`: the allowed direction is
  * classification → rostering, and this registry keeps it.
  *
- * PD-619: a recognised holiday on a REST cover is a phase-4 input even though that
+ * PD-621: a recognised holiday on a REST cover is a phase-4 input even though that
  * cover keeps its kind. Recognition events select one client's contracts; confirmation
  * and archival events omit that restriction and select the holiday date for all clients.
  */

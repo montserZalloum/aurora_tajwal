@@ -21,7 +21,7 @@ import type {
  * leaves. The barrel's unchanged `createMidnightPhSecondPass(): MidnightPhSecondPass`
  * is the compatibility check.
  *
- * THE TWO ORIENTATIONS (spec §2.3, PD-349, PD-619):
+ * THE TWO ORIENTATIONS (spec §2.3, PD-349, PD-621):
  *
  *   - FORWARD (`roster.kind = 'work'`): the entry day is a work day and the shift
  *     crosses INTO the PH. This is a REDISTRIBUTION of the stored first pass: move
@@ -39,7 +39,7 @@ import type {
  *
  *   - REST ENTRY: the recognised PH may be on either side while the roster remains
  *     `rest`. The in-PH seconds leave `restDay` and enter `holiday`; the other segment
- *     remains `restDay`. Both candidates coincide and their delta is zero (PD-619).
+ *     remains `restDay`. Both candidates coincide and their delta is zero (PD-621).
  *
  * `phAllowance` is preserved verbatim: it is the day's own pattern seconds on an
  * unworked PH, an input to phase 5's `holiday_allowance`, and is deliberately
@@ -107,7 +107,7 @@ export function buildMidnightPhSecondPass(): MidnightPhSecondPassShape {
       const phAllowance = buckets.phAllowance
 
       if (input.roster.kind === 'rest') {
-        // PD-619 — the entry cover remains rest, but each physical PH second leaves
+        // PD-621 — the entry cover remains rest, but each physical PH second leaves
         // that bucket. Neither source order can change this distribution.
         const distribution: BucketDistribution = {
           basic: 0,
@@ -284,7 +284,7 @@ function assertSplitInput(input: MidnightPhSplitInput): void {
   if (input.roster.kind === 'rest' ? input.roster.seconds !== 0 : input.roster.seconds <= 0) {
     throw new MidnightPhSplitViolation(
       `midnight/PH second pass: the entry cover carries ${input.roster.seconds}s — ` +
-        `work/public_holiday covers carry positive seconds (PD-349), rest carries zero (PD-619).`,
+        `work/public_holiday covers carry positive seconds (PD-349), rest carries zero (PD-621).`,
     )
   }
 }

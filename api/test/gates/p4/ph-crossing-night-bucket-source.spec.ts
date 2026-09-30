@@ -97,7 +97,7 @@ describe('ph-crossing-night-bucket-source · the midnight/PH second pass (BR-5a)
   it.each([
     ['crossing out', 23940, 23760],
     ['crossing in', 23460, 24240],
-  ] as const)('PD-619 rest-day %s moves only physical PH seconds from rest', (_name, phSeconds, nonPhSeconds) => {
+  ] as const)('PD-621 rest-day %s moves only physical PH seconds from rest', (_name, phSeconds, nonPhSeconds) => {
     const pass = createMidnightPhSecondPass()
     const result = pass.compute({
       firstPass: { actualSeconds: 47700, buckets: { basic: 0, overtime: 0, restDay: 47700, holiday: 0, phAllowance: 0 } },
