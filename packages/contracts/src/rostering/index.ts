@@ -35,6 +35,7 @@ export type {
   CycleSegment,
   GenerateInput,
   GenerateSummary,
+  GeneratedCyclePattern,
   ListCyclesQuery,
   TransitionDayRule,
   UpdateCycleInput,

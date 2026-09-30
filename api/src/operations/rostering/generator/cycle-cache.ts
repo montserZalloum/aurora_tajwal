@@ -21,9 +21,18 @@ import { loadCycle, loadHolidayDates, loadShifts } from './yearly-plan.js'
  * since, stays exactly as it is. The one path that rewrites existing rows is
  * `refreshCycleCache`, after the cycle definition itself is edited.
  *
- * CLOSED MONTHS ARE NEVER TOUCHED. A date inside a closed `accounting_period` of any
- * contract assigned to the pattern on that date is neither filled nor refreshed: a closed
- * month keeps the roster it closed with.
+ * LOCKED MONTHS ARE NEVER TOUCHED (PD-628). A date inside a `closed` or close-`proposed`
+ * `accounting_period` of any contract assigned to the pattern on that date is neither filled
+ * nor refreshed — the same «locked» 0745's assignment governance holds a month to: a locked
+ * month keeps the roster it closed (or was proposed) with, and changing it means withdrawing
+ * the proposal first. A generated snapshot is also locked in a closed or proposed month of
+ * any department in its scope, whether or not anybody is assigned to it.
+ *
+ * SNAPSHOTS FOLLOW THEIR CYCLE (PD-628). After a cycle edit, `refreshCycleCache` re-derives
+ * every live snapshot generated from it (what R-3 shows) exactly like the continuous
+ * pattern, so R-3 never shows a representation of the cycle the roster no longer follows.
+ * A generated snapshot has no hand-edited days to lose (`putDays` refuses a generated
+ * pattern); a personal snapshot (`person_id`) is left alone.
  *
  * OPEN-ENDED ASSIGNMENTS are filled up to a rolling horizon (`cacheHorizon`); the boot +
  * daily sweep (`cycle-cache-sweep.ts`) moves it forward, and the classification runner
@@ -116,17 +125,27 @@ export async function assignablePatternId(tx: Tx, patternId: string): Promise<st
   return cyclePatternFor(tx, pattern.generated_from_cycle_id, pattern.crew_offset)
 }
 
+/** A month whose roster may not move: closed, or proposed for close. */
+const LOCKED_STATUSES = ['closed', 'proposed'] as const
+
+type WritableOptions = {
+  /** Only dates the pattern has no row for (a fill, never a rewrite). */
+  onlyMissing: boolean
+
+  /**
+   * Also lock a date that already has a row in a locked month of any department in the
+   * pattern's own scope (its department, or every department of its site when site-wide).
+   * For generated snapshots, which usually have no assignment to lock them by.
+   */
+  lockScope: boolean
+}
+
 /**
  * The dates in `[from, to]` a write may touch on `patternId`: every date except those in a
- * closed accounting period of a contract assigned to the pattern on that date.
+ * locked accounting period of a contract assigned to the pattern on that date (and, with
+ * `lockScope`, an existing day in a locked period of the pattern's scope).
  */
-async function writableDates(
-  tx: Tx,
-  patternId: string,
-  from: string,
-  to: string,
-  onlyMissing: boolean,
-): Promise<string[]> {
+async function writableDates(tx: Tx, patternId: string, from: string, to: string, options: WritableOptions): Promise<string[]> {
   const { rows } = await tx.query<{ date: string }>(
     `SELECT to_char(d, 'YYYY-MM-DD') AS date
        FROM generate_series($2::date, $3::date, interval '1 day') AS d
@@ -139,14 +158,43 @@ async function writableDates(
                 JOIN accounting_period ap
                   ON ap.department_id = COALESCE(pa.department_id, ec.department_id)
                  AND trim(ap.year_month) = to_char(d, 'YYYY-MM')
-                 AND ap.status = 'closed'
+                 AND ap.status = ANY($5::text[])
                WHERE pa.roster_pattern_id = $1
                  AND pa.valid_from <= d::date
                  AND (pa.valid_to IS NULL OR d::date < pa.valid_to))
+        AND NOT ($6::boolean AND EXISTS (
+              SELECT 1
+                FROM roster_pattern rp
+                JOIN department dep
+                  ON dep.id = rp.scope_department_id
+                  OR (rp.scope_department_id IS NULL AND dep.site_id = rp.scope_site_id)
+                JOIN accounting_period ap
+                  ON ap.department_id = dep.id
+                 AND trim(ap.year_month) = to_char(d, 'YYYY-MM')
+                 AND ap.status = ANY($5::text[])
+                JOIN pattern_day pd ON pd.roster_pattern_id = rp.id AND pd.date = d::date
+               WHERE rp.id = $1))
       ORDER BY d`,
-    [patternId, from, to, onlyMissing],
+    [patternId, from, to, options.onlyMissing, LOCKED_STATUSES, options.lockScope],
   )
   return rows.map((row) => row.date)
+}
+
+/**
+ * The dates of `[from, to]` a REGENERATION of the existing snapshot `patternId` must not
+ * rewrite — the complement of `writableDates` with the rewrite rules (closed or proposed,
+ * by assignment or by scope). `generator/yearly-plan.ts` filters its upsert by it.
+ */
+export async function lockedDatesOf(tx: Tx, patternId: string, from: string, to: string): Promise<Set<string>> {
+  const writable = new Set(
+    await writableDates(tx, patternId, from, to, { onlyMissing: false, lockScope: true }),
+  )
+  const locked = new Set<string>()
+  for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
+    const date = d.toISOString().slice(0, 10)
+    if (!writable.has(date)) locked.add(date)
+  }
+  return locked
 }
 
 /** The cycle's own days for `dates` (all inside `[dates[0], dates.at(-1)]`), holidays applied. */
@@ -209,7 +257,7 @@ export async function fillCycleCache(tx: Tx, patternId: string, from: string, to
   if (to < from) return 0
   const pattern = await readPatternKind(tx, patternId)
   if (!pattern || pattern.period_kind !== 'cycle') return 0
-  const dates = await writableDates(tx, patternId, from, to, true)
+  const dates = await writableDates(tx, patternId, from, to, { onlyMissing: true, lockScope: false })
   if (dates.length === 0) return 0
   return writeDays(tx, patternId, await cycleDays(tx, pattern, dates), false)
 }
@@ -251,24 +299,61 @@ export async function ensureCycleCoverage(tx: Tx, scope: CoverageScope = {}): Pr
   return written
 }
 
+/** One pattern a cycle edit re-derived — what `CycleService.update` audits. */
+export type CycleSyncResult = {
+  roster_pattern_id: string
+  code: string
+  crew_offset: number | null
+  period_kind: string
+  /** The re-derived window: the pattern's own `[period_start, period_end]`. */
+  from: string
+  to: string
+  days_changed: number
+  /** Dates of the window kept as they were because their month is locked. */
+  locked_days_kept: number
+}
+
 /**
- * After `cycle_definition` is edited: every open (not closed) cached day of the cycle's
- * patterns is re-derived from the NEW definition, so the cache agrees with its source again.
- * Closed months keep what they closed with. Returns the number of days changed.
+ * After `cycle_definition` is edited: every unlocked day of the cycle's live patterns is
+ * re-derived from the NEW definition — the continuous roster cache (`period_kind = 'cycle'`)
+ * AND every shared generated snapshot R-3 shows — so neither disagrees with its source.
+ * Locked months (closed or proposed) keep what they had. Returns one entry per pattern
+ * whose days actually changed.
  */
-export async function refreshCycleCache(tx: Tx, cycleId: string): Promise<number> {
-  const { rows } = await tx.query<PatternKindRow & { period_start: string; period_end: string }>(
-    `SELECT id, period_kind, generated_from_cycle_id, crew_offset, person_id,
+export async function refreshCycleCache(tx: Tx, cycleId: string): Promise<CycleSyncResult[]> {
+  const { rows } = await tx.query<PatternKindRow & { code: string; period_start: string; period_end: string }>(
+    `SELECT id, code, period_kind, generated_from_cycle_id, crew_offset, person_id,
             period_start::text AS period_start, period_end::text AS period_end
        FROM roster_pattern
-      WHERE generated_from_cycle_id = $1 AND period_kind = 'cycle' AND retired_at IS NULL`,
+      WHERE generated_from_cycle_id = $1 AND retired_at IS NULL AND person_id IS NULL
+        AND crew_offset IS NOT NULL
+      ORDER BY period_kind = 'cycle' DESC, code, period_start, id`,
     [cycleId],
   )
-  let changed = 0
+  const results: CycleSyncResult[] = []
   for (const pattern of rows) {
-    const dates = await writableDates(tx, pattern.id, pattern.period_start, pattern.period_end, false)
+    const snapshot = pattern.period_kind !== 'cycle'
+    const dates = await writableDates(tx, pattern.id, pattern.period_start, pattern.period_end, {
+      onlyMissing: false,
+      lockScope: snapshot,
+    })
     if (dates.length === 0) continue
-    changed += await writeDays(tx, pattern.id, await cycleDays(tx, pattern, dates), true)
+    const changed = await writeDays(tx, pattern.id, await cycleDays(tx, pattern, dates), true)
+    if (changed === 0) continue
+    results.push({
+      roster_pattern_id: pattern.id,
+      code: pattern.code,
+      crew_offset: pattern.crew_offset,
+      period_kind: pattern.period_kind,
+      from: pattern.period_start,
+      to: pattern.period_end,
+      days_changed: changed,
+      locked_days_kept: daysBetween(pattern.period_start, pattern.period_end) - dates.length,
+    })
   }
-  return changed
+  return results
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
 }
