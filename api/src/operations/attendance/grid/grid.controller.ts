@@ -2,6 +2,8 @@ import { Controller, Get, Param, Query, Req } from '@nestjs/common'
 import {
   gridQuerySchema,
   personMonthQuerySchema,
+  attendanceCorrectionReasonsResponseSchema,
+  type AttendanceCorrectionReasonsResponse,
   type GridQuery,
   type GridResponse,
   type AttendanceRecordDetailResponse,
@@ -15,6 +17,7 @@ import { zodBody } from '../../../platform/http/validation.pipe.js'
 import { createGridService } from '../index.js'
 import { notFoundOn404 } from './grid-support.js'
 import { readAttendanceRecordDetail } from './record-detail.service.js'
+import { readAttendanceCorrectionReasons } from './correction-reasons.service.js'
 
 /**
  * `/api/attendance/grid` · `/api/attendance/person-month` (spec §2.12, §4; P3-T11a).
@@ -50,6 +53,14 @@ import { readAttendanceRecordDetail } from './record-detail.service.js'
  */
 @Controller('attendance')
 export class GridController {
+  @RequirePermission('attendance.attendance_record.manage', 'attendance.adjustment.create', 'workflow.approval.read')
+  @Get('correction-reasons')
+  async correctionReasons(@Req() request: HttpRequest): Promise<AttendanceCorrectionReasonsResponse> {
+    return attendanceCorrectionReasonsResponseSchema.parse(
+      await readAttendanceCorrectionReasons(requestScope(request).principal.legalEntityId),
+    )
+  }
+
   @RequirePermission('attendance.attendance_record.read')
   @Get('grid')
   async grid(

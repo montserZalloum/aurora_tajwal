@@ -2,6 +2,9 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestj
 import {
   listDailySheetsQuerySchema,
   signSheetSchema,
+  unsignedSheetDaysQuerySchema,
+  type UnsignedSheetDaysQuery,
+  type UnsignedSheetDaysResponse,
   type DailySheetPrintView,
   type DailySheetRow,
   type ListDailySheetsQuery,
@@ -14,6 +17,7 @@ import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDailySheetService } from './index.js'
 import { writeContextFrom } from './sync-support.js'
+import { readUnsignedSheetDays } from './unsigned-sheet-days.service.js'
 
 /**
  * `GET /api/daily-sheets`, `GET /api/daily-sheets/{id}/print`, `POST /api/daily-sheets/{id}/sign`
@@ -29,6 +33,15 @@ import { writeContextFrom } from './sync-support.js'
  */
 @Controller('daily-sheets')
 export class DailySheetsController {
+  @RequirePermission('attendance.attendance_record.manage')
+  @Get('unsigned-days')
+  async unsignedDays(
+    @Query(zodBody(unsignedSheetDaysQuerySchema)) query: UnsignedSheetDaysQuery,
+    @Req() req: HttpRequest,
+  ): Promise<UnsignedSheetDaysResponse> {
+    return readUnsignedSheetDays(requestScope(req), query)
+  }
+
   @RequirePermission('attendance.attendance_record.manage', 'attendance.signed_sheet.read')
   @Get()
   async list(

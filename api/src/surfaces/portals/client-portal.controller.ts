@@ -8,6 +8,7 @@ import {
   type ClientSheetDailyQuery,
   type ClientSheetMonthlyQuery,
   type ClientSheetResponse,
+  type ClientWorkflowReasonsResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -15,6 +16,7 @@ import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import type { ActorContext } from '../workflow/index.js'
 import { createClientPortalService } from './portal.factories.js'
+import { readClientWorkflowReasons } from './client-workflow-reasons.service.js'
 
 /**
  * `ClientPortalController` — C-1/C-2's two reads (spec §2.10, §4). `portals.client.view`
@@ -41,6 +43,12 @@ function actorContextFrom(req: HttpRequest): ActorContext {
 
 @Controller('portal/client')
 export class ClientPortalController {
+  @RequirePermission('portals.client.view')
+  @Get('workflow-reasons')
+  async workflowReasons(@Req() req: HttpRequest): Promise<ClientWorkflowReasonsResponse> {
+    return readClientWorkflowReasons(requestScope(req).principal.legalEntityId)
+  }
+
   /** `GET /portal/client/departments` — the session's own departments (PD-473). */
   @RequirePermission('portals.client.view')
   @Get('departments')

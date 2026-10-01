@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
 import { instantString } from '../attendance/enums.js'
-import { approvalPathStepSchema } from './action.js'
+import { approvalPathStationSchema, approvalPathStepSchema, approvalRouteOptionSchema } from './action.js'
+import { approvalStationRowSchema } from './chain.js'
 import { pageQuerySchema } from '../pagination.js'
 import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
 import { createAdvanceSchema } from '../payroll/advance.js'
@@ -21,6 +22,10 @@ const nonNegativeInt = z.int().nonnegative()
 export const clientSheetDailyQuerySchema = z.strictObject({
   department_id: id,
   date: dateString,
+  with_receipt: z.preprocess(
+    (value) => value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value,
+    z.boolean().optional(),
+  ),
 })
 export type ClientSheetDailyQuery = z.infer<typeof clientSheetDailyQuerySchema>
 
@@ -28,6 +33,10 @@ export type ClientSheetDailyQuery = z.infer<typeof clientSheetDailyQuerySchema>
 export const clientSheetMonthlyQuerySchema = z.strictObject({
   department_id: id,
   period: periodString,
+  with_receipt: z.preprocess(
+    (value) => value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value,
+    z.boolean().optional(),
+  ),
 })
 export type ClientSheetMonthlyQuery = z.infer<typeof clientSheetMonthlyQuerySchema>
 
@@ -74,13 +83,20 @@ export const clientPortalSheetSchema = z.strictObject({
   state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
   current_station_id: id.nullable(),
   current_station_since: instantString.nullable(),
+  /** Station in the active head group where this client user is eligible to act. */
+  action_station_id: id.nullable(),
   client_station_id: id.nullable(),
   at_client_station: z.boolean(),
   worker_count: nonNegativeInt,
   payable_seconds: nonNegativeInt,
+  chain_stations: z.array(approvalPathStationSchema),
   path: z.array(approvalPathStepSchema),
+  allowed_next: z.array(approvalStationRowSchema),
+  route_options: z.array(approvalRouteOptionSchema),
+  dual_progress: z.strictObject({ required: nonNegativeInt, received: nonNegativeInt }).nullable(),
   latest_rejection: z.strictObject({
     reason_code_id: id,
+    reason_ar: z.string().min(1),
     note: z.string().nullable(),
     at: instantString,
   }).nullable(),
@@ -99,12 +115,25 @@ export const clientSheetResponseSchema = z.strictObject({
   pending_count: nonNegativeInt,
   /** Flagged sheets among pending_count. */
   flagged_count: nonNegativeInt,
+  batch_options: z.array(z.strictObject({
+    station_id: id,
+    pending_count: nonNegativeInt,
+    flagged_count: nonNegativeInt,
+    expected_count: nonNegativeInt,
+    view_receipt_id: id.nullable(),
+  })),
   /** Convenience station for the current client-station queue; sheet.current_station_id
    *  is authoritative when a period spans chain versions. */
   station_id: id.nullable(),
   view_receipt_id: id.nullable(),
 })
 export type ClientSheetResponse = z.infer<typeof clientSheetResponseSchema>
+
+/** Fixed workflow reason catalogue read for external approvers. */
+export const clientWorkflowReasonsResponseSchema = z.strictObject({
+  rows: z.array(z.strictObject({ id, name_ar: z.string().min(1), requires_note: z.boolean() })),
+})
+export type ClientWorkflowReasonsResponse = z.infer<typeof clientWorkflowReasonsResponseSchema>
 
 /**
  * `GET /portal/client/departments` (PD-473): the departments the SESSION may open a

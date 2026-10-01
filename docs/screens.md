@@ -99,6 +99,7 @@ The heart of the product.
 |---|---|---|---|
 | **T-1** | **Monthly attendance grid (employee × day)** | **Dual** | **The most-used screen in the system.** Sticky header, frozen name column, `font-mono` compact cells; semantic tints; manual-adjustment corner mark; source flag per cell; **F2 = enter attendance** (`DS-56`, `DS-57`, `DS-55`). Full spec below |
 | T-2 | Daily department sheet | **Touch** | One department, one day; suggested fill pre-loaded; edit exceptions only; sign-off |
+| T-16 | Approval inbox | Desktop | Returned first, waiting approvals, scoped filters, routed approval/rejection, history, returned edits, common-destination batch approval |
 | T-3 | Weekly department sheet | **Touch** | Same, one week |
 | T-4 | Per-employee month | **Dual** | One person across all contracts; per-contract split visible |
 | T-5 | Import console | Desktop | Batch list, source, window, row counts, quarantined, **cleaning report**, re-run |

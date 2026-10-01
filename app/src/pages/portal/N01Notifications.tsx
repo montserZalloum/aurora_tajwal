@@ -58,6 +58,7 @@ const KIND_META: Record<NotificationKind, { icon: React.ReactNode; tone: Tone; l
   contract_expired: { icon: <FileWarning className="w-4 h-4" />, tone: 'red', label: 'انتهاء عقد تجاري' },
   classification_missing: { icon: <FileWarning className="w-4 h-4" />, tone: 'amber', label: 'تصنيف الشهر غير مكتمل' },
   report_ready: { icon: <FileWarning className="w-4 h-4" />, tone: 'blue', label: 'اكتمل تشغيل التقرير' },
+  approval_arrived: { icon: <Inbox className="w-4 h-4" />, tone: 'blue', label: 'وصول كشف للاعتماد' },
 }
 
 /**

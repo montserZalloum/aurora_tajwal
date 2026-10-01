@@ -5,6 +5,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import { approvalStationRowSchema, approvalStatsResponseSchema } from '@tajwal/contracts'
 import type {
   ApprovalChainWithStations,
   ApprovalStationRow,
@@ -213,8 +214,8 @@ export function useUpdateStation(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ chainId, stationId, body }: { chainId: string; stationId: string; body: UpdateStationInput }) =>
-        api.put<ApprovalStationRow>(`/approval-chains/${chainId}/stations/${stationId}`, body),
+      mutationFn: async ({ chainId, stationId, body }: { chainId: string; stationId: string; body: UpdateStationInput }) =>
+        approvalStationRowSchema.parse(await api.put<unknown>(`/approval-chains/${chainId}/stations/${stationId}`, body)),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },
@@ -248,7 +249,7 @@ export function useApprovalStats(
   return useQuery(
     {
       queryKey: KEYS.stats(departmentId),
-      queryFn: () => api.get<ApprovalStatsResponse>(qs ? `/approvals/stats?${qs}` : '/approvals/stats'),
+      queryFn: async () => approvalStatsResponseSchema.parse(await api.get<unknown>(qs ? `/approvals/stats?${qs}` : '/approvals/stats')),
       enabled: hasProvider && (options?.enabled ?? true),
     },
     client,

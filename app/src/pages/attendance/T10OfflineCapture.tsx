@@ -32,6 +32,7 @@ import {
   useOutbox,
   useOutboxDepth,
   usePendingSheetCount,
+  useReceipts,
   type CaptureRowInput,
 } from '../../pwa'
 import type { ScreenDef } from '../../nav/screens'
@@ -270,6 +271,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the outbox-derived state: lock and KPIs are the SAME rows T-11 renders ──────────────
   const outboxRows = useOutbox()
+  const receipts = useReceipts(50)
+  const rejectedSheetReceipts = (receipts ?? []).filter((receipt) => receipt.kind === 'sheet_sign' && receipt.result === 'rejected')
   const outboxDepthValue = useOutboxDepth()
   const pendingSheetCountValue = usePendingSheetCount()
   // LOCKED = the outbox already holds a sheet_sign for this (department, date) — derived,
@@ -614,6 +617,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {justQueued && (
         <Callout tone="emerald" icon={<CheckCheck className="w-4 h-4" />} className="shrink-0">
           تم حفظ الكشف محلياً وإضافته للصادر — لا يتطلب اتصالاً الآن. راجع «حالة المزامنة» (T-11) لمتابعة الإرسال.
+        </Callout>
+      )}
+
+      {rejectedSheetReceipts.length > 0 && (
+        <Callout data-testid={TESTIDS.t10.rejectionReceipt} tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم توقيع كشف" className="shrink-0">
+          <ul className="space-y-1.5">
+            {rejectedSheetReceipts.slice(0, 5).map((receipt) => (
+              <li key={receipt.idempotency_key} data-row-key={receipt.idempotency_key} className="border-t border-red-100 pt-1.5 first:border-0 first:pt-0">
+                <p>{receipt.rejection_reason || 'لم يقبل الخادم توقيع الكشف.'}</p>
+                <time className="num text-[10px] text-red-700">{fmtDateTime(receipt.synced_at)}</time>
+              </li>
+            ))}
+          </ul>
         </Callout>
       )}
 

@@ -8,8 +8,10 @@ export {
   auditListQuerySchema,
   overrideAuditListQuerySchema,
   reasonCodeListQuerySchema,
+  reasonCodeListResponseSchema,
+  attendanceCorrectionReasonsResponseSchema,
 } from './audit.js'
-export type { AuditListQuery, OverrideAuditListQuery, ReasonCodeListQuery } from './audit.js'
+export type { AuditListQuery, OverrideAuditListQuery, ReasonCodeListQuery, ReasonCodeListResponse, AttendanceCorrectionReasonsResponse } from './audit.js'
 
 export {
   ListResponseSchema,
