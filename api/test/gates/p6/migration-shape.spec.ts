@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { ownerPool } from '../../setup.js'
 
 /**
- * Re-pinned by PD-650/PD-652/PD-653: attendance approvals are daily-sheet
- * instances with an immutable path and snapshots. No approval rows are
- * backfilled; attendance_record's old status columns remain a phase-1 projection.
+ * PD-656 removes payroll_eligible as an approval signal. The legacy station
+ * projection remains until phase 4 migrates its attendance editor reader.
  */
 
 async function columnsOf(table: string): Promise<Set<string>> {
@@ -16,7 +15,7 @@ async function columnsOf(table: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.column_name))
 }
 
-describe('gates/p6 · PD-650/652/653 approval routing schema', () => {
+describe('gates/p6 · PD-650/652/653/656 approval routing schema', () => {
   it('adds required/preparer and stops forcing client_rep to be non-holding', async () => {
     const { rows: column } = await ownerPool().query<{ is_nullable: string; column_default: string | null }>(
       `SELECT is_nullable, column_default FROM information_schema.columns
@@ -69,13 +68,31 @@ describe('gates/p6 · PD-650/652/653 approval routing schema', () => {
     expect(eventCheck[0]?.definition).toContain('changed_after_submit')
   })
 
-  it('extends approval_action for sheet submissions while preserving temporary attendance projections', async () => {
+  it('extends approval_action, exposes the predicate source, and drops payroll_eligible', async () => {
     const actionColumns = await columnsOf('approval_action')
     for (const field of ['instance_id', 'group_id', 'carried']) expect(actionColumns.has(field)).toBe(true)
     const recordColumns = await columnsOf('attendance_record')
-    for (const field of ['payroll_eligible', 'status', 'current_station_id', 'current_station_since']) {
-      expect(recordColumns.has(field), `attendance_record.${field} remains during phase 1`).toBe(true)
+    expect(recordColumns.has('status'), 'status remains as a display projection').toBe(true)
+    expect(recordColumns.has('payroll_eligible'), 'attendance_record.payroll_eligible is retired by 1123').toBe(false)
+    for (const field of ['current_station_id', 'current_station_since', 'escalated_at']) {
+      expect(recordColumns.has(field), `attendance_record.${field} remains for the phase-4 editor reader`).toBe(true)
     }
+
+    const { rows: view } = await ownerPool().query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.views
+        WHERE table_schema = 'public' AND table_name = 'attendance_day_approval'`,
+    )
+    expect(view).toHaveLength(1)
+    const predicateColumns = await columnsOf('attendance_day_approval')
+    for (const field of ['attendance_record_id', 'daily_sheet_id', 'instance_state', 'current_station_id', 'approved_fingerprint']) {
+      expect(predicateColumns.has(field), `attendance_day_approval.${field} is required`).toBe(true)
+    }
+    const { rows: stationProjectionCheck } = await ownerPool().query(
+      `SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'attendance_record'::regclass
+          AND conname = 'attendance_record_station_matches_status'`,
+    )
+    expect(stationProjectionCheck).toHaveLength(1)
 
     const { rows: decisionCheck } = await ownerPool().query<{ definition: string }>(
       `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint

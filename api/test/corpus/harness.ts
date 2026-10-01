@@ -37,6 +37,7 @@ import {
 import { ownerPool } from '../setup.js'
 import { legalCoverHoursFor } from './cover-hours.js'
 import { columnLineTypes, columnMeasure, corpusProfileFor, leaveColumnKindOf } from './profiles.js'
+import { completeDepartmentDaysFixture } from '../fixtures/approval/complete-sheets.js'
 
 type DecValue = InstanceType<typeof Dec>
 
@@ -802,9 +803,13 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         // 05/shutdown has one department across two months; let the caller classify that
         // complete department-month once after all 456 people are seeded instead of making
         // one nearly identical classification run for every person and half-month.
-        const month = await seedPayrollMonthFixture(
-          unit.ref === '05/shutdown' ? { ...options, classify: false } : options,
-        )
+        const month = await seedPayrollMonthFixture({
+          ...options,
+          ...(unit.ref === '05/shutdown' ? { classify: false } : {}),
+          // Corpus employees share department-day sheets. Complete them once after every
+          // row and the profile's classification are final, through the approval engine.
+          approvalState: 'unsigned',
+        })
         org = month.org
         departmentId = departmentId ?? month.department.id
         if (employee.pay_allowance && isPositiveMoney(employee.pay_allowance)) {
@@ -1581,15 +1586,23 @@ export async function collectRunLines(
 }
 
 /**
- * PD-401 item 4: the payment version for the unit's period — named by
- * `{department_id, year_month}` (PD-400) or by the cycle (05/shutdown) — then assemble
- * and settle every person, then collect the lines. A per-person settle failure is a
- * note, never a throw: the harness must reach the diff.
+ * PD-401 item 4: create and compute the payment version for the unit's period — named by
+ * `{department_id, year_month}` (PD-400) or by the cycle (05/shutdown). `loadExceptions`
+ * applies the unit's declared workbook inputs while that run is completed but unfrozen,
+ * then freezes it and assembles/settles every person from that frozen payment version.
  */
 export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<CorpusRun> {
   const runService = createPayrollRunService()
-  const settlementService = createSettlementService()
   const ctx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: context.entity.id }
+  const cycleInput = unit.inputs.cycle as { halves?: Array<{ year_month: string }> } | null
+  const approvalPeriods = context.cycleId && cycleInput?.halves?.length
+    ? [...new Set(cycleInput.halves.map((half) => half.year_month))]
+    : [context.period]
+  const classifier = createClassificationRunner()
+  for (const period of approvalPeriods) {
+    await classifier.run({ scope: 'department', ref: context.departmentId, period }, ctx)
+    await completeDepartmentDaysFixture({ departmentId: context.departmentId, yearMonth: period })
+  }
   let started: { run_id: string }
   try {
     started = await runService.start(
@@ -1615,26 +1628,12 @@ export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<
       failure: `RUN FAILED at start: ${String(error)}`,
     }
   }
-  const notes: string[] = []
-  for (const [personKey, month] of Object.entries(context.months)) {
-    try {
-      const assembled = await settlementService.assemble(
-        context.cycleId
-          ? { pay_cycle_id: context.cycleId, person_id: month.person.id }
-          : { period: context.period, person_id: month.person.id },
-        ctx,
-      )
-      await settlementService.settle(assembled.settlement.id, ctx)
-    } catch (error) {
-      notes.push(`settle failed · ${personKey}: ${String(error)}`)
-    }
-  }
   const collected = await collectRunLines(unit, context, started.run_id)
   return {
     runId: started.run_id,
     period: unit.profile.period,
     lines: collected.lines,
-    notes: [...notes, ...collected.notes],
+    notes: collected.notes,
   }
 }
 
@@ -1652,7 +1651,10 @@ export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<
  *   · a `خاصة`/declared-region hour cell with no line (an unproduced leave column) stays
  *     `accepted` — no money line can be invented for an hours column.
  *
- * The lines are RE-COLLECTED here so the diff reads the POST-override amounts.
+ * The payment run remains completed but unfrozen while these inputs are applied. After the
+ * override pass, this function freezes that run, assembles/settles every person from the
+ * frozen payment version, and re-collects lines so the diff reads post-override amounts and
+ * the corresponding settled net_payable.
  */
 export async function loadExceptions(
   unit: CorpusUnit,
@@ -1846,27 +1848,27 @@ export async function loadExceptions(
     }
   }
 
-  // Ruling 3 (T27-C4): an APPLIED override is part of the corpus input, so the
-  // settlement it moves must be re-assembled from the overridden lines. `runUnit`
-  // settles BEFORE any override exists, and `assemble` returns a live settlement as-is,
-  // so a stale `net_payable` otherwise survives every override — the `BU`/`BO`/`BQ`
-  // total then reads (d) with no component able to explain it. Supersede the live
-  // settlement (0518's partial UNIQUE index is over LIVE rows only) and re-assemble +
-  // settle the person from the post-override slips.
-  const touchedPeople = new Set<string>()
-  for (const entry of loaded) {
-    if (entry.outcome !== 'applied') continue
-    const month = context.months[entry.exception.person_key]
-    if (month) touchedPeople.add(month.person.id)
-  }
-  if (touchedPeople.size > 0) {
+  // PD-656: apply all corpus inputs before freezing; settlement selectors now accept only
+  // frozen payment versions. No settlement exists yet, so assemble every person once from
+  // the final post-override slips instead of trying to reopen one after it was settled.
+  if (run.failure === undefined) {
     const settlementService = createSettlementService()
+    const runService = createPayrollRunService()
     const settleCtx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: entity.id }
-    for (const personId of touchedPeople) {
-      try {
-        await settleAfterOverride(settlementService, settleCtx, context, personId, run.runId)
-      } catch (error) {
-        run.notes.push(`re-settle after override failed · ${personId}: ${String(error)}`)
+    let frozen = false
+    try {
+      await runService.freeze(run.runId, settleCtx)
+      frozen = true
+    } catch (error) {
+      run.notes.push(`freeze failed after corpus overrides: ${String(error)}`)
+    }
+    if (frozen) {
+      for (const [personKey, month] of Object.entries(context.months)) {
+        try {
+          await settleAfterOverride(settlementService, settleCtx, context, month.person.id, run.runId)
+        } catch (error) {
+          run.notes.push(`settle failed · ${personKey}: ${String(error)}`)
+        }
       }
     }
   }
@@ -1881,13 +1883,9 @@ export async function loadExceptions(
 }
 
 /**
- * PD-417 (T27-C4): a re-assembled settlement for a person whose line an override moved.
- *
- * The override service SUPERSEDES the person's settlement when it applies and — since
- * P5-FIX-09 — returns the superseded settlement's slips to `computed` (status only,
- * PD-374), so the month re-assembles on the post-override lines exactly as spec §2.17's
- * reopen path does. The harness only re-assembles and settles; it never touches a slip's
- * status itself.
+ * PD-656: assemble a person's settlement after the corpus overrides have been applied and
+ * the payment run has frozen. `assemble` then reads the run's final slips through the
+ * frozen-payment selector; the harness never changes slip status directly.
  */
 async function settleAfterOverride(
   service: ReturnType<typeof createSettlementService>,

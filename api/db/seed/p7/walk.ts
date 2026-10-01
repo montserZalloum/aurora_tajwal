@@ -15,6 +15,8 @@ import { clientId, siteId as siteIdFromSeedCode, userAccountId } from '../p1/key
 import { today } from '../../../src/platform/time.js'
 import type { SignSheetInput } from '@tajwal/contracts'
 import { ulid } from 'ulid'
+import { registerAttendanceDayApprovalReader } from '../../../src/kernel/approval/index.js'
+import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
 
 const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`
 const PERIOD_START = `${PERIOD}-01`
@@ -48,7 +50,7 @@ type StationTarget = {
   allows_dual: boolean
 }
 type SeedActor = { id: string; realm: 'staff' | 'external' }
-type RecordState = { id: string; status: string; current_station_id: string | null }
+type RecordState = { id: string; status: string }
 
 async function defaultEntityId(): Promise<string> {
   const { rows } = await ownerPool().query<{ id: string }>(
@@ -125,7 +127,7 @@ async function selectTargetContract(siteId: string, attendanceType: string): Pro
 
 async function recordsForContract(contractId: string): Promise<RecordState[]> {
   const { rows } = await ownerPool().query<RecordState>(
-    `SELECT id, status, current_station_id
+    `SELECT id, status
        FROM attendance_record
       WHERE employment_contract_id = $1
         AND entry_date >= $2::date AND entry_date < $3::date
@@ -400,6 +402,64 @@ async function approveSheet(sheet: SheetTarget): Promise<void> {
   }
   if (instance.state !== 'completed') {
     throw new Error(`p7 walk: sheet ${sheet.id} stopped at ${instance.state}/${instance.current_station_id}`)
+  }
+}
+
+/**
+ * Complete every attendance sheet in one department-month through the workflow services.
+ * Payroll's seed uses the same walk as the billing seed so the approval fingerprint is
+ * produced by the real sign/approve path, including a client's external final station.
+ */
+export async function approveDepartmentMonthForPayroll(departmentId: string, period: string): Promise<void> {
+  registerSignSubscriptions()
+  registerAttendanceDayApprovalReader(readAttendanceDayApprovals)
+  const [year, month] = period.split('-').map(Number)
+  if (!year || !month || month < 1 || month > 12) throw new Error(`p7 walk: invalid period ${period}`)
+  const start = `${period}-01`
+  const next = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`
+  const { rows: days } = await ownerPool().query<{
+    legal_entity_id: string
+    site_id: string
+    department_id: string
+    sheet_date: string
+  }>(
+    `SELECT DISTINCT ar.legal_entity_id, d.site_id, ar.department_id, ar.entry_date::text AS sheet_date
+       FROM attendance_record ar JOIN department d ON d.id = ar.department_id
+      WHERE ar.department_id = $1 AND ar.entry_date >= $2::date AND ar.entry_date < $3::date
+      ORDER BY ar.entry_date::text`,
+    [departmentId, start, next],
+  )
+  for (const day of days) {
+    await ownerPool().query(
+      `INSERT INTO daily_sheet (id, legal_entity_id, site_id, department_id, sheet_date, status)
+       VALUES ($1, $2, $3, $4, $5::date, 'open')
+       ON CONFLICT (department_id, sheet_date) DO NOTHING`,
+      [ulid(), day.legal_entity_id, day.site_id, day.department_id, day.sheet_date],
+    )
+  }
+  const { rows: sheets } = await ownerPool().query<SheetTarget>(
+    `SELECT ds.id, ds.sheet_date::text AS sheet_date, ds.legal_entity_id,
+            ds.site_id, ds.department_id, s.client_id
+       FROM daily_sheet ds
+       JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
+      WHERE ds.department_id = $1 AND ds.sheet_date >= $2::date AND ds.sheet_date < $3::date
+        AND EXISTS (
+          SELECT 1 FROM attendance_record ar
+           WHERE ar.legal_entity_id = ds.legal_entity_id
+             AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+        )
+      ORDER BY ds.sheet_date::text, ds.id`,
+    [departmentId, start, next],
+  )
+  for (const sheet of sheets) {
+    const chainId = await chainIdForSheet(sheet)
+    const stations = await stationsForChain(chainId)
+    if (stations.some((station) => station.station_kind === 'client_rep')) {
+      const client = CLIENTS.find((candidate) => clientId(candidate.id) === sheet.client_id)
+      if (!client) throw new Error(`p7 walk: no seeded client metadata for ${sheet.client_id}`)
+      await ensureClientApprover(client.id)
+    }
+    await approveSheet(sheet)
   }
 }
 

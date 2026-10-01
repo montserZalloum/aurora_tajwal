@@ -27,10 +27,8 @@ import type { ChainWorldActors } from './subjects.js'
  * dated **May 2026** rather than `perf-shutdown-456.ts`'s August (spec §6: "contracts
  * in May 2026"), which is why the 456-person population is rebuilt here rather than
  * imported: reusing that file's `seedPerfCohort()` would leave `effective_from`
- * wrong for this fixture's own month. `current_station_id`/`current_station_since`
- * is likewise ONE `UPDATE … WHERE employment_contract_id = ANY(…)` — the same pair
- * `chains.ts`'s `seedSubjectAtStation` sets per-record, batched — never 456 (or
- * 14,136) calls to that helper.
+ * wrong for this fixture's own month. Attendance station state now lives on approval
+ * instances; this bulk legacy worker-day benchmark does not create workflow instances.
  *
  * **The 25 flags are the SUBJECT of M3, never its outcome** (CONVENTIONS §5): each
  * is written by inserting the row the `approval_subject_flag` view (0607) or the
@@ -374,12 +372,10 @@ export async function seedShutdownBatchFixture(app: TestApp): Promise<ShutdownBa
     )
   }
 
-  const placedAt = '2026-06-01T06:00:00Z'
   const placement = await ownerPool().query(
-    `UPDATE attendance_record
-        SET status = 'in_chain', current_station_id = $2, current_station_since = $3::timestamptz
+    `UPDATE attendance_record SET status = 'in_chain'
       WHERE employment_contract_id = ANY($1::text[])`,
-    [contractIds, station.id, placedAt],
+    [contractIds],
   )
   if (placement.rowCount !== HEADCOUNT * DAYS_IN_MONTH) {
     throw new Error(

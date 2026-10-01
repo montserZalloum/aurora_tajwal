@@ -140,11 +140,7 @@ export async function resetAttendanceApprovalState(): Promise<void> {
     await client.query(`DELETE FROM client_approval`)
     await client.query(`DELETE FROM approval_instance`)
     await client.query(`DELETE FROM station_view_receipt`)
-    await client.query(`UPDATE attendance_record
-        SET status = 'captured', current_station_id = NULL,
-            current_station_since = NULL, escalated_at = NULL
-      WHERE status <> 'captured' OR current_station_id IS NOT NULL
-         OR current_station_since IS NOT NULL OR escalated_at IS NOT NULL`)
+    await client.query(`UPDATE attendance_record SET status = 'captured' WHERE status <> 'captured'`)
     await client.query(`UPDATE daily_sheet
         SET status = 'open', supervisor_signed_by = NULL, supervisor_signed_at = NULL,
             supervisor_signed_title_ar = NULL, client_signed_by = NULL,

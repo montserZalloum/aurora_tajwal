@@ -18,6 +18,7 @@ import {
 } from '../../fixtures/p7/engine-world.js'
 import { insertRow, seedDocumentsWorld, writeContext } from '../../fixtures/p7/documents-world.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 /**
  * `api/test/gates/p7/run-line-kinds.spec.ts` — gate.md rows 15, 18 and 19;
@@ -181,7 +182,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     )
     expect((await runCounts(first.run_id)).records, 'a captured record is not billed and does not hold the run').toBe(0)
 
-    await ownerPool().query('UPDATE attendance_record SET status = \'approved\' WHERE id = $1', [record.id])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await expect(
       service.start(
         { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },

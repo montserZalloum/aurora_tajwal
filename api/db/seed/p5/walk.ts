@@ -15,6 +15,9 @@ import {
 import { ownerPool } from '../owner-pool.js'
 import { payrollQueueSlaFor } from '../../../src/money/payroll/queue-sla.js'
 import { employmentContractId, personId, workPackageId } from '../p1/keys.js'
+import { loadChains } from '../p6/chains.js'
+import { approveDepartmentMonthForPayroll } from '../p7/walk.js'
+import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
 import { leaveTypeId, payrollReasonCodeId } from './keys.js'
 import {
   WALK_REFERENCE_DEPARTMENT_ID,
@@ -448,26 +451,106 @@ const RUN_DEPARTMENTS: ReadonlyArray<{ site: string; code: string; close: boolea
   { site: 'TAD', code: 'TAD-D03', close: true }, // item 11 closed period with a slip
 ]
 
+function isApprovalBasisMismatch(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const details = (error as { details?: unknown }).details
+  if (typeof details !== 'object' || details === null) return false
+  const items = (details as { items?: unknown }).items
+  if (!Array.isArray(items)) return false
+  return items.some((candidate: unknown) => {
+    if (typeof candidate !== 'object' || candidate === null) return false
+    const item = candidate as { kind?: unknown; reason_counts?: unknown }
+    if (item.kind !== 'unapproved_days' || typeof item.reason_counts !== 'object' || item.reason_counts === null) {
+      return false
+    }
+    return Number((item.reason_counts as { changed_since_run_start?: unknown }).changed_since_run_start ?? 0) > 0
+  })
+}
+
+async function startFreshPaymentRun(periodId: string): Promise<{ runId: string; status: string | undefined }> {
+  // Run start enforces the accounting-period lifecycle; only a required new computation
+  // reopens a closed walk period. Approval restoration and freezing do not.
+  await ownerPool().query(
+    `UPDATE accounting_period SET status = 'open', approved_by = NULL, approved_at = NULL, closed_at = NULL
+      WHERE id = $1 AND status <> 'open'`,
+    [periodId],
+  )
+  const started = await createPayrollRunService().start(
+    { accounting_period_id: periodId, version_kind: 'payment' },
+    WALK_CTX,
+  )
+  const status = (await one<{ status: string }>('SELECT status FROM payroll_run WHERE id = $1', [started.run_id]))?.status
+  return { runId: started.run_id, status }
+}
+
+async function reopenClosedPeriodForApprovalRebuild(
+  departmentId: string,
+  periodId: string,
+  period: string,
+): Promise<void> {
+  const { rows: periodRows } = await ownerPool().query<{ status: string; legal_entity_id: string }>(
+    'SELECT status, legal_entity_id FROM accounting_period WHERE id = $1',
+    [periodId],
+  )
+  const row = periodRows[0]
+  if (row?.status !== 'closed') return
+
+  const approvals = await readAttendanceDayApprovals(ownerPool(), {
+    legalEntityId: row.legal_entity_id,
+    fromDate: `${period}-01`,
+    toDate: `${period}-${String(daysInMonth(period)).padStart(2, '0')}`,
+    departmentId,
+  })
+  if (approvals.length === 0 || approvals.every((approval) => approval.approved)) return
+
+  // P5's workflow seed updates the display projection as it signs sheets, and the closed
+  // period trigger correctly protects that projection. Reopen only when a prior P6 reset
+  // or stale fingerprint left real attendance approvals to reconstruct; ordinary reseeds
+  // retain the closed TAD witness.
+  await ownerPool().query(
+    `UPDATE accounting_period SET status = 'open', approved_by = NULL, approved_at = NULL, closed_at = NULL
+      WHERE id = $1 AND status = 'closed'`,
+    [periodId],
+  )
+}
+
 async function loadDepartmentRuns(): Promise<void> {
+  await loadChains()
   for (const department of RUN_DEPARTMENTS) {
     const departmentId = await departmentIdByCode(department.site, department.code)
-    await ensureClassification(departmentId, PERIOD)
     const periodId = walkAccountingPeriodId(department.code, PERIOD)
-    const existing = await one<{ id: string }>(
-      `SELECT id FROM payroll_run WHERE accounting_period_id = $1 AND version_kind = 'payment' LIMIT 1`,
+    await ensureClassification(departmentId, PERIOD)
+    await reopenClosedPeriodForApprovalRebuild(departmentId, periodId, PERIOD)
+    await approveDepartmentMonthForPayroll(departmentId, PERIOD)
+    const existing = await one<{ id: string; status: string }>(
+      `SELECT id, status FROM payroll_run
+        WHERE accounting_period_id = $1 AND version_kind = 'payment'
+        ORDER BY sequence DESC LIMIT 1`,
       [periodId],
     )
-    if (!existing) {
-      // `start` refuses a non-open period (`resolveSubjectScope`, service.ts:86). A
-      // partially-seeded database can hold this period closed with no run; the walk owns
-      // the period's state in that window, so reopen it before starting. The idempotent
-      // path (run already exists) never reaches this.
-      await ownerPool().query(
-        `UPDATE accounting_period SET status = 'open', approved_by = NULL, approved_at = NULL, closed_at = NULL
-          WHERE id = $1 AND status <> 'open'`,
-        [periodId],
-      )
-      await createPayrollRunService().start({ accounting_period_id: periodId, version_kind: 'payment' }, WALK_CTX)
+    let runId = existing?.id
+    let runStatus = existing?.status
+    if (!existing || runStatus === 'halted' || runStatus === 'failed') {
+      const started = await startFreshPaymentRun(periodId)
+      runId = started.runId
+      runStatus = started.status
+    }
+    // PD-656 permits settlement only from a frozen payment version. The seed's payable
+    // months therefore exercise the same gate as close: after the engine has approved
+    // each sheet, freeze the completed payment run before settlement fixtures consume it.
+    if (runId && runStatus === 'completed') {
+      try {
+        await createPayrollRunService().freeze(runId, WALK_CTX)
+      } catch (error) {
+        // Runs made before 1124, or runs whose approvals were rebuilt after P6's reset,
+        // have no matching start basis. They remain immutable evidence; a new run captures
+        // today's legitimate engine approvals before this dev walk can pay it.
+        if (!isApprovalBasisMismatch(error)) throw error
+        const replacement = await startFreshPaymentRun(periodId)
+        runId = replacement.runId
+        runStatus = replacement.status
+        if (runId && runStatus === 'completed') await createPayrollRunService().freeze(runId, WALK_CTX)
+      }
     }
   }
   // item 11: TAD-D03's period is CLOSED so an override apply on its slip is `PeriodClosed`.
@@ -476,7 +559,37 @@ async function loadDepartmentRuns(): Promise<void> {
     `UPDATE accounting_period
         SET status = 'closed', proposed_by = COALESCE(proposed_by, $2),
             approved_by = $3, proposed_at = COALESCE(proposed_at, now()), approved_at = now(), closed_at = now()
-      WHERE id = $1`,
+      WHERE id = $1
+        AND (status <> 'closed' OR proposed_by IS NULL OR approved_by IS DISTINCT FROM $3
+          OR proposed_at IS NULL OR approved_at IS NULL OR closed_at IS NULL)`,
+    [walkAccountingPeriodId('TAD-D03', PERIOD), proposer, approver],
+  )
+}
+
+/** P6 resets attendance for its QA baseline; the full seed restores P5's payable months after that reset. */
+export async function restorePayrollApprovalState(): Promise<void> {
+  await loadChains()
+  for (const department of RUN_DEPARTMENTS) {
+    const departmentId = await departmentIdByCode(department.site, department.code)
+    // P6 resets approval instances. Rebuild their evidence through the engine without
+    // reopening TAD unless the reset actually removed its approvals; no new run starts here.
+    await reopenClosedPeriodForApprovalRebuild(
+      departmentId,
+      walkAccountingPeriodId(department.code, PERIOD),
+      PERIOD,
+    )
+    await approveDepartmentMonthForPayroll(departmentId, PERIOD)
+  }
+  // The full dev seed keeps the same closed TAD witness after P6 has reset the
+  // approval engine and the payroll months have been restored through it.
+  const [proposer, approver] = await staffActors()
+  await ownerPool().query(
+    `UPDATE accounting_period
+        SET status = 'closed', proposed_by = COALESCE(proposed_by, $2),
+            approved_by = $3, proposed_at = COALESCE(proposed_at, now()), approved_at = now(), closed_at = now()
+      WHERE id = $1
+        AND (status <> 'closed' OR proposed_by IS NULL OR approved_by IS DISTINCT FROM $3
+          OR proposed_at IS NULL OR approved_at IS NULL OR closed_at IS NULL)`,
     [walkAccountingPeriodId('TAD-D03', PERIOD), proposer, approver],
   )
 }

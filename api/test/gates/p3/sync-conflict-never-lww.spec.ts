@@ -464,11 +464,12 @@ describe(
               coversTo: dateOf(JULY, 31),
             })
 
-            // THE CENTRAL EDIT. `status` is one of the seven named columns (0301:320-326) —
+            // THE CENTRAL EDIT. `status` remains a display projection, and is one of the
+            // seven named columns (0301:320-326) —
             // chosen deliberately over the field THIS SCENARIO'S OWN command corrects
             // (payable_seconds, via to_seconds): PD-156/R-43's whole point is that the
-            // (PD-452, 0602: `approved` stands in for the central status change — the six
-            // phase-3 status values were never written and are gone from the CHECK.)
+            // PD-656 removes `payroll_eligible`; this test only pins the record-version
+            // trigger and does not use the projection as approval evidence.
             // natural central edit is not merely outside the seven, it is STRUCTURALLY
             // outside it, so the correction below could never serve double duty as its own
             // precondition. `PUT /attendance/{id}` (P3-T11's) does not exist yet, so a raw

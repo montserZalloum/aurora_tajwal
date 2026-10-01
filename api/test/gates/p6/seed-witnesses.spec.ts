@@ -175,7 +175,7 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       expect(stationIdByKind.client_rep, 'a Golden chain must have NO client_rep station').toBeUndefined()
       const { rows } = await ownerPool().query<{ n: number }>(
         `SELECT count(*)::int AS n FROM attendance_record
-          WHERE department_id = $1 AND status = 'captured' AND current_station_id IS NULL`,
+          WHERE department_id = $1 AND status = 'captured'`,
         [departmentId],
       )
       expect(rows[0]?.n, 'the phase-6 seed does not submit attendance records').toBeGreaterThan(0)
@@ -276,7 +276,7 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
              (SELECT count(*)::int FROM approval_instance_event) AS events,
              (SELECT count(*)::int FROM client_approval) AS client_items,
              (SELECT count(*)::int FROM attendance_record
-               WHERE status <> 'captured' OR current_station_id IS NOT NULL) AS positioned_records,
+               WHERE status <> 'captured') AS positioned_records,
              (SELECT count(*)::int FROM daily_sheet
                WHERE status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL) AS signed_sheets`,
         )

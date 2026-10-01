@@ -130,6 +130,7 @@ export type SeedChainFixtureOptions = {
   clientApprovalEnabled: boolean
   nameAr?: string
   validFrom?: string
+  validTo?: string | null
   /** Overrides spec §2.1's seeded minimum entirely when given. */
   stations?: SeedChainStationOption[]
 }
@@ -153,14 +154,15 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
   const stationInputs = options.stations ?? defaultStations(options.clientApprovalEnabled)
 
   await ownerPool().query(
-    `INSERT INTO approval_chain (id, scope_kind, scope_ref, name_ar, valid_from)
-     VALUES ($1, $2, $3, $4, $5::date)`,
+    `INSERT INTO approval_chain (id, scope_kind, scope_ref, name_ar, valid_from, valid_to)
+     VALUES ($1, $2, $3, $4, $5::date, $6::date)`,
     [
       chainId,
       scopeKind,
       options.scopeRef,
       options.nameAr ?? `سلسلة ${options.scopeRef}`,
       validFrom,
+      options.validTo ?? null,
     ],
   )
 
@@ -171,7 +173,9 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
       ? await ensureRoleId(station.escalatesToRoleCode)
       : null
     const derived = deriveFromStationKind(station.stationKind)
-    const stationId = fixtureId(`STN${chainId.slice(-4)}`, index + 1)
+    // Include enough of the chain id to avoid collisions when fixture n values differ
+    // before their final four digits (for example, 1 and 900001).
+    const stationId = fixtureId(`STN${chainId.slice(-8)}`, index + 1)
 
     await ownerPool().query(
       `INSERT INTO approval_station
@@ -213,20 +217,14 @@ export async function seedChainFixture(options: SeedChainFixtureOptions): Promis
 
 export type SeedSubjectAtStationOptions = {
   stationId: string
-  /** ISO instant. Defaults to `now()`. */
-  since?: string
 } & ({ recordId: string } | { record: SeedAttendanceRecordOptions })
 
 /**
  * Legacy phase-2/3 fixture only. P1 approval cases submit a daily sheet through
  * the engine and must not use this projection write as approval evidence.
  *
- * Places an EXISTING (or, given `record`, a freshly seeded) `attendance_record`
- * at a station by a plain UPDATE of `status = 'in_chain'`,
- * `current_station_id`, `current_station_since` — the CHECK
- * `attendance_record_station_matches_status` (0602:
- * `(status = 'in_chain') = (current_station_id IS NOT NULL)`) enforces the
- * pair travels together.
+ * Legacy phase-2/3 precondition only. It keeps the display status and station projection
+ * but does not create approval evidence; payroll gates read the daily-sheet predicate.
  *
  * USE THIS ONLY TO PLACE A SUBJECT BEFORE THE BEHAVIOUR UNDER TEST STARTS
  * (ORCHESTRATION §2.5 A — a fixture creates the SUBJECT, never the OUTCOME). A
@@ -239,13 +237,12 @@ export async function seedSubjectAtStation(
 ): Promise<{ recordId: string }> {
   const recordId =
     'recordId' in options ? options.recordId : (await seedAttendanceRecordFixture(options.record)).id
-  const since = options.since ?? new Date().toISOString()
-
   const { rowCount } = await ownerPool().query(
     `UPDATE attendance_record
-        SET status = 'in_chain', current_station_id = $2, current_station_since = $3::timestamptz
+        SET status = 'in_chain', current_station_id = $2,
+            current_station_since = now(), escalated_at = NULL
       WHERE id = $1`,
-    [recordId, options.stationId, since],
+    [recordId, options.stationId],
   )
   if (rowCount !== 1) {
     throw new Error(

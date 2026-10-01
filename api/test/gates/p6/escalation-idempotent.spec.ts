@@ -243,11 +243,11 @@ describe('gates/p6 · escalation-idempotent for daily-sheet instances', () => {
       [world.sheetId, world.firstStationId],
     )
     expect(actionRows[0]?.n).toBe(1)
-    const { rows: recordRows } = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
+    const { rows: recordRows } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM attendance_record WHERE id = $1',
       [world.recordId],
     )
-    expect(recordRows[0]).toEqual({ status: 'in_chain', current_station_id: world.secondStationId })
+    expect(recordRows[0]).toEqual({ status: 'in_chain' })
   })
 
   it('restarts the receiving station SLA clock after a return', async () => {

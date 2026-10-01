@@ -33,10 +33,10 @@ describe('gates/p6 · PD-656 sign enters the pinned daily-sheet chain', () => {
       [sheet.id],
     )
     expect(instance[0]).toEqual({ state: 'at_station', current_station_id: world.final.id })
-    const { rows: projected } = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
+    const { rows: projected } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM attendance_record WHERE id = $1',
       [world.records[0]!.id],
     )
-    expect(projected[0]).toEqual({ status: 'in_chain', current_station_id: world.final.id })
+    expect(projected[0]).toEqual({ status: 'in_chain' })
   })
 })

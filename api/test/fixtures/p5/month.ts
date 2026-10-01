@@ -11,6 +11,7 @@ import {
 import { seedHolidayFixture, seedRosterCoverFixture } from '../p2/index.js'
 import { seedAttendanceMonthFixture } from '../p3/index.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
 
 /**
  * `seedPayrollMonthFixture` — a person, one contract, a roster and a month of
@@ -125,6 +126,8 @@ export type SeedPayrollMonthOptions = {
   classify?: boolean
   /** Default `true`; `false` keeps the legacy untitled, unpriced contract for negative controls. */
   billingReady?: boolean
+  /** `completed` by default for normal payroll fixtures; approval-gate cases opt into `unsigned`. */
+  approvalState?: 'completed' | 'unsigned'
   /**
    * Days to write a ZERO-second RECORD for (INV-7: a typed zero is a record). Omitted by
    * default — the fixture never invents one.
@@ -311,6 +314,10 @@ export async function seedPayrollMonthFixture(
       MONTH_CTX,
     )
     classificationRunId = run_id
+  }
+
+  if (options.approvalState !== 'unsigned' && dayCount > 0) {
+    await completeDepartmentDaysFixture({ departmentId, yearMonth: options.period })
   }
 
   return {

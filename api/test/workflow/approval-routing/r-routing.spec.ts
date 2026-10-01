@@ -67,11 +67,11 @@ describe('R · signed daily-sheet routing', () => {
       [sheet.id],
     )
     expect(afterCompletion[0]?.n).toBe(2)
-    const { rows: projection } = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
+    const { rows: projection } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM attendance_record WHERE id = $1',
       [world.records[0]!.id],
     )
-    expect(projection[0]).toEqual({ status: 'approved', current_station_id: null })
+    expect(projection[0]).toEqual({ status: 'approved' })
   })
 
   it('Re-pinned by PD-652: a rotating final station completes on its first approval', async () => {
@@ -237,11 +237,11 @@ describe('R · signed daily-sheet routing', () => {
     expect(sheetRows[0]).toEqual({ status: 'open', supervisor_signed_at: null })
     const { rows: instances } = await ownerPool().query('SELECT id FROM approval_instance WHERE daily_sheet_id = $1', [sheet.id])
     expect(instances).toEqual([])
-    const { rows: recordRows } = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
+    const { rows: recordRows } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM attendance_record WHERE id = $1',
       [world.records[0]!.id],
     )
-    expect(recordRows[0]).toEqual({ status: 'captured', current_station_id: null })
+    expect(recordRows[0]).toEqual({ status: 'captured' })
   })
 
   it('refuses a non-forward destination without writing signature, instance, or action', async () => {

@@ -6,8 +6,8 @@ import { createHookRegistry } from '../../../platform/hooks.js'
  * E2E-R02-014 — payroll's OWN registry for a run reaching a finished status (CONVENTIONS
  * §1: the arrow is `WFL → PAY`/`WFL → DIS`, never the reverse; `money/disbursement`'s own
  * header: "money/disbursement imports money/payroll ... and NEVER the reverse"). A newer
- * completed (or halted — PD-406: a halted run is a finished run) payment run must refresh
- * the month's settlements, but `money/payroll/run` cannot import `money/disbursement` to do
+ * completed (or halted — PD-406: a halted run is a finished run) run and a newly frozen
+ * payment run can refresh the month's settlements, but `money/payroll/run` cannot import `money/disbursement` to do
  * it directly, so it fires this event and lets `surfaces/workflow` (which is allowed to
  * import both) register the disbursement-side reaction — the identical shape
  * `close/close-hooks.ts` already uses for the close.
@@ -23,7 +23,7 @@ export type RunFinishedEvent = {
   legalEntityId: string
   accountingPeriodId: string | null
   payCycleId: string | null
-  status: 'completed' | 'halted'
+  status: 'completed' | 'halted' | 'frozen'
   actor: WriteContext
 }
 

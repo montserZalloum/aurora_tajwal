@@ -200,8 +200,8 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     })
     const chain = await seedChainFixture({
       n: 111,
-      scopeKind: 'department',
-      scopeRef: proposed.org.openDepartmentId,
+      scopeKind: 'client',
+      scopeRef: proposed.org.clientId,
       clientApprovalEnabled: false,
     })
     const station = chain.stations[0]
@@ -210,7 +210,9 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       recordId: proposedRecord.id,
     })
     await expect(ownerPool().query(
-      `UPDATE attendance_record SET escalated_at = now() WHERE id = $1`, [proposedRecord.id],
+      `UPDATE attendance_record
+          SET status = 'captured', current_station_id = NULL, current_station_since = NULL, escalated_at = NULL
+        WHERE id = $1`, [proposedRecord.id],
     )).resolves.toBeDefined()
 
     const closed = await seedWorld(112, 'closed', '2026-04')
@@ -223,7 +225,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       status: 'captured',
     })
     await expect(ownerPool().query(
-      "UPDATE attendance_record SET status = 'approved' WHERE id = $1", [closedRecord.id],
+      "UPDATE attendance_record SET status = 'in_chain' WHERE id = $1", [closedRecord.id],
     )).rejects.toThrow(/closed.*inputs are frozen after close/s)
   })
 })

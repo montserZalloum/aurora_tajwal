@@ -1176,7 +1176,9 @@ export async function computeRun(
 
 /**
  * E2E-R02-014 — fires `runFinishedHooks` (`run-hooks.ts`) so a newer completed/halted run
- * (PD-406: a halted run is a finished run) can refresh the month's settlements. Runs AFTER
+ * (PD-406: a halted run is a finished run) can run its finish reaction. Settlement reads
+ * wait until the payment version is frozen, when `run/service.ts` fires the same hook again.
+ * Runs AFTER
  * `computeRun`'s own transaction commits, in its OWN transaction, and never rethrows:
  * `run/service.ts`'s `catch (error) { markRunFailed(runId); throw error }` around
  * `computeRun` would relabel an already-committed `completed`/`halted` run as `failed` if
@@ -1203,7 +1205,10 @@ export async function notifyRunFinished(
         [runId],
       )
       const row = rows[0]
-      if (!row || (row.status !== 'completed' && row.status !== 'halted')) return
+      if (
+        !row ||
+        (row.status !== 'completed' && row.status !== 'halted' && row.status !== 'frozen')
+      ) return
       await runFinishedHooks.run({
         tx,
         runId,

@@ -3,6 +3,7 @@ import {
   EID_2026,
   HOUR,
   P5_PERIOD_MAY,
+  approveAttendanceDaysFixture,
   payslipLines,
   seedAccountingPeriodFixture,
   seedPayrollMonthFixture,
@@ -63,6 +64,7 @@ describe('no-double-dip · monthly by the gap, daily by INV-4’s per-record uni
       hoursPerDay: 8,
       restWeekdays: [5],
       publicHolidays: EID_2026,
+      approvalState: 'unsigned',
     })
     const daily = await seedPayrollMonthFixture({
       org: monthly.org,
@@ -73,7 +75,9 @@ describe('no-double-dip · monthly by the gap, daily by INV-4’s per-record uni
       hoursPerDay: 8,
       restWeekdays: [5],
       publicHolidays: EID_2026,
+      approvalState: 'unsigned',
     })
+    await approveAttendanceDaysFixture({ departmentId: monthly.department.id, yearMonth: P5_PERIOD_MAY })
     const period = await seedAccountingPeriodFixture({
       departmentId: monthly.department.id,
       yearMonth: P5_PERIOD_MAY,

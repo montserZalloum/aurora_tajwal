@@ -109,11 +109,13 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
       versionKind: 'payment',
       accountingPeriodId: aprilPeriod.id,
       payCycleId: cycle.id,
+      status: 'frozen',
     })
     const mayRun = await seedPayrollRunFixture({
       versionKind: 'payment',
       accountingPeriodId: mayPeriod.id,
       payCycleId: cycle.id,
+      status: 'frozen',
     })
     await seedPayslipFixture({
       payrollRunId: aprilRun.id,

@@ -202,7 +202,9 @@ export function createAccountingPeriodService(
         // T05's freeze, never an UPDATE of `frozen` here: the payment version is frozen at
         // close (§2.17, PD-374). Freeze first, so a failed period update leaves a retryable
         // state rather than a closed period with an unfrozen snapshot.
-        await createPayrollRunService().freeze(run.id, actorCtx)
+        if (run.status !== 'frozen') {
+          await createPayrollRunService().freeze(run.id, actorCtx)
+        }
         await tx.query(
           `UPDATE accounting_period
               SET status = 'closed', approved_by = $2, approved_at = now(),
@@ -519,13 +521,13 @@ export async function overrideBlocker(
     })
   }
 
-  // PD-624: pending person-days are approved through the chain, never waved through.
+  // PD-656: pending department-day sheets are approved through the full chain, never waved through.
   if (input.queue_item_id.startsWith(`${UNAPPROVED_DAYS_BLOCKER}:`)) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ValidationFailed,
       status: 409,
       messageAr: 'لا يمكن تجاوز أيام العمل بانتظار الاعتماد — تُعتمد الأيام عبر سلسلة الاعتماد',
-      messageEn: 'unapproved person-days cannot be overridden; approve them through the chain (PD-624)',
+      messageEn: 'unapproved department-day sheets cannot be overridden; approve them through the full chain (PD-656)',
       details: { period_id: period.id, queue_item_id: input.queue_item_id },
     })
   }

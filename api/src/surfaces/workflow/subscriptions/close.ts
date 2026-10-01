@@ -33,11 +33,9 @@ import { isShippedDefaultClosePolicy } from '../close-policy.service.js'
  *
  * `after_propose`/`after_approve`/`after_withdraw`/`after_reopen`: `approval_action(subject_kind =
  * 'accounting_period')` — one row per decision, no station (a payroll object has no
- * station; M8 case 1's own pin) — and a `close_state_change` notification to "the
- * department's stations" (spec §2.7): the holders, within scope, of the roles on the
- * department's `approval_chain` (`createChainService().resolve()`, PD-450's bridge to
- * phase 6); a department with no chain covering it (`ChainNotResolved`) falls back to
- * the close policy's own two roles (PD-471 — nothing wider).
+ * station; M8 case 1's own pin) — and a `close_state_change` notification to the client
+ * chain's station roles. A department with no client chain covering it (`ChainNotResolved`)
+ * falls back to the close policy's own two roles (PD-471 — nothing wider).
  */
 
 type CloseDecision = 'propose' | 'approve' | 'withdraw' | 'reopen'
@@ -152,11 +150,10 @@ async function writeCloseAction(
 }
 
 /**
- * `close_state_change` to "the department's stations" (spec §2.7): the holders, within
- * scope, of the roles on the department's `approval_chain` (`createChainService()
- * .resolve()`, PD-450's bridge to phase 6); a department with no chain covering it
- * (`ChainNotResolved`) falls back to the close policy's own two roles. Nothing wider —
- * a person is told about a close because a station or the policy names their role.
+ * `close_state_change` goes to the client chain's station roles. Resolve the client chain
+ * for the department's client, then notify those roles within department scope. If no
+ * client chain covers the department (`ChainNotResolved`), use the close policy's roles.
+ * A person is notified because a client station or policy names their role.
  */
 async function notifyCloseStateChange(
   tx: Tx,
@@ -180,6 +177,7 @@ async function notifyCloseStateChange(
           entryDate: `${period.year_month}-01`,
         },
         tx,
+        true,
       )
       stationRoleIds = [...new Set(resolved.stations.map((station) => station.role_id))]
     } catch (error) {

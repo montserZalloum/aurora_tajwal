@@ -101,6 +101,7 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
       versionKind: 'payment',
       accountingPeriodId: period.id,
       sequence: 1,
+      status: 'frozen',
     })
     await seedPayslipFixture({
       payrollRunId: firstRun.id,
@@ -155,6 +156,7 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
       versionKind: 'payment',
       accountingPeriodId: period.id,
       sequence: 2,
+      status: 'frozen',
     })
     await seedPayslipFixture({
       payrollRunId: secondRun.id,

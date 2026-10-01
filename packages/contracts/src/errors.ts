@@ -883,6 +883,7 @@ export class BlockingItems extends DomainError {
       /** PD-624: `unapproved_days` is the one blocker kind that is not a queue kind. */
       kind: QueueKind | 'unapproved_days'
       owner_role: string
+      owner_permission?: string | null
       owner_role_name_ar?: string | null
       subject?: string | null
       queue_item_id: string
