@@ -10,6 +10,10 @@ import {
   type ApprovalPathStation,
   type ApprovalRouteOption,
   type ApprovalStationRow,
+  type DailySheetChangeEvent,
+  type DailySheetChangeSnapshot,
+  dailySheetChangeEventSchema,
+  dailySheetChangeSnapshotSchema,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
@@ -107,6 +111,87 @@ type PortalSheetDb = {
   rejection_reason_ar: string | null
   rejection_note: string | null
   rejection_at: Date | null
+}
+
+type PortalChangeEventDb = {
+  instance_id: string
+  event_type: DailySheetChangeEvent['event_type']
+  at: Date
+  actor_id: string | null
+  actor_display_name: string
+  source: 'user' | 'job'
+  reason_code_id: string | null
+  reason_ar: string | null
+  before_fingerprint: string | null
+  after_fingerprint: string | null
+  rows: Array<{
+    attendance_record_id: string
+    person_name_ar?: string
+    before: PortalChangeSnapshotDb | null
+    after: PortalChangeSnapshotDb | null
+  }> | null
+}
+
+/** Snapshot query rows carry the sheet grouping key; the event contract does not. */
+type PortalChangeSnapshotDb = DailySheetChangeSnapshot & { daily_sheet_id?: string }
+
+function portalChangeSnapshot(snapshot: PortalChangeSnapshotDb | null): DailySheetChangeSnapshot | null {
+  if (!snapshot) return null
+  const { daily_sheet_id: _dailySheetId, ...contractSnapshot } = snapshot
+  return dailySheetChangeSnapshotSchema.parse(contractSnapshot)
+}
+
+async function loadPortalChangeEvents(instanceIds: readonly string[]): Promise<Map<string, DailySheetChangeEvent[]>> {
+  if (instanceIds.length === 0) return new Map()
+  const { rows } = await appPool().query<PortalChangeEventDb>(
+    `SELECT event.instance_id, event.event_type, event.created_at AS at, event.actor_id,
+            CASE WHEN event.source = 'job' OR event.actor_id IS NULL OR actor.is_system THEN 'النظام'
+                 ELSE actor.display_name END AS actor_display_name,
+            event.source, event.reason_code_id,
+            COALESCE(event.details->>'reason_ar', reason.name_ar) AS reason_ar,
+            event.details->>'before_fingerprint' AS before_fingerprint,
+            event.details->>'after_fingerprint' AS after_fingerprint,
+            event.details->'rows' AS rows
+       FROM approval_instance_event event
+       JOIN LATERAL (
+         SELECT step.entered_by_action_id
+           FROM approval_instance_step step
+          WHERE step.instance_id = event.instance_id AND step.popped_at IS NULL
+          ORDER BY step.ordinal DESC LIMIT 1
+       ) active_step ON true
+       LEFT JOIN user_account actor ON actor.id = event.actor_id
+       LEFT JOIN reason_code reason
+         ON reason.id = event.reason_code_id AND reason.legal_entity_id = event.legal_entity_id
+      WHERE event.instance_id = ANY($1::text[])
+        AND event.event_type IN ('changed_after_submit', 'returned_holder_edit', 'change_reconciled')
+        AND event.details->>'baseline_action_id' = active_step.entered_by_action_id
+      ORDER BY event.created_at, event.id`,
+    [instanceIds],
+  )
+  const grouped = new Map<string, DailySheetChangeEvent[]>()
+  for (const row of rows) {
+    const event = dailySheetChangeEventSchema.parse({
+      event_type: row.event_type,
+      at: row.at.toISOString(),
+      actor_id: row.actor_id,
+      actor_display_name: row.actor_display_name,
+      source: row.source,
+      reason_code_id: row.reason_code_id,
+      reason_ar: row.reason_ar,
+      before_fingerprint: row.before_fingerprint,
+      after_fingerprint: row.after_fingerprint,
+      rows: (row.rows ?? []).map((change) => ({
+        attendance_record_id: change.attendance_record_id,
+        person_name_ar: change.person_name_ar ?? change.after?.person_name_ar ?? change.before?.person_name_ar ?? 'عامل',
+        before: portalChangeSnapshot(change.before),
+        after: portalChangeSnapshot(change.after),
+      })),
+    })
+    const events = grouped.get(row.instance_id) ?? []
+    events.push(event)
+    grouped.set(row.instance_id, events)
+  }
+  return grouped
 }
 
 async function loadPortalSheets(
@@ -220,6 +305,7 @@ async function loadPortalSheets(
   )
 
   const asOf = today()
+  const changeEventsByInstance = await loadPortalChangeEvents(rows.flatMap((row) => row.instance_id ? [row.instance_id] : []))
   const { rows: grantRows } = actor.realm === 'external'
     ? await appPool().query<{ role_id: string; scope_kind: string; scope_ref: string }>(
         `SELECT ur.role_id, ds.scope_kind, ds.scope_ref
@@ -290,6 +376,7 @@ async function loadPortalSheets(
       payable_seconds: row.payable_seconds,
       chain_stations: row.chain_stations ?? [],
       path: row.path ?? [],
+      change_events: atClientStation && row.instance_id ? changeEventsByInstance.get(row.instance_id) ?? [] : [],
       allowed_next: current ? allowedNext(stations, current) : [],
       route_options: routeOptions,
       dual_progress: current?.allows_dual ? { required: 2, received: row.dual_received ?? 0 } : null,

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPLOYEES, KIND_TINT, SOURCE_UNDERLINE } from '@tajwal/seed-data'
 import { Hours, type AttendanceMonthSummary, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals, type PersonRow } from '@tajwal/contracts'
+import { approvalDayPathQuerySchema, approvalDayPathResponseSchema } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -391,6 +392,7 @@ type Route = { method: string; path: RegExp; reply: Reply | ((match: RegExpExecA
 
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let approvalDayPathReply: unknown = { sheet: null }
 
 function serve(method: string, path: RegExp, reply: Route['reply']) {
   routes.unshift({ method, path, reply })
@@ -405,6 +407,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-08-31T09:00:00Z'))
   routes = []
   calls = []
+  approvalDayPathReply = { sheet: null }
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -473,6 +476,11 @@ function mount() {
   // lands AHEAD of the person-month route a test registered before calling mount().
   // T-4 now picks the person through the shared PersonPicker (`GET /api/persons?q=`).
   serve('GET', /^\/api\/persons(\?.*)?$/, { body: { rows: [personRow()], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/auth\/me$/, { body: { user: { id: PERSON_ID, login: 't4-reader', display_name: PERSON_NAME_AR }, realm: 'staff', roles: [], permissions: ['workflow.approval.read'], scopes: [], field_visibility: {} } })
+  serve('GET', /^\/api\/approvals\/day-path\?.*/, (match) => {
+    approvalDayPathQuerySchema.parse(Object.fromEntries(new URL(match[0], 'http://t04.test').searchParams.entries()))
+    return { body: approvalDayPathResponseSchema.parse(approvalDayPathReply) }
+  })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -869,5 +877,37 @@ describe('repaired device evidence keeps its own source underline', () => {
     expect(SOURCE_UNDERLINE['يدوي']).toBe('border-b border-dashed border-blue-500')
     expect(SOURCE_UNDERLINE['مقترح']).toBe('border-b border-dotted border-slate-400')
     expect(SOURCE_UNDERLINE['مرحّل']).toBe('border-b-[3px] border-double border-emerald-500')
+  })
+})
+
+describe('T-4 day drawer approval context', () => {
+  it('reads the selected department/date path and embeds it read-only', async () => {
+    const stationId = '01STATION0000000000T04PATH1'
+    const roleId = '01ROLE000000000000T04PATH1'
+    const groupId = '01GROUP00000000000T04PATH1'
+    const pathResponse = approvalDayPathResponseSchema.parse({
+      sheet: {
+        daily_sheet_id: '01SHEET00000000000T04PATH1',
+        instance_id: '01INSTANCE00000000T04PATH1',
+        cycle: 2,
+        state: 'at_station',
+        current_station_id: stationId,
+        current_station_since: '2026-08-27T06:00:00.000Z',
+        chain_stations: [{ station_id: stationId, role_id: roleId, role_name_ar: 'المشرف', station_kind: 'supervisor', required: true, allows_dual: false, sequence: 1, turnaround_sla_hours: 24 }],
+        path: [{ ordinal: 1, station_id: stationId, station_kind: 'supervisor', role_id: roleId, group_id: groupId, required: true, entered_at: '2026-08-27T06:00:00.000Z', popped_at: null, carried: false, action_ids: [] }],
+        change_events: [],
+      },
+    })
+    approvalDayPathReply = pathResponse
+    serve('GET', /^\/api\/attendance\/person-month/, { body: buildResponse() })
+    const row = await openMonth()
+    fireEvent.click(dayButtonEl(row, 27))
+
+    await waitFor(() => expect(callsTo('GET', /^\/api\/approvals\/day-path\?/)).toHaveLength(1))
+    const approvalReadUrl = new URL(callsTo('GET', /^\/api\/approvals\/day-path\?/)[0].url, 'http://t04.test')
+    expect(approvalDayPathQuerySchema.parse(Object.fromEntries(approvalReadUrl.searchParams.entries()))).toEqual({ department_id: DEPARTMENT_ID, date: dateOf(27) })
+    expect(await screen.findByTestId(TESTIDS.t4.approvalPath)).toBeTruthy()
+    expect(screen.getByTestId(`${TESTIDS.t4.approvalPath}-timeline`).textContent).toContain('المشرف')
+    expect(callsTo('GET', /^\/api\/approvals\/day-path\?/)).toHaveLength(1)
   })
 })

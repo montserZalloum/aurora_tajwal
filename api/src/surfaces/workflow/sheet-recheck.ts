@@ -185,7 +185,9 @@ async function notifyPool(
     recipients: { userIds: recipients },
     titleAr: input.titleAr,
     bodyAr: input.bodyAr,
-    link: '/daily-sheets/' + sheet.id + '/approval',
+    link: station.station_kind === 'client_rep'
+      ? `/portal/client/daily?department_id=${encodeURIComponent(sheet.department_id)}&date=${encodeURIComponent(sheet.sheet_date)}`
+      : `/attendance/approval-inbox?sheet_id=${encodeURIComponent(sheet.id)}`,
     dedupeKey: input.dedupeKey,
     sourceRef: { instance_id: input.instanceId, cycle: input.cycle },
   }, tx)

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildGridRows, daysInMonth, SITES } from '@tajwal/seed-data'
-import { actSchema, listDailySheetsQuerySchema, signSheetSchema, unsignedSheetDaysQuerySchema } from '@tajwal/contracts'
+import { actSchema, dailySheetChangeEventSchema, listDailySheetsQuerySchema, signSheetSchema, unsignedSheetDaysQuerySchema } from '@tajwal/contracts'
 import type {
   DailySheetApprovalResponse,
   DepartmentRow,
@@ -354,6 +354,33 @@ const returnedApprovalFixture: DailySheetApprovalResponse = {
   ],
   route_options: [{ from_station_id: PREPARER_STATION_ID, destinations: [{ station_id: NEXT_STATION_ID, eligible_for_carry_through: false }] }],
   latest_rejection: { reason_code_id: '01REASONCODE000000T2RET', reason_ar: 'استكمال ساعات العامل', note: 'يرجى مراجعة ساعات يوم العمل', at: '2026-08-18T05:00:00.000Z' },
+}
+
+function completedChangeEvent() {
+  const snapshot = (payableSeconds: number) => ({
+    attendance_record_id: '01RECORD000000000000T2DIFF1', person_id: '01PERSON000000000000T2DIFF1', person_name_ar: 'العامل سامر',
+    employment_contract_id: '01CONTRACT00000000000T2DIFF1', payable_seconds: payableSeconds, actual_seconds: payableSeconds,
+    manual_in_at: null, manual_out_at: null, first_in_at: null, last_out_at: null, times_unknown: false,
+    out_of_roster: false, out_of_roster_accepted_by: null, out_of_roster_accepted_at: null, day_kind: null,
+    classification_source: null, roster_seconds: null, ph_allowance_seconds: null, standard_day_applied: null,
+    qualifies_as_worked_day: null, basic_seconds: payableSeconds, overtime_seconds: 0, rest_day_seconds: 0,
+    holiday_seconds: 0, authorised_overtime_seconds: 0, unauthorised_overtime_seconds: 0,
+    midnight_split_applied: null, midnight_split_source: null, source_flag: 'manual',
+  })
+  return dailySheetChangeEventSchema.parse({
+    event_type: 'change_reconciled', at: '2026-08-18T06:30:00.000Z', actor_id: null, actor_display_name: 'النظام',
+    source: 'job', reason_code_id: null, reason_ar: 'تعديل ساعات العامل بعد الاعتماد',
+    before_fingerprint: 'قبل', after_fingerprint: 'بعد',
+    rows: [{ attendance_record_id: '01RECORD000000000000T2DIFF1', person_name_ar: 'العامل سامر', before: snapshot(28_800), after: snapshot(25_200) }],
+  })
+}
+
+function invalidatedChangeEvent() {
+  return dailySheetChangeEventSchema.parse({
+    event_type: 'approval_invalidated', at: '2026-08-18T06:30:00.000Z', actor_id: null, actor_display_name: 'النظام',
+    source: 'job', reason_code_id: null, reason_ar: 'بلا سلسلة اعتماد',
+    before_fingerprint: 'قبل', after_fingerprint: null, rows: [],
+  })
 }
 
 // ── the grid converter (P3-T15 — PD-286): buildGridRows' seed shape onto GridResponse ──────
@@ -1055,5 +1082,38 @@ describe('G-12: the sheet opens on today or on the last day chosen — never a f
     expect(dateField().value).toBe('2026-08-05')
     fireEvent.change(dateField(), { target: { value: '2026-08-06' } })
     expect(storage.data.get('tajwal.t2.date')).toBe('2026-08-06')
+  })
+})
+
+describe('T-2 displays the completed-approval reconciliation diff on the restarted cycle', () => {
+  it('shows the cycle, system actor, and before/after worker hours', async () => {
+    approvalReply = { ...returnedApprovalFixture, cycle: 2, change_events: [completedChangeEvent()] }
+    permissionsReply = ['workflow.approval.read']
+    mount()
+
+    const changes = await screen.findByTestId(TESTIDS.t2.changes)
+    expect(changes.textContent).toContain('تغيّر بعد اكتمال الاعتماد')
+    expect(changes.textContent).toContain('الدورة ٢')
+    expect(changes.textContent).toContain('النظام')
+    expect(changes.textContent).toContain('السبب: تعديل ساعات العامل بعد الاعتماد')
+    expect(changes.textContent).toContain('العامل سامر: ٨٫٠ ← ٧٫٠ ساعة')
+    expect(screen.getByTestId(TESTIDS.t2.approvalPath)).toBeTruthy()
+  })
+
+  it('shows an invalidated approval marker and the permitted A-14 pointer', async () => {
+    approvalReply = {
+      ...DAILY_SHEET_APPROVAL,
+      state: 'no_chain',
+      chain_status: 'missing',
+      chain_id: null,
+      chain_stations: [],
+      change_events: [invalidatedChangeEvent()],
+    }
+    permissionsReply = ['workflow.approval.read', 'workflow.approval_chain.read']
+    mount()
+
+    const changes = await screen.findByTestId(TESTIDS.t2.changes)
+    expect(changes.textContent).toContain('بلا سلسلة اعتماد')
+    expect(screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' }).getAttribute('href')).toBe('/admin/approval-chains')
   })
 })

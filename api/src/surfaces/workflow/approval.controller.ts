@@ -12,6 +12,7 @@ import {
   updateApprovalChainSchema,
   updateStationSchema,
   approvalInboxQuerySchema,
+  approvalDayPathQuerySchema,
   approvalInboxFilterOptionsSchema,
   type ActInput,
   type ActResponse,
@@ -22,6 +23,8 @@ import {
   type ApprovalInboxQuery,
   type ApprovalInboxResponse,
   type ApprovalInboxFilterOptions,
+  type ApprovalDayPathQuery,
+  type ApprovalDayPathResponse,
   type ApprovalChainEditorOptions,
   type WorkflowReasonCodesResponse,
   type ApprovalStationRow,
@@ -191,6 +194,15 @@ export class ApprovalController {
     return approvalInboxFilterOptionsSchema.parse(
       await readApprovalInboxFilterOptions(principal.userAccountId, principal.legalEntityId),
     )
+  }
+
+  @RequirePermission('workflow.approval.read')
+  @Get('approvals/day-path')
+  async dayPath(
+    @Query(zodBody(approvalDayPathQuerySchema)) query: ApprovalDayPathQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalDayPathResponse> {
+    return notFoundOn404(() => createApprovalService().dayPath(query, actorContextFrom(req)))
   }
 
   @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage')

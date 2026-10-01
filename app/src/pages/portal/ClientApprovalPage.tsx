@@ -7,6 +7,7 @@ import { useWorkflowReasonCodes } from '../../api/approval-routing'
 import { useAct, useBatchApprove, useClientDepartments, useClientSheet, useHistory, useReject } from '../../api/portal'
 import type { ApiError } from '../../api/client'
 import { ApprovalPath } from '../../ui/ApprovalPath'
+import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -245,6 +246,7 @@ export function ClientApprovalPage({ screen, kind }: { screen: ScreenDef; kind: 
                   {sheet.dual_progress && <Badge tone="amber">{new Intl.NumberFormat('ar-JO').format(sheet.dual_progress.received)} من {new Intl.NumberFormat('ar-JO').format(sheet.dual_progress.required)}</Badge>}
                 </div>
                 {sheet.latest_rejection && <Callout tone="red" title="سبب الإرجاع الأخير">{sheet.latest_rejection.reason_ar}{sheet.latest_rejection.note ? ` — ${sheet.latest_rejection.note}` : ''}</Callout>}
+                <ApprovalChanges events={sheet.change_events} cycle={sheet.cycle} testId={id.changes} toggleTestId={id.changesToggle} />
                 <ApprovalPath path={sheet.path} stations={sheet.chain_stations} currentStationId={sheet.current_station_id} currentStationSince={sheet.current_station_since} readOnly testId={id.path} />
                 <div className="flex flex-wrap gap-2">
                   {canAct && approvableStation(sheet) && <Button data-testid={id.approveOpen} variant="primary" touch icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => openApprove(sheet)}>اعتماد الكشف</Button>}

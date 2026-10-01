@@ -33,6 +33,7 @@ describe('C-2 client approval by sheet', () => {
     expect(screen.getAllByTestId('c2-sheet')).toHaveLength(4)
     expect(screen.getAllByTestId('c2-approve-open')).toHaveLength(2)
     expect(screen.getAllByTestId('c2-reject-open')).toHaveLength(2)
+    expect(screen.getByTestId('c2-changes').textContent).toContain('عامل اختبار: ٨٫٠ ← ٧٫٠ ساعة')
     expect(screen.getByText('عمل إضافي غير مصرَّح')).toBeTruthy()
     expect(screen.getByText(/لم يصل بعد/)).toBeTruthy()
     expect(screen.getByText(/بانتظار محطة أخرى/)).toBeTruthy()

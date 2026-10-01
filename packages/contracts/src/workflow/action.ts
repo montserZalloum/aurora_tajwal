@@ -231,9 +231,10 @@ export const dailySheetChangeRowSchema = z.strictObject({
 })
 
 export const dailySheetChangeEventSchema = z.strictObject({
-  event_type: z.enum(['changed_after_submit', 'returned_holder_edit', 'change_reconciled']),
+  event_type: z.enum(['changed_after_submit', 'returned_holder_edit', 'change_reconciled', 'approval_invalidated']),
   at: instantString,
   actor_id: id.nullable(),
+  actor_display_name: z.string().min(1),
   source: z.enum(['user', 'job']),
   reason_code_id: id.nullable(),
   reason_ar: z.string().nullable(),
@@ -290,6 +291,10 @@ export const approvalInboxQuerySchema = z.strictObject({
     (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
+  changed: z.preprocess(
+    (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().optional(),
+  ),
   /** Writes the batch exception-list receipt for this station and exact scope. */
   with_receipt: z.preprocess(
     (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
@@ -333,6 +338,7 @@ export const approvalInboxRowSchema = z.strictObject({
   worker_count: nonNegativeInt,
   payable_seconds: nonNegativeInt,
   flagged_count: nonNegativeInt,
+  has_changes: z.boolean(),
   path: z.array(approvalPathStepSchema),
   workers: z.array(approvalInboxWorkerRowSchema),
 })
@@ -348,6 +354,28 @@ export const approvalInboxResponseSchema = z.strictObject({
   totals: z.strictObject({}),
 })
 export type ApprovalInboxResponse = z.infer<typeof approvalInboxResponseSchema>
+
+/** T-4's day drawer asks only for the dated sheet's path and change summary. */
+export const approvalDayPathQuerySchema = z.strictObject({
+  department_id: id,
+  date: dateString,
+})
+export type ApprovalDayPathQuery = z.infer<typeof approvalDayPathQuerySchema>
+
+export const approvalDayPathResponseSchema = z.strictObject({
+  sheet: z.strictObject({
+    daily_sheet_id: id,
+    instance_id: id.nullable(),
+    cycle: nonNegativeInt.nullable(),
+    state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
+    current_station_id: id.nullable(),
+    current_station_since: instantString.nullable(),
+    chain_stations: z.array(approvalPathStationSchema),
+    path: z.array(approvalPathStepSchema),
+    change_events: z.array(dailySheetChangeEventSchema),
+  }).nullable(),
+})
+export type ApprovalDayPathResponse = z.infer<typeof approvalDayPathResponseSchema>
 
 /** Filters for the inbox, narrowed by the caller's active data scopes. */
 export const approvalInboxFilterOptionsSchema = z.strictObject({

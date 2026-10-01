@@ -12,6 +12,8 @@ import {
   batchResponseSchema,
   batchSchema,
   dailySheetApprovalResponseSchema,
+  dailySheetChangeEventSchema,
+  type DailySheetChangeSnapshot,
   historyQuerySchema,
   historyResponseSchema,
   rejectResponseSchema,
@@ -140,9 +142,35 @@ function inboxRow(id: string, state: ApprovalInboxRow['state'], date = DATE): Ap
     worker_count: 1,
     payable_seconds: 28_800,
     flagged_count: returned ? 1 : 0,
+    has_changes: returned,
     path: approvalPath,
     workers: [],
   }
+}
+
+function changeSnapshot(payableSeconds: number, personName = 'العامل سامر'): DailySheetChangeSnapshot {
+  return {
+    attendance_record_id: IDS.record, person_id: IDS.person, person_name_ar: personName,
+    employment_contract_id: IDS.contract, payable_seconds: payableSeconds, actual_seconds: payableSeconds,
+    manual_in_at: null, manual_out_at: null, first_in_at: null, last_out_at: null,
+    times_unknown: false, out_of_roster: false, out_of_roster_accepted_by: null, out_of_roster_accepted_at: null,
+    day_kind: null, classification_source: null, roster_seconds: null, ph_allowance_seconds: null,
+    standard_day_applied: null, qualifies_as_worked_day: null, basic_seconds: payableSeconds,
+    overtime_seconds: 0, rest_day_seconds: 0, holiday_seconds: 0, authorised_overtime_seconds: 0,
+    unauthorised_overtime_seconds: 0, midnight_split_applied: null, midnight_split_source: null, source_flag: 'manual',
+  }
+}
+
+function changeEventRows(count = 1, eventType: 'changed_after_submit' | 'returned_holder_edit' = 'changed_after_submit') {
+  return dailySheetChangeEventSchema.parse({
+    event_type: eventType, at: WAITING_SINCE, actor_id: IDS.actor, actor_display_name: ACTOR_NAME,
+    source: 'user', reason_code_id: IDS.reason, reason_ar: eventType === 'returned_holder_edit' ? 'عُدِّل بعد الإرجاع' : 'تحديث ساعات العامل',
+    before_fingerprint: 'قبل', after_fingerprint: 'بعد',
+    rows: Array.from({ length: count }, (_, index) => ({
+      attendance_record_id: IDS.record, person_name_ar: `العامل ${index + 1}`,
+      before: changeSnapshot(28_800, `العامل ${index + 1}`), after: changeSnapshot(25_200, `العامل ${index + 1}`),
+    })),
+  })
 }
 
 const inboxRows = [inboxRow(IDS.sheetReturned, 'returned'), inboxRow(IDS.sheetWaiting, 'at_station', '2026-09-29')]
@@ -270,14 +298,17 @@ function installMock({
       departments: [{ id: IDS.department, name_ar: 'قسم الحراسة', site_id: IDS.site }],
       stations: [{ id: IDS.supervisor, name_ar: 'المشرف', station_kind: 'supervisor', turnaround_sla_hours: 24 }],
     })
-    else if (method === 'GET' && url.pathname === '/api/approvals/inbox') response = approvalInboxResponseSchema.parse({
-      rows: inboxRows,
-      total_row_count: totalRowCount,
+    else if (method === 'GET' && url.pathname === '/api/approvals/inbox') {
+      const servedRows = query.changed === 'true' ? inboxRows.filter((row) => row.has_changes) : inboxRows
+      response = approvalInboxResponseSchema.parse({
+      rows: servedRows,
+      total_row_count: query.changed === 'true' ? servedRows.length : totalRowCount,
       flagged_count: 1,
       view_receipt_id: query.with_receipt === 'true' ? IDS.receipt : null,
       batch_expected_count: query.with_receipt === 'true' ? 1 : null,
       totals: {},
     })
+    }
     else if (method === 'GET' && /^\/api\/daily-sheets\/[^/]+\/approval$/.test(url.pathname)) response = detailFor(url.pathname.split('/')[3]!, detailPatch)
     else if (method === 'GET' && /^\/api\/approvals\/daily_sheet\/[^/]+\/history$/.test(url.pathname)) response = historyResponseSchema.parse({ rows: [historyAction], total_row_count: 101, totals: {} })
     else if (method === 'GET' && url.pathname === '/api/approvals/workflow-reasons') response = workflowReasonCodesResponseSchema.parse({ rows: [{ id: IDS.reason, name_ar: 'ساعات غير مكتملة', requires_note: true }] })
@@ -361,6 +392,40 @@ describe('T-16 attendance approval inbox', () => {
     fireEvent.click(screen.getByTestId(TESTIDS.t16.next))
     await waitFor(() => expect(mock.calls.filter((call) => call.path === '/api/approvals/inbox').some((call) => call.query.page === '2')).toBe(true))
     expect((approvalInboxQuerySchema.parse(mock.calls.find((call) => call.path === '/api/approvals/inbox' && call.query.page === '2')!.query)).page).toBe(2)
+  })
+
+  it('filters changed sheets on the server and shows the inbox marker', async () => {
+    const mock = installMock()
+    mount()
+    await screen.findAllByTestId(TESTIDS.t16.row)
+    expect(screen.getByText('تغيّر بعد إرساله إليك')).toBeTruthy()
+    fireEvent.click(screen.getByTestId(TESTIDS.t16.changedOnly))
+    await waitFor(() => expect(mock.calls.some((call) => call.path === '/api/approvals/inbox' && call.query.changed === 'true')).toBe(true))
+    expect(approvalInboxQuerySchema.parse(mock.calls.find((call) => call.path === '/api/approvals/inbox' && call.query.changed === 'true')!.query).changed).toBe(true)
+    await waitFor(() => expect(screen.getAllByTestId(TESTIDS.t16.row).every((row) => row.getAttribute('data-row-key') === IDS.sheetReturned)).toBe(true))
+    expect(mock.validationFailures).toEqual([])
+  })
+
+  it('shows actor, time, reason and a five-row diff preview with expansion in the sheet view', async () => {
+    installMock({ detailPatch: { change_events: [changeEventRows(6)] } })
+    mount(`${T16.path}?sheet_id=${IDS.sheetReturned}`)
+    const marker = await screen.findByTestId(TESTIDS.t16.changes)
+    expect(marker.textContent).toContain('تغيّر بعد إرساله إليك')
+    expect(marker.textContent).toContain(ACTOR_NAME)
+    expect(marker.textContent).toContain('تحديث ساعات العامل')
+    expect(marker.textContent).toContain('العامل 1: ٨٫٠ ← ٧٫٠ ساعة')
+    expect(within(marker).getAllByRole('listitem')).toHaveLength(5)
+    fireEvent.click(screen.getByTestId(TESTIDS.t16.changesToggle))
+    expect(within(marker).getAllByRole('listitem')).toHaveLength(6)
+  })
+
+  it('shows the return-to-send hand-off marker and aggregate worker diff at the receiving station', async () => {
+    installMock({ detailPatch: { change_events: [changeEventRows(1, 'returned_holder_edit')] } })
+    mount(`${T16.path}?sheet_id=${IDS.sheetReturned}`)
+
+    const changes = await screen.findByTestId(TESTIDS.t16.changes)
+    expect(changes.textContent).toContain('عُدِّل بعد الإرجاع')
+    expect(changes.textContent).toContain('العامل 1: ٨٫٠ ← ٧٫٠ ساعة')
   })
 
   it('builds the selected carry-through route and shows the return reason, path, workers, and delegated history', async () => {

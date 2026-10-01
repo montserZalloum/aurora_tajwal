@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, type UseMutationResult, type U
 import {
   actResponseSchema,
   actSchema,
+  approvalDayPathQuerySchema,
+  approvalDayPathResponseSchema,
   approvalChainPreviewResponseSchema,
   approvalChainPreviewSchema,
   attendanceCorrectionReasonsResponseSchema,
@@ -37,6 +39,7 @@ import {
   workflowReasonCodesResponseSchema,
   type ActInput,
   type ActResponse,
+  type ApprovalDayPathResponse,
   type ApprovalChainPreviewInput,
   type ApprovalChainPreviewResponse,
   type AttendanceCorrectionReasonsResponse,
@@ -111,6 +114,16 @@ export function useDailySheetApproval(id: string | undefined, enabled = true): U
     queryKey: keys.sheet(id),
     queryFn: async () => dailySheetApprovalResponseSchema.parse(await api.get<unknown>(`/daily-sheets/${id}/approval`)),
     enabled: hasProvider && enabled && !!id,
+  }, client)
+}
+
+export function useApprovalDayPath(departmentId: string | undefined, date: string | undefined, enabled: boolean): UseQueryResult<ApprovalDayPathResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = departmentId && date ? approvalDayPathQuerySchema.parse({ department_id: departmentId, date }) : null
+  return useQuery({
+    queryKey: ['approval-routing', 'day-path', query?.department_id ?? null, query?.date ?? null],
+    queryFn: async () => approvalDayPathResponseSchema.parse(await api.get<unknown>(`/approvals/day-path?department_id=${encodeURIComponent(query!.department_id)}&date=${encodeURIComponent(query!.date)}`)),
+    enabled: hasProvider && enabled && query !== null,
   }, client)
 }
 

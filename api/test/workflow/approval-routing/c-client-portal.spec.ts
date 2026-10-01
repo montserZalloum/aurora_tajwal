@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { clientSheetResponseSchema } from '@tajwal/contracts'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
 import { seedDelegationFixture, seedStationActor } from '../../fixtures/p6/index.js'
 import { seedClientRepActor } from '../../fixtures/p6/index.js'
@@ -57,6 +58,55 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
       [world.org.openDepartmentId, sheet.entryDate],
     )
     expect(legacyItems).toEqual([])
+  })
+
+  it('serves the changed-sheet diff and client notification link at the receiving station', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const sheet = world.sheets[0]!
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+    const editor = await seedStationActor(app, {
+      roleCode: 'data_entry',
+      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+      permissions: ['attendance.adjustment.create'],
+    })
+
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'P5B_CLIENT_DIFF' })
+    const { rows: versionRows } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id],
+    )
+    const adjusted = await editor.agent.put(`/api/attendance/${world.records[0]!.id}`).send({
+      kind: 'correction', to_seconds: { seconds: 25_200 }, reason_code_id: reasonCodeId,
+      note: null, override_id: null, expected_version: versionRows[0]!.version,
+    })
+    expect(adjusted.status, adjusted.text).toBe(200)
+
+    const response = await world.approver.agent.get(
+      `/api/portal/client/sheets/daily?department_id=${world.org.openDepartmentId}&date=${sheet.entryDate}`,
+    )
+    expect(response.status, response.text).toBe(200)
+    const body = clientSheetResponseSchema.parse(response.body)
+    const portalSheet = body.sheets.find((candidate) => candidate.daily_sheet_id === sheet.id)
+    expect(portalSheet?.change_events).toContainEqual(expect.objectContaining({
+      event_type: 'changed_after_submit',
+      actor_id: editor.userAccountId,
+      actor_display_name: expect.any(String),
+      rows: [expect.objectContaining({
+        attendance_record_id: world.records[0]!.id,
+        before: expect.objectContaining({ payable_seconds: 28_800 }),
+        after: expect.objectContaining({ payable_seconds: 25_200 }),
+      })],
+    }))
+    const { rows: notifications } = await ownerPool().query<{ recipient_user_id: string; link: string }>(
+      `SELECT recipient_user_id, link FROM notification
+        WHERE entity_id = $1 AND kind = 'approval_changed'`, [sheet.id],
+    )
+    expect(notifications).toContainEqual(expect.objectContaining({
+      recipient_user_id: world.approver.userAccountId,
+      link: `/portal/client/daily?department_id=${world.org.openDepartmentId}&date=${sheet.entryDate}`,
+    }))
   })
 
   it('batch acts on several client sheets through the same daily-sheet engine', async () => {

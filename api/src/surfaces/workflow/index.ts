@@ -29,6 +29,8 @@ import type {
   RejectResponse,
   SubjectFlag,
   DailySheetApprovalResponse,
+  ApprovalDayPathQuery,
+  ApprovalDayPathResponse,
   ApprovalInboxQuery,
   ApprovalInboxResponse,
   UpdateApprovalChainInput,
@@ -140,6 +142,9 @@ export interface ApprovalService {
 
   /** Sheet approval read model used by T-2, C-1/C-2 and the approval inbox. */
   dailySheetApproval(dailySheetId: string, actor: ActorContext): Promise<DailySheetApprovalResponse>
+
+  /** T-4 day drawer projection: path and change events for one dated department sheet. */
+  dayPath(query: ApprovalDayPathQuery, actor: ActorContext): Promise<ApprovalDayPathResponse>
 
   /** Phase-5 inbox data, with queue visibility constrained by station eligibility. */
   inbox(query: ApprovalInboxQuery, actor: ActorContext): Promise<ApprovalInboxResponse>

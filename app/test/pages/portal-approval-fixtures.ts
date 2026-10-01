@@ -7,6 +7,7 @@ import type {
   ClientPortalSheet,
   ClientSheetResponse,
   ClientSheetRow,
+  DailySheetChangeSnapshot,
   HistoryResponse,
   RejectResponse,
 } from '@tajwal/contracts'
@@ -21,6 +22,7 @@ import {
   historyQuerySchema,
   historyResponseSchema,
   rejectSchema,
+  dailySheetChangeEventSchema,
 } from '@tajwal/contracts'
 import { vi } from 'vitest'
 
@@ -122,10 +124,61 @@ function portalSheet(id: string, atClientStation: boolean, state: ClientPortalSh
     payable_seconds: 28800,
     chain_stations: stations,
     path,
+    change_events: atClientStation && id === PORTAL_IDS.sheet ? [dailySheetChangeEventSchema.parse({
+      event_type: 'changed_after_submit',
+      at: INSTANT,
+      actor_id: '01USER00000000000000P5A2',
+      actor_display_name: 'م. زياد حدادين',
+      source: 'user',
+      reason_code_id: PORTAL_IDS.reason,
+      reason_ar: 'تحديث ساعات العامل',
+      before_fingerprint: 'قبل',
+      after_fingerprint: 'بعد',
+      rows: [{
+        attendance_record_id: PORTAL_IDS.worker,
+        person_name_ar: 'عامل اختبار',
+        before: changeSnapshot(28_800),
+        after: changeSnapshot(25_200),
+      }],
+    })] : [],
     allowed_next: isClientSheet ? [approvalStation(PORTAL_IDS.finalStation, PORTAL_IDS.finalRole, 3, 'custom', false)] : [],
     route_options: isClientSheet ? [{ from_station_id: PORTAL_IDS.clientStation, destinations: [{ station_id: PORTAL_IDS.finalStation, eligible_for_carry_through: false }] }] : [],
     dual_progress: id === PORTAL_IDS.sheet ? { required: 2, received: 1 } : null,
     latest_rejection: null,
+  }
+}
+
+function changeSnapshot(payableSeconds: number): DailySheetChangeSnapshot {
+  return {
+    attendance_record_id: PORTAL_IDS.worker,
+    person_id: PORTAL_IDS.person,
+    person_name_ar: 'عامل اختبار',
+    employment_contract_id: '01CONTRACT000000000000P5A1',
+    payable_seconds: payableSeconds,
+    actual_seconds: payableSeconds,
+    manual_in_at: null,
+    manual_out_at: null,
+    first_in_at: null,
+    last_out_at: null,
+    times_unknown: false,
+    out_of_roster: false,
+    out_of_roster_accepted_by: null,
+    out_of_roster_accepted_at: null,
+    day_kind: 'دوام',
+    classification_source: null,
+    roster_seconds: null,
+    ph_allowance_seconds: null,
+    standard_day_applied: null,
+    qualifies_as_worked_day: null,
+    basic_seconds: payableSeconds,
+    overtime_seconds: 0,
+    rest_day_seconds: 0,
+    holiday_seconds: 0,
+    authorised_overtime_seconds: 0,
+    unauthorised_overtime_seconds: 0,
+    midnight_split_applied: false,
+    midnight_split_source: null,
+    source_flag: 'manual',
   }
 }
 

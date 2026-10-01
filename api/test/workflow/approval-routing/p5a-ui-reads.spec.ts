@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   approvalChainEditorOptionsSchema,
+  approvalDayPathQuerySchema,
+  approvalDayPathResponseSchema,
   approvalInboxFilterOptionsSchema,
   approvalInboxResponseSchema,
   clientChainCoverageQuerySchema,
@@ -163,6 +165,36 @@ describe('P5a · approval-routing UI reads', () => {
     const after = await world.preparer.agent.get(path)
     expect(after.status, after.text).toBe(200)
     expect(unsignedSheetDaysResponseSchema.parse(after.body).count).toBe(2)
+  })
+
+  it('serves the T-4 approval path projection only for a scoped department and requested date', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-30'])
+    const sheet = world.sheets[0]!
+    const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ signed_by: null, note: null, route: [world.final.id] })
+    expect(signed.status, signed.text).toBe(200)
+    const query = approvalDayPathQuerySchema.parse({ department_id: world.org.openDepartmentId, date: sheet.entryDate })
+    const url = `/api/approvals/day-path?department_id=${query.department_id}&date=${query.date}`
+    const response = await world.preparer.agent.get(url)
+    expect(response.status, response.text).toBe(200)
+    const body = approvalDayPathResponseSchema.parse(response.body)
+    expect(body.sheet).toMatchObject({ daily_sheet_id: sheet.id, current_station_id: world.final.id })
+    expect(body.sheet?.path.length).toBeGreaterThan(0)
+
+    const noSheet = await world.preparer.agent.get(`/api/approvals/day-path?department_id=${query.department_id}&date=2026-09-29`)
+    expect(noSheet.status, noSheet.text).toBe(200)
+    expect(approvalDayPathResponseSchema.parse(noSheet.body)).toEqual({ sheet: null })
+
+    const noPermission = await seedStationActor(app, {
+      roleCode: 'data_entry', scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
+    })
+    expect((await noPermission.agent.get(url)).status).toBe(403)
+
+    await ownerPool().query('UPDATE data_scope SET withdrawn_at = now() WHERE user_account_id = $1', [world.preparer.userAccountId])
+    expect((await world.preparer.agent.get(url)).status).toBe(404)
+
+    second = await seedSecondLegalEntity()
+    const foreign = await app.asStaffOf(second.id)
+    expect((await foreign.agent.get(url)).status).toBe(404)
   })
 
   it('serves only live attendance-correction reasons to adjustment-capable callers', async () => {

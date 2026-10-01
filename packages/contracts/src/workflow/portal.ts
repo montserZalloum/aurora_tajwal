@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
 import { instantString } from '../attendance/enums.js'
-import { approvalPathStationSchema, approvalPathStepSchema, approvalRouteOptionSchema } from './action.js'
+import { approvalPathStationSchema, approvalPathStepSchema, approvalRouteOptionSchema, dailySheetChangeEventSchema } from './action.js'
 import { approvalStationRowSchema } from './chain.js'
 import { pageQuerySchema } from '../pagination.js'
 import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
@@ -91,6 +91,7 @@ export const clientPortalSheetSchema = z.strictObject({
   payable_seconds: nonNegativeInt,
   chain_stations: z.array(approvalPathStationSchema),
   path: z.array(approvalPathStepSchema),
+  change_events: z.array(dailySheetChangeEventSchema),
   allowed_next: z.array(approvalStationRowSchema),
   route_options: z.array(approvalRouteOptionSchema),
   dual_progress: z.strictObject({ required: nonNegativeInt, received: nonNegativeInt }).nullable(),

@@ -20,6 +20,7 @@ import { fmtDate, fmtDateTime } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
 import { parseHoursDraft } from './hours-draft'
 import { ApprovalPath } from '../../ui/ApprovalPath'
+import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
 import { AttendanceAdjustmentDialog } from '../../ui/AttendanceAdjustmentDialog'
 import { Badge } from '../../ui/Badge'
@@ -85,6 +86,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [stationId, setStationId] = useState('')
+  const [changedOnly, setChangedOnly] = useState(false)
   const [page, setPage] = useState(1)
   const [historyPage, setHistoryPage] = useState(1)
   const [withReceipt, setWithReceipt] = useState(false)
@@ -115,6 +117,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     ...(dateFrom ? { date_from: dateFrom } : {}),
     ...(dateTo ? { date_to: dateTo } : {}),
     ...(stationId ? { station_id: stationId } : {}),
+    ...(changedOnly ? { changed: true } : {}),
     ...(withReceipt && exactBatchScope ? { with_receipt: true } : {}),
     page,
     limit: LIMIT,
@@ -267,7 +270,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const late = station?.turnaround_sla_hours !== null && station?.turnaround_sla_hours !== undefined && Date.now() - Date.parse(row.current_station_since) > station.turnaround_sla_hours * 3_600_000
       return <span className="inline-flex items-center gap-1"><Badge tone={late ? 'red' : 'amber'}>{waitText(row.current_station_since)}</Badge></span>
     } },
-    { key: 'flags', header: 'العلامات', render: (row) => <span>{row.flagged_count > 0 ? <Badge tone="amber">استثناءات: <Num value={row.flagged_count} kind="int" /></Badge> : '—'}{row.latest_rejection && <span className="block text-[10px] text-red-700">أُعيد بسبب: {row.latest_rejection.reason_ar}</span>}</span> },
+    { key: 'flags', header: 'العلامات', render: (row) => <span>{row.flagged_count > 0 ? <Badge tone="amber">استثناءات: <Num value={row.flagged_count} kind="int" /></Badge> : '—'}{row.has_changes && <Badge tone="amber" className="ms-1">تغيّر بعد إرساله إليك</Badge>}{row.latest_rejection && <span className="block text-[10px] text-red-700">أُعيد بسبب: {row.latest_rejection.reason_ar}</span>}</span> },
     { key: 'delegate', header: 'النيابة', render: (row) => row.acting_for_display_name ? `نيابةً عن ${row.acting_for_display_name}` : '—' },
     { key: 'open', header: 'الكشف', align: 'center', render: (row) => <Button data-testid={TESTIDS.t16.open} variant="secondary" onClick={(event) => { event.stopPropagation(); openSheet(row) }}>عرض الكشف</Button> },
   ]
@@ -288,6 +291,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Control label="من"><Input data-testid={TESTIDS.t16.dateFrom} type="date" value={dateFrom} onChange={(event) => setFilter(() => setDateFrom(event.target.value))} /></Control>
         <Control label="إلى"><Input data-testid={TESTIDS.t16.dateTo} type="date" value={dateTo} onChange={(event) => setFilter(() => setDateTo(event.target.value))} /></Control>
         <Control label="المحطة"><SearchSelect data-testid={TESTIDS.t16.station} value={stationId} onChange={(value) => setFilter(() => setStationId(value))} options={(filterOptions?.stations ?? []).map((row) => ({ value: row.id, label: row.name_ar }))} emptyLabel="كل المحطات" /></Control>
+        <Control label="التغييرات"><label className="flex min-h-11 items-center gap-2 text-sm"><input data-testid={TESTIDS.t16.changedOnly} type="checkbox" checked={changedOnly} onChange={(event) => setFilter(() => setChangedOnly(event.target.checked))} />تغيّرت بعد الإرسال</label></Control>
       </>
     )} actions={canBatch ? <Button data-testid={TESTIDS.t16.batch} variant="primary" icon={<CheckCheck className="h-4 w-4" />} disabled={!exactBatchScope || withReceipt} onClick={beginBatch}>{inbox.data?.batch_expected_count === null || inbox.data?.batch_expected_count === undefined ? 'اعتماد الكشوف المؤهلة' : <>اعتماد <Num value={approvableCount} kind="int" className="text-white" /> كشف</>}</Button> : null}>
       {me.isPending && <Callout tone="blue" title="جارٍ تحميل الصلاحيات">…</Callout>}
@@ -331,6 +335,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="md:col-span-4"><span className="text-slate-500">المحطة الحالية</span><strong className="block">{currentStation?.role_name_ar ?? 'لم يبدأ المسار'}{activeSince && <span className="me-2"><Badge tone={isOverSla ? 'red' : 'amber'}>بانتظار منذ {waitText(activeSince)}</Badge></span>}</strong></div>
             </Card>
             {detailData.latest_rejection && <Callout tone="red" title="سبب الإرجاع الأخير">{detailData.latest_rejection.reason_ar}{detailData.latest_rejection.note ? ` — ${detailData.latest_rejection.note}` : ''}</Callout>}
+            <ApprovalChanges events={detailData.change_events} cycle={detailData.cycle} testId={TESTIDS.t16.changes} toggleTestId={TESTIDS.t16.changesToggle} />
             <ApprovalPath path={detailData.path} stations={detailData.chain_stations} currentStationId={detailData.current_station_id} currentStationSince={detailData.current_station_since} history={history.data?.rows ?? []} readOnly testId={TESTIDS.t16.approvalPath} />
             {detailData.dual_progress && <Callout tone="amber" title="الاعتماد المزدوج">{new Intl.NumberFormat('ar-JO').format(detailData.dual_progress.received)} من {new Intl.NumberFormat('ar-JO').format(detailData.dual_progress.required)} موافقتين</Callout>}
             <Card title="العاملون في الكشف" bodyClass="p-0"><DataTable rowTestId={TESTIDS.t16.workerRow} cols={workerCols} rows={detailData.workers} rowKey={(row) => row.attendance_record_id} dense empty="لا توجد صفوف حضور في هذا الكشف" /></Card>

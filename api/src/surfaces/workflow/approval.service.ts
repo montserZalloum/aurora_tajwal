@@ -19,6 +19,8 @@ import {
   type RejectInput,
   type RejectResponse,
   type DailySheetApprovalResponse,
+  type ApprovalDayPathQuery,
+  type ApprovalDayPathResponse,
   type DailySheetChangeEvent,
   type DailySheetChangeSnapshot,
   type DailySheetWorkerApprovalRow,
@@ -1623,6 +1625,9 @@ function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
 
 export function createPgApprovalService(): ApprovalService {
   return {
+    async dayPath(query: ApprovalDayPathQuery, actor: ActorContext): Promise<ApprovalDayPathResponse> {
+      return readApprovalDayPath(query, actor)
+    },
     async startDailySheet(
       dailySheetId: string,
       route: string[],
@@ -1913,8 +1918,10 @@ export function createPgApprovalService(): ApprovalService {
           const { rows: eventRows } = await tx.query<{
             event_type: DailySheetChangeEvent['event_type']
             actor_id: string | null
+            actor_display_name: string
             source: 'user' | 'job'
             reason_code_id: string | null
+            reason_name_ar: string | null
             created_at: Date | string
             details: {
               holder_station_id?: string
@@ -1922,6 +1929,7 @@ export function createPgApprovalService(): ApprovalService {
               before_fingerprint?: string
               after_fingerprint?: string
               baseline_action_id?: string
+              previous_baseline_action_id?: string
               rows?: Array<{
                 attendance_record_id: string
                 person_name_ar?: string
@@ -1930,26 +1938,34 @@ export function createPgApprovalService(): ApprovalService {
               }>
             }
           }>(
-            `SELECT event_type, actor_id, source, reason_code_id, created_at, details
-               FROM approval_instance_event
+            `SELECT event.event_type, event.actor_id,
+                    CASE WHEN event.source = 'job' OR event.actor_id IS NULL OR account.is_system THEN 'النظام'
+                         ELSE account.display_name END AS actor_display_name,
+                    event.source, event.reason_code_id, reason.name_ar AS reason_name_ar,
+                    event.created_at, event.details
+               FROM approval_instance_event event
+               LEFT JOIN user_account account ON account.id = event.actor_id
+               LEFT JOIN reason_code reason ON reason.id = event.reason_code_id
               WHERE instance_id = $1 AND cycle = $2
-                AND event_type IN ('changed_after_submit', 'returned_holder_edit', 'change_reconciled')
-              ORDER BY created_at, id`,
+                AND event.event_type IN ('changed_after_submit', 'returned_holder_edit', 'change_reconciled', 'approval_invalidated')
+              ORDER BY event.created_at, event.id`,
             [instance.id, instance.cycle],
           )
           changeEvents = eventRows
-            .filter((event) => currentPathActionId !== null &&
-              event.details.baseline_action_id === currentPathActionId &&
-              !(event.event_type === 'returned_holder_edit' &&
-                instance.state === 'returned' &&
-                event.details.holder_station_id === instance.current_station_id))
+            .filter((event) => event.event_type === 'approval_invalidated'
+              ? instance.state === 'superseded' && event.details.previous_baseline_action_id != null
+              : currentPathActionId !== null && event.details.baseline_action_id === currentPathActionId &&
+                !(event.event_type === 'returned_holder_edit' &&
+                  instance.state === 'returned' &&
+                  event.details.holder_station_id === instance.current_station_id))
             .map((event) => ({
               event_type: event.event_type,
               at: event.created_at instanceof Date ? event.created_at.toISOString() : new Date(event.created_at).toISOString(),
               actor_id: event.actor_id,
+              actor_display_name: event.actor_display_name,
               source: event.source,
               reason_code_id: event.reason_code_id,
-              reason_ar: event.details.reason_ar ?? null,
+              reason_ar: event.details.reason_ar ?? event.reason_name_ar ?? null,
               before_fingerprint: event.details.before_fingerprint ?? null,
               after_fingerprint: event.details.after_fingerprint ?? null,
               rows: (event.details.rows ?? []).map((row) => ({
@@ -2020,7 +2036,7 @@ export function createPgApprovalService(): ApprovalService {
           instance_id: instance?.id ?? null,
           cycle: instance?.cycle ?? null,
           state,
-          chain_status: instance || chainStations.length > 0 ? 'available' : 'missing',
+          chain_status: instance?.state === 'superseded' ? 'missing' : instance || chainStations.length > 0 ? 'available' : 'missing',
           chain_id: instance?.chain_id ?? (chainStations.length > 0 ? stations[0]?.chain_id ?? null : null),
           chain_stations: chainStations,
           current_station_id: instance?.current_station_id ?? null,
@@ -2107,7 +2123,16 @@ export function createPgApprovalService(): ApprovalService {
                            )
                       )
                     )
-                ) AS has_flags
+                ) AS has_flags,
+                EXISTS (
+                  SELECT 1 FROM approval_instance_event change_event
+                   WHERE change_event.instance_id = ai.id AND change_event.cycle = ai.cycle
+                     AND change_event.event_type IN ('changed_after_submit', 'returned_holder_edit', 'change_reconciled')
+                     AND change_event.details->>'baseline_action_id' = active_step.entered_by_action_id
+                     AND NOT (change_event.event_type = 'returned_holder_edit'
+                       AND ai.state = 'returned'
+                       AND change_event.details->>'holder_station_id' = ai.current_station_id)
+                ) AS has_changes
            FROM approval_instance ai
            JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
            JOIN department d ON d.id = ds.department_id
@@ -2115,7 +2140,7 @@ export function createPgApprovalService(): ApprovalService {
            JOIN client c ON c.id = s.client_id
            JOIN approval_station station ON station.id = ai.current_station_id
            JOIN LATERAL (
-             SELECT step.station_id, step.ordinal,
+             SELECT step.station_id, step.ordinal, step.entered_by_action_id,
                     g.acting_for_user_id, g.delegation_id
                FROM approval_instance_step step
                JOIN approval_station action_station ON action_station.id = step.station_id
@@ -2198,10 +2223,11 @@ export function createPgApprovalService(): ApprovalService {
         ]
         const { rows: countRows } = await tx.query<{ candidate_count: number; filtered_count: number; flagged_count: number }>(
           `SELECT count(*)::int AS candidate_count,
-                  count(*) FILTER (WHERE $12::boolean IS NULL OR candidate.has_flags = $12::boolean)::int AS filtered_count,
+                  count(*) FILTER (WHERE ($12::boolean IS NULL OR candidate.has_flags = $12::boolean)
+                    AND ($13::boolean IS NULL OR candidate.has_changes = $13::boolean))::int AS filtered_count,
                   count(*) FILTER (WHERE candidate.has_flags)::int AS flagged_count
              FROM (${candidateSql}) candidate`,
-          [...inboxValues, query.flagged ?? null],
+          [...inboxValues, query.flagged ?? null, query.changed ?? null],
         )
         const counts = countRows[0] ?? { candidate_count: 0, filtered_count: 0, flagged_count: 0 }
         const batchPopulation = query.station_id && query.department_id && query.date_from && query.date_to
@@ -2234,6 +2260,7 @@ export function createPgApprovalService(): ApprovalService {
           acting_for_user_id: string | null
           delegation_id: string | null
           has_flags: boolean
+          has_changes: boolean
           rejection_reason_code_id: string | null
           rejection_reason_ar: string | null
           rejection_note: string | null
@@ -2244,11 +2271,12 @@ export function createPgApprovalService(): ApprovalService {
           `SELECT candidate.*
              FROM (${candidateSql}) candidate
             WHERE ($12::boolean IS NULL OR candidate.has_flags = $12::boolean)
+              AND ($13::boolean IS NULL OR candidate.has_changes = $13::boolean)
             ORDER BY CASE candidate.state WHEN 'returned' THEN 0 ELSE 1 END,
                      candidate.current_station_since, candidate.sheet_date, candidate.daily_sheet_id,
                      candidate.action_station_ordinal DESC
-            LIMIT $13 OFFSET $14`,
-          [...inboxValues, query.flagged ?? null, query.limit, (query.page - 1) * query.limit],
+            LIMIT $14 OFFSET $15`,
+          [...inboxValues, query.flagged ?? null, query.changed ?? null, query.limit, (query.page - 1) * query.limit],
         )
         const sheetIds = candidates.map((row) => row.daily_sheet_id)
         const { rows: sheetRecords } = await tx.query<{
@@ -2346,6 +2374,7 @@ export function createPgApprovalService(): ApprovalService {
           worker_count: row.worker_count,
           payable_seconds: row.payable_seconds,
           flagged_count: flaggedRecordsBySheet.get(row.daily_sheet_id) ?? 0,
+          has_changes: row.has_changes,
           path: paths.get(row.instance_id) ?? [],
           workers: (snapshots.get(row.daily_sheet_id)?.rows ?? []).map((worker) => ({
             attendance_record_id: worker.attendance_record_id,
@@ -2415,6 +2444,56 @@ export function createPgApprovalService(): ApprovalService {
     },
 
 
+  }
+}
+
+/** Small T-4 drawer projection. The department and dated scope are checked before the
+ * existing sheet read is invoked, so a by-param request outside the caller's dated
+ * data scope is indistinguishable from a missing department. */
+export async function readApprovalDayPath(
+  query: ApprovalDayPathQuery,
+  actor: ActorContext,
+): Promise<ApprovalDayPathResponse> {
+  const pool = appPool()
+  const { rows: departments } = await pool.query<{ id: string }>(
+    `SELECT d.id
+       FROM department d
+       JOIN site s ON s.id = d.site_id AND s.legal_entity_id = d.legal_entity_id
+      WHERE d.id = $1 AND d.legal_entity_id = $2
+        AND EXISTS (
+          SELECT 1 FROM data_scope ds
+           WHERE ds.user_account_id = $3 AND ds.withdrawn_at IS NULL
+             AND ds.valid_from <= $4::date AND (ds.valid_to IS NULL OR $4::date < ds.valid_to)
+             AND ((ds.scope_kind = 'department' AND ds.scope_ref = d.id)
+               OR (ds.scope_kind = 'site' AND ds.scope_ref = d.site_id)
+               OR (ds.scope_kind = 'client' AND ds.scope_ref = s.client_id)
+               OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = d.legal_entity_id))
+        )`,
+    [query.department_id, actor.legalEntityId, actor.actorId, query.date],
+  )
+  if (!departments[0]) throw new Error(`department ${query.department_id} does not exist`)
+
+  const { rows: sheets } = await pool.query<{ id: string }>(
+    `SELECT id FROM daily_sheet
+      WHERE legal_entity_id = $1 AND department_id = $2 AND sheet_date = $3::date
+      ORDER BY id LIMIT 1`,
+    [actor.legalEntityId, query.department_id, query.date],
+  )
+  const sheetId = sheets[0]?.id
+  if (!sheetId) return { sheet: null }
+  const detail = await createPgApprovalService().dailySheetApproval(sheetId, actor)
+  return {
+    sheet: {
+      daily_sheet_id: detail.daily_sheet_id,
+      instance_id: detail.instance_id,
+      cycle: detail.cycle,
+      state: detail.state,
+      current_station_id: detail.current_station_id,
+      current_station_since: detail.current_station_since,
+      chain_stations: detail.chain_stations,
+      path: detail.path,
+      change_events: detail.change_events,
+    },
   }
 }
 

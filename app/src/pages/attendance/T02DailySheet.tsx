@@ -28,6 +28,7 @@ import {
 import { useApprovalDailySheets, useDailySheetApproval, useRouteSignSheet, useApprovalAct, useUnsignedSheetDays, useAttendanceCorrectionReasons } from '../../api/approval-routing'
 import { Link } from 'react-router-dom'
 import { ApprovalPath } from '../../ui/ApprovalPath'
+import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
 import type { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
@@ -661,6 +662,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           readOnly
           testId={TESTIDS.t2.approvalPath}
         />
+      )}
+      {approval && approval.change_events.length > 0 && (
+        <ApprovalChanges events={approval.change_events} cycle={approval.cycle} testId={TESTIDS.t2.changes} toggleTestId={TESTIDS.t2.changesToggle} />
       )}
       {unsignedDaysQuery.data && (
         <Callout tone={unsignedDaysQuery.data.count > 0 ? 'amber' : 'emerald'} title="أيام بلا كشف موقَّع" className="shrink-0" data-testid={TESTIDS.t2.unsignedDays}>

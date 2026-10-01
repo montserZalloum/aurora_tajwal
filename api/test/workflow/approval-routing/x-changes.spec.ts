@@ -196,20 +196,38 @@ describe('X · attendance approval sheet change handling', () => {
       [`approval-changed:${instance[0]!.id}:1:%`],
     )
     expect(notified[0]?.count).toBe(1)
-    const { rows: recipientRows } = await ownerPool().query<{ recipient_user_id: string }>(
-      `SELECT recipient_user_id FROM notification WHERE dedupe_key LIKE $1`,
+    const { rows: recipientRows } = await ownerPool().query<{ recipient_user_id: string; link: string }>(
+      `SELECT recipient_user_id, link FROM notification WHERE dedupe_key LIKE $1`,
       [`approval-changed:${instance[0]!.id}:1:%`],
     )
     expect(recipientRows.map((row) => row.recipient_user_id)).toContain(otherPoolMember.userAccountId)
     expect(recipientRows.map((row) => row.recipient_user_id)).not.toContain(world.approver.userAccountId)
+    expect(recipientRows[0]?.link).toBe(`/attendance/approval-inbox?sheet_id=${sheet.id}`)
 
     const response = await world.approver.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
     expect(response.status, response.text).toBe(200)
+    expect(response.body.change_events[0]).toMatchObject({
+      actor_id: world.approver.userAccountId,
+      actor_display_name: expect.any(String),
+      reason_ar: expect.any(String),
+    })
     expect(response.body.change_events[0].rows[0]).toMatchObject({
       attendance_record_id: world.records[0]!.id,
       before: { payable_seconds: 28_800 },
       after: { payable_seconds: 25_200 },
     })
+
+    const changedInbox = await world.approver.agent.get(
+      `/api/approvals/inbox?station_id=${world.final.id}&department_id=${world.org.openDepartmentId}&date_from=${sheet.entryDate}&date_to=${sheet.entryDate}&changed=true`,
+    )
+    expect(changedInbox.status, changedInbox.text).toBe(200)
+    expect(changedInbox.body.total_row_count).toBe(1)
+    expect(changedInbox.body.rows[0]).toMatchObject({ daily_sheet_id: sheet.id, has_changes: true })
+    const unchangedInbox = await world.approver.agent.get(
+      `/api/approvals/inbox?station_id=${world.final.id}&department_id=${world.org.openDepartmentId}&date_from=${sheet.entryDate}&date_to=${sheet.entryDate}&changed=false`,
+    )
+    expect(unchangedInbox.status, unchangedInbox.text).toBe(200)
+    expect(unchangedInbox.body.total_row_count).toBe(0)
 
     await approve(world, sheet.id)
     const completed = await world.approver.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
@@ -396,6 +414,13 @@ describe('X · attendance approval sheet change handling', () => {
     expect(events[0]!.details.rows).toHaveLength(1)
     expect(events[0]!.details.rows[0]!.before.payable_seconds).toBe(28_800)
     expect(events[0]!.details.rows[0]!.after.payable_seconds).toBe(25_200)
+    const restartedView = await world.approver.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
+    expect(restartedView.status, restartedView.text).toBe(200)
+    expect(restartedView.body).toMatchObject({ cycle: 2, state: 'returned' })
+    expect(restartedView.body.change_events[0]).toMatchObject({
+      event_type: 'change_reconciled', reason_ar: 'تغيّر بعد اكتمال الاعتماد', actor_display_name: expect.any(String),
+      rows: [expect.objectContaining({ before: expect.objectContaining({ payable_seconds: 28_800 }), after: expect.objectContaining({ payable_seconds: 25_200 }) })],
+    })
     const { rows: statusColumn } = await ownerPool().query<{ exists: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM information_schema.columns
         WHERE table_schema = current_schema() AND table_name = 'attendance_record' AND column_name = 'status') AS exists`,
@@ -509,7 +534,11 @@ describe('X · attendance approval sheet change handling', () => {
     expect(invalidated[0]?.details.rows).toHaveLength(1)
     const approval = await world.approver.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
     expect(approval.status, approval.text).toBe(200)
-    expect(approval.body.state).toBe('no_chain')
+    expect(approval.body).toMatchObject({ state: 'no_chain', chain_status: 'missing' })
+    expect(approval.body.change_events).toContainEqual(expect.objectContaining({
+      event_type: 'approval_invalidated', actor_display_name: expect.any(String), reason_ar: 'بلا سلسلة اعتماد',
+      rows: [expect.objectContaining({ before: expect.any(Object), after: expect.any(Object) })],
+    }))
     const { rows: statusColumn } = await ownerPool().query<{ exists: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM information_schema.columns
         WHERE table_schema = current_schema() AND table_name = 'attendance_record' AND column_name = 'status') AS exists`,
