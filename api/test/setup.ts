@@ -363,8 +363,8 @@ export async function truncateAll(): Promise<void> {
   // each test's mutable fixture set. Restore this one row after the global truncate so
   // FK-backed audit actions can identify automated work without borrowing a human actor.
   await ownerPool().query(
-    `INSERT INTO user_account (id, legal_entity_id, realm, login, display_name, status)
-     VALUES ('system', default_legal_entity_id(), 'staff', 'system', 'النظام', 'active')
+    `INSERT INTO user_account (id, legal_entity_id, realm, login, display_name, status, is_system)
+     VALUES ('system', default_legal_entity_id(), 'staff', 'system', 'النظام', 'active', true)
      ON CONFLICT DO NOTHING`,
   )
 }

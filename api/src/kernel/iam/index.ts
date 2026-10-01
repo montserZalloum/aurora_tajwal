@@ -273,7 +273,7 @@ async function loadLiveSession(sessionId: string): Promise<LiveSession> {
   }>(
     `SELECT s.id, s.user_account_id, s.realm, ua.legal_entity_id, ua.login, ua.display_name
        FROM session s
-       JOIN user_account ua ON ua.id = s.user_account_id
+       JOIN user_account ua ON ua.id = s.user_account_id AND ua.is_system = false
       WHERE s.id = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
     [sessionId],
   )
@@ -423,7 +423,7 @@ class PgAuthService extends AuthService {
       locked_until: Date | null
     }>(
       'SELECT id, realm, status, password_hash, failed_login_count, locked_until ' +
-        'FROM user_account WHERE realm = $1 AND login = $2',
+        'FROM user_account WHERE realm = $1 AND login = $2 AND is_system = false',
       [input.realm, input.login],
     )
     const account = rows[0]
@@ -580,7 +580,7 @@ export async function buildScopeContextForUser(userAccountId: string, asOf: stri
   }>(
     `SELECT id, realm, legal_entity_id, login, display_name, status
        FROM user_account
-      WHERE id = $1`,
+      WHERE id = $1 AND is_system = false`,
     [userAccountId],
   )
   const account = rows[0]

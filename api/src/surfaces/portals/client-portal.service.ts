@@ -225,7 +225,8 @@ async function loadPortalSheets(
         `SELECT ur.role_id, ds.scope_kind, ds.scope_ref
            FROM user_role ur
            JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
-           JOIN user_account ua ON ua.id = ur.user_account_id AND ua.status = 'active'
+           JOIN user_account ua ON ua.id = ur.user_account_id
+             AND ua.status = 'active' AND ua.is_system = false
            JOIN external_user_link link ON link.user_account_id = ua.id
           WHERE ur.user_account_id = $1 AND ua.legal_entity_id = $2
             AND link.client_id = $3 AND link.offboarded_at IS NULL

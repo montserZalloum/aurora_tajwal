@@ -370,7 +370,8 @@ export async function commercialOwnersOf(
         AND (ur.valid_to IS NULL OR ur.valid_to > $2::date)
         AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2::date
         AND (ds.valid_to IS NULL OR ds.valid_to > $2::date)
-        AND ua.status = 'active'`,
+        AND ua.status = 'active'
+        AND ua.is_system = false`,
     [clientId, asOf],
   )
   return rows.map((row) => row.id)
@@ -1163,7 +1164,9 @@ export async function loadUserRows(
 ): Promise<UserRow[]> {
   const pool = appPool()
   const values: unknown[] = []
-  const conditions: string[] = []
+  // The reserved job actor is an audit identity, not a person or an account the
+  // IAM list/count contract should expose.
+  const conditions: string[] = ['ua.is_system = false']
   if (filter.ids) {
     values.push([...filter.ids])
     conditions.push(`ua.id = ANY($${values.length})`)
@@ -1283,7 +1286,8 @@ export async function loadUserRowsPage(
   page: PageWindow,
 ): Promise<{ rows: UserRow[]; total_row_count: number; totals: UserListTotals }> {
   const values: unknown[] = []
-  const conditions: string[] = []
+  // Keep the base row set and all three totals scoped to human accounts.
+  const conditions: string[] = ['ua.is_system = false']
   if (filter.realm) {
     values.push(filter.realm)
     conditions.push(`ua.realm = $${values.length}`)

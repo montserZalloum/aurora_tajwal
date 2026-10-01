@@ -357,7 +357,8 @@ export async function recipientsForRoleWithinScope(
       JOIN user_account ua ON ua.id = ur.user_account_id
       LEFT JOIN external_user_link l ON l.user_account_id = ua.id
       WHERE ur.role_id = $1 AND ur.withdrawn_at IS NULL
-        AND ua.status = 'active' AND ($8::text IS NULL OR ua.realm = $8)
+        AND ua.status = 'active' AND ua.is_system = false
+        AND ($8::text IS NULL OR ua.realm = $8)
         AND ur.valid_from <= $2 AND (ur.valid_to IS NULL OR $2 < ur.valid_to)
         AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2 AND (ds.valid_to IS NULL OR $2 < ds.valid_to)
         -- The daily suspension job may not have run yet. An external link whose
@@ -1806,7 +1807,8 @@ export function createPgApprovalService(): ApprovalService {
           let currentPathActionId: string | null = null
           path = await loadApprovalPath(tx, instance.id)
           const { rows: senderRows } = await tx.query<{ actor_id: string; display_name: string }>(
-            `SELECT action.actor_id, account.display_name
+            `SELECT action.actor_id,
+                    CASE WHEN account.is_system THEN 'النظام' ELSE account.display_name END AS display_name
                FROM approval_action action
                JOIN user_account account ON account.id = action.actor_id
               WHERE action.instance_id = $1 AND action.decision = 'submit'
@@ -2277,7 +2279,7 @@ export function createPgApprovalService(): ApprovalService {
         const namesByActor = new Map<string, string>()
         if (actorForIds.length > 0) {
           const { rows: names } = await tx.query<{ id: string; display_name: string }>(
-            'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[])',
+            'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[]) AND is_system = false',
             [actorForIds],
           )
           for (const name of names) namesByActor.set(name.id, name.display_name)
@@ -2396,7 +2398,8 @@ export function createPgApprovalService(): ApprovalService {
           select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
             'aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at, ' +
             'aa.batch_id, aa.instance_id, aa.group_id, aa.carried, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
-            'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name, ' +
+            "CASE WHEN actor.is_system THEN 'النظام' ELSE actor.display_name END AS actor_display_name, " +
+            "CASE WHEN acting_for.is_system THEN 'النظام' ELSE acting_for.display_name END AS acting_for_display_name, " +
             'reason.name_ar AS reason_ar',
           from: 'approval_action aa JOIN user_account actor ON actor.id = aa.actor_id ' +
             'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id ' +

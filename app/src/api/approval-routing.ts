@@ -224,7 +224,9 @@ export function useClientApprovalSheet(kind: 'daily' | 'monthly', departmentId: 
     : null
   return useQuery({
     queryKey: ['approval-routing', 'client-sheet', kind, departmentId ?? null, dateOrPeriod ?? null],
-    queryFn: async () => clientSheetResponseSchema.parse(await api.get<unknown>(`/portal/client/sheets/${parsed!.path}?${searchParams(parsed!.query)}`)),
+    queryFn: async () => clientSheetResponseSchema.parse(await api.get<unknown>(
+      `${parsed!.path === 'daily' ? '/portal/client/sheets/daily' : '/portal/client/sheets/monthly'}?${searchParams(parsed!.query)}`,
+    )),
     enabled: hasProvider && parsed !== null,
   }, client)
 }

@@ -301,7 +301,8 @@ describe('A-18 · invite: external REQUIRES a client, staff REFUSES one', () => 
         'admin',
       ),
     ).rejects.toThrow(/client_id/)
-    expect(await countOf('SELECT count(*)::text AS count FROM user_account')).toBe(0)
+    // The reserved job actor is a real FK target; this assertion is about human accounts.
+    expect(await countOf('SELECT count(*)::text AS count FROM user_account WHERE is_system = false')).toBe(0)
   })
 
   it('creates the invited account, its link and a hashed 72-hour token', async () => {

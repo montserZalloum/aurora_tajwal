@@ -333,6 +333,7 @@ async function chainWarnings(
          JOIN user_account ua ON true
         WHERE s.client_id = $2
           AND ua.realm = 'staff'
+          AND ua.is_system = false
           AND NOT EXISTS (
             SELECT 1
               FROM approval_station required_station
@@ -460,7 +461,7 @@ export function createPgChainService(): ChainService {
         `SELECT EXISTS (
            SELECT 1
              FROM user_account ua
-            WHERE ua.realm = 'staff' AND ua.status = 'active'
+            WHERE ua.realm = 'staff' AND ua.status = 'active' AND ua.is_system = false
               AND NOT EXISTS (
                 SELECT 1
                   FROM unnest($3::text[]) AS required_role(role_id)

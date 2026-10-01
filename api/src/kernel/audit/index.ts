@@ -401,7 +401,7 @@ export function createAuditWriter(): AuditWriter {
       const result = await pagedList<AuditEvent>(appPool(), {
         select: 'a.id, a.at, a.actor_id, a.actor_role, a.realm, a.entity_type, a.entity_id, a.action, '
           + 'a.before, a.after, a.reason, a.reason_code_id, host(a.ip) AS ip, a.station, a.request_id, '
-          + 'actor.display_name AS actor_display_name',
+          + "CASE WHEN actor.is_system THEN 'النظام' ELSE actor.display_name END AS actor_display_name",
         from: 'audit_event a LEFT JOIN user_account actor ON actor.id = a.actor_id',
         where: where || undefined,
         values,
