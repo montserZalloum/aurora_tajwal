@@ -14,6 +14,7 @@ import { createPayableService } from '../../../src/operations/attendance/records
 import { attendanceSheetChangeHooks } from '../../../src/operations/attendance/index.js'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { closeBlockers } from '../../../src/money/payroll/close/periods.service.js'
+import { readAttendanceDayApprovalPredicate } from '../../../src/kernel/approval/index.js'
 import { reconcileLiveApprovalSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
 import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
@@ -422,6 +423,59 @@ describe('X · attendance approval sheet change handling', () => {
     expect(restartedView.body.change_events[0]).toMatchObject({
       event_type: 'change_reconciled', reason_ar: 'تغيّر بعد اكتمال الاعتماد', actor_display_name: expect.any(String),
       rows: [expect.objectContaining({ before: expect.objectContaining({ payable_seconds: 28_800 }), after: expect.objectContaining({ payable_seconds: 25_200 }) })],
+    })
+  })
+
+  it('T-8 · a project-manager correction below positive device time invalidates a completed sheet via the HTTP route', async () => {
+    const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8231 })
+    const sheet = await sign(world)
+    await approve(world, sheet.id)
+    const projectManager = await seedStationActor(app, {
+      roleCode: 'project_manager',
+      scopes: [
+        { kind: 'department', ref: world.org.openDepartmentId },
+        { kind: 'legal_entity', ref: world.org.legalEntityId },
+      ],
+    })
+    const reasonCodeId = await reasonCode()
+    const { rows: [record] } = await ownerPool().query<{ device_seconds: number }>(
+      'SELECT device_seconds FROM attendance_record WHERE id = $1',
+      [world.records[0]!.id],
+    )
+    expect(record?.device_seconds).toBeGreaterThan(0)
+    const targetSeconds = record!.device_seconds - 900
+    expect(targetSeconds).toBeLessThan(record!.device_seconds)
+
+    // This is the T-8 form's real PUT /api/attendance/:id route. Keep the target tied to
+    // positive device time so a zero-to-zero audit adjustment cannot masquerade as a change.
+    const edited = await adjust(projectManager.agent, world.records[0]!.id, reasonCodeId, targetSeconds)
+    expect(edited.status, edited.text).toBe(200)
+
+    const { rows: instances } = await ownerPool().query<{
+      cycle: number
+      state: string
+      current_station_id: string | null
+    }>(
+      'SELECT cycle, state, current_station_id FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle',
+      [sheet.id],
+    )
+    expect(instances).toEqual([
+      { cycle: 1, state: 'superseded', current_station_id: null },
+      { cycle: 2, state: 'returned', current_station_id: world.origin.id },
+    ])
+    const predicate = await readAttendanceDayApprovalPredicate(ownerPool(), {
+      legalEntityId: world.org.legalEntityId,
+      attendanceRecordIds: [world.records[0]!.id],
+    })
+    expect(predicate).toHaveLength(1)
+    expect(predicate[0]?.approved).toBe(false)
+    const events = await changeRows(sheet.id)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      event_type: 'change_reconciled',
+      actor_id: projectManager.userAccountId,
+      source: 'user',
+      reason_code_id: reasonCodeId,
     })
   })
 
