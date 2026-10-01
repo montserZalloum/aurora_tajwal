@@ -62,8 +62,20 @@ async function priceItem(options: {
   )
 }
 
-async function runCounts(runId: string): Promise<{ records: number; held: number; no_rate: number }> {
-  const { rows } = await ownerPool().query<{ counts: { records: number; held: number; no_rate: number } }>(
+async function runCounts(runId: string): Promise<{
+  records: number
+  held: number
+  no_rate: number
+  approval_incomplete: number
+  approval_incomplete_by_reason: Record<string, number>
+}> {
+  const { rows } = await ownerPool().query<{ counts: {
+    records: number
+    held: number
+    no_rate: number
+    approval_incomplete: number
+    approval_incomplete_by_reason: Record<string, number>
+  } }>(
     'SELECT counts FROM billing_run WHERE id = $1',
     [runId],
   )
@@ -92,6 +104,7 @@ async function seededDay(options: {
   rosterDayKind?: 'work' | 'rest' | 'public_holiday' | 'unassigned'
   withClassification?: boolean
   billingReady?: boolean
+  completeApproval?: boolean
 }) {
   const subject = await seedEngineSubject({ n: options.n, billingReady: options.billingReady })
   const rules = await seedDraftRuleSet({})
@@ -124,6 +137,9 @@ async function seededDay(options: {
         ruleSetVersion: 1,
       },
     ])
+  }
+  if (options.completeApproval !== false) {
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
   }
   return { subject, record, rules }
 }
@@ -173,14 +189,16 @@ async function insertRestEntitlement(payslipId: string, seconds: number): Promis
 
 describe('P7-T09 · billing run line kinds and re-run safety', () => {
   it('selects approved records only, and refuses a run over an approved record with no classification (PD-543)', async () => {
-    const { subject, record } = await seededDay({ n: 101, withClassification: false })
-    await ownerPool().query('UPDATE attendance_record SET status = \'captured\' WHERE id = $1', [record.id])
+    const { subject, record } = await seededDay({ n: 101, withClassification: false, completeApproval: false })
     const service = createBillingRunService()
     const first = await service.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
     )
-    expect((await runCounts(first.run_id)).records, 'a captured record is not billed and does not hold the run').toBe(0)
+    const incomplete = await runCounts(first.run_id)
+    expect(incomplete.records, 'the trace retains the captured source population').toBe(1)
+    expect(incomplete.approval_incomplete, 'a captured record is excluded from lines until approval').toBe(1)
+    expect(incomplete.approval_incomplete_by_reason).toMatchObject({ no_chain: 1 })
 
     await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await expect(
@@ -266,6 +284,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
 
     const run = await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
@@ -600,6 +619,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await ownerPool().query(
       `UPDATE day_classification SET ph_allowance_seconds = $2
         WHERE attendance_record_id = $1`,
@@ -892,6 +912,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       [record.id],
     )
     await setPayableSeconds(record.id, 9 * HOUR)
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     const second = await service.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -965,6 +986,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       [record.id],
     )
     await setPayableSeconds(record.id, 9 * HOUR)
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     const second = await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -1009,6 +1031,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       [record.id],
     )
     await setPayableSeconds(record.id, 7 * HOUR)
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     // Mutate phase-4 directly: this regression proves the run itself refreshes T06
     // before its post-commit detector reads the invoiced record.
     const second = await runService.start(
@@ -1076,7 +1099,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
     )
-    await ownerPool().query('UPDATE attendance_record SET status = \'reopened\' WHERE id = $1', [record.id])
+    await setPayableSeconds(record.id, 9 * HOUR)
     const second = await service.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -1098,7 +1121,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
     )
-    await ownerPool().query('UPDATE attendance_record SET status = \'reopened\' WHERE id = $1', [record.id])
+    await setPayableSeconds(record.id, 9 * HOUR)
     await service.start(
       { scope: { site_id: subject.org.siteId }, period: PERIOD },
       writeCtx(),

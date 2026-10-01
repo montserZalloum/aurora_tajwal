@@ -47,8 +47,6 @@ type SheetRowDb = {
   entry_date: string
   payable_seconds: number
   device_seconds: number
-  status: string
-  current_station_id: string | null
 }
 
 async function loadSheetRows(
@@ -59,20 +57,13 @@ async function loadSheetRows(
 ): Promise<SheetRowDb[]> {
   const { rows } = await appPool().query<SheetRowDb>(
     `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
-            ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds, ar.status,
-            ai.current_station_id
+            ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds
        FROM attendance_record ar
        JOIN daily_sheet ds
          ON ds.legal_entity_id = ar.legal_entity_id
         AND ds.department_id = ar.department_id
         AND ds.sheet_date = ar.entry_date
        JOIN person p ON p.id = ar.person_id
-       LEFT JOIN LATERAL (
-         SELECT instance.current_station_id
-           FROM approval_instance instance
-          WHERE instance.daily_sheet_id = ds.id AND instance.state <> 'superseded'
-          ORDER BY instance.cycle DESC LIMIT 1
-       ) ai ON true
       WHERE ar.legal_entity_id = $1
         AND ar.department_id = $2
         AND ar.entry_date >= $3::date
@@ -367,10 +358,6 @@ async function readSheet(
       payable_seconds: row.payable_seconds,
       device_seconds: row.device_seconds,
       flags,
-      // Retained as a null compatibility field while C-1/C-2 UI moves to sheet state.
-      client_approval: null,
-      status: row.status,
-      current_station_id: row.current_station_id,
     }
   })
 

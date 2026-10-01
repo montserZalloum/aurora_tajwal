@@ -15,6 +15,7 @@ import {
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 /**
  * `docs/phases/phase-7-billing/gate.md:18`
@@ -75,6 +76,7 @@ describe('P7 gate · priced twice, zero double entry (gate.md:18)', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -159,6 +161,7 @@ describe('P7 gate · priced twice, zero double entry (gate.md:18)', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
 
     // Payroll's own output (phase 5) — an EARLIER outcome used as a subject, produced by the
     // landed phase-5 fixtures (the run itself is not this gate's subject).

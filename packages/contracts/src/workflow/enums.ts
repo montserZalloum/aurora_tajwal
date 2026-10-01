@@ -81,20 +81,6 @@ export const APPROVAL_DECISION_LABEL_AR = {
   submit: 'إرسال للاعتماد',
 } as const satisfies Record<ApprovalDecision, string>
 
-// ─────────────────────────────────────────────────────── the client track
-
-/** `client_approval.state` (0601). `not_required` is the row's own answer to "does
- *  this record even have a client item" — the chain has no `client_approval_enabled`
- *  station, so nothing opens (spec §1.1, §2.4). */
-export const CLIENT_APPROVAL_STATES = [
-  'pending',
-  'approved',
-  'rejected',
-  'reopened',
-  'not_required',
-] as const
-export type ClientApprovalState = (typeof CLIENT_APPROVAL_STATES)[number]
-
 // ─────────────────────────────────────────────────────────── notifications
 
 /**
@@ -220,7 +206,6 @@ export const stationKind = z.enum(STATION_KINDS)
 export const stationGate = z.enum(STATION_GATES)
 export const approvalSubjectKind = z.enum(APPROVAL_SUBJECT_KINDS)
 export const approvalDecision = z.enum(APPROVAL_DECISIONS)
-export const clientApprovalState = z.enum(CLIENT_APPROVAL_STATES)
 export const notificationKind = z.enum(NOTIFICATION_KINDS)
 export const notificationEntityType = z.enum(NOTIFICATION_ENTITY_TYPES)
 export const notificationSeverity = z.enum(NOTIFICATION_SEVERITIES)

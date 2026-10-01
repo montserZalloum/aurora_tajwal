@@ -2,17 +2,21 @@ import type { ActInput, SignSheetInput } from '@tajwal/contracts'
 import { today } from '../../../src/platform/time.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createDailySheetService } from '../../../src/surfaces/sync/index.js'
-import { loadDailySheetSnapshot } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import type { ActorContext } from '../../../src/surfaces/workflow/index.js'
 import { createApprovalService } from '../../../src/surfaces/workflow/index.js'
 import { registerSignSubscriptions } from '../../../src/surfaces/workflow/subscriptions/sign.js'
+import { registerAttendanceApprovalSubscriptions } from '../../../src/surfaces/workflow/subscriptions/invoice-client-approval.js'
+import { registerAttendanceDayApprovalReader } from '../../../src/kernel/approval/index.js'
+import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
 import { allowedPermissions, type RoleCode } from '../../authz/matrix.js'
 import { ownerPool } from '../../setup.js'
 import { seedUser } from '../p0/index.js'
 import { seedDailySheetFixture } from '../p3/index.js'
 import { seedExternalRepFixture } from '../p1/index.js'
 import { seedChainFixture } from '../p6/chains.js'
+import { recheckSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 
 type SheetDay = {
   legal_entity_id: string
@@ -158,7 +162,12 @@ async function latestInstance(sheetId: string): Promise<Instance | null> {
   return rows[0] ?? null
 }
 
-async function approveSheet(day: SheetDay, sheetId: string, actorCache: Map<string, EngineActor>): Promise<void> {
+async function approveSheet(
+  day: SheetDay,
+  sheetId: string,
+  actorCache: Map<string, EngineActor>,
+  options: { stopAtStationKind?: Station['station_kind'] } = {},
+): Promise<void> {
   await ensureClientChain(day)
   const { rows: chainRows } = await ownerPool().query<{ id: string }>(
     `SELECT id FROM approval_chain
@@ -195,6 +204,7 @@ async function approveSheet(day: SheetDay, sheetId: string, actorCache: Map<stri
     if (!instance.current_station_id) throw new Error(`completeDepartmentDaysFixture: ${sheetId} stopped without a current station`)
     const current = stations.find((station) => station.id === instance!.current_station_id)
     if (!current) throw new Error(`completeDepartmentDaysFixture: station ${instance.current_station_id} is outside chain ${chainId}`)
+    if (current.station_kind === options.stopAtStationKind) return
     const stationIndex = stations.findIndex((station) => station.id === current.id)
     const next = stations[stationIndex + 1]
     const { rows: previousApprovals } = await ownerPool().query<{ count: number }>(
@@ -221,9 +231,20 @@ async function approveSheet(day: SheetDay, sheetId: string, actorCache: Map<stri
     if (!updated) throw new Error(`completeDepartmentDaysFixture: approval instance ${sheetId} disappeared`)
     instance = updated
   }
+  if (options.stopAtStationKind && stations.some((station) => station.station_kind === options.stopAtStationKind)
+      && stations.find((station) => station.id === instance.current_station_id)?.station_kind === options.stopAtStationKind) {
+    return
+  }
   if (instance.state !== 'completed') {
     throw new Error(`completeDepartmentDaysFixture: sheet ${sheetId} stopped at ${instance.state}/${instance.current_station_id}`)
   }
+}
+
+/** Unit specs that call billing services directly still need Workflow's read-only predicate port. */
+export function registerApprovalFixtureHooks(): void {
+  registerSignSubscriptions()
+  registerAttendanceDayApprovalReader(readAttendanceDayApprovals)
+  registerAttendanceApprovalSubscriptions()
 }
 
 /**
@@ -235,8 +256,12 @@ async function approveSheet(day: SheetDay, sheetId: string, actorCache: Map<stri
 export async function completeDepartmentDaysFixture(options: {
   departmentId: string
   yearMonth: string
+  /** Leave the sheet in flight when this station becomes current (used for external-final gates). */
+  stopAtStationKind?: Station['station_kind']
+  /** Materialise these dates as open sheets without signing or creating an approval instance. */
+  unsignedDates?: readonly string[]
 }): Promise<number> {
-  registerSignSubscriptions()
+  registerApprovalFixtureHooks()
   const actorCache = new Map<string, EngineActor>()
   const { rows } = await ownerPool().query<SheetDay>(
     `SELECT DISTINCT ar.legal_entity_id, ar.department_id, d.site_id, site.client_id,
@@ -257,10 +282,24 @@ export async function completeDepartmentDaysFixture(options: {
     )
     const sheet = sheetRows[0]
     if (!sheet) throw new Error(`completeDepartmentDaysFixture: failed to materialise ${day.department_id}/${day.sheet_date}`)
+    if (options.unsignedDates?.includes(day.sheet_date)) {
+      if (sheet.status !== 'open' || await latestInstance(sheet.id)) {
+        throw new Error(`completeDepartmentDaysFixture: requested unsigned sheet ${sheet.id} is not open and unsigned`)
+      }
+      continue
+    }
     if (sheet.status !== 'open' && !(await latestInstance(sheet.id))) {
       throw new Error(`completeDepartmentDaysFixture: signed sheet ${sheet.id} has no engine instance`)
     }
-    await approveSheet(day, sheet.id, actorCache)
+    // Fixtures that mutate attendance through direct SQL must still pass through phase 4's
+    // reconciliation service before driving the new approval cycle. This is a no-op when
+    // the stored approval already matches the current sheet content.
+    await withTransaction((tx) => recheckSheets(tx, [{ departmentId: day.department_id, sheetDate: day.sheet_date }], {
+      legalEntityId: day.legal_entity_id,
+      actorId: null,
+      source: 'job',
+    }))
+    await approveSheet(day, sheet.id, actorCache, { stopAtStationKind: options.stopAtStationKind })
   }
 
   const { rows: counts } = await ownerPool().query<{ count: number }>(
@@ -272,24 +311,15 @@ export async function completeDepartmentDaysFixture(options: {
 }
 
 /**
- * Refresh the completed fixture's approval fingerprint after a test changes fingerprinted
- * inputs and runs the classifier. Phase 2 has no restart/re-submit route for an already
- * completed sheet; this narrow fixture adapter uses the engine's canonical TypeScript
- * fingerprint function and never invents a parallel encoding.
+ * Reapprove a changed fixture sheet through phase 4 recheck and the workflow engine. This
+ * helper deliberately never edits approval_instance or approved_fingerprint directly.
  */
 export async function reapproveCompletedSheetFixture(dailySheetId: string): Promise<void> {
-  const snapshot = await loadDailySheetSnapshot(ownerPool(), dailySheetId)
-  const { rowCount } = await ownerPool().query(
-    `UPDATE approval_instance SET approved_fingerprint = $2
-      WHERE daily_sheet_id = $1 AND state = 'completed'
-        AND id = (
-          SELECT id FROM approval_instance
-           WHERE daily_sheet_id = $1 AND state <> 'superseded'
-           ORDER BY cycle DESC LIMIT 1
-        )`,
-    [dailySheetId, snapshot.fingerprint],
+  const { rows } = await ownerPool().query<{ department_id: string; sheet_date: string }>(
+    `SELECT department_id, sheet_date::text AS sheet_date FROM daily_sheet WHERE id = $1`,
+    [dailySheetId],
   )
-  if (rowCount !== 1) {
-    throw new Error(`reapproveCompletedSheetFixture: no completed approval for daily_sheet ${dailySheetId}`)
-  }
+  const sheet = rows[0]
+  if (!sheet) throw new Error(`reapproveCompletedSheetFixture: no daily_sheet ${dailySheetId}`)
+  await completeDepartmentDaysFixture({ departmentId: sheet.department_id, yearMonth: sheet.sheet_date.slice(0, 7) })
 }

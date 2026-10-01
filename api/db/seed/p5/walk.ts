@@ -503,10 +503,9 @@ async function reopenClosedPeriodForApprovalRebuild(
   })
   if (approvals.length === 0 || approvals.every((approval) => approval.approved)) return
 
-  // P5's workflow seed updates the display projection as it signs sheets, and the closed
-  // period trigger correctly protects that projection. Reopen only when a prior P6 reset
-  // or stale fingerprint left real attendance approvals to reconstruct; ordinary reseeds
-  // retain the closed TAD witness.
+  // A P6 reset can remove the approval instances for this period. Workflow transitions
+  // respect closed periods, so reopen only when the predicate proves the engine must rebuild
+  // approval evidence; ordinary reseeds retain the closed TAD witness.
   await ownerPool().query(
     `UPDATE accounting_period SET status = 'open', approved_by = NULL, approved_at = NULL, closed_at = NULL
       WHERE id = $1 AND status = 'closed'`,

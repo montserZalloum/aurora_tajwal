@@ -102,7 +102,6 @@ export async function seedChainWorld(app: TestApp, options: SeedChainWorldOption
       entryDate,
       payableSeconds,
       deviceSeconds,
-      status: 'captured',
     })
     records.push({
       id: record.id,

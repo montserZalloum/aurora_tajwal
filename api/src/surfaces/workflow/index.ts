@@ -175,7 +175,6 @@ export interface ApprovalService {
 
 /* ──────────────────────────────────────── retired per-record client gate */
 /** Attendance client actions now run through the daily-sheet instance engine. */
-export interface ClientApprovalService {}
 
 /* ─────────────────────────────────── T05 · bulk approval and view receipts */
 
@@ -305,7 +304,6 @@ export interface ClosePolicyService {
 
 export { createChainService } from './chain.factories.js'
 export { createApprovalService } from './approval.factories.js'
-export { createClientApprovalService } from './client-approval.factories.js'
 export { createBatchService } from './batch.factories.js'
 export { createNotificationRouter, createNotificationService } from './notifications.factories.js'
 export { createEscalationJob } from './escalation.factories.js'

@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
-import { seedChainFixture, seedSubjectAtStation } from './chains.js'
+import { seedChainFixture } from './chains.js'
 import { seedChainWorld } from './subjects.js'
+import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
 
 /**
  * Re-pinned by PD-650/PD-653: a client station holds the approval subject.
@@ -16,15 +17,14 @@ import { seedChainWorld } from './subjects.js'
  * ## §2.5 A checks
  * - **Reaches the writer.** `seedChainWorld`'s records are read back from
  *   `attendance_record` by `seedAttendanceRecordFixture` itself (not
- *   asserted-and-trusted here); `status = 'captured'` and the payable/device
+ *   asserted-and-trusted here); attendance source fields and the payable/device
  *   seconds are read back from the database, never assumed from the options
  *   object passed in.
  * - **Golden not from the SUT.** The station order, kinds and derived flags
  *   are spec §2.1/§1.1's own text and PD-457, not a value the (nonexistent)
  *   `ChainService` produced.
- * - **Display projection is reachable.** `seedSubjectAtStation` is exercised
- *   against a record that starts `captured` and leaves `attendance_record.status`
- *   as the legacy display projection; station state is owned by the approval instance.
+ * - **Approval fixtures use the engine.** The shared helper signs and completes a daily
+ *   sheet, leaving a real approved fingerprint on the latest instance.
  */
 
 let app: TestApp
@@ -154,39 +154,20 @@ describe("p6 fixtures · the actors' sessions answer GET /api/auth/me with the r
   })
 })
 
-describe('p6 fixtures · seedSubjectAtStation sets only the legacy display projection', () => {
-  it('sets status = in_chain without persisting station state on attendance_record', async () => {
+describe('p6 fixtures · the shared attendance approval fixture uses the engine', () => {
+  it('signs and completes the sheet with a real approved fingerprint', async () => {
     const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 1 })
     const record = world.records[0]!
-    const station = world.chain.stations[0]!
-
-    const before = await ownerPool().query<{ status: string }>(
-      'SELECT status FROM attendance_record WHERE id = $1',
-      [record.id],
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: record.entryDate.slice(0, 7) })
+    const { rows } = await ownerPool().query<{ state: string; approved_fingerprint: string | null }>(
+      `SELECT ai.state, ai.approved_fingerprint
+         FROM approval_instance ai
+         JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
+        WHERE ds.department_id = $1 AND ds.sheet_date = $2::date AND ai.state <> 'superseded'
+        ORDER BY ai.cycle DESC LIMIT 1`,
+      [world.org.openDepartmentId, record.entryDate],
     )
-    expect(before.rows[0]?.status).toBe('captured')
-
-    const placed = await seedSubjectAtStation({ recordId: record.id, stationId: station.id })
-    expect(placed.recordId).toBe(record.id)
-
-    const after = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
-      [record.id],
-    )
-    expect(after.rows[0]).toMatchObject({ status: 'in_chain', current_station_id: station.id })
-    const columns = await ownerPool().query<{ column_name: string }>(
-      `SELECT column_name FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'attendance_record'
-          AND column_name = 'payroll_eligible'`,
-    )
-    expect(columns.rows).toEqual([])
-  })
-
-  it('a record naming an unknown id throws a fixture error rather than silently matching zero rows', async () => {
-    const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 1 })
-    const station = world.chain.stations[0]!
-    await expect(
-      seedSubjectAtStation({ recordId: 'NO-SUCH-RECORD', stationId: station.id }),
-    ).rejects.toThrow(/UPDATE matched 0 rows/)
+    expect(rows[0]).toMatchObject({ state: 'completed' })
+    expect(rows[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
   })
 })

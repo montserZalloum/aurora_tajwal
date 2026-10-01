@@ -85,8 +85,6 @@ async function attendanceApprovalState(): Promise<Record<string, number>> {
     steps: number
     snapshots: number
     events: number
-    client_items: number
-    positioned_records: number
     signed_sheets: number
   }>(
     `SELECT
@@ -96,8 +94,6 @@ async function attendanceApprovalState(): Promise<Record<string, number>> {
        (SELECT count(*)::int FROM approval_instance_step) AS steps,
        (SELECT count(*)::int FROM approval_sheet_snapshot) AS snapshots,
        (SELECT count(*)::int FROM approval_instance_event) AS events,
-       (SELECT count(*)::int FROM client_approval) AS client_items,
-       (SELECT count(*)::int FROM attendance_record WHERE status <> 'captured') AS positioned_records,
        (SELECT count(*)::int FROM daily_sheet WHERE status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL) AS signed_sheets`,
   )
   return rows[0] ?? {}

@@ -5,15 +5,17 @@ import { findFrozenPeriods } from '../../platform/periods/frozen-periods.js'
 import { loadDailySheetSnapshots, buildSheetFingerprint, type SheetSnapshotRow } from './sheet-fingerprint.js'
 import { createChainService } from './chain.factories.js'
 import { createNotificationRouter } from './notifications.factories.js'
-import { projectDailySheetState, recipientsForRoleWithinScope } from './approval.service.js'
+import { recipientsForRoleWithinScope } from './approval.service.js'
 
 /**
- * Global blocking lock order for approval: daily_sheet → approval_instance → attendance_record.
+ * Workflow lock order is daily_sheet → approval_instance. Approval transitions read current
+ * attendance snapshots but never lock or write attendance_record rows; the temporary record
+ * projection and act-to-record write are retired.
  * Writers can already own attendance_record rows when their change hook runs, so this
  * module never waits for either workflow lock: it first checks for a live instance without
  * locks, then takes sheet/instance locks with SKIP LOCKED. A skipped sheet is deliberately
- * left for the reconciliation sweep, which runs after the writer commits. This removes the
- * record → sheet wait edge that could cycle with approval's sheet → record projection update.
+ * left for the reconciliation sweep, which runs after the writer commits. This keeps phase
+ * 4's nonblocking retry scheme without a record → sheet wait edge.
  */
 
 export type ApprovalSheetKey = { departmentId: string; sheetDate: string }
@@ -191,26 +193,6 @@ async function notifyPool(
   }, tx)
 }
 
-/**
- * Phase 1 compatibility projection for an invalidated completion. `captured` is the existing
- * non-approved/no-station value; the approval instance is the authority for all gates. Phase 2
- * removes these columns, so the update is conditional and becomes a no-op after that migration.
- */
-async function projectInvalidatedSheet(tx: Tx, sheet: DailySheetRow): Promise<void> {
-  const { rows } = await tx.query<{ has_projection: boolean }>(
-    `SELECT count(*) = 2 AS has_projection
-       FROM information_schema.columns
-      WHERE table_schema = current_schema() AND table_name = 'attendance_record'
-        AND column_name = ANY(ARRAY['status', 'current_station_id'])`,
-  )
-  if (!rows[0]?.has_projection) return
-  await tx.query(
-    `UPDATE attendance_record SET status = 'captured', current_station_id = NULL
-      WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
-    [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date],
-  )
-}
-
 function reasonCodeFor(cause: SheetRecheckCause): string | null {
   if (cause.reasonCodeId) return cause.reasonCodeId
   return cause.reasonCodeIds?.length === 1 ? cause.reasonCodeIds[0] ?? null : null
@@ -270,9 +252,6 @@ async function restartCompleted(
       reasonCodeId,
       details: { ...details, reason_ar: reasonAr },
     })
-    // Keep old billing/roster readers from seeing an invalidated approval as approved. The
-    // returned/superseded instance history remains the state source for workflow gates.
-    await projectInvalidatedSheet(tx, sheet)
     return
   }
 
@@ -328,7 +307,6 @@ async function restartCompleted(
     reasonCodeId,
     details: { ...details, baseline_action_id: actionId, reason_ar: reasonAr },
   })
-  await projectDailySheetState(tx, sheet, 'in_chain', preparer.id)
   if (changed.length > 0) {
     await notifyPool(tx, sheet, {
       id: preparer.id, role_id: preparer.role_id,

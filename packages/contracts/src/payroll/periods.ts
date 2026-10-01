@@ -4,6 +4,9 @@ import { payrollPeriodListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { queueKind } from '../attendance/enums.js'
 import { accountingPeriodStatus, payrollRunStatus, payslipHaltReason } from './enums.js'
+import { attendanceApprovalReasonSchema } from '../workflow/attendance-approval.js'
+
+export { attendanceApprovalReasonSchema, type AttendanceApprovalReason } from '../workflow/attendance-approval.js'
 
 /**
  * `GET /payroll/periods` and the propose/approve/reopen close path (spec §4, §2.17).
@@ -125,19 +128,6 @@ export const UNAPPROVED_DAYS_BLOCKER = 'unapproved_days' as const
 export const closeBlockerKind = z.union([queueKind, z.literal(UNAPPROVED_DAYS_BLOCKER)])
 export type CloseBlockerKind = z.infer<typeof closeBlockerKind>
 
-export const attendanceApprovalReasonSchema = z.enum([
-  'unsigned',
-  'no_sheet',
-  'in_chain',
-  'returned',
-  'no_chain',
-  'no_department',
-  'changed_after_approval',
-  'changed_since_run_start',
-  'approved',
-])
-export type AttendanceApprovalReason = z.infer<typeof attendanceApprovalReasonSchema>
-
 const unapprovedReasonCountsSchema = z.strictObject({
   unsigned: z.int().nonnegative().optional(),
   no_sheet: z.int().nonnegative().optional(),
@@ -177,7 +167,7 @@ export const unapprovedDaySchema = z.strictObject({
   person_name_ar: z.string().nullable(),
   job_no: z.string().nullable(),
   entry_date: dateString,
-  /** Attendance status remains a display projection; it is not the approval predicate. */
+  /** Legacy display alias now carries the canonical approval reason. */
   status: z.string().min(1),
   department_id: id.nullable().optional(),
   department_name_ar: z.string().nullable().optional(),

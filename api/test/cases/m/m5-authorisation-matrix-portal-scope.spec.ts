@@ -35,7 +35,6 @@ async function seedDeptRecord(org: OrgFixture, n: number, entryDate: string): Pr
     entryDate,
     payableSeconds: 8 * 3600,
     deviceSeconds: 8 * 3600,
-    status: 'captured',
   })
   return { recordId: record.id }
 }

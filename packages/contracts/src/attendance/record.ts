@@ -8,7 +8,6 @@ import { adjustmentKind } from './enums.js'
 import type {
   AdjustmentKind,
   AttendanceDayKind,
-  AttendanceStatus,
   QueueKind,
   QueueSeverity,
   SourceFlag,
@@ -169,9 +168,6 @@ export type AttendanceRecordRow = {
   /** The slice was older than `staleness_window_days`; capture degraded, it did not refuse. */
   stale_reference: boolean
 
-  /** Phase 3 writes `captured` and `supervisor_signed`; phase 6 owns the rest of the chain. */
-  status: AttendanceStatus
-  current_station_id: string | null
   /**
    * §2.15's optimistic concurrency, bumped by 0301's trigger and not by any writer (PD-111).
    * An offline command captured against an older version is NOT applied; it queues a

@@ -94,8 +94,8 @@ export async function seedBillingPerfCohort(prefix: string): Promise<BillingPerf
   }
   await classifier.run(classificationScope, CLASSIFICATION_CTX)
   await completeDepartmentDaysFixture({ departmentId, yearMonth: BILLING_PERF_PERIOD })
-  // Engine approval updates the record's status/version projection. Refresh classification
-  // after that transition so billing sees a live snapshot for every approved record.
+  // Refresh classification after engine approval so billing sees a live snapshot for every
+  // approved record; approval state itself is owned by workflow instances.
   await classifier.run(classificationScope, CLASSIFICATION_CTX)
   // This fixture writes roster and attendance seed rows directly, so the app's normal roster
   // writer did not drain the classification consumer. The full department classification
@@ -119,10 +119,10 @@ export async function seedBillingPerfCohort(prefix: string): Promise<BillingPerf
     regular_item_id: string | null
   }>(
     `SELECT
-       (SELECT count(*)::text FROM attendance_record ar
-         WHERE ar.employment_contract_id = ANY($1::text[])
-           AND ar.entry_date >= $2::date AND ar.entry_date < ($2::date + INTERVAL '1 month')
-           AND ar.status = 'approved') AS approved,
+       (SELECT count(*)::text FROM attendance_day_approval approval
+         WHERE approval.employment_contract_id = ANY($1::text[])
+           AND approval.entry_date >= $2::date AND approval.entry_date < ($2::date + INTERVAL '1 month')
+           AND approval.instance_state = 'completed') AS approved,
        (SELECT count(*)::text FROM day_classification dc
          WHERE dc.employment_contract_id = ANY($1::text[])
            AND dc.entry_date >= $2::date AND dc.entry_date < ($2::date + INTERVAL '1 month')) AS classified,

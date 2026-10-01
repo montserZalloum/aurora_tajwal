@@ -8,6 +8,7 @@ import {
   seedEngineSubject,
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -122,6 +123,7 @@ describe('P7 gate · no-rate fails loudly (gate.md:28, spec §2.2 step 5)', () =
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: '2026-07' })
     await runService.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: '2026-07' },
       writeCtx(),

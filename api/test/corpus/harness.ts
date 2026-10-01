@@ -1860,7 +1860,15 @@ export async function loadExceptions(
       await runService.freeze(run.runId, settleCtx)
       frozen = true
     } catch (error) {
-      run.notes.push(`freeze failed after corpus overrides: ${String(error)}`)
+      const { rows: statusRows } = await ownerPool().query<{
+        status: string
+        halt_reasons: unknown
+      }>('SELECT status, halt_reasons FROM payroll_run WHERE id = $1', [run.runId])
+      const status = statusRows[0]
+      run.notes.push(
+        `freeze failed after corpus overrides (${status?.status ?? 'missing'}; ` +
+        `halt_reasons=${JSON.stringify(status?.halt_reasons ?? null)}): ${String(error)}`,
+      )
     }
     if (frozen) {
       for (const [personKey, month] of Object.entries(context.months)) {

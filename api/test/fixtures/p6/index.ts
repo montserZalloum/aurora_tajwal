@@ -1,6 +1,6 @@
 /**
- * Phase-6 fixtures — the barrel. `chains.ts` (approval chains/stations, the
- * `seedSubjectAtStation` placement helper), `actors.ts` (station/client-rep/
+ * Phase-6 fixtures — the barrel. `chains.ts` (approval chains/stations),
+ * `actors.ts` (station/client-rep/
  * employee accounts and sessions), `subjects.ts` (`seedChainWorld`, the one
  * call every M spec starts from). One import site for the whole phase, the
  * same convention `fixtures/p3/index.ts` uses for its own three files.

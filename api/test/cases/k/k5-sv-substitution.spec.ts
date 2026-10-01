@@ -12,6 +12,7 @@ import {
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 /**
  * `docs/phases/phase-7-billing/gate.md:15`
@@ -102,6 +103,7 @@ describe('K5 · عبدالعال سالم SV substitution (gate.md:15)', () => {
         ruleSetVersion: 1,
       })),
     )
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
 
     await runService.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },

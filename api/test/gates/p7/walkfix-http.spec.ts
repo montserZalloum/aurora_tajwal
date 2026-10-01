@@ -22,6 +22,7 @@ import { ownerPool } from '../../setup.js'
 import { externalAgent, seedExternalRepFixture } from '../../fixtures/p1/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { fieldRowsFor } from '../../authz/matrix.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 const HOUR = 3600
 const UNBILLED_PERIOD = '2026-05'
@@ -205,6 +206,10 @@ describe('P7-WALKFIX-A · HTTP regressions for the T18 billing walk', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({
+      departmentId: subject.org.openDepartmentId,
+      yearMonth: UNBILLED_PERIOD,
+    })
     await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: UNBILLED_PERIOD },
       writeCtx(),

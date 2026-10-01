@@ -137,10 +137,8 @@ export async function resetAttendanceApprovalState(): Promise<void> {
     await client.query(`DELETE FROM approval_action WHERE subject_kind IN ('attendance_record', 'daily_sheet')`)
     // Every approval_batch row is attendance-only; its FK requires actions to be removed first.
     await client.query(`DELETE FROM approval_batch`)
-    await client.query(`DELETE FROM client_approval`)
     await client.query(`DELETE FROM approval_instance`)
     await client.query(`DELETE FROM station_view_receipt`)
-    await client.query(`UPDATE attendance_record SET status = 'captured' WHERE status <> 'captured'`)
     await client.query(`UPDATE daily_sheet
         SET status = 'open', supervisor_signed_by = NULL, supervisor_signed_at = NULL,
             supervisor_signed_title_ar = NULL, client_signed_by = NULL,

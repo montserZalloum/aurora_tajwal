@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ownerPool } from '../../setup.js'
 
 /**
- * PD-656 removes payroll_eligible as an approval signal. The legacy station
- * projection remains until phase 4 migrates its attendance editor reader.
+ * PD-656/657 retire payroll_eligible and the temporary attendance approval projection.
  */
 
 async function columnsOf(table: string): Promise<Set<string>> {
@@ -72,10 +71,10 @@ describe('gates/p6 · PD-650/652/653/656 approval routing schema', () => {
     const actionColumns = await columnsOf('approval_action')
     for (const field of ['instance_id', 'group_id', 'carried']) expect(actionColumns.has(field)).toBe(true)
     const recordColumns = await columnsOf('attendance_record')
-    expect(recordColumns.has('status'), 'status remains as a display projection').toBe(true)
+    expect(recordColumns.has('status'), 'attendance_record.status is retired with the temporary approval projection').toBe(false)
     expect(recordColumns.has('payroll_eligible'), 'attendance_record.payroll_eligible is retired by 1123').toBe(false)
     for (const field of ['current_station_id', 'current_station_since', 'escalated_at']) {
-      expect(recordColumns.has(field), `attendance_record.${field} remains for the phase-4 editor reader`).toBe(true)
+      expect(recordColumns.has(field), `attendance_record.${field} is retired with the workflow projection`).toBe(false)
     }
 
     const { rows: view } = await ownerPool().query<{ table_name: string }>(
@@ -92,7 +91,7 @@ describe('gates/p6 · PD-650/652/653/656 approval routing schema', () => {
         WHERE conrelid = 'attendance_record'::regclass
           AND conname = 'attendance_record_station_matches_status'`,
     )
-    expect(stationProjectionCheck).toHaveLength(1)
+    expect(stationProjectionCheck).toHaveLength(0)
 
     const { rows: decisionCheck } = await ownerPool().query<{ definition: string }>(
       `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint

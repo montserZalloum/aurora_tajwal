@@ -179,7 +179,6 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 28800,
-      status: 'approved',
     })
     await ownerPool().query(
       `UPDATE accounting_period SET year_month = $2, status = 'proposed', proposed_at = now() WHERE id = $1`,

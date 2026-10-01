@@ -399,7 +399,10 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const refusal = await refusalOf(() =>
       createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx),
     )
-    expect(unapprovedEntry(refusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
+    // The reclassification writer runs phase-4 recheck before the P2 gate reads the
+    // predicate, so its normal workflow result is returned rather than a hookless stale
+    // fingerprint. Either way, start is blocked on the post-classification state.
+    expect(unapprovedEntry(refusal)).toMatchObject({ reason_counts: { returned: 1 } })
   })
 
   it('resolves approval from the record department when it differs from the contract department', async () => {

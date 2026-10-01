@@ -101,7 +101,7 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
       expect.objectContaining({
         attendance_record_id: record.id,
         entry_date: `${PERIOD}-05`,
-        status: 'captured',
+        status: 'no_sheet',
         daily_sheet_id: null,
         reason: 'no_sheet',
         worker_count: 1,

@@ -139,9 +139,6 @@ function worker(id: string, recordId: string, personId: string, flagged = false)
     payable_seconds: 28800,
     device_seconds: 28800,
     flags: flagged ? [{ flag: 'unauthorised_overtime', reason_ar: 'عمل إضافي غير مصرَّح' }] : [],
-    client_approval: null,
-    status: 'in_chain',
-    current_station_id: id === PORTAL_IDS.internalSheet ? PORTAL_IDS.preparer : id === PORTAL_IDS.unsignedSheet ? null : PORTAL_IDS.clientStation,
   }
 }
 

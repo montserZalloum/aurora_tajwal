@@ -372,18 +372,6 @@ export async function seedShutdownBatchFixture(app: TestApp): Promise<ShutdownBa
     )
   }
 
-  const placement = await ownerPool().query(
-    `UPDATE attendance_record SET status = 'in_chain'
-      WHERE employment_contract_id = ANY($1::text[])`,
-    [contractIds],
-  )
-  if (placement.rowCount !== HEADCOUNT * DAYS_IN_MONTH) {
-    throw new Error(
-      `seedShutdownBatchFixture: placement UPDATE matched ${placement.rowCount} rows, ` +
-        `expected ${HEADCOUNT * DAYS_IN_MONTH}`,
-    )
-  }
-
   // Five distinct persons per flag kind, each flagged on their FIRST May day — 25 distinct
   // records total, none shared across kinds (spec §6: "25 rows flagged … five each").
   const dayOneRecordByPerson = new Map<string, ShutdownFlaggedRecord>()

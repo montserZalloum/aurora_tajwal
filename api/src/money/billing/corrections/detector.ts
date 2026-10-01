@@ -15,6 +15,8 @@ import { contractSubject } from '../../../kernel/identity/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { createLinePricer } from '../pricing.factories.js'
 import { createInvoiceService } from '../invoices.factories.js'
+import { readAttendanceApprovals } from '../invoices/attendance-approval-hooks.js'
+import type { AttendanceDayApproval } from '../../../kernel/approval/index.js'
 import { currentTx, inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -101,7 +103,7 @@ type CorrectionClassification = BillingClassificationRow & {
 export type DetectionComputation =
   | { kind: 'delta'; detection: CorrectionDetection }
   | { kind: 'zero' }
-  | { kind: 'blocked'; reason: 'classification_missing' | 'held' | 'no_rate' | 'invoice_missing' }
+  | { kind: 'blocked'; reason: 'approval_incomplete' | 'classification_missing' | 'held' | 'no_rate' | 'invoice_missing' }
 
 export type CorrectionDeltaLine = {
   hourClass: string
@@ -130,6 +132,8 @@ export type CorrectionDetection = {
   policy: CorrectionPolicy
   policySource: Record<string, unknown>
   basisRef: string
+  approvalInstanceId: string
+  approvedFingerprint: string
   liveInvoice: LiveInvoice
 }
 
@@ -726,22 +730,24 @@ function isRecordLevelError(error: DomainError): boolean {
   ].some((key) => key in details)
 }
 
-async function attendanceStatus(tx: Tx, recordId: string, legalEntityId: string): Promise<string | null> {
-  const { rows } = await tx.query<{ status: string }>(
-    'SELECT status FROM attendance_record WHERE id = $1 AND legal_entity_id = $2',
-    [recordId, legalEntityId],
-  )
-  return rows[0]?.status ?? null
-}
-
 async function computeDetection(
   tx: Tx,
   originals: SubjectLine[],
   correctionId: string,
+  approvalBasis?: AttendanceDayApproval,
 ): Promise<DetectionComputation> {
   const anchor = originals.toSorted(sortClassLines)[0]
   if (!anchor) return { kind: 'zero' }
   const legalEntityId = anchor.legal_entity_id
+  const approval = approvalBasis ?? (await readAttendanceApprovals({
+    tx,
+    legalEntityId,
+    attendanceRecordIds: [anchor.attendance_record_id],
+  }))[0]
+  if (approval?.approved !== true) return { kind: 'blocked', reason: 'approval_incomplete' }
+  if (!approval.approval_instance_id || !approval.approved_fingerprint) {
+    throw new Error(`approved attendance record ${anchor.attendance_record_id} has no approval basis`)
+  }
   const classification = await loadClassification(tx, anchor.attendance_record_id, legalEntityId)
   if (!classification) return { kind: 'blocked', reason: 'classification_missing' }
   const context = await loadPricingContext(tx, classification, anchor)
@@ -782,10 +788,7 @@ async function computeDetection(
       rates: value?.rates ?? [],
     }]
   }))
-  const recordStatus = await attendanceStatus(tx, anchor.attendance_record_id, legalEntityId)
-  const cause = recordStatus === 'rejected'
-    ? 'day_rejected'
-    : causeFor(anchor, classification, current, billed)
+  const cause = causeFor(anchor, classification, current, billed)
   return {
     kind: 'delta',
     detection: {
@@ -801,6 +804,8 @@ async function computeDetection(
       policy,
       policySource: source,
       basisRef: basis,
+      approvalInstanceId: approval.approval_instance_id,
+      approvedFingerprint: approval.approved_fingerprint,
       liveInvoice,
     },
   }
@@ -810,9 +815,10 @@ async function detectSubject(
   tx: Tx,
   originals: SubjectLine[],
   ctx: CorrectionWriteContext,
+  approvalBasis?: AttendanceDayApproval,
 ): Promise<CorrectionDetection | null> {
   const correctionId = ulid()
-  const computation = await computeDetection(tx, originals, correctionId)
+  const computation = await computeDetection(tx, originals, correctionId, approvalBasis)
   if (computation.kind !== 'delta') return null
   const detection = computation.detection
 
@@ -894,10 +900,10 @@ async function createCorrectionLine(
         classification_source, quantity_seconds, quantity, uom, unit_rate, rate_source,
         price_list_item_id, exact_amount, amount, billable, hold_reason, invoice_id,
         adjusts_billing_line_id, credit_note_id, status, trace_id, run_id, billing_correction_id,
-        billing_title_override_reason)
+        billing_title_override_reason, approval_instance_id, approved_fingerprint)
      VALUES ($1, $2, 'adjustment', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
              $14, $15, $16, NULL, 'hour', $17, $18, $19, $20, $21, true, NULL, $22,
-             $23, $24, 'draft', $25, $26, $27, $28)`,
+             $23, $24, 'draft', $25, $26, $27, $28, $29, $30)`,
     [
       id,
       detection.anchor.legal_entity_id,
@@ -927,6 +933,8 @@ async function createCorrectionLine(
       original.run_id,
       correctionId,
       line.billingTitleOverrideReason,
+      detection.approvalInstanceId,
+      detection.approvedFingerprint,
     ],
   )
   return id
@@ -1246,6 +1254,12 @@ export class PgCorrectionDetector implements CorrectionDetector {
       const blockedRecordIds: string[] = []
       const skippedRecordIds: string[] = []
       const openRecordIds = await loadOpenRecordIds(tx, [...grouped.keys()], legalEntityId)
+      const approvalRows = await readAttendanceApprovals({
+        tx,
+        legalEntityId,
+        attendanceRecordIds: [...grouped.keys()],
+      })
+      const approvalByRecordId = new Map(approvalRows.map((row) => [row.attendance_record_id, row]))
       for (const recordId of [...grouped.keys()].toSorted()) {
         const originals = grouped.get(recordId) ?? []
         const ordered = originals.toSorted(sortClassLines)
@@ -1264,7 +1278,7 @@ export class PgCorrectionDetector implements CorrectionDetector {
               await tx.query('RELEASE SAVEPOINT billing_correction_record')
               break
             }
-            const detection = await detectSubject(tx, ordered, scopedCtx)
+            const detection = await detectSubject(tx, ordered, scopedCtx, approvalByRecordId.get(recordId))
             if (detection) {
               const routed = detection.policy === 'client_choice'
                 ? await routeCorrection(tx, detection, 'client_choice', scopedCtx)

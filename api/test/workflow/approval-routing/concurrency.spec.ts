@@ -3,33 +3,15 @@ import { ulid } from 'ulid'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import type { ManualEntryWriteContext } from '../../../src/operations/attendance/grid/manual-entry.service.js'
 import { createGridService } from '../../../src/operations/attendance/grid.factories.js'
-import { withTransaction, type Tx } from '../../../src/platform/db/tx.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import { readAttendanceDayApprovalPredicate } from '../../../src/kernel/approval/index.js'
+import { reconcileLiveApprovalSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
 
 const SHEET_DATE = '2026-09-01'
-
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-async function waitForApprovalProjectionWait(tx: Tx): Promise<void> {
-  const deadline = Date.now() + 5_000
-  let blockedQueries: string[] = []
-  while (Date.now() < deadline) {
-    const { rows } = await tx.query<{ query: string }>(
-      `SELECT query FROM pg_stat_activity
-        WHERE pid <> pg_backend_pid() AND datname = current_database()
-          AND wait_event_type = 'Lock'`,
-    )
-    blockedQueries = rows.map((row) => row.query)
-    if (blockedQueries.some((query) => /\battendance_record\b/i.test(query))) return
-    await pause(10)
-  }
-  throw new Error(`approval transaction did not reach its attendance projection update; blocked=${JSON.stringify(blockedQueries)}`)
-}
 
 describe('P4 change hook lock order', () => {
   let app: TestApp
@@ -37,15 +19,9 @@ describe('P4 change hook lock order', () => {
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
 
-  it('completes approval lock/projection and adjust interleavings without leaking 40P01 (20 two-connection barriers)', async () => {
+  it('completes approval and adjustment interleavings without an attendance-row lock cycle (20 two-connection barriers)', async () => {
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'P4_LOCK_ORDER' })
     const grid = createGridService()
-    const { rows: projectionColumns } = await ownerPool().query<{ count: number }>(
-      `SELECT count(*)::int AS count FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = 'attendance_record'
-          AND column_name = ANY(ARRAY['status', 'current_station_id', 'current_station_since', 'escalated_at'])`,
-    )
-    const hasProjection = projectionColumns[0]?.count === 4
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8500 + attempt })
       const chain = await configureRoutingChain(world, 8500 + attempt, [
@@ -63,20 +39,13 @@ describe('P4 change hook lock order', () => {
       const writerHasLock = new Promise<void>((resolve) => { writerLocked = resolve })
       let approvalLocked!: () => void
       const approvalHasLocks = new Promise<void>((resolve) => { approvalLocked = resolve })
-      // Mirror the production approval lock sequence and projection write on a second
-      // connection. HTTP authorization runs before that sequence and is not the lock edge
-      // under test. The writer can already own the record row when its sheet re-check runs.
+      // Approval owns daily_sheet → approval_instance only. The writer can own the record
+      // row while phase-4's re-check tries its nonblocking SKIP LOCKED transition.
       const approval = withTransaction(async (tx) => {
-        const { rows: sheets } = await tx.query<{
-          id: string
-          legal_entity_id: string
-          department_id: string
-          sheet_date: string
-        }>(
-          `SELECT id, legal_entity_id, department_id, sheet_date::text AS sheet_date
-             FROM daily_sheet WHERE id = $1 FOR UPDATE`, [sheet.id],
+        await tx.query(
+          'SELECT id FROM daily_sheet WHERE id = $1 FOR UPDATE',
+          [sheet.id],
         )
-        const lockedSheet = sheets[0]!
         const { rows: instances } = await tx.query<{
           id: string
           submitted_fingerprint: string
@@ -93,22 +62,12 @@ describe('P4 change hook lock order', () => {
         )
         approvalLocked()
         await writerHasLock
-        if (hasProjection) {
-          await tx.query(
-            `UPDATE attendance_record
-                SET status = 'approved', current_station_id = NULL,
-                    current_station_since = NULL, escalated_at = NULL
-              WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
-            [lockedSheet.legal_entity_id, lockedSheet.department_id, lockedSheet.sheet_date],
-          )
-        }
       })
 
       await approvalHasLocks
       const writer = withTransaction(async (tx) => {
         await tx.query('SELECT id FROM attendance_record WHERE id = $1 FOR UPDATE', [world.records[0]!.id])
         writerLocked()
-        if (hasProjection) await waitForApprovalProjectionWait(tx)
 
         const { rows } = await tx.query<{ version: number }>(
           'SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id],
@@ -146,10 +105,40 @@ describe('P4 change hook lock order', () => {
       const [adjustResult] = await Promise.all([writer, approval])
       expect(adjustResult.trace_id).toEqual(expect.any(String))
 
-      const { rows: instance } = await ownerPool().query<{ state: string }>(
-        'SELECT state FROM approval_instance WHERE daily_sheet_id = $1', [sheet.id],
+      const { rows: instance } = await ownerPool().query<{ id: string; cycle: number; state: string }>(
+        'SELECT id, cycle, state FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle DESC LIMIT 1', [sheet.id],
       )
-      expect(instance[0]?.state).toBe('completed')
+      const latest = instance[0]
+      if (!latest) throw new Error(`concurrency attempt ${attempt}: approval instance disappeared`)
+      if (latest.state === 'completed') {
+        const predicate = await readAttendanceDayApprovalPredicate(ownerPool(), {
+          legalEntityId: world.org.legalEntityId,
+          attendanceRecordIds: [world.records[0]!.id],
+        })
+        expect(predicate[0]).toMatchObject({ approved: false, reason: 'changed_after_approval' })
+        await ownerPool().query(
+          `INSERT INTO approval_reconciliation_checkpoint (id)
+           VALUES ('attendance_sheet_instances')
+           ON CONFLICT (id) DO UPDATE
+             SET last_sheet_date = NULL, last_department_id = NULL, last_instance_id = NULL, updated_at = now()`,
+        )
+        await withTransaction((tx) => reconcileLiveApprovalSheets(tx, 250))
+        const { rows: swept } = await ownerPool().query<{ cycle: number; state: string }>(
+          'SELECT cycle, state FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle', [sheet.id],
+        )
+        expect(swept).toHaveLength(2)
+        expect(swept[0]).toMatchObject({ cycle: 1, state: 'superseded' })
+        expect(swept[1]).toMatchObject({ cycle: 2, state: 'returned' })
+      } else {
+        // Either interleaving outcome is safe: the writer reopens the instance now, or a
+        // just-completed stale fingerprint remains predicate-false until the next sweep.
+        expect(latest.state).toBe('returned')
+        const predicate = await readAttendanceDayApprovalPredicate(ownerPool(), {
+          legalEntityId: world.org.legalEntityId,
+          attendanceRecordIds: [world.records[0]!.id],
+        })
+        expect(predicate[0]?.approved).toBe(false)
+      }
     }
   })
 })

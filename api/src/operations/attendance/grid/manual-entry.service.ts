@@ -10,7 +10,6 @@ import {
   type AttendanceAdjustmentRow,
   type AttendanceRecordExistsDetails,
   type AttendanceRecordRow,
-  type AttendanceStatus,
   type AttendanceWriteResult,
   type DiscretionCeilingExceededDetails,
   type FieldError,
@@ -172,8 +171,6 @@ type FullRecordDbRow = {
   captured_offline: boolean
   reference_slice_id: string | null
   stale_reference: boolean
-  status: AttendanceStatus
-  current_station_id: string | null
   version: number
   trace_id: string | null
   created_by: string | null
@@ -191,7 +188,7 @@ const FULL_RECORD_SELECT = `
          out_of_roster_accepted_by, out_of_roster_accepted_at, suggested_seconds,
          punch_pair_id, manual_in_at, manual_out_at, times_unknown,
          captured_at, synced_at, captured_offline, reference_slice_id, stale_reference,
-         status, current_station_id, version, trace_id, created_by, created_at, updated_at
+         version, trace_id, created_by, created_at, updated_at
     FROM attendance_record
 `
 
@@ -228,8 +225,6 @@ function mapFullRecordRow(row: FullRecordDbRow): AttendanceRecordRow {
     captured_offline: row.captured_offline,
     reference_slice_id: row.reference_slice_id,
     stale_reference: row.stale_reference,
-    status: row.status,
-    current_station_id: row.current_station_id,
     version: row.version,
     trace_id: row.trace_id,
     created_by: row.created_by,

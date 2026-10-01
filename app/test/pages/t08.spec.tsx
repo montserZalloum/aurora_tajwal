@@ -357,8 +357,6 @@ const ADJUST_RESULT: AttendanceWriteResult = {
     captured_offline: false,
     reference_slice_id: null,
     stale_reference: false,
-    status: 'captured',
-    current_station_id: null,
     version: 2,
     trace_id: 'TRACE-T8-0001',
     created_by: 'fixture',

@@ -7,7 +7,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
 
-describe('O · temporary payroll projection and common-route batch', () => {
+describe('O · instance-owned approval state and common-route batch', () => {
   let app: TestApp
 
   beforeAll(async () => { app = await createTestApp() })
@@ -49,7 +49,7 @@ describe('O · temporary payroll projection and common-route batch', () => {
     }
   })
 
-  it('batches sheets only when one common route is valid and projects completion to attendance records', async () => {
+  it('batches sheets only when one common route is valid and stores completion on the instances', async () => {
     const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'])
     for (const sheet of world.sheets) {
       const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
@@ -98,11 +98,13 @@ describe('O · temporary payroll projection and common-route batch', () => {
       kind: 'batch_completed',
       recipient_user_id: world.approver.userAccountId,
     }])
-    const { rows: projection } = await ownerPool().query<{ status: string }>(
-      'SELECT status FROM attendance_record WHERE id = $1',
-      [world.records[0]!.id],
+    const { rows: completedFingerprint } = await ownerPool().query<{ state: string; approved_fingerprint: string | null }>(
+      `SELECT state, approved_fingerprint FROM approval_instance
+        WHERE daily_sheet_id = $1 ORDER BY cycle DESC LIMIT 1`,
+      [world.sheets[0]!.id],
     )
-    expect(projection[0]?.status).toBe('approved')
+    expect(completedFingerprint[0]?.state).toBe('completed')
+    expect(completedFingerprint[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
   })
 
   it('rolls back every member and the batch row when a later sheet action fails', async () => {

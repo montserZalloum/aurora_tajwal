@@ -6,7 +6,6 @@ const material: ClassificationInputHashMaterial = {
   entryDate: '2026-09-30',
   actualSeconds: 28_800,
   sourceFlag: 'device',
-  status: 'paired',
   outOfRoster: false,
   inAt: null,
   outAt: null,

@@ -7,7 +7,7 @@ import {
   Building2, AlertTriangle, CheckCircle2, Send, Plus,
 } from 'lucide-react'
 import { submitAdvanceRequestSchema, submitLeaveRequestSchema } from '@tajwal/contracts'
-import type { AdvanceStatus, LeaveRequestStatus, PayslipLineType } from '@tajwal/contracts'
+import type { AdvanceStatus, AttendanceApprovalReason, LeaveRequestStatus, PayslipLineType } from '@tajwal/contracts'
 import { Page, EmptyState } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { Num, Code } from '../../ui/Num'
@@ -154,14 +154,27 @@ const ADVANCE_STATUS_TONE: Record<AdvanceStatus, Tone> = {
   completed: 'slate', rejected: 'red', cancelled: 'slate',
 }
 
-/** `attendance_record.status` has no closed wire vocabulary (`z.string()`) —
- *  a best-effort tone for the common values, `slate` for anything else. */
-const ATTENDANCE_STATUS_TONE: Record<string, Tone> = {
-  approved: 'emerald', pending: 'amber', rejected: 'red', flagged: 'amber',
+const ATTENDANCE_APPROVAL_TONE: Record<AttendanceApprovalReason, Tone> = {
+  unsigned: 'amber',
+  no_sheet: 'amber',
+  in_chain: 'amber',
+  returned: 'red',
+  no_chain: 'red',
+  no_department: 'red',
+  changed_after_approval: 'red',
+  changed_since_run_start: 'red',
+  approved: 'emerald',
 }
-const ATTENDANCE_STATUS_LABEL: Record<string, string> = {
-  captured: 'مُلتقَط', in_chain: 'ضمن سلسلة الاعتماد', approved: 'معتمد', reopened: 'أُعيد فتحه',
-  pending: 'قيد المراجعة', rejected: 'مرفوض', flagged: 'مؤشَّر',
+const ATTENDANCE_APPROVAL_LABEL: Record<AttendanceApprovalReason, string> = {
+  unsigned: 'غير موقّع',
+  no_sheet: 'لا يوجد كشف يومي',
+  in_chain: 'ضمن سلسلة الاعتماد',
+  returned: 'مُعاد',
+  no_chain: 'بلا سلسلة',
+  no_department: 'سجل بلا قسم — لا كشف يومي له',
+  changed_after_approval: 'تغيّر بعد الاعتماد',
+  changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',
+  approved: 'مكتمل الاعتماد',
 }
 
 const TABS = [
@@ -299,7 +312,7 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
     },
     {
       key: 'status', header: 'الحالة',
-      render: (r) => <Badge tone={ATTENDANCE_STATUS_TONE[r.status] ?? 'slate'}>{ATTENDANCE_STATUS_LABEL[r.status] ?? '—'}</Badge>,
+      render: (r) => <Badge tone={ATTENDANCE_APPROVAL_TONE[r.approval_reason]}>{ATTENDANCE_APPROVAL_LABEL[r.approval_reason]}</Badge>,
     },
   ]
 

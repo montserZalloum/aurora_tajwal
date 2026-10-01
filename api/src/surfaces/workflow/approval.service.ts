@@ -752,23 +752,6 @@ async function saveSheetSnapshot(
   )
 }
 
-export async function projectDailySheetState(
-  tx: Tx,
-  sheet: DailySheetContext,
-  state: 'in_chain' | 'approved',
-  stationId: string | null,
-): Promise<void> {
-  await tx.query(
-    `UPDATE attendance_record
-        SET status = $4,
-            current_station_id = $5,
-            current_station_since = CASE WHEN $4 = 'in_chain' THEN now() ELSE NULL END,
-            escalated_at = NULL
-      WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
-    [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date, state, stationId],
-  )
-}
-
 async function loadApprovalPath(tx: Tx, instanceId: string): Promise<ApprovalPathStep[]> {
   const { rows } = await tx.query<{
     ordinal: number
@@ -1135,12 +1118,6 @@ async function applyDailySheetRoute(
       params.plan.pendingStation?.id ?? null,
       params.snapshot.fingerprint,
     ],
-  )
-  await projectDailySheetState(
-    tx,
-    params.sheet,
-    params.plan.completed ? 'approved' : 'in_chain',
-    params.plan.pendingStation?.id ?? null,
   )
   if (params.plan.pendingStation && pendingStepOrdinal !== null) {
     await notifyApprovalArrival(tx, params.sheet, params.instanceId, pendingStepOrdinal, params.plan.pendingStation)
@@ -1523,8 +1500,6 @@ async function rejectAtDailySheet(
       WHERE id = $1`,
     [instance.id, previousStation.id, snapshot.fingerprint],
   )
-  await projectDailySheetState(tx, sheet, 'in_chain', previousStation.id)
-
   const { rows: reasonRows } = await tx.query<{ name_ar: string }>(
     'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
     [input.reason_code_id, sheet.legal_entity_id],

@@ -215,7 +215,6 @@ type UnapprovedApprovalDay = {
   person_name_ar: string | null
   job_no: string | null
   entry_date: string
-  attendance_status: string
   department_id: string | null
   department_name_ar: string | null
   daily_sheet_id: string | null
@@ -274,7 +273,6 @@ function unapprovedDaysFromApprovals(
       person_name_ar: approval.person_name_ar,
       job_no: approval.job_no,
       entry_date: approval.entry_date,
-      attendance_status: approval.attendance_status,
       department_id: approval.department_id,
       department_name_ar: approval.department_name_ar,
       daily_sheet_id: approval.daily_sheet_id,
@@ -332,7 +330,7 @@ function unapprovedDaysFromApprovals(
       person_name_ar: first.person_name_ar,
       job_no: first.job_no,
       entry_date: first.entry_date,
-      status: first.attendance_status,
+      status: first.reason,
       department_id: first.department_id,
       department_name_ar: first.department_name_ar,
       daily_sheet_id: first.daily_sheet_id,

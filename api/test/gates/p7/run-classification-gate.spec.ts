@@ -9,6 +9,7 @@ import {
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 /**
  * PD-543 — a billing run's classification readiness gate.
@@ -25,7 +26,7 @@ const PERIOD = '2026-07'
 
 type Day = { date: string; classified: boolean }
 
-async function world(n: number, days: readonly Day[]) {
+async function world(n: number, days: readonly Day[], completeApproval = true) {
   const subject = await seedEngineSubject({ n })
   const rules = await seedDraftRuleSet({})
   await activateSeededRuleSet(rules.id, { effectiveFrom: '2026-01-01' })
@@ -52,6 +53,9 @@ async function world(n: number, days: readonly Day[]) {
     ruleSetId: rules.id,
     ruleSetVersion: 1,
   })))
+  if (completeApproval) {
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+  }
   const run = () => createBillingRunService().start(
     { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
     writeCtx(),
@@ -153,17 +157,34 @@ describe('PD-543 · a billing run refuses missing or stale day classification', 
     expect(await contractRuns(subject.org.commercialContractId)).toBe(0)
   })
 
-  it('stale: payable changed after classification — refuses with status stale', async () => {
-    const { subject, records, run } = await world(504, [{ date: `${PERIOD}-06`, classified: true }])
-    await setPayableSeconds(records[0]!.id, 9 * HOUR)
+  it('PD-543 stale classification: a current approval does not permit an outdated classifier result', async () => {
+    const { subject, records, run } = await world(507, [{ date: `${PERIOD}-06`, classified: true }])
+    await ownerPool().query(
+      `UPDATE day_classification
+          SET classifier_version = classifier_version + 1
+        WHERE attendance_record_id = $1`,
+      [records[0]!.id],
+    )
     await expect(run()).rejects.toMatchObject({
       code: 'ClassificationIncomplete',
-      details: {
-        status: 'stale',
-        missing: 0,
-        stale: 1,
-        gaps: [{ attendance_record_id: records[0]!.id, gap: 'stale' }],
-      },
+      status: 409,
+      details: { records: 1, missing: 0, stale: 1, gaps: [{ attendance_record_id: records[0]!.id, gap: 'stale' }] },
+    })
+    expect(await contractRuns(subject.org.commercialContractId)).toBe(0)
+    expect(await liveLines(subject.contract.id)).toBe(0)
+  })
+
+  it('an unapproved changed sheet is excluded and counted before classification gaps', async () => {
+    const { subject, records, run } = await world(504, [{ date: `${PERIOD}-06`, classified: true }])
+    await setPayableSeconds(records[0]!.id, 9 * HOUR)
+    const started = await run()
+    const { rows } = await ownerPool().query<{
+      counts: { records: number; approval_incomplete: number; approval_incomplete_by_reason: Record<string, number> }
+    }>('SELECT counts FROM billing_run WHERE id = $1', [started.run_id])
+    expect(rows[0]?.counts).toMatchObject({
+      records: 1,
+      approval_incomplete: 1,
+      approval_incomplete_by_reason: { changed_after_approval: 1 },
     })
     expect(await liveLines(subject.contract.id)).toBe(0)
   })
@@ -194,18 +215,22 @@ describe('PD-543 · a billing run refuses missing or stale day classification', 
     expect(rows[0]?.status).toBe('complete')
   })
 
-  it('a record the run does not bill never holds it: an unapproved unclassified day is not a gap', async () => {
-    const { subject, records, run } = await world(506, [
-      { date: `${PERIOD}-06`, classified: true },
-      { date: `${PERIOD}-07`, classified: false },
-    ])
-    await ownerPool().query('UPDATE attendance_record SET status = \'captured\' WHERE id = $1', [records[1]!.id])
+  it('excludes an unsigned unclassified day and records its approval reason instead of treating it as a classification gap', async () => {
+    const { subject, run } = await world(506, [
+      { date: `${PERIOD}-06`, classified: false },
+    ], false)
     const started = await run()
-    const { rows } = await ownerPool().query<{ status: string }>(
-      'SELECT status FROM billing_run WHERE id = $1',
+    const { rows } = await ownerPool().query<{ status: string; counts: { records: number; approval_incomplete: number; approval_incomplete_by_reason: Record<string, number> } }>(
+      'SELECT status, counts FROM billing_run WHERE id = $1',
       [started.run_id],
     )
     expect(rows[0]?.status).toBe('complete')
+    expect(rows[0]?.counts).toMatchObject({
+      records: 1,
+      approval_incomplete: 1,
+      approval_incomplete_by_reason: { no_chain: 1 },
+    })
+    expect(await liveLines(subject.contract.id)).toBe(0)
     expect(await refusalAudits(subject.org.commercialContractId)).toHaveLength(0)
   })
 })

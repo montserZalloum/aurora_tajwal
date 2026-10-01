@@ -327,7 +327,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     expect(rerun?.getAttribute('href')).toBe('/payroll/run')
   })
 
-  it('PD-656: lists per-sheet reasons and stations, tolerates a missing worker count, and offers no override', async () => {
+  it('PD-656/657: lists per-sheet reasons and stations, tolerates a missing worker count, and offers no override', async () => {
     serveBase({ coverage: coverage('complete') })
     servePeriod('halted')
     serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
@@ -347,7 +347,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
           days: [
             {
               attendance_record_id: 'ATR1', person_name_ar: 'سامي الموظف', job_no: '9001',
-              entry_date: '2026-09-03', status: 'captured', department_id: 'DEPT',
+              entry_date: '2026-09-03', status: 'unsigned', department_id: 'DEPT',
               department_name_ar: 'قسم التعبئة', daily_sheet_id: null, reason: 'unsigned',
               worker_count: 1, current_station_id: null, current_station_since: null,
               current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'payroll_accountant',
@@ -371,6 +371,10 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     expect(list.textContent).toContain('كشف غير موقّع: 1')
     expect(list.textContent).toContain('بانتظار المحطة: 1')
     expect(list.textContent).toContain('1 عامل')
+    const workerCountLabels = Array.from(list.querySelectorAll('li span'))
+      .map((node) => node.textContent?.trim() ?? '')
+      .filter((text) => text.includes('عامل'))
+    expect(workerCountLabels).toEqual(['1 عامل'])
     expect(list.textContent).toContain('قسم التعبئة')
     expect(list.textContent).toContain('عند مشرف الموقع')
     expect(list.textContent).not.toContain('undefined عامل')

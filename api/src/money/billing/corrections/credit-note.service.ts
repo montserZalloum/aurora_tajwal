@@ -34,6 +34,8 @@ import {
   type CorrectionWriteContext,
 } from './support.js'
 import { createAppliedLedgerEntry } from './support.js'
+import { assertAttendanceApprovalsComplete } from '../invoices/attendance-approval-hooks.js'
+import type { AttendanceDayApproval } from '../../../kernel/approval/index.js'
 import { nextDocumentNumber } from '../invoices/service.js'
 import { ulid } from 'ulid'
 
@@ -73,6 +75,29 @@ type OriginalBillingLine = {
   amount: string | null
   trace_id: string | null
   run_id: string | null
+}
+
+async function assertCreditNoteSourceApprovals(
+  tx: Tx,
+  creditNoteId: string,
+  legalEntityId: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ attendance_record_id: string }>(
+    `SELECT DISTINCT bl.attendance_record_id
+       FROM credit_note_line cnl
+       JOIN billing_line bl ON bl.id = cnl.billing_line_id
+      WHERE cnl.credit_note_id = $1
+        AND cnl.legal_entity_id = $2
+        AND cnl.voided_at IS NULL
+        AND bl.attendance_record_id IS NOT NULL
+      ORDER BY bl.attendance_record_id`,
+    [creditNoteId, legalEntityId],
+  )
+  await assertAttendanceApprovalsComplete({
+    tx,
+    legalEntityId,
+    attendanceRecordIds: rows.map((row) => row.attendance_record_id),
+  })
 }
 
 function hasScope(ctx: ScopeContext, kind: string): boolean {
@@ -214,7 +239,17 @@ function manualQuantity(
 async function insertManualAdjustment(
   tx: Tx,
   original: OriginalBillingLine,
-  values: { id: string; creditNoteId: string; correctionId: string; quantitySeconds: number | null; quantity: string | null; unitRate: string; exact: string; amount: string },
+  values: {
+    id: string
+    creditNoteId: string
+    correctionId: string
+    quantitySeconds: number | null
+    quantity: string | null
+    unitRate: string
+    exact: string
+    amount: string
+    approvalBasis?: Pick<AttendanceDayApproval, 'approval_instance_id' | 'approved_fingerprint'>
+  },
 ): Promise<void> {
   await tx.query(
     `INSERT INTO billing_line
@@ -223,10 +258,11 @@ async function insertManualAdjustment(
         commercial_contract_id, department_id, billing_title_id, grade_id, hour_class,
         classification_source, quantity_seconds, quantity, uom, unit_rate, rate_source,
         price_list_item_id, exact_amount, amount, billable, hold_reason, invoice_id,
-        adjusts_billing_line_id, credit_note_id, status, trace_id, run_id, billing_correction_id)
+        adjusts_billing_line_id, credit_note_id, status, trace_id, run_id, billing_correction_id,
+        approval_instance_id, approved_fingerprint)
      VALUES ($1, $2, 'adjustment', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
              $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, true, NULL, NULL,
-             $24, $25, 'draft', $26, $27, $28)`,
+             $24, $25, 'draft', $26, $27, $28, $29, $30)`,
     [
       values.id,
       original.legal_entity_id,
@@ -256,6 +292,8 @@ async function insertManualAdjustment(
       original.trace_id,
       original.run_id,
       values.correctionId,
+      values.approvalBasis?.approval_instance_id ?? null,
+      values.approvalBasis?.approved_fingerprint ?? null,
     ],
   )
 }
@@ -341,6 +379,22 @@ export class PgCreditNoteService implements CreditNoteService {
           throw conflict('each credit-note line must identify a billing line', { invoice_id: invoiceId })
         }
         const original = await loadOriginalLine(tx, invoiceId, sourceId, invoice.legal_entity_id)
+        let approvalBasis: Pick<AttendanceDayApproval, 'approval_instance_id' | 'approved_fingerprint'> | undefined
+        if (original.attendance_record_id) {
+          const approvalRows = await assertAttendanceApprovalsComplete({
+            tx,
+            legalEntityId: invoice.legal_entity_id,
+            attendanceRecordIds: [original.attendance_record_id],
+          })
+          const approval = approvalRows[0]
+          if (!approval?.approval_instance_id || !approval.approved_fingerprint) {
+            throw new Error(`approved attendance record ${original.attendance_record_id} has no approval basis`)
+          }
+          approvalBasis = {
+            approval_instance_id: approval.approval_instance_id,
+            approved_fingerprint: approval.approved_fingerprint,
+          }
+        }
         const values = manualQuantity(original, requestLine.quantity, requestLine.unit_rate)
         const correctionId = ulid()
         const basisRef = `manual:${noteId}:${original.id}:${correctionId}`
@@ -382,6 +436,7 @@ export class PgCreditNoteService implements CreditNoteService {
           creditNoteId: noteId,
           correctionId,
           ...values,
+          ...(approvalBasis === undefined ? {} : { approvalBasis }),
         })
         await insertCreditLine(tx, original, noteId, lineId, values)
         await tx.query(
@@ -426,6 +481,7 @@ export class PgCreditNoteService implements CreditNoteService {
           creditNoteId,
         })
       }
+      await assertCreditNoteSourceApprovals(tx, creditNoteId, note.legal_entity_id)
       await tx.query(
         `UPDATE credit_note SET status = 'approved', approved_by = $2, approved_at = now()
           WHERE id = $1 AND legal_entity_id = $3`,
@@ -464,6 +520,7 @@ export class PgCreditNoteService implements CreditNoteService {
       if (activeLines.length === 0) {
         throw conflict('a credit note without active lines cannot be issued', { credit_note_id: creditNoteId })
       }
+      await assertCreditNoteSourceApprovals(tx, creditNoteId, note.legal_entity_id)
       const lineIds = activeLines.map((line) => line.billing_line_id)
       await tx.query(
         `UPDATE billing_line SET status = 'invoiced'

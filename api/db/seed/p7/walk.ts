@@ -50,7 +50,7 @@ type StationTarget = {
   allows_dual: boolean
 }
 type SeedActor = { id: string; realm: 'staff' | 'external' }
-type RecordState = { id: string; status: string }
+type RecordState = { id: string }
 
 async function defaultEntityId(): Promise<string> {
   const { rows } = await ownerPool().query<{ id: string }>(
@@ -112,7 +112,6 @@ async function selectTargetContract(siteId: string, attendanceType: string): Pro
        JOIN attendance_record ar ON ar.employment_contract_id = ec.id
       WHERE ec.site_id = $1 AND ec.status = 'active' AND ec.attendance_type = $2
         AND ar.entry_date >= $3::date AND ar.entry_date < $4::date
-        AND ar.status IN ('captured', 'reopened', 'in_chain', 'approved')
       GROUP BY ec.id, ec.site_id, ec.department_id, s.client_id, ec.attendance_type
       ORDER BY count(ar.id) DESC, ec.id
       LIMIT 1`,
@@ -127,11 +126,10 @@ async function selectTargetContract(siteId: string, attendanceType: string): Pro
 
 async function recordsForContract(contractId: string): Promise<RecordState[]> {
   const { rows } = await ownerPool().query<RecordState>(
-    `SELECT id, status
+    `SELECT id
        FROM attendance_record
       WHERE employment_contract_id = $1
         AND entry_date >= $2::date AND entry_date < $3::date
-        AND status IN ('captured', 'reopened', 'in_chain', 'approved')
       ORDER BY entry_date, id`,
     [contractId, PERIOD_START, NEXT_MONTH],
   )

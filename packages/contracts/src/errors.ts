@@ -608,12 +608,10 @@ export const DOMAIN_ERROR_CODES = {
    * binds to the approver field (§6.6 B-6).
    */
   SecondApproverRequired: 'SecondApproverRequired',
-  /**
-   * `POST /invoices/{id}/issue` when the contract's approval chain has a client station
-   * that has not passed and the caller lacks `billing.invoice.issue_without_client_approval`
-   * (FR-WFL-4). 409 — the delay hits the invoice, never payroll.
-   */
-  ClientApprovalOutstanding: 'ClientApprovalOutstanding',
+  /** `POST /invoices/{id}/issue` while any source attendance day lacks a completed valid approval. 409. */
+  ApprovalChainIncomplete: 'ApprovalChainIncomplete',
+  /** `POST /invoices/{id}/issue` after its billing line approval basis has changed. 409. */
+  BillingApprovalBasisChanged: 'BillingApprovalBasisChanged',
   /**
    * `POST /invoices/{id}/issue` with one or more source lines still `held` (INV-21). 409,
    * `details.count` names how many. A held line is never aggregated into an invoice.
@@ -1080,19 +1078,34 @@ export class SecondApproverRequired extends DomainError {
   }
 }
 
-/** The contract's client-approval station has not passed and the caller cannot override (FR-WFL-4). 409. */
-export class ClientApprovalOutstanding extends DomainError {
-  constructor(args: { commercialContractId: string; invoiceId?: string }) {
+/** One or more source attendance days lack a completed, current full-chain approval (PD-657). 409. */
+export class ApprovalChainIncomplete extends DomainError {
+  constructor(args: { count: number; reasonCounts: Readonly<Record<string, number>>; invoiceId?: string }) {
     super({
-      code: DOMAIN_ERROR_CODES.ClientApprovalOutstanding,
+      code: DOMAIN_ERROR_CODES.ApprovalChainIncomplete,
       status: 409,
-      messageAr:
-        'محطة موافقة العميل لم تُعتمد بعد — لا تُصدر الفاتورة دون صلاحية تجاوز الموافقة',
-      messageEn:
-        'the contract\'s client-approval station has not passed; the invoice cannot issue ' +
-        'without billing.invoice.issue_without_client_approval (FR-WFL-4)',
+      messageAr: `اعتماد الكشوف اليومية لم يكتمل لكل السجلات المصدرية (${args.count})`,
+      messageEn: `${args.count} source attendance day(s) do not have current completed approval`,
       details: {
-        commercial_contract_id: args.commercialContractId,
+        count: args.count,
+        reason_counts: args.reasonCounts,
+        ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
+      },
+    })
+  }
+}
+
+/** A billing line was priced under an approval cycle older than the current completed cycle. 409. */
+export class BillingApprovalBasisChanged extends DomainError {
+  constructor(args: { count: number; invoiceId?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.BillingApprovalBasisChanged,
+      status: 409,
+      messageAr: 'تغيّر الكشف بعد تشغيل الفوترة — أعِد تشغيل الفوترة',
+      messageEn: 'the attendance sheet changed after the billing run; run billing again',
+      details: {
+        count: args.count,
+        reason: 'changed_since_billing_run',
         ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
       },
     })

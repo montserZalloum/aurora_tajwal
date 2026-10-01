@@ -1,15 +1,7 @@
 import type { Tx } from '../../platform/db/tx.js'
+import type { AttendanceApprovalReason } from '@tajwal/contracts'
 
-export type AttendanceApprovalReason =
-  | 'unsigned'
-  | 'no_sheet'
-  | 'in_chain'
-  | 'returned'
-  | 'no_chain'
-  | 'no_department'
-  | 'changed_after_approval'
-  | 'changed_since_run_start'
-  | 'approved'
+export type { AttendanceApprovalReason } from '@tajwal/contracts'
 
 export type AttendanceDayApproval = {
   attendance_record_id: string
@@ -21,7 +13,6 @@ export type AttendanceDayApproval = {
   person_name_ar: string | null
   job_no: string | null
   entry_date: string
-  attendance_status: string
   daily_sheet_id: string | null
   daily_sheet_status: string | null
   approval_instance_id: string | null
@@ -38,11 +29,12 @@ export type AttendanceDayApproval = {
 
 export type AttendanceApprovalScope = {
   legalEntityId: string
-  fromDate: string
-  toDate: string
+  fromDate?: string
+  toDate?: string
   departmentId?: string
   departmentIds?: readonly string[]
   employmentContractIds?: readonly string[]
+  attendanceRecordIds?: readonly string[]
 }
 
 export type AttendanceDayApprovalReader = (
