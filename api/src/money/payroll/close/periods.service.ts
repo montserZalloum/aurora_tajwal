@@ -18,7 +18,7 @@ import type {
   WithdrawClosePeriodInput,
 } from '@tajwal/contracts'
 import { createOverrideService } from '../../../kernel/audit/index.js'
-import { effectiveIdentities } from '../../../kernel/iam/index.js'
+import { effectiveIdentities, scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { withTransaction } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
@@ -581,8 +581,33 @@ export type CloseBlockersListResponse = { items: BlockingItem[] }
  * missing one is (404, never 403 — PD-191); the controller's `notFound()` wrapper turns
  * the "does not exist" Error into the envelope, the same as every sibling route.
  */
-export async function closeBlockers(periodId: string, ctx: ActorCtx): Promise<CloseBlockersListResponse> {
+export async function closeBlockers(
+  periodId: string,
+  ctx: ActorCtx,
+  departmentId?: string,
+): Promise<CloseBlockersListResponse> {
   const scope = scopeFromWrite(ctx)
+  // Before the first payroll run there is no accounting_period id. P-11 addresses this
+  // read by month plus department; load that department through the caller's entity scope
+  // and reuse the same pure blocker calculation with no period-only overrides or runs.
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(periodId)) {
+    if (!departmentId) throw new Error('department_id is required when reading close blockers by year_month')
+    const departmentQuery = scoped(
+      { text: 'SELECT d.id, d.legal_entity_id FROM department d WHERE d.id = $1', values: [departmentId] },
+      scope,
+      { legal_entity: 'd.legal_entity_id' },
+    )
+    const { rows } = await appPool().query<{ id: string; legal_entity_id: string }>(departmentQuery.text, departmentQuery.values)
+    const department = rows[0]
+    if (!department) throw new Error(`department ${departmentId} does not exist`)
+    const items = await withTransaction((tx) => collectBlockers(tx, {
+      id: null,
+      legal_entity_id: department.legal_entity_id,
+      department_id: department.id,
+      year_month: periodId,
+    }))
+    return { items }
+  }
   const period = await loadPeriodScoped(scope, periodId)
   const items = await withTransaction((tx) => collectBlockers(tx, period))
   return { items }

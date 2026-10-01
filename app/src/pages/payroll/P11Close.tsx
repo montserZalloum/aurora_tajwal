@@ -297,7 +297,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const meQuery = useSessionMe()
   const rolesQuery = useRoles()
   const policiesQuery = useClosePolicies(departmentId, { enabled: !!departmentId })
-  const blockersQuery = useCloseBlockers(periodId)
+  const blockersQuery = useCloseBlockers(periodId, departmentId)
   const overrideBlocker = useOverrideBlocker(periodId)
 
   const me = meQuery.data

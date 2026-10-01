@@ -46,11 +46,9 @@ import { expectPagedList } from '../../support/paging.js'
  *   1. **The creating read (PD-323 a).** NO production path created a `daily_sheet` row until
  *      this task, and T-2 disables its sign button until a row exists
  *      (`T02DailySheet.tsx:53-54`, `:467-470` posts to `/daily-sheets/${sheet.id}/sign`). The
- *      ONE shape that materialises the row is T-2's own — exactly `?department=&date=`, nothing
- *      else on the query — as a session holding `attendance.attendance_record.manage`. Every
- *      other shape is a pure read — INCLUDING the schema-valid `?department=&site=&date=`,
- *      which names the same department and day with one extra key and must still mint
- *      nothing («that exact shape») — and a `signed_sheet.read`-only reader never mints a
+ *      A request with `department` + `date` materialises the addressed row, even when T-2
+ *      adds `site`, `page` and `limit`, as a session holding `attendance.attendance_record.manage`.
+ *      A list missing either address field remains a pure read, and a `signed_sheet.read`-only reader never mints a
  *      sheet. Proved by counting the table before and after, and by the second identical
  *      request handing back the SAME id.
  *   2. **Order (PD-324):** `sheet_date DESC, site.name_ar, department.name_ar, id`. T-9
@@ -432,7 +430,7 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
     await app.close()
   })
 
-  describe('the creating read (PD-323 a) — T-2\'s exact shape materialises the (department, date) row; nothing else does', () => {
+  describe('the creating read (PD-323 a) — T-2\'s department-day address materialises the row; unaddressed lists do not', () => {
     it('`?department=&date=` as a manage session with NO row → 200 with one OPEN row, the table gains exactly one row, and the same request again answers the SAME id', async () => {
       const org = await seedOrgFixture()
       const departmentId = org.openDepartmentId
@@ -481,7 +479,28 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       expect(await countSheets()).toBe(1)
     })
 
-    it('every OTHER shape is a pure read: `?site=&date=`, a range, `?department=&from_date=` and `?department=&date=&status=` answer empty and write NOTHING', async () => {
+    it('T-2 screen filters still materialise the addressed department-day (`site`, `page`, and `limit` do not change the address)', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const { agent } = await app.asStaff()
+
+      const response = await agent.get(
+        `/api/daily-sheets?department=${departmentId}&date=${DAY}&site=${org.siteId}&page=1&limit=50`,
+      )
+      assertSanity(response, [200])
+      const body = response.body as ListDailySheetsResponse
+      expect(body.rows).toHaveLength(1)
+      expect(body.rows[0]).toMatchObject({ department_id: departmentId, site_id: org.siteId, sheet_date: DAY, status: 'open' })
+      expect(await countSheets()).toBe(1)
+
+      const again = await agent.get(
+        `/api/daily-sheets?department=${departmentId}&date=${DAY}&site=${org.siteId}&page=1&limit=50`,
+      )
+      expect((again.body as ListDailySheetsResponse).rows.map((row) => row.id)).toEqual(body.rows.map((row) => row.id))
+      expect(await countSheets()).toBe(1)
+    })
+
+    it('every shape without BOTH department and date is a pure read: site/date, a range, department/from_date and date alone write NOTHING', async () => {
       const org = await seedOrgFixture()
       const departmentId = org.openDepartmentId
       const { agent } = await app.asStaff()
@@ -490,7 +509,6 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
         `site=${org.siteId}&date=${DAY}`,
         `department=${departmentId}&from_date=${DAY_RANGE_START}&to_date=${DAY}`,
         `department=${departmentId}&from_date=${DAY}`,
-        `department=${departmentId}&date=${DAY}&status=open`,
         `date=${DAY}`,
       ]
       for (const query of shapes) {
@@ -928,15 +946,15 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       expect(row.open_queue_item_count, 'open + deferred + escalated; a deferral does not close a question and an escalation raises it').toBe(3)
     })
 
-    it('`?department=&site=&date=` — the same department and day with ONE extra key — is a pure read and materialises nothing (PD-323 a: «that exact shape»)', async () => {
+    it('`?department=&site=&date=` still addresses the department-day and materialises its reusable row', async () => {
       const org = await seedOrgFixture()
       const departmentId = org.openDepartmentId
       const { agent } = await app.asStaff()
       expect(await countSheets()).toBe(0)
       const response = await agent.get(`/api/daily-sheets?department=${departmentId}&site=${org.siteId}&date=${DAY}`)
       assertSanity(response, [200])
-      expect((response.body as ListDailySheetsResponse).rows).toEqual([])
-      expect(await countSheets(), 'schema-valid, and not T-2\'s shape — nothing is minted').toBe(0)
+      expect((response.body as ListDailySheetsResponse).rows).toHaveLength(1)
+      expect(await countSheets(), 'site is an extra list filter, not a different department-day address').toBe(1)
     })
 
     it('the row\'s untouched columns come off the row: a `note` set by hand comes back, `legal_entity_id` is the entity\'s, the phase-6 columns are the row\'s nulls', async () => {

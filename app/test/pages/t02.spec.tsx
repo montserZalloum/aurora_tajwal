@@ -645,6 +645,23 @@ function rowFor(jobNo: string): HTMLElement {
 // ── 1. suggested fill (spec.md §2.10 line 355, §5 line 464) ─────────────────────────────────
 
 describe('T-2 pre-loads the suggested fill from the server, not from a manual click', () => {
+  it('opens the department-day through the screen list request with department, date, site, page, and limit', async () => {
+    mount()
+
+    const [listCall] = await waitFor(() => {
+      const found = callsTo('GET', /^\/api\/daily-sheets\?/) 
+      if (found.length === 0) throw new Error('T-2 did not request its daily-sheet list on screen open')
+      return found
+    })
+    const query = new URL(listCall!.url, 'http://t02.test').searchParams
+    expect([...query.keys()].sort()).toEqual(['date', 'department', 'limit', 'page', 'site'])
+    expect(query.get('department')).toBe(DEPARTMENT_ID)
+    expect(query.get('date')).toBe(DEFAULT_DATE)
+    expect(query.get('site')).toBe('JPMC')
+    expect(query.get('page')).toBe('1')
+    expect(query.get('limit')).toBe('50')
+  })
+
   it('asks POST /api/attendance/suggest for the sheet\'s own date on open, and renders its answer without anyone touching «تحميل المقترح التلقائي»', async () => {
     const SUGGESTED_HOURS = '10.75'
     // Computed, not hand-picked — see "Golden numbers" and `pickSuggestFillContract()`

@@ -181,19 +181,12 @@ export async function signDailySheetRow(
 
 /* ---------------------------------------------------------------------------------- list */
 
-/** PD-323 a's exact shape — `?department=&date=`, nothing else — the ONLY shape that may
- *  materialise a row. Checked on the PARSED query: `listDailySheetsQuerySchema` gives none
- *  of its optional fields a default, so an absent filter is `undefined` here exactly as it
- *  was absent on the wire. FAILS CLOSED on the field COUNT rather than naming the schema's
- *  other keys one by one — a filter added to the schema later is a THIRD defined key here
- *  by construction, and this stops being "that exact shape" without this function's own
- *  edit lagging the schema's. */
-function isCreatingShape(query: ListDailySheetsQuery): query is ListDailySheetsQuery & { department: string; date: string } {
-  if (query.department === undefined || query.date === undefined) return false
-  const definedKeys = (Object.keys(query) as (keyof ListDailySheetsQuery)[]).filter(
-    (key) => key !== 'page' && key !== 'limit' && query[key] !== undefined,
-  )
-  return definedKeys.length === 2
+/** PD-323 a: any addressed department-day may materialise its reusable sheet row.
+ * Extra list filters (including T-2's site/page/limit) affect the read, not the address. */
+function addressesDepartmentDay(
+  query: ListDailySheetsQuery,
+): query is ListDailySheetsQuery & { department: string; date: string } {
+  return query.department !== undefined && query.date !== undefined
 }
 
 async function loadDepartmentForSheet(
@@ -666,11 +659,11 @@ async function buildPrintView(sheet: PrintSheetDbRow, ctx: ScopeContext): Promis
 
 export class PgDailySheetService implements DailySheetService {
   async list(ctx: ScopeContext, query: ListDailySheetsQuery): Promise<ListDailySheetsResponse> {
-    // PD-323 a: the ONE shape that may materialise a row, and only for a session that holds
+    // PD-323 a: a department + date address may materialise a row, and only for a session that holds
     // `attendance.attendance_record.manage` — checked the same way `permissionPreScan` does
     // (`createAuthService().can(...)`), because the route's own guard is an OR and a
     // `signed_sheet.read`-only reader must never mint a sheet.
-    if (isCreatingShape(query) && createAuthService().can(ctx.principal, 'attendance.attendance_record.manage')) {
+    if (addressesDepartmentDay(query) && createAuthService().can(ctx.principal, 'attendance.attendance_record.manage')) {
       await materialiseDailySheet(query.department, query.date, ctx)
     }
     return await queryDailySheetList(ctx, query)

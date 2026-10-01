@@ -591,11 +591,11 @@ export async function unapprovedDaysBlockerForCycle(
  */
 export async function collectBlockers(
   tx: Tx,
-  period: PeriodRow,
+  period: Pick<PeriodRow, 'legal_entity_id' | 'department_id' | 'year_month'> & { id: string | null },
 ): Promise<BlockingItem[]> {
   const code = await legalEntityCode(tx, period.legal_entity_id)
   const sla = new QueueSlaResolver(code)
-  const overridden = await overriddenQueueItemIds(tx, period.id)
+  const overridden = period.id ? await overriddenQueueItemIds(tx, period.id) : new Set<string>()
   const items: BlockingItem[] = []
   const seen = new Set<string>()
 
@@ -702,12 +702,14 @@ export async function collectBlockers(
     }
   }
 
-  const { rows: runs } = await tx.query<{ id: string; halt_reasons: unknown }>(
-    `SELECT id, halt_reasons FROM payroll_run
-      WHERE accounting_period_id = $1
-      ORDER BY sequence DESC, started_at DESC LIMIT 1`,
-    [period.id],
-  )
+  const { rows: runs } = period.id
+    ? await tx.query<{ id: string; halt_reasons: unknown }>(
+        `SELECT id, halt_reasons FROM payroll_run
+          WHERE accounting_period_id = $1
+          ORDER BY sequence DESC, started_at DESC LIMIT 1`,
+        [period.id],
+      )
+    : { rows: [] as Array<{ id: string; halt_reasons: unknown }> }
   const latest = runs[0]
   if (latest) {
     const { rows: halted } = await tx.query<{

@@ -198,6 +198,56 @@ afterEach(() => {
 })
 
 describe('P-11 classification readiness (PD-542 · plan §E)', () => {
+  it('reads approval blockers by department-month while the period matrix has no accounting period id', async () => {
+    serveBase({ coverage: coverage('complete') })
+    serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+      body: {
+        rows: [{
+          accounting_period_id: null,
+          department_id: DEPARTMENT_ID,
+          year_month: PERIOD,
+          status: 'open',
+          blocking: [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+        }],
+        total_row_count: 1,
+      },
+    })
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD}/close-blockers\\?department_id=${DEPARTMENT_ID}$`), {
+      body: {
+        items: [{
+          kind: 'unapproved_days',
+          owner_role: 'super_admin',
+          owner_role_name_ar: 'مدير النظام',
+          owner_permission: 'workflow.approval_chain.update',
+          subject: '1 كشف يومي لم يكتمل اعتماده — بلا سلسلة اعتماد سارية: 1 (عن شهر 2026-09)',
+          queue_item_id: `unapproved_days:${DEPARTMENT_ID}:${PERIOD}`,
+          halt_reason: null,
+          day_count: 1,
+          reason_counts: { no_chain: 1 },
+          reason_owners: { no_chain: 'super_admin' },
+          reason_permissions: { no_chain: 'workflow.approval_chain.update' },
+          days: [{
+            attendance_record_id: '01ATTENDANCERECORD00000001', person_name_ar: 'عامل تجريبي', job_no: '9001',
+            entry_date: '2026-09-03', status: 'no_chain', department_id: DEPARTMENT_ID,
+            department_name_ar: 'قسم التعبئة', daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain',
+            worker_count: 1, current_station_id: null, current_station_since: null,
+            current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
+            reason_owner_permission: 'workflow.approval_chain.update',
+          }],
+        }],
+      },
+    })
+
+    mount()
+
+    await waitFor(() => expect(document.body.textContent).toContain('بلا سلسلة اعتماد سارية'))
+    const read = calls.find((call) => call.method === 'GET' && call.url.includes(`/payroll/periods/${PERIOD}/close-blockers`))
+    expect(read?.url).toBe(`/api/payroll/periods/${PERIOD}/close-blockers?department_id=${DEPARTMENT_ID}`)
+  })
+
   it('preselects the department × month named by the notification link', async () => {
     serveBase({ coverage: coverage('complete') })
     // The notification can point outside P-11's default recent-month picker window.
