@@ -1,6 +1,29 @@
-import { clickAndWaitForApi } from '../index.js'
+import { clickAndWaitForApi, HarnessError } from '../index.js'
 import { choosePerson, onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
+import type { Locator } from 'playwright-core'
+
+async function choosePatternOption(control: Locator, requested: string): Promise<void> {
+  await control.locator('option').first().waitFor({ state: 'attached' })
+  const options = await control.locator('option').evaluateAll(nodes => nodes.map(option => ({
+    value: (option as HTMLOptionElement).value,
+    text: (option.textContent ?? '').trim(),
+  })).filter(option => option.value))
+  const baseCode = requested.replace(/-\d{4}-\d{2}$/, '')
+  const matchesFor = (target: string) => options.filter(option =>
+    option.value === target || option.text === target || option.text.endsWith(`— ${target}`) || option.text.endsWith(` — ${target}`),
+  )
+  const candidates = matchesFor(requested)
+  const matches = candidates.length ? candidates : matchesFor(baseCode)
+  if (matches.length !== 1) {
+    const available = options.map(option => option.text).join(' | ')
+    throw new HarnessError(
+      matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND',
+      `R-5 pattern ${requested} matched ${matches.length} options; visible options: ${available}`,
+    )
+  }
+  await control.selectOption(matches[0]!.value)
+}
 
 export async function assign(page: ActionPage, input: { person: string; validFrom: string; contract?: string; pattern: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'R-5', 'assign', opts, async () => {
@@ -11,10 +34,20 @@ export async function assign(page: ActionPage, input: { person: string; validFro
     await dialog.getByTestId('r5-create-valid-from').fill(input.validFrom)
     const contract = dialog.getByTestId('r5-new-contract')
     await contract.waitFor({ state: 'visible' })
+    await page.waitForFunction((id) => {
+      const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
+      return Array.from(select?.options ?? []).some((option) => option.value !== '')
+    }, 'r5-new-contract')
+    // With no explicit contract requested, the screen already defaults to the
+    // primary contract (or its first live contract). Do not select a guessed index:
+    // a one-contract person has only option index 0.
     if (input.contract) await contract.selectOption(input.contract)
-    else await contract.selectOption({ index: 1 })
     const pattern = dialog.getByTestId('r5-new-pattern')
-    await pattern.selectOption({ label: input.pattern }).catch(() => pattern.selectOption(input.pattern))
+    await page.waitForFunction(({ id, requested }) => {
+      const select = document.querySelector<HTMLSelectElement>(`[data-testid="${id}"]`)
+      return Array.from(select?.options ?? []).some((option) => option.value === requested || option.textContent?.trim() === requested || option.textContent?.trim().endsWith(`— ${requested}`))
+    }, { id: 'r5-new-pattern', requested: input.pattern })
+    await choosePatternOption(pattern, input.pattern)
     return clickAndWaitForApi(dialog.getByTestId('r5-save'), { page, method: 'PUT', urlPattern: '/api/assignments' })
   })
 }
@@ -41,7 +74,7 @@ export async function splitAssignment(page: ActionPage, input: { person: string;
   return onScreen(page, 'R-5', 'splitAssignment', opts, async () => {
     const drawer = await openSegment(page, input)
     await drawer.getByTestId('r5-split-date').fill(input.date)
-    if (input.newPattern) await drawer.getByTestId('r5-split-pattern').selectOption({ label: input.newPattern }).catch(() => drawer.getByTestId('r5-split-pattern').selectOption(input.newPattern!))
+    if (input.newPattern) await choosePatternOption(drawer.getByTestId('r5-split-pattern'), input.newPattern)
     return clickAndWaitForApi(drawer.getByTestId('r5-split'), { page, method: 'PUT', urlPattern: '/api/assignments' })
   })
 }

@@ -16,11 +16,23 @@ export async function setSsEnrolment(page: ActionPage, input: PersonKey & { enro
   return action(page, 'setSsEnrolment', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e2-section-tab').filter({ hasText: 'الضمان والامتثال' }).click()
-    await page.getByTestId('e2-ss-enrolled').setChecked(input.enrolled)
+    const enrolled = page.getByTestId('e2-ss-enrolled')
+    const wage = page.getByTestId('e2-ss-wage')
+    const enrolledFrom = page.getByTestId('e2-ss-from')
+    const normalizeAmount = (value: string) => value.trim().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^0+(?=\d)/, '')
+    const normalizeDate = (value: string) => value.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, '$3-$2-$1')
+    const needsReason = await enrolled.isChecked() !== input.enrolled
+      || normalizeAmount(await wage.inputValue()) !== normalizeAmount(input.registeredWage)
+      || normalizeDate(await enrolledFrom.inputValue()) !== input.enrolledFrom
+    await enrolled.setChecked(input.enrolled)
     if (input.ssNumber) await page.getByTestId('e2-ss-number').fill(input.ssNumber)
-    await page.getByTestId('e2-ss-wage').fill(input.registeredWage)
-    await page.getByTestId('e2-ss-from').fill(input.enrolledFrom)
-    await page.getByTestId('e2-change-reason').fill(input.reason)
+    await wage.fill(input.registeredWage)
+    await enrolledFrom.fill(input.enrolledFrom)
+    if (needsReason) {
+      const reason = page.getByTestId('e2-change-reason')
+      await reason.waitFor({ state: 'visible' })
+      await reason.fill(input.reason)
+    }
     return clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
   })
 }

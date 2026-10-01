@@ -135,7 +135,9 @@ export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alia
     const button=row.getByTestId('t2-accept-out-of-roster')
     if(!await button.count())throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 acceptance control absent for ${input.alias} ${input.date}`)
     const result=await clickAndWaitForApi(button,{page,method:'POST',urlPattern:/\/api\/attendance\/[^/]+\/accept-out-of-roster$/})
-    return{status:result.status,json:result.json,acceptedVisible:await row.getByText('مقبول').isVisible().catch(()=>false)}
+    const acceptedBadge=row.getByText('مقبول',{exact:true})
+    await acceptedBadge.waitFor({state:'visible',timeout:8000}).catch(()=>undefined)
+    return{status:result.status,json:result.json,acceptedVisible:await acceptedBadge.isVisible().catch(()=>false)}
   }
   if(!opts.evidence||opts.evidence==='none')return run()
   if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')

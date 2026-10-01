@@ -16,7 +16,7 @@ function apiResponse(page: ActionPage, suffix: string, predicate: (url: URL) => 
   return page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(suffix) && predicate(new URL(r.url())), { timeout: 30000 })
 }
 
-export async function listQueueByKind(page: ActionPage, input: { kind: string; siteCode?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
+export async function listQueueByKind(page: ActionPage, input: { kind: string; siteCode?: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
   return evidence(page, opts, `T-7 list ${input.kind}`, async () => {
     await gotoScreen(page, 'T-7', {}, { config: opts.config })
     await page.getByTestId('t7-kind').first().waitFor({ state: 'visible', timeout: 30_000 })
@@ -26,12 +26,22 @@ export async function listQueueByKind(page: ActionPage, input: { kind: string; s
     if (input.siteCode) {
       const select = page.getByTestId('t7-site-filter')
       await select.waitFor({ state: 'visible' })
-      await page.waitForFunction(code => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')].some(option => option.textContent?.includes(code)), input.siteCode)
-      const option = await select.locator('option').evaluateAll((nodes, code) => nodes.find(n => n.textContent?.includes(code as string))?.getAttribute('value') ?? null, input.siteCode)
-      if (!option) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteCode} absent`)
-      site = option
-      const p = apiResponse(page, '/review-queue', u => u.searchParams.get('site') === option)
-      await select.selectOption(option)
+      const option = await select.locator('option').evaluateAll((nodes, target) => {
+        const match = nodes.find(node => (target.siteName && node.textContent?.includes(target.siteName)) || node.getAttribute('value') === target.siteCode)
+        return match?.getAttribute('value') ?? null
+      }, { siteCode: input.siteCode, siteName: input.siteName })
+      if (!option) {
+        await page.waitForFunction(({ siteCode, siteName }) => [...document.querySelectorAll('[data-testid="t7-site-filter"] option')]
+          .some(item => (!!siteName && item.textContent?.includes(siteName)) || item.getAttribute('value') === siteCode), { siteCode: input.siteCode, siteName: input.siteName })
+      }
+      const resolvedOption = option ?? await select.locator('option').evaluateAll((nodes, target) => {
+        const match = nodes.find(node => (target.siteName && node.textContent?.includes(target.siteName)) || node.getAttribute('value') === target.siteCode)
+        return match?.getAttribute('value') ?? null
+      }, { siteCode: input.siteCode, siteName: input.siteName })
+      if (!resolvedOption) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 site ${input.siteName ?? input.siteCode} absent`)
+      site = resolvedOption
+      const p = apiResponse(page, '/review-queue', u => u.searchParams.get('site') === resolvedOption)
+      await select.selectOption(resolvedOption)
       await p
     }
     const rail = page.getByTestId('t7-kind').and(page.locator(`[data-row-key="${input.kind}"]`))
@@ -96,7 +106,7 @@ export async function decideMidnightPh(page: ActionPage, input: { source: 'overt
 
 export async function resolveItem(page: ActionPage, input: { resolution: string; reference?: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {
   return evidence(page, opts, `T-7 resolve ${input.resolution}`, async () => {
-    const label: Record<string,string> = { discarded:'استبعاد', acknowledged:'إقرار', authorisation_attached:'إرفاق تفويض', accepted_unauthorised:'قبول غير مفوَّض', candidate_chosen:'اختيار الاحتساب', paired:'اقتران' }
+    const label: Record<string,string> = { discarded:'استبعاد', acknowledged:'إقرار', corrected:'تصحيح', authorisation_attached:'إرفاق تفويض', accepted_unauthorised:'قبول غير مفوَّض', candidate_chosen:'اختيار الاحتساب', paired:'اقتران' }
     const named = page.getByTestId('t7-resolve').filter({ hasText: label[input.resolution] ?? input.resolution })
     const button = await named.count() ? named : (await page.getByTestId('t7-resolve').count() === 1 ? page.getByTestId('t7-resolve') : named)
     if (!await button.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `Resolution ${input.resolution} absent`)
@@ -108,6 +118,31 @@ export async function resolveItem(page: ActionPage, input: { resolution: string;
     }
     const result = await clickAndWaitForApi(button, { page, method:'POST', urlPattern:/\/review-queue\/[^/]+\/resolve$/ })
     return { status: result.status, json: result.json }
+  })
+}
+
+/** Submit one T-7 resolution through the authenticated browser session, even when
+ * the visible control is disabled. This is reserved for proving server-side
+ * guards; normal reviewer decisions must use resolveItem's UI control. */
+export async function submitResolutionViaBrowserSession(
+  page: ActionPage,
+  input: { id: string; resolution: string; reference?: string },
+  opts: ActionOptions = {},
+): Promise<{ status: number; json: unknown; channel: 'browser-session-direct' }> {
+  return evidence(page, opts, `T-7 guarded direct submit ${input.resolution}`, async () => {
+    const result = await page.evaluate(async ({ id, resolution, reference }) => {
+      const response = await fetch(`/api/review-queue/${encodeURIComponent(id)}/resolve`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ resolution_kind: resolution, resolution_ref: reference ?? null }),
+      })
+      const text = await response.text()
+      let json: unknown = null
+      try { json = text ? JSON.parse(text) : null } catch { json = { response_text: text.slice(0, 1000) } }
+      return { status: response.status, json }
+    }, { id: input.id, resolution: input.resolution, reference: input.reference ?? null })
+    return { ...result, channel: 'browser-session-direct' as const }
   })
 }
 

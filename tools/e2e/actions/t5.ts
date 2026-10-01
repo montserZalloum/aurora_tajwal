@@ -62,6 +62,13 @@ export interface CleaningReportResult {
   classificationStatusText: string | null
 }
 
+export interface ImportRerunResult {
+  httpStatus: number
+  batchId: string | null
+  jobId: string | null
+  reparsed: boolean | null
+}
+
 export async function readImportList(
   page: ActionPage,
   input: { sourceFileName: string },
@@ -80,6 +87,41 @@ export async function readImportList(
       matchingVisibleRows: visibleRowTexts.length,
       visibleRowTexts,
       importTotalText: await total.isVisible().catch(() => false) ? (await total.innerText()).trim() : null,
+    }
+  })
+}
+
+/** Rerun an existing T-5 batch from its screen, preserving the required reason. */
+export async function rerunImportBatch(
+  page: ActionPage,
+  input: { batchId: string; reason: string },
+  opts: ActionOptions = {},
+): Promise<ImportRerunResult> {
+  return withEvidence(page, opts, 'Rerun a T-5 import batch', 'The selected July batch is reprocessed through the T-5 screen.', async () => {
+    if (!input.reason.trim()) throw new HarnessError('CONFIGURATION', 'T-5 rerun reason is required.')
+    await gotoScreen(page, SCREEN, { batch: input.batchId }, { config: opts.config })
+    const rerun = page.getByTestId('t5-rerun-batch')
+      .or(page.getByRole('button', { name: 'إعادة تشغيل الدفعة', exact: true })).first()
+    await rerun.waitFor({ state: 'visible', timeout: 30_000 })
+    await rerun.click()
+    const reason = page.getByTestId('t5-rerun-reason')
+      .or(page.getByLabel('سبب إعادة التشغيل', { exact: true }))
+      .or(page.getByPlaceholder('مثال: تصحيح خطأ في قاعدة الاقتران بعد إصلاح الجهاز', { exact: true })).first()
+    await reason.waitFor({ state: 'visible', timeout: 15_000 })
+    await reason.fill(input.reason)
+    const confirm = page.getByTestId('t5-confirm-rerun')
+      .or(page.getByRole('button', { name: 'تأكيد إعادة التشغيل', exact: true })).first()
+    const result = await clickAndWaitForApi<Record<string, unknown>>(confirm, {
+      page, method: 'POST', urlPattern: /\/imports\/[^/]+\/rerun$/,
+      timeoutMs: 45_000,
+    })
+    const body = object(result.json)
+    const batch = object(body.batch)
+    return {
+      httpStatus: result.status,
+      batchId: stringOrNull(batch.id),
+      jobId: stringOrNull(body.job_id),
+      reparsed: typeof body.reparsed === 'boolean' ? body.reparsed : null,
     }
   })
 }
@@ -231,14 +273,24 @@ export async function probeDuplicateRefusal(
   page: ActionPage,
   input: ImportFileInput,
   opts: ActionOptions = {},
-): Promise<{ preview: ImportPreviewResult; refusedAtPreview: boolean; confirmation: ImportConfirmationResult | null }> {
+): Promise<{ preview: ImportPreviewResult; refusedAtPreview: boolean; refusedAtConfirm: boolean; duplicateReusedExisting: boolean; refusalHttpStatus: number | null; confirmation: ImportConfirmationResult | null }> {
   return withEvidence(page, opts, 'Probe duplicate BioTime file', 'The same file cannot create a second batch.', async () => {
     const preview = await uploadPreview(page, input)
-    if (preview.duplicateWarning || !preview.summary.canConfirm) {
-      return { preview, refusedAtPreview: true, confirmation: null }
+    if (!preview.summary.canConfirm) {
+      return { preview, refusedAtPreview: true, refusedAtConfirm: false, duplicateReusedExisting: false, refusalHttpStatus: null, confirmation: null }
     }
-    const confirmation = await confirmImport(page)
-    return { preview, refusedAtPreview: false, confirmation }
+    try {
+      const confirmation = await confirmImport(page)
+      const duplicateReusedExisting = !!preview.duplicateOfBatchId
+        && confirmation.result === 'duplicate'
+        && confirmation.batchId === preview.duplicateOfBatchId
+      return { preview, refusedAtPreview: false, refusedAtConfirm: false, duplicateReusedExisting, refusalHttpStatus: null, confirmation }
+    } catch (error) {
+      if (error instanceof ProductError && error.kind === 'API_NON_2XX' && error.status === 409) {
+        return { preview, refusedAtPreview: false, refusedAtConfirm: true, duplicateReusedExisting: false, refusalHttpStatus: 409, confirmation: null }
+      }
+      throw error
+    }
   })
 }
 
