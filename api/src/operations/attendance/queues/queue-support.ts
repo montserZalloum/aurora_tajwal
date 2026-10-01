@@ -139,6 +139,9 @@ export type QueueItemDbRow = {
   updated_at: Date
   closed_period_id: string | null
   closed_period_year_month: string | null
+  period_scope_department_ids: string[] | null
+  period_scope_from: string | null
+  period_scope_to: string | null
 }
 
 /** One `SELECT`, reused by every read: the row plus the joins its `*_name_ar` fields need.
@@ -181,31 +184,108 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.resolution_kind, q.resolution_ref, q.resolution_note,
     q.resolved_by, q.resolved_at, q.reason_code_id,
     q.created_at, q.updated_at,
-    closed_period.id AS closed_period_id, trim(closed_period.year_month) AS closed_period_year_month
+    frozen_period.id AS closed_period_id,
+    trim(frozen_period.year_month) AS closed_period_year_month,
+    period_scope.department_ids AS period_scope_department_ids,
+    item_window.from_date AS period_scope_from,
+    item_window.to_date AS period_scope_to
   FROM review_queue_item q
   LEFT JOIN site ON site.id = q.site_id
   LEFT JOIN department ON department.id = q.department_id
   LEFT JOIN person ON person.id = q.person_id
   LEFT JOIN role esc_role ON esc_role.id = q.escalates_to_role_id
-  -- E2E-014: the item's month, closed for its department (or its contract's), if it is.
-  -- The month is the subject's own date when it carries one, else the item's period.
-  -- Plain joins, never a subquery with its own filter clause: \`scoped()\` appends the
-  -- entity predicate with AND as soon as the text contains that keyword, which would
-  -- bind it to a join condition instead of the row filter. \`accounting_period\` is
-  -- unique per department-month, so this joins at most one row.
   LEFT JOIN employment_contract subject_contract
     ON q.department_id IS NULL
    AND subject_contract.id = q.subject_ref->>'employment_contract_id'
-  LEFT JOIN accounting_period closed_period
-    ON q.kind IN (${PERIOD_LOCKED_QUEUE_KINDS_SQL})
-   AND closed_period.status = 'closed'
-   AND closed_period.department_id = COALESCE(q.department_id, subject_contract.department_id)
-   AND closed_period.year_month = COALESCE(
-         CASE
-           WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
-           THEN left(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date'), 7)
-         END,
-         trim(q.period))
+  -- E2E-014 / PD-631: an attendance decision freezes on either a proposed or closed
+  -- department-month. Queue writers do not all carry department_id or a contract id in
+  -- subject_ref (punch residue carries only punch_event_id; badge decisions carry a site),
+  -- so derive the scope in the same order used by the action guard: explicit department,
+  -- explicit subject contract, effective-dated contracts for the person, then departments
+  -- at the site. A site-only item is scoped to departments active during its period.
+  -- Keep these as LATERAL joins without nested filter clauses: scopedQueueQuery appends the
+  -- legal-entity predicate to this SELECT and must bind it to the queue row.
+  LEFT JOIN LATERAL (
+    SELECT
+      CASE
+        WHEN normalized.exact_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          THEN normalized.exact_date::date
+        WHEN normalized.period_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          THEN (normalized.period_month || '-01')::date
+      END AS from_date,
+      CASE
+        WHEN normalized.exact_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          THEN normalized.exact_date::date
+        WHEN normalized.period_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          THEN ((normalized.period_month || '-01')::date + INTERVAL '1 month - 1 day')::date
+      END AS to_date
+    FROM (
+      SELECT
+        COALESCE(
+          NULLIF(q.subject_ref->>'entry_date', ''),
+          NULLIF(q.subject_ref->>'date', ''),
+          NULLIF(q.evidence->>'entry_date', ''),
+          NULLIF(q.evidence->>'date', '')
+        ) AS exact_date,
+        COALESCE(
+          NULLIF(trim(q.period), ''),
+          NULLIF(q.subject_ref->>'period', ''),
+          NULLIF(q.evidence->>'period', '')
+        ) AS period_month
+    ) normalized
+  ) item_window ON q.kind IN (${PERIOD_LOCKED_QUEUE_KINDS_SQL})
+  LEFT JOIN LATERAL (
+    SELECT CASE
+      WHEN q.department_id IS NOT NULL THEN ARRAY[q.department_id]
+      WHEN subject_contract.department_id IS NOT NULL THEN ARRAY[subject_contract.department_id]
+      ELSE COALESCE(
+        NULLIF(
+          array_remove(
+            array_agg(DISTINCT inferred_contract.department_id ORDER BY inferred_contract.department_id),
+            NULL
+          ),
+          ARRAY[]::text[]
+        ),
+        NULLIF(
+          array_remove(array_agg(DISTINCT site_department.id ORDER BY site_department.id), NULL),
+          ARRAY[]::text[]
+        ),
+        ARRAY[]::text[]
+      )
+    END AS department_ids
+    FROM (VALUES (1)) AS scope_seed(one_row)
+    LEFT JOIN employment_contract inferred_contract
+      ON q.department_id IS NULL
+     AND subject_contract.department_id IS NULL
+     AND q.person_id IS NOT NULL
+     AND inferred_contract.legal_entity_id = q.legal_entity_id
+     AND inferred_contract.person_id = q.person_id
+     AND (q.site_id IS NULL OR inferred_contract.site_id = q.site_id)
+     AND inferred_contract.department_id IS NOT NULL
+     AND item_window.from_date IS NOT NULL
+     AND inferred_contract.effective_from <= item_window.to_date
+     AND (inferred_contract.effective_to IS NULL OR inferred_contract.effective_to > item_window.from_date)
+    LEFT JOIN department site_department
+      ON q.department_id IS NULL
+     AND subject_contract.department_id IS NULL
+     AND inferred_contract.department_id IS NULL
+     AND q.site_id IS NOT NULL
+     AND site_department.legal_entity_id = q.legal_entity_id
+     AND site_department.site_id = q.site_id
+     AND item_window.from_date IS NOT NULL
+     AND site_department.opened_on <= item_window.to_date
+     AND (site_department.closed_on IS NULL OR site_department.closed_on > item_window.from_date)
+  ) period_scope ON q.kind IN (${PERIOD_LOCKED_QUEUE_KINDS_SQL})
+  LEFT JOIN LATERAL (
+    SELECT ap.id, ap.year_month, ap.status
+    FROM unnest(period_scope.department_ids) AS scope_department(department_id)
+    JOIN accounting_period ap
+      ON ap.department_id = scope_department.department_id
+     AND ap.status IN ('proposed', 'closed')
+     AND trim(ap.year_month) = to_char(item_window.from_date, 'YYYY-MM')
+    ORDER BY CASE ap.status WHEN 'proposed' THEN 0 ELSE 1 END, ap.department_id
+    LIMIT 1
+  ) frozen_period ON item_window.from_date IS NOT NULL
 `
 
 type MinimalQueryable = { query: Tx['query'] }
