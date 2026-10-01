@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import pg from 'pg'
 import { ulid } from 'ulid'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedIdentifierFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
@@ -11,7 +12,12 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import { createPayableService } from '../../../src/operations/attendance/records.factories.js'
-import { attendanceSheetChangeHooks } from '../../../src/operations/attendance/index.js'
+import {
+  attendanceSheetChangeHooks,
+  publishAttendanceSheetChange,
+  withAttendanceSheetChangeBatch,
+  type AttendanceSheetChangeEvent,
+} from '../../../src/operations/attendance/index.js'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { closeBlockers } from '../../../src/money/payroll/close/periods.service.js'
 import { readAttendanceDayApprovalPredicate } from '../../../src/kernel/approval/index.js'
@@ -157,6 +163,53 @@ describe('X · attendance approval sheet change handling', () => {
   beforeAll(async () => { app = await createTestApp() })
   beforeEach(resetReconciliationCursor)
   afterAll(async () => { await app?.close() })
+
+  it('coalesces a multi-sheet transaction into one unlocked live-instance lookup', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'])
+    const events: AttendanceSheetChangeEvent[] = []
+    const observerName = `p4_sheet_batch_observer_${ulid()}`
+    const previousObserver = attendanceSheetChangeHooks.register(observerName, async (event) => {
+      events.push(event)
+    })
+    const originalQuery = pg.Client.prototype.query
+    let existenceLookups = 0
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    pg.Client.prototype.query = function patched(this: pg.Client, ...args: any[]) {
+      const sql = typeof args[0] === 'string' ? args[0] : args[0]?.text
+      if (typeof sql === 'string' && sql.includes(
+        'FROM unnest($1::text[], $2::date[]) AS touched(department_id, sheet_date)',
+      ) && sql.includes('JOIN approval_instance ai')) existenceLookups += 1
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-explicit-any
+      return (originalQuery as any).apply(this, args)
+    } as typeof originalQuery
+
+    try {
+      await withTransaction((tx) => withAttendanceSheetChangeBatch(tx, {
+        legalEntityId: world.org.legalEntityId,
+        actorId: world.preparer.userAccountId,
+        source: 'user',
+      }, async () => {
+        for (const record of world.records) {
+          await publishAttendanceSheetChange({
+            tx,
+            legalEntityId: world.org.legalEntityId,
+            attendanceRecordIds: [record.id],
+            actorId: world.preparer.userAccountId,
+            source: 'user',
+          })
+        }
+      }))
+    } finally {
+      pg.Client.prototype.query = originalQuery
+      if (previousObserver) attendanceSheetChangeHooks.register(observerName, previousObserver)
+      else attendanceSheetChangeHooks.unregister(observerName)
+    }
+
+    expect(events).toHaveLength(1)
+    expect(events[0]?.sheetKeys).toHaveLength(2)
+    expect(events[0]?.sheetChanges).toHaveLength(2)
+    expect(existenceLookups).toBe(1)
+  })
 
   it('X1 · keeps an in-chain sheet at its station, stores a row diff and notifies the pool once', async () => {
     const world = await seedRoutingWorld(app)

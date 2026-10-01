@@ -158,13 +158,11 @@ export function useCloseBlockers(
 ): UseQueryResult<CloseBlockersResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const periodIsYearMonth = !!periodId && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodId)
-  const departmentQuery = periodIsYearMonth && departmentId
-    ? `?department_id=${encodeURIComponent(departmentId)}`
-    : ''
+  const query = qs({ department_id: periodIsYearMonth ? departmentId : undefined })
   return useQuery(
     {
       queryKey: [...KEYS.blockers(periodId), periodIsYearMonth ? departmentId ?? null : null],
-      queryFn: () => api.get<CloseBlockersResponse>(`/payroll/periods/${periodId}/close-blockers${departmentQuery}`),
+      queryFn: () => api.get<CloseBlockersResponse>(`/payroll/periods/${periodId}/close-blockers${query}`),
       enabled: hasProvider && !!periodId,
     },
     client,

@@ -46,7 +46,8 @@ export function registerEditReopenSubscriptions(): void {
 
   attendanceSheetChangeHooks.register('workflow_recheck_sheet_after_write', async (event) => {
     const keys = new Map<string, { departmentId: string; sheetDate: string }>()
-    for (const key of [...(event.sheetKeys ?? []), ...await recordKeys(event)]) {
+    const recordSheetKeys = event.sheetChanges ? [] : await recordKeys(event)
+    for (const key of [...(event.sheetKeys ?? []), ...recordSheetKeys]) {
       keys.set(`${key.departmentId}|${key.sheetDate}`, key)
     }
     await recheckSheets(event.tx, [...keys.values()], {
@@ -56,6 +57,16 @@ export function registerEditReopenSubscriptions(): void {
       reasonCodeId: event.reasonCodeId,
       reasonCodeIds: event.reasonCodeIds,
       workflowEdit: event.workflowEdit,
+      sheetCauses: event.sheetChanges?.map(({ sheetKey, cause }) => ({
+        ...sheetKey,
+        cause: {
+          actorId: cause.actorId,
+          source: cause.source,
+          reasonCodeId: cause.reasonCodeId,
+          reasonCodeIds: cause.reasonCodeIds,
+          workflowEdit: cause.workflowEdit,
+        },
+      })),
     })
   })
 

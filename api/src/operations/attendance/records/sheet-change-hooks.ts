@@ -9,11 +9,8 @@ export type WorkflowEditAudit = {
   actingForUserId: string | null
 }
 
-export type AttendanceSheetChangeEvent = {
-  tx: Tx
+export type AttendanceSheetChangeCause = {
   legalEntityId: string
-  attendanceRecordIds?: readonly string[]
-  sheetKeys?: readonly AttendanceSheetKey[]
   actorId: string | null
   source: 'user' | 'job'
   reasonCodeId?: string | null
@@ -21,10 +18,19 @@ export type AttendanceSheetChangeEvent = {
   reasonCodeIds?: readonly string[]
 }
 
-export type AttendanceSheetChangeCause = Omit<
-  AttendanceSheetChangeEvent,
-  'tx' | 'attendanceRecordIds' | 'sheetKeys' | 'reasonCodeIds'
->
+export type AttendanceSheetChangeForSheet = {
+  sheetKey: AttendanceSheetKey
+  attendanceRecordIds: readonly string[]
+  cause: AttendanceSheetChangeCause
+}
+
+export type AttendanceSheetChangeEvent = AttendanceSheetChangeCause & {
+  tx: Tx
+  attendanceRecordIds?: readonly string[]
+  sheetKeys?: readonly AttendanceSheetKey[]
+  /** Per-sheet attribution carried by a coalesced transaction event. */
+  sheetChanges?: readonly AttendanceSheetChangeForSheet[]
+}
 
 type PendingBatch = {
   depth: number
@@ -121,6 +127,8 @@ export async function withAttendanceSheetChangeBatch<T>(
         }
       }
 
+      const sheetChanges: AttendanceSheetChangeForSheet[] = []
+      const allReasonCodeIds = new Set<string>()
       for (const entry of grouped.values()) {
         const markerValues = [...entry.recordIds]
           .filter((recordId) => markerByRecord.has(recordId))
@@ -135,18 +143,40 @@ export async function withAttendanceSheetChangeBatch<T>(
           ...(event.reasonCodeId ? [event.reasonCodeId] : []),
           ...(event.reasonCodeIds ?? []),
         ]))]
-        if (reasonCodeIds.length === 0 && batch.cause.reasonCodeId) reasonCodeIds.push(batch.cause.reasonCodeId)
+        if (reasonCodeIds.length === 0) {
+          reasonCodeIds.push(...(batch.cause.reasonCodeIds ?? []))
+          if (reasonCodeIds.length === 0 && batch.cause.reasonCodeId) reasonCodeIds.push(batch.cause.reasonCodeId)
+        }
         const actorId = batch.cause.actorId ?? entry.events.find((event) => event.actorId !== null)?.actorId ?? null
-        await attendanceSheetChangeHooks.run({
-          tx,
+        const sheetCause: AttendanceSheetChangeCause = {
           legalEntityId: batch.cause.legalEntityId,
-          attendanceRecordIds: [...entry.recordIds],
-          sheetKeys: [entry.sheetKey],
           actorId,
           source: actorId || batch.cause.source === 'user' ? 'user' : 'job',
           reasonCodeId: reasonCodeIds.length === 1 ? reasonCodeIds[0] ?? null : null,
           reasonCodeIds,
           workflowEdit,
+        }
+        for (const reasonCodeId of reasonCodeIds) allReasonCodeIds.add(reasonCodeId)
+        sheetChanges.push({
+          sheetKey: entry.sheetKey,
+          attendanceRecordIds: [...entry.recordIds],
+          cause: sheetCause,
+        })
+      }
+      if (sheetChanges.length > 0) {
+        const actorId = batch.cause.actorId ?? sheetChanges.find((change) => change.cause.actorId !== null)?.cause.actorId ?? null
+        const reasonCodeIds = [...allReasonCodeIds]
+        await attendanceSheetChangeHooks.run({
+          tx,
+          legalEntityId: batch.cause.legalEntityId,
+          attendanceRecordIds: allRecordIds,
+          sheetKeys: sheetChanges.map((change) => change.sheetKey),
+          actorId,
+          source: actorId || batch.cause.source === 'user' ? 'user' : 'job',
+          reasonCodeId: reasonCodeIds.length === 1 ? reasonCodeIds[0] ?? null : null,
+          reasonCodeIds,
+          workflowEdit: sheetChanges.length === 1 ? sheetChanges[0]?.cause.workflowEdit ?? null : null,
+          sheetChanges,
         })
       }
     }

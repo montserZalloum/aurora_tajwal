@@ -21,13 +21,21 @@ import { recipientsForRoleWithinScope } from './approval.service.js'
 
 export type ApprovalSheetKey = { departmentId: string; sheetDate: string }
 
-export type SheetRecheckCause = {
-  legalEntityId: string
+export type SheetRecheckAttribution = {
   actorId: string | null
   source: 'user' | 'job'
   reasonCodeId?: string | null
   reasonCodeIds?: readonly string[]
   workflowEdit?: { instanceId: string; cycle: number; actingForUserId: string | null } | null
+}
+
+export type SheetRecheckCause = SheetRecheckAttribution & {
+  legalEntityId: string
+  sheetCauses?: readonly {
+    departmentId: string
+    sheetDate: string
+    cause: SheetRecheckAttribution
+  }[]
 }
 
 type DailySheetRow = {
@@ -431,26 +439,32 @@ export async function recheckSheets(
 ): Promise<number> {
   const uniqueKeys = [...new Map(sheetKeys.map((key) => [key.departmentId + '|' + key.sheetDate, key])).values()]
   if (uniqueKeys.length === 0) return 0
-  const { rows: existenceRows } = await tx.query<{ has_live_instance: boolean }>(
-    'SELECT EXISTS (' +
-      'SELECT 1 FROM unnest($1::text[], $2::date[]) AS touched(department_id, sheet_date) ' +
+  // This unlocked, indexed lookup returns only touched sheets with a live instance.
+  // Unsigned sheets therefore pay this one batched existence read and no locks, snapshots,
+  // or fingerprint work even when another sheet in the same batch is active.
+  const { rows: liveSheetRows } = await tx.query<{
+    id: string
+    department_id: string
+    sheet_date: string
+  }>(
+    'SELECT DISTINCT ds.id, ds.department_id, ds.sheet_date::text AS sheet_date ' +
+      'FROM unnest($1::text[], $2::date[]) AS touched(department_id, sheet_date) ' +
       'JOIN daily_sheet ds ON ds.department_id = touched.department_id AND ds.sheet_date = touched.sheet_date ' +
       'JOIN approval_instance ai ON ai.daily_sheet_id = ds.id AND ai.legal_entity_id = ds.legal_entity_id ' +
-      "WHERE ds.legal_entity_id = $3 AND ai.state IN ('at_station', 'returned', 'completed')" +
-    ') AS has_live_instance',
+      "WHERE ds.legal_entity_id = $3 AND ai.state IN ('at_station', 'returned', 'completed') ORDER BY ds.id",
     [uniqueKeys.map((key) => key.departmentId), uniqueKeys.map((key) => key.sheetDate), cause.legalEntityId],
   )
-  if (!existenceRows[0]?.has_live_instance) return 0
+  if (liveSheetRows.length === 0) return 0
   const { rows: sheets } = await tx.query<DailySheetRow>(
     'SELECT ds.id, ds.legal_entity_id, ds.site_id, ds.department_id, d.name_ar AS department_name_ar, ' +
       'ds.sheet_date::text AS sheet_date, ds.status, s.client_id, c.name_ar AS client_name_ar, s.name_ar AS site_name_ar ' +
-      'FROM daily_sheet ds JOIN unnest($1::text[], $2::date[]) AS touched(department_id, sheet_date) ' +
-      'ON touched.department_id = ds.department_id AND touched.sheet_date = ds.sheet_date ' +
+      'FROM daily_sheet ds ' +
       'JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id ' +
       'JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id ' +
       'JOIN client c ON c.id = s.client_id AND c.legal_entity_id = ds.legal_entity_id ' +
-      'WHERE ds.legal_entity_id = $3 ORDER BY ds.id FOR UPDATE OF ds SKIP LOCKED',
-    [uniqueKeys.map((key) => key.departmentId), uniqueKeys.map((key) => key.sheetDate), cause.legalEntityId],
+      'WHERE ds.legal_entity_id = $2 AND ds.id = ANY($1::text[]) ' +
+      'ORDER BY ds.id FOR UPDATE OF ds SKIP LOCKED',
+    [liveSheetRows.map((row) => row.id), cause.legalEntityId],
   )
   if (sheets.length === 0) return 0
   const { rows: instances } = await tx.query<ApprovalInstanceRow>(
@@ -465,12 +479,27 @@ export async function recheckSheets(
   const liveSheetIds = [...new Set(instances.map((instance) => instance.daily_sheet_id))]
   const currentBySheet = await loadDailySheetSnapshots(tx, liveSheetIds)
   const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]))
+  const baseAttribution: SheetRecheckAttribution = {
+    actorId: cause.actorId,
+    source: cause.source,
+    reasonCodeId: cause.reasonCodeId,
+    reasonCodeIds: cause.reasonCodeIds,
+    workflowEdit: cause.workflowEdit,
+  }
+  const attributionByKey = new Map(cause.sheetCauses?.map((entry) => [
+    entry.departmentId + '|' + entry.sheetDate,
+    entry.cause,
+  ]))
   let changedCount = 0
   for (const instance of instances) {
     const sheet = sheetById.get(instance.daily_sheet_id)
     const current = currentBySheet.get(instance.daily_sheet_id)
     if (!sheet || !current || await monthIsLocked(tx, sheet)) continue
-    if (await recheckInstance(tx, sheet, instance, current, cause)) changedCount += 1
+    const sheetCause: SheetRecheckCause = {
+      legalEntityId: cause.legalEntityId,
+      ...(attributionByKey.get(sheet.department_id + '|' + sheet.sheet_date) ?? baseAttribution),
+    }
+    if (await recheckInstance(tx, sheet, instance, current, sheetCause)) changedCount += 1
   }
   return changedCount
 }

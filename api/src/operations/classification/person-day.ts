@@ -17,6 +17,7 @@ import {
   liveCrossContractOverlapEvidence,
   type LiveCrossContractOverlap,
 } from '../attendance/cross-contract-overlap-live.js'
+import { liveCrossContractOverlaps } from '../attendance/cross-contract-overlap-live-batch.js'
 import { raiseQueueItems } from '../attendance/cleaning/review-queue-writer.js'
 import {
   legalEntityCodeById,
@@ -396,7 +397,13 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           personIds,
           [...new Set([...candidateDatesByPerson.values()].flatMap((values) => [...values]))],
         )
-        const liveChecksByPersonDay = new Map<string, LiveCrossContractOverlap>()
+        const liveChecksByPersonDay = await liveCrossContractOverlaps(
+          tx,
+          legalEntityId,
+          [...candidateDatesByPerson].flatMap(([personId, candidateDates]) =>
+            [...candidateDates].map((entryDate) => ({ personId, entryDate })),
+          ),
+        )
 
         // PD-661's dedicated item is idempotent per person-day and separate from the
         // phase-3 attribution_ambiguous item and its assignment resolution.
@@ -410,13 +417,8 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           ])
           const relevantDates = candidateDates
           for (const date of relevantDates) {
-            const live = await liveCrossContractOverlap(
-              tx,
-              legalEntityId,
-              entry.group.personId,
-              date,
-            )
-            liveChecksByPersonDay.set(personDayKey(entry.group.personId, date), live)
+            const live = liveChecksByPersonDay.get(personDayKey(entry.group.personId, date))
+            if (!live) throw new Error(`live overlap ${entry.group.personId} on ${date} missing from batch`)
             if (
               live.has_positive_overlap &&
               canReconcileOverlapItemForDate(live, date, entry.group.personId, frozenPersonDays)
@@ -519,11 +521,13 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           ])
           const relevantDates = candidateDates
           for (const date of relevantDates) {
-            let live = liveChecksByPersonDay.get(personDayKey(entry.group.personId, date))
-            if (!live) {
-              live = await liveCrossContractOverlap(tx, legalEntityId, entry.group.personId, date)
-              liveChecksByPersonDay.set(personDayKey(entry.group.personId, date), live)
-            }
+            // There is nothing to lock or resolve when no open overlap item exists for
+            // this person/day. `loadOpenOverlapDatesForGroups` is the set-oriented source
+            // for that condition; the previous path issued one empty SELECT ... FOR UPDATE
+            // for every candidate date in a clean batch.
+            if (!(openOverlapDatesByPerson.get(entry.group.personId) ?? []).includes(date)) continue
+            const live = liveChecksByPersonDay.get(personDayKey(entry.group.personId, date))
+            if (!live) throw new Error(`live overlap ${entry.group.personId} on ${date} missing from batch`)
             if (
               live.has_positive_overlap ||
               !canReconcileOverlapItemForDate(live, date, entry.group.personId, frozenPersonDays)
