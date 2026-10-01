@@ -124,6 +124,7 @@ async function activeScheduleRecipients(
   const query = scoped({
     text: `SELECT u.id, u.display_name AS display_name_ar FROM user_account u
             WHERE u.legal_entity_id = ${entityParameter} AND u.realm = 'staff' AND u.status = 'active'
+              AND u.is_system = false
               ${idFilter}`,
     values,
   }, scheduleScope(creator), { legal_entity: 'u.legal_entity_id' })
@@ -319,7 +320,7 @@ async function notifyScheduleFailure(
   schedule: Pick<ScheduleForSweep, 'created_by' | 'legal_entity_id' | 'template_name_ar' | 'template_version'>,
 ): Promise<void> {
   const { rows } = await tx.query<{ display_name: string }>(
-    `SELECT display_name FROM user_account
+    `SELECT CASE WHEN is_system THEN 'النظام' ELSE display_name END AS display_name FROM user_account
       WHERE id = $1 AND legal_entity_id = $2`,
     [schedule.created_by, schedule.legal_entity_id],
   )

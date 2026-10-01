@@ -19,7 +19,7 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
-import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { createAuthService, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -29,12 +29,16 @@ import {
   applyOfflineManualEntry,
   attendanceRecordWriteHooks,
   createPayableService,
+  mayEditViaWorkflow,
+  setAttendanceSheetChangeCause,
+  withAttendanceSheetChangeBatch,
   createAlertsService,
   raiseQueueItems,
   resolveQueueSlaForEntity,
   scheduleRosterMismatchDetectionAfterImport,
   type GridService,
   type OfflineCaptureContext,
+  type WorkflowEditGrant,
   type QueueItemSla,
   type QueueItemWrite,
 } from '../index.js'
@@ -64,6 +68,44 @@ export type ManualEntryWriteContext = WriteContext & {
   scope: ScopeContext
   provenance?: ManualEntryProvenance
   importAudit?: { importId: string; rowNo: number }
+}
+
+function workflowEditAudit(grant: WorkflowEditGrant | null): Record<string, unknown> {
+  return grant
+    ? {
+        workflow_edit: {
+          instance_id: grant.instanceId,
+          cycle: grant.cycle,
+          ...(grant.actingForUserId ? { acting_for_user_id: grant.actingForUserId } : {}),
+        },
+      }
+    : {}
+}
+
+async function authorizeManualEdit(
+  tx: Tx,
+  ctx: ManualEntryWriteContext,
+  contractId: string,
+  entryDate: string,
+  permissionCode: 'attendance.attendance_record.manage' | 'attendance.adjustment.create',
+): Promise<WorkflowEditGrant | null> {
+  if (createAuthService().can(ctx.scope.principal, permissionCode)) return null
+  const grant = await mayEditViaWorkflow({
+    tx,
+    legalEntityId: ctx.legalEntityId,
+    contractId,
+    entryDate,
+    actorId: ctx.actorId,
+    realm: ctx.realm,
+  })
+  if (grant) return grant
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.PermissionDenied,
+    status: 403,
+    messageAr: 'ليست لديك صلاحية لهذا الإجراء',
+    messageEn: `this action requires ${permissionCode} or an eligible returned internal approval station`,
+    details: { required: [permissionCode] },
+  })
 }
 
 type ExistingRecordForKey = { id: string; personId: string; version: number; payableSeconds: number }
@@ -505,7 +547,10 @@ function attendanceRecordExistsError(
  */
 async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promise<AttendanceWriteResult> {
   const ctx = rawCtx as ManualEntryWriteContext
-  const result = await inTransaction(async (tx) => {
+  const result = await inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    { legalEntityId: ctx.legalEntityId, actorId: ctx.actorId, source: 'user' },
+    async () => {
     let effectiveInput = input
     let staleReference = false
     if (input.accepted_suggestion) {
@@ -543,6 +588,17 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
     }
     // RE-012/PD-565: refused up front, before the SAVEPOINT dance and the INSERT below.
     await assertPeriodOpenForContractDay(tx, effectiveInput.contract_id, effectiveInput.entry_date)
+    const workflowEdit = await authorizeManualEdit(
+      tx,
+      ctx,
+      effectiveInput.contract_id,
+      effectiveInput.entry_date,
+      'attendance.attendance_record.manage',
+    )
+    setAttendanceSheetChangeCause(tx, {
+      reasonCodeId: effectiveInput.reason_code_id,
+      workflowEdit,
+    })
 
     const offline: OfflineCaptureContext = {
       channel: 'online',
@@ -550,6 +606,7 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
       capturedAt: new Date().toISOString(),
       provenance: ctx.provenance ?? 'grid',
       importAudit: ctx.importAudit,
+      workflowEdit: workflowEdit ?? undefined,
     }
     // A SAVEPOINT, not a bare try/catch: `inTransaction` joins the ambient transaction with
     // no boundary of its own, so a 23505 from the INSERT below would otherwise poison the
@@ -584,10 +641,13 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
       legalEntityId: ctx.legalEntityId,
       attendanceRecordIds: [applied.recordId],
       ctx,
+      reasonCodeId: effectiveInput.reason_code_id,
+      workflowEdit,
     })
 
     return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
-  })
+    },
+  ))
   await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, input.in_at !== undefined && input.out_at !== undefined))
   scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)
   return result
@@ -617,7 +677,10 @@ async function adjust(
   rawCtx: WriteContext,
 ): Promise<AttendanceWriteResult> {
   const ctx = rawCtx as ManualEntryWriteContext
-  const result = await inTransaction(async (tx) => {
+  const result = await inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    { legalEntityId: ctx.legalEntityId, actorId: ctx.actorId, source: 'user' },
+    async () => {
     const before = await loadRecordForAdjust(tx, recordId, ctx.legalEntityId)
     if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
     const interval: ManualWriteInterval | undefined =
@@ -637,6 +700,14 @@ async function adjust(
     // RE-012/PD-565: refused up front — a closed month's record is never adjusted, whatever
     // `expected_version` says.
     await assertPeriodOpenForContractDay(tx, before.employmentContractId, before.entryDate)
+    const workflowEdit = await authorizeManualEdit(
+      tx,
+      ctx,
+      before.employmentContractId,
+      before.entryDate,
+      'attendance.adjustment.create',
+    )
+    setAttendanceSheetChangeCause(tx, { reasonCodeId: input.reason_code_id, workflowEdit })
     if (before.version !== input.expected_version) {
       // D3/PD-251: the online half of §2.15's optimistic concurrency, a domain refusal with
       // an Arabic message, not a bare Nest exception — the offline channel answers the same
@@ -753,6 +824,7 @@ async function adjust(
         capturedAt: new Date().toISOString(),
         provenance: ctx.provenance ?? 'grid',
         importAudit: ctx.importAudit,
+        workflowEdit: workflowEdit ?? undefined,
       }
       const applied = await applyOfflineAdjustment(recordId, input, offline, ctx)
       // PD-619: from-to repairs now write a neutral fold row in the same transaction.
@@ -784,6 +856,7 @@ async function adjust(
           adjustment_id: pendingAudit.adjustmentId,
           kind: pendingAudit.kind,
           channel: ctx.provenance ?? 'grid',
+          ...workflowEditAudit(workflowEdit),
           ...(ctx.importAudit ? { import_id: ctx.importAudit.importId, row_no: ctx.importAudit.rowNo } : {}),
         },
         reason: input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null,
@@ -808,10 +881,13 @@ async function adjust(
       attendanceRecordIds: [recordId],
       ctx,
       adjustment: { reasonCodeId: input.reason_code_id },
+      reasonCodeId: input.reason_code_id,
+      workflowEdit,
     })
 
     return { record, adjustment, payable: trace, trace_id: trace.trace_id }
-  })
+    },
+  ))
   await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, input.in_at !== undefined && input.out_at !== undefined))
   scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)
   return result
@@ -837,7 +913,10 @@ async function acceptOutOfRoster(
   rawCtx: WriteContext,
 ): Promise<AttendanceWriteResult> {
   const ctx = rawCtx as ManualEntryWriteContext
-  const result = await inTransaction(async (tx) => {
+  const result = await inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    { legalEntityId: ctx.legalEntityId, actorId: ctx.actorId, source: 'user' },
+    async () => {
     const { rows } = await tx.query<{
       out_of_roster: boolean
       out_of_roster_accepted_by: string | null
@@ -861,6 +940,14 @@ async function acceptOutOfRoster(
     })
     // RE-012/PD-565: refused up front — a closed month's out-of-roster day is never accepted.
     await assertPeriodOpenForContractDay(tx, before.employment_contract_id, before.entry_date)
+    const workflowEdit = await authorizeManualEdit(
+      tx,
+      ctx,
+      before.employment_contract_id,
+      before.entry_date,
+      'attendance.attendance_record.manage',
+    )
+    setAttendanceSheetChangeCause(tx, { reasonCodeId: input.reason_code_id, workflowEdit })
 
     if (!before.out_of_roster) {
       throw new DomainError({
@@ -909,7 +996,10 @@ async function acceptOutOfRoster(
       entityId: recordId,
       action: 'update',
       before: { out_of_roster_accepted_by: before.out_of_roster_accepted_by },
-      after: { out_of_roster_accepted_by: ctx.actorId },
+      after: {
+        out_of_roster_accepted_by: ctx.actorId,
+        ...workflowEditAudit(workflowEdit),
+      },
       reason: ctx.reason ?? input.note ?? null,
       reasonCodeId: input.reason_code_id,
       ip: ctx.ip ?? null,
@@ -927,10 +1017,13 @@ async function acceptOutOfRoster(
       legalEntityId: ctx.legalEntityId,
       attendanceRecordIds: [recordId],
       ctx,
+      reasonCodeId: input.reason_code_id,
+      workflowEdit,
     })
 
     return { record, adjustment: null, payable: trace, trace_id: trace.trace_id }
-  })
+    },
+  ))
   await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, false))
   scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)
   return result

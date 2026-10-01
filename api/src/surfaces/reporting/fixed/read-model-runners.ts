@@ -90,12 +90,16 @@ async function exceptionPersonNames(rows: readonly ReportRow[], ctx: ScopeContex
 
 /** W3-6: the acting user's display name; a system/absent actor reads «النظام». */
 async function exceptionActorNames(rows: readonly ReportRow[], ctx: ScopeContext): Promise<Map<string, string>> {
-  const ids = stringIds(rows, 'actor_id').filter((id) => id !== 'system')
+  const ids = stringIds(rows, 'actor_id')
   if (ids.length === 0) return new Map()
   // A user account is a legal-entity record; the name resolves within the caller's
   // entity whatever narrower grant they hold (W1-6's user_account rule).
   const query = fixedScoped(
-    { text: 'SELECT u.id, u.display_name FROM user_account u WHERE u.id = ANY($1::text[])', values: [ids] },
+    {
+      text: "SELECT u.id, CASE WHEN u.is_system THEN 'النظام' ELSE u.display_name END AS display_name " +
+        'FROM user_account u WHERE u.id = ANY($1::text[])',
+      values: [ids],
+    },
     entityBoundContext(ctx),
     { legal_entity: 'u.legal_entity_id' },
   )

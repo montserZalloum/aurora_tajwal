@@ -4,6 +4,7 @@ import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { upsertAttributedRecord } from './record-upsert.js'
 import { createPayableService } from './payable.service.js'
+import { withAttendanceSheetChangeBatch } from './sheet-change-hooks.js'
 import { legalEntityCodeById, openQueueItemId, queueItemSlaFor } from './records-support.js'
 import { instantWithinWindow, shiftWindowFor } from './shift-window.js'
 
@@ -182,6 +183,10 @@ export function createAttributionService(): AttributionService {
     async attribute(pairId: string): Promise<AttributionOutcome> {
       return inTransaction(async (tx) => {
         const pair = await loadPair(tx, pairId)
+        return withAttendanceSheetChangeBatch(
+          tx,
+          { legalEntityId: pair.legalEntityId, actorId: null, source: 'job' },
+          async () => {
 
         // Step 1.
         if (pair.workCode !== null) {
@@ -220,6 +225,8 @@ export function createAttributionService(): AttributionService {
           queue_item_id: queueItemId,
           candidate_contract_ids: active.map((c) => c.id),
         }
+          },
+        )
       })
     },
   }

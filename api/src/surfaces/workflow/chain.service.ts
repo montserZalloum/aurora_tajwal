@@ -5,6 +5,8 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   type ApprovalChainRow,
+  type ApprovalChainPreviewInput,
+  type ApprovalChainPreviewResponse,
   type ApprovalChainWithStations,
   type ApprovalStationRow,
   type ChainsQuery,
@@ -22,6 +24,7 @@ import { appPool } from '../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { today } from '../../platform/time.js'
 import type { ChainService } from './index.js'
 
 /**
@@ -330,6 +333,7 @@ async function chainWarnings(
          JOIN user_account ua ON true
         WHERE s.client_id = $2
           AND ua.realm = 'staff'
+          AND ua.is_system = false
           AND NOT EXISTS (
             SELECT 1
               FROM approval_station required_station
@@ -443,6 +447,54 @@ async function validateClientChain(
 
 export function createPgChainService(): ChainService {
   return {
+    async preview(input: ApprovalChainPreviewInput, legalEntityId: string): Promise<ApprovalChainPreviewResponse | null> {
+      const pool = appPool()
+      const clientRows = await pool.query<{ id: string }>(
+        `SELECT id FROM client WHERE id = $1 AND legal_entity_id = $2 AND archived_at IS NULL`,
+        [input.client_id, legalEntityId],
+      )
+      if (!clientRows.rows[0]) return null
+      const requiredRoles = [...new Set(input.stations.filter((station) => station.required).map((station) => station.role_id))]
+      if (requiredRoles.length < 2) return { warnings: [] }
+      const asOf = today()
+      const { rows } = await pool.query<{ warning: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM user_account ua
+            WHERE ua.realm = 'staff' AND ua.status = 'active' AND ua.is_system = false
+              AND NOT EXISTS (
+                SELECT 1
+                  FROM unnest($3::text[]) AS required_role(role_id)
+                 WHERE NOT EXISTS (
+                   SELECT 1
+                     FROM user_role ur
+                     JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
+                    WHERE ur.user_account_id = ua.id AND ur.role_id = required_role.role_id
+                      AND ur.withdrawn_at IS NULL AND ur.valid_from <= $4::date
+                      AND (ur.valid_to IS NULL OR $4::date < ur.valid_to)
+                      AND ds.withdrawn_at IS NULL AND ds.valid_from <= $4::date
+                      AND (ds.valid_to IS NULL OR $4::date < ds.valid_to)
+                      AND EXISTS (
+                        SELECT 1
+                          FROM site s JOIN department d ON d.site_id = s.id
+                         WHERE s.client_id = $1 AND s.legal_entity_id = $2
+                           AND s.archived_at IS NULL
+                           AND d.opened_on <= $4::date AND (d.closed_on IS NULL OR $4::date < d.closed_on)
+                           AND (
+                             (ds.scope_kind = 'department' AND ds.scope_ref = d.id)
+                             OR (ds.scope_kind = 'site' AND ds.scope_ref = s.id)
+                             OR (ds.scope_kind = 'client' AND ds.scope_ref = s.client_id)
+                             OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $2)
+                           )
+                      )
+                 )
+              )
+         ) AS warning`,
+        [input.client_id, legalEntityId, requiredRoles, asOf],
+      )
+      return { warnings: rows[0]?.warning ? ['single_person_chain'] : [] }
+    },
+
     async resolve(subject, tx, attendanceOnly = false) {
       const runner: Queryable = tx ?? appPool()
       // PD-651 (F-9): the daily-sheet engine opts into client-only resolution.

@@ -136,7 +136,8 @@ export async function signDailySheetRow(
   } else {
     const { rows } = await tx.query<{ id: string }>(
       `SELECT id FROM user_account
-        WHERE id = $1 AND legal_entity_id = $2 AND realm = 'staff' AND status = 'active'`,
+        WHERE id = $1 AND legal_entity_id = $2 AND realm = 'staff' AND status = 'active'
+          AND is_system = false`,
       [signedBy, entityId],
     )
     if (rows.length === 0) throw new UnknownSignerRefusal(signedBy)
@@ -403,8 +404,10 @@ async function loadPrintSheet(id: string, ctx: ScopeContext): Promise<PrintSheet
         SELECT ${DAILY_SHEET_COLUMNS_QUALIFIED},
                s.name_ar AS site_name_ar, d.name_ar AS department_name_ar,
                c.id AS client_id, c.name_ar AS client_name_ar,
-               ds.supervisor_signed_title_ar, ua.display_name AS supervisor_signed_by_name_ar,
-               ds.client_signed_title_ar, uac.display_name AS client_signed_by_name_ar
+               ds.supervisor_signed_title_ar,
+               CASE WHEN ua.is_system THEN 'النظام' ELSE ua.display_name END AS supervisor_signed_by_name_ar,
+               ds.client_signed_title_ar,
+               CASE WHEN uac.is_system THEN 'النظام' ELSE uac.display_name END AS client_signed_by_name_ar
           FROM daily_sheet ds
           JOIN site s ON s.id = ds.site_id
           JOIN department d ON d.id = ds.department_id

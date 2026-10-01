@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateString, id } from '../common.js'
+import { dateString, id, secondsObject } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
 import { adjustRecordSchema, manualEntrySchema, manualEntrySyncSchema } from './record.js'
@@ -176,6 +176,24 @@ export type DailySheetRow = {
   created_at: string
   updated_at: string
 }
+
+export const dailySheetRowSchema = z.strictObject({
+  id,
+  legal_entity_id: id,
+  site_id: id,
+  department_id: id,
+  sheet_date: dateString,
+  template_id: id.nullable(),
+  status: dailySheetStatus,
+  supervisor_signed_by: id.nullable(),
+  supervisor_signed_at: instantString.nullable(),
+  client_signed_by: id.nullable(),
+  client_signed_at: instantString.nullable(),
+  document_key: z.string().nullable(),
+  note: z.string().nullable(),
+  created_at: instantString,
+  updated_at: instantString,
+})
 
 /* ------------------------------------------------------- GET /sync/reference-data */
 
@@ -439,6 +457,21 @@ export const signSheetSchema = z.strictObject({
   note: noteText,
 })
 export type SignSheetInput = z.input<typeof signSheetSchema>
+
+/** Recent department dates whose daily sheet has not been signed by its preparer. */
+export const unsignedSheetDaysQuerySchema = z.strictObject({
+  department_id: id,
+  through_date: dateString,
+  days: z.preprocess((value) => value === undefined ? 7 : Number(value), z.int().min(1).max(31)),
+})
+export type UnsignedSheetDaysQuery = z.infer<typeof unsignedSheetDaysQuerySchema>
+export const unsignedSheetDaysResponseSchema = z.strictObject({
+  department_id: id,
+  date_from: dateString,
+  date_to: dateString,
+  count: z.int().nonnegative(),
+})
+export type UnsignedSheetDaysResponse = z.infer<typeof unsignedSheetDaysResponseSchema>
 
 /**
  * Which payload schema each command kind carries — a TABLE, for the same reason
@@ -815,6 +848,16 @@ export type DailySheetListRow = DailySheetRow & {
   signed_offline: boolean
 }
 
+export const dailySheetListRowSchema = dailySheetRowSchema.extend({
+  department_name_ar: z.string().min(1),
+  site_name_ar: z.string().min(1),
+  headcount: z.int().nonnegative(),
+  actual: secondsObject,
+  exception_count: z.int().nonnegative(),
+  open_queue_item_count: z.int().nonnegative(),
+  signed_offline: z.boolean(),
+})
+
 /** INV-9 over the whole filtered set, never over the page. */
 export type ListDailySheetsResponse = {
   rows: readonly DailySheetListRow[]
@@ -831,6 +874,23 @@ export type ListDailySheetsResponse = {
    *  the same reason `GridResponse` carries one. CONVENTIONS §4. */
   trace_id?: string
 }
+
+export const listDailySheetsResponseSchema = z.strictObject({
+  rows: z.array(dailySheetListRowSchema),
+  total_row_count: z.int().nonnegative(),
+  totals: z.strictObject({
+    by_status: z.strictObject({
+      open: z.int().nonnegative(),
+      supervisor_signed: z.int().nonnegative(),
+      client_signed: z.int().nonnegative(),
+      locked: z.int().nonnegative(),
+    }),
+    headcount: z.int().nonnegative(),
+    actual: secondsObject,
+    exception_count: z.int().nonnegative(),
+  }),
+  trace_id: z.string().optional(),
+})
 
 /**
  * One line of the printed sheet — the same four facts a `GridCell` carries (§2.12), plus

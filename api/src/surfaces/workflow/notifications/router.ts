@@ -80,7 +80,7 @@ async function resolveRecipientsByIds(tx: Tx, userIds: readonly string[]): Promi
   const uniqueIds = [...new Set(userIds)]
   if (uniqueIds.length === 0) return []
   const { rows } = await tx.query<{ id: string; legal_entity_id: string }>(
-    `SELECT id, legal_entity_id FROM user_account WHERE id = ANY($1::text[])`,
+    `SELECT id, legal_entity_id FROM user_account WHERE id = ANY($1::text[]) AND is_system = false`,
     [uniqueIds],
   )
   return rows.map((r) => ({ userAccountId: r.id, legalEntityId: r.legal_entity_id }))
@@ -184,6 +184,7 @@ export async function resolveActiveRoleHoldersInScope(
          ON ds.scope_kind = covering.scope_kind AND ds.scope_ref = covering.scope_ref
       WHERE r.code = $2
         AND ua.status = 'active'
+        AND ua.is_system = false
         AND ur.withdrawn_at IS NULL
         AND ${asOf('ur')}
         AND ds.withdrawn_at IS NULL

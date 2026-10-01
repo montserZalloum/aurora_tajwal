@@ -621,6 +621,8 @@ export function createIdentifierService(): IdentifierService {
 export { createContractService } from './contract.factories.js'
 export { contractChangeHooks } from './contract-change-hooks.js'
 export type { ContractChangeEvent } from './contract-change-hooks.js'
+export { contractDaysMovedHooks } from './contract-days-moved-hooks.js'
+export type { ContractDaysMovedEvent } from './contract-days-moved-hooks.js'
 export { createContractCohortSource, createIdentityResolver } from './resolve.factories.js'
 export { createMergeService, moverRegistry } from './merge.factories.js'
 

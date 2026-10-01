@@ -197,6 +197,25 @@ export const clientChainCoverageRowSchema = z.strictObject({
 export const clientChainCoverageResponseSchema = z.strictObject({ rows: z.array(clientChainCoverageRowSchema) })
 export type ClientChainCoverageResponse = z.infer<typeof clientChainCoverageResponseSchema>
 
+/** Server-owned A-14 pickers; the chain editor need not request broad IAM/org catalogues. */
+export const approvalChainEditorOptionsSchema = z.strictObject({
+  clients: z.array(z.strictObject({ id, name_ar: z.string().min(1) })),
+  roles: z.array(z.strictObject({ id, name_ar: z.string().min(1), realm: z.enum(['staff', 'external']) })),
+})
+export type ApprovalChainEditorOptions = z.infer<typeof approvalChainEditorOptionsSchema>
+
+/** Read-only A-14 preview of the one-person completion warning for the draft stations. */
+export const approvalChainPreviewSchema = z.strictObject({
+  client_id: id,
+  stations: z.array(z.strictObject({ role_id: id, station_kind: stationKind, required: z.boolean() })).min(2),
+})
+export type ApprovalChainPreviewInput = z.infer<typeof approvalChainPreviewSchema>
+
+export const approvalChainPreviewResponseSchema = z.strictObject({
+  warnings: z.array(z.literal('single_person_chain')),
+})
+export type ApprovalChainPreviewResponse = z.infer<typeof approvalChainPreviewResponseSchema>
+
 /** One station's KPI row in `GET /approvals/stats` (A-14's in-flight/stuck counts). */
 const stationStatSchema = z.strictObject({
   station_id: id,

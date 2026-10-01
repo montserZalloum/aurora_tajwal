@@ -37,8 +37,8 @@ const COLUMNS = `d.id, d.from_user_id, f.display_name AS from_display_name,
        d.created_by, d.created_at, d.revoked_at, d.revoked_by, d.revoked_reason`
 
 const FROM = `FROM delegation d
-       JOIN user_account f ON f.id = d.from_user_id
-       JOIN user_account t ON t.id = d.to_user_id
+       JOIN user_account f ON f.id = d.from_user_id AND f.is_system = false
+       JOIN user_account t ON t.id = d.to_user_id AND t.is_system = false
        LEFT JOIN legal_entity le ON le.id = d.scope_ref
        LEFT JOIN client cl ON cl.id = d.scope_ref
        LEFT JOIN site si ON si.id = d.scope_ref
@@ -118,7 +118,7 @@ function pgErrorMessage(error: unknown): string {
 
 async function displayNamesFor(tx: Tx, ids: readonly string[]): Promise<Map<string, string>> {
   const { rows } = await tx.query<{ id: string; display_name: string }>(
-    'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[])',
+    'SELECT id, display_name FROM user_account WHERE id = ANY($1::text[]) AND is_system = false',
     [[...new Set(ids)]],
   )
   const names = new Map(rows.map((row) => [row.id, row.display_name]))
@@ -340,7 +340,7 @@ class PgDelegationService implements DelegationService {
         realm: string
         display_name: string
       }>(
-        'SELECT id, realm, display_name FROM user_account WHERE id = ANY($1::text[])',
+        'SELECT id, realm, display_name FROM user_account WHERE id = ANY($1::text[]) AND is_system = false',
         [[input.from_user_id, input.to_user_id]],
       )
       const displayNames = new Map(realmRows.map((row) => [row.id, row.display_name]))

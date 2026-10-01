@@ -1,5 +1,6 @@
 import { REFRESH_CONSUMERS, markRefreshConsumed, outstandingRefreshPairs } from '../../rostering/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
+import { publishAttendanceSheetChange } from '../records/sheet-change-hooks.js'
 
 /**
  * P3-T11c owns this file. See `queues/escalation.job.ts`'s header for why a throwing
@@ -37,8 +38,12 @@ export async function drainAttendanceOutOfRoster(tx: Tx): Promise<number> {
   // rationale for its triggers' `ORDER BY 1, 2` (`0309:36-42`), one table over: without a
   // deterministic order, two sessions' UPDATEs can lock the same rows in different sequence
   // and deadlock (`40P01`) with nothing on this path to retry it.
-  const { rows: targets } = await tx.query<{ id: string; out_of_roster: boolean }>(
-    `SELECT ar.id, ar.out_of_roster
+  const { rows: targets } = await tx.query<{
+    id: string
+    out_of_roster: boolean
+    legal_entity_id: string
+  }>(
+    `SELECT ar.id, ar.out_of_roster, ar.legal_entity_id
        FROM attendance_record ar
        JOIN unnest($1::text[], $2::text[]) AS pair(employment_contract_id, period)
          ON pair.employment_contract_id = ar.employment_contract_id
@@ -70,5 +75,17 @@ export async function drainAttendanceOutOfRoster(tx: Tx): Promise<number> {
     [targets.map((row) => row.id)],
   )
   const afterById = new Map(after.map((row) => [row.id, row.out_of_roster]))
-  return targets.filter((row) => afterById.get(row.id) !== row.out_of_roster).length
+  const changed = targets.filter((row) => afterById.get(row.id) !== row.out_of_roster)
+  for (const legalEntityId of [...new Set(changed.map((row) => row.legal_entity_id))]) {
+    await publishAttendanceSheetChange({
+      tx,
+      legalEntityId,
+      attendanceRecordIds: changed
+        .filter((row) => row.legal_entity_id === legalEntityId)
+        .map((row) => row.id),
+      actorId: null,
+      source: 'job',
+    })
+  }
+  return changed.length
 }

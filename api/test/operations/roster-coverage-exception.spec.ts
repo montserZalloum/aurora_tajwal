@@ -819,14 +819,13 @@ describe('the other roster writers cannot move the ground under an exception', (
   })
 })
 
-// ------------------------------------------------------ touched approved days reopen
+// -------------------------------------------------- legacy approval projection without an instance
 
-describe('approving reopens exactly the touched approved days', () => {
-  it('sends the changed dates back to the first station and leaves every other day approved', async () => {
-    // An 8-hour daily worker with an approval chain; 1–3 May attended and approved.
+describe('roster changes without an approval instance', () => {
+  it('leaves legacy approved projections alone because there is no live sheet instance', async () => {
+    // This pins the PD-658 rule: the instance is authoritative. A stale/legacy record
+    // projection alone cannot manufacture a workflow reopen.
     const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 3 })
-    const firstStation = world.chain.stations.find((station) => station.sequence === 1)
-    if (!firstStation) throw new Error('chain missing its first station')
     await ownerPool().query(
       `UPDATE attendance_record SET status = 'approved', current_station_id = NULL, current_station_since = NULL
         WHERE id = ANY($1::text[])`,
@@ -854,8 +853,8 @@ describe('approving reopens exactly the touched approved days', () => {
       [world.records.map((record) => record.id)],
     )
     expect(rows.map((r) => [r.entry_date, r.status, r.current_station_id])).toEqual([
-      ['2026-05-01', 'in_chain', firstStation.id],
-      ['2026-05-02', 'in_chain', firstStation.id],
+      ['2026-05-01', 'approved', null],
+      ['2026-05-02', 'approved', null],
       ['2026-05-03', 'approved', null],
     ])
     const { rows: actions } = await ownerPool().query<{ n: number }>(
@@ -863,7 +862,7 @@ describe('approving reopens exactly the touched approved days', () => {
         WHERE subject_kind = 'attendance_record' AND decision = 'reopen' AND subject_ref = ANY($1::text[])`,
       [world.records.map((record) => record.id)],
     )
-    expect(actions[0]?.n, 'each reopen is on the record\'s own timeline').toBe(2)
+    expect(actions[0]?.n, 'no workflow instance means no reopen action').toBe(0)
   })
 })
 

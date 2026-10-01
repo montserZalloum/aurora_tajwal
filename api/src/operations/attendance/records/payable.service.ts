@@ -20,6 +20,7 @@ import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
 import { instantIsLateWithinGrace, shiftWindowFor } from './shift-window.js'
+import { publishAttendanceSheetChange } from './sheet-change-hooks.js'
 
 /**
  * §2.8 — station D, the ONLY writer of `attendance_record.payable_seconds`
@@ -360,6 +361,13 @@ export function createPayableService(): PayableService {
           recordId,
         ])
         await tx.query(setPayableRecomputeSql(false))
+        await publishAttendanceSheetChange({
+          tx,
+          legalEntityId: record.legalEntityId,
+          attendanceRecordIds: [recordId],
+          actorId: null,
+          source: 'job',
+        })
 
         // S4: the one writer that reaches a payslip and, until now, left no audit_event —
         // every other writer in this module does (`offline-capture.ts`, `queue.service.ts`,
