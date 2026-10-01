@@ -15,7 +15,7 @@ export async function createCycle(page: ActionPage, input: { code: string; name:
     const dialog = page.getByTestId('dialog-create-cycle')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('r2-create-code').fill(input.code)
-    await dialog.getByTestId('r2-create-name').fill(input.name)
+    await dialog.getByTestId('r2-name').fill(input.name)
     await dialog.getByTestId('r2-create-site').selectOption({ label: input.site }).catch(() => dialog.getByTestId('r2-create-site').selectOption(input.site))
     const scope = dialog.getByTestId('r2-create-scope')
     await scope.waitFor({ state: 'visible' })
@@ -27,7 +27,11 @@ export async function createCycle(page: ActionPage, input: { code: string; name:
       const segment = dialog.getByTestId('r2-segment-shift-input').nth(i)
       if (input.segments[i]!.shift) {
         await segment.fill(input.segments[i]!.shift)
-        await page.getByRole('option', { name: input.segments[i]!.shift, exact: true }).click()
+        const options = dialog.getByTestId('r2-segment-shift-option').filter({ hasText: input.segments[i]!.shift })
+        await options.first().waitFor({ state: 'visible' })
+        const count = await options.count()
+        if (count !== 1) throw new Error(`R-2 shift option "${input.segments[i]!.shift}" matched ${count} visible options`)
+        await options.first().click()
       }
       await dialog.getByTestId('r2-segment-days').nth(i).fill(String(input.segments[i]!.days))
     }

@@ -20,13 +20,13 @@ export async function addHoliday(page: ActionPage, input: { calendarYear: number
     await form.getByTestId('a8-holiday-date').fill(input.date)
     await form.getByTestId('a8-holiday-name').fill(input.name)
     if (input.days !== undefined) await form.getByTestId('a8-holiday-days').fill(String(input.days))
-    return clickAndWaitForApi(form.getByTestId('a8-save-holiday'), { page, method: 'POST', urlPattern: '/api/holidays' })
+    return clickAndWaitForApi(form.getByTestId('dialog-confirm'), { page, method: 'POST', urlPattern: '/api/holidays' })
   })
 }
 
 export async function confirmHoliday(page: ActionPage, input: { holiday: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-8', 'confirmHoliday', opts, async () => {
-    const row = await businessRow(page, 'a8-row', input.holiday)
+    const row = page.locator('main table').first().getByTestId('a8-row').filter({ hasText: input.holiday }).first()
     await row.waitFor({ state: 'visible' })
     const response = clickAndWaitForApi(row.getByTestId('a8-confirm-holiday'), { page, method: 'POST', urlPattern: '/api/holidays/confirm' })
     return response

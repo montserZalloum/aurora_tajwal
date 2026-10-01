@@ -38,9 +38,48 @@ async function enterDraft(page: ActionPage, input: { draftId?: string; alias?: s
 export async function submit(page: ActionPage, input: { draftId?: string; alias?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'E-7', 'submitOnboarding', opts, async () => {
     await enterDraft(page, input)
+    const activeDraftId = input.draftId ?? new URL(page.url()).searchParams.get('draft') ?? ''
     await page.getByTestId('e7-resume').waitFor({ state: 'visible' })
     await page.getByTestId('e7-resume').click()
-    for (let step = 1; step < 4; step++) await page.getByTestId('e7-submit').click()
+    await page.getByTestId('e7-submit').click()
+    await page.getByText('مساعدة OCR — قراءة تُعرض ولا تُقرِّر', { exact: true }).waitFor({ state: 'visible' })
+    const nameRow = page.locator('[data-testid="e7-row"][data-row-key="name_ar"]')
+    await nameRow.waitFor({ state: 'visible', timeout: 30_000 })
+    const displayName = input.alias
+      ? `موظف اختبار ${input.alias}`
+      : await page.getByTestId('e7-draft-name').inputValue().catch(() => '')
+    if (!displayName.trim()) throw new HarnessError('CONFIGURATION', 'E-7 submit needs the fictional alias so OCR identity can be reviewed safely.')
+    const correctOcrField = async (field: string, value: string) => {
+      const row = page.locator(`[data-testid="e7-row"][data-row-key="${field}"]`)
+      if (!await row.count()) return false
+      const edit = row.getByTestId('e7-edit-ocr')
+      await edit.click()
+      await row.getByTestId(`e7-ocr-${field}`).fill(value)
+      await edit.click()
+      return true
+    }
+    if (!await correctOcrField('name_ar', displayName)) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', 'E-7 OCR name field is not available; refusing to submit an unreviewed identity.')
+    }
+    // The selected cohort has no sourced national ID, birth date, or nationality.
+    // The UI requires the requester to accept each OCR suggestion before it reaches the person.
+    await correctOcrField('national_id', '')
+    await correctOcrField('birth_date', '')
+    await correctOcrField('nationality', '')
+    const correctionResponse = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return response.request().method() === 'PUT' && url.pathname.endsWith(`/onboarding/${activeDraftId}`)
+    }, { timeout: 30_000 })
+    await page.getByTestId('e7-submit').click()
+    const corrected = await correctionResponse
+    const correctedDraft = await corrected.json().catch(() => ({})) as { person_name_ar?: string | null }
+    if (!corrected.ok()) throw new ProductError('API_NON_2XX', `E-7 OCR correction failed with HTTP ${corrected.status()}.`, { status: corrected.status() })
+    if (correctedDraft.person_name_ar !== displayName) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'E-7 OCR correction did not persist the reviewed fictional alias; submission stopped.')
+    }
+    await page.getByText('هذا سجل مسودة («draft person»)', { exact: false }).waitFor({ state: 'visible' })
+    await page.getByTestId('e7-submit').click()
+    await page.getByText('يُرسَل سجل المسودة كما هو', { exact: false }).waitFor({ state: 'visible' })
     return clickAndWaitForApi(page.getByTestId('e7-submit'), { page, method: 'POST', urlPattern: '/submit' })
   })
 }

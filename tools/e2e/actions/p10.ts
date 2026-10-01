@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { clickAndWaitForApi } from '../act.js'
 import { loadConfig } from '../config.js'
-import { ProductError } from '../errors.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { businessRow, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
@@ -16,7 +16,9 @@ async function enter(page: ActionPage, scope: string, channel: Channel) {
 export async function readInstructions(page: ActionPage, input: { scope: string; channel: Channel }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-10', 'readInstructions', opts, async () => {
     await enter(page, input.scope, input.channel)
-    return { scope: input.scope, channel: input.channel, rows: await readTable(page.locator('table').last()) }
+    const card = page.locator('section.card').filter({ hasText: 'تعليمات الدفع' }).last()
+    const table = card.locator('table').first()
+    return { scope: input.scope, channel: input.channel, rows: await table.count() ? await readTable(table) : [] }
   })
 }
 export async function fillChannelData(page: ActionPage, input: { scope: string; channel: Channel; instruction: string; fields: Record<string, string> }, opts: ActionOptions = {}) {
@@ -123,4 +125,17 @@ export async function hold(page: ActionPage, input: { scope: string; channel: Ch
     }
     throw error
   }
+}
+
+export async function releaseInstruction(page: ActionPage, input: { scope: string; channel: Channel; instruction: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-10', 'releaseInstruction', opts, async () => {
+    await enter(page, input.scope, input.channel)
+    const card = page.locator('section.card').filter({ hasText: 'قائمة «موقف» — الموظفون المحجوز صافيهم' }).first()
+    const rows = card.getByTestId('p10-row').filter({ hasText: input.instruction })
+    const count = await rows.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one held P-10 instruction for ${input.instruction}.`)
+    const row = rows.first()
+    const button = row.getByTestId('p10-release').or(row.getByRole('button', { name: /رفع الحجز/ })).first()
+    return clickAndWaitForApi(button, { page, method: 'POST', urlPattern: '/release' })
+  })
 }
