@@ -279,7 +279,7 @@ export function ClientApprovalPage({ screen, kind }: { screen: ScreenDef; kind: 
       )}>
         {rejectTarget && <>
           <p className="rounded bg-red-50 p-3 text-sm font-semibold text-red-800">سيعود إلى: {returnTarget(rejectTarget)}</p>
-          <Field label="سبب الإرجاع" required><Select data-testid={id.rejectReason} className="min-h-[44px] text-sm" value={rejectReasonId} onChange={(event) => setRejectReasonId(event.target.value)}><option value="">اختر السبب</option>{reasonRows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}</Select></Field>
+          <Field label="سبب الإرجاع" required><Select data-testid={id.rejectReason} className="min-h-[44px] text-sm" value={rejectReasonId} onChange={(event) => setRejectReasonId(event.target.value)}><option value="">اختر السبب</option>{reasonRows.map((reason) => <option key={reason.id} data-testid={kind === 'daily' ? 'c1-reject-reason-option' : 'c2-reject-reason-option'} value={reason.id}>{reason.name_ar}</option>)}</Select></Field>
           <Field label="ملاحظة" required={requiresNote}><Textarea data-testid={id.rejectNote} value={rejectNote} onChange={(event) => setRejectNote(event.target.value)} rows={3} /></Field>
         </>}
         {reasonQuery.isError && <Callout tone="red" title="تعذّر تحميل أسباب الإرجاع">{errorArabic(reasonQuery.error, 'تعذّر تحميل أسباب الإرجاع')}</Callout>}

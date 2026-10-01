@@ -26,7 +26,32 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
     await page.waitForLoadState('networkidle')
     const blockerCard = page.locator('section.card').filter({ has: page.getByText('عناصر الطابور الحاجبة للإقفال — بالنوع ومالكها', { exact: true }) })
     const blockers = await blockerCard.getByTestId('p11-row').evaluateAll((rows) => rows.map((row) => ({ key: row.getAttribute('data-row-key') ?? '', text: (row.textContent ?? '').replace(/\s+/g, ' ').trim() })))
-    return { status: (await page.getByTestId('p11-status').innerText()).trim(), blockers, paymentRun: (await page.getByTestId('p11-payment-run-readiness').innerText().catch(() => '')).trim() }
+    const stateLabels: Record<string, string> = {
+      'كشف غير موقّع': 'unsigned',
+      'لم يُفتح الكشف': 'no_sheet',
+      'بانتظار المحطة': 'in_chain',
+      'أُعيد إلى المحطة': 'returned',
+      'بلا سلسلة اعتماد': 'no_chain',
+      'سجل بلا قسم — لا كشف يومي له': 'no_department',
+      'تغيّر بعد اكتمال الاعتماد': 'changed_after_approval',
+      'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة': 'changed_since_run_start',
+    }
+    const approvalBlockers = await page.getByTestId('p11-unapproved-day').evaluateAll((rows) => rows.map((row) => {
+      const text = (row as HTMLElement).innerText.replace(/\s+/g, ' ').trim()
+      const workerCount = text.match(/(?:^|\s)(\d+)\s*عامل(?:\s|$)/)?.[1]
+      const station = text.match(/عند\s+(.+?)(?:\s+منذ\s+|$)/)?.[1]?.trim() ?? null
+      return { stateText: text, station, workerCount: workerCount ? Number(workerCount) : null }
+    }))
+    const withStates = approvalBlockers.map((row) => {
+      const state = Object.entries(stateLabels).find(([label]) => row.stateText.includes(label))?.[1] ?? 'unknown'
+      return { state, station: row.station, workerCount: row.workerCount, reasons: state === 'unknown' ? [] : [state], text: row.stateText }
+    })
+    return {
+      status: (await page.getByTestId('p11-status').innerText()).trim(),
+      blockers,
+      approvalBlockers: withStates,
+      paymentRun: (await page.getByTestId('p11-payment-run-readiness').innerText().catch(() => '')).trim(),
+    }
   })
 }
 export async function propose(page: ActionPage, input: Period, opts: ActionOptions = {}) {

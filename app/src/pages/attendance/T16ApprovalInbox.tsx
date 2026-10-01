@@ -374,7 +374,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <><Button data-testid={TESTIDS.dialog.cancel} onClick={() => setRejectOpen(false)}>إلغاء</Button><Button data-testid={TESTIDS.dialog.confirm} variant="danger" disabled={!canConfirmReject || reject.isPending} onClick={submitReject}>تأكيد الإرجاع</Button></>
       )}>
         <p className="rounded bg-red-50 p-2 text-sm font-semibold text-red-800">سيعود إلى: {detailData ? previousStationLabel(detailData.path, detailData.chain_stations, detailData.action_station_id) : 'المحطة السابقة'}</p>
-        <Field label="سبب الإرجاع" required><Select data-testid={TESTIDS.t16.rejectReason} value={rejectReasonId} onChange={(event) => setRejectReasonId(event.target.value)}><option value="">اختر السبب</option>{reasonRows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}</Select></Field>
+        <Field label="سبب الإرجاع" required><Select data-testid={TESTIDS.t16.rejectReason} value={rejectReasonId} onChange={(event) => setRejectReasonId(event.target.value)}><option value="">اختر السبب</option>{reasonRows.map((reason) => <option key={reason.id} data-testid="t16-reject-reason-option" value={reason.id}>{reason.name_ar}</option>)}</Select></Field>
         {noteRequired && <Field label="الملاحظة" required><Textarea data-testid={TESTIDS.t16.rejectNote} value={rejectNote} onChange={(event) => setRejectNote(event.target.value)} /></Field>}
         {reasons.isError && <Callout tone="red" title="تعذّر تحميل أسباب الإرجاع">{arabicError(reasons.error, 'تعذّر تحميل أسباب الإرجاع')}</Callout>}
         {reject.error && <Callout tone="red" title="تعذّر إرجاع الكشف">{arabicError(reject.error, 'تعذّر إرجاع الكشف')}</Callout>}

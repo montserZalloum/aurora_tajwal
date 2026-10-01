@@ -78,3 +78,43 @@ With the E/P/A/R/T actions in the library, a Run 03 lane should show:
 - action fixes limited to newly touched screens
 
 Record Run 03's lanes as new rows. If commands per case do not fall, the first place to look is the catalogue rows marked "read path smoke" or "no smoke case yet".
+
+### D. QP-8 setup lane, 1 Oct 2026, build `3dcd8d4a`
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| QP-8 Lane A: environment, guard, data and oracle | setup-only | gpt-6-luna / high | unavailable (no relay `result.json`) | 74 | 19 | 8 (+0), all setup/guard helpers | 0 | 0 | 0 / 0 / 2 | n/a (setup) | n/a | API type-check build blocker (`PersonDayAlert` / `GridPersonAlert`); no UI outcomes |
+
+Lane metrics were read from the QP8A relay events with `tools/e2e/bench/lane-metrics.mjs`. The result file was not available, so wall time is **unavailable**; the model/effort is from the explicit lane instruction. There were no business cases or UI selectors in this setup-only lane.
+
+### E. QP-8 Lane B — approval-routing actions, 1 Oct 2026, build `3dcd8d4a`
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| QP-8 Lane B: reusable approval-routing actions + 8 smoke tokens | new; shared action library | gpt-6-luna / max (instructed; relay unavailable) | unavailable (no relay `result.json`) | 321 | 45 | 0 (+0) in run folder; shared smoke runner | 0 | 0 run-script calls (12 action files touched) | 0 / 0 / 0 | 8 | 40 | 6 harness/setup/teardown reruns; 0 product defects; 1 unsupported requested capability (`a14.endChain`) |
+
+Lane B metrics were read from QP8B relay events with the same script. The result file was not available, so wall time and relay model are **unavailable**; the model/effort above comes from the lane instruction. The eight smoke tokens ran through the shared smoke runner in `tools/e2e/actions/`, so run-folder script/action-call counts are zero; the metric recorded 12 shared action files touched.
+
+### F. QP-8 Lane C — approval routing, 1 Oct 2026, build `3dcd8d4a`
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| QP-8 Lane C: U1/U5/U6 workflow cases | new; shared actions | gpt-6-luna / high (instructed) | unavailable | 0* | 0* | 4 (+0) | 0 | 17 + 3 refusal probes | 35 / 13 / 0 (U1/U5/U6 prefix) | 3 | 0* | 1 T-16 completed-row read limitation + 1 initial P-11 timing miss + 1 T-8 fixture assumption corrected + 1 C-1 selector retry; U6 initial no-op reclassified harness in C3 |
+
+* Lane C was driven interactively and has no delegate `result.json` or populated `events.jsonl`; the benchmark command reports event-derived zeros for commands, failures, reruns, model and commands/case. These zeros do not represent total shell work. Five shared action files were changed (`c1.ts`, `t2.ts`, `t8.ts`, `smoke-approval-routing.ts`, `smoke.ts`) plus two app files for the permitted T-8 kind-selector `data-testid`. U1 and U5 passed their exercised transitions; C-1 edit/reject refusals and the T-2 origin refusal passed; U6 exposed the filed product defect. J-walk, U2–U4, required-station skip and notification checks are blocked or unrun; see the QP-8 Lane C report and journey log.
+
+### G. QP-8 Lane C2 — blocked cases and final unblock, 1 Oct 2026, build 3dcd8d4a
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| QP-8 Lane C2: U2/U3/U4, required-station skip, U1 reject-return and approval unblock | new; shared actions | gpt-6-luna / max (instructed) | unavailable | 0* | 0* | 4 (+0) | 0 | 26 + 5 action smoke tokens | 45 / 3 / 0 | 6 | 0* | Harness: route/timing retries, fixed T-2 resubmit waiter, one paced C-1 HTTP 429; product: P-11/B-1 no-chain omissions (QP8-C2-02/-03) and T-2 screen materialization gap (QP8-C2-01); B-1 has no package link, which explains filtering but not the requested signal |
+
+* Lane C2 was driven interactively. lane-c2/events.jsonl is empty, so commands, failures, reruns, shared-action-file touches, model, wall time, and commands/case are event-derived zeros/unavailable, not total shell work. The 26 action count is from four C2 run-folder scripts. B-1's missing package link explains the query filter and is filed against the requested U4 oracle in QP8-C2-03. Five shared smoke tokens passed: a1, a2, a13, t2-u4-refusal, and t2-route-probe. Artifact counts use the c2 prefix. Raw output is qa/approval-routing-runs/2026-10-01-qp8/data/lane-c2-metrics.json.
+
+### H. QP-8 Lane C3 — U6 retest and X6 negative control, 1 Oct 2026, build `3dcd8d4a`
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| QP-8 Lane C3: U6 meaningful post-completion change + X6 identical-content no-op | existing script; shared actions | gpt-6-luna / high (instructed; lane result unavailable) | unavailable | 49 | 15 | 1 (+0), existing `u5-u6.ts` | 0 | 10 | 28 / 13 / 0 | 2 | 25 | 15 event-derived failed commands / 11 script reruns, all harness/environment assertion/setup recovery; 0 product defects |
+
+Lane C3 reused ten existing actions and changed no shared action files. `lane-metrics.mjs` counted 26 screenshots and 13 traces under the `u6` prefix; the two X6 screenshots are `x6-*`, for 28 shots total. The tool's single-prefix action count was cross-checked with prefix `u5-u6` (10 actions). `events.jsonl` has no delegate `result.json`, so model and wall are unavailable from the tool; gpt-6-luna/high is the instructed setting. Failed commands include an initial wrong `tsx` package context, a C2-completed U5 inbox precondition, and assertion refinements for Arabic decimal display and the returned approval reason. U6 passed with exact payable-seconds read-back; X6 remained approved at 0 → 0. Invoice preview retained one approval blocker from other reasons after U6 reapproval, while its `returned` reason count cleared. Raw lane metrics and audit: `qa/approval-routing-runs/2026-10-01-qp8/data/lane-c3-metrics.json`.

@@ -1,9 +1,23 @@
 import { clickAndWaitForApi } from '../act.js'
+import { HarnessError } from '../errors.js'
 import { gotoScreen } from '../nav.js'
 import { businessRow, choose, openPersonScreen, readTable, withEvidence } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type PersonKey = { person: string; personId?: string }
+async function chooseSearchableField(control: import('playwright-core').Locator, value: string): Promise<void> {
+  const combobox = control.locator('input[role="combobox"]').first()
+  if (!await combobox.count()) {
+    await choose(control, value)
+    return
+  }
+  await combobox.fill(value)
+  const options = control.getByRole('option').filter({ hasText: value })
+  await options.first().waitFor({ state: 'visible' })
+  const count = await options.count()
+  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option for ${value}.`)
+  await options.first().click()
+}
 async function enter(page: ActionPage, input: PersonKey, opts: ActionOptions) {
   const id = input.personId ?? await openPersonScreen(page, input.person, 'E-3', opts)
   await gotoScreen(page, 'E-3', { person: id }, { config: opts.config })
@@ -29,9 +43,9 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
-    await choose(form.getByTestId('e3-site'), input.site)
-    await choose(form.getByTestId('e3-department'), input.department)
-    await choose(form.getByTestId('e3-job-title'), input.jobTitle)
+    await chooseSearchableField(form.getByTestId('e3-site'), input.site)
+    await chooseSearchableField(form.getByTestId('e3-department'), input.department)
+    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle)
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
     if (input.payRateKind) await form.getByTestId('e3-pay-rate-kind').selectOption(input.payRateKind)

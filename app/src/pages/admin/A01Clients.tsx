@@ -41,6 +41,7 @@ import { usePage } from '../../api/query-plumbing'
 import type { ApiError } from '../../api/client'
 import type { ClientRow, CommercialContractRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-1 «العملاء والعقود التجارية» (spec §4 · §5, gate.md §3 check 8).
@@ -228,7 +229,7 @@ function ContractTermsFields({
   return (
     <>
       <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
-        <Input type="date" numeric value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+        <Input data-testid={TESTIDS.a1.contractValidTo} type="date" numeric value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
       </Field>
       <Field
         label="قائمة الأسعار"
@@ -236,6 +237,7 @@ function ContractTermsFields({
         error={priceLists.error ? (priceLists.error.messageAr || priceLists.error.messageEn) : undefined}
       >
         <SearchSelect
+          data-testid={TESTIDS.a1.contractPriceList}
           aria-label="قائمة الأسعار"
           value={form.priceListId}
           onChange={(value) => setForm({ ...form, priceListId: value })}
@@ -616,13 +618,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<Briefcase className="w-4 h-4" />}
       actions={
-        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewClient}>عميل جديد</Button>
+        <Button data-testid={TESTIDS.a1.addClient} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewClient}>عميل جديد</Button>
       }
       toolbar={
         <>
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
             <input
+              data-testid={TESTIDS.a1.clientSearch}
               value={query} onChange={(e) => { setQuery(e.target.value); resetPage() }}
               placeholder="اسم العميل، رقم العقد…"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
@@ -675,6 +678,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <DataTable
               cols={clientCols} rows={clients} rowKey={(c) => c.id}
+              rowTestId={TESTIDS.a1.row}
               onRowClick={(c) => setSelectedId(c.id)} selectedKey={selected?.id}
               totals={clientsQuery.data?.totals}
               totalRowCount={clientsQuery.data?.total_row_count}
@@ -693,6 +697,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {started && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
                 {needsFirstContract && (
                   <Button
+                    data-testid={TESTIDS.a1.createContract}
                     variant="primary" icon={<FilePlus className="w-3.5 h-3.5" />}
                     onClick={openCreate}
                   >
@@ -895,12 +900,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── new client ───────────────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a1.clientDialog}
         open={newClientOpen} onClose={() => setNewClientOpen(false)}
         title="عميل جديد" icon={<Plus className="w-4 h-4" />}
         footer={
           <>
             <Button variant="ghost" onClick={() => setNewClientOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitNewClient} disabled={createClient.isPending}>حفظ العميل</Button>
+            <Button data-testid={TESTIDS.a1.saveClient} variant="primary" onClick={submitNewClient} disabled={createClient.isPending}>حفظ العميل</Button>
           </>
         }
       >
@@ -911,13 +917,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="الرمز" required error={newClientError}>
-            <Input value={nCode} onChange={(e) => setNCode(e.target.value)} />
+            <Input data-testid={TESTIDS.a1.clientCode} value={nCode} onChange={(e) => setNCode(e.target.value)} />
           </Field>
           <Field label="الاسم بالعربية" required>
-            <Input value={nNameAr} onChange={(e) => setNNameAr(e.target.value)} />
+            <Input data-testid={TESTIDS.a1.clientNameAr} value={nNameAr} onChange={(e) => setNNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية">
-            <Input value={nNameEn} onChange={(e) => setNNameEn(e.target.value)} />
+            <Input data-testid={TESTIDS.a1.clientNameEn} value={nNameEn} onChange={(e) => setNNameEn(e.target.value)} />
           </Field>
           <Field label="حالة التعاقد">
             <Select value={nStatus} onChange={(e) => setNStatus(e.target.value as ClientStatus)}>
@@ -998,13 +1004,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── first contract: the chain is empty (POST /commercial-contracts) ── */}
       <Modal
+        data-testid={TESTIDS.a1.contractDialog}
         open={createOpen} onClose={() => setCreateOpen(false)}
         title={`إنشاء عقد — ${selected?.name_ar ?? ''}`} icon={<FilePlus className="w-4 h-4" />}
         refId={selected?.code} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitCreate} disabled={createContract.isPending}>حفظ العقد</Button>
+            <Button data-testid={TESTIDS.a1.saveContract} variant="primary" onClick={submitCreate} disabled={createContract.isPending}>حفظ العقد</Button>
           </>
         }
       >
@@ -1018,14 +1025,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <div className="grid grid-cols-2 gap-3">
           <Field label="رقم العقد" required error={createError?.path === 'code' ? createError.message : undefined}>
-            <Input value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="CNT-2026-052" />
+            <Input data-testid={TESTIDS.a1.contractCode} value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="CNT-2026-052" />
           </Field>
           <Field
             label="ساري من تاريخ"
             required
             error={createError?.path === 'valid_from' ? createError.message : undefined}
           >
-            <Input type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
+            <Input data-testid={TESTIDS.a1.contractValidFrom} type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
           </Field>
           {createError && createError.path !== 'code' && createError.path !== 'valid_from' && (
             <div className="col-span-2 text-[11px] text-red-600">{createError.message}</div>

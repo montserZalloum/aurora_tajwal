@@ -307,7 +307,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
       <Card title="إعداد الفاتورة" icon={<Calculator className="w-3.5 h-3.5" />} refId="FR-BIL-9" dense>
         <div className="p-3 grid grid-cols-1 md:grid-cols-4 gap-2.5">
           <Field label="العقد" required>
-            <Select value={contractId} onChange={(event) => setContractId(event.target.value)} disabled={contracts.isPending}>
+            <Select data-testid="b2-contract" value={contractId} onChange={(event) => setContractId(event.target.value)} disabled={contracts.isPending}>
               <option value="">اختر عقداً</option>
               {(contracts.data?.rows ?? []).map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
             </Select>
@@ -319,7 +319,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="الفترة" required>
-            <MonthPicker value={period} onChange={setPeriod} />
+            <MonthPicker data-testid="b2-period" value={period} onChange={setPeriod} />
           </Field>
           {templates.data && !templates.error && templates.data.rows.length > 0 && (
             <Field label="قالب الفاتورة">
@@ -340,16 +340,17 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] gap-3">
         <div className="space-y-3 min-w-0">
           <Card
+            data-testid={previewForCurrentScope && preview.data ? 'b2-preview-result' : undefined}
             title="بنود الفاتورة المجمّعة"
             icon={<ReceiptText className="w-3.5 h-3.5" />}
             refId="FR-BIL-1"
             dense
             actions={(
               <div className="flex items-center gap-1.5">
-                <Button variant="primary" icon={<Calculator className="w-3.5 h-3.5" />} onClick={runPreview} disabled={!contractId || packages.isPending || templates.isLoading || preview.isPending || !!issuedInvoice}>
+                <Button data-testid="b2-preview" variant="primary" icon={<Calculator className="w-3.5 h-3.5" />} onClick={runPreview} disabled={!contractId || packages.isPending || templates.isLoading || preview.isPending || !!issuedInvoice}>
                   {preview.isPending ? 'جارٍ الاحتساب…' : 'احتساب'}
                 </Button>
-                <Button variant="success" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setIssueOpen(true)} disabled={!canIssue || !previewForCurrentScope || !!issuedInvoice || busy || draftTemplateMismatch}>
+                <Button data-testid="b2-issue" variant="success" icon={<Send className="w-3.5 h-3.5" />} onClick={() => setIssueOpen(true)} disabled={!canIssue || !previewForCurrentScope || !!issuedInvoice || busy || draftTemplateMismatch}>
                   إصدار الفاتورة
                 </Button>
               </div>
@@ -363,7 +364,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             ) : previewForCurrentScope && preview.data ? (
               <>
                 {blockers.length > 0 && (
-                  <div className="p-3 pb-0 space-y-1.5" aria-label="عوائق الإصدار">
+                  <div data-testid="b2-blockers" className="p-3 pb-0 space-y-1.5" aria-label="عوائق الإصدار">
                     {blockers.map((blocker, index) => <Callout key={`${blocker.kind}-${index}`} tone="amber" title="يتطلب الإصدار معالجة">{blocker.message_ar}</Callout>)}
                   </div>
                 )}
@@ -426,12 +427,13 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
       {issuedNumber && <Callout tone="emerald" title="تم إصدار الفاتورة">الرقم المعتمد: <Code>{issuedNumber}</Code></Callout>}
 
       <Modal
+        data-testid="dialog-b2-issue"
         open={issueOpen}
         onClose={() => setIssueOpen(false)}
         title="تأكيد إصدار الفاتورة"
         icon={<ShieldAlert className="w-4 h-4" />}
         refId="PRD-INV-19"
-        footer={<><Button onClick={() => setIssueOpen(false)}>تراجع</Button><Button variant="success" icon={<Send className="w-3.5 h-3.5" />} disabled={!canIssue || !previewForCurrentScope || blockers.length > 0 || busy || draftTemplateMismatch} onClick={() => void confirmIssue()}>{busy ? 'جارٍ الإصدار…' : 'تأكيد الإصدار'}</Button></>}
+        footer={<><Button onClick={() => setIssueOpen(false)}>تراجع</Button><Button data-testid="b2-confirm-issue" variant="success" icon={<Send className="w-3.5 h-3.5" />} disabled={!canIssue || !previewForCurrentScope || blockers.length > 0 || busy || draftTemplateMismatch} onClick={() => void confirmIssue()}>{busy ? 'جارٍ الإصدار…' : 'تأكيد الإصدار'}</Button></>}
       >
         <p className="text-xs text-slate-700">سيُنشأ مستند مسوّد من المعاينة ثم يُصدر بعد اجتياز العوائق.</p>
         {previewForCurrentScope && preview.data && (

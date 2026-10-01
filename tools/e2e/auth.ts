@@ -56,6 +56,7 @@ export async function loginAs(
   context: BrowserContext,
   userId: string,
   config: E2EConfig = loadConfig(),
+  realm: 'staff' | 'external' = 'staff',
 ): Promise<Page> {
   const accountId = safeUserId(userId)
   const password = process.env.SEED_DEFAULT_PASSWORD
@@ -87,7 +88,7 @@ export async function loginAs(
     const realmSelect = form.locator('select').first()
     if ((await realmSelect.count()) > 0) {
       try {
-        await realmSelect.selectOption('staff', { timeout: config.timeoutMs })
+        await realmSelect.selectOption(realm, { timeout: config.timeoutMs })
       } catch (cause) {
         throw asHarnessError(cause, 'SELECTOR_NOT_FOUND', 'Could not select the staff login realm.')
       }

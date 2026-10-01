@@ -55,6 +55,13 @@ export const TESTIDS = {
     changeProfile: 'a2-change-profile', profileDialog: 'dialog-site-profile', profileSelect: 'a2-profile-select',
     profileReason: 'a2-profile-reason', confirmProfile: 'a2-confirm-profile', cancelProfile: 'a2-cancel-profile',
   },
+  a1: {
+    row: 'a1-row', clientSearch: 'a1-client-search', addClient: 'a1-add-client', clientDialog: 'dialog-a1-client',
+    clientCode: 'a1-client-code', clientNameAr: 'a1-client-name-ar', clientNameEn: 'a1-client-name-en',
+    saveClient: 'a1-save-client', createContract: 'a1-create-contract', contractDialog: 'dialog-a1-contract',
+    contractCode: 'a1-contract-code', contractValidFrom: 'a1-contract-valid-from',
+    contractValidTo: 'a1-contract-valid-to', contractPriceList: 'a1-contract-price-list', saveContract: 'a1-save-contract',
+  },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
     row: 'a8-row', holidayRow: 'a8-row', publicHolidayDay: (date: string) => `a8-public-holiday-day-${date}`,
@@ -118,6 +125,8 @@ export const TESTIDS = {
     fieldsReason: 'a13-fields-reason', saveFields: 'a13-save-fields', resendInvite: 'a13-resend-invite', error: 'a13-error',
     deactivateDialog: 'dialog-deactivate-user', reactivateDialog: 'dialog-reactivate-user', inviteDialog: 'dialog-invite-user', inviteError: 'a13-invite-error', linkPersonError: 'a13-link-person-error',
     pager: 'a13-pager', cancelDeactivate: 'a13-cancel-deactivate', cancelReactivate: 'a13-cancel-reactivate', cancelInviteButton: 'a13-cancel-invite',
+    grantsDialog: 'dialog-a13-grants', grantRole: 'a13-grant-role', scopeKind: 'a13-scope-kind', scopeRef: 'a13-scope-ref',
+    grantValidFrom: 'a13-grant-valid-from', grantValidTo: 'a13-grant-valid-to', grantReason: 'a13-grant-reason', saveGrants: 'a13-save-grants',
   },
   a17: {
     row: 'a17-row',
@@ -317,7 +326,7 @@ export const TESTIDS = {
     reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
   },
   t8: {
-    reason: 't8-reason', note: 't8-note', error: 't8-error',
+    reason: 't8-reason', kind: 't8-kind', note: 't8-note', error: 't8-error',
   },
   t10: {
     manualReason: 't10-manual-reason', manualNote: 't10-manual-note', signError: 't10-sign-error', rejectionReceipt: 't10-rejection-receipt',

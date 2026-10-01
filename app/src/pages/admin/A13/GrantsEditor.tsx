@@ -11,6 +11,7 @@ import { Modal } from '../../../ui/Modal'
 import { SearchSelect, type SearchSelectOption } from '../../../ui/SearchSelect'
 import { fmtDate } from '../../../lib/format'
 import { reasonGiven } from '../../../lib/reason-text'
+import { TESTIDS } from '../../../testids'
 import type { useSetUserRoles, useSetUserScopes } from '../../../api/users'
 import { useAllDepartments, useClients, useSites, useWorkPackages } from '../../../api/org'
 import { OPTION_PAGE } from '../../../api/query-plumbing'
@@ -206,13 +207,14 @@ export function GrantsEditor({
 
   return (
     <Modal
+        data-testid={TESTIDS.a13.grantsDialog}
         open={!!user} onClose={onClose}
         title={`الأدوار ونطاقات البيانات — ${user?.display_name ?? ''}`}
         icon={<KeyRound className="w-4 h-4" />} width="max-w-3xl" refId="§2.5 · §2.8"
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>إلغاء</Button>
-            <Button variant="primary" disabled={grantsDisabled} onClick={submitGrants}>حفظ</Button>
+            <Button data-testid={TESTIDS.a13.saveGrants} variant="primary" disabled={grantsDisabled} onClick={submitGrants}>حفظ</Button>
           </>
         }
       >
@@ -267,6 +269,7 @@ export function GrantsEditor({
         {grantMode === 'role' ? (
           <Field label="الدور المضاف" refId="§2.5">
             <SearchSelect
+              data-testid={TESTIDS.a13.grantRole}
               aria-label="الدور المضاف"
               value={pendingRoleId}
               onChange={setPendingRoleId}
@@ -280,6 +283,7 @@ export function GrantsEditor({
           <div className="grid grid-cols-2 gap-3">
             <Field label="نوع النطاق" refId="§2.8">
               <Select
+                data-testid={TESTIDS.a13.scopeKind}
                 aria-label="نوع النطاق" value={pendingScopeKind}
                 onChange={(e) => {
                   const kind = e.target.value as ScopeKind
@@ -292,6 +296,7 @@ export function GrantsEditor({
             </Field>
             <Field label="مرجع الصف" hint="السجل الذي يُطبَّق عليه النطاق">
               <SearchSelect
+                data-testid={TESTIDS.a13.scopeRef}
                 aria-label="مرجع النطاق"
                 value={pendingScopeRef}
                 onChange={setPendingScopeRef}
@@ -308,15 +313,16 @@ export function GrantsEditor({
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="من تاريخ" required>
-            <Input type="date" numeric aria-label="بداية الفترة" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
+            <Input data-testid={TESTIDS.a13.grantValidFrom} type="date" numeric aria-label="بداية الفترة" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
           </Field>
           <Field label="حتى تاريخ" hint="تغطية بلا تاريخ انتهاء هي منح دائم">
-            <Input type="date" numeric aria-label="نهاية الفترة" value={validTo} onChange={(e) => setValidTo(e.target.value)} />
+            <Input data-testid={TESTIDS.a13.grantValidTo} type="date" numeric aria-label="نهاية الفترة" value={validTo} onChange={(e) => setValidTo(e.target.value)} />
           </Field>
         </div>
 
         <Field label="سبب التغيير" required refId="§5.8 · PD-44">
           <Textarea
+            data-testid={TESTIDS.a13.grantReason}
             aria-label="سبب التغيير" value={grantReason} onChange={(e) => setGrantReason(e.target.value)}
             placeholder="مثال: تغطية إجازة رئيس القسم — بموجب كتاب مدير المشروع"
           />

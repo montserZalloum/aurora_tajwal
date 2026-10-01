@@ -292,6 +292,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       icon={<ListOrdered className="w-4 h-4" />}
       actions={canStartRun ? (
         <Button
+          data-testid="b1-run"
           variant="primary"
           icon={<Play className="w-3.5 h-3.5" />}
           disabled={!selectedContractId || !period || startRunMutation.isPending}
@@ -303,13 +304,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={(
         <>
           <Control label="العقد">
-            <ControlSelect value={controlContractId} onChange={(event) => { setContractChoice(event.target.value); resetPage() }}>
+            <ControlSelect data-testid="b1-contract" value={controlContractId} onChange={(event) => { setContractChoice(event.target.value); resetPage() }}>
               <option value="">كل العقود</option>
               {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الفترة">
             <input
+              data-testid="b1-period"
               aria-label="الفترة"
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
               type="month"
@@ -340,7 +342,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
     >
       {runStatusLabel && run && (
-        <Callout tone={run.status === 'failed' || run.counts.approval_incomplete > 0 ? 'red' : 'blue'} title={runStatusLabel}>
+        <Callout data-testid="b1-run-status" tone={run.status === 'failed' || run.counts.approval_incomplete > 0 ? 'red' : 'blue'} title={runStatusLabel}>
           <div>
             سجلات: <Num value={run.counts.records} kind="int" /> · محتجزة: <Num value={run.counts.held} kind="int" /> · بلا سعر: <Num value={run.counts.no_rate} kind="int" />
           </div>

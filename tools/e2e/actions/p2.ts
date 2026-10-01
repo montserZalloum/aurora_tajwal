@@ -1,5 +1,5 @@
 import { clickAndWaitForApi } from '../act.js'
-import { HarnessError } from '../errors.js'
+import { HarnessError, ProductError } from '../errors.js'
 import { businessRow, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
@@ -36,6 +36,26 @@ export async function runPayroll(page: ActionPage, input: PayrollScope & { stage
     await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
     return { id, sequence: response.json.sequence, status: await page.getByTestId('p2-run-status').innerText(), halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }), response: response.json }
   })
+}
+
+/** Start a payment run through P-2, preserving the API's BlockingItems refusal as structured evidence. */
+export async function startPayment(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
+  try {
+    const result = await runPayroll(page, { ...input, stage: 'payment' }, { ...opts, evidence: 'none' })
+    return { refused: false as const, response: result.response }
+  } catch (error) {
+    if (!(error instanceof ProductError) || error.kind !== 'API_NON_2XX') throw error
+    const payload = error.payload as { code?: unknown; messageAr?: unknown; message_ar?: unknown; details?: unknown } | null
+    if (payload?.code !== 'BlockingItems' || typeof payload.details !== 'object' || payload.details === null) throw error
+    return {
+      refused: true as const,
+      code: 'BlockingItems' as const,
+      status: error.status ?? 409,
+      message: [payload.messageAr, payload.message_ar].find((value): value is string => typeof value === 'string') ?? '',
+      details: payload.details,
+      response: payload,
+    }
+  }
 }
 
 export async function readRuns(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
