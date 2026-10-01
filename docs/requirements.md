@@ -238,16 +238,15 @@ Notes: PH marked on the pattern flows to everyone on it; daily-wage patterns are
 
 ### 4.7 Approval workflow
 
-> **Superseded (30 Sep 2026) by PD-650** — approval is day by day on a daily sheet, not one worker record. Full rewrite follows the approval-routing build.
-> **Superseded (30 Sep 2026) by PD-656** — full-chain completion gates payment-run progression and close; audit runs and previews remain free. Full rewrite follows the approval-routing build.
+> **تاريخ القرار:** the per-record subject was replaced by the daily-sheet subject (PD-650); full-chain payroll gating and the remaining routing decisions are recorded in PD-651…PD-660.
 
 | ID | Requirement | Evidence | Conf. |
 |---|---|---|---|
-| FR-WFL-1 | Minimum chain: created (punch/file/attendance monitor) → supervisor → client rep → HR → payroll; extendable/shapeable per client and department; the department engineer ≠ necessarily the site manager. | v3 §7.1 | [C] |
-| FR-WFL-2 | Client portal: external user scoped to own site/department; approve/reject; daily and monthly sheets with history. Client approval selectively enabled per department/project; approver changes day-to-day; dual-approver support. | v3 §7.2–7.3 | [C] |
-| FR-WFL-3 | Rejection: one worker, one day; mandatory reason; doesn't block the sheet; steps the record back **without modifying the number** — editing is the creator's right (or HR with approval + audit). | v3 §7.4 | [C] |
-| FR-WFL-4 | Payroll fully decoupled from client approval: pays on schedule; delay hits the invoice only; in-system notifications suffice. | v3 §7.5 | [C] |
-| FR-WFL-5 | Post-close edits only by top permission with mandatory reason + full logging. Close is at **department level**. **Owner and timing are configured in the system** (closes س25): a two-step chain matching their existing three versions — the payroll accountant *proposes* the close, finance/HR *approves* it — with a target day-of-month that raises an **alert, not a lock**, since client approval is routinely late and FR-WFL-4 already decouples payroll from it. The same role family opens and closes a free-date cycle (FR-PAY-16), notifying the project manager who requested it. | v3 §7.6–7.7; decision round | [C]+[D] |
+| FR-WFL-1 | The approval subject is one signed daily sheet for a department and date. Every client has one valid, ordered, dated chain used by all its departments. The chain starts at a required preparer and ends at a required final station; intermediate stations may be skippable. At a hand-off, the sender chooses one allowed forward destination; other required stations cannot be skipped. The instance pins the chain version and stores the actual route. Roles, dual/rotating approvers, delegation, SLA and escalation are configured as data. | F-2, F-4, F-9; PD-650–PD-653 | [D] |
+| FR-WFL-2 | The client portal is scoped to the client’s own sheets. At the client station the representative can approve or return the whole sheet with a mandatory reason, see the route and history, and cannot edit attendance. A client chain may include a client station or be internal-only; every client still needs a valid chain. | F-6, F-9; PD-651, PD-654 | [D] |
+| FR-WFL-3 | A station rejection requires a reason and returns the sheet to the immediately preceding active group on its actual path. The preparer cannot reject. Returned internal holders receive temporary, additive edit authority until they send the sheet onward; normal operational edit rights remain in force. External/client stations never edit. Same-user carry-through satisfies consecutive eligible stations with one approval. Changes in flight keep the sheet at its station and show a before/after diff; a meaningful change after completion supersedes that cycle and restarts at the preparer. | F-5–F-7, F-10, F-11; PD-653–PD-655, PD-658 | [D] |
+| FR-WFL-4 | Payroll calculations, audit/post-audit runs and previews may run before approval completes. Close, payment-run start and freeze require every attendance sheet in scope to have a current, completed chain; settlement uses only a frozen payment-version run. Billing-run lines, invoice preview and issue also require full-chain completion. No permission or override bypasses the billing gate. Missing or invalid chains block signing and never count as approval. In-system notifications are the workflow channel. | F-1, F-8, F-9, F-12; PD-656–PD-658 | [D] |
+| FR-WFL-5 | Post-close edits only by top permission with mandatory reason + full logging. Close is at **department level**. **Owner and timing are configured in the system** (closes س25): the payroll accountant proposes the close and finance/HR approves it, with a target day-of-month that raises an alert, not a lock. The same role family opens and closes a free-date cycle (FR-PAY-16), notifying the project manager who requested it. Approval blockers are listed with their owning sheets and stations. | v3 §7.6–7.7; decision round; PD-656 | [C]+[D] |
 
 ### 4.8 Billing & invoicing
 
@@ -338,7 +337,7 @@ Explicit validators that surface (not silently inherit) [C, v3 §10; catalog O]:
 
 ## 6. Workflows and State Transitions
 
-**Attendance record:** captured (source-flagged) → [suggested/edited] → supervisor approval → (optional, per department) client approval (1–2 approvers, rotating) → HR → payroll intake. *Rejection* moves one worker-day one station back with a mandatory reason; only the creator (or HR with approval + audit) edits. *Roster edits* re-open only the touched approved days. [C]
+**Attendance approval:** one department/day sheet is signed by the preparer and routed through that client’s pinned chain. The sender selects one permitted next station; the actual path determines where a rejection returns. A returned internal holder may edit temporarily; a client station is read-only. Full-chain completion gates payroll close/payment progression and billing. Meaningful changes after completion start a new approval cycle at the preparer. [D: F-1…F-12]
 
 **Monthly close (per department):** compute → version 1 (audit) → version 2 (post-audit) → version 3 (payment) with diffs between versions → close snapshot → payment. Post-close: locked; reopen = top permission + reason + audit. Close decision owner/timing: س25 (now also covering who opens and closes a free-date cycle). **Per BR-19, a free-date cycle's half for this calendar month closes with the month like any other input — the monthly close never waits on an open cycle; only disbursement does.** [C/D/Q]
 
@@ -413,7 +412,7 @@ Explicit validators that surface (not silently inherit) [C, v3 §10; catalog O]:
 | Allowance proration denominator | pattern days (13/12/21/25/26/27/31) |
 | Rounding / truncation | TRUNC(net,2) everywhere observed; minute-rounding policy to be chosen (س2) |
 | Payment channels | bank / cash / علاونة / محفظة (+ per-channel data schema) |
-| Approval chain | 5-station minimum, extendable; client approval on/off per department; 1–2 rotating client approvers |
+| Approval chain | One dated ordered chain per client, used by all client departments; required/skippable stations, one selected next destination, dual/rotating approvers; every client needs a valid chain |
 | Special months | per-month hour adjustments per pattern; payroll vs billing faces per client |
 | Billing | sale rates per title/grade from annual contract; billing titles mapping; holiday/Friday recognition per client; billable defaults |
 | Qualifying-day threshold | any-hours (formula practice) vs judgment (manual practice) — configurable value |
@@ -647,7 +646,7 @@ The [C] set in §4 in full; headline list:
 5. Classification engine + continuity invariant + multiplier matrix (with configurable PH definition).
 6. Friday ratio framework (monthly-only, Sat–Thu week, adaptive denominator, new-hire exception, stacking, two-rest-day case, no-double-dip) and holiday allowance with stacking/forfeiture.
 7. Payroll: four base formulas; parameterized daily-wage; allowance taxonomy with proration; leave balances/cycle/caps; deduction structure; income tax + EOS + company-SS display; channels {bank, cash, علاونة, محفظة} with statuses; TRUNC(,2); typed settlements ± values; snapshot + 3 versions with diff; advances cycle with central ledger; mid-cycle rate change; free-date cycles.
-8. Workflow: 5-station extendable chain; client portal with rotating/dual approvers; rejection semantics; payroll/billing decoupling; department-level close; post-close lockdown.
+8. Workflow: one dated client chain per signed daily sheet; selected forward routing and actual-path returns; mandatory rejection reasons; temporary additive edit authority for returned internal stations; client read-only actions; same-user carry-through; change detection and restart; full-chain payroll and billing gates; department-level close and post-close lockdown.
 9. Billing: dual pricing from one record; aggregated invoices; billable flag + cost transfer; non-labor lines; per-client templates/recognition; bulk mobilization screen; signed daily sheet generation; profitability.
 10. Roles/permissions/field-level visibility/audit; employee portal; Arabic RTL UI per design-guidelines; report generator (new templates); migration validators; offline-first; no-hard-delete evidence handling; performance at 650+456 scale.
 11. **From the manual-migration ruling [D]:** opening-balance entry as a first-class function with an as-of date and a post-entry reconciliation report (FR-MIG-1); hire date as the mandatory minimum history so end-of-service can be computed at all (FR-MIG-2); and §4.10's catalog re-read as negative requirements on the new system rather than as an import pipeline.

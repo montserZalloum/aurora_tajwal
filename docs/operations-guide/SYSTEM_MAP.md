@@ -28,7 +28,8 @@ Everything is **Arabic-first, right-to-left**. Almost every rule (pay model, div
 | Holiday calendar, shift types, cycles, patterns, yearly plan, assignments, flip, المطلوب, special months, client roster declaration, variance, transition days | A-8, R-1 … R-11 | Built |
 | Attendance: monthly grid, daily/weekly sheets, per-employee month, import console, punch inspector, review queues, adjustments, signed sheet, offline capture & sync, device health, roster mismatch | T-1 … T-14, A-15, A-17, A-20 | Built |
 | Hour classification (no screen of its own; feeds queues and payslip traces) | — | Built |
-| Approval chains, queue SLAs, client portal (daily/monthly), employee portal, notification centre | A-14, A-19, C-1, C-2, S-1, N-1 | Built (phase 6 in progress) |
+| Approval chains and client portal (daily/monthly) | A-14, T-16, C-1, C-2 | Built and documented (Phase 6) |
+| Queue SLAs, employee portal and notification centre | A-19, S-1, N-1 | Documented only where noted; deeper operational guides remain for later phases |
 | Payroll: cycle dashboard, run, version diff, payslip, leave, advances, settlements, social security, free-date cycle, disbursement, close, settlement assembly, transfers, leave types, end of service | P-1 … P-13, A-7, E-10 | Built |
 | Billing: billing lines, invoice builder, non-labour catalogue, profitability, AMCO sheet, credit notes | B-1 … B-6 | **Not operational** — since 2026-09-23 the six screens open from the menu but work on built-in sample data (nothing they do is saved); parts of the server (invoices, non-labour items, invoice templates) exist without a screen calling them; the rest is still being built (Q-64). Do not teach or use for real invoicing. |
 | Reporting, audit explorer, opening balances (migration) | RP-1 … RP-4, E-9 | **Not built** |
@@ -118,14 +119,19 @@ CLEANING & REVIEW (every day, BEFORE signing)      ◄── Phase 5 of this gui
     a blocking item; an authorisation on A-17 (document mandatory, authoriser ≠
     requester) re-classifies and closes the item — A-17's lists are demo data
     in this version (Q-54); rest-day / PH work is never overtime (Q-58)
-  A signed day is frozen on T-1/T-2; «طلب استرجاع رسمي» does not exist (Q-55).
+  A signed day locks direct editing in T-2. After submission, changes follow the
+  approval rules below; a return is not a separate recall request (Q-55 resolved).
         │
         ▼
-APPROVAL (every day, per record)
-  supervisor's signature = submission into the chain
-  → internal stations (supervisor → HR → payroll intake)
-  → client representative approves / rejects on the client portal (in parallel;
-     never delays payroll — only the invoice)
+APPROVAL (one daily sheet: department × day; client-scoped dated chain)
+  T-2 supervisor sign = submit; missing valid chain refuses signing (F-9)
+  → sender chooses one allowed forward destination; required stations cannot skip
+  → T-16 internal inbox and, when configured, the external client portal
+  → actual path is stored; every rejection needs a reason and returns one path step
+  → returned internal holder gets temporary edit authority; client never edits
+  → changes while waiting stay at that station with a visible diff
+  → changes after completion invalidate approval and restart at the preparer
+  T-4 shows the employee's approval path read-only; it is not an action inbox
         │
         ▼
 CLASSIFICATION (automatic)
@@ -133,6 +139,9 @@ CLASSIFICATION (automatic)
         │
         ▼
 PAYROLL (monthly, or free-date for shutdowns)
+  full-chain approval gates payment-run start, freeze and close
+  «N كشف يومي لم يكتمل اعتماده»; audit/post-audit previews remain available
+  settlement only from a frozen payment-version run (PD-656)
   leave · advances · run (audit → post-audit → payment versions) · payslip (السلب)
   · social security · settlements & فروقات · internal transfers (نقل / على راتبه)
   · disbursement by channel (bank, cash, exchange house, wallet) · held (موقف)
@@ -142,7 +151,10 @@ PERIOD CLOSE (per department × month)
   propose → approve (a different person) → locked snapshot → reopen only with a reason
         │
         ▼
-BILLING (demonstration screens only, Q-64)  →  REPORTING (not built)
+BILLING
+  full-chain completion gates source lines, invoice preview and issue; no override
+  «اعتماد الكشوف اليومية لم يكتمل لكل السجلات المصدرية» (PD-657)
+  screens in this checkout remain demonstration-only (Q-64)  →  REPORTING (not built)
 ```
 
 ## 4. Dependency rules a new admin must know
@@ -164,12 +176,14 @@ BILLING (demonstration screens only, Q-64)  →  REPORTING (not built)
 | See المطلوب (required hours) for a month | An assignment segment inside the contract's dates — it is derived, never entered; R-7 shows only 2026 (Q-36) |
 | Import a punch file (T-5) | A registered device whose serial matches every row (otherwise the whole batch fails); the badge mapped to the person on that device for that day (otherwise the punch is quarantined; after mapping, rerun the batch); مدير النظام / مدير المشروع / مدير الموقع |
 | Get a suggested fill on the daily sheet | A roster segment for that contract covering the day with a WORK day (rest days and public holidays suggest nothing), a contract WITH a department (the sheet is per department), and no record already on that cell |
-| Change the hours of a day that already has a record | An adjustment («نوع التعديل», reason code, note) by مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم — not مشرف الموقع: on T-1/T-2 (F2) while the day is unsigned, on T-8 after signing (T-8 reaches only آب 2026, Q-53); a «تقدير (BR-16)» may exceed the DEVICE hours by at most the ceiling (1 h default); cannot create a record («لا سجل لهذا اليوم») and is not refused on a closed month (Q-56) — Phase 5 lesson 04 |
-| Sign a daily sheet (T-2 / T-10) | The sheet for that department × day open (not already signed); the capture permission (مشرف الموقع and above); open review items do NOT block it (Q-49) |
+| Change the hours of a day that already has a record | An adjustment («نوع التعديل», reason code, note) by مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم — not مشرف الموقع: on T-1/T-2 (F2) while the day is open, or T-8 after signing (T-8 reaches only آب 2026, Q-53). A returned internal holder also gets temporary, additive edit authority for that sheet. Changes during approval stay at the current station with a visible diff; changes after completion restart approval at the preparer. A «تقدير (BR-16)» may exceed DEVICE hours by at most the ceiling (1 h default); adjustment cannot create a record and is not refused on a closed month (Q-56) — Phase 5/6 |
+| Sign a daily sheet (T-2 / T-10) | An open sheet for one department × day, a valid dated chain for its client, and the capture permission (مشرف الموقع and above); open review items do NOT block it (Q-49). Signing starts the workflow in the same transaction. Already-signed legacy sheets are not backfilled (PD-660; Q-67) |
 | Capture offline (T-10) | A reference slice downloaded for the tablet's site on T-11 while online (fresh 7 days); the worker's contract has a department; sending needs «مزامنة الآن» (Q-44) |
-| Submit attendance into approval | An approval chain configured for the department (or its site / client). With no chain the record is **skipped**, not blocked |
-| Have a client representative approve on the portal | An invitation (external user) tied to that client, and a client station in the chain |
-| Compute payroll for a department-month | Classified hours and an open accounting period |
+| Submit attendance into approval | A valid dated chain for the sheet's client; all departments for that client use its client-scoped chain. Missing chain refuses T-2 submission; there is no skip-as-approved state (PD-651) |
+| Have a client representative approve on the portal | An invited external user tied to that client, a client station in the chain, and the sheet currently at that station |
+| Start / freeze / close a payment run | Full-chain approval for every source daily sheet; audit and post-audit calculations/previews may run before completion, but settlement uses only a frozen payment-version run (PD-656) |
+| Preview / issue a billing invoice | Full-chain approval for every billable attendance source; no approval override (PD-657). Billing screens in this checkout are demonstration-only (Q-64) |
+| Compute payroll for a department-month | Classified hours and an open accounting period; any payment action also meets the approval gate above |
 | Resolve a review item (T-7) | The item open / deferred / escalated; the queue permission (مدير النظام / مدير المشروع / مدير الموقع / مشرف الموقع / رئيس القسم); the data fixed first on its own screen (T-6, T-1/T-2/T-8, E-4, A-17) — the resolution itself changes nothing else (Q-62); a resolved item cannot be reopened |
 | Authorise overtime (A-17) | A supporting document (PDF/image), a department, dates (one day for «شخص-يوم»), a reason; the signed-in authoriser different from the requester; مدير النظام / مدير المشروع / مدير الموقع / رئيس القسم. In this version the dialog lists demo data only — NUR authorisations go through the system team (Q-54) |
 | Propose closing a month | No open "blocks-close" review-queue item for that department × month — by default the kinds «عمل إضافي غير مفوَّض», «فجوة راحة سالبة», «صافي سالب», «شرائح الضريبة مفقودة», «الروستر يتجاوز اليوم الاسمي» (a site rule may change the list) |
@@ -181,4 +195,4 @@ Detailed in Phase 1, lesson 3. In short: a **Super Admin** configures everything
 
 ## 6. Where the guide goes next
 
-Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, done) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5, done) → Approval chains & the client portal (Phase 6, next) → Payroll cycle (Phase 7) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).
+Recommended training order (dependency order): Orientation & commercial setup (Phase 1, done) → People: employees, contracts, badges (Phase 2, done) → Rosters & required hours (Phase 3, done) → Attendance capture & the daily sheet (Phase 4, done) → Cleaning, review queues, adjustments & overtime authorisation (Phase 5, done) → Approval chains & the client portal (Phase 6, done) → Payroll cycle (Phase 7, next) → Month close & reopen (Phase 8) → Shutdown / free-date cycles (Phase 9) → Employee portal, delegations & notifications (Phase 10) → Billing & reporting (when built).
