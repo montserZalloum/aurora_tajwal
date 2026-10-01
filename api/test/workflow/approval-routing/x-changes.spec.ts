@@ -421,16 +421,6 @@ describe('X · attendance approval sheet change handling', () => {
       event_type: 'change_reconciled', reason_ar: 'تغيّر بعد اكتمال الاعتماد', actor_display_name: expect.any(String),
       rows: [expect.objectContaining({ before: expect.objectContaining({ payable_seconds: 28_800 }), after: expect.objectContaining({ payable_seconds: 25_200 }) })],
     })
-    const { rows: statusColumn } = await ownerPool().query<{ exists: boolean }>(
-      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = 'attendance_record' AND column_name = 'status') AS exists`,
-    )
-    if (statusColumn[0]?.exists) {
-      const { rows: projection } = await ownerPool().query<{ status: string }>(
-        'SELECT status FROM attendance_record WHERE id = $1', [world.records[0]!.id],
-      )
-      expect(projection[0]?.status).toBe('in_chain')
-    }
   })
 
   it('X5 · a late import after completion starts the same preparer cycle', async () => {
@@ -539,16 +529,6 @@ describe('X · attendance approval sheet change handling', () => {
       event_type: 'approval_invalidated', actor_display_name: expect.any(String), reason_ar: 'بلا سلسلة اعتماد',
       rows: [expect.objectContaining({ before: expect.any(Object), after: expect.any(Object) })],
     }))
-    const { rows: statusColumn } = await ownerPool().query<{ exists: boolean }>(
-      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = 'attendance_record' AND column_name = 'status') AS exists`,
-    )
-    if (statusColumn[0]?.exists) {
-      const { rows: projection } = await ownerPool().query<{ status: string }>(
-        'SELECT status FROM attendance_record WHERE id = $1', [world.records[0]!.id],
-      )
-      expect(projection[0]?.status).toBe('captured')
-    }
   })
 
   it('a proposed month is skipped by reconciliation even when a stale completion is present', async () => {

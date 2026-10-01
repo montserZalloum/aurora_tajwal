@@ -49,18 +49,16 @@ describe('p6 fixtures · seedChainWorld composes with the landed 06xx migrations
     expect(world.actors.clientRep).toBeUndefined()
 
     const { rows } = await ownerPool().query<{
-      status: string
       payable_seconds: number
       device_seconds: number
       department_id: string
     }>(
-      `SELECT status, payable_seconds, device_seconds, department_id
+      `SELECT payable_seconds, device_seconds, department_id
          FROM attendance_record WHERE id = ANY($1::text[]) ORDER BY entry_date`,
       [world.records.map((r) => r.id)],
     )
     expect(rows).toHaveLength(3)
     for (const row of rows) {
-      expect(row.status).toBe('captured')
       expect(Number(row.payable_seconds)).toBe(8 * 3600)
       expect(Number(row.device_seconds)).toBe(8 * 3600)
       expect(row.department_id).toBe(world.org.openDepartmentId)

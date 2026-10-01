@@ -209,11 +209,11 @@ export async function generateProfitabilityDataset(options: {
       `${sharedRowsCte}
        INSERT INTO attendance_record
          (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
-          work_package_id, entry_date, device_seconds, payable_seconds, source_flag, status,
+          work_package_id, entry_date, device_seconds, payable_seconds, source_flag,
           created_by)
        SELECT md5('p7t18-profit-attendance:' || worker_month.period || ':' || worker_month.worker_number),
               $6, worker_month.person_id, worker_month.contract_id, $7, $8, $9, worker_month.entry_date,
-              28800, 28800, 'آلي', 'approved', $10
+              28800, 28800, 'آلي', $10
          FROM worker_months worker_month`,
       [
         months,

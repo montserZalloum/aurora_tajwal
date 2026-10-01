@@ -77,10 +77,10 @@ async function bulkSeedRecords(records: readonly RecordTuple[]): Promise<void> {
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-          device_seconds, payable_seconds, source_flag, billable, times_unknown, status,
+          device_seconds, payable_seconds, source_flag, billable, times_unknown,
           captured_at, created_by)
        SELECT 'ATRF-' || g.contract || '-' || g.d, g.person, g.contract, g.site, g.dept, g.d::date, g.sec, g.sec,
-              'آلي', true, false, 'captured', (g.d || 'T20:00:00+03:00')::timestamptz, 'fixture'
+              'آلي', true, false, (g.d || 'T20:00:00+03:00')::timestamptz, 'fixture'
          FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::int[])
                 AS g(contract, person, site, dept, d, sec)
        ON CONFLICT (person_id, employment_contract_id, entry_date) DO NOTHING`,

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedDisbursementFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { P5_PERIOD_JULY, P5_PERIOD_MAY, seedSettlementFixture } from '../../fixtures/p5/index.js'
+import {
+  P5_PERIOD_JULY,
+  P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
+  seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
+} from '../../fixtures/p5/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -24,9 +32,8 @@ import { ownerPool } from '../../setup.js'
  * ## §2.5 A — the checks this file answers
  * - **Red for the right reason.** `createSettlementService().settle` throws
  *   `owedBy('SettlementService', 'P5-T13')`.
- * - **Reaches the writer.** The two effective-dated profiles (`seedDisbursementFixture`,
- *   fixtures/p1 — a DATED successor, the profile change is the SUBJECT) and the two monthly
- *   settlements are the subject; the instruction's `channel` per period is T13's outcome.
+ * - **Reaches the writer.** Effective-dated profiles and approved payroll days are the inputs;
+ *   frozen payment-version runs, settlements and payment instructions are the outcomes.
  * - **Golden not from the SUT.** «May cash → July bank» is requirements.md:581 / spec.md:592.
  * - **Negative control is reachable.** The two profiles are effective-dated and non-overlapping;
  *   a reader that ignores the date would read one channel for both months.
@@ -35,8 +42,7 @@ import { ownerPool } from '../../setup.js'
  *
  * PD-375 (ruling): the instruction's channel and coordinates come from
  * `person_disbursement_profile` as of the settlement's period END and are copied by T13 at
- * `PaymentInstructionService.create()` (which `settle()` calls). No missing helper:
- * `seedDisbursementFixture` (fixtures/p1/index.ts:1030) seeds the dated profile directly.
+ * `PaymentInstructionService.create()` (which `settle()` calls).
  */
 
 const CTX: WriteContext = {
@@ -48,6 +54,7 @@ const CTX: WriteContext = {
 
 describe('I7 · whole-site channel flip — May cash → July bank, read as of the period', () => {
   it('the instruction for each month carries the profile effective on that month', async () => {
+    await seedPayrollRuleLayer()
     const person = await seedPersonFixture({ n: 9701, nameAr: 'عامل تحويل القناة' })
     await seedDisbursementFixture({
       n: 1,
@@ -63,32 +70,59 @@ describe('I7 · whole-site channel flip — May cash → July bank, read as of t
       validFrom: '2026-07-01',
       validTo: null,
     })
-    const maySettlement = await seedSettlementFixture({
+    const mayMonth = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      nameAr: person.nameAr,
       personId: person.id,
-      periodRef: P5_PERIOD_MAY,
-      payslipIds: ['I7-MAY-SLIP'],
-      gross: '600.0000',
-      deductions: '0.0000',
-      net: '600.0000',
+      ssEnrolled: false,
+      approvalState: 'unsigned',
     })
+    const julyMonth = await seedPayrollMonthFixture({
+      period: P5_PERIOD_JULY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      contractId: mayMonth.contract.id,
+      personId: person.id,
+      org: mayMonth.org,
+      ssEnrolled: false,
+      approvalState: 'unsigned',
+    })
+    await completeDepartmentDaysFixture({ departmentId: mayMonth.department.id, yearMonth: P5_PERIOD_MAY })
+    await completeDepartmentDaysFixture({ departmentId: julyMonth.department.id, yearMonth: P5_PERIOD_JULY })
 
-    // RED HERE: `SettlementService is not implemented yet — P5-T13 owes it`.
-    const settled = await createSettlementService().settle(maySettlement.id, CTX)
-    const { rows: may } = await ownerPool().query<{ channel: string }>(
+    const mayPeriod = await seedAccountingPeriodFixture({ departmentId: mayMonth.department.id, yearMonth: P5_PERIOD_MAY })
+    const mayRun = await createPayrollRunService().start(
+      { accounting_period_id: mayPeriod.id, version_kind: 'payment' },
+      CTX,
+    )
+    await createPayrollRunService().freeze(mayRun.run_id, CTX)
+    const maySettlement = await createSettlementService().assemble(
+      { period: P5_PERIOD_MAY, person_id: person.id },
+      CTX,
+    )
+
+    const settled = await createSettlementService().settle(maySettlement.settlement.id, CTX)
+    const { rows: mayInstruction } = await ownerPool().query<{ channel: string }>(
       `SELECT channel FROM payment_instruction WHERE id = $1`,
       [settled.payment_instruction_id],
     )
-    expect(may[0]?.channel, 'May reads the cash profile (requirements.md:581)').toBe('cash')
+    expect(mayInstruction[0]?.channel, 'May reads the cash profile (requirements.md:581)').toBe('cash')
 
-    const julySettlement = await seedSettlementFixture({
-      personId: person.id,
-      periodRef: P5_PERIOD_JULY,
-      payslipIds: ['I7-JULY-SLIP'],
-      gross: '600.0000',
-      deductions: '0.0000',
-      net: '600.0000',
-    })
-    const settledJuly = await createSettlementService().settle(julySettlement.id, CTX)
+    const julyPeriod = await seedAccountingPeriodFixture({ departmentId: julyMonth.department.id, yearMonth: P5_PERIOD_JULY })
+    const julyRun = await createPayrollRunService().start(
+      { accounting_period_id: julyPeriod.id, version_kind: 'payment' },
+      CTX,
+    )
+    await createPayrollRunService().freeze(julyRun.run_id, CTX)
+    const julySettlement = await createSettlementService().assemble(
+      { period: P5_PERIOD_JULY, person_id: person.id },
+      CTX,
+    )
+    const settledJuly = await createSettlementService().settle(julySettlement.settlement.id, CTX)
     const { rows: july } = await ownerPool().query<{ channel: string }>(
       `SELECT channel FROM payment_instruction WHERE id = $1`,
       [settledJuly.payment_instruction_id],

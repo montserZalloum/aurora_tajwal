@@ -243,7 +243,10 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
       display_name: string
       status: string
       password_hash: string | null
-    }>('SELECT display_name, status, password_hash FROM user_account')
+    }>(
+      // Migration 1131 adds a reserved system actor; it is not package seed data.
+      'SELECT display_name, status, password_hash FROM user_account WHERE is_system = false',
+    )
 
     // The golden set is `packages/seed-data`'s USERS — the source the seed reads —
     // not a number someone counted after the fact.
