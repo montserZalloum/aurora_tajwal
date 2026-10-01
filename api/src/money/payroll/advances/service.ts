@@ -75,6 +75,68 @@ import {
  */
 
 /** `advance_installment` has no id column; `markPosted` decodes this composite. */
+/**
+ * PD-388 / PD-394 / PD-656: only the frozen payment version is the settlement source, so a
+ * failed, halted or superseded payment version cannot consume an advance instalment. Before
+ * a successor re-prices the person, release this run's advance pointers and deduction ledger
+ * rows. The old payslip lines remain as historical run evidence; the successor owns and posts
+ * its own line through the normal run path. The caller holds the run-scope transaction and has
+ * locked the predecessor row.
+ */
+export async function releaseAdvanceRepaymentPostingsForRun(
+  tx: Pick<Tx, 'query'>,
+  payrollRunId: string,
+  successorRunId: string,
+  legalEntityId: string,
+): Promise<void> {
+  const { rows: released } = await tx.query<{ advance_id: string }>(
+    `UPDATE advance_installment ai
+        SET posted_payslip_line_id = NULL
+      WHERE ai.legal_entity_id = $2
+        AND ai.posted_payslip_line_id IS NOT NULL
+        AND EXISTS (
+          SELECT 1
+            FROM payslip_line pl
+            JOIN payslip p ON p.id = pl.payslip_id
+           WHERE pl.id = ai.posted_payslip_line_id
+             AND pl.line_type = 'advance_repayment'
+             AND p.payroll_run_id = $1
+             AND p.legal_entity_id = $2
+        )
+      RETURNING ai.advance_id`,
+    [payrollRunId, legalEntityId],
+  )
+  const advanceIds = [...new Set(released.map((row) => row.advance_id))]
+  if (advanceIds.length > 0) {
+    await tx.query(
+      `UPDATE advance a
+          SET status = 'disbursed'
+        WHERE a.id = ANY($1::text[])
+          AND a.legal_entity_id = $2
+          AND a.status = 'completed'
+          AND EXISTS (
+            SELECT 1 FROM advance_installment ai
+             WHERE ai.advance_id = a.id
+               AND ai.legal_entity_id = a.legal_entity_id
+               AND ai.posted_payslip_line_id IS NULL
+               AND NOT ai.migration_posted
+               AND ai.cancelled_at IS NULL
+          )`,
+      [advanceIds, legalEntityId],
+    )
+  }
+  await tx.query(
+    `UPDATE person_month_deduction
+        SET payroll_run_id = $3, status = 'reserved', reserved_at = now(),
+            posted_at = NULL, payslip_line_id = NULL
+      WHERE legal_entity_id = $1
+        AND payroll_run_id = $2
+        AND line_type = 'advance_repayment'
+        AND status = 'posted'`,
+    [legalEntityId, payrollRunId, successorRunId],
+  )
+}
+
 export function createAdvanceService(): AdvanceService {
   return {
     async openWindow(input: CreateAdvanceWindowInput, ctx: WriteContext): Promise<{ id: string }> {

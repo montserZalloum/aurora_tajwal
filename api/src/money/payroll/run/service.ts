@@ -26,6 +26,7 @@ import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { currentTx, withTransaction, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { PeriodClosed } from '../index.js'
+import { releaseAdvanceRepaymentPostingsForRun } from '../advances/service.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunner,
@@ -585,13 +586,14 @@ export function createPayrollRunService() {
             sequence: number
             id: string
             status: string
+            frozen: boolean
             input_snapshot_id: string | null
           }>(
-            `SELECT sequence, id, status, input_snapshot_id FROM payroll_run
+            `SELECT sequence, id, status, frozen, input_snapshot_id FROM payroll_run
               WHERE accounting_period_id IS NOT DISTINCT FROM $1
                 AND pay_cycle_id IS NOT DISTINCT FROM $2
                 AND version_kind = $3
-              ORDER BY sequence DESC LIMIT 1`,
+              ORDER BY sequence DESC LIMIT 1 ${input.version_kind === 'payment' ? 'FOR UPDATE' : ''}`,
             [scope.accountingPeriodId, scope.payCycleId, input.version_kind],
           )
           const previous = slot.rows[0]
@@ -750,6 +752,20 @@ export function createPayrollRunService() {
               input: input.classification_override,
               ctx,
             })
+          }
+
+          // Payment progress is provisional until freeze. A replacement payment version
+          // re-owns advance deductions through PD-388's normal reservation path; undo the
+          // terminal predecessor's provisional posting first so BR-12 includes it again.
+          // The predecessor row lock above serializes this with freeze(), and audit /
+          // post_audit runs never release payment postings.
+          if (
+            input.version_kind === 'payment' &&
+            previous &&
+            !previous.frozen &&
+            ['failed', 'halted', 'completed'].includes(previous.status)
+          ) {
+            await releaseAdvanceRepaymentPostingsForRun(tx, previous.id, runId, scope.legalEntityId)
           }
 
           inputs = await readPayrollInputs(runId, ctx)
