@@ -166,35 +166,6 @@ function assertPair(input: { a: string; b: string; survivor: string }): Pair {
   return { survivor: input.survivor, merged: input.survivor === input.a ? input.b : input.a }
 }
 
-/**
- * One `audit_event(action = read)` per REQUEST — §2.7, and `search.ts`'s own rule. A merge
- * queue and a merge preview are reads of person-identifying data however few rows they
- * happen to return; `super_admin` is exempt, or the role that already sees the whole estate
- * would drown the reads anybody would investigate.
- */
-async function auditPersonRead(
-  ctx: ScopeContext,
-  entityId: string | null,
-  after: Record<string, unknown>,
-): Promise<void> {
-  if (ctx.principal.roles.includes('super_admin')) return
-  await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'person',
-    entityId,
-    action: 'read',
-    before: null,
-    after,
-    reason: null,
-    reasonCodeId: null,
-    ip: null,
-    station: null,
-    requestId: null,
-  })
-}
-
 export class PgMergeService implements MergeService {
   async candidates(
     query: MergeCandidateQuery,
@@ -202,10 +173,6 @@ export class PgMergeService implements MergeService {
   ): Promise<ListResult<MergeCandidateRow>> {
     const result = await listCandidates(query, ctx)
     const rows = result.rows.map(mapCandidateRow)
-    await auditPersonRead(ctx, null, {
-      merge_candidates: rows.map((row) => row.id),
-      ids: rows.flatMap((row) => [row.person_a_id, row.person_b_id]),
-    })
     return { rows, total_row_count: result.total_row_count }
   }
 
@@ -221,7 +188,7 @@ export class PgMergeService implements MergeService {
   async scan(ctx: ScopeContext): Promise<MergeScanReport> {
     // Read INSIDE the same transaction as the writes, so a candidate cannot be written for
     // a pair the scan no longer sees.
-    return withTransaction(async (tx) => {
+    const report = await withTransaction(async (tx) => {
       const scanned = await countPopulation(ctx, tx)
       const pairs = await scanPairs(ctx, tx)
 
@@ -261,14 +228,39 @@ export class PgMergeService implements MergeService {
         }
       }
 
-      await auditPersonRead(ctx, null, { scanned, created, updated })
       return { scanned, created, updated, rows }
     })
+
+    // PD-623: a COMPLETED scan is a write-type event (candidate rows were upserted), so it is
+    // audited as `run` — never `read` (PD-620). One event per scan, written after the scan's
+    // transaction committed: a scan that rolled back is not recorded as having completed.
+    await createAuditWriter().write({
+      actorId: ctx.principal.userAccountId,
+      actorRole: ctx.principal.roles[0] ?? null,
+      realm: ctx.principal.realm,
+      entityType: 'merge_candidate',
+      entityId: null,
+      action: 'run',
+      before: null,
+      after: {
+        scope: ctx.scopes.map((scope) => ({ kind: scope.kind, ref: scope.ref })),
+        scanned: report.scanned,
+        created: report.created,
+        updated: report.updated,
+        candidate_count: report.created + report.updated,
+      },
+      reason: null,
+      reasonCodeId: null,
+      ip: null,
+      station: null,
+      requestId: null,
+    })
+    return report
   }
 
   /**
-   * Mandatory before an execute, and the reason E-5 exists. It READS: nothing in this path
-   * writes anything but the audit event the read itself owes (§2.7).
+   * Mandatory before an execute, and the reason E-5 exists. PD-620 leaves this
+   * preview read-only; only execute records the state change.
    */
   async preview(input: MergePreviewInput, ctx: ScopeContext): Promise<MergePreviewResult> {
     const pair = assertPair(input)
@@ -278,7 +270,6 @@ export class PgMergeService implements MergeService {
     await readScopedPersonRowOrThrow(appPool(), pair.merged, ctx)
 
     const result = await computePreview(input, pair)
-    await auditPersonRead(ctx, pair.merged, { ids: [pair.survivor, pair.merged] })
     return result
   }
 

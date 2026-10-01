@@ -14,8 +14,8 @@ import { ownerPool } from '../../setup.js'
 /**
  * Phase-0 exit gate, `api/test/gates/p0/audit-spine.spec.ts` (gate.md §2):
  * "a rule save writes `audit_event` with `before`/`after`, actor, role, realm,
- * request id; a sensitive action without `reason` → 422; a read of `user_account`
- * by a non-owner writes `action = 'read'`".
+ * request id; a sensitive action without `reason` → 422; the historical `read`
+ * vocabulary remains accepted for append-only compatibility (PD-620)."
  *
  * Green when P0-T06 lands (`createAuditWriter()` throws today).
  *
@@ -35,13 +35,8 @@ import { ownerPool } from '../../setup.js'
  *                          without a reason — 422, and nothing recorded, because
  *                          half an event reads to a later auditor as an explained
  *                          decision.
- *   the audited read       PRD §7.4 and §7.3: who LOOKED at someone's file is
- *                          itself evidence, and it is the clause that makes
- *                          `audit_event` grow without bound and therefore
- *                          partitioned from day one. Phase 1 turns it on for
- *                          `person`; P0 builds the mechanism and proves it on
- *                          `user_account`, which is the only person-shaped table
- *                          that exists yet.
+ *   historical reads      PD-620 leaves old read rows and the closed vocabulary
+ *                          intact, while removing all current read-audit behavior.
  *
  * Sensitivity is looked up in the permission catalogue by the event's own
  * `entity_type` and `action` — `permission WHERE entity = entity_type AND
@@ -290,8 +285,8 @@ describe('phase-0 gate · a sensitive action without a reason is refused', () =>
   })
 })
 
-describe('phase-0 gate · reads of a person-shaped record are audited', () => {
-  it("writes action = 'read' when a non-owner opens someone else's account", async () => {
+describe('phase-0 gate · historical read rows remain supported', () => {
+  it("preserves the historical 'read' action in the audit writer", async () => {
     const writer = createAuditWriter()
     await writer.write(
       event({ entityType: 'user_account', entityId: SUBJECT_ID, action: 'read', before: null }),
@@ -300,9 +295,7 @@ describe('phase-0 gate · reads of a person-shaped record are audited', () => {
     const rows = await auditRows('user_account', SUBJECT_ID)
     expect(rows).toHaveLength(1)
     expect(rows[0]?.action).toBe('read')
-    // The actor is the person who looked, the entity is the person looked at. Getting
-    // this the wrong way round produces a table in which everyone appears to have
-    // read their own file and nobody appears to have read anyone else's.
+    // Old rows retain their original actor and subject under PD-620.
     expect(rows[0]?.actor_id).toBe(ACTOR_ID)
     expect(rows[0]?.entity_id).toBe(SUBJECT_ID)
     // A read changes nothing, so there is no state to record. An `after` on a read
@@ -311,16 +304,13 @@ describe('phase-0 gate · reads of a person-shaped record are audited', () => {
     expect(rows[0]?.after).toBeNull()
   })
 
-  it('records every look, not the first one', async () => {
+  it('retains multiple historical read rows rather than deduplicating them', async () => {
     const writer = createAuditWriter()
     const read = event({ entityType: 'user_account', entityId: SUBJECT_ID, action: 'read' })
     await writer.write(read)
     await writer.write(read)
 
-    // Deduplicating reads would be the natural way to keep this table small, and it
-    // would destroy the evidence: "opened it once in May" and "opened it every day
-    // in May" are different facts. Growth is answered by partitioning (PRD §7.4),
-    // not by dropping events.
+    // INV-10 keeps both old rows; PD-620 does not authorize deleting history.
     const rows = await auditRows('user_account', SUBJECT_ID)
     expect(rows).toHaveLength(2)
 

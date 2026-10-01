@@ -7,6 +7,7 @@ import {
 import type { Agent, Response } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { today } from '../../../src/platform/time.js'
+import { pruneExpiredFlipPreviews } from '../../../src/operations/rostering/flip/preview-cleanup.js'
 import {
   applyPublicHolidays,
   dateOf,
@@ -19,7 +20,7 @@ import {
   weekdayMonth,
   type DaySpec,
 } from '../../fixtures/p2/index.js'
-import { ownerPool } from '../../setup.js'
+import { appRolePool, ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -67,9 +68,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *   4. An unknown `preview_id` is 404, and another actor's preview cannot be confirmed. A
  *      preview is a promise to the person who took it. Both tests confirm a REAL preview
  *      in the same body, because a 404 is what an absent route answers too.
- *   5. `expires_at` is present and 30 minutes out (spec §4). Nothing here ages a preview:
- *      the service exposes no clock seam and no preview store, and a spec that reached
- *      into one would be testing its own fixture. Recorded in the handoff instead.
+ *   5. `expires_at` is present and 30 minutes out (spec §4). The retention witness
+ *      ages stored rows as the owner, then proves the maintenance sweep preserves
+ *      the grace period and a consumed preview tied to a confirmed flip.
  *   6. A SECOND, independent staleness source: the assignment segment under the preview
  *      is shortened. The month's «before» figures were computed over a segment that ran
  *      to the end of the month and now stops on the 24th, so the picture moved even
@@ -371,6 +372,44 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close()
+})
+
+describe('gate p2 · expired preview retention', () => {
+  it('prunes only unconsumed previews older than expiry plus one day', async () => {
+    const world = await buildWorld()
+    const old = await takePreview(world)
+    const grace = await takePreview(world)
+    const confirmed = await takePreview(world)
+    const fresh = await takePreview(world)
+    expect((await confirmFlip(world.agent, confirmed.preview_id)).status).toBe(201)
+
+    await ownerPool().query(
+      `UPDATE flip_preview SET computed_at = now() - interval '5 days', expires_at = now() - interval '4 days'
+       WHERE id IN ($1, $2)`,
+      [old.preview_id, confirmed.preview_id],
+    )
+    await ownerPool().query(
+      `UPDATE flip_preview SET computed_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'
+       WHERE id = $1`,
+      [grace.preview_id],
+    )
+
+    const pool = appRolePool()
+    try {
+      await expect(pool.query('DELETE FROM flip_preview WHERE id = $1', [old.preview_id]))
+        .rejects.toMatchObject({ code: '42501' })
+    } finally {
+      await pool.end()
+    }
+    expect(await pruneExpiredFlipPreviews()).toBe(1)
+    const { rows: remaining } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM flip_preview WHERE id = ANY($1) ORDER BY id',
+      [[old.preview_id, grace.preview_id, confirmed.preview_id, fresh.preview_id]],
+    )
+    expect(remaining.map((row) => row.id).toSorted()).toEqual(
+      [grace.preview_id, confirmed.preview_id, fresh.preview_id].toSorted(),
+    )
+  })
 })
 
 describe('gate p2 · a holiday inserted after the preview makes the confirm 409 PreviewStale', () => {

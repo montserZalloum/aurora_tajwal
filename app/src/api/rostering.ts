@@ -13,6 +13,8 @@ import {
   DAY_KINDS,
   FLIP_SCOPE_KINDS,
   PERIOD_KINDS,
+  patternDaysResponseSchema,
+  patternRowSchema,
   SPECIAL_PERIOD_SCOPE_KINDS,
   TRANSITION_DAY_RULES,
   type AdjustKind,
@@ -49,6 +51,7 @@ import {
   type FlipScopeKind,
   type GenerateInput,
   type GenerateSummary,
+  type GeneratedCyclePattern,
   type HolidayCalendarRow,
   type HolidayConfirmationInput,
   type HolidayConfirmationResponse,
@@ -194,6 +197,7 @@ export type {
   FlipScopeKind,
   GenerateInput,
   GenerateSummary,
+  GeneratedCyclePattern,
   HolidayCalendarRow,
   HolidayConfirmationInput,
   HolidayConfirmationResponse,
@@ -331,6 +335,7 @@ const KEYS = {
   cycles: (params?: CycleListParams) => ['rostering', 'cycles', 'list', params ?? {}] as const,
   cyclesAll: () => ['rostering', 'cycles'] as const,
   cycle: (id: string | undefined) => ['rostering', 'cycles', 'detail', id] as const,
+  cycleGenerated: (id: string | undefined) => ['rostering', 'cycles', 'generated', id] as const,
 
   patterns: (params: PatternListParams) => ['rostering', 'patterns', 'list', params] as const,
   patternsAll: () => ['rostering', 'patterns'] as const,
@@ -561,6 +566,11 @@ export function useUpdateCycle(): UseMutationResult<CycleRow, ApiError, { id: st
         api.put<CycleRow>(`/cycles/${id}`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.cyclesAll() })
+        // PD-628: a saved edit re-derives the generated snapshots (R-3) and the roster of
+        // every contract assigned to the cycle, outside locked months.
+        void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
+        void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
       },
     },
     client,
@@ -586,11 +596,26 @@ export function useGenerateCycle(): UseMutationResult<
         api.post<GenerateSummary>(`/cycles/${id}/generate`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
+        // R-2's «generated» state (count, last generation, the snapshot list).
+        void client.invalidateQueries({ queryKey: KEYS.cyclesAll() })
         // The generated year's days feed straight into المطلوب and `roster_hours` for any
         // contract already assigned onto one of its patterns.
         void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
         void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
       },
+    },
+    client,
+  )
+}
+
+/** PD-628: `GET /cycles/{id}/generated-patterns` — the cycle's live generated snapshots (R-2). */
+export function useCycleGeneratedPatterns(id: string | undefined): UseQueryResult<GeneratedCyclePattern[], ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.cycleGenerated(id),
+      queryFn: () => api.get<GeneratedCyclePattern[]>(`/cycles/${id}/generated-patterns`),
+      enabled: hasProvider && !!id,
     },
     client,
   )
@@ -694,7 +719,7 @@ export function usePattern(id: string | undefined): UseQueryResult<PatternRow, A
   return useQuery(
     {
       queryKey: KEYS.pattern(id),
-      queryFn: () => api.get<PatternRow>(`/patterns/${id}`),
+      queryFn: async () => patternRowSchema.parse(await api.get<unknown>(`/patterns/${id}`)),
       enabled: hasProvider && !!id,
     },
     client,
@@ -711,7 +736,7 @@ export function usePatternDays(
   return useQuery(
     {
       queryKey: KEYS.patternDays(id, params),
-      queryFn: () => api.get<ListResponse<PatternDayRow>>(`/patterns/${id}/days${query}`),
+      queryFn: async () => patternDaysResponseSchema.parse(await api.get<unknown>(`/patterns/${id}/days${query}`)),
       enabled: hasProvider && !!id,
     },
     client,
@@ -722,7 +747,7 @@ export function useCreatePattern(): UseMutationResult<PatternRow, ApiError, Crea
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: CreatePatternInput) => api.post<PatternRow>('/patterns', body),
+      mutationFn: async (body: CreatePatternInput) => patternRowSchema.parse(await api.post<unknown>('/patterns', body)),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
       },
@@ -739,8 +764,8 @@ export function useUpdatePattern(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ id, body }: { id: string; body: UpdatePatternInput }) =>
-        api.put<PatternRow>(`/patterns/${id}`, body),
+      mutationFn: async ({ id, body }: { id: string; body: UpdatePatternInput }) =>
+        patternRowSchema.parse(await api.put<unknown>(`/patterns/${id}`, body)),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
       },
@@ -760,11 +785,12 @@ export function usePutPatternDays(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ id, body }: { id: string; body: PutPatternDaysInput }) =>
-        api.put<ListResponse<PatternDayRow>>(`/patterns/${id}/days`, body),
+      mutationFn: async ({ id, body }: { id: string; body: PutPatternDaysInput }) =>
+        patternDaysResponseSchema.parse(await api.put<unknown>(`/patterns/${id}/days`, body)),
       onSuccess: (_data, { id }) => {
         void client.invalidateQueries({ queryKey: KEYS.patternsAll() })
-        void client.invalidateQueries({ queryKey: KEYS.patternDays(id) })
+        // R-3 details requests a bounded month; invalidate every range for this pattern.
+        void client.invalidateQueries({ queryKey: ['rostering', 'patterns', 'days', id] })
         void client.invalidateQueries({ queryKey: KEYS.requiredHoursAll() })
         void client.invalidateQueries({ queryKey: KEYS.rosterHoursAll() })
       },

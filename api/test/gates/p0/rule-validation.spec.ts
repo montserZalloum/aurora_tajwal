@@ -133,6 +133,11 @@ function textOf(error: unknown): string {
 }
 
 describe('phase-0 gate · the template registry', () => {
+  it('refuses a retired template for a newly authored rule', async () => {
+    const template = templates.get('pay_model')!
+    await createTemplateRegistry().retire(template.id, 'system')
+    await expect(createRuleSetService().saveRule(DRAFT_SET, draftRule())).rejects.toThrow(/retired/)
+  })
   it('registers a template for every kind', async () => {
     // A kind with no template is not a missing feature, it is a blind spot: the
     // completeness check iterates over registered kinds, so an unregistered kind is

@@ -560,6 +560,7 @@ export function createAdvanceService(): AdvanceService {
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: advance.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'advance',

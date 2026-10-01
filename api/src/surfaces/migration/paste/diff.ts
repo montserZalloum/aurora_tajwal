@@ -739,6 +739,7 @@ function auditContext(ctx: WriteContext) {
 
 async function auditPasteDiff(
   ctx: WriteContext,
+  legalEntityId: string,
   action: 'create' | 'apply',
   diffId: string,
   before: Record<string, unknown> | null,
@@ -746,6 +747,7 @@ async function auditPasteDiff(
 ): Promise<void> {
   await createAuditWriter().write({
     ...auditContext(ctx),
+    legalEntityId,
     entityType: 'opening_balance_paste_diff',
     entityId: diffId,
     action,
@@ -841,7 +843,7 @@ export function createPasteDiffService(planService: OpeningBalancePlanService) {
           [diffId, batch.id, entityId, request.kind, JSON.stringify(mapping), JSON.stringify(rows),
             JSON.stringify(computedTotals), JSON.stringify(sheetTotals), ctx.actorId],
         )
-        await auditPasteDiff(ctx, 'create', diffId, null, {
+        await auditPasteDiff(ctx, entityId, 'create', diffId, null, {
           batch_id: batch.id,
           kind: request.kind,
           mapping,
@@ -940,7 +942,7 @@ export function createPasteDiffService(planService: OpeningBalancePlanService) {
         )
         const updated = updatedRows[0]
         if (!updated) throw new PasteDiffAlreadyApplied(diffId)
-        await auditPasteDiff(ctx, 'apply', diffId, {
+        await auditPasteDiff(ctx, entityId, 'apply', diffId, {
           batch_id: batch.id,
           kind: stored.kind,
           applied_by: null,

@@ -1,8 +1,9 @@
 import { ulid } from 'ulid'
-import { PeriodClosed, type AdjustRecordInput, type ManualEntryInput, type SourceFlag } from '@tajwal/contracts'
+import { type AdjustRecordInput, type ManualEntryInput, type SourceFlag } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records.factories.js'
 
@@ -37,7 +38,7 @@ import { createPayableService } from '../records.factories.js'
  *   (`surfaces/sync/sync.service.ts`) needs the person/site/department to raise a
  *   `stale_reference_disagreement` review-queue item through the shared seam
  *   (`raiseQueueItems`) without a second round trip to `employment_contract`.
- *   `applyOfflineAdjustment`'s signature is UNCHANGED (`{ recordId }`) — it implements only
+ *   `applyOfflineAdjustment` originally returned only `{ recordId }` — it implements only
  *   the FROM-TO correction (`in_at`/`out_at`, PD-108's same from-to synthesis, landing on
  *   `manual_in_at`/`manual_out_at`/`device_seconds` — two of PD-156's seven version-bumping
  *   columns).
@@ -68,14 +69,10 @@ import { createPayableService } from '../records.factories.js'
  *   0301) is a property of THIS FUNCTION, not of the sync surface calling it — moving the
  *   guard up and deleting it from here would leave a future direct caller unprotected.
  *
- * WHAT IS DELIBERATELY NOT HERE. No `AttendanceWriteResult`, because that type carries a
- * `PayableTrace` and `createPayableService()` still throws `owedBy(…, 'P3-T08')`. The three
- * P3-T13 specs read the row itself — `device_seconds` exact, `version = 1`, a non-null
- * `punch_pair_id` (PD-108) — and never a trace, so returning ids is the whole of what this
- * wave can honestly produce. No `attendance_adjustment` row is written by either function:
- * that table's own `from_seconds`/`to_seconds` are documented as "the running base the
- * PAYABLE layer had reached" (`record.ts`), a number neither function here can honestly
- * compute without that layer — P3-T08 and P3-T11 widen this file when they land.
+ * This shared writer returns ids and adjustment metadata; the online grid service owns
+ * the `AttendanceWriteResult` projection. PD-619 gives from-to repairs a neutral
+ * adjustment row. Its `from_seconds` and `to_seconds` are the post-repair running base
+ * from the payable layer, so the history marker is present without a second payable delta.
  *
  * REWORK, review round (item 5) — `audit_event`. Neither function used to write one, despite
  * this file's OWN doc comment above (`captured_at`/`synced_at`: "the audit event records
@@ -168,6 +165,9 @@ export type OfflineManualEntryResult = {
 
 export type OfflineAdjustmentResult = {
   recordId: string
+  adjustmentId: string
+  adjustmentAt: Date
+  adjustmentSeconds: number
 }
 
 /** §7.2's fixed offset. Jordan abolished the seasonal clock change in October 2022 and has
@@ -247,13 +247,10 @@ async function selectContract(tx: Tx, contractId: string, legalEntityId: string)
 }
 
 /**
- * RE-012/PD-565 — the SAME `accounting_period` fact `money/payroll/close/lock.ts`'s
- * `createAccountingPeriodLock` answers for the classifier, checked up front here, before any
- * write, for the OFFLINE arm of manual entry/adjustment (§5.3, `surfaces/sync/sync.service.ts`'s
- * replay). The online arm (`grid/manual-entry.service.ts`) carries its own copy of the same
- * check keyed by contract — `CONVENTIONS §4`'s already-tolerated per-module duplication —
- * because this file may not import from `grid/` (P3-T13's own boundary, above) and `grid/`
- * may not import from here for anything but the two `applyOffline*` entry points.
+ * RE-012/PD-565 + classification freshness (30 Sep 2026) — the offline replay arm refuses
+ * attendance inputs in either frozen status before writing. The online arm keeps its own
+ * contract-keyed call to the same shared helper because module boundaries forbid importing
+ * the grid implementation here.
  */
 async function assertPeriodOpenForDepartmentDay(
   tx: Tx,
@@ -261,35 +258,14 @@ async function assertPeriodOpenForDepartmentDay(
   entryDate: string,
 ): Promise<void> {
   if (departmentId === null) return
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT id, trim(year_month) AS year_month
-       FROM accounting_period
-      WHERE department_id = $1 AND status = 'closed' AND year_month = to_char($2::date, 'YYYY-MM')
-      LIMIT 1`,
-    [departmentId, entryDate],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
-  }
+  await assertNoFrozenPeriod(tx, { departmentIds: [departmentId], from: entryDate, to: entryDate })
 }
 
 /** The same check, keyed by contract rather than department — `applyOfflineAdjustment`
  *  loads an EXISTING record and already has `employment_contract_id` on hand, not a
  *  department id, so it joins the one hop `money/payroll/close/lock.ts`'s own lock does. */
 async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryDate: string): Promise<void> {
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT ap.id, trim(ap.year_month) AS year_month
-       FROM employment_contract ec
-       JOIN accounting_period ap ON ap.department_id = ec.department_id
-      WHERE ec.id = $1 AND ap.status = 'closed' AND ap.year_month = to_char($2::date, 'YYYY-MM')
-      LIMIT 1`,
-    [contractId, entryDate],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
-  }
+  await assertNoFrozenPeriod(tx, { contractIds: [contractId], from: entryDate, to: entryDate })
 }
 
 /**
@@ -433,6 +409,7 @@ export async function applyOfflineManualEntry(
     // record and its punch_pair. `before: null` — a CREATE has no prior state.
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: offline.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'attendance_record',
@@ -666,11 +643,30 @@ export async function applyOfflineAdjustment(
       [recordId, composed.inAt, composed.outAt, composed.deviceSeconds, punchPairId, offline.legalEntityId],
     )
 
+    // PD-619: the pair/record already changed the payable base. This history row records
+    // the human repair for T-1/T-8 with zero additional fold delta, so it cannot pay the
+    // corrected interval twice. The audit below retains the before/after clock instants.
+    const corrected = await createPayableService().payable(recordId)
+    const runningSeconds = corrected.adjustments.at(-1)?.running_seconds.seconds ?? corrected.rounding.to.seconds
+    const adjustmentId = ulid()
+    const { rows: adjustmentRows } = await tx.query<{ at: Date }>(
+      `INSERT INTO attendance_adjustment
+         (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note,
+          override_id, actor_id)
+       VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8)
+       RETURNING at`,
+      [adjustmentId, recordId, input.kind, runningSeconds, input.reason_code_id,
+        input.note, input.override_id, ctx.actorId],
+    )
+    const adjustmentAt = adjustmentRows[0]?.at
+    if (!adjustmentAt) throw new Error('applyOfflineAdjustment: inserted adjustment has no at')
+
     // Item 5: one audit event, INSIDE this transaction, with a REAL before-image — the
     // three columns this UPDATE actually moves, so the hours the correction replaced are
     // recoverable, plus the identity/version context that makes the row findable.
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: offline.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'attendance_record',
@@ -715,6 +711,6 @@ export async function applyOfflineAdjustment(
       })
     }
 
-    return { recordId }
+    return { recordId, adjustmentId, adjustmentAt, adjustmentSeconds: runningSeconds }
   })
 }

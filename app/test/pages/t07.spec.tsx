@@ -273,6 +273,8 @@ if (OVERDUE_IDX === -1 || NOT_OVERDUE_IDX === -1) {
 
 let rows: ReviewQueueItemRow[] = []
 let calls: Array<{ method: string; url: string }> = []
+let detailOverrides = new Map<string, Partial<ReviewQueueItemDetail>>()
+let postedBodies: Array<{ id: string; action: string; body: Record<string, unknown> }> = []
 
 const SHIPPED_NON_PHASE3_QUEUE_KINDS = new Set<string>([
   'midnight_ph_choice', 'unauthorised_overtime', 'classification_missing',
@@ -348,6 +350,7 @@ function detailResponse(id: string): ReviewQueueItemDetail | undefined {
     ...row,
     admissible_resolutions: admissibleFor(row),
     resolution_ref_field: RESOLUTION_REF_FIELD,
+    ...detailOverrides.get(id),
   }
 }
 
@@ -365,6 +368,8 @@ function notFound(messageEn: string): Response {
 beforeEach(() => {
   rows = fixtureRows()
   calls = []
+  detailOverrides = new Map()
+  postedBodies = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -389,6 +394,7 @@ beforeEach(() => {
         const row = rows.find((r) => r.id === id)
         if (!row) return Promise.resolve(notFound(`no review-queue item ${id}`))
         const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+        postedBodies.push({ id, action, body })
         if (action === 'assign') {
           const assignee = String(body.assignee ?? '')
           row.assigned_to = assignee
@@ -415,7 +421,11 @@ beforeEach(() => {
           // resolution carries `resolution_ref: null`; anything else is the server's 422
           // (`InadmissibleResolutionDetails`), and the row STAYS in the list.
           const admissible = admissibleFor(row)
-          if (!admissible.includes(body.resolution_kind as ResolutionKind) || body.resolution_ref !== null) {
+          const repairRefIsValid =
+            body.resolution_kind === 'assigned_contract'
+              ? typeof (body.resolution_ref as { employment_contract_id?: unknown } | null)?.employment_contract_id === 'string'
+              : body.resolution_ref === null
+          if (!admissible.includes(body.resolution_kind as ResolutionKind) || !repairRefIsValid) {
             return Promise.resolve(jsonResponse({ code: 'InadmissibleResolution', message_ar: 'نوع الحل غير مقبول لهذا الطابور', message_en: `resolve body ${JSON.stringify(body)}`, details: { queue_item_id: id, kind: row.kind, resolution_kind: body.resolution_kind, admissible } }, 422))
           }
           // the next list answer omits the row (`status <> 'resolved'`).
@@ -879,5 +889,209 @@ describe('an item of a closed month is read-only (E2E-014)', () => {
     const resolve = await waitFor(() => screen.getByRole('button', { name: 'حل' }) as HTMLButtonElement)
     expect(resolve.disabled).toBe(false)
     expect(screen.queryByText('الشهر مقفل — التصحيح عبر الفروقات')).toBeNull()
+  })
+})
+
+describe('phase-3 attribution resolutions repair attendance from a named contract', () => {
+  it('shows candidate names and sends the selected id only in the repair request', async () => {
+    const itemId = 'RQ-ATTRIBUTION-AMBIGUOUS-1'
+    const firstContractId = 'RAW-CONTRACT-CANDIDATE-A'
+    const secondContractId = 'RAW-CONTRACT-CANDIDATE-B'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'attribution_ambiguous',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { person_id: 'PERSON-ATTR-1', entry_date: '2026-08-19' },
+      evidence: {
+        person_id: 'PERSON-ATTR-1',
+        entry_date: '2026-08-19',
+        candidate_contract_ids: [firstContractId, secondContractId],
+      },
+    }))
+    detailOverrides.set(itemId, {
+      contract_candidates: [
+        { employment_contract_id: firstContractId, label_ar: 'عامل إنتاج — قسم التعبئة — منجم الفوسفات — من 01/01/2026' },
+        { employment_contract_id: secondContractId, label_ar: 'مشغّل معدّات — قسم الشافطة — منجم الفوسفات — من 01/07/2026' },
+      ],
+    })
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const candidateSelect = await screen.findByTestId(TESTIDS.t7.contractCandidate) as HTMLSelectElement
+    expect(screen.getByText('إسناد العقد ينشئ الحضور')).toBeTruthy()
+    expect(candidateSelect.textContent).toContain('عامل إنتاج — قسم التعبئة — منجم الفوسفات — من 01/01/2026')
+    expect(candidateSelect.textContent).toContain('مشغّل معدّات — قسم الشافطة — منجم الفوسفات — من 01/07/2026')
+    expect(document.body.textContent).not.toContain(firstContractId)
+    expect(document.body.textContent).not.toContain(secondContractId)
+
+    fireEvent.change(candidateSelect, { target: { value: '0' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.t7.assignedContractConfirm))
+
+    await waitFor(() => expect(postedBodies.some((entry) => entry.id === itemId)).toBe(true))
+    const request = postedBodies.find((entry) => entry.id === itemId)?.body
+    expect(request).toEqual({
+      resolution_kind: 'assigned_contract',
+      resolution_ref: { employment_contract_id: firstContractId },
+    })
+  })
+
+  it('explains when every attribution contract candidate is closed or amended', async () => {
+    const itemId = 'RQ-ATTRIBUTION-EMPTY-CANDIDATES'
+    const closedContractId = 'RAW-CONTRACT-CLOSED-CANDIDATE'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'attribution_ambiguous',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      import_batch_id: 'BATCH-ATTRIBUTION-EMPTY',
+      subject_ref: { person_id: 'PERSON-ATTR-EMPTY', entry_date: '2026-08-19' },
+      evidence: { candidate_contract_ids: [closedContractId] },
+    }))
+    detailOverrides.set(itemId, { contract_candidates: [] })
+    mount(`/attendance/queues?item=${itemId}`)
+
+    expect(await screen.findByText(/لا يوجد عقد مرشّح سارٍ في تاريخ البصمة/)).toBeTruthy()
+    expect((screen.getByRole('link', { name: 'E-3' }) as HTMLAnchorElement).getAttribute('href')).toBe('/employee/contracts')
+    expect((screen.getByTestId(TESTIDS.t7.importBatchLink) as HTMLAnchorElement).getAttribute('href'))
+      .toBe('/attendance/import?batch=BATCH-ATTRIBUTION-EMPTY')
+    expect(document.body.textContent).not.toContain(closedContractId)
+    expect((screen.getByTestId(TESTIDS.t7.contractCandidate) as HTMLSelectElement).disabled).toBe(true)
+  })
+
+  it('verifies attendance-day correction without asking for an adjustment id', async () => {
+    const itemId = 'RQ-OVER-20H-CORRECTION'
+    const attendanceRecordId = 'RAW-ATTENDANCE-RECORD-TO-CORRECT'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'over_20h_span',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { attendance_record_id: attendanceRecordId },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    expect(await screen.findByText('التصحيح يُسجّل من شاشة الدوام')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'تحقق من التصحيح' }))
+    await waitFor(() => expect(postedBodies.some((entry) => entry.id === itemId)).toBe(true))
+    expect(postedBodies.find((entry) => entry.id === itemId)?.body).toEqual({
+      resolution_kind: 'corrected',
+      resolution_ref: null,
+    })
+    expect(document.body.textContent).not.toContain(attendanceRecordId)
+    expect(screen.queryByTestId(TESTIDS.t7.resolutionRef)).toBeNull()
+  })
+
+  it('does not offer attendance correction for a punch-only geographic finding with person/day evidence', async () => {
+    const itemId = 'RQ-GEO-PUNCH-ONLY-CORRECTION'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'geographic_implausibility',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { punch_event_id: 'PUNCH-GEO-ONLY' },
+      evidence: { person_id: 'PERSON-GEO-ONLY', entry_date: '2026-08-19' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    await screen.findByText('الإجراءات')
+    expect(screen.queryByRole('button', { name: 'تحقق من التصحيح' })).toBeNull()
+    expect(screen.queryByText('التصحيح يُسجّل من شاشة الدوام')).toBeNull()
+  })
+
+  it('offers acknowledgement only for advance recovery, which is fixed at its source', async () => {
+    const itemId = 'RQ-ADVANCE-RECOVERY-ACK'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'advance_recovery',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      person_id: 'PERSON-ADVANCE-RECOVERY',
+      subject_ref: { person_id: 'PERSON-ADVANCE-RECOVERY', period: '2026-08' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    await screen.findByText('الإجراءات')
+    expect(screen.queryByRole('button', { name: 'تحقق من التصحيح' })).toBeNull()
+    expect(screen.queryByText('التصحيح يُسجّل من شاشة الدوام')).toBeNull()
+    expect(screen.getByRole('button', { name: 'حل' })).toBeTruthy()
+  })
+
+  it('routes pairing to T-6 and suppresses a bare paired resolution button', async () => {
+    mount('/attendance/queues?item=RQ-ORPHAN-1')
+
+    const route = await screen.findByTestId(TESTIDS.t7.repairRoute) as HTMLAnchorElement
+    expect(route.getAttribute('href')).toBe('/attendance/punch-inspector')
+    expect(screen.queryByRole('button', { name: /اقتران/ })).toBeNull()
+    expect(postedBodies).toHaveLength(0)
+  })
+
+  it('routes badge mapping to E-4 and suppresses a bare mapped_identifier resolution button', async () => {
+    const itemId = 'RQ-UNKNOWN-BADGE-1'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'unknown_badge',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { raw_badge: '88401', device_serial: 'W2-DEVICE', period: '2026-08' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const route = await screen.findByTestId(TESTIDS.t7.identifierMappingLink) as HTMLAnchorElement
+    expect(route.getAttribute('href')).toBe('/employee/id-mapping')
+    expect(screen.queryByRole('button', { name: /مربوطة بمعرّف/ })).toBeNull()
+    expect(postedBodies).toHaveLength(0)
+  })
+
+  it('routes ambiguous badge mapping through E-4 and then the batch replay screen', async () => {
+    const itemId = 'RQ-AMBIGUOUS-BADGE-1'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'ambiguous_badge',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { raw_badge: '88402', device_serial: 'W2-DEVICE', period: '2026-08' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    expect((await screen.findByTestId(TESTIDS.t7.repairRoute)).getAttribute('href')).toBe('/employee/id-mapping')
+    expect((await screen.findByTestId(TESTIDS.t7.importBatchLink)).getAttribute('href')).toBe('/attendance/import')
+    expect(postedBodies).toHaveLength(0)
+  })
+
+  it('routes overtime authorisation to A-17 and suppresses a bare attached resolution button', async () => {
+    const itemId = 'RQ-UNAUTHORISED-OT-1'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'unauthorised_overtime',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { employment_contract_id: 'CONTRACT-OT-1', entry_date: '2026-08-19' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const route = await screen.findByTestId(TESTIDS.t7.repairRoute) as HTMLAnchorElement
+    expect(route.getAttribute('href')).toBe('/admin/ot-authorisations')
+    expect(screen.queryByRole('button', { name: /مرفق بها تفويض/ })).toBeNull()
+    expect(postedBodies).toHaveLength(0)
+  })
+
+  it('checks period tax brackets directly instead of asking for an attendance-adjustment id', async () => {
+    const itemId = 'RQ-TAX-BRACKETS-MISSING-1'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'tax_brackets_missing',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { legal_entity_id: 'LE-TAX-1', period: '2026-08' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    expect(await screen.findByText('أضف شرائح الضريبة ثم تحقّق')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'تحقق من شرائح الضريبة' }))
+    await waitFor(() => expect(postedBodies.some((entry) => entry.id === itemId)).toBe(true))
+    expect(postedBodies.find((entry) => entry.id === itemId)?.body).toEqual({
+      resolution_kind: 'corrected',
+      resolution_ref: null,
+    })
   })
 })

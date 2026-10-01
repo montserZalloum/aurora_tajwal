@@ -3,7 +3,6 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   NoRuleResolves,
-  PeriodClosed,
   gracePolicyParameters,
   Hours,
   type AcceptOutOfRosterInput,
@@ -24,6 +23,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import {
   applyOfflineAdjustment,
   applyOfflineManualEntry,
@@ -93,29 +93,13 @@ async function selectExistingRecordForContractDay(
 }
 
 /**
- * RE-012/PD-565 — the SAME `accounting_period` fact `money/payroll/close/lock.ts`'s
- * `createAccountingPeriodLock` answers for the classifier, checked up front here, before any
- * write, so a manual entry/adjustment/out-of-roster acceptance on a closed month gets a
- * clean 409 `PeriodClosed` (E2E-013/016's own error) rather than discovering the lock only
- * when `attendanceRecordWriteHooks.run()` throws its own, differently-shaped
- * `LockedPeriodError` after the row (and its payable trace) were already written and rolled
- * back. `CONVENTIONS §4` tolerates this per-module duplication of the same guard — the same
- * choice `contract.service.ts`'s `assertNoClosedPeriodOver` and `queue-support.ts`'s own join
- * already made.
+ * RE-012/PD-565 + classification freshness (30 Sep 2026) — checked up front before any
+ * write, so an attendance input in a closed month keeps its existing 409 `PeriodClosed`, and
+ * a proposed month answers `PeriodProposed`, before the payable/classification hooks run.
+ * The shared helper keeps the open/reopened/no-row behavior identical across writers.
  */
 async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryDate: string): Promise<void> {
-  const { rows } = await tx.query<{ id: string; year_month: string }>(
-    `SELECT ap.id, trim(ap.year_month) AS year_month
-       FROM employment_contract ec
-       JOIN accounting_period ap ON ap.department_id = ec.department_id
-      WHERE ec.id = $1 AND ap.status = 'closed' AND ap.year_month = to_char($2::date, 'YYYY-MM')
-      LIMIT 1`,
-    [contractId, entryDate],
-  )
-  const closed = rows[0]
-  if (closed) {
-    throw new PeriodClosed({ periodId: closed.id, yearMonth: closed.year_month, status: 'closed' })
-  }
+  await assertNoFrozenPeriod(tx, { contractIds: [contractId], from: entryDate, to: entryDate })
 }
 
 type FullRecordDbRow = {
@@ -770,11 +754,13 @@ async function adjust(
         provenance: ctx.provenance ?? 'grid',
         importAudit: ctx.importAudit,
       }
-      await applyOfflineAdjustment(recordId, input, offline, ctx)
-      // `applyOfflineAdjustment` moves device_seconds directly and writes no
-      // `attendance_adjustment` row of its own (offline-capture.ts's own header) — a gap
-      // reported here rather than silently patched: `AttendanceWriteResult.adjustment`
-      // stays `null` for a from-to correction/repair, same as the create/accept paths.
+      const applied = await applyOfflineAdjustment(recordId, input, offline, ctx)
+      // PD-619: from-to repairs now write a neutral fold row in the same transaction.
+      // Return its persisted identity and instant just as the to_seconds arm does.
+      adjustment = mapAdjustmentRow(
+        applied.adjustmentId, recordId, input, applied.adjustmentSeconds,
+        applied.adjustmentSeconds, applied.adjustmentAt, ctx.actorId,
+      )
     }
 
     const trace = await createPayableService().payable(recordId)
@@ -786,6 +772,7 @@ async function adjust(
       )
       await createAuditWriter().write({
         actorId: ctx.actorId,
+        legalEntityId: ctx.legalEntityId,
         actorRole: ctx.actorRole,
         realm: ctx.realm,
         entityType: 'attendance_record',
@@ -915,6 +902,7 @@ async function acceptOutOfRoster(
 
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: ctx.legalEntityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'attendance_record',

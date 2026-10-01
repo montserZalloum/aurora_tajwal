@@ -15,6 +15,7 @@ import { type Tx } from '../../platform/db/tx.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { SettlementService } from './index.js'
+import { assertBookingMonthOpen } from '../payroll/index.js'
 import { createPaymentInstructionService } from './instruction.service.js'
 import {
   ensureActor,
@@ -195,6 +196,23 @@ export function createSettlementService(): SettlementService {
             details: { settlement_id: settlementId },
           })
         }
+
+        // PD-629: money never lands in a locked month — the booking month is the
+        // settlement's `period_ref` (a cycle's END month, PD-441), per the departments of
+        // its slips' contracts (PD-400, the same join as PD-625's reopen refusal).
+        const { rows: departments } = await tx.query<{ department_id: string }>(
+          `SELECT DISTINCT ec.department_id
+             FROM payslip p
+             JOIN employment_contract ec ON ec.id = p.employment_contract_id
+            WHERE p.id = ANY ($1::text[]) AND ec.department_id IS NOT NULL`,
+          [current.payslip_ids],
+        )
+        await assertBookingMonthOpen(tx, {
+          legalEntityId: String(row['legal_entity_id']),
+          yearMonth: current.period_ref,
+          departmentIds: departments.map((d) => d.department_id),
+          action: 'settle',
+        })
 
         const net = Money.of(current.net, 4)
         if (net.isNegative()) {
@@ -580,6 +598,7 @@ async function auditSettlement(
 ): Promise<void> {
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId: after.legal_entity_id,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'settlement',

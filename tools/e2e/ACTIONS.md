@@ -52,7 +52,7 @@ QA scenarios say **what business action** they perform (`e3.amendContract`, `p2.
 | a21 | listReasonCodes, addReasonCode | A-21 | Admin U-152 | verified on build e4e84ab0 — 2026-09-29 (read path smoke) | |
 | r1 | createShiftType, listShiftTypes | R-1 | HR U-133 | verified on build e4e84ab0 — 2026-09-29 (smoke incl. overnight create) | |
 | r2 | listCycles, createCycle, generatePatterns | R-2 | HR U-133 | verified on build e4e84ab0 — 2026-09-29 (read path smoke) | |
-| r3 | readPatternDays | R-3 | HR U-133 | verified on build e4e84ab0 — 2026-09-29 | |
+| r3 | readPatternDays, createPattern, editPattern, editPatternDay | R-3 | HR U-133 | read verified on build e4e84ab0 — 2026-09-29; write smoke case added in s7, not run | Authoring uses named site/department and a dated shift or rest day; `r3-write` smoke requires the guarded admin/roster QA stack. |
 | r5 | assign, readAssignments, splitAssignment, closeAssignment | R-5 | HR U-133 | verified on build e4e84ab0 — 2026-09-29 (read path smoke) | Mutations not yet smoke-mutated. |
 | t2 | acceptOutOfRosterViaDailySheet (re-export of t1), readDailySheet | T-2 | Admin U-152 | read path on build e4e84ab0 — 2026-09-29; R03 accepted-row read smoke 2026-09-30 | R03 smoke verifies the July 13 accepted marker on the target site without repeating a business write. |
 

@@ -4,6 +4,7 @@ import {
   ACCOUNTING_PERIOD_STATUS_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
+  UNAPPROVED_DAYS_BLOCKER,
   PeriodClosed,
   SameActor,
 } from '@tajwal/contracts'
@@ -128,6 +129,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'update',
           before: { status: period.status },
           after: { status: 'proposed', proposed_by: actorCtx.actorId },
@@ -211,6 +213,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'approve',
           before: { status: period.status },
           after: { status: 'closed', snapshot_run_id: run.id },
@@ -274,6 +277,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: note ? { ...actorCtx, reason: note } : actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'update',
           before: { status: period.status, proposed_by: period.proposed_by },
           after: { status, proposed_by: null, withdrawn: true },
@@ -319,6 +323,44 @@ export function createAccountingPeriodService(
             details: { period_id: period.id },
           })
         }
+        // PD-625: a free-date cycle's settlement is booked in the cycle's END month
+        // (PD-441) and carries every half's slip in `payslip_ids`. Reopening a month that
+        // holds only a NON-FINAL half would leave that settlement live over a reopened
+        // month (the per-month supersede below never matches it) — so it is REFUSED. No
+        // partial reopen, no implicit whole-cycle reopen: the operator reopens the month
+        // where the settlement is booked.
+        const { rows: spanning } = await tx.query<{
+          settlement_id: string
+          person_id: string
+          period_ref: string
+        }>(
+          `SELECT DISTINCT s.id AS settlement_id, s.person_id, s.period_ref::text AS period_ref
+             FROM settlement s
+             JOIN payslip p ON p.id = ANY (s.payslip_ids)
+             JOIN employment_contract ec ON ec.id = p.employment_contract_id
+            WHERE s.legal_entity_id = $1
+              AND s.status IN ('assembled', 'settled')
+              AND s.period_ref <> $2
+              AND p.period_ref = $2
+              AND ec.department_id = $3
+            ORDER BY period_ref, settlement_id`,
+          [period.legal_entity_id, period.year_month, period.department_id],
+        )
+        if (spanning.length > 0) {
+          const months = [...new Set(spanning.map((row) => row.period_ref))].join('، ')
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.CycleSettlementSpansPeriod,
+            status: 409,
+            messageAr:
+              `لا يمكن إعادة فتح شهر ${period.year_month}: فيه نصف أول من دورة تمتد إلى شهر لاحق، ` +
+              `وتسوية الدورة مسجّلة في شهر نهايتها (${months}). ` +
+              `أعد فتح فترة شهر ${months} بدلاً من ذلك (${spanning.length} تسوية).`,
+            messageEn:
+              `period ${period.year_month} cannot be reopened: it holds a non-final half of ` +
+              `${spanning.length} cross-month cycle settlement(s) booked in ${months} (PD-625)`,
+            details: { period_id: period.id, year_month: period.year_month, settlements: spanning },
+          })
+        }
         await tx.query(
           `UPDATE accounting_period
               SET status = 'reopened', reopened_by = $2, reopened_at = now(),
@@ -340,6 +382,7 @@ export function createAccountingPeriodService(
         await writePeriodAudit({
           ctx: actorCtx,
           entityId: period.id,
+          legalEntityId: period.legal_entity_id,
           action: 'update',
           before: { status: 'closed' },
           after: {
@@ -473,6 +516,17 @@ export async function overrideBlocker(
       messageAr: 'سبب تجاوز البند الحاجب للإقفال مطلوب (رمز سبب أو ملاحظة)',
       messageEn: 'override-blocker requires a reason_code_id or a note (BR-16)',
       details: { period_id: period.id },
+    })
+  }
+
+  // PD-624: pending person-days are approved through the chain, never waved through.
+  if (input.queue_item_id.startsWith(`${UNAPPROVED_DAYS_BLOCKER}:`)) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'لا يمكن تجاوز أيام العمل بانتظار الاعتماد — تُعتمد الأيام عبر سلسلة الاعتماد',
+      messageEn: 'unapproved person-days cannot be overridden; approve them through the chain (PD-624)',
+      details: { period_id: period.id, queue_item_id: input.queue_item_id },
     })
   }
 

@@ -1,6 +1,6 @@
 import { ulid } from 'ulid'
 import { appPool } from '../../../platform/db/pool.js'
-import { withTransaction } from '../../../platform/db/tx.js'
+import { withTransaction, type Tx } from '../../../platform/db/tx.js'
 import { createHookRegistry } from '../../../platform/hooks.js'
 
 /**
@@ -27,7 +27,7 @@ export const classificationRequestHooks = createHookRegistry<ClassificationReque
 )
 
 export type EnqueueClassificationRequestsOptions = {
-  sourceKind: 'import' | 'import_rerun' | 'badge_reprocess' | 'backfill'
+  sourceKind: 'import' | 'import_rerun' | 'badge_reprocess' | 'backfill' | 'manual' | 'sweep' | 'rule_activation'
   sourceRef: string | null
   actorId: string | null
   legalEntityId: string
@@ -39,10 +39,75 @@ type GroupRow = {
   period: string
 }
 
-type RequestScope = {
+export type ClassificationRequestScope = {
   scopeKind: 'department' | 'contract'
   scopeRef: string
   period: string
+}
+
+export type EnqueuedClassificationRequestScope = {
+  scope: ClassificationRequestScope
+  requestId: string
+}
+
+/** Insert/coalesce known scopes on the caller's transaction (used by activation and sweep). */
+export async function enqueueClassificationRequestScopes(
+  tx: Tx,
+  scopes: readonly ClassificationRequestScope[],
+  options: EnqueueClassificationRequestsOptions,
+): Promise<EnqueuedClassificationRequestScope[]> {
+  const enqueued: EnqueuedClassificationRequestScope[] = []
+  for (const scope of scopes) {
+    const lockKey = JSON.stringify([
+      options.legalEntityId,
+      scope.scopeKind,
+      scope.scopeRef,
+      scope.period,
+    ])
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey])
+    const { rows } = await tx.query<{ id: string }>(
+      `INSERT INTO classification_request
+         (id, legal_entity_id, scope_kind, scope_ref, period, source_kind, source_kinds,
+          source_ref, source_refs, requested_by)
+       VALUES ($1, $2, $3, $4, $5, $6, ARRAY[$6]::text[], $7,
+               CASE WHEN $7::text IS NULL THEN '{}'::text[] ELSE ARRAY[$7::text] END,
+               $8)
+       ON CONFLICT (legal_entity_id, scope_kind, scope_ref, period)
+         WHERE status = 'pending'
+       DO UPDATE SET
+         source_ref = COALESCE(classification_request.source_ref, EXCLUDED.source_ref),
+         source_refs = CASE
+           WHEN EXCLUDED.source_ref IS NULL
+             OR EXCLUDED.source_ref = ANY(classification_request.source_refs)
+             THEN classification_request.source_refs
+           ELSE array_append(classification_request.source_refs, EXCLUDED.source_ref)
+         END,
+         source_kinds = (
+           SELECT array_agg(DISTINCT source_kind ORDER BY source_kind)
+             FROM unnest(classification_request.source_kinds ||
+                         ARRAY[classification_request.source_kind]::text[] ||
+                         EXCLUDED.source_kinds) AS source_kinds(source_kind)
+         ),
+         requested_by = CASE WHEN EXCLUDED.source_kind = 'rule_activation'
+                             THEN EXCLUDED.requested_by
+                             ELSE classification_request.requested_by END
+       RETURNING id`,
+      [
+        ulid(),
+        options.legalEntityId,
+        scope.scopeKind,
+        scope.scopeRef,
+        scope.period,
+        options.sourceKind,
+        options.sourceRef,
+        options.actorId,
+      ],
+    )
+    const requestId = rows[0]?.id
+    if (!requestId) throw new Error('classification request enqueue returned no row')
+    enqueued.push({ scope, requestId })
+  }
+  return enqueued
 }
 
 /**
@@ -66,7 +131,7 @@ export async function enqueueClassificationRequests(
     [recordIds, options.legalEntityId],
   )
 
-  const scopes = new Map<string, RequestScope>()
+  const scopes = new Map<string, ClassificationRequestScope>()
   for (const row of rows) {
     const scopeKind = row.department_id === null ? 'contract' : 'department'
     const scopeRef = row.department_id ?? row.employment_contract_id
@@ -74,46 +139,10 @@ export async function enqueueClassificationRequests(
     scopes.set(key, { scopeKind, scopeRef, period: row.period })
   }
 
-  await withTransaction(async (tx) => {
-    for (const scope of scopes.values()) {
-      const lockKey = JSON.stringify([
-        options.legalEntityId,
-        scope.scopeKind,
-        scope.scopeRef,
-        scope.period,
-      ])
-      await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [lockKey])
-      await tx.query(
-        `INSERT INTO classification_request
-           (id, legal_entity_id, scope_kind, scope_ref, period, source_kind,
-            source_ref, source_refs, requested_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7,
-                 CASE WHEN $7::text IS NULL THEN '{}'::text[] ELSE ARRAY[$7::text] END,
-                 $8)
-         ON CONFLICT (legal_entity_id, scope_kind, scope_ref, period)
-           WHERE status = 'pending'
-         DO UPDATE SET
-           source_ref = COALESCE(classification_request.source_ref, EXCLUDED.source_ref),
-           source_refs = CASE
-             WHEN EXCLUDED.source_ref IS NULL
-               OR EXCLUDED.source_ref = ANY(classification_request.source_refs)
-               THEN classification_request.source_refs
-             ELSE array_append(classification_request.source_refs, EXCLUDED.source_ref)
-           END`,
-        [
-          ulid(),
-          options.legalEntityId,
-          scope.scopeKind,
-          scope.scopeRef,
-          scope.period,
-          options.sourceKind,
-          options.sourceRef,
-          options.actorId,
-        ],
-      )
-    }
-  })
+  const enqueued = await withTransaction((tx) =>
+    enqueueClassificationRequestScopes(tx, [...scopes.values()], options),
+  )
 
   if (scopes.size > 0) await classificationRequestHooks.run({ legalEntityId: options.legalEntityId })
-  return scopes.size
+  return enqueued.length
 }

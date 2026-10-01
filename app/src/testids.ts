@@ -69,7 +69,7 @@ export const TESTIDS = {
     pager: 'a8-pager', unarchive: 'a8-unarchive', unconfirm: 'a8-unconfirm', confirmBlock: 'a8-confirm-holiday', archive: 'a8-archive',
   },
   a9: {
-    newRuleSet: 'a9-new-rule-set', row: 'a9-row', dryRunPeriod: 'a9-dry-run-period', dryRun: 'a9-dry-run',
+    newRuleSet: 'a9-new-rule-set', row: 'a9-row', dryRunPeriod: 'a9-dry-run-period', dryRun: 'a9-dry-run', dryRunProgress: 'a9-dry-run-progress',
     compare: 'a9-compare', activate: 'a9-activate', retire: 'a9-retire', versionTabs: 'a9-version-tabs',
     activationReason: 'a9-activation-reason', effectiveFrom: 'a9-effective-from', recomputePreview: 'a9-recompute-preview', activationRefusal: 'a9-activation-refusal', confirmActivation: 'a9-confirm-activation',
     retirementReason: 'a9-retirement-reason', confirmRetirement: 'a9-confirm-retirement',
@@ -221,6 +221,8 @@ export const TESTIDS = {
     projectFrom: 'r2-project-from', generate: 'r2-generate', generateDialog: 'dialog-generate-cycle',
     generateFrom: 'r2-generate-from', generateTo: 'r2-generate-to', periodKind: 'r2-period-kind', patternCode: 'r2-pattern-code',
     pager: 'r2-pager', openPatterns: 'r2-open-patterns', closeGenerate: 'r2-close-generate', previewRow: 'r2-row', error: 'r2-error',
+    generatedState: 'r2-generated-state', generatedPatterns: 'r2-generated-patterns', generatedRow: 'r2-generated-row',
+    regenerate: 'r2-regenerate', duplicateWarning: 'r2-duplicate-warning', useExisting: 'r2-use-existing', generateMode: 'r2-generate-mode',
   },
   r3: {
     row: 'r3-row', name: 'r3-name', shiftType: 'r3-shift-type', save: 'r3-save',
@@ -228,6 +230,10 @@ export const TESTIDS = {
     pager: 'r3-pager', detailsDialog: 'dialog-pattern-details', openCycle: 'r3-open-cycle', duplicateRow: 'r3-row', error: 'r3-error',
     markDuplicate: 'r3-mark-duplicate', markDialog: 'dialog-mark-pattern-duplicate', markReason: 'r3-mark-reason', confirmMark: 'r3-confirm-mark',
     createDialog: 'dialog-create-pattern', cancelMark: 'r3-cancel-mark',
+    addPattern: 'r3-add-pattern', editDialog: 'dialog-edit-pattern', editDays: 'r3-edit-days',
+    daysDialog: 'dialog-edit-pattern-days', code: 'r3-code', site: 'r3-site', department: 'r3-department',
+    nameEn: 'r3-name-en', periodKind: 'r3-period-kind', periodStart: 'r3-period-start', periodEnd: 'r3-period-end',
+    dayDate: 'r3-day-date', dayKind: 'r3-day-kind', saveDay: 'r3-save-day', person: 'r3-person',
   },
   r5: {
     addAssignment: 'r5-add-assignment', row: 'r5-row', person: 'r5-person', site: 'r5-site',
@@ -295,6 +301,7 @@ export const TESTIDS = {
     blocksKind: 't7-blocks-kind', kind: 't7-kind', siteFilter: 't7-site-filter', assigneeFilter: 't7-assignee-filter',
     overdueOnly: 't7-overdue-only', pager: 't7-pager', backToList: 't7-back-to-list', candidateChoice: 't7-candidate-choice',
     identifierMappingLink: 't7-identifier-mapping-link', importBatchLink: 't7-import-batch-link', error: 't7-error',
+    contractCandidate: 't7-contract-candidate', assignedContractConfirm: 't7-assigned-contract-confirm', repairRoute: 't7-repair-route',
     negativeNetPayslipLink: 't7-negative-net-payslip-link',
     geographicRecordSubject: 't7-geographic-record-subject',
     assignee: 't7-assignee', resolve: 't7-resolve', defer: 't7-defer', escalate: 't7-escalate',
@@ -394,6 +401,7 @@ export const TESTIDS = {
     confirmReopen: 'p11-confirm-reopen', reopenNote: 'p11-reopen-note', confirmOverride: 'p11-confirm-override', overrideReason: 'p11-override-reason', overrideNote: 'p11-override-note',
     payrollRunLink: 'p11-payroll-run-link', classificationLink: 'p11-classification-link', auditPager: 'p11-audit-pager', periodsPager: 'p11-periods-pager',
     blockerRunLink: 'p11-blocker-run-link', blockerLink: 'p11-blocker-link',
+    unapprovedDays: 'p11-unapproved-days', unapprovedDay: 'p11-unapproved-day',
   },
   p12: {
     person: 'p12-person', month: 'p12-month', assemble: 'p12-assemble',

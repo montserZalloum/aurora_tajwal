@@ -805,7 +805,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
     expect(stored.rows).toEqual([{ kind: 'correction', to_seconds: requestedTo }])
   })
 
-  it('BD-A29: record detail reads every persisted adjustment and audits the read', async () => {
+  it('BD-A29: record detail reads every persisted adjustment without a read audit', async () => {
     const { contractId, departmentId } = await seedCoveredContract()
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contractId,
@@ -842,7 +842,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'read'`,
       [record.id],
     )
-    expect(audits.rows).toHaveLength(1)
+    expect(audits.rows).toHaveLength(0)
     const updatesAfter = await ownerPool().query(
       `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'update'`,
       [record.id],
@@ -857,7 +857,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         `SELECT id FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1 AND action = 'read'`,
         [record.id],
       )
-      expect(servedReads.rows).toHaveLength(1)
+      expect(servedReads.rows).toHaveLength(0)
     } finally {
       await secondEntity.cleanup()
     }

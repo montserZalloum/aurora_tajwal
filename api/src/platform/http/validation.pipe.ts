@@ -2,6 +2,9 @@ import { Injectable, type PipeTransform } from '@nestjs/common'
 import { DOMAIN_ERROR_CODES, DomainError, type FieldError } from '@tajwal/contracts'
 import type { ZodType } from 'zod'
 
+/** Lets the OpenAPI route describe the exact schema enforced by this pipe. */
+export const ZOD_BODY_SCHEMA = Symbol('tajwal:zod-body-schema')
+
 /**
  * The body-shape gate CONVENTIONS §4/§6 asks for: the SAME zod schema a form
  * would validate with, applied here so a malformed payload fails with the one
@@ -19,6 +22,7 @@ import type { ZodType } from 'zod'
 export function zodBody<T>(schema: ZodType<T>): PipeTransform<unknown, T> {
   @Injectable()
   class ZodBodyPipe implements PipeTransform<unknown, T> {
+    readonly [ZOD_BODY_SCHEMA] = schema
     transform(value: unknown): T {
       const parsed = schema.safeParse(value)
       if (parsed.success) return parsed.data

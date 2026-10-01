@@ -16,17 +16,19 @@ import { Modal } from '../../ui/Modal'
 import { SearchSelect } from '../../ui/SearchSelect'
 import { HelpHint } from '../../ui/HelpHint'
 import { cn } from '../../lib/utils'
-import { MONTHS_AR, DAYS_AR } from '../../lib/format'
+import { MONTHS_AR, DAYS_AR, fmtDateTime } from '../../lib/format'
+import { parseIntegerInput } from '../../lib/integer-input'
 import {
   PERIOD_KINDS,
   useCreateCycle,
   useCycle,
+  useCycleGeneratedPatterns,
   useCycles,
   useGenerateCycle,
   useShiftTypes,
   useUpdateCycle,
 } from '../../api/rostering'
-import type { CycleRow, PeriodKind } from '../../api/rostering'
+import type { CycleRow, GeneratedCyclePattern, PeriodKind } from '../../api/rostering'
 import { useDepartments, useSites } from '../../api/org'
 import { useDepartmentNames, usePatternNames } from '../../api/name-resolvers'
 import type { ScreenDef } from '../../nav/screens'
@@ -97,7 +99,7 @@ const newSegment = (shiftId = '', days = ''): SegmentDraft => ({ key: `seg-${++s
 /** `''` in the picker is rest — `shift_type_id: null` on the wire. */
 const REST_OPTION = { value: '', label: 'راحة', hint: 'بدون شفت' }
 
-const segmentDays = (seg: SegmentDraft) => Number.parseInt(seg.days, 10) || 0
+const segmentDays = (seg: SegmentDraft) => parseIntegerInput(seg.days) || 0
 const toSequence = (segments: readonly SegmentDraft[]): CycleSegment[] =>
   segments.map((seg) => ({ shift_type_id: seg.shiftId || null, days: segmentDays(seg) }))
 
@@ -314,7 +316,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       code: selected.code,
       name_ar: selected.name_ar,
       cycle_length_days: selected.cycle_length_days,
-      boundary_day: draft.boundaryDay === '' ? null : Number.parseInt(draft.boundaryDay, 10),
+      boundary_day: draft.boundaryDay === '' ? null : parseIntegerInput(draft.boundaryDay),
       anchor_date: draft.anchorDate,
       shift_sequence: toSequence(draft.segments),
       transition_day_rule: draft.transitionRule,
@@ -352,7 +354,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [createForm, setCreateForm] = useState<CreateForm>(emptyCreateForm)
   const [createError, setCreateError] = useState<string | null>(null)
-  const createLength = Number.parseInt(createForm.length, 10)
+  const createLength = parseIntegerInput(createForm.length)
   const createCoverageProblem = coverageProblem(createForm.segments, createLength)
   const createDepartmentsQuery = useDepartments(createForm.siteId || undefined)
   const createDepartments = createForm.siteId ? createDepartmentsQuery.data?.rows ?? [] : []
@@ -389,12 +391,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [generateOpen, setGenerateOpen] = useState(false)
   const [generateForm, setGenerateForm] = useState<GenerateForm>(emptyGenerateForm)
 
-  function openGenerate() {
+  // PD-628: what this cycle already generated — R-2's «generated» state, and the identity
+  // (code + period type + start date) a regeneration must repeat to update a snapshot in place.
+  const generatedQuery = useCycleGeneratedPatterns(selected?.id)
+  const generatedPatterns = generatedQuery.data ?? []
+
+  function openGenerate(from?: GeneratedCyclePattern) {
     if (!selected) return
     generateCycle.reset()
-    setGenerateForm(emptyGenerateForm)
+    setGenerateForm(
+      from
+        ? { from: from.period_start, to: from.period_end, periodKind: from.period_kind, code: from.code }
+        : emptyGenerateForm,
+    )
     setGenerateOpen(true)
   }
+
+  // The same code under another type or start date is a SECOND snapshot, not an update.
+  const typedCode = generateForm.code.trim()
+  const sameCode = typedCode === '' ? [] : generatedPatterns.filter((p) => p.code === typedCode)
+  const updatesExisting = sameCode.find(
+    (p) => p.period_kind === generateForm.periodKind && p.period_start === generateForm.from,
+  )
+  const duplicateOf = updatesExisting ? undefined : sameCode[0]
 
   function submitGenerate() {
     if (!selected) return
@@ -467,6 +486,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Badge tone={c.scope_department_id === null ? 'amber' : 'slate'}>{scopeLabelOf(c)}</Badge>
                       <span className="text-slate-500">الطول <Num value={c.cycle_length_days} kind="int" bold className="mx-0.5" /> يوم</span>
                       {flippingOf(c) ? <Badge tone="amber" dot>متبادلة</Badge> : <Badge tone="slate">ثابتة</Badge>}
+                      <span data-testid={TESTIDS.r2.generatedState} data-generated={c.generated_pattern_count > 0 ? 'yes' : 'no'}>
+                        {c.generated_pattern_count > 0
+                          ? <Badge tone="emerald" dot>مولَّدة · <Num value={c.generated_pattern_count} kind="int" /></Badge>
+                          : <Badge tone="slate">غير مولَّدة</Badge>}
+                      </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {c.shift_sequence.map((seg, i) => (
@@ -550,9 +574,48 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               icon={<Wand2 className="w-3.5 h-3.5" />}
               refId="FR-ROS-3c"
               className="shrink-0"
-              actions={<Button data-testid={TESTIDS.r2.generate} variant="primary" onClick={openGenerate}>توليد</Button>}
+              actions={<Button data-testid={TESTIDS.r2.generate} variant="primary" onClick={() => openGenerate()}>توليد</Button>}
             >
-              <p className="text-[11px] text-slate-500">يولّد نمط روستر واحداً أو أكثر من هذه الدورة عبر مدى تواريخ محدَّد، ويعرض المطلوب وساعات الروستر لكل شهر قبل أي التزام (CONVENTIONS §4).</p>
+              <p className="text-[11px] text-slate-500">يولّد نمط روستر من هذه الدورة عبر مدى تواريخ محدَّد، ويعرض المطلوب وساعات الروستر لكل شهر قبل أي التزام. لا يمكن إسناد الدورة لموظف في «الإسناد» قبل توليد نمط منها مرة واحدة على الأقل.</p>
+              <div data-testid={TESTIDS.r2.generatedPatterns} className="mt-2">
+                {generatedQuery.isError ? (
+                  <div className="text-[11px] text-red-600">تعذّر تحميل الأنماط المولَّدة</div>
+                ) : generatedQuery.isPending ? null : generatedPatterns.length === 0 ? (
+                  <Callout tone="amber" icon={<Info className="w-3.5 h-3.5" />} title="لم تُولَّد أنماط من هذه الدورة بعد">
+                    اضغط «توليد» لإنشاء أول نمط حتى تظهر الدورة في شاشة الأنماط ويمكن إسنادها للموظفين.
+                  </Callout>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-slate-600">
+                      الأنماط المولَّدة من هذه الدورة — تتحدّث تلقائياً عند حفظ أي تعديل على الدورة، ومعها روستر الموظفين، ما عدا أيام الأشهر المقفلة أو المقترح إقفالها.
+                    </div>
+                    <table className="w-full text-[11px]">
+                      <thead>
+                        <tr className="text-slate-400 text-right">
+                          <th className="font-normal py-1">الرمز</th>
+                          <th className="font-normal">نوع الفترة</th>
+                          <th className="font-normal">المدى</th>
+                          <th className="font-normal">آخر توليد</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {generatedPatterns.map((p) => (
+                          <tr key={p.roster_pattern_id} data-testid={TESTIDS.r2.generatedRow} data-row-key={p.code}>
+                            <td className="py-1"><Code className="font-bold">{p.code}</Code></td>
+                            <td>{PERIOD_KIND_LABELS[p.period_kind]}</td>
+                            <td><Code>{p.period_start}</Code> ← <Code>{p.period_end}</Code></td>
+                            <td className="num">{p.last_generated_at ? fmtDateTime(p.last_generated_at) : '—'}</td>
+                            <td className="text-left">
+                              <Button data-testid={TESTIDS.r2.regenerate} onClick={() => openGenerate(p)}>إعادة التوليد</Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </Card>
 
             <Card
@@ -691,8 +754,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {summary.patterns.map((pattern) => (
               <div key={pattern.roster_pattern_id + pattern.code} className="border border-slate-200 rounded p-2 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold text-slate-800">
+                  <span className="text-[12px] font-bold text-slate-800 inline-flex items-center gap-2">
                     {patternNames.byId.get(pattern.roster_pattern_id) ?? 'نمط مولّد'}
+                    <span data-testid={TESTIDS.r2.generateMode} data-mode={pattern.mode}>
+                      {pattern.mode === 'create' ? <Badge tone="emerald">نمط جديد</Badge> : <Badge tone="blue">تحديث نمط موجود</Badge>}
+                    </span>
                   </span>
                   <span className="text-[10px] text-slate-500">
                     أيام العمل <Num value={pattern.work_days} kind="int" bold /> · أيام الراحة <Num value={pattern.rest_days} kind="int" bold /> · أيام الحد المقسومة <Num value={pattern.boundary_split_days} kind="int" bold />
@@ -721,8 +787,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {generateCycle.error.messageAr || generateCycle.error.messageEn}
               </Callout>
             )}
-            <Callout data-testid={TESTIDS.r2.generateRangeNote} tone="blue" title="هذا المدى للمعاينة فقط">
-              الدورة لا تبدأ من «من تاريخ» — موضعها يُحسب من تاريخ المرجع في الاتجاهين. ومَن يُسنَد إلى نمط مولَّد من هذه الدورة يتبع الدورة نفسها طوال مدة إسناده، قبل هذا المدى وبعده، فلا حاجة لتوليد كل شهر حتى لا يفقد الموظفون روسترهم.
+            <Callout data-testid={TESTIDS.r2.generateRangeNote} tone="blue" title="ماذا يعني هذا المدى؟">
+              <ul className="list-disc ps-4 space-y-1">
+                <li>يحدّد الأيام التي تُحفظ وتظهر في النمط المولَّد فقط.</li>
+                <li>لا يغيّر بداية الدورة: موضع كل يوم يُحسب من «تاريخ بداية الدورة»، قبله وبعده.</li>
+                <li>لا يحدّ روستر الموظفين: مَن يُسنَد إلى هذا النمط يتبع الدورة طوال مدة إسناده، حتى خارج هذا المدى — فلا حاجة لتوليد نمط جديد كل شهر.</li>
+              </ul>
             </Callout>
             <div className="grid grid-cols-2 gap-3">
               <Field label="من تاريخ" required>
@@ -731,15 +801,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label="إلى تاريخ" required>
                 <Input data-testid={TESTIDS.r2.generateTo} type="date" numeric value={generateForm.to} onChange={(e) => setGenerateForm((f) => ({ ...f, to: e.target.value }))} />
               </Field>
-              <Field label="نوع الفترة" required>
+              <Field label="نوع الفترة" required hint="تصنيف يظهر في شاشة الأنماط فقط — لا يغيّر الأيام ولا روستر الموظفين">
                 <Select data-testid={TESTIDS.r2.periodKind} value={generateForm.periodKind} onChange={(e) => setGenerateForm((f) => ({ ...f, periodKind: e.target.value as PeriodKind }))}>
                   {PERIOD_KINDS.map((k) => <option key={k} value={k}>{PERIOD_KIND_LABELS[k]}</option>)}
                 </Select>
               </Field>
-              <Field label="رمز النمط" required>
+              <Field label="رمز النمط" required hint="رمز النمط الجديد الذي سيُنشأ من هذه الدورة — إدخال رمز موجود بنفس النوع وتاريخ البداية يحدّث ذلك النمط بدل إنشاء نسخة">
                 <Input data-testid={TESTIDS.r2.patternCode} value={generateForm.code} onChange={(e) => setGenerateForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} numeric />
               </Field>
             </div>
+            {updatesExisting && (
+              <div data-testid={TESTIDS.r2.duplicateWarning} data-kind="update">
+                <Callout tone="blue" title="سيُحدَّث نمط موجود">
+                  النمط «{updatesExisting.code}» بنفس النوع وتاريخ البداية موجود — التوليد يحدّث أيامه بدل إنشاء نسخة، ولا يغيّر أيام الأشهر المقفلة.
+                </Callout>
+              </div>
+            )}
+            {duplicateOf && (
+              <div data-testid={TESTIDS.r2.duplicateWarning} data-kind="duplicate">
+                <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="سيُنشأ نمط ثانٍ بنفس الرمز">
+                  <div className="space-y-1.5">
+                    <div>
+                      يوجد نمط «{duplicateOf.code}» من هذه الدورة بنوع «{PERIOD_KIND_LABELS[duplicateOf.period_kind]}» يبدأ في <Code>{duplicateOf.period_start}</Code>.
+                      اختلاف النوع أو تاريخ البداية يُنشئ نمطاً آخر بنفس الرمز. لتحديث الموجود استخدم نوعه وتاريخ بدايته.
+                    </div>
+                    <Button
+                      data-testid={TESTIDS.r2.useExisting}
+                      onClick={() => setGenerateForm((f) => ({ ...f, periodKind: duplicateOf.period_kind, from: duplicateOf.period_start }))}
+                    >
+                      استخدم نوع النمط الموجود وتاريخ بدايته
+                    </Button>
+                  </div>
+                </Callout>
+              </div>
+            )}
           </>
         )}
       </Modal>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound, RefreshCw, X } from 'lucide-react'
+import { Grid3x3, GitMerge, AlertTriangle, Filter, UserRound, RefreshCw, X, Plus } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -23,11 +23,13 @@ import {
   usePatterns,
 } from '../../api/rostering'
 import type { DuplicateCandidate, PatternRow, StoredPeriodKind } from '../../api/rostering'
+import { patternListResponseSchema, type PatternDayRow } from '@tajwal/contracts'
 import { useSites } from '../../api/org'
 import { useDepartmentNames, usePatternNames, usePersonNames, useShiftTypeNames } from '../../api/name-resolvers'
 import { useMe } from '../../api/auth'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
+import { PatternEditor, PatternDayEditor } from './R03/PatternEditor'
 
 /**
  * R-3 «سجل الأنماط» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec §4, §5,
@@ -38,6 +40,7 @@ import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
  * PatternScopeRequired`, shown here rather than swallowed into an empty table. The
  * duplicates finder PROPOSES a pair whose days are cell-for-cell identical; marking one
  * sets `dedup_of_pattern_id` and moves NOTHING — no assignment, no member, no hours.
+ * PD-619 adds authoring for holders of `rostering.pattern.write`; generated days stay locked.
  */
 
 const PERIOD_KIND_LABELS: Record<StoredPeriodKind, string> = {
@@ -67,15 +70,18 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 }
 
 /**
- * One pattern, read-only: where it applies, where it came from, and its days in the month on
- * screen. Nothing here writes — a generated pattern's days are its cycle's (R-2).
+ * One pattern's origin, scope and days in the selected month. Only authored patterns expose
+ * edit controls; generated days belong to their cycle (R-2).
  */
 function PatternDetailsModal({
-  pattern, period, siteName, onClose,
+  pattern, period, siteName, canWrite, onEdit, onEditDays, onClose,
 }: {
   pattern: PatternRow | null
   period: string
   siteName: (id: string) => string
+  canWrite: boolean
+  onEdit: () => void
+  onEditDays: (days: PatternDayRow[]) => void
   onClose: () => void
 }) {
   const navigate = useNavigate()
@@ -94,8 +100,8 @@ function PatternDetailsModal({
   const daysQuery = usePatternDays(pattern?.id, bounds ?? {})
   const days = daysQuery.data?.rows ?? []
   const shiftIds = useMemo(
-    () => Array.from(new Set(days.flatMap((d) => (d.shift_type_id ? [d.shift_type_id] : [])))),
-    [days],
+    () => Array.from(new Set((daysQuery.data?.rows ?? []).flatMap((d) => (d.shift_type_id ? [d.shift_type_id] : [])))),
+    [daysQuery.data?.rows],
   )
   const shiftNames = useShiftTypeNames(shiftIds)
 
@@ -108,7 +114,13 @@ function PatternDetailsModal({
       icon={<Grid3x3 className="w-4 h-4" />}
       refId="BR-14"
       width="max-w-3xl"
-      footer={<Button data-testid={TESTIDS.dialog.confirm} variant="primary" onClick={onClose}>إغلاق</Button>}
+      footer={<>
+        {canWrite && pattern?.authored && <>
+          <Button data-testid={TESTIDS.r3.edit} variant="secondary" onClick={onEdit}>تعديل البيانات</Button>
+          <Button data-testid={TESTIDS.r3.editDays} variant="secondary" onClick={() => onEditDays(days)}>تحرير الأيام</Button>
+        </>}
+        <Button data-testid={TESTIDS.dialog.confirm} variant="primary" onClick={onClose}>إغلاق</Button>
+      </>}
     >
       {pattern && (
         <div className="space-y-3">
@@ -216,7 +228,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [cycleFilter, setCycleFilter] = useState(() => searchParams.get('cycle') ?? '')
   const { page, limit, setPage, resetPage } = usePage()
   const cycleQuery = useCycle(cycleFilter || undefined)
-  const [detailsOf, setDetailsOf] = useState<PatternRow | null>(null)
+  const [detailsId, setDetailsId] = useState<string | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [daysOpen, setDaysOpen] = useState(false)
+  const [editingDays, setEditingDays] = useState<PatternDayRow[]>([])
+  const me = useMe()
+  const canWrite = me.data?.permissions.includes('rostering.pattern.write') ?? false
 
   const sitesQuery = useSites()
   const sites = sitesQuery.data?.rows ?? []
@@ -227,7 +245,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const patternsQuery = usePatterns(cycleFilter
     ? { period, site: siteFilter || undefined, cycle: cycleFilter, ...OPTION_PAGE }
     : { period, site: siteFilter || undefined, page, limit })
-  const patterns = patternsQuery.data?.rows ?? []
+  const parsedPatterns = patternsQuery.data ? patternListResponseSchema.safeParse(patternsQuery.data) : null
+  const patternData = parsedPatterns?.success ? parsedPatterns.data : undefined
+  const patterns = patternData?.rows ?? []
+  const detailsOf = patterns.find((p) => p.id === detailsId) ?? null
   const patternOf = (id: string) => patterns.find((p) => p.id === id)
 
   const duplicatesQuery = usePatternDuplicates({ period, site: siteFilter || undefined })
@@ -237,9 +258,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const patternNameOf = (id: string, projected?: string | null) =>
     projected ?? patternOf(id)?.name_ar ?? '—'
 
-  const generatedCount = patternsQuery.data?.totals.generated_count ?? 0
-  const personalCount = patternsQuery.data?.totals.personal_count ?? 0
-  const totalHours = (patternsQuery.data?.totals.period_seconds_total ?? 0) / 3600
+  const generatedCount = patternData?.totals.generated_count ?? 0
+  const personalCount = patternData?.totals.personal_count ?? 0
+  const totalHours = (patternData?.totals.period_seconds_total ?? 0) / 3600
   const duplicateCount = duplicatesQuery.data?.total_row_count ?? 0
 
   // ── mark a duplicate — a note a human leaves, nothing is merged (FR-ROS-9) ──
@@ -306,6 +327,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     <Page
       screen={screen}
       icon={<Grid3x3 className="w-4 h-4" />}
+      actions={canWrite && <Button data-testid={TESTIDS.r3.addPattern} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setCreateOpen(true)}>نمط مؤلَّف جديد</Button>}
       toolbar={
         <>
           <Control label="الفترة">
@@ -340,7 +362,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     >
       <div className="grid grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="عدد الأنماط" value={<Num value={patternsQuery.data?.total_row_count ?? 0} kind="int" />} icon={<Grid3x3 className="w-4 h-4" />} tone="blue" context={<span><Num value={generatedCount} kind="int" /> مولَّد · <Num value={patternsQuery.data?.totals.personal_count ?? 0} kind="int" /> شخصي</span>} />
+        <KpiCard label="عدد الأنماط" value={<Num value={patternData?.total_row_count ?? 0} kind="int" />} icon={<Grid3x3 className="w-4 h-4" />} tone="blue" context={<span><Num value={generatedCount} kind="int" /> مولَّد · <Num value={personalCount} kind="int" /> شخصي</span>} />
         <KpiCard label="إجمالي ساعات الفترة" value={<Num value={totalHours} kind="hours" />} icon={<Grid3x3 className="w-4 h-4" />} tone="cyan" context="على كامل الفترة" />
         <KpiCard label="أزواج تكرار مكتشفة" value={<Num value={duplicateCount} kind="int" tone={duplicateCount ? 'bad' : 'good'} />} icon={<GitMerge className="w-4 h-4" />} tone={duplicateCount ? 'amber' : 'slate'} context="FR-ROS-9" />
         <KpiCard label="أنماط شخصية" value={<Num value={personalCount} kind="int" />} icon={<UserRound className="w-4 h-4" />} tone="purple" context="مُسنَدة لشخص واحد (B4)" />
@@ -349,25 +371,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Card
         title="سجل الأنماط" icon={<Grid3x3 className="w-3.5 h-3.5" />} refId="BR-14" dense bodyClass="flex-1 min-h-0 overflow-auto"
         className="min-h-[280px] flex-1"
-        footer={patternsQuery.data && (
+        footer={patternData && (
           <div className="flex items-center justify-between gap-3">
-            <RowCount n={patternsQuery.data.total_row_count} label="نمط" />
-            {!cycleFilter && <Pager data-testid={TESTIDS.r3.pager} page={page} limit={limit} totalRowCount={patternsQuery.data.total_row_count} onPage={setPage} />}
+            <RowCount n={patternData.total_row_count} label="نمط" />
+            {!cycleFilter && <Pager data-testid={TESTIDS.r3.pager} page={page} limit={limit} totalRowCount={patternData.total_row_count} onPage={setPage} />}
           </div>
         )}
       >
-        {patternsQuery.isError ? (
+        {patternsQuery.isError || parsedPatterns?.success === false ? (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل الأنماط" className="m-3">
-            {patternsQuery.error.messageAr || patternsQuery.error.messageEn}
+            {patternsQuery.error?.messageAr || 'تعذّر التحقق من بيانات الأنماط' }
           </Callout>
         ) : (
           <DataTable rowTestId={TESTIDS.r3.row}
             cols={cols}
             rows={patterns}
             rowKey={(p) => p.id}
-            onRowClick={(p) => setDetailsOf(p)}
-            totals={patternsQuery.data?.totals}
-            totalRowCount={patternsQuery.data?.total_row_count}
+            onRowClick={(p) => setDetailsId(p.id)}
+            totals={patternData?.totals}
+            totalRowCount={patternData?.total_row_count}
             footer
             countLabel="نمط"
             empty={period ? (cycleFilter ? 'لا توجد أنماط مولَّدة من هذه الدورة في هذه الفترة' : 'لا توجد أنماط لهذه الفترة') : 'اختر الفترة لعرض الأنماط (BR-14)'}
@@ -416,7 +438,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Card>
 
-      <PatternDetailsModal pattern={detailsOf} period={period} siteName={siteNameOf} onClose={() => setDetailsOf(null)} />
+      <PatternDetailsModal pattern={detailsOf} period={period} siteName={siteNameOf} canWrite={canWrite}
+        onEdit={() => setEditOpen(true)} onEditDays={(days) => { setEditingDays(days); setDaysOpen(true) }}
+        onClose={() => setDetailsId(null)} />
+      {createOpen && <PatternEditor open pattern={null} period={period} site={siteFilter} sites={sites} onClose={() => setCreateOpen(false)} />}
+      {editOpen && <PatternEditor open pattern={detailsOf} period={period} site={siteFilter} sites={sites} onClose={() => setEditOpen(false)} />}
+      {daysOpen && <PatternDayEditor open pattern={detailsOf} period={period} days={editingDays} onClose={() => setDaysOpen(false)} />}
 
       <Modal
         data-testid={TESTIDS.r3.markDialog}

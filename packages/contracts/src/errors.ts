@@ -131,6 +131,8 @@ export const DOMAIN_ERROR_CODES = {
    * the last invoice was raised under.
    */
   DatedRowStarted: 'DatedRowStarted',
+  /** PD-619: an active overtime grant already covers this person or scope and dates. 409. */
+  OvertimeGrantOverlap: 'OvertimeGrantOverlap',
   /**
    * `POST /sites` with a code another site already carries. 409, `details` = `{ code }`.
    * `site.code` is UNIQUE across every client (0101:108), so the refusal names the code and
@@ -398,6 +400,12 @@ export const DOMAIN_ERROR_CODES = {
    * never an edit (spec §1.8, §2.18).
    */
   PeriodClosed: 'PeriodClosed',
+  /**
+   * A write that would change a PROPOSED month's attendance or classification inputs. 409.
+   * A proposed month is frozen until its close proposal is withdrawn — the operator
+   * withdraws first; nothing withdraws it for them (classification freshness, 30 Sep 2026).
+   */
+  PeriodProposed: 'PeriodProposed',
   /** T-6 cannot replace an existing manual, suggested, or posted attendance source. */
   ManualRecordExists: 'ManualRecordExists',
   /**
@@ -458,6 +466,27 @@ export const DOMAIN_ERROR_CODES = {
   PaymentFileUnavailable: 'PaymentFileUnavailable',
   /** PD-591: a zero-net instruction pays nobody and cannot open a positive suspense balance. */
   ZeroAmountInstruction: 'ZeroAmountInstruction',
+  /**
+   * PD-625: `reopen` of a closed period whose month holds only a NON-FINAL half of a
+   * free-date cross-month cycle settlement (the settlement is booked in the cycle's END
+   * month, PD-441). 409, `details` = `{ period_id, year_month, settlements: [{ settlement_id,
+   * person_id, period_ref }] }`. No partial reopen and no implicit whole-cycle reopen.
+   */
+  CycleSettlementSpansPeriod: 'CycleSettlementSpansPeriod',
+  /**
+   * PD-626 (QA-163): `POST /departments/{id}/close` while live contracts or pattern
+   * assignments depend on the department, or with a `closed_on` that predates dependent
+   * records (contracts / assignments / attendance on or after it). 409, `details` =
+   * `{ department_id, closed_on, contracts, assignments, attendance }` (counts). No cascade.
+   */
+  DepartmentHasDependents: 'DepartmentHasDependents',
+  /**
+   * PD-629: a payment-run START (free-date cycle) or a settlement `settle` whose
+   * settlement-booking month — the settlement's `period_ref`, a cycle's END month (PD-441) —
+   * is `proposed` or `closed` for a department involved. 409, `details` = `{ year_month,
+   * periods: [{ period_id, department_id, status }] }`. `reopened` is not locked.
+   */
+  BookingMonthLocked: 'BookingMonthLocked',
 
   // ---------------------------------------------------------------- phase 6
   //
@@ -830,16 +859,43 @@ export class PeriodClosed extends DomainError {
   }
 }
 
+/**
+ * A write that would change a PROPOSED month's attendance/classification inputs. 409 — the
+ * month is frozen until the close proposal is withdrawn; the refusal never withdraws it.
+ */
+export class PeriodProposed extends DomainError {
+  constructor(args: { periodId: string; yearMonth: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.PeriodProposed,
+      status: 409,
+      messageAr: `الفترة المحاسبية ${args.yearMonth} مقترحة للإقفال — اسحب اقتراح الإقفال أولاً ثم أعد المحاولة`,
+      messageEn:
+        `accounting period ${args.yearMonth} is proposed for close; withdraw the close proposal first`,
+      details: { period_id: args.periodId, year_month: args.yearMonth, status: 'proposed' },
+    })
+  }
+}
+
 /** Open blocking items stop the close. 409, with the items (kind, owner, queue item). */
 export class BlockingItems extends DomainError {
   constructor(args: {
     items: Array<{
-      kind: QueueKind
+      /** PD-624: `unapproved_days` is the one blocker kind that is not a queue kind. */
+      kind: QueueKind | 'unapproved_days'
       owner_role: string
       owner_role_name_ar?: string | null
       subject?: string | null
       queue_item_id: string
       halt_reason?: PayslipHaltReason | null
+      day_count?: number
+      days?: Array<{
+        attendance_record_id: string
+        person_name_ar: string | null
+        job_no: string | null
+        entry_date: string
+        status: string
+        station_name_ar: string | null
+      }>
     }>
   }) {
     super({

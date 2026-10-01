@@ -233,6 +233,7 @@ function rowMessage(code: TimesheetRowCode): string {
     no_effective_contract: 'لا يوجد عقد ساري لهذا الموظف في هذا التاريخ',
     multiple_contracts: 'للموظف أكثر من عقد ساري؛ حدّد العقد قبل الاستيراد',
     out_of_scope: 'العقد خارج نطاق المواقع المتاح لك',
+    period_proposed: 'الشهر مقترح للإقفال — اسحب اقتراح الإقفال أولاً',
     period_closed: 'الشهر مغلق ولا يمكن تعديل الدوام فيه',
     invalid_date: 'التاريخ غير صالح أو غير مدعوم',
     invalid_time: 'وقت الدخول أو الخروج غير صالح',
@@ -252,6 +253,7 @@ function refusalCode(refusal: ManualWriteRefusal): TimesheetRowCode {
     case 'OutOfScope': return 'out_of_scope'
     case DOMAIN_ERROR_CODES.ContractNotEffective: return 'no_effective_contract'
     case DOMAIN_ERROR_CODES.PeriodClosed: return 'period_closed'
+    case DOMAIN_ERROR_CODES.PeriodProposed: return 'period_proposed'
     case DOMAIN_ERROR_CODES.AttendanceOverlap: return 'overlap'
     case DOMAIN_ERROR_CODES.PersonDayOver24h: return 'person_day_over_24h'
     case DOMAIN_ERROR_CODES.ReasonRequired: return 'reason_invalid'
@@ -855,6 +857,7 @@ export function createTimesheetImportService() {
         )
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'timesheet_import',
@@ -889,6 +892,7 @@ function mapDomainError(error: DomainError): TimesheetRowCode {
     case 'OutOfScope': return 'out_of_scope'
     case DOMAIN_ERROR_CODES.ContractNotEffective: return 'no_effective_contract'
     case DOMAIN_ERROR_CODES.PeriodClosed: return 'period_closed'
+    case DOMAIN_ERROR_CODES.PeriodProposed: return 'period_proposed'
     case DOMAIN_ERROR_CODES.AttendanceOverlap: return 'overlap'
     case DOMAIN_ERROR_CODES.PersonDayOver24h: return 'person_day_over_24h'
     case DOMAIN_ERROR_CODES.ReasonRequired: return 'reason_invalid'

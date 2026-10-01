@@ -359,6 +359,7 @@ async function setBillable(
     if (!row) throw new NotFoundException('billing line not found')
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: entityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'billing_line',
@@ -667,6 +668,7 @@ async function setTitleOverride(
     )
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: entityId,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'billing_line',

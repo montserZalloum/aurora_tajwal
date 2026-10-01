@@ -37,7 +37,20 @@ export async function auditAs(
     'SELECT realm FROM user_account WHERE id = $1',
     [by],
   )
+  // The tablet services carry an actor ID only. Resolve attribution from the persisted
+  // subject, since the actor can belong to a different legal entity.
+  const subjectQuery = {
+    person: 'SELECT legal_entity_id FROM person WHERE id = $1',
+    person_document: 'SELECT p.legal_entity_id FROM person_document d JOIN person p ON p.id = d.person_id WHERE d.id = $1',
+    person_disbursement_profile: 'SELECT p.legal_entity_id FROM person_disbursement_profile d JOIN person p ON p.id = d.person_id WHERE d.id = $1',
+    onboarding_draft: 'SELECT p.legal_entity_id FROM onboarding_draft d JOIN person p ON p.id = d.person_id WHERE d.id = $1',
+    unresolved_badge_sighting: 'SELECT COALESCE(s.legal_entity_id, p.legal_entity_id) AS legal_entity_id FROM unresolved_badge_sighting u LEFT JOIN site s ON s.id = u.site_id LEFT JOIN person p ON p.id = u.resolved_person_id WHERE u.id = $1',
+  }[facts.entityType]
+  const subjectRows = subjectQuery
+    ? (await queryable.query<{ legal_entity_id: string | null }>(subjectQuery, [facts.entityId])).rows
+    : []
   await createAuditWriter().write({
+    ...(subjectRows[0]?.legal_entity_id ? { legalEntityId: subjectRows[0].legal_entity_id } : {}),
     actorId: by,
     actorRole: null,
     realm: rows[0]?.realm ?? null,

@@ -380,6 +380,7 @@ export function createPayCycleService(): PayCycleService {
         const cycle = mapCycleRow(cycleRow)
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: cycle.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'pay_cycle',
@@ -448,6 +449,7 @@ export function createPayCycleService(): PayCycleService {
         const after = mapCycleRow(afterRow)
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: after.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'pay_cycle',
@@ -582,6 +584,7 @@ export function createPayCycleService(): PayCycleService {
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'pay_cycle_participation',
@@ -673,6 +676,7 @@ export function createPayCycleService(): PayCycleService {
         const after = mapCycleRow(afterRow)
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: after.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'pay_cycle',

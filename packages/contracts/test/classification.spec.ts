@@ -337,6 +337,7 @@ describe('classification · the API surface (spec §4)', () => {
       midnight_split_source: null, // no split was applied
       rule_set_id: 'RS-01',
       rule_set_version: 3,
+      classifier_version: null, // pre-versioning rows remain valid as frozen historical data
       trace_id: 'TR-01',
       classification_source: 'roster_comparison',
       standard_day_applied: false,

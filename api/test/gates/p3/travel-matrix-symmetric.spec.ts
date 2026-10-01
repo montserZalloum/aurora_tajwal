@@ -208,6 +208,13 @@ describe('travel-matrix-symmetric — gate.md:68 and §2a:127 (mistagged "PD-150
   })
 
   describe('"computed defaults from site.geo" (gate.md:68) — the SHAPE, never the minutes', () => {
+    it('documents the seeded travel formula in the database comment (spec.md:180, PD-123)', async () => {
+      const { rows } = await ownerPool().query<{ comment: string | null }>(
+        `SELECT obj_description('travel_time_matrix'::regclass, 'pg_class') AS comment`,
+      )
+      expect(rows[0]?.comment).toContain('haversine distance × a road factor of 1.35 ÷ 65 km/h')
+    })
+
     it('a pair between two sites that both carry coordinates CAN hold a computed row; a site with none has no row at all — NULL, never zero', async () => {
       const withGeoA = await seedSiteGeoFixture({ code: 'TMS-GEO-A', lat: 31.9, lng: 35.9 })
       const withGeoB = await seedSiteGeoFixture({ code: 'TMS-GEO-B', lat: 30.9, lng: 35.6 })

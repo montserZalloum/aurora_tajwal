@@ -874,8 +874,13 @@ async function auditInvoice(
   before: Record<string, unknown> | null = null,
   reasonCodeId: string | null = null,
 ): Promise<void> {
+  const legalEntityId = after['legal_entity_id']
+  if (typeof legalEntityId !== 'string' || legalEntityId.length === 0) {
+    throw new Error('audited invoice has no legal entity')
+  }
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'invoice',
@@ -898,8 +903,13 @@ async function auditCreditNote(
   after: Record<string, unknown>,
   reasonCodeId: string | null = null,
 ): Promise<void> {
+  const legalEntityId = after['legal_entity_id']
+  if (typeof legalEntityId !== 'string' || legalEntityId.length === 0) {
+    throw new Error('audited credit note has no legal entity')
+  }
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'credit_note',
@@ -2289,7 +2299,7 @@ export class PgInvoiceService implements InvoiceService {
           decisionContext,
           invoiceId,
           'update',
-          { status: 'superseded', superseded_by_invoice_id: replacementId },
+          { legal_entity_id: invoice.legal_entity_id, status: 'superseded', superseded_by_invoice_id: replacementId },
         )
         return {
           credit_note: mapCreditNoteRow(issuedNote),

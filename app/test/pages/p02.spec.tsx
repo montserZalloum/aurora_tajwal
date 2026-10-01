@@ -612,3 +612,18 @@ describe('P-2 starts a free-date cycle run and shows its halves (PD-421)', () =>
     )
   })
 })
+
+// ── PD-629: the booking-month lock is shown verbatim ─────────────────────────
+
+describe('P-2 shows the server\'s PD-629 refusal when the cycle\'s booking month is locked', () => {
+  it('a 409 BookingMonthLocked on start renders its message_ar naming the month', async () => {
+    const LOCKED_AR = 'شهر 2026-05 مقترح للإغلاق — لا يمكن بدء تشغيل دفع يُسجَّل في هذا الشهر.'
+    serveP2({
+      status: 409,
+      body: { code: 'BookingMonthLocked', message_ar: LOCKED_AR, message_en: 'locked', details: { year_month: '2026-05', periods: [] } },
+    })
+    mount()
+    await startCycleRun()
+    await waitFor(() => expect(document.body.textContent ?? '', 'the PD-629 refusal is not shown').toContain(LOCKED_AR))
+  })
+})

@@ -146,6 +146,58 @@ describe('bulk manual timesheet import (MA-5)', () => {
     expect(storedRows.rows.map((row) => row.result_outcome)).toEqual(['created', 'created', 'created'])
   })
 
+  it('reports a proposed-month row distinctly, writes nothing, and accepts the same row after withdrawal', async () => {
+    await seedPayrollRuleLayer()
+    const person = await seedPersonFixture({ n: 579, nameAr: 'عامل شهر مقترح' })
+    const contract = await seedContractFixture({ n: 579, personId: person.id })
+    if (contract.departmentId === null) throw new Error('proposed timesheet fixture needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-08', hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_PROPOSED' })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: contract.departmentId,
+      yearMonth: DATE.slice(0, 7),
+      status: 'proposed',
+    })
+    const { agent } = await app.asStaff()
+    const csv = `رقم الموظف,التاريخ,دخول,خروج,ساعات\n${person.masterJobNumber},${DATE},08:00,16:00,`
+    const mapping = { 'رقم الموظف': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out', ساعات: 'hours' }
+    const uploadAndConfirm = async () => {
+      const uploaded = await agent
+        .post('/api/attendance/timesheet-imports')
+        .field('default_reason_code_id', reasonCodeId)
+        .attach('file', Buffer.from(csv), { filename: 'كشف-مقترح.csv', contentType: 'text/csv' })
+      expect(uploaded.status, uploaded.text).toBe(201)
+      const importId = (uploaded.body as { id: string }).id
+      const preview = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`).send({ mapping })
+      expect(preview.status, preview.text).toBe(200)
+      return agent.post(`/api/attendance/timesheet-imports/${importId}/confirm`).send({})
+    }
+
+    const refused = await uploadAndConfirm()
+    expect(refused.status, refused.text).toBe(200)
+    expect(refused.body.counts).toMatchObject({ created: 0, rejected: 1, failed: 0 })
+    expect(refused.body.rows).toEqual([
+      expect.objectContaining({ outcome: 'rejected', code: 'period_proposed', entry_date: DATE }),
+    ])
+    const absent = await ownerPool().query(
+      'SELECT id FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
+      [contract.id, DATE],
+    )
+    expect(absent.rows).toHaveLength(0)
+
+    const withdrawn = await agent
+      .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+      .set('Idempotency-Key', 'timesheet-import-proposed-withdraw')
+      .send({ note: 'سحب اقتراح الإقفال قبل إعادة استيراد الصف' })
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+    const retried = await uploadAndConfirm()
+    expect(retried.status, retried.text).toBe(200)
+    expect(retried.body.counts).toMatchObject({ created: 1, rejected: 0, failed: 0 })
+    expect(retried.body.rows).toEqual([
+      expect.objectContaining({ outcome: 'created', code: null, entry_date: DATE }),
+    ])
+  })
+
   it('persists preview expiry and refuses confirmation after the expiry time', async () => {
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_EXPIRY' })
     const { agent } = await app.asStaff()

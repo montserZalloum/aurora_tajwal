@@ -272,7 +272,15 @@ function checkCallExpression(ctx: TsRuleContext, node: ts.CallExpression): void 
     }
     if (name === 'toFixed') {
       const receiver = ctx.checker.getTypeAtLocation(callee.expression)
-      if (isMoneyType(receiver)) {
+      // Decimal.toFixed after toDecimalPlaces serializes an already-scaled exact
+      // decimal for display. Raw Decimal.toFixed and Money/Hours remain violations.
+      const receiverName = typeNameOf(receiver)
+      const isScaledDecimalDisplay =
+        receiverName === 'Decimal' &&
+        ts.isCallExpression(callee.expression) &&
+        ts.isPropertyAccessExpression(callee.expression.expression) &&
+        callee.expression.expression.name.text === 'toDecimalPlaces'
+      if (isMoneyType(receiver) && !isScaledDecimalDisplay) {
         report(
           ctx,
           node,
@@ -543,7 +551,7 @@ export async function lintMoney(
   const sqlFiles: string[] = []
   for (const input of paths) {
     for (const file of await collectFiles(input)) {
-      if (file.endsWith('.ts')) tsFiles.push(file)
+      if (file.endsWith('.ts') || file.endsWith('.tsx')) tsFiles.push(file)
       else if (file.endsWith('.sql')) sqlFiles.push(file)
     }
   }

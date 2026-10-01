@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { code, dateString, id, nameAr, nameEn, periodString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
+import { patternListTotalsSchema } from '../list-totals.js'
 
 /**
  * Roster patterns and their days (BR-14, FR-ROS-9, phase-2 spec §1.2 and §2.7).
@@ -172,6 +173,28 @@ export type PatternRow = {
   created_by: string | null
   created_at: string
 }
+
+/** Wire responses for R-3 authoring: parse server facts before rendering totals or days. */
+export const patternRowSchema: z.ZodType<PatternRow> = z.object({
+  id, legal_entity_id: id, scope_site_id: id, scope_department_id: id.nullable(),
+  code, name_ar: nameAr, name_en: z.string().nullable(), period_kind: z.enum(STORED_PERIOD_KINDS),
+  period_start: dateString, period_end: dateString, generated_from_cycle_id: id.nullable(),
+  generator_version: z.number().int().nullable(), crew_offset: z.number().int().nullable(),
+  sliced_from_pattern_id: id.nullable(), authored: z.boolean(), person_id: id.nullable(),
+  dedup_of_pattern_id: id.nullable(), period_seconds: z.number().int(), work_days: z.number().int(),
+  rest_days: z.number().int(), boundary_split_days: z.number().int(), retired_at: z.string().nullable(),
+  created_by: z.string().nullable(), created_at: z.string(),
+})
+export const patternDayRowSchema: z.ZodType<PatternDayRow> = z.object({
+  roster_pattern_id: id, date: dateString, day_kind: z.enum(DAY_KINDS), seconds: z.number().int(),
+  shift_type_id: id.nullable(), boundary_split: z.boolean(), boundary_role: z.enum(BOUNDARY_ROLES).nullable(),
+})
+export const patternListResponseSchema = z.object({
+  rows: z.array(patternRowSchema), total_row_count: z.number().int(), totals: patternListTotalsSchema,
+})
+export const patternDaysResponseSchema = z.object({
+  rows: z.array(patternDayRowSchema), total_row_count: z.number().int(), totals: z.record(z.string(), z.unknown()),
+})
 
 /**
  * Q-28. Whether a pattern of the site on screen may serve `departmentId`: one scoped to that

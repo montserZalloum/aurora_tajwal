@@ -62,8 +62,7 @@ export class PersonContractController {
    * department, title, grade, attendance type, rates, OT eligibility and contract tags
    * joined from `tag_membership` at query time (PD-33). `as_of` defaults to today.
    *
-   * A read of person-identifying data, and therefore audited inside the service (§2.7),
-   * where the ids it names are exactly the ids this response returns.
+   * A scoped read of person-identifying data, unaudited under PD-620.
    */
   @RequirePermission('identity.contract.read')
   @Get(':id/contracts')

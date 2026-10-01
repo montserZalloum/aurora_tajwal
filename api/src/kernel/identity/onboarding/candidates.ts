@@ -1,6 +1,5 @@
 import type { OnboardingCandidate, PersonStatus } from '@tajwal/contracts'
 import { appPool } from '../../../platform/db/pool.js'
-import { createAuditWriter } from '../../audit/index.js'
 import { project, scoped, type ScopeContext } from '../../iam/index.js'
 import { personInScopeClause, personScopeColumns } from '../person.repository.js'
 import { normalizeName } from './mobilization.preview.js'
@@ -44,22 +43,6 @@ export async function onboardingCandidates(
   const { rows } = await appPool().query<CandidateDbRow>(query, values)
   const candidates = rows.map((row) => project('person', row, ctx) as OnboardingCandidate)
 
-  if (!ctx.principal.roles.includes('super_admin')) {
-    await createAuditWriter().write({
-      actorId: ctx.principal.userAccountId,
-      actorRole: ctx.principal.roles[0] ?? null,
-      realm: ctx.principal.realm,
-      entityType: 'person',
-      entityId: null,
-      action: 'read',
-      before: null,
-      after: { ids: candidates.map((row) => row.id) },
-      reason: null,
-      reasonCodeId: null,
-      ip: null,
-      station: null,
-      requestId: null,
-    })
-  }
+  // PD-620: candidate lookup is a read; it must not create an audit event.
   return { rows: candidates, total_row_count: candidates.length }
 }

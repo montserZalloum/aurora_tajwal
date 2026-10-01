@@ -16,6 +16,7 @@ import type {
   FlipPreviewReport,
   GenerateInput,
   GenerateSummary,
+  GeneratedCyclePattern,
   HolidayCalendarRow,
   HolidayConfirmationInput,
   HolidayConfirmationResponse,
@@ -183,6 +184,8 @@ export interface CycleService {
   update(id: string, input: CreateCycleInput, ctx: WriteContext): Promise<CycleRow>
   /** Idempotent per (cycle, range, generator_version, crew_offset); returns its summary first. */
   generate(id: string, input: GenerateInput, ctx: WriteContext): Promise<GenerateSummary>
+  /** PD-628: the live generated snapshots of the cycle — R-2's «generated» state. */
+  generatedPatterns(id: string, ctx: ScopeContext): Promise<GeneratedCyclePattern[]>
 }
 
 export interface PatternService {
@@ -378,6 +381,7 @@ export type { VarianceMonthRow, VarianceReadQuery } from './variance.js'
  */
 export {
   REFRESH_CONSUMERS,
+  drainRefreshQueue,
   markRefreshConsumed,
   outstandingRefreshPairs,
   registerRefreshDrainHook,

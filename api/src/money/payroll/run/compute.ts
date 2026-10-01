@@ -503,6 +503,9 @@ async function evaluateAndPersist(
     halts.push({ person_id: input.person.id, employment_contract_id: input.contract.id, reason })
     return { slip, halts }
   }
+  // PD-619: place the exact-to-rounded class/window inputs before the price formula.
+  // Absent on per_day runs, so their stored trace stays byte-identical.
+  if (input.roundingTrace) evaluated.trace = [...input.roundingTrace, ...evaluated.trace]
 
   // T08 / T09 through the run (PD-363): the leave-pay and allowance lines join the
   // contract's slip after the pricer's, each calculator handed the values the run
@@ -1485,7 +1488,12 @@ async function markNegativeNetDecisionStale(
 
   // The durable status columns are the run-time tombstones; this event records the actor,
   // run, approved amount and which downstream obligation was deactivated.
+  const { rows: overrides } = await tx.query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM "override" WHERE id = $1', [decision.overrideId],
+  )
+  if (!overrides[0]) throw new Error(`override ${decision.overrideId} does not exist`)
   await createAuditWriter().write({
+    legalEntityId: overrides[0].legal_entity_id,
     actorId: ctx.actorId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,

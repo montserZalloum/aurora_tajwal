@@ -587,6 +587,7 @@ export function createPgChainService(): ChainService {
 
         await createAuditWriter().write({
           actorId: by.actorId,
+          legalEntityId: after.legal_entity_id,
           actorRole: by.actorRole,
           realm: by.realm,
           entityType: 'approval_station',

@@ -17,6 +17,7 @@ import {
   type RosterWindowLookup,
 } from './cleaning/state-machine.js'
 import { loadBatchStreams, type StreamPunch } from './cleaning/streams.js'
+import { resolvePairedUnpairedPunchItems } from './queues/paired-punch-queue-reconciliation.js'
 import type { BatchStreamScope, PairingRule, PairingService, PairingSummary } from './index.js'
 
 type Queryable = Pick<pg.Pool, 'query'>
@@ -96,7 +97,9 @@ function outDateOf(shift: FormedShift): string {
  * `review_queue_item`.
  *
  * This is the ONLY writer of `punch_pair` and of the `unpaired_punch` / `orphan_out` /
- * `over_20h_span` review-queue rows (PD-167). It must run correctly on an UNCLEANED batch —
+ * `over_20h_span` review-queue rows (PD-167). It also system-resolves an existing open
+ * `unpaired_punch` item in the same transaction when a persisted pair claims that event.
+ * It must run correctly on an UNCLEANED batch —
  * `loadBatchStreams(batchId)` returns every punch, and on a batch `CleaningEngine` never
  * touched every punch is `kept`, so the filter below passes everything through.
  *
@@ -263,6 +266,15 @@ export class PgPairingService implements PairingService {
         const persistedId = rows[0]?.id
         if (persistedId) pairIdByShift.set(shift, persistedId)
       }
+
+      await resolvePairedUnpairedPunchItems(
+        queryable(),
+        identity.legalEntityId,
+        [...pairIdByShift].flatMap(([shift, punchPairId]) => [
+          { punchEventId: shift.inPunch.id, punchPairId },
+          { punchEventId: shift.outPunch.id, punchPairId },
+        ]),
+      )
 
       // ---- cleaning_action — this run's own itemisation (c6 calls pair() with no
       // ---- CleaningEngine in the test at all, so pair() owes this row on its own).

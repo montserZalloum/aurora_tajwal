@@ -1,6 +1,4 @@
-import type { Agent } from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createAuditWriter } from '../../../src/kernel/audit/index.js'
 import { allowedPermissions, fieldRowsFor, type RoleCode } from '../../authz/matrix.js'
 import { fixtureId, seedFieldVisibility, seedUser } from '../../fixtures/p0/index.js'
 import {
@@ -13,45 +11,7 @@ import {
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
-/**
- * Phase-1 exit gate, `gate.md` §2 row `gates/p1/audited-reads.spec.ts` (PRD §7.3;
- * phase-1 spec §2.7):
- *
- *   "`GET /persons/{id}` by a `site_supervisor` writes `audit_event(action = read,
- *    entity_type = person)`; by the person's own account writes none; the E-1 list writes
- *    one event with the id set"
- *
- * ## Why reads are audited at all
- *
- * Almost nothing is audited on read, and person data is the exception on purpose. PRD
- * §7.3 puts it plainly: this is the surface that decides who may look at a man's national
- * ID, and the only control that survives a determined insider is the one that says
- * afterwards who looked. `audit_event` is partitioned from day one (migration 0007's own
- * comment) precisely because read events are expected to be the bulk of the table.
- *
- * ## The three clauses are three different mistakes
- *
- *   **A supervisor's read is recorded.** Without it the control does not exist.
- *   **A man reading his own file is not.** §2.7 exempts the subject himself (and
- *     `super_admin`). Logging it would fill the table with the one read nobody will ever
- *     investigate, and a log that is mostly noise is a log nobody opens — which is how the
- *     supervisor's read stops being visible too. The exemption is about the SUBJECT, not
- *     about the account: the same account reading somebody ELSE's file is audited, and
- *     that pair of assertions is what stops "audit only when the ids differ" being
- *     implemented as "audit nothing for this user".
- *   **A list is one event, not one per row.** E-1 lists 240 people. One event per row
- *     makes the day's log 240 entries long and the supervisor's single suspicious read
- *     unfindable inside it — a read trail that cannot be read is not a read trail.
- *
- * §2.7 extends the same rule to `/persons/{id}/contracts`, `/disbursement` and
- * `/documents`. Those routes belong to the contract and document lanes (P1-T06, P1-T10)
- * and are asserted with them; this file covers the two paths `gate.md` names, which are
- * the two P1-T05 owns.
- *
- * Red until P1-T05 wires `GET /persons` and `GET /persons/{id}` and audits them. The
- * `audit_event` writer itself is phase 0's and is live, so a failure here is the missing
- * READ PATH and never a missing spine.
- */
+/** PD-620 supersedes the phase-1 read-audit gate: person list and detail reads leave no audit_event. */
 
 // ------------------------------------------------------------------ the world
 
@@ -144,84 +104,16 @@ async function seedWorld(): Promise<World> {
   }
 }
 
-type ReadEvent = {
-  actor_id: string | null
-  realm: string | null
-  entity_type: string
-  entity_id: string | null
-  action: string
-  after: Record<string, unknown> | null
-}
+type ReadEvent = { id: string }
 
-/** Every `read` event over `person`, oldest first. The whole trail, so counts are exact. */
 async function readEvents(): Promise<ReadEvent[]> {
   const { rows } = await ownerPool().query<ReadEvent>(
-    `SELECT actor_id, realm, entity_type, entity_id, action, after
-       FROM audit_event
-      WHERE action = 'read' AND entity_type = 'person'
-      ORDER BY at, id`,
+    `SELECT id FROM audit_event WHERE action = 'read' AND entity_type = 'person'`,
   )
   return rows
 }
 
-describe('§7.3 · a read of a person is a recorded act', () => {
-  let app: TestApp
-  let world: World
-  let supervisor: Agent
-
-  beforeEach(async () => {
-    world = await seedWorld()
-    app = await createTestApp()
-    supervisor = await app.as(world.supervisorId)
-  })
-
-  afterEach(async () => {
-    await app?.close()
-  })
-
-  it('writes audit_event(action = read, entity_type = person) naming file and reader', async () => {
-    expect(await readEvents(), 'nothing is recorded before anything is read').toHaveLength(0)
-
-    const response = await supervisor.get(`/api/persons/${world.subjectPersonId}`)
-    expect(response.status, response.text).toBe(200)
-
-    const events = await readEvents()
-    expect(events).toHaveLength(1)
-    expect(events[0]?.entity_type).toBe('person')
-    expect(events[0]?.action).toBe('read')
-    // The file that was opened, not the account that opened it: an event whose entity_id
-    // is the actor answers «did he read anything» and never «who read HIS file».
-    expect(events[0]?.entity_id).toBe(world.subjectPersonId)
-    expect(events[0]?.actor_id).toBe(world.supervisorId)
-    expect(events[0]?.realm).toBe('staff')
-  })
-
-  it('records one event per request, not one per session', async () => {
-    // Two openings of the same file are two facts. A body that deduplicates — per session,
-    // per day, per (actor, entity) — turns "he opened it eleven times that week" into "he
-    // opened it", which is the sentence that stops being evidence.
-    await supervisor.get(`/api/persons/${world.subjectPersonId}`)
-    await supervisor.get(`/api/persons/${world.subjectPersonId}`)
-
-    expect(await readEvents()).toHaveLength(2)
-  })
-
-  it('is queryable through the audit spine the A-13 screen reads', async () => {
-    // The event has to land where anyone would look for it. `AuditWriter.query` is phase
-    // 0's and is live today, so this asserts the read path writes into the same table with
-    // the same entity naming — not into a second log of its own.
-    await supervisor.get(`/api/persons/${world.subjectPersonId}`)
-
-    const found = await createAuditWriter().query({
-      entityType: 'person',
-      entityId: world.subjectPersonId,
-    })
-    expect(found.total_row_count).toBe(1)
-    expect(found.rows[0]?.action).toBe('read')
-  })
-})
-
-describe('§7.3 · the subject reading his own file is not audited', () => {
+describe('PD-620 · person reads do not write audit events', () => {
   let app: TestApp
   let world: World
 
@@ -234,109 +126,57 @@ describe('§7.3 · the subject reading his own file is not audited', () => {
     await app?.close()
   })
 
-  it('writes nothing when the account IS the person', async () => {
-    const own = await app.as(world.ownAccountId)
-
-    const response = await own.get(`/api/persons/${world.subjectPersonId}`)
-    // Not audited is not the same as not allowed: he may read his own file, and the
-    // exemption is about what the log is for, not about what he may see.
-    expect(response.status, response.text).toBe(200)
+  it('a supervisor opening a person file twice writes no read audit', async () => {
+    const supervisor = await app.as(world.supervisorId)
+    expect(await readEvents()).toHaveLength(0)
+    expect((await supervisor.get(`/api/persons/${world.subjectPersonId}`)).status).toBe(200)
+    expect((await supervisor.get(`/api/persons/${world.subjectPersonId}`)).status).toBe(200)
     expect(await readEvents()).toHaveLength(0)
   })
 
-  it('audits the SAME account reading somebody else', async () => {
-    // The assertion that makes the one above safe. "Skip the audit when the reader is the
-    // subject" and "skip the audit for this account" are one line apart in the
-    // implementation and a whole control apart in effect.
+  it('the subject, another-person reader, and super admin leave no read audit', async () => {
     const own = await app.as(world.ownAccountId)
-
-    await own.get(`/api/persons/${world.otherPersonId}`)
-
-    const events = await readEvents()
-    expect(events).toHaveLength(1)
-    expect(events[0]?.entity_id).toBe(world.otherPersonId)
-    expect(events[0]?.actor_id).toBe(world.ownAccountId)
-  })
-
-  it('writes nothing for super_admin', async () => {
-    // §2.7's second exemption, stated in `PersonService.get`'s own docstring: "audited for
-    // every actor who is not the person himself and not `super_admin`". The role that can
-    // already read the whole estate would otherwise generate most of the table's rows and
-    // drown the reads anybody would investigate.
     const root = await app.as(world.superAdminId)
-
+    expect((await own.get(`/api/persons/${world.subjectPersonId}`)).status).toBe(200)
+    expect((await own.get(`/api/persons/${world.otherPersonId}`)).status).toBe(200)
     expect((await root.get(`/api/persons/${world.subjectPersonId}`)).status).toBe(200)
     expect(await readEvents()).toHaveLength(0)
   })
-})
 
-describe('E-1 · the list is ONE event carrying the ids it returned', () => {
-  let app: TestApp
-  let world: World
-  let supervisor: Agent
-
-  beforeEach(async () => {
-    world = await seedWorld()
-    app = await createTestApp()
-    supervisor = await app.as(world.supervisorId)
+  it('full and paged person lists return rows without a read audit', async () => {
+    const supervisor = await app.as(world.supervisorId)
+    const full = await supervisor.get('/api/persons')
+    expect(full.status, full.text).toBe(200)
+    expect(full.body.rows).toHaveLength(POPULATION)
+    const page = await supervisor.get('/api/persons').query({ limit: 1 })
+    expect(page.status, page.text).toBe(200)
+    expect(page.body.rows).toHaveLength(1)
+    expect(page.body.total_row_count).toBe(POPULATION)
+    expect(await readEvents()).toHaveLength(0)
   })
 
-  afterEach(async () => {
-    await app?.close()
-  })
+  it('contracts, allowances, onboarding and merge reads write no audit event', async () => {
+    const { agent } = await app.asStaff()
+    const contractId = fixtureId('EMPCR', 1)
+    const nameResult = await ownerPool().query<{ name_ar: string }>(
+      'SELECT name_ar FROM person WHERE id = $1', [world.subjectPersonId],
+    )
+    const nameAr = nameResult.rows[0]?.name_ar
+    expect(nameAr).toBeDefined()
 
-  it('writes exactly one event however many rows come back', async () => {
-    const response = await supervisor.get('/api/persons')
-    expect(response.status, response.text).toBe(200)
-    const body = response.body as { rows: Array<{ id: string }>; total_row_count: number }
-    expect(body.rows, 'the fixture must return more than one row, or this proves nothing')
-      .toHaveLength(POPULATION)
+    expect((await agent.get(`/api/persons/${world.subjectPersonId}/contracts`)).status).toBe(200)
+    expect((await agent.get(`/api/contracts/${contractId}/allowances`)).status).toBe(200)
+    expect((await agent.get('/api/onboarding/candidates').query({ name_ar: nameAr })).status).toBe(200)
+    expect((await agent.get('/api/identity/merge-candidates')).status).toBe(200)
+    expect((await agent.post('/api/persons/merge/preview').send({
+      a: world.subjectPersonId,
+      b: world.otherPersonId,
+      survivor: world.subjectPersonId,
+    })).status).toBe(200)
 
-    expect(await readEvents(), 'one event for a list of three').toHaveLength(1)
-  })
-
-  it('carries every returned id in `after`', async () => {
-    // "One event per request with the id set in `after`" (§2.7). Without the ids the event
-    // says only that somebody listed people, which is true of every session all day; with
-    // them it answers the question actually asked afterwards — «whose records did this
-    // account see?».
-    //
-    // Asserted by containment rather than against one key name: the shape of `after` is the
-    // implementer's to choose, and the fact that must be in it is not.
-    const response = await supervisor.get('/api/persons')
-    expect(response.status, response.text).toBe(200)
-    const body = response.body as { rows: Array<{ id: string }> }
-    const returned = body.rows.map((row) => row.id)
-
-    const events = await readEvents()
-    expect(events).toHaveLength(1)
-    expect(events[0]?.after, 'an event with no `after` names nobody').not.toBeNull()
-    const recorded = JSON.stringify(events[0]?.after)
-    for (const id of returned) {
-      expect(recorded, `${id} was returned and must be in the event`).toContain(id)
-    }
-    expect(returned).toHaveLength(POPULATION)
-  })
-
-  it('records the page it actually returned, not the whole filtered set', async () => {
-    // `total_row_count` spans the set and the event spans the PAGE, and they are different
-    // facts: the count is what the screen shows, the event is what the person saw. An event
-    // listing ids the response never returned is a log that accuses somebody of a read
-    // they did not make.
-    const response = await supervisor.get('/api/persons').query({ limit: 1 })
-    expect(response.status, response.text).toBe(200)
-    const body = response.body as { rows: Array<{ id: string }>; total_row_count: number }
-    expect(body.rows).toHaveLength(1)
-    expect(body.total_row_count).toBe(POPULATION)
-
-    const events = await readEvents()
-    expect(events).toHaveLength(1)
-    const recorded = JSON.stringify(events[0]?.after)
-    const shown = body.rows[0]?.id
-    expect(shown).toBeDefined()
-    expect(recorded).toContain(shown)
-    for (const unseen of world.personIds.filter((id) => id !== shown)) {
-      expect(recorded, 'an id the page did not return is not in the event').not.toContain(unseen)
-    }
+    const { rows } = await ownerPool().query<{ id: string }>(
+      "SELECT id FROM audit_event WHERE action = 'read'",
+    )
+    expect(rows).toHaveLength(0)
   })
 })

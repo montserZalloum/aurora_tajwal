@@ -9,7 +9,7 @@ import {
 } from '@tajwal/contracts'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
-import { inTransaction } from '../../platform/db/tx.js'
+import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
 import type { ScopeContext } from '../iam/index.js'
 import { today } from '../../platform/time.js'
@@ -239,6 +239,50 @@ export class PgDepartmentService implements DepartmentService {
         details: { department_id: id, closed_on: before.closed_on },
       })
     }
-    return inTransaction(() => this.repo.close(id, input, { ...ctx, reason: input.reason }, before))
+    return inTransaction(async (tx) => {
+      await refuseCloseWithDependents(tx, id, before.name_ar, input.closed_on)
+      return this.repo.close(id, input, { ...ctx, reason: input.reason }, before)
+    })
   }
+}
+
+/**
+ * PD-626 (QA-163): a department does not close while anything still depends on it, and
+ * `closed_on` may not predate records already filed against it. No cascade — the operator
+ * ends the contracts / assignments (or moves the attendance) first, then closes.
+ *
+ * A dependent is anything whose window reaches `closed_on` or beyond (`[from, to)`):
+ *  - an `employment_contract` with `effective_to IS NULL OR effective_to > closed_on`
+ *    (covers both «live» — open-ended — and «postdates the close»);
+ *  - a `pattern_assignment` with `valid_to IS NULL OR valid_to > closed_on`;
+ *  - an `attendance_record` with `entry_date >= closed_on`.
+ */
+async function refuseCloseWithDependents(tx: Tx, id: string, nameAr: string, closedOn: string): Promise<void> {
+  const { rows } = await tx.query<{ contracts: number; assignments: number; attendance: number }>(
+    `SELECT
+       (SELECT count(*)::int FROM employment_contract
+         WHERE department_id = $1 AND (effective_to IS NULL OR effective_to > $2::date)) AS contracts,
+       (SELECT count(*)::int FROM pattern_assignment
+         WHERE department_id = $1 AND (valid_to IS NULL OR valid_to > $2::date)) AS assignments,
+       (SELECT count(*)::int FROM attendance_record
+         WHERE department_id = $1 AND entry_date >= $2::date) AS attendance`,
+    [id, closedOn],
+  )
+  const counts = rows[0] ?? { contracts: 0, assignments: 0, attendance: 0 }
+  if (counts.contracts === 0 && counts.assignments === 0 && counts.attendance === 0) return
+  const parts: string[] = []
+  if (counts.contracts > 0) parts.push(`${counts.contracts} عقد عمل ساري`)
+  if (counts.assignments > 0) parts.push(`${counts.assignments} إسناد نمط/روستر فعّال`)
+  if (counts.attendance > 0) parts.push(`${counts.attendance} سجل حضور`)
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.DepartmentHasDependents,
+    status: 409,
+    messageAr:
+      `لا يمكن إغلاق القسم «${nameAr}» بتاريخ ${closedOn}: ما زال مرتبطاً به ${parts.join('، ')} ` +
+      'في هذا التاريخ أو بعده. أنهِ العقود والإسنادات أو انقلها أولاً، ثم أغلق القسم.',
+    messageEn:
+      `department ${id} cannot close on ${closedOn}: dependents on or after that date — ` +
+      `contracts ${counts.contracts}, assignments ${counts.assignments}, attendance ${counts.attendance}`,
+    details: { department_id: id, closed_on: closedOn, ...counts },
+  })
 }

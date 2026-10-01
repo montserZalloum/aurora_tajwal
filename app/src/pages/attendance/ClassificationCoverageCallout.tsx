@@ -17,9 +17,13 @@ import { Callout } from '../../ui/Card'
 type ClassificationRequestTarget = Pick<EnqueueClassificationRequestQuery, 'scope' | 'ref'>
 
 export function classificationBucketCaveat(
-  coverage: Pick<ClassificationCoverage, 'status'> | null | undefined,
+  coverage: Pick<ClassificationCoverage, 'status'> & Partial<Pick<ClassificationCoverage, 'period_closed' | 'period_frozen' | 'refresh_state'>> | null | undefined,
 ): { label: string; tone: 'amber' } | null {
   if (coverage?.status === 'partial') return { label: 'ناقص', tone: 'amber' }
+  if (
+    coverage?.status === 'stale' &&
+    (coverage.period_closed || coverage.period_frozen || coverage.refresh_state === 'frozen')
+  ) return null
   if (coverage?.status === 'stale') return { label: 'قد لا يكون محدَّثاً', tone: 'amber' }
   return null
 }
@@ -43,7 +47,13 @@ export function ClassificationCoverageCallout({
   const enqueue = useEnqueueClassification()
   const [submitting, setSubmitting] = useState(false)
   const canRun = me.data?.permissions.includes('classification.run.execute') ?? false
-  const isPolling = coverage.in_flight === 'pending' || coverage.in_flight === 'running'
+  const isFrozen = coverage.refresh_state === 'frozen' || coverage.period_frozen === true || coverage.period_closed === true
+  const isPolling = !isFrozen && (coverage.refresh_state !== undefined
+    ? coverage.refresh_state === 'refreshing'
+    : coverage.in_flight === 'pending' || coverage.in_flight === 'running')
+  const needsAttention = !isFrozen && (coverage.refresh_state !== undefined
+    ? coverage.refresh_state === 'attention'
+    : coverage.in_flight === 'failed')
   const isForbidden = forbidden || enqueue.error?.status === 403
 
   const uniqueTargets = useMemo(() => {
@@ -63,41 +73,26 @@ export function ClassificationCoverageCallout({
   let tone: 'amber' | 'blue' | 'red' = 'amber'
   let message: string | null = null
   let stateIcon: React.ReactNode = null
-  if (coverage.in_flight === 'pending' || coverage.in_flight === 'running') {
+  if (isFrozen) {
+    message = null
+  } else if (isPolling) {
     tone = 'blue'
-    message = 'التصنيف قيد التنفيذ…'
-    stateIcon = <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-label="قيد التنفيذ" />
-  } else if (coverage.in_flight === 'failed') {
+    message = 'جارٍ تحديث التصنيف تلقائياً…'
+    stateIcon = <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-label="جارٍ التحديث" />
+  } else if (needsAttention) {
     tone = 'red'
-    message = coverage.in_flight_error
-      ? `تعذّر التصنيف: ${coverage.in_flight_error}`
-      : 'تعذّر التصنيف. أعد المحاولة أو أبلغ محاسب الرواتب.'
-  } else if (coverage.status === 'none') {
-    message = 'لم يُصنَّف هذا الشهر بعد — الأساسي والإضافي والراحة والعطلة تظهر بعد التصنيف.'
-  } else if (coverage.status === 'partial') {
-    message = `التصنيف ناقص: صُنِّف ${coverage.classified} من ${coverage.records} يوم.`
-    if (coverage.halted > 0) message += ` ${coverage.halted} يوم متوقف بسبب تعارض في القواعد.`
-  } else if (coverage.status === 'stale') {
-    message = 'تغيّرت بيانات دوام بعد آخر تصنيف — الإجماليات قد لا تكون محدَّثة.'
+    message = coverage.refresh_reason ?? coverage.in_flight_error ?? 'يرجى التواصل مع محاسب الرواتب.'
+  } else if (coverage.status !== 'complete' && coverage.status !== 'empty') {
+    // A live gap without a request is eligible for the next coverage sweep.
+    tone = 'blue'
+    message = 'جارٍ تحديث التصنيف تلقائياً…'
+    stateIcon = <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-label="جارٍ التحديث" />
   }
 
-  const actionable = message !== null && !isPolling && coverage.in_flight !== 'failed'
-    ? coverage.status !== 'complete' && coverage.status !== 'empty'
-    : coverage.in_flight === 'failed'
-  const showAction = actionable && canRun && !isForbidden && uniqueTargets.length > 0
-  const showOwner = actionable && !canRun
-  // E2E-012 — a complete month can still hold buckets from an older classifier (a fix
-  // deployed after the run). Re-classifying is idempotent (unchanged inputs are no-ops), so
-  // offer it quietly — only where the reader says the month is open (`period_closed`, T-1/T-4):
-  // the runner skips a closed month, and a reader that does not say (P-11) gets no button.
-  const showRerun =
-    message === null &&
-    coverage.status === 'complete' &&
-    coverage.in_flight === null &&
-    coverage.period_closed === false &&
-    canRun &&
-    !isForbidden &&
-    uniqueTargets.length > 0
+  const retryable = coverage.refresh_reason_code === 'retry_budget_exhausted' || coverage.refresh_reason_code === 'request_failed'
+  const rulesOwnerMustFix = coverage.refresh_reason_code === 'halted' || coverage.refresh_reason_code === 'no_active_rule_set'
+  const showAction = needsAttention && retryable && canRun && !isForbidden && uniqueTargets.length > 0
+  const showOwner = needsAttention && (rulesOwnerMustFix || !canRun)
 
   async function classifyNow() {
     if (uniqueTargets.length === 0 || submitting) return
@@ -120,30 +115,6 @@ export function ClassificationCoverageCallout({
     ? enqueue.error.messageAr || enqueue.error.messageEn
     : null
 
-  if (showRerun) {
-    return (
-      <div
-        className="flex items-center justify-between gap-2 px-1 text-[10px] text-slate-500"
-        data-testid={testIds.rerun}
-      >
-        <span>
-          التصنيف مكتمل لهذا الشهر. إن تغيّرت قواعد الاحتساب بعد آخر تصنيف، أعد التصنيف لتحديث الإجماليات.
-          {mutationError && <span className="block mt-0.5 text-red-600">{mutationError}</span>}
-        </span>
-        <Button
-          data-testid={testIds.action}
-          type="button"
-          variant="secondary"
-          disabled={submitting}
-          onClick={() => void classifyNow()}
-          icon={submitting ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : undefined}
-        >
-          أعد التصنيف
-        </Button>
-      </div>
-    )
-  }
-
   if (!isForbidden && message === null) return null
 
   return (
@@ -156,7 +127,7 @@ export function ClassificationCoverageCallout({
       {message !== null && (
         <Callout
           tone={tone}
-          title="حالة التصنيف"
+          title={needsAttention ? 'تعذّر تحديث التصنيف تلقائياً' : 'حالة التصنيف'}
           icon={stateIcon}
           right={showAction ? (
             <Button
@@ -167,13 +138,18 @@ export function ClassificationCoverageCallout({
               onClick={() => void classifyNow()}
               icon={submitting ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : undefined}
             >
-              صنِّف الآن
+              إعادة المحاولة يدوياً
             </Button>
           ) : undefined}
         >
           {message}
+          {coverage.refresh_reason_code === 'halted' && (
+            <span className="block mt-1 text-[10px]">عدد الأيام المتوقفة: {coverage.halted}</span>
+          )}
           {showOwner && (
-            <span className="block mt-1 text-[10px]">المسؤول عن التصنيف: محاسب الرواتب.</span>
+            <span className="block mt-1 text-[10px]">
+              {rulesOwnerMustFix ? 'المسؤول عن تفعيل القواعد أو مراجعتها: مالك القواعد.' : 'المسؤول عن التصنيف: محاسب الرواتب.'}
+            </span>
           )}
           {mutationError && <span className="block mt-1 text-[10px]">{mutationError}</span>}
         </Callout>
@@ -186,7 +162,7 @@ export function ClassificationCoverageCallout({
 export function ClassificationBucketCaveatBadge({
   coverage,
 }: {
-  coverage: Pick<ClassificationCoverage, 'status'> | null | undefined
+  coverage: Pick<ClassificationCoverage, 'status'> & Partial<Pick<ClassificationCoverage, 'period_closed' | 'period_frozen' | 'refresh_state'>> | null | undefined
 }) {
   const caveat = classificationBucketCaveat(coverage)
   return caveat ? <Badge tone={caveat.tone}>{caveat.label}</Badge> : null

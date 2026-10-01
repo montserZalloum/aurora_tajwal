@@ -5,8 +5,6 @@ import {
   reportRunEnqueueRequestSchema,
   type ReportRunRow,
 } from '@tajwal/contracts'
-import { createAuditWriter } from '../../kernel/audit/index.js'
-import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { HttpRequest, HttpResponse } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
@@ -33,25 +31,6 @@ function assertExportFormat(value: string): 'xlsx' | 'pdf' {
     messageAr: 'صيغة التصدير غير مدعومة',
     messageEn: 'report export format must be xlsx or pdf',
     details: { format: value },
-  })
-}
-
-async function auditRunRead(run: ReportRunRow, ctx: ScopeContext, request: HttpRequest, after: Record<string, unknown>): Promise<void> {
-  await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    legalEntityId: ctx.principal.legalEntityId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'report_run',
-    entityId: run.id,
-    action: 'read',
-    before: null,
-    after,
-    reason: null,
-    reasonCodeId: null,
-    ip: request.ip ?? null,
-    station: null,
-    requestId: request.requestId,
   })
 }
 
@@ -99,22 +78,7 @@ export class ReportRunsController {
     const ctx = requestScope(request)
     const format = assertExportFormat(formatParam)
     const result = await this.services.runs.export(id, format, ctx)
-    await createAuditWriter().write({
-      actorId: ctx.principal.userAccountId,
-      legalEntityId: ctx.principal.legalEntityId,
-      actorRole: ctx.principal.roles[0] ?? null,
-      realm: ctx.principal.realm,
-      entityType: 'report_run',
-      entityId: result.run.id,
-      action: 'export',
-      before: null,
-      after: { format },
-      reason: null,
-      reasonCodeId: null,
-      ip: request.ip ?? null,
-      station: null,
-      requestId: request.requestId,
-    })
+    // PD-620: downloading an existing report is a read, not a state change.
     response.setHeader('Content-Type', result.contentType)
     response.setHeader('Content-Disposition', `attachment; filename="${result.run.id}.${format}"`)
     return new StreamableFile(Buffer.from(result.bytes))
@@ -129,20 +93,13 @@ export class ReportRunsController {
     @Req() request: HttpRequest,
   ) {
     const ctx = requestScope(request)
-    const run = await this.services.runs.get(id, ctx)
+    await this.services.runs.get(id, ctx)
     const result = await this.services.runs.rows(
       id,
       queryNumber(pageQuery, 'page', 1),
       queryNumber(sizeQuery, 'size', 50),
       ctx,
     )
-    if (run.requested_by !== ctx.principal.userAccountId) {
-      await auditRunRead(run, ctx, request, {
-        row_count: run.row_count,
-        page: result.page,
-        size: result.size,
-      })
-    }
     return result
   }
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CycleRow, DepartmentRow, GenerateSummary, ShiftTypeRow, SiteRow } from '@tajwal/contracts'
+import type { CycleRow, DepartmentRow, GenerateSummary, GeneratedCyclePattern, ShiftTypeRow, SiteRow } from '@tajwal/contracts'
 import R02Cycles from '../../src/pages/roster/R02Cycles'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
@@ -334,6 +334,8 @@ const cycle = (over: Partial<CycleRow> & Pick<CycleRow, 'id' | 'scope_site_id' |
   retired_at: null,
   created_by: 'seed',
   created_at: '2026-01-04T07:00:00.000Z',
+  generated_pattern_count: 0,
+  last_generated_at: null,
   ...over,
 })
 
@@ -489,7 +491,13 @@ function generatedDay(row: CycleRow, dateISO: string): GeneratedDay {
  * in ascending order, `work_days` counting only `day_kind = work` (a public holiday is not
  * one), `total_seconds` over every day including the holiday's.
  */
-function summarize(patternId: string, code: string, crewOffset: number, days: readonly GeneratedDay[]): GenerateSummary['patterns'][number] {
+function summarize(
+  patternId: string,
+  code: string,
+  crewOffset: number,
+  days: readonly GeneratedDay[],
+  mode: 'create' | 'regenerate' = 'create',
+): GenerateSummary['patterns'][number] {
   const months = new Map<string, { required_seconds: number; roster_seconds: number }>()
   let workDays = 0
   let restDays = 0
@@ -517,6 +525,7 @@ function summarize(patternId: string, code: string, crewOffset: number, days: re
     roster_pattern_id: patternId,
     code,
     crew_offset: crewOffset,
+    mode,
     months: [...months.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, totals]) => ({ period: key, ...totals })),
@@ -527,8 +536,8 @@ function summarize(patternId: string, code: string, crewOffset: number, days: re
   }
 }
 
-const summaryFor = (row: CycleRow, from: string, to: string, code: string, offset: number) =>
-  summarize('01JPATTERN00000000000GEN1', code, offset, datesBetween(from, to).map((date) => generatedDay(row, date)))
+const summaryFor = (row: CycleRow, from: string, to: string, code: string, offset: number, mode: 'create' | 'regenerate' = 'create') =>
+  summarize('01JPATTERN00000000000GEN1', code, offset, datesBetween(from, to).map((date) => generatedDay(row, date)), mode)
 
 /** The two generations the tests below walk, precomputed so the assertions can name numbers. */
 const CEM_PATTERN_CODE = 'PT-CEM-6X1'
@@ -585,6 +594,8 @@ let cycles: CycleRow[] = []
  *  period_start)`, plus the end of the range. A second identical request answers
  *  `unchanged`. */
 let generations = new Set<string>()
+/** PD-628: the live generated snapshots per cycle, as `GET /cycles/{id}/generated-patterns` answers. */
+let generated = new Map<string, GeneratedCyclePattern[]>()
 
 /** Later registrations win, so a test can override a default without unstubbing. */
 function serve(method: string, path: RegExp, reply: Route['reply']) {
@@ -596,6 +607,7 @@ beforeEach(() => {
   calls = []
   cycles = [...CYCLE_ROWS]
   generations = new Set<string>()
+  generated = new Map()
 
   vi.stubGlobal(
     'fetch',
@@ -703,6 +715,32 @@ function serveSeededState() {
     const key = `${row.id}|${kind}|${from}|${to}|${codes.join(',')}`
     const unchanged = generations.has(key)
     generations.add(key)
+    // `findLivePattern`'s identity: code + period_kind + period_start; a later end extends it.
+    const snapshots = generated.get(row.id) ?? []
+    const modes = codes.map((code, index) => {
+      const existing = snapshots.find((p) => p.code === code && p.period_kind === kind && p.period_start === from)
+      if (existing) {
+        if (to > existing.period_end) existing.period_end = to
+        return 'regenerate' as const
+      }
+      snapshots.push({
+        roster_pattern_id: `01JPATTERN0000000000GEN${snapshots.length + 1}${index}`,
+        code,
+        crew_offset: offsets[index] ?? 0,
+        period_kind: kind as GeneratedCyclePattern['period_kind'],
+        period_start: from,
+        period_end: to,
+        created_at: '2026-09-30T09:00:00.000Z',
+        last_generated_at: '2026-09-30T09:00:00.000Z',
+      })
+      return 'create' as const
+    })
+    generated.set(row.id, snapshots)
+    cycles = cycles.map((candidate) =>
+      candidate.id === row.id
+        ? { ...candidate, generated_pattern_count: snapshots.length, last_generated_at: '2026-09-30T09:00:00.000Z' }
+        : candidate,
+    )
     const summary: GenerateSummary = {
       cycle_id: row.id,
       // `GENERATOR_VERSION` (`generator/yearly-plan.ts`) — 1, stamped on every pattern this
@@ -710,10 +748,15 @@ function serveSeededState() {
       // fixture that invents a field's value has stopped being the server's answer, and the
       // next reader cannot tell which of its numbers are the server's and which are made up.
       generator_version: 1,
-      patterns: codes.map((code, index) => summaryFor(row, from, to, code, offsets[index] ?? 0)),
+      patterns: codes.map((code, index) => summaryFor(row, from, to, code, offsets[index] ?? 0, modes[index])),
       unchanged,
     }
     return { status: unchanged ? 200 : 201, body: summary }
+  })
+
+  serve('GET', /^\/api\/cycles\/([^/]+)\/generated-patterns$/, (_req, match) => {
+    const row = cycles.find((candidate) => candidate.id === match[1])
+    return row ? { body: generated.get(row.id) ?? [] } : { status: 404, body: notFound('cycle_definition', match[1] ?? '') }
   })
 
   serve('GET', /^\/api\/shift-types$/, { body: listOf(SHIFT_ROWS) })
@@ -1017,11 +1060,11 @@ describe('the cycle list comes from GET /api/cycles', () => {
       ).toHaveLength(0)
     }
 
-    // The prototype's membership chips («… · 52 موظف») are the sharpest case: there is no
-    // endpoint that can count the patterns generated from a cycle at all (see the header),
-    // so every number in that card is arithmetic over a seed array.
+    // The prototype's membership chips («… · 52 موظف») are the sharpest case: no endpoint
+    // counts the EMPLOYEES on a cycle, so such a number is arithmetic over a seed array. (The
+    // generated-pattern count R-2 does show is the server's — PD-628's `generated_pattern_count`.)
     expect(
-      screen.queryAllByText(/موظف/),
+      screen.queryAllByText(/\d[\d,]*\s*موظف/),
       'the patterns card still states a head count no endpoint can produce',
     ).toHaveLength(0)
   })
@@ -1620,8 +1663,8 @@ describe('generate answers with its own preview (CONVENTIONS §4)', () => {
     await selectCycle(CEMENTRA_6X1)
     fireEvent.click(actionButton(/توليد/, 'the generate dialog opens from this screen'))
     const note = within(openDialog()).getByTestId(TESTIDS.r2.generateRangeNote)
-    expect(note.textContent).toContain('الدورة لا تبدأ من «من تاريخ»')
-    expect(note.textContent).toContain('يتبع الدورة نفسها طوال مدة إسناده')
+    expect(note.textContent).toContain('لا يغيّر بداية الدورة')
+    expect(note.textContent).toContain('يتبع الدورة طوال مدة إسناده')
   })
 
   it('posts the range, the period kind as the API enum, and one pattern code per crew offset', async () => {
@@ -1872,5 +1915,109 @@ describe('generate answers with its own preview (CONVENTIONS §4)', () => {
       statesHours(shown, month.required_seconds),
       'the dialog shows a المطلوب the server never computed — nothing was generated',
     ).toBe(false)
+  })
+})
+
+// ── PD-628: generated state, regeneration in place, no accidental duplicate ─────
+
+describe('R-2 states whether a cycle is generated, and regenerates in place', () => {
+  const EXISTING: GeneratedCyclePattern = {
+    roster_pattern_id: '01JPATTERN0000000000GENEX',
+    code: CEM_PATTERN_CODE,
+    crew_offset: 0,
+    period_kind: 'monthly_slice',
+    period_start: monthStart(1),
+    period_end: monthEnd(1),
+    created_at: '2026-09-01T08:00:00.000Z',
+    last_generated_at: '2026-09-15T10:30:00.000Z',
+  }
+
+  function seedGenerated() {
+    generated.set(CEM_CYCLE, [{ ...EXISTING }])
+    cycles = cycles.map((row) =>
+      row.id === CEM_CYCLE ? { ...row, generated_pattern_count: 1, last_generated_at: EXISTING.last_generated_at } : row,
+    )
+  }
+
+  const stateOf = (code: string) =>
+    within(cycleEntry(code)).getByTestId(TESTIDS.r2.generatedState)
+
+  it('the list marks a generated cycle with its snapshot count and a never-generated one as such', async () => {
+    serveSeededState()
+    seedGenerated()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+    expect(stateOf('CY-CEM-6X1').getAttribute('data-generated')).toBe('yes')
+    expect(norm(stateOf('CY-CEM-6X1').textContent)).toContain('مولَّدة')
+    expect(norm(stateOf('CY-CEM-6X1').textContent)).toContain('1')
+    expect(stateOf(PHOSPHATE_MORNING.code).getAttribute('data-generated')).toBe('no')
+    expect(norm(stateOf(PHOSPHATE_MORNING.code).textContent)).toContain('غير مولَّدة')
+  })
+
+  it('a never-generated cycle says Generate is needed before R-5; after generating it lists the snapshot', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+    await selectCycle(CEMENTRA_6X1)
+    const panel = await screen.findByTestId(TESTIDS.r2.generatedPatterns)
+    await waitFor(() => expect(norm(panel.textContent)).toContain('لم تُولَّد أنماط من هذه الدورة بعد'))
+
+    fireEvent.click(within(cardTitled(/توليد الأنماط/)).getByTestId(TESTIDS.r2.generate))
+    fillGenerate({ from: monthStart(1), to: monthEnd(1), kind: /شريحة شهرية/, code: CEM_PATTERN_CODE })
+    const mode = await within(openDialog()).findByTestId(TESTIDS.r2.generateMode)
+    expect(mode.getAttribute('data-mode')).toBe('create')
+    fireEvent.click(within(openDialog()).getByTestId(TESTIDS.r2.closeGenerate))
+
+    const row = await within(screen.getByTestId(TESTIDS.r2.generatedPatterns)).findByTestId(TESTIDS.r2.generatedRow)
+    expect(row.getAttribute('data-row-key')).toBe(CEM_PATTERN_CODE)
+    expect(norm(row.textContent)).toContain(monthStart(1))
+    expect(norm(row.textContent)).toContain(monthEnd(1))
+    await waitFor(() => expect(stateOf('CY-CEM-6X1').getAttribute('data-generated')).toBe('yes'))
+  })
+
+  it('«إعادة التوليد» repeats the snapshot identity, so the server updates it instead of adding one', async () => {
+    serveSeededState()
+    seedGenerated()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+    await selectCycle(CEMENTRA_6X1)
+    const row = await screen.findByTestId(TESTIDS.r2.generatedRow)
+    expect(norm(row.textContent)).toContain('شريحة شهرية')
+    fireEvent.click(within(row).getByTestId(TESTIDS.r2.regenerate))
+
+    const dialog = openDialog()
+    expect(controlValue(fieldControl(/من تاريخ/, dialog))).toBe(EXISTING.period_start)
+    expect(controlValue(fieldControl(/إلى تاريخ/, dialog))).toBe(EXISTING.period_end)
+    expect(controlValue(fieldControl(/نوع الفترة/, dialog))).toBe('monthly_slice')
+    expect(controlValue(fieldControl(/رمز النمط/, dialog))).toBe(CEM_PATTERN_CODE)
+    expect(within(dialog).getByTestId(TESTIDS.r2.duplicateWarning).getAttribute('data-kind')).toBe('update')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^توليد$/ }))
+    const mode = await within(openDialog()).findByTestId(TESTIDS.r2.generateMode)
+    expect(mode.getAttribute('data-mode')).toBe('regenerate')
+    expect(generated.get(CEM_CYCLE)).toHaveLength(1)
+  })
+
+  it('the same code under another start date warns of a second snapshot and offers the existing identity', async () => {
+    serveSeededState()
+    seedGenerated()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+    await selectCycle(CEMENTRA_6X1)
+    await screen.findByTestId(TESTIDS.r2.generatedRow)
+    fireEvent.click(within(cardTitled(/توليد الأنماط/)).getByTestId(TESTIDS.r2.generate))
+
+    const dialog = openDialog()
+    fireEvent.change(fieldControl(/من تاريخ/, dialog), { target: { value: monthStart(2) } })
+    fireEvent.change(fieldControl(/إلى تاريخ/, dialog), { target: { value: monthEnd(2) } })
+    fireEvent.change(fieldControl(/رمز النمط/, dialog), { target: { value: CEM_PATTERN_CODE } })
+    const warning = within(dialog).getByTestId(TESTIDS.r2.duplicateWarning)
+    expect(warning.getAttribute('data-kind')).toBe('duplicate')
+    expect(norm(warning.textContent)).toContain('سيُنشأ نمط ثانٍ بنفس الرمز')
+
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.r2.useExisting))
+    expect(controlValue(fieldControl(/من تاريخ/, dialog))).toBe(EXISTING.period_start)
+    expect(controlValue(fieldControl(/نوع الفترة/, dialog))).toBe('monthly_slice')
+    expect(within(dialog).getByTestId(TESTIDS.r2.duplicateWarning).getAttribute('data-kind')).toBe('update')
   })
 })

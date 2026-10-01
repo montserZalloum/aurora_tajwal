@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate, dayOfWeekAr, DAYS_AR, MONTHS_AR, daysInMonth, isoDay } from '../../lib/format'
+import { parseIntegerInput } from '../../lib/integer-input'
 import { cn } from '../../lib/utils'
 import {
   BILLING_TREATMENTS,
@@ -35,6 +36,7 @@ import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { useSearchParams } from 'react-router-dom'
 import { businessToday, shiftBusinessDate } from '../../lib/business-date'
+import { rosterWriteErrorMessage } from '../roster/roster-write-messages'
 
 /**
  * A-8 «تقويم العطل الرسمية» — wired to `app/src/api/rostering.ts` (P2-T12; phase-2 spec
@@ -371,7 +373,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // the first `POST /holidays` is refused with `HolidayInPaidPayroll`.
   const newHolidayDates = useMemo(() => {
     if (!newHolidayOpen || !/^\d{4}-\d{2}-\d{2}$/.test(holidayForm.date)) return []
-    const length = Math.min(31, Math.max(1, Number.parseInt(holidayForm.days, 10) || 1))
+    const length = Math.min(31, Math.max(1, parseIntegerInput(holidayForm.days) || 1))
     return Array.from({ length }, (_, i) => addDays(holidayForm.date, i))
   }, [newHolidayOpen, holidayForm.date, holidayForm.days])
   const newHolidayImpact = useHolidayDateImpact(newHolidayOpen ? calendar?.id : undefined, newHolidayDates)
@@ -511,7 +513,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function submitNewCalendar() {
-    const parsedYear = Number.parseInt(newCalendarYear, 10)
+    const parsedYear = parseIntegerInput(newCalendarYear)
     if (!Number.isFinite(parsedYear)) return
     createCalendar.mutate(
       { year: parsedYear },
@@ -526,7 +528,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   async function submitNewHoliday() {
     if (!calendar || !holidayForm.date || !holidayForm.name.trim() || newHolidayLocked) return
-    const length = Math.max(1, Number.parseInt(holidayForm.days, 10) || 1)
+    const length = Math.max(1, parseIntegerInput(holidayForm.days) || 1)
     const blockId = length > 1 ? ulid() : null
     try {
       for (let i = 0; i < length; i += 1) {
@@ -952,12 +954,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {archiveHoliday.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّرت الأرشفة" className="shrink-0">
-              {archiveHoliday.error.messageAr || archiveHoliday.error.messageEn}
+              {rosterWriteErrorMessage(archiveHoliday.error, 'تعذّرت الأرشفة')}
             </Callout>
           )}
           {unarchiveHoliday.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إلغاء الأرشفة" className="shrink-0">
-              {unarchiveHoliday.error.messageAr || unarchiveHoliday.error.messageEn}
+              {rosterWriteErrorMessage(unarchiveHoliday.error, 'تعذّر إلغاء الأرشفة')}
               {unarchiveHoliday.error.code === 'HolidayInPaidPayroll' && paidPeriodRefs(unarchiveHoliday.error).length > 0 && (
                 <span> — الأشهر: <span className="num">{paidPeriodRefs(unarchiveHoliday.error).join('، ')}</span></span>
               )}
@@ -966,7 +968,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {confirmationError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تغيير التأكيد" className="shrink-0">
-              {confirmationError.messageAr || confirmationError.messageEn}
+              {rosterWriteErrorMessage(confirmationError, 'تعذّر تغيير التأكيد')}
               {confirmationErrorRefs.length > 0 && (
                 <span> — الأشهر: <span className="num">{confirmationErrorRefs.join('، ')}</span></span>
               )}
@@ -995,7 +997,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {setRecognition.isError && (
             <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ الاعتراف" className="shrink-0">
-              {setRecognition.error.messageAr || setRecognition.error.messageEn}
+              {rosterWriteErrorMessage(setRecognition.error, 'تعذّر حفظ الاعتراف')}
             </Callout>
           )}
 
@@ -1074,7 +1076,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {createHoliday.isError && (
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إنشاء العطلة">
-            {createHoliday.error.messageAr || createHoliday.error.messageEn}
+            {rosterWriteErrorMessage(createHoliday.error, 'تعذّر إنشاء العطلة')}
             {createHolidayErrorRefs.length > 0 && (
               <span> — الأشهر: <span className="num">{createHolidayErrorRefs.join('، ')}</span></span>
             )}

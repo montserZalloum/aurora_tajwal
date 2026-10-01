@@ -5,6 +5,7 @@ import type { HttpRequest } from '../../platform/http/http-request.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import type { Tx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
+import { findFrozenPeriods, frozenPeriodError } from '../../platform/periods/frozen-periods.js'
 
 /**
  * Small helpers shared by `holiday.service.ts` and `special-period.service.ts` — kept
@@ -19,6 +20,90 @@ import type { WriteContext } from '../../platform/db/repository.js'
  */
 
 export type Queryable = Pick<Tx, 'query'>
+
+export type HolidayDateScope = { legalEntityId: string; date: string }
+
+function previousDate(date: string): string {
+  const previous = new Date(`${date}T00:00:00Z`)
+  previous.setUTCDate(previous.getUTCDate() - 1)
+  return previous.toISOString().slice(0, 10)
+}
+
+/**
+ * Classification freshness (30 Sep 2026): a holiday mutation can change the holiday
+ * buckets of attendance entered on the holiday date or the date before it (PD-621). Refuse
+ * only when those exact entity/date scopes have attendance or an effective roster day in a
+ * proposed department-month; the query derives all touched departments in one set operation.
+ */
+export async function assertHolidayDatesNotProposed(
+  tx: Tx,
+  scopes: readonly HolidayDateScope[],
+): Promise<void> {
+  if (scopes.length === 0) return
+  const affected = new Map<string, HolidayDateScope>()
+  for (const scope of scopes) {
+    for (const date of [scope.date, previousDate(scope.date)]) {
+      affected.set(`${scope.legalEntityId}\u0000${date}`, { legalEntityId: scope.legalEntityId, date })
+    }
+  }
+
+  const { rows } = await tx.query<{ date: string; department_id: string }>(
+    `WITH affected_dates AS (
+           SELECT DISTINCT a.legal_entity_id, a.date::date AS date
+             FROM jsonb_to_recordset($1::jsonb) AS a(legal_entity_id text, date text)
+         ), touched_departments AS (
+           SELECT d.date, ec.department_id
+             FROM affected_dates d
+             JOIN attendance_record ar ON ar.entry_date = d.date
+             JOIN employment_contract ec
+               ON ec.id = ar.employment_contract_id
+              AND ec.legal_entity_id = d.legal_entity_id
+            WHERE ec.department_id IS NOT NULL
+           UNION
+           SELECT d.date, ec.department_id
+             FROM affected_dates d
+             JOIN pattern_assignment pa
+               ON pa.valid_from <= d.date AND (pa.valid_to IS NULL OR d.date < pa.valid_to)
+             JOIN employment_contract ec
+               ON ec.id = pa.employment_contract_id
+              AND ec.legal_entity_id = d.legal_entity_id
+             JOIN LATERAL rostering_day(ARRAY[ec.id]::text[], d.date, d.date, 'payroll') rd
+               ON rd.day_kind IS NOT NULL
+            WHERE ec.department_id IS NOT NULL
+         )
+         SELECT DISTINCT to_char(date, 'YYYY-MM-DD') AS date, department_id
+           FROM touched_departments
+          ORDER BY date, department_id`,
+    [JSON.stringify(
+      [...affected.values()].map(({ legalEntityId, date }) => ({
+        legal_entity_id: legalEntityId,
+        date,
+      })),
+    )],
+  )
+
+  // Accounting periods freeze a whole department-month. Group the affected departments
+  // by the months that actually contain one of these dates so an unrelated month between
+  // a move's source and destination is never treated as touched.
+  const byMonth = new Map<string, { dates: string[]; departments: Set<string> }>()
+  for (const row of rows) {
+    const month = row.date.slice(0, 7)
+    const current = byMonth.get(month) ?? { dates: [], departments: new Set<string>() }
+    current.dates.push(row.date)
+    current.departments.add(row.department_id)
+    byMonth.set(month, current)
+  }
+  for (const touched of byMonth.values()) {
+    const dates = touched.dates.toSorted()
+    const frozen = await findFrozenPeriods(tx, {
+      departmentIds: [...touched.departments],
+      from: dates[0]!,
+      to: dates.at(-1)!,
+    })
+    const proposed = frozen.find((period) => period.status === 'proposed')
+    if (proposed) throw frozenPeriodError(proposed)
+  }
+}
 
 /** `noUncheckedIndexedAccess` makes `rows[0]` optional; a missing row is a bug, not `undefined`. */
 export function onlyRow<T>(rows: readonly T[], what: string, id: string): T {

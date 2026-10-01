@@ -6,6 +6,7 @@ import {
   type ClassificationIncompleteDetails,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { appPool } from '../../../platform/db/pool.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import type { BillingWriteContext } from './shared.js'
 
@@ -161,7 +162,12 @@ export async function writeBillingClassificationRefusalAudit(
   context: BillingWriteContext,
   details: ClassificationIncompleteDetails,
 ): Promise<void> {
+  // A worker may have inserted the failed run; the synchronous refusal has no row.
+  const { rows: runs } = await appPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM billing_run WHERE id = $1', [runId],
+  )
   await createAuditWriter().write({
+    legalEntityId: runs[0]?.legal_entity_id ?? context.legalEntityId,
     actorId: context.actorId,
     actorRole: context.actorRole,
     realm: context.realm,

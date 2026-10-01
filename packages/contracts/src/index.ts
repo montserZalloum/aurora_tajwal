@@ -121,6 +121,7 @@ export {
   OpenQueueItems,
   PasteDiffAlreadyApplied,
   PeriodClosed,
+  PeriodProposed,
   PrintBundleMissing,
   ReportExportUnavailable,
   ReconciliationIncomplete,
@@ -181,6 +182,14 @@ export {
 export type { CompletenessParameterName } from './rules/labels.js'
 export { RULE_SET_STATUS_LABEL_AR, RULE_SET_STATUSES } from './rules/status.js'
 export type { RuleSetStatus } from './rules/status.js'
+export {
+  dryRunStartInputSchema,
+  dryRunStartResponseSchema,
+  dryRunJobResponseSchema,
+  dryRunProgressEventSchema,
+  dryRunReportResponseSchema,
+} from './rules/dry-run-job.js'
+export type { DryRunStartResponse, DryRunJobResponse, DryRunProgressEvent } from './rules/dry-run-job.js'
 
 export {
   MONEY_PARAMETER_BOUNDS,

@@ -1359,6 +1359,7 @@ export function createPayrollOverrideService(): PayrollOverrideService {
           // what, and the 0009 trigger keeps the immutable ledger entry.
           await createAuditWriter().write({
             actorId: ctx.actorId,
+            legalEntityId: override.legal_entity_id,
             actorRole: ctx.actorRole,
             realm: ctx.realm,
             entityType: 'override',

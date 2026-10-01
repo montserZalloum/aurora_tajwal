@@ -16,9 +16,16 @@ import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
+import {
+  assertLockedRosterUnchanged,
+  snapshotLockedRoster,
+  type ChangedRange,
+  type LockedSnapshot,
+} from './assignment-governance.js'
 import { findDuplicateCandidates } from './dedup.js'
 import type { ListResult, PatternService } from './index.js'
 import { convertPatternHolidays } from './calendar-support.js'
+import { drainRefreshQueue } from './projections/drain.js'
 import { assertDepartmentOfSite, scopeRefusal } from './scope-support.js'
 import {
   PATTERN_SCOPE_COLUMNS,
@@ -221,6 +228,35 @@ async function assertScopeChangeAllowed(before: PatternRow, input: CreatePattern
   }
 }
 
+/** The edited dates whose pattern has a live assignment, read before the write. */
+async function assignedContractsOnPatternDates(
+  tx: import('../../platform/db/tx.js').Tx,
+  patternId: string,
+  dates: readonly string[],
+): Promise<string[]> {
+  if (dates.length === 0) return []
+  const { rows } = await tx.query<{ employment_contract_id: string }>(
+    `SELECT DISTINCT pa.employment_contract_id
+       FROM pattern_assignment pa
+      WHERE pa.roster_pattern_id = $1
+        AND EXISTS (
+          SELECT 1
+            FROM unnest($2::date[]) AS edited(date)
+           WHERE pa.valid_from <= edited.date
+             AND (pa.valid_to IS NULL OR edited.date < pa.valid_to)
+        )
+      ORDER BY pa.employment_contract_id`,
+    [patternId, dates],
+  )
+  return rows.map((row) => row.employment_contract_id)
+}
+
+function dayAfter(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
 export class PgPatternService implements PatternService {
   private readonly repo = new PatternRepository()
 
@@ -349,7 +385,34 @@ export class PgPatternService implements PatternService {
       })
     }
     return await inTransaction(async (tx) => {
+      // Classification freshness (30 Sep 2026): 0201 already enqueues the changed
+      // contract-months, so snapshot the assigned contracts' locked roster dates before
+      // writing and let the shared governance assertion compare the effective picture after.
+      const dates = [...new Set(input.days.map((day) => day.date))].toSorted()
+      const contracts = await assignedContractsOnPatternDates(tx, id, dates)
+      const range: Omit<ChangedRange, 'contractId'> | null = dates.length === 0
+        ? null
+        : { from: dates[0]!, to: dayAfter(dates.at(-1)!) }
+      const locked = new Map<string, LockedSnapshot>()
+      if (range) {
+        for (const contractId of contracts) {
+          locked.set(
+            contractId,
+            await snapshotLockedRoster(tx, { contractId, ...range }),
+          )
+        }
+      }
+
       await this.repo.putDays(id, input, ctx, before)
+      if (range) {
+        for (const contractId of contracts) {
+          const snapshot = locked.get(contractId)
+          if (snapshot) await assertLockedRosterUnchanged(tx, { contractId, ...range }, snapshot)
+        }
+      }
+      // 0201 enqueues the live assignments that actually use this pattern/date. Consume
+      // those pairs here, on the editor's transaction and actor, after holiday conversion.
+      await drainRefreshQueue(tx, ctx)
       const { rows } = await tx.query<PatternDayRow>(
         `SELECT roster_pattern_id, date::text AS date, day_kind, seconds,
                 shift_type_id, boundary_split, boundary_role

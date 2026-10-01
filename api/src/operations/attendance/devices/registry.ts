@@ -156,6 +156,7 @@ export async function createDevice(input: CreateDeviceInput, rawCtx: WriteContex
 
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: after.legal_entity_id,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'device',
@@ -213,6 +214,7 @@ export async function updateDevice(id: string, input: UpdateDeviceInput, rawCtx:
 
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: after.legal_entity_id,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'device',
@@ -283,6 +285,7 @@ export async function retireDevice(id: string, input: RetireDeviceInput, rawCtx:
 
     await createAuditWriter().write({
       actorId: ctx.actorId,
+      legalEntityId: after.legal_entity_id,
       actorRole: ctx.actorRole,
       realm: ctx.realm,
       entityType: 'device',

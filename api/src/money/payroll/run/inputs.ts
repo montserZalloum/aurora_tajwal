@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto'
 import {
   AmbiguousRuleResolution,
+  Hours,
   NoRuleResolves,
+  ROUNDING_STEP_SECONDS,
+  roundingParameters,
   type AttendanceType,
   type PayRateKind,
+  type ResolutionTraceStep,
   type RuleKind,
   type TargetingSubject,
 } from '@tajwal/contracts'
@@ -173,6 +177,8 @@ export type PayrollInputs = {
   }
   participation: { personalDailyRate: string | null; routing: string } | null
   rollup: PayrollRollup
+  /** PD-619: pricing-only month rounding, absent for byte-identical per_day runs. */
+  roundingTrace?: ResolutionTraceStep[]
   classifiedDays: PayrollClassifiedDay[]
   /** The roster projection walk, per calendar day: the day's own roster seconds. */
   rosterByDate: Map<string, { rosterSeconds: number; dayKind: string | null }>
@@ -691,6 +697,144 @@ function emptyPremiumSecondsSubtotal(): PremiumSecondsSubtotal {
   }
 }
 
+function emptyPayrollRollup(): PayrollRollup {
+  return {
+    basicSeconds: 0, overtimeSeconds: 0, authorisedOvertimeSeconds: 0,
+    unauthorisedOvertimeSeconds: 0, restDaySeconds: 0, holidaySeconds: 0,
+    phAllowanceSeconds: 0, actualSeconds: 0,
+  }
+}
+
+type WindowRollup = { firstDate: string; rollup: PayrollRollup }
+
+/** PD-619: round a nonnegative Hours value by whole seconds, with no decimal-hour or money arithmetic. */
+function roundWindowHours(exact: Hours, stepSeconds: number): Hours {
+  if (stepSeconds <= 1) return exact
+  const step = BigInt(stepSeconds)
+  const rounded = ((BigInt(exact.seconds) + step / 2n) / step) * step
+  if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('rounded month hours exceed safe seconds')
+  return Hours.fromSeconds(Number(rounded))
+}
+
+const ROUNDING_CLASSES = [
+  ['basic', 'basicSeconds'],
+  ['authorised_overtime', 'authorisedOvertimeSeconds'],
+  ['unauthorised_overtime', 'unauthorisedOvertimeSeconds'],
+  ['rest_day', 'restDaySeconds'],
+  ['holiday', 'holidaySeconds'],
+  ['ph_allowance', 'phAllowanceSeconds'],
+] as const
+
+/**
+ * PD-619 + PD-562: a date's rule_set_id selects its rounding rule. Each class is
+ * summed first and rounded once inside THAT window; a new rule set starts a new
+ * window. Classified days and attendance_record remain exact. The derived actual/OT
+ * totals preserve INV-1 after independent class rounding.
+ */
+async function priceWindowRollups(
+  windows: Map<string | null, WindowRollup>,
+  subject: TargetingSubject,
+  exactRollup: PayrollRollup,
+  exactPremiums: Map<string, PremiumSecondsSubtotal>,
+): Promise<{
+  rollup: PayrollRollup
+  premiums: Map<string, PremiumSecondsSubtotal>
+  trace: ResolutionTraceStep[] | undefined
+  halt: PayrollInputs['halt']
+}> {
+  // Do not turn an invalid classification into a valid priced rollup by deriving
+  // actual/overtime from its buckets. Let the evaluator's existing INV-1 halt see it.
+  if (
+    exactRollup.basicSeconds + exactRollup.overtimeSeconds + exactRollup.restDaySeconds +
+      exactRollup.holidaySeconds !== exactRollup.actualSeconds ||
+    exactRollup.authorisedOvertimeSeconds + exactRollup.unauthorisedOvertimeSeconds !==
+      exactRollup.overtimeSeconds
+  ) {
+    return { rollup: exactRollup, premiums: exactPremiums, trace: undefined, halt: null }
+  }
+  const priced = new Map<string | null, PayrollRollup>()
+  const trace: ResolutionTraceStep[] = []
+  for (const [ruleSetId, window] of windows) {
+    let params: ReturnType<typeof roundingParameters.parse> | null = null
+    let ruleId: string | null = null
+    let ruleSetVersion: number | undefined
+    if (ruleSetId !== null) {
+      try {
+        const resolution = await createSnapshotResolver(ruleSetId).resolve(
+          'rounding', { ...subject, date: window.firstDate }, window.firstDate,
+        )
+        params = roundingParameters.parse(resolution.parameters)
+        ruleId = resolution.rule.id
+        ruleSetVersion = resolution.step.ruleSetVersion ?? undefined
+      } catch (error) {
+        // Match the payable layer's PD-195 no-rule identity: no rounding to apply.
+        if (error instanceof AmbiguousRuleResolution) {
+          const rules = error.details['rules']
+          return {
+            rollup: exactRollup, premiums: exactPremiums, trace: undefined,
+            halt: {
+              reason: 'ambiguous_rule',
+              ruleIds: Array.isArray(rules) ? rules.map(String) : [],
+            },
+          }
+        }
+        if (!(error instanceof NoRuleResolves)) throw error
+      }
+    }
+    if (!params?.enabled || params.applied_at !== 'per_month_total') {
+      priced.set(ruleSetId, window.rollup)
+      continue
+    }
+    const step = ROUNDING_STEP_SECONDS[params.granularity]
+    const next = { ...window.rollup }
+    for (const [name, field] of ROUNDING_CLASSES) {
+      const exact = Hours.fromSeconds(window.rollup[field])
+      const rounded = roundWindowHours(exact, step)
+      next[field] = rounded.seconds
+      trace.push({
+        kind: 'rounding', label: `per_month_total_${name}`, value: String(rounded.seconds), unit: 'seconds',
+        from: `PD-619 per_month_total; rule_set=${ruleSetId}; exact=${exact.seconds}s; rounded=${rounded.seconds}s; granularity=${params.granularity}`,
+        ...(ruleId === null ? {} : { ruleId }),
+        ...(ruleSetVersion === undefined ? {} : { ruleSetVersion }),
+      })
+    }
+    next.overtimeSeconds = Hours.sum([
+      Hours.fromSeconds(next.authorisedOvertimeSeconds),
+      Hours.fromSeconds(next.unauthorisedOvertimeSeconds),
+    ]).seconds
+    next.actualSeconds = Hours.sum([
+      Hours.fromSeconds(next.basicSeconds), Hours.fromSeconds(next.overtimeSeconds),
+      Hours.fromSeconds(next.restDaySeconds), Hours.fromSeconds(next.holidaySeconds),
+    ]).seconds
+    priced.set(ruleSetId, next)
+  }
+  if (trace.length === 0) return { rollup: exactRollup, premiums: exactPremiums, trace: undefined, halt: null }
+  const sum = (field: keyof PayrollRollup): number =>
+    Hours.sum([...priced.values()].map((window) => Hours.fromSeconds(window[field]))).seconds
+  const rollup: PayrollRollup = {
+    basicSeconds: sum('basicSeconds'),
+    authorisedOvertimeSeconds: sum('authorisedOvertimeSeconds'),
+    unauthorisedOvertimeSeconds: sum('unauthorisedOvertimeSeconds'),
+    overtimeSeconds: sum('overtimeSeconds'),
+    restDaySeconds: sum('restDaySeconds'),
+    holidaySeconds: sum('holidaySeconds'),
+    phAllowanceSeconds: sum('phAllowanceSeconds'),
+    actualSeconds: sum('actualSeconds'),
+  }
+  const premiums = new Map<string, PremiumSecondsSubtotal>()
+  for (const [ruleSetId, window] of priced) {
+    if (ruleSetId === null) continue
+    premiums.set(ruleSetId, {
+      authorisedOvertimeSeconds: window.authorisedOvertimeSeconds,
+      unauthorisedOvertimeSeconds: window.unauthorisedOvertimeSeconds,
+      overtimeSeconds: window.overtimeSeconds,
+      restDaySeconds: window.restDaySeconds,
+      holidaySeconds: window.holidaySeconds,
+    })
+  }
+  return { rollup, premiums, trace, halt: null }
+}
+
 async function readRollup(
   contract: ContractRow,
   window: PeriodWindow,
@@ -705,6 +849,7 @@ async function readRollup(
    * activation has exactly one key — the common case.
    */
   premiumSecondsByRuleSet: Map<string, PremiumSecondsSubtotal>
+  windowRollups: Map<string | null, WindowRollup>
 }> {
   const { rows } = await queryable().query<{
     entry_date: string
@@ -730,18 +875,10 @@ async function readRollup(
     [contract.id, window.periodStart, window.periodEnd],
   )
 
-  const rollup: PayrollRollup = {
-    basicSeconds: 0,
-    overtimeSeconds: 0,
-    authorisedOvertimeSeconds: 0,
-    unauthorisedOvertimeSeconds: 0,
-    restDaySeconds: 0,
-    holidaySeconds: 0,
-    phAllowanceSeconds: 0,
-    actualSeconds: 0,
-  }
+  const rollup = emptyPayrollRollup()
   const days: PayrollClassifiedDay[] = []
   const premiumSecondsByRuleSet = new Map<string, PremiumSecondsSubtotal>()
+  const windowRollups = new Map<string | null, WindowRollup>()
   for (const row of rows) {
     // PD-436: a classified day the contract is not LIVE on (`effective_to` is the first
     // day NOT covered) is never priced — a stray record past the boundary falls back to
@@ -755,6 +892,18 @@ async function readRollup(
     rollup.holidaySeconds += row.holiday_seconds ?? 0
     rollup.phAllowanceSeconds += row.ph_allowance_seconds ?? 0
     rollup.actualSeconds += row.actual_seconds ?? 0
+    const window = windowRollups.get(row.rule_set_id) ?? {
+      firstDate: row.entry_date, rollup: emptyPayrollRollup(),
+    }
+    window.rollup.basicSeconds += row.basic_seconds ?? 0
+    window.rollup.overtimeSeconds += row.overtime_seconds ?? 0
+    window.rollup.authorisedOvertimeSeconds += row.authorised_overtime_seconds ?? 0
+    window.rollup.unauthorisedOvertimeSeconds += row.unauthorised_overtime_seconds ?? 0
+    window.rollup.restDaySeconds += row.rest_day_seconds ?? 0
+    window.rollup.holidaySeconds += row.holiday_seconds ?? 0
+    window.rollup.phAllowanceSeconds += row.ph_allowance_seconds ?? 0
+    window.rollup.actualSeconds += row.actual_seconds ?? 0
+    windowRollups.set(row.rule_set_id, window)
     days.push({
       date: row.entry_date,
       hasRecord: true,
@@ -774,7 +923,7 @@ async function readRollup(
       premiumSecondsByRuleSet.set(row.rule_set_id, subtotal)
     }
   }
-  return { rollup, days, premiumSecondsByRuleSet }
+  return { rollup, days, premiumSecondsByRuleSet, windowRollups }
 }
 
 function normaliseDayKind(kind: string | null): PayrollClassifiedDay['rosterDayKind'] {
@@ -1005,7 +1154,10 @@ async function readContractInputs(
   if (cycle?.pay_model_rule_id && !halt) {
     resolved.pay_model = await resolveCyclePayModel(run, cycle, subject)
   }
-  const { rollup, days, premiumSecondsByRuleSet } = await readRollup(contract, window)
+  const { rollup: exactRollup, days, premiumSecondsByRuleSet: exactPremiums, windowRollups } =
+    await readRollup(contract, window)
+  const monthly = await priceWindowRollups(windowRollups, subject, exactRollup, exactPremiums)
+  const { rollup, premiums: premiumSecondsByRuleSet } = monthly
   // PD-562 (RE-010) — build the multi-window premium split ONLY when the period's own
   // days actually resolve more than one rule set (a mid-period activation). The common
   // case (one set governs the whole period) leaves `premiumWindows` undefined and every
@@ -1019,7 +1171,7 @@ async function readContractInputs(
     | Array<{ ruleSetId: string; ruleSetVersion: number; parameters: Record<string, unknown> | null }>
     | undefined
   let premiumWindowHalt: PayrollInputs['halt'] = null
-  if (!halt && premiumSecondsByRuleSet.size > 1) {
+  if (!halt && !monthly.halt && premiumSecondsByRuleSet.size > 1) {
     premiumWindows = []
     holidayAllowanceWindowParams = []
     for (const [ruleSetId, seconds] of premiumSecondsByRuleSet) {
@@ -1138,6 +1290,7 @@ async function readContractInputs(
       ? { personalDailyRate: participation.personal_daily_rate, routing: participation.routing }
       : null,
     rollup,
+    ...(monthly.trace === undefined ? {} : { roundingTrace: monthly.trace }),
     classifiedDays,
     rosterByDate: byDate,
     requiredSeconds,
@@ -1151,7 +1304,7 @@ async function readContractInputs(
     payrollSetting: await readPayrollSetting(window.legalEntityId),
     authorisationGateOff,
     resolved,
-    halt: halt ?? premiumWindowHalt,
+    halt: halt ?? monthly.halt ?? premiumWindowHalt,
     premiumWindows,
     holidayAllowanceWindowParams,
   }

@@ -398,6 +398,7 @@ export function createImportTemplateService(deps: { objects?: ObjectStore; impor
       if (!row) throw new Error('attendance import template insert could not be read back')
       await createAuditWriter().write({
         actorId: writeCtx.actorId,
+        legalEntityId,
         actorRole: writeCtx.actorRole,
         realm: writeCtx.realm,
         entityType: 'attendance_import_template',
@@ -482,6 +483,7 @@ export function createImportTemplateService(deps: { objects?: ObjectStore; impor
       if (!after) throw new Error('attendance import template update could not be read back')
       await createAuditWriter().write({
         actorId: writeCtx.actorId,
+        legalEntityId,
         actorRole: writeCtx.actorRole,
         realm: writeCtx.realm,
         entityType: 'attendance_import_template',
@@ -516,6 +518,7 @@ export function createImportTemplateService(deps: { objects?: ObjectStore; impor
       if (!after) throw new Error('attendance import template archive could not be read back')
       await createAuditWriter().write({
         actorId: writeCtx.actorId,
+        legalEntityId,
         actorRole: writeCtx.actorRole,
         realm: writeCtx.realm,
         entityType: 'attendance_import_template',

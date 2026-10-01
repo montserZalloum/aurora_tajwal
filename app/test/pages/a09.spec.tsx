@@ -7,6 +7,7 @@ import A09RuleSets from '../../src/pages/admin/A09RuleSets'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 import { businessToday } from '../../src/lib/business-date'
+import { dryRunStartInputSchema } from '@tajwal/contracts'
 
 /**
  * A-9 «إصدارات مجموعات القواعد» against the real API (spec §5).
@@ -331,7 +332,7 @@ const DRY_RUN_REPORT_BODY = {
     unaffected_contracts: 9,
     net_payroll_delta: '4206.9060',
     period_before_effective: false,
-    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, closedPeriodsSkipped: 0 },
+    reprocessing: { recordsRepaid: 8, recordsReclassified: 8, openPeriodsAffected: 1, proposedPeriodsSkipped: 2, closedPeriodsSkipped: 0 },
     not_previewable: [
       { kind: 'queue_sla', reason: 'money/payroll لم يسجّل معاينة الرواتب (payrollPreviewRegistry) في هذه العملية' },
     ],
@@ -669,6 +670,18 @@ describe('the active set shows the reports attached to it', () => {
         screen.getAllByText(new RegExp(KIND_LABEL_AR.rest_day_multiplier)).length,
         'rest_day_multiplier is priced through the real payroll evaluator now, not skipped',
       ).toBeGreaterThan(0),
+    )
+  })
+
+  it('reports proposed months skipped in the dry-run reprocessing summary', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => versionRow(1))
+    await select(1, V1)
+    openDryRun()
+
+    await waitFor(() =>
+      expect((document.body.textContent ?? '').replace(/\s+/g, ' ')).toContain('و2 فترة مقترحة لن تُلمس'),
     )
   })
 
@@ -1139,7 +1152,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
     })
   }
 
-  it('states, before confirming, that open-period attendance is reprocessed automatically and closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
+  it('states, before confirming, that open-period attendance is reprocessed automatically and proposed/closed months are untouched — and never claims activation itself re-prices a payslip', async () => {
     serveReadyV2()
     mount()
     await waitFor(() => versionRow(1))
@@ -1152,7 +1165,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
         'the confirm modal never states the PD-563 automatic-reprocessing effect',
       ).toBeGreaterThan(0),
     )
-    expect(screen.getAllByText(/لا تُمسّ الأشهر المقفلة/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/لا تُمسّ الأشهر المقترحة أو المقفلة/).length).toBeGreaterThan(0)
     // The stale claim RE-fix review found: activation does not itself re-price a payslip.
     expect(screen.queryByText(/يعيد تسعير كشف رواتب فعلي/)).toBeNull()
     // But since A-9 mentions payroll at all here, it must say plainly a new run is
@@ -1160,7 +1173,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
     expect(screen.getAllByText(/يلزم تشغيل رواتب جديد/).length).toBeGreaterThan(0)
   })
 
-  it('reports the real reprocessing numbers after a successful activation', async () => {
+  it('reports queued department/contract months and skipped frozen periods after activation', async () => {
     serveReadyV2()
     serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
       body: {
@@ -1169,11 +1182,14 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
           completenessReportId: COMPLETENESS_REPORT,
         }),
         reprocessing: {
-          recordsRepaid: 42,
-          recordsReclassified: 17,
-          openPeriodsAffected: 2,
+          departmentMonthsQueued: 3,
+          contractMonthsQueued: 2,
+          proposedPeriodsSkipped: 1,
           closedPeriodsSkipped: 1,
         },
+        queuedClassificationScopes: [
+          { requestId: 'REQ-A09-1', scopeKind: 'department', scopeRef: 'DEPT-A09', period: '2026-09' },
+        ],
       },
     })
 
@@ -1185,17 +1201,18 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(/أُعيدت حسبة/).length,
-        'the success callout does not report what activation actually reprocessed',
+        screen.getAllByText(/جُدول تحديث التصنيف تلقائياً/).length,
+        'the success callout does not report the durable background work',
       ).toBeGreaterThan(0),
     )
     const pageText = (document.body.textContent ?? '').replace(/\s+/g, ' ')
-    expect(pageText).toMatch(/42/)
-    expect(pageText).toMatch(/17/)
+    expect(pageText).toMatch(/3 شهر قسم/)
+    expect(pageText).toMatch(/2 شهر عقد/)
+    expect(pageText).toMatch(/شهر مقترح دون تغيير/)
     expect(pageText).toMatch(/تُرك.*1.*شهر مقفل/)
   })
 
-  it('reads as a real, expected zero rather than an empty or broken sentence when nothing was reprocessed', async () => {
+  it('reads as a real, expected zero when no month needed queued work', async () => {
     serveReadyV2()
     serve('POST', new RegExp(`^/api/rule-sets/${V2}/activate$`), {
       body: {
@@ -1204,9 +1221,9 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
           completenessReportId: COMPLETENESS_REPORT,
         }),
         reprocessing: {
-          recordsRepaid: 0,
-          recordsReclassified: 0,
-          openPeriodsAffected: 0,
+          departmentMonthsQueued: 0,
+          contractMonthsQueued: 0,
+          proposedPeriodsSkipped: 0,
           closedPeriodsSkipped: 0,
         },
       },
@@ -1220,7 +1237,7 @@ describe('UX-003 (PD-563) — the confirm modal states the real, automatic effec
 
     await waitFor(() =>
       expect(
-        screen.getAllByText(/لم يتأثر أي سجل حضور في الأشهر المفتوحة/).length,
+        screen.getAllByText(/لم يُجدول تحديث لأي شهر بهذا التفعيل/).length,
         'a genuine zero must read as a real answer, not a blank or malformed sentence',
       ).toBeGreaterThan(0),
     )
@@ -1314,9 +1331,17 @@ describe('the dry-run control', () => {
     expect(await waitFor(() => screen.getAllByText(/الإصدار/).length)).toBeGreaterThan(0)
   })
 
-  it('posts to /rule-sets/{id}/dry-run with the chosen period, and switches to «التشغيل الجاف» on success', async () => {
+  it('shows progress after a queued dry run, then loads its completed report', async () => {
     serveSeededState()
     let ranDryRun = false
+    let jobStatus: 'queued' | 'complete' = 'queued'
+    let stream: { onmessage: ((event: MessageEvent) => void) | null } | undefined
+    class FakeEventSource {
+      onmessage: ((event: MessageEvent) => void) | null = null
+      constructor() { stream = this }
+      close() { /* the page owns this stream until the job ends */ }
+    }
+    vi.stubGlobal('EventSource', FakeEventSource)
     serve('GET', /^\/api\/rule-sets(\?|$)/, { body: listOf([v1Active, v2Draft]) })
     serve('GET', new RegExp(`^/api/rule-sets/${V2}$`), () => ({
       body: detailOf(
@@ -1326,10 +1351,14 @@ describe('the dry-run control', () => {
           : { dryRunReportId: null, completenessReportId: null },
       ),
     }))
-    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), () => {
-      ranDryRun = true
-      return { body: DRY_RUN_REPORT_BODY }
+    serve('POST', new RegExp(`^/api/rule-sets/${V2}/dry-run$`), (_match, init) => {
+      dryRunStartInputSchema.parse(JSON.parse(String(init.body)))
+      return { status: 202, body: { job_id: '01DRYRUNJOB00000000000001', status: 'queued' } }
     })
+    serve('GET', new RegExp(`^/api/rule-sets/${V2}/dry-run-jobs/01DRYRUNJOB00000000000001$`), () => ({
+      body: { job_id: '01DRYRUNJOB00000000000001', status: jobStatus,
+        report_id: jobStatus === 'complete' ? DRY_RUN_REPORT : null, error: null },
+    }))
 
     mount()
     await waitFor(() => versionRow(1))
@@ -1349,9 +1378,20 @@ describe('the dry-run control', () => {
     expect(post?.url).toBe(`/api/rule-sets/${V2}/dry-run`)
     expect(JSON.parse(String(post?.init.body ?? '{}'))).toEqual({ period: '2026-05' })
 
-    // `activate.mutate`'s success invalidates the rule set's own detail (as fork's
-    // and activate's mutations already do), so the freshly-attached report id comes
-    // back on the next `GET /rule-sets/{id}` and the tab this switched to renders it.
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.a9.dryRunProgress).textContent).toMatch(/انتظار|تشغيل/))
+
+    jobStatus = 'complete'
+    ranDryRun = true
+    act(() => {
+      stream?.onmessage?.({ data: JSON.stringify({
+        type: 'rules.dry_run.progress', recipient_user_id: REEM,
+        job_id: '01DRYRUNJOB00000000000001', rule_set_id: V2,
+        status: 'complete', report_id: DRY_RUN_REPORT,
+      }) } as MessageEvent)
+    })
+
+    // Completion invalidates the set detail and loads the durable report by id;
+    // neither the 202 response nor the progress event contains report rows.
     await waitFor(() =>
       expect(screen.getAllByText('EMP-1042').length, 'the fresh report is not shown after the dry run succeeded').toBeGreaterThan(0),
     )

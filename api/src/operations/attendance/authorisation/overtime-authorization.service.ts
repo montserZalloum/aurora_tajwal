@@ -53,6 +53,16 @@ function appendClause(query: SqlQuery, clause: string, value: unknown): SqlQuery
   }
 }
 
+function overtimeGrantOverlap(standingId: string | null): DomainError {
+  return new DomainError({
+    code: DOMAIN_ERROR_CODES.OvertimeGrantOverlap,
+    status: 409,
+    messageAr: 'يوجد تفويض ساعات إضافية معتمد للفرد أو النطاق خلال فترة متداخلة',
+    messageEn: 'an active overtime grant already covers this person or scope during overlapping dates',
+    details: { standing_grant_id: standingId },
+  })
+}
+
 export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }): OvertimeAuthorizationService {
   return {
     /**
@@ -89,6 +99,20 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         // that would silently never take effect (the classification runner's own
         // periodLock skips it three layers downstream); named here instead.
         await assertAuthorisationPeriodOpen(tx, body.department_id, body.from_date, body.to_date)
+
+        // PD-619: answer the ordinary conflict before storing its document. The exclusion
+        // constraint is the race-safe second line for another writer inserting concurrently.
+        const { rows: overlaps } = await tx.query<{ id: string }>(
+          `SELECT id FROM overtime_authorization
+            WHERE legal_entity_id = $1 AND status = 'authorised'
+              AND (CASE WHEN scope_kind IN ('person_day', 'person_period') THEN 'person' ELSE scope_kind END)
+                = (CASE WHEN $2::text IN ('person_day', 'person_period') THEN 'person' ELSE $2::text END)
+              AND scope_ref = $3
+              AND daterange(from_date, to_date, '[]') && daterange($4::date, $5::date, '[]')
+            ORDER BY id LIMIT 1`,
+          [legalEntityId, body.scope_kind, body.scope_ref, body.from_date, body.to_date],
+        )
+        if (overlaps[0]) throw overtimeGrantOverlap(overlaps[0].id)
 
         const stored = await deps.objects.put({
           bucket: AUTHORIZATION_DOCUMENT_BUCKET,
@@ -155,6 +179,15 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         })
 
         return mapAuthorizationRow(row)
+      }).catch((error: unknown) => {
+        // PostgreSQL marks the transaction aborted on a GiST exclusion violation; map it
+        // outside inTransaction so concurrent losers get the same named 409 as the precheck.
+        if (typeof error === 'object' && error !== null && 'code' in error &&
+            error.code === '23P01' && 'constraint' in error &&
+            error.constraint === 'overtime_authorization_active_no_overlap') {
+          throw overtimeGrantOverlap(null)
+        }
+        throw error
       })
     },
 
@@ -304,6 +337,7 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         // the revoke body is where the authoriser's «لماذا» lives (`authorisation.ts:263-267`).
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: before.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'overtime_authorization',

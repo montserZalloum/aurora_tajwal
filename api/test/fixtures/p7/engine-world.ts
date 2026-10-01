@@ -474,9 +474,22 @@ export async function seedDayClassificationRows(
      ON CONFLICT (id) DO NOTHING`,
     [runId, first.employmentContractId, first.entryDate.slice(0, 7), first.ruleSetId],
   )
+  // A persisted row names the system rule set that GOVERNS its date — the only set the runner
+  // (`resolveActiveRuleSet`) ever stamps. Coverage reads a row stamped with any other set as
+  // rule-set drift (classification freshness, 1102), so the fixture stamps the governing set
+  // when one exists and falls back to the named one (a draft) only when none does.
   for (const row of rows) {
     await ownerPool().query(
-      `INSERT INTO day_classification
+      `WITH governing AS (
+         SELECT rs.id, rs.version
+           FROM rule_set rs
+           JOIN employment_contract ec ON ec.id = $3 AND rs.legal_entity_id = ec.legal_entity_id
+          WHERE rs.kind = 'system' AND rs.status IN ('active', 'superseded')
+            AND rs.effective_from <= $5::date
+            AND (rs.effective_to IS NULL OR $5::date < rs.effective_to)
+          LIMIT 1
+       )
+       INSERT INTO day_classification
          (id, attendance_record_id, employment_contract_id, person_id, entry_date,
           roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
           rest_day_seconds, holiday_seconds, ph_allowance_seconds,
@@ -484,7 +497,10 @@ export async function seedDayClassificationRows(
           rule_set_id, rule_set_version, classification_source, qualifies_as_worked_day,
           resolved_multipliers, input_hash, computed_by_run_id)
        VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, $11, $12, 0,
-               $13, $14, $15, $16, $17, true, '{}'::jsonb, $18, $19)`,
+               $13, $14,
+               COALESCE((SELECT id FROM governing), $15::text),
+               COALESCE((SELECT version FROM governing), $16::int),
+               $17, true, '{}'::jsonb, $18, $19)`,
       [
         row.id,
         row.attendanceRecordId,

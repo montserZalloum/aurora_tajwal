@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
 import { FlipController } from './flip.controller.js'
+import { startFlipPreviewCleanup } from './flip/preview-cleanup.js'
 
 /**
  * P2-T10 — POST /flips?preview=true · POST /flips · GET /flips · GET /flips/{id}
@@ -11,4 +12,8 @@ import { FlipController } from './flip.controller.js'
  * `controllers` array and the files it imports.
  */
 @Module({ controllers: [FlipController] })
-export class RosteringFlipModule {}
+export class RosteringFlipModule {
+  constructor() {
+    startFlipPreviewCleanup()
+  }
+}

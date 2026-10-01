@@ -17,6 +17,7 @@ import {
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
+import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
 import { createAuditWriter } from '../audit/index.js'
@@ -31,6 +32,7 @@ import type {
   ListResult,
 } from './index.js'
 import { assertNoClosedPeriodOver } from './closed-period-guard.js'
+import { contractChangeHooks } from './contract-change-hooks.js'
 import {
   clearOtherPrimaries,
   closeContractAllowance,
@@ -348,44 +350,6 @@ async function withOverlaps(
   })
 }
 
-/** §2.7's two exemptions: `super_admin`, and the man reading his own file. */
-async function shouldAuditRead(ctx: ScopeContext, personId: string): Promise<boolean> {
-  if (ctx.principal.roles.includes('super_admin')) return false
-  const { rows } = await appPool().query<{ person_id: string | null }>(
-    'SELECT person_id FROM user_account WHERE id = $1',
-    [ctx.principal.userAccountId],
-  )
-  return rows[0]?.person_id !== personId
-}
-
-/**
- * §2.7: `/persons/{id}/contracts` is a read of person-identifying data and is audited —
- * ONE event per request with the returned ids in `after`, never one per row, for the
- * reason `search.ts` gives about E-1's list.
- */
-async function auditContractRead(
-  ctx: ScopeContext,
-  personId: string,
-  contractIds: readonly string[],
-): Promise<void> {
-  if (!(await shouldAuditRead(ctx, personId))) return
-  await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'person',
-    entityId: personId,
-    action: 'read',
-    before: null,
-    after: { contract_ids: [...contractIds] },
-    reason: null,
-    reasonCodeId: null,
-    ip: null,
-    station: null,
-    requestId: null,
-  })
-}
-
 async function auditContractWrite(
   ctx: ScopeContext,
   args: {
@@ -447,31 +411,6 @@ async function auditAllowanceWrite(
   })
 }
 
-/** `GET /contracts/{id}/allowances` is a read of pay data, audited like the contract read. */
-async function auditAllowanceRead(
-  ctx: ScopeContext,
-  contractId: string,
-  personId: string,
-  allowanceIds: readonly string[],
-): Promise<void> {
-  if (!(await shouldAuditRead(ctx, personId))) return
-  await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'employment_contract',
-    entityId: contractId,
-    action: 'read',
-    before: null,
-    after: { allowance_ids: [...allowanceIds] },
-    reason: null,
-    reasonCodeId: null,
-    ip: null,
-    station: null,
-    requestId: null,
-  })
-}
-
 /** Projected through `ctx.fieldVisibility` BEFORE the row leaves the service (PD-26). */
 function projected(row: ContractDbRow, ctx: ScopeContext): EmploymentContractRow {
   return project('employment_contract', mapContractRow(row), ctx) as EmploymentContractRow
@@ -522,7 +461,6 @@ export class PgContractService implements ContractService {
   ): Promise<EmploymentContractRow[]> {
     const on = asOf ?? today()
     const rows = await listContractsForPerson(appPool(), personId, on, ctx)
-    await auditContractRead(ctx, personId, rows.map((row) => row.id))
     return withOverlaps(rows.map((row) => projected(row, ctx)), ctx)
   }
 
@@ -534,7 +472,6 @@ export class PgContractService implements ContractService {
   ): Promise<{ rows: EmploymentContractRow[]; total_row_count: number; totals: { active_count: number } }> {
     const on = asOf ?? today()
     const result = await listContractsForPersonPage(appPool(), personId, on, ctx, page)
-    await auditContractRead(ctx, personId, result.rows.map((row) => row.id))
     return {
       rows: await withOverlaps(result.rows.map((row) => projected(row, ctx)), ctx),
       total_row_count: result.totalRowCount,
@@ -823,6 +760,41 @@ export class PgContractService implements ContractService {
         reason: input.reason,
       })
 
+      // Only contracts that still own attendance at or after the amendment boundary are
+      // affected. The successor normally owns every such row after moveDaysToSuccessor();
+      // retaining this lookup also covers legacy/orphaned predecessor rows without widening
+      // the classification scope beyond this person's changed days.
+      const { rows: attendanceScope } = await tx.query<{
+        employment_contract_id: string
+        last_date: string
+      }>(
+        `SELECT employment_contract_id, MAX(entry_date)::text AS last_date
+           FROM attendance_record
+          WHERE employment_contract_id = ANY($1::text[])
+            AND entry_date >= $2::date
+          GROUP BY employment_contract_id
+          ORDER BY MAX(entry_date) DESC, employment_contract_id`,
+        [[contractId, successorId], input.effective_from],
+      )
+      if (attendanceScope.length > 0) {
+        const writeContext: WriteContext = {
+          actorId: ctx.principal.userAccountId,
+          actorRole: ctx.principal.roles[0] ?? '',
+          realm: ctx.principal.realm,
+          requestId: ulid(),
+          reason: input.reason,
+          legalEntityId: ctx.principal.legalEntityId,
+        }
+        await contractChangeHooks.run({
+          tx,
+          ctx: writeContext,
+          legalEntityId: ctx.principal.legalEntityId,
+          contractIds: attendanceScope.map((row) => row.employment_contract_id),
+          fromDate: input.effective_from,
+          toDate: attendanceScope[0]!.last_date,
+        })
+      }
+
       return {
         closed: projected(closed, ctx),
         successor: projected(successor, ctx),
@@ -937,9 +909,8 @@ export class PgContractService implements ContractService {
     contractId: string,
     ctx: ScopeContext,
   ): Promise<ContractAllowanceReadRow[]> {
-    const contract = await readScopedContractRowOrThrow(appPool(), contractId, ctx.asOf, ctx)
+    await readScopedContractRowOrThrow(appPool(), contractId, ctx.asOf, ctx)
     const rows = await listContractAllowances(appPool(), contractId)
-    await auditAllowanceRead(ctx, contractId, contract.person_id, rows.map((row) => row.id))
     return rows.map(mapContractAllowanceRow)
   }
 

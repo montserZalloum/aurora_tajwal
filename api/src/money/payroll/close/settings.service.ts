@@ -118,6 +118,7 @@ export function createPayrollSettingsService(): PayrollSettingsService {
         const after = await readSettings(tx, legalEntityId)
         await createAuditWriter().write({
           actorId: actorCtx.actorId,
+          legalEntityId,
           actorRole: actorCtx.actorRole,
           realm: actorCtx.realm,
           entityType: 'payroll_setting',

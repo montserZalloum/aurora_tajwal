@@ -1,9 +1,15 @@
 import type { Agent } from 'supertest'
 import { Hours, type GridResponse, type SuggestResponse } from '@tajwal/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createGridService } from '../../src/operations/attendance/index.js'
-import { seedContractFixture, type ContractFixture } from '../fixtures/p1/index.js'
+import { createAlertsService, createGridService } from '../../src/operations/attendance/index.js'
+import {
+  defaultLegalEntityId,
+  seedContractFixture,
+  seedLookupsFixture,
+  type ContractFixture,
+} from '../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../fixtures/p2/index.js'
+import { seedAttendanceRuleLayer } from '../fixtures/p3/index.js'
 import {
   seedAttendanceAdjustmentFixture,
   seedAttendanceRecordFixture,
@@ -423,6 +429,63 @@ describe("INV-9 · the grid's totals are filter-proof (gate.md:43, PRD-INV-9)", 
       // Only the excepted contract (the one carrying the correction) passes the filter.
       expect(filteredBody.total_row_count, 'only the excepted contract passes the filter').toBe(1)
       expect(filteredBody.total_person_count).toBe(1)
+    })
+
+    it('reports a nonzero groups_with_alerts count for a real person-day alert (PD-153)', async () => {
+      await seedAttendanceRuleLayer()
+      const { rows: contracts } = await ownerPool().query<{
+        person_id: string
+        site_id: string
+        job_title_id: string
+      }>(
+        `SELECT person_id, site_id, job_title_id FROM employment_contract
+          WHERE id = ANY($1::text[]) ORDER BY id`,
+        [[scenario.excepted.employmentContractId, scenario.plain.employmentContractId]],
+      )
+      const first = contracts.find((row) => row.person_id !== '')
+      const second = contracts.find((row) => row.person_id !== first?.person_id)
+      if (!first || !second) throw new Error('inv-09 alert fixture: expected two distinct contracts')
+
+      const lookups = await seedLookupsFixture()
+      const distinctJobTitleId = lookups.jobTitleIds.find((id) => id !== first.job_title_id)
+      if (!distinctJobTitleId) throw new Error('inv-09 alert fixture: no second job title')
+
+      const alertContract = await seedContractFixture({
+        n: 3,
+        personId: first.person_id,
+        siteId: first.site_id,
+        departmentId: scenario.departmentId,
+        jobTitleId: distinctJobTitleId,
+      })
+      await seedRosterCoverFixture({ contractIds: [alertContract.id], period: PERIOD, hours: 8 })
+      const nineHours = Hours.fromDecimalHours('9')
+      const contribution = await seedAttendanceRecordFixture({
+        employmentContractId: alertContract.id,
+        departmentId: scenario.departmentId,
+        entryDate: D1,
+        deviceSeconds: nineHours.seconds,
+        payableSeconds: nineHours.seconds,
+      })
+      expect(contribution.outOfRoster, 'the second contract also needs a covered work day').toBe(false)
+
+      const alerts = await createAlertsService().personDay(
+        first.person_id,
+        D1,
+        await defaultLegalEntityId(),
+      )
+      expect(alerts.map((alert) => alert.kind)).toContain('over_16h_person_day')
+
+      const response = await agent
+        .get('/api/attendance/grid')
+        .query({ department: scenario.departmentId, period: PERIOD })
+      expect(response.status, response.text).toBe(200)
+      const body = response.body as GridResponse
+      expect(
+        body.groups_with_alerts,
+        `one person group carries the open alert: ${JSON.stringify(body.groups.map((group) => ({ person_id: group.person_id, alerts: group.alerts })))}`,
+      ).toBe(1)
+      const alertedGroup = body.groups.find((group) => group.person_id === first.person_id)
+      expect(alertedGroup?.alerts.map((alert) => alert.kind)).toContain('over_16h_person_day')
     })
 
     /**

@@ -3,7 +3,6 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   HUMAN_RESOLUTION_STATUSES,
-  PeriodClosed,
   type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
@@ -20,6 +19,7 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { assertContractInWriteScope } from '../write-scope.js'
@@ -28,7 +28,8 @@ import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { queueItemSlaFor, legalEntityCodeById } from '../records/records-support.js'
 import { instantWithinWindow, shiftWindowFor } from '../records/shift-window.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
-import { createAlertsService, createAttributionService, createPayableService } from '../records.factories.js'
+import { createAlertsService, createAttributionService } from '../records.factories.js'
+import { resolvePairedUnpairedPunchItems } from '../queues/paired-punch-queue-reconciliation.js'
 import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
 import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write-rules.js'
@@ -342,7 +343,7 @@ function repairValidationError(path: string, code: string, messageAr: string, me
 
 type RepairContract = { id: string; site_id: string; department_id: string | null; legal_entity_id: string }
 
-/** Mirrors the attribution chain's read-only steps so scope and a closed month are checked
+/** Mirrors the attribution chain's read-only steps so scope and frozen-month state are checked
  * before T-6 creates a pair, cleaning action, record, or audit event. */
 async function repairContractCandidate(
   tx: Tx,
@@ -405,13 +406,11 @@ function manualRecordExists(): DomainError {
 
 async function assertContractMonthOpen(tx: Tx, contract: RepairContract, entryDate: string): Promise<void> {
   if (contract.department_id === null) return
-  const yearMonth = entryDate.slice(0, 7)
-  const { rows } = await tx.query<{ id: string; status: string }>(
-    `SELECT id, status FROM accounting_period
-      WHERE department_id = $1 AND year_month = $2 AND status = 'closed'`,
-    [contract.department_id, yearMonth],
-  )
-  if (rows[0]) throw new PeriodClosed({ periodId: rows[0].id, yearMonth, status: 'closed' })
+  await assertNoFrozenPeriod(tx, {
+    departmentIds: [contract.department_id],
+    from: entryDate,
+    to: entryDate,
+  })
 }
 
 /** The ambiguous attribution queue lists this entry-date contract set as possible owners.
@@ -513,7 +512,7 @@ export async function manualPair(
         )
       }
 
-      // Scope is deliberately checked before closed-period state so an out-of-scope
+      // Scope is deliberately checked before frozen-period state so an out-of-scope
       // caller receives the same not-found refusal as a named, inaccessible contract.
       let lastOutOfScope: Error | null = null
       for (const contract of possibleContracts) {
@@ -594,7 +593,7 @@ export async function manualPair(
     if (!cleaningAction) throw new Error('punches.service: cleaning_action insert returned no row')
 
     const attribution = await createAttributionService().attribute(pairId)
-    if (attribution.outcome === 'period_closed') {
+    if (attribution.outcome === 'period_closed' || attribution.outcome === 'period_proposed') {
       await assertContractMonthOpen(tx, {
         id: attribution.employment_contract_id,
         site_id: candidate?.site_id ?? '',
@@ -610,9 +609,10 @@ export async function manualPair(
       )
       if (rows[0] && ['يدوي', 'مقترح', 'مرحّل'].includes(rows[0].source_flag)) throw manualRecordExists()
 
-      await createPayableService().payable(attribution.record_id)
       await attendanceRecordWriteHooks.run({
-        tx, legalEntityId: anchor.legal_entity_id, attendanceRecordIds: [attribution.record_id], ctx: writeCtx,
+        tx, legalEntityId: anchor.legal_entity_id,
+        attendanceRecordIds: [attribution.record_id, attribution.previous_record_id].filter((id): id is string => id !== null),
+        ctx: writeCtx,
       })
     }
 
@@ -652,14 +652,18 @@ export async function manualPair(
     }
 
     const eventIds = punchEventIds
+    const resolvedReviewItemIds = await resolvePairedUnpairedPunchItems(
+      tx,
+      anchor.legal_entity_id,
+      eventIds.map((punchEventId) => ({ punchEventId, punchPairId: pairId })),
+    )
     const { rows: queueRows } = await tx.query<{ id: string }>(
       `SELECT id FROM review_queue_item
-        WHERE legal_entity_id = $1 AND kind IN ('unpaired_punch', 'orphan_out')
+        WHERE legal_entity_id = $1 AND kind = 'orphan_out'
           AND status <> 'resolved' AND subject_ref->>'punch_event_id' = ANY($2::text[])
         ORDER BY detected_at, id`,
       [anchor.legal_entity_id, eventIds],
     )
-    const resolvedReviewItemIds: string[] = []
     for (const item of queueRows) {
       await createQueueService().resolve(item.id, {
         resolution_kind: 'paired', resolution_ref: { punch_pair_id: pairId },
@@ -678,6 +682,7 @@ export async function manualPair(
     const attributionResult = { outcome: attribution.outcome, record_id: recordId } as const
     await createAuditWriter().write({
       actorId: writeCtx.actorId, actorRole: writeCtx.actorRole, realm: writeCtx.realm,
+      legalEntityId: anchor.legal_entity_id,
       entityType: 'punch_pair', entityId: pairId, action: 'create',
       before: beforeRecord ? {
         device_seconds: beforeRecord.device_seconds,

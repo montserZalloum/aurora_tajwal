@@ -5,7 +5,7 @@ import { screenTestId } from '../testids'
 
 /**
  * Every screen renders inside this. It supplies the sub-header toolbar
- * (icon chip · title · screen id · subtitle · actions) plus the scrolling
+ * (icon chip · title · subtitle · actions) plus the scrolling
  * light workspace (DS-07). The page itself never scrolls — DS-01.
  */
 export function Page({
@@ -40,7 +40,6 @@ export function Page({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-sm font-bold text-slate-800 truncate">{heading}</h1>
-              {screen && <span className="num text-[10px] bg-blue-100 text-blue-700 font-bold px-1.5 py-0.5 rounded">{screen.id}</span>}
               {screen?.device === 'touch' && <Badge tone="purple">شاشة لمس — ميدانية</Badge>}
               {screen?.device === 'dual' && <Badge tone="cyan">مزدوجة — سطح مكتب/لمس</Badge>}
               {help}

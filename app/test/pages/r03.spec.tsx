@@ -9,6 +9,7 @@ import type {
   PatternRow,
   SiteRow,
 } from '@tajwal/contracts'
+import { closeAssignmentSchema, markDuplicateSchema, putAssignmentSchema } from '@tajwal/contracts'
 import R03Patterns from '../../src/pages/roster/R03Patterns'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
@@ -800,7 +801,9 @@ function serveSeededState() {
    * answer, because `findDuplicateCandidates` does not filter on `dedup_of_pattern_id`.
    * The stub is faithful to both.
    */
-  serve('POST', /^\/api\/patterns\/([^/]+)\/mark-duplicate-of\/([^/]+)$/, (_req, match) => {
+  serve('POST', /^\/api\/patterns\/([^/]+)\/mark-duplicate-of\/([^/]+)$/, (req, match) => {
+    // Screen-lane contract: every mutating stub rejects an invalid request body.
+    expect(markDuplicateSchema.safeParse(req.body).success).toBe(true)
     const id = match[1] ?? ''
     const other = match[2] ?? ''
     const row = patternById(id)
@@ -832,6 +835,7 @@ function serveSeededState() {
   // of these really mutate the store, so `expect(assignments).toEqual(SEEDED_ASSIGNMENTS)`
   // is a claim about the screen's behaviour and not about the fixture's immutability.
   serve('PUT', /^\/api\/assignments$/, (req) => {
+    expect(putAssignmentSchema.safeParse(req.body).success).toBe(true)
     const opened = {
       ...segment(assignments.length + 1, String(req.body?.['roster_pattern_id'] ?? ''), ''),
       valid_from: String(req.body?.['valid_from'] ?? MAY_START),
@@ -841,6 +845,7 @@ function serveSeededState() {
   })
 
   serve('POST', /^\/api\/assignments\/([^/]+)\/close$/, (req, match) => {
+    expect(closeAssignmentSchema.safeParse(req.body).success).toBe(true)
     const id = match[1] ?? ''
     const found = assignments.find((row) => row.id === id)
     if (!found) return { status: 404, body: notFound('pattern_assignment', id) }
@@ -1032,16 +1037,6 @@ function confirmIfAsked(): string | null {
   if (confirm) fireEvent.click(confirm)
   return typed
 }
-
-/**
- * Everything inside `root` a user could plausibly press. `button` and `input` cover the
- * obvious; `cursor-pointer` covers the design system's own switches — a span that changes a
- * value is exactly the "looks editable" affordance a read-only region must not have.
- */
-const pressables = (root: HTMLElement) =>
-  Array.from(root.querySelectorAll<HTMLElement>('button, input, [class*="cursor-pointer"]')).filter(
-    (el) => !(el as HTMLButtonElement).disabled,
-  )
 
 const idempotencyKeyOf = (call: Recorded) => call.headers.get('Idempotency-Key') ?? undefined
 
@@ -1310,7 +1305,7 @@ describe('«مولَّد» and «مؤلَّف» are the server’s `authored`, n
     expect(authored?.textContent, 'an authored pattern is being called generated').not.toMatch(/مولَّد/)
   })
 
-  it('never posts a day edit from this screen — a generated pattern’s days are the cycle’s', async () => {
+  it('keeps a generated pattern’s days read-only — they belong to its cycle', async () => {
     serveSeededState()
     mount()
     await showPeriod(MAY)
@@ -1330,12 +1325,11 @@ describe('«مولَّد» and «مؤلَّف» are the server’s `authored`, n
 
     // `PUT /patterns/{id}/days` on a generated pattern is `409 GeneratedPattern`
     // (`pattern.service.ts`): editing a day of a generated year is how a plan comes to
-    // disagree with the cycle that produced it. R-3 is the registry, not the day grid —
-    // R-4 owns that — so the refusal must never be provoked from here, and DS-59's rule
-    // applies with it: a locked thing reads as locked, it does not answer an attempt with
-    // an error. Press everything the list and the detail offer and watch the wire.
-    const targets = [...pressables(listCard()), ...Array.from(document.querySelectorAll<HTMLElement>('tr'))]
-    for (const target of targets) fireEvent.click(target)
+    // disagree with the cycle that produced it. PD-619 adds day authoring for authored
+    // patterns, while this generated detail must remain locked without provoking a 409.
+    fireEvent.click(generated)
+    const detail = screen.getByTestId('dialog-pattern-details')
+    expect(within(detail).queryByTestId('r3-edit-days')).toBeNull()
 
     expect(
       callsTo('PUT', /\/patterns\/[^/]+\/days$/),
@@ -1344,10 +1338,6 @@ describe('«مولَّد» and «مؤلَّف» are the server’s `authored`, n
     expect(
       mutations().map((call) => `${call.method} ${call.path}`),
       'browsing the registry wrote something',
-    ).toHaveLength(0)
-    expect(
-      screen.queryAllByRole('button', { name: /تحرير الأيام|تعديل الأيام/ }),
-      'R-3 offers a day editor; the day grid and its 409 belong to R-4',
     ).toHaveLength(0)
   })
 

@@ -316,6 +316,7 @@ function dayRow(recordId: string, overrides: Partial<DayClassificationRow> = {})
     midnight_split_source: null,
     rule_set_id: 'RS-DAY',
     rule_set_version: 1,
+    classifier_version: 1,
     trace_id: TRACE_ID,
     classification_source: 'roster_comparison',
     standard_day_applied: false,

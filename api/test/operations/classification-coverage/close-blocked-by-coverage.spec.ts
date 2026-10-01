@@ -18,7 +18,11 @@ import {
   supersedeActiveSystemRuleSetFixture,
 } from '../../fixtures/p3/index.js'
 import { seedRoles } from '../../../db/seed/access-control.js'
-import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
+import {
+  approveAttendanceDaysFixture,
+  seedAccountingPeriodFixture,
+  seedPayrollRunFixture,
+} from '../../fixtures/p5/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -44,7 +48,7 @@ async function seedGap(
     effectiveFrom: '2026-01-01',
   })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8, restWeekdays: [] })
-  return seedAttendanceRecordFixture({
+  const record = await seedAttendanceRecordFixture({
     employmentContractId: contract.id,
     departmentId: org.openDepartmentId,
     entryDate: `${PERIOD}-05`,
@@ -52,6 +56,10 @@ async function seedGap(
     payableSeconds: HOURS,
     timesUnknown: true,
   })
+  // PD-624: the day is approved through payroll intake, so this file's close sees only the
+  // classification gap it is about, not an `unapproved_days` blocker beside it.
+  await approveAttendanceDaysFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
+  return record
 }
 
 async function ageGapRecord(recordId: string): Promise<void> {
@@ -289,10 +297,17 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     const ctx = actorContext(staff.userAccountId, org.legalEntityId)
     // E2E-009: propose refuses a month with no completed payment run.
     await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    // This gap predates the proposal and is explicitly waived for proposing. Approval must
+    // still re-read a legacy queue row; after proposal only queue metadata is reconciled.
+    await seedGap(org, 54303)
+    await overrideBlocker(period.id, {
+      queue_item_id: `classification_missing:${org.openDepartmentId}:${PERIOD}`,
+      reason_code_id: null,
+      note: 'تجاوز معتمد لاختبار إعادة فحص الموافقة',
+    }, ctx)
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })
-    await seedGap(org, 54303)
     const oldItem = await seedReviewQueueItemFixture({
       kind: 'classification_missing',
       subjectRef: { department_id: org.openDepartmentId, period: PERIOD },

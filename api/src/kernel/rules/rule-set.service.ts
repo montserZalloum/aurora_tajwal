@@ -329,6 +329,7 @@ export class PgRuleSetService implements RuleSetService {
       // created_at columns alone.
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: source.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule_set',
@@ -471,9 +472,10 @@ export class PgRuleSetService implements RuleSetService {
         template_version: number
         parameter_schema: Record<string, unknown>
         implementation_key: string
+        retired_at: Date | null
       }>(
-        `SELECT id, kind, code, template_version, parameter_schema, implementation_key
-           FROM rule_template WHERE id = $1`,
+        `SELECT id, kind, code, template_version, parameter_schema, implementation_key, retired_at
+           FROM rule_template WHERE id = $1 FOR SHARE`,
         [rule.templateId],
       )
       const templateRow = templateRows[0]
@@ -491,8 +493,8 @@ export class PgRuleSetService implements RuleSetService {
       const targeting = assertRuleSaveable(set, rule, template)
 
       const id = rule.id === '' ? ulid() : rule.id
-      const { rows: existing } = await tx.query<{ rule_set_id: string; parameters: Record<string, unknown> }>(
-        'SELECT rule_set_id, parameters FROM rule WHERE id = $1',
+      const { rows: existing } = await tx.query<{ rule_set_id: string; template_id: string; parameters: Record<string, unknown> }>(
+        'SELECT rule_set_id, template_id, parameters FROM rule WHERE id = $1',
         [id],
       )
       const owner = existing[0]?.rule_set_id
@@ -522,6 +524,16 @@ export class PgRuleSetService implements RuleSetService {
               message_ar: 'القاعدة المحددة تنتمي إلى مجموعة قواعد أخرى',
             }],
           },
+        })
+      }
+      // A draft may still edit a rule already pinned to this version, but it
+      // cannot choose a retired version for a new rule or switch another rule to it.
+      if (templateRow?.retired_at && (owner !== ruleSetId || existing[0]?.template_id !== rule.templateId)) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'نسخة قالب القاعدة متقاعدة ولا يمكن اختيارها لقاعدة جديدة',
+          messageEn: `rule template ${rule.templateId} is retired and cannot be selected for a new rule`,
         })
       }
       const before = owner === ruleSetId ? existing[0] : undefined
@@ -584,6 +596,7 @@ export class PgRuleSetService implements RuleSetService {
       // rely on for "what did this rule use to say".
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: set.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule',
@@ -624,6 +637,7 @@ export class PgRuleSetService implements RuleSetService {
 
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: set.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule_set',
@@ -693,6 +707,7 @@ export class PgRuleSetService implements RuleSetService {
 
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: set.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule',
@@ -877,6 +892,7 @@ export class PgRuleSetService implements RuleSetService {
 
       await createAuditWriter().write({
         actorId: by,
+        legalEntityId: newDraft.legalEntityId,
         actorRole: null,
         realm: null,
         entityType: 'rule_set',

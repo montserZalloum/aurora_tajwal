@@ -160,6 +160,43 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
     await app?.close()
   })
 
+  it('skips proposed department-month records in reprocessing and reports them separately', async () => {
+    const period = today().slice(0, 7)
+    const todayStr = today()
+    const [year, monthNumber] = period.split('-').map(Number) as [number, number]
+    const calendarDays = new Date(year, monthNumber, 0).getDate()
+    await seedPayrollRuleLayer({ effectiveFrom: '2026-01-01' })
+    const month = await seedPayrollMonthFixture({
+      period,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: String(calendarDays * 80) + '.0000',
+      hoursPerDay: 8,
+      restDates: [],
+      secondsByDay: { [Number(todayStr.slice(8, 10))]: 8 * HOUR },
+      classify: true,
+    })
+    await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: period,
+      status: 'proposed',
+    })
+    const draft = await seedOverrideDraft('RF568PROP', 2, {
+      rest_day_multiplier: { enabled: true, multiplier: '1.7500' },
+    })
+    const dryRunner = await seedUser({ id: fixtureId('RF568PROPBY', 1), login: 'rf568-proposed-runner' })
+    const report = await createDryRunner({
+      evaluator: createMonthlyEvaluator(),
+      cohorts: createContractCohortSource(),
+    }).run(draft.id, period, dryRunner.id)
+
+    expect(report.summary?.reprocessing).toMatchObject({
+      recordsRepaid: 0,
+      openPeriodsAffected: 0,
+      proposedPeriodsSkipped: 1,
+    })
+  })
+
   it('rest_day_multiplier: only the date on/after effective_from is priced at the NEW rate (RE-010 mid-period semantics)', async () => {
     const period = today().slice(0, 7)
     const todayStr = today()

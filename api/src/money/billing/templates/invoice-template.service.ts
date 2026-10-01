@@ -196,8 +196,13 @@ async function audit(
   before: Record<string, unknown> | null,
   after: Record<string, unknown>,
 ): Promise<void> {
+  const legalEntityId = after['legal_entity_id']
+  if (typeof legalEntityId !== 'string' || legalEntityId.length === 0) {
+    throw new Error('audited invoice template has no legal entity')
+  }
   await createAuditWriter().write({
     actorId: ctx.actorId,
+    legalEntityId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
     entityType: 'invoice_template',

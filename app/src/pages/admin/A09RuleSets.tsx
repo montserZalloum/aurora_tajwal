@@ -26,7 +26,7 @@ import { SITES } from '@tajwal/seed-data'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
 import { businessToday, currentPeriod } from '../../lib/business-date'
 import {
-  useActivate, useActivationPreview, useDryRun, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
+  useActivate, useActivationPreview, useDryRun, useDryRunJob, useDryRunReport, useForkRuleSet, useRebaseRuleSet, useRetireRuleSet,
   useRuleSet, useRuleSetDiff, useRuleSets, useRuleTemplates, RULE_SET_STATUS_AR,
 } from '../../api/rules'
 import type {
@@ -147,24 +147,21 @@ function kindOutcomeText(o: DryRunKindOutcome): string {
   return String(out.note ?? 'قاعدة هذا النوع تغيّرت')
 }
 
-/**
- * UX-003 (PD-563): the activation success callout's numbers — recomputed here
- * rather than hard-coded, because a same-day activation that touches nothing (a
- * kind that is not date-attributable, or an empty open-period window) is a real,
- * expected zero and must read as one, not as an empty sentence with «0» in it.
- */
+/** Classification freshness (30 Sep 2026): report the durable background scopes. */
 function reprocessingSummary(r: NonNullable<RuleSetDetail['reprocessing']>): React.ReactNode {
-  const touchedAnything = r.recordsRepaid > 0 || r.recordsReclassified > 0
+  const queuedAnything = r.departmentMonthsQueued > 0 || r.contractMonthsQueued > 0
   return (
     <>
-      {touchedAnything ? (
+      {queuedAnything ? (
         <>
-          أُعيدت حسبة <Num value={r.recordsRepaid} kind="int" bold /> سجل حضور وأُعيد تصنيف{' '}
-          <Num value={r.recordsReclassified} kind="int" bold /> يوماً في{' '}
-          <Num value={r.openPeriodsAffected} kind="int" bold /> شهر مفتوح
+          جُدول تحديث التصنيف تلقائياً لـ <Num value={r.departmentMonthsQueued} kind="int" bold /> شهر قسم و{' '}
+          <Num value={r.contractMonthsQueued} kind="int" bold /> شهر عقد
         </>
       ) : (
-        'لم يتأثر أي سجل حضور في الأشهر المفتوحة بهذا التفعيل'
+        'لم يُجدول تحديث لأي شهر بهذا التفعيل'
+      )}
+      {r.proposedPeriodsSkipped > 0 && (
+        <>؛ تُرك <Num value={r.proposedPeriodsSkipped} kind="int" bold /> شهر مقترح دون تغيير</>
       )}
       {r.closedPeriodsSkipped > 0 && (
         <>؛ تُرك <Num value={r.closedPeriodsSkipped} kind="int" bold /> شهر مقفل دون تغيير</>
@@ -319,7 +316,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // `activeRow` off the current PAGE of `GET /rule-sets`, which could miss the
   // active row entirely and either show or hide this section wrongly.
   const currentDiffQuery = useRuleSetDiff(detail?.staleAgainst?.activeId, detail?.id)
-  const dryRunQuery = useDryRunReport(detail?.dryRunReportId ?? undefined)
+  const [dryRunJob, setDryRunJob] = useState<{ ruleSetId: string; jobId: string } | null>(null)
+  const dryRunJobQuery = useDryRunJob(dryRunJob?.ruleSetId, dryRunJob?.jobId)
+  const jobForCurrentSet = dryRunJob?.ruleSetId === effectiveId
+  const currentJob = jobForCurrentSet ? dryRunJobQuery.data : undefined
+  const reportId = jobForCurrentSet
+    ? currentJob?.status === 'complete' ? currentJob.report_id ?? undefined : undefined
+    : detail?.dryRunReportId ?? undefined
+  const dryRunQuery = useDryRunReport(reportId)
 
   // RE-008/PD-568 — the headline must never read as a bare 0 for a reason other than
   // "genuinely nothing changed". `summary` carries the real preview's own numbers
@@ -365,6 +369,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // a denied author viewing a ready, non-stale draft would see it enabled.
   const canActivateRuleSet = meQuery.data?.permissions?.includes('rules.rule_set.activate') ?? false
   const dryRun = useDryRun(effectiveId)
+  const dryRunBusy = dryRun.isPending || (jobForCurrentSet && !dryRunJobQuery.isError && currentJob?.status !== 'complete' && currentJob?.status !== 'failed')
   const [dryRunPeriod, setDryRunPeriod] = useState(currentPeriod)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -483,8 +488,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function runDryRun() {
-    if (!effectiveId || dryRun.isPending) return
-    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: () => setTab('dryrun') })
+    if (!effectiveId || dryRunBusy) return
+    const ruleSetId = effectiveId
+    dryRun.mutate({ period: dryRunPeriod }, { onSuccess: (accepted) => {
+      setDryRunJob({ ruleSetId, jobId: accepted.job_id })
+      setTab('dryrun')
+    } })
   }
 
   function confirmActivate() {
@@ -706,15 +715,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="flex items-center gap-2">
                 {canRunDryRun && (
                   <span className="flex items-center gap-1.5">
-                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRun.isPending} />
+                    <MonthPicker data-testid={TESTIDS.a9.dryRunPeriod} value={dryRunPeriod} onChange={setDryRunPeriod} disabled={dryRunBusy} />
                     <Button
                       data-testid={TESTIDS.a9.dryRun}
                       variant="secondary"
                       icon={<TestTube className="w-3.5 h-3.5" />}
                       onClick={runDryRun}
-                      disabled={dryRun.isPending}
+                      disabled={dryRunBusy}
                     >
-                      {dryRun.isPending ? 'جارٍ التشغيل الجاف…' : 'تشغيل جاف'}
+                      {dryRunBusy ? 'جارٍ التشغيل الجاف…' : 'تشغيل جاف'}
                     </Button>
                   </span>
                 )}
@@ -859,7 +868,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )}
 
               {tab === 'dryrun' && (
-                !detail.dryRunReportId ? (
+                jobForCurrentSet && dryRunJobQuery.isError ? (
+                  <Callout tone="red" title="تعذّر متابعة التشغيل الجاف">
+                    {dryRunJobQuery.error.messageAr || 'تعذّر تحميل حالة التشغيل الجاف. حاول مرة أخرى.'}
+                  </Callout>
+                ) : jobForCurrentSet && currentJob?.status === 'failed' ? (
+                  <Callout tone="red" title="تعذّر التشغيل الجاف">
+                    {typeof currentJob.error?.message_ar === 'string' ? currentJob.error.message_ar : 'تعذّر إكمال التشغيل الجاف. حاول مرة أخرى.'}
+                  </Callout>
+                ) : jobForCurrentSet && currentJob?.status !== 'complete' ? (
+                  <div data-testid={TESTIDS.a9.dryRunProgress} role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+                    {currentJob?.status === 'running' ? 'جارٍ حساب تقرير التشغيل الجاف…' : 'في انتظار بدء التشغيل الجاف…'}
+                  </div>
+                ) : !reportId ? (
                   <Callout tone="slate" title="لا يوجد تقرير تشغيل جاف مرفق بهذه النسخة">
                     {canRunDryRun
                       ? 'استخدم زر «تشغيل جاف» أعلى البطاقة لعرض فرق المبلغ لكل موظف قبل التفعيل.'
@@ -868,7 +889,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 ) : dryRunQuery.isPending ? (
                   <Callout tone="slate" title="جارٍ تحميل تقرير التشغيل الجاف…">—</Callout>
                 ) : dryRunQuery.isError ? (
-                  <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل تقرير التشغيل الجاف">{dryRunQuery.error.messageAr || dryRunQuery.error.messageEn}</Callout>
+                  <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="تعذّر تحميل تقرير التشغيل الجاف">{dryRunQuery.error.messageAr || dryRunQuery.error.messageEn || 'تعذّر التحقق من تقرير التشغيل الجاف.'}</Callout>
                 ) : dryRunQuery.data ? (
                   <div className="space-y-3">
                     {dryRunStale && (
@@ -906,7 +927,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         transaction rather than merely promised). */}
                     {(() => {
                       const reprocessing = dryRunQuery.data?.summary?.reprocessing as
-                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; closedPeriodsSkipped?: number }
+                        | { recordsRepaid?: number; recordsReclassified?: number; openPeriodsAffected?: number; proposedPeriodsSkipped?: number; closedPeriodsSkipped?: number }
                         | undefined
                       if (!reprocessing) return null
                       return (
@@ -914,6 +935,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           <span>سيُعاد حساب <b>{reprocessing.recordsRepaid ?? 0}</b> سجل حضور (تقريب/سماحية)</span>
                           <span>وإعادة تصنيف <b>{reprocessing.recordsReclassified ?? 0}</b> يوم عمل</span>
                           <span>عبر <b>{reprocessing.openPeriodsAffected ?? 0}</b> فترة مفتوحة</span>
+                          {(reprocessing.proposedPeriodsSkipped ?? 0) > 0 && (
+                            <span className="text-amber-700">و<b>{reprocessing.proposedPeriodsSkipped}</b> فترة مقترحة لن تُلمس</span>
+                          )}
                           {(reprocessing.closedPeriodsSkipped ?? 0) > 0 && (
                             <span className="text-amber-700">و<b>{reprocessing.closedPeriodsSkipped}</b> فترة مقفلة لن تُلمس</span>
                           )}
@@ -1020,14 +1044,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {isPastEffectiveFrom ? (
             <>
               تسري القواعد الجديدة اعتباراً من <Code>{fmtDate(effectiveFrom)}</Code>. تُعاد حسبة سجلات الحضور من ذلك
-              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة.
+              التاريخ فصاعداً في الأشهر المفتوحة تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقترحة أو المقفلة.
               لإظهار الأثر في كشف رواتب فعلي، يلزم تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو
               يُعدّل أي كشف.
             </>
           ) : (
             <>
               تسري القواعد الجديدة اعتباراً من اليوم. تُعاد حسبة سجلات الحضور من اليوم فصاعداً في الأشهر المفتوحة
-              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
+              تلقائياً (التقريب والسماح والتصنيف)، ولا تُمسّ الأشهر المقترحة أو المقفلة. لإظهار الأثر في كشف رواتب فعلي، يلزم
               تشغيل رواتب جديد يُصدر كشوفاً جديدة — التفعيل نفسه لا يُصدر أو يُعدّل أي كشف.
             </>
           )}

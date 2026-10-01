@@ -74,7 +74,7 @@ export function useUserNames(ids?: readonly string[]): NameLookup {
   }
 }
 
-/** Person detail reads are already audited one-by-one, so this reuses that fan-out. */
+/** PD-620 leaves person detail reads unaudited; reuse the existing name lookup fan-out. */
 export function usePersonNames(ids?: readonly string[]): NameLookup {
   const queries = usePersonFiles(ids ?? [])
   return combinePersonNames(queries)

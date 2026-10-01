@@ -4,6 +4,8 @@ import {
   type PayslipHaltReason,
   type QueueKind,
   type ResolvedQueueSla,
+  type UnapprovedDay,
+  UNAPPROVED_DAYS_BLOCKER,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
@@ -63,13 +65,17 @@ export type PeriodRow = {
 }
 
 export type BlockingItem = {
-  kind: QueueKind
+  /** PD-624: `unapproved_days` is the one blocker kind that is not a queue kind. */
+  kind: QueueKind | typeof UNAPPROVED_DAYS_BLOCKER
   owner_role: string
   owner_role_name_ar: string | null
   subject: string | null
   queue_item_id: string
   /** E2E-008: a halted slip's own reason; null for a queue item or the classification gate. */
   halt_reason: PayslipHaltReason | null
+  /** PD-624: set on the `unapproved_days` entry only. */
+  day_count?: number
+  days?: UnapprovedDay[]
 }
 
 const PERIOD_COLUMNS = `id, legal_entity_id, department_id, year_month, status, proposed_by,
@@ -176,6 +182,92 @@ async function overriddenQueueItemIds(tx: Tx, periodId: string): Promise<Set<str
   return new Set(rows.map((row) => row.queue_item_id).filter((id): id is string => id !== null))
 }
 
+/** PD-624: how many pending days the blocker lists by name (the count is always whole). */
+const UNAPPROVED_DAYS_LISTED = 50
+
+/**
+ * PD-624 (answers Q-P6-1) — THE predicate for «a person-day of this department-month is not
+ * yet approved for payroll»: `attendance_record.payroll_eligible = false`, i.e. the holding
+ * stations up to payroll intake have not all approved (0602 generates the column from
+ * `status` alone — never the client, FR-WFL-4). The population is the run's: records on the
+ * department's contracts (the same `employment_contract.department_id` the coverage read
+ * below uses), dated inside the month. The run itself still computes every classified day;
+ * this read only gates the close and the payment run's freeze. `collectBlockers` and
+ * `run/service.ts`'s `freeze()` both call it — one predicate, not two.
+ */
+export async function readUnapprovedDays(
+  tx: Pick<Tx, 'query'>,
+  args: { legalEntityId: string; departmentId: string; yearMonth: string },
+): Promise<{ count: number; days: UnapprovedDay[] }> {
+  const [year, month] = args.yearMonth.split('-').map(Number)
+  const from = `${args.yearMonth}-01`
+  const to = new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
+  const params = [args.legalEntityId, args.departmentId, from, to]
+  const where = `FROM attendance_record ar
+       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+      WHERE ar.legal_entity_id = $1 AND ec.department_id = $2
+        AND ar.entry_date BETWEEN $3::date AND $4::date
+        AND NOT ar.payroll_eligible`
+  const { rows: counted } = await tx.query<{ n: number }>(
+    `SELECT count(*)::int AS n ${where}`,
+    params,
+  )
+  const count = counted[0]?.n ?? 0
+  if (count === 0) return { count, days: [] }
+  const { rows } = await tx.query<UnapprovedDay>(
+    `SELECT ar.id AS attendance_record_id,
+            p.name_ar AS person_name_ar,
+            p.master_job_number AS job_no,
+            to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date,
+            ar.status,
+            st_role.name_ar AS station_name_ar
+       ${where.replace('WHERE', `LEFT JOIN person p ON p.id = ar.person_id
+       LEFT JOIN approval_station st ON st.id = ar.current_station_id
+       LEFT JOIN role st_role ON st_role.id = st.role_id
+      WHERE`)}
+      ORDER BY ar.entry_date, p.name_ar, ar.id
+      LIMIT ${UNAPPROVED_DAYS_LISTED}`,
+    params,
+  )
+  return { count, days: rows }
+}
+
+/**
+ * PD-624: the `unapproved_days` blocker entry for a department-month, or null when every
+ * person-day is payroll-eligible. The owner is the payroll accountant who chases the chain
+ * (the same default role classification's blocker uses). Shared by `collectBlockers` and the
+ * payment run's `freeze()` so the close and the freeze refuse on the same entry.
+ */
+export async function unapprovedDaysBlocker(
+  tx: Pick<Tx, 'query'>,
+  period: Pick<PeriodRow, 'legal_entity_id' | 'department_id' | 'year_month'>,
+): Promise<BlockingItem | null> {
+  const unapproved = await readUnapprovedDays(tx, {
+    legalEntityId: period.legal_entity_id,
+    departmentId: period.department_id,
+    yearMonth: period.year_month,
+  })
+  if (unapproved.count === 0) return null
+  const ownerRole = CLASSIFICATION_MISSING_DEFAULTS.ownerRole
+  const { rows: roles } = await tx.query<{ name_ar: string }>(
+    'SELECT name_ar FROM role WHERE code = $1',
+    [ownerRole],
+  )
+  const people = new Set(unapproved.days.map((day) => day.person_name_ar ?? day.attendance_record_id))
+  return {
+    kind: UNAPPROVED_DAYS_BLOCKER,
+    owner_role: ownerRole,
+    owner_role_name_ar: roles[0]?.name_ar ?? null,
+    subject: `${unapproved.count} يوم عمل بانتظار الاعتماد عن شهر ${period.year_month}${
+      unapproved.count <= UNAPPROVED_DAYS_LISTED ? ` — ${people.size} موظف` : ''
+    }`,
+    queue_item_id: `${UNAPPROVED_DAYS_BLOCKER}:${period.department_id}:${period.year_month}`,
+    halt_reason: null,
+    day_count: unapproved.count,
+    days: unapproved.days,
+  }
+}
+
 /**
  * The blocking list of `spec.md:600-607` §2.17:
  *
@@ -186,6 +278,9 @@ async function overriddenQueueItemIds(tx: Tx, periodId: string): Promise<Set<str
  *  (b) halted slips in the period's latest run. Their halt reason maps to a queue kind where
  *      one exists; `roster_exceeds_nominal` is the halt that raises no queue item, so its
  *      entry is named from the slip itself. Deduplicated by `queue_item_id` against (a).
+ *
+ *  (c) PD-624: one `unapproved_days` entry when person-days of the month are not yet
+ *      `payroll_eligible` (never overridable).
  *
  * P6-T11 / PD-460: an item in `overriddenQueueItemIds` (an approved/applied `override`
  * row naming it) is skipped in BOTH lists — `POST .../override-blocker` waves a single
@@ -359,6 +454,11 @@ export async function collectBlockers(
     }
   }
 
+  // PD-624: person-days not yet approved up to payroll intake. Never overridable — the
+  // override set is not consulted: the days are approved, not waved through.
+  const unapproved = await unapprovedDaysBlocker(tx, period)
+  if (unapproved) items.push(unapproved)
+
   const ownerRoles = [...new Set(items.map((item) => item.owner_role))]
   const roleNames = new Map<string, string>()
   if (ownerRoles.length > 0) {
@@ -400,6 +500,7 @@ export async function latestPaymentRun(
 export async function writePeriodAudit(args: {
   ctx: ActorCtx
   entityId: string
+  legalEntityId: string
   action: 'update' | 'approve'
   before: Record<string, unknown>
   after: Record<string, unknown>
@@ -407,6 +508,7 @@ export async function writePeriodAudit(args: {
 }): Promise<void> {
   await createAuditWriter().write({
     actorId: args.ctx.actorId,
+    legalEntityId: args.legalEntityId,
     actorRole: args.ctx.actorRole,
     realm: args.ctx.realm,
     entityType: 'accounting_period',

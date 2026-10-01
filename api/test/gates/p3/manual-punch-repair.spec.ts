@@ -214,6 +214,29 @@ describe('T-6 manual punch repair', () => {
     )
     expect(queueRows[0]?.status).toBe('resolved')
     expect(queueRows[0]?.resolution_ref?.punch_pair_id).toBe(result.pair.id)
+    const { rows: queueAudits } = await ownerPool().query<{
+      actor_id: string | null
+      action: string
+      before_status: string | null
+      after_status: string | null
+      after_resolved_by: string | null
+      after_resolution_ref: { punch_pair_id?: string } | null
+    }>(
+      `SELECT actor_id, action, before->>'status' AS before_status,
+              after->>'status' AS after_status, after->>'resolved_by' AS after_resolved_by,
+              after->'resolution_ref' AS after_resolution_ref
+         FROM audit_event
+        WHERE entity_type = 'review_queue_item' AND entity_id = $1 AND action = 'update'`,
+      [reviewItem.id],
+    )
+    expect(queueAudits).toEqual([{
+      actor_id: 'system',
+      action: 'update',
+      before_status: 'open',
+      after_status: 'resolved',
+      after_resolved_by: 'system',
+      after_resolution_ref: { punch_pair_id: result.pair.id },
+    }])
 
     const { rows: auditRows } = await ownerPool().query<{
       actor_id: string; reason_code_id: string; before: unknown; after: Record<string, unknown>
@@ -379,6 +402,33 @@ describe('T-6 manual punch repair', () => {
     expect(response.status, response.text).toBe(409)
     expect(response.body.code).toBe('PeriodClosed')
     await noRepairWrites(world, userAccountId)
+  })
+
+  it('refuses a proposed month before any repair write; the same manual pair succeeds after withdrawClose', async () => {
+    const world = await seedRepairWorld([{ state: 'check_in', time: '07:00' }])
+    const inPunch = world.punches[0]!
+    const reasonCodeId = await reason(`T6_PROPOSED_${fixtureN}`)
+    const period = await seedAccountingPeriodFixture({
+      departmentId: world.contract.departmentId!, yearMonth: PERIOD, status: 'proposed',
+    })
+    const { agent, userAccountId } = await app.asStaff()
+    const input = {
+      in_event_id: inPunch.id,
+      out_at: ammanInstant(DAY, '15:00'),
+      reason_code_id: reasonCodeId,
+    }
+    const response = await postRepair(app, input, agent)
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.code).toBe('PeriodProposed')
+    await noRepairWrites(world, userAccountId)
+
+    const withdrawn = await agent
+      .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+      .set('Idempotency-Key', `t6-proposed-withdraw-${fixtureN}`)
+      .send({ note: 'سحب اقتراح الإقفال لإصلاح البصمة' })
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+    const retried = await postRepair(app, input, agent)
+    expect(retried.status, retried.text).toBe(200)
   })
 
   it('requires at least one effective contract before an ambiguous repair and writes nothing otherwise', async () => {

@@ -497,8 +497,8 @@ async function simulate(
       ORDER BY id`,
     [set.legal_entity_id, period],
   )
-  const openPeriods = periodRows.filter((row) => row.status !== 'closed')
-  const closedPeriodsCount = periodRows.length - openPeriods.length
+  const openPeriods = periodRows.filter((row) => row.status === 'open' || row.status === 'reopened')
+  const closedPeriodsCount = periodRows.filter((row) => row.status === 'closed').length
   const truncated = openPeriods.length > MAX_ACCOUNTING_PERIODS
   const boundedPeriods = truncated ? openPeriods.slice(0, MAX_ACCOUNTING_PERIODS) : openPeriods
 
@@ -564,15 +564,18 @@ async function simulate(
     effectiveFrom,
     activatedBy: by,
     realm: 'staff',
+    mode: 'preview',
   })
-  const reprocessing = hookResults.reduce<DryRunReprocessingSummary>(
+  const previewHookResults = hookResults.filter((result) => result.mode === 'preview')
+  const reprocessing = previewHookResults.reduce<DryRunReprocessingSummary>(
     (sum, result) => ({
       recordsRepaid: sum.recordsRepaid + result.reprocessing.recordsRepaid,
       recordsReclassified: sum.recordsReclassified + result.reprocessing.recordsReclassified,
       openPeriodsAffected: sum.openPeriodsAffected + result.reprocessing.openPeriodsAffected,
       closedPeriodsSkipped: sum.closedPeriodsSkipped + result.reprocessing.closedPeriodsSkipped,
+      proposedPeriodsSkipped: sum.proposedPeriodsSkipped + result.reprocessing.proposedPeriodsSkipped,
     }),
-    { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0 },
+    { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0, proposedPeriodsSkipped: 0 },
   )
 
   // -------------------------------------------------------------- (c) AFTER

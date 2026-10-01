@@ -9,6 +9,7 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
+import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
 
@@ -45,7 +46,12 @@ function assertRouteSanity(response: { status: number; text: string }): void {
   expect(response.status, 'a registered controller that throws is not a missing route').not.toBe(500)
 }
 
-async function seedItem(status: 'open' | 'resolved'): Promise<{ recordId: string; itemId: string; reasonCodeId: string }> {
+async function seedItem(status: 'open' | 'resolved'): Promise<{
+  recordId: string
+  itemId: string
+  reasonCodeId: string
+  departmentId: string
+}> {
   const org = await seedOrgFixture()
   const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
   const person = await seedPersonFixture({ n: 1 })
@@ -99,7 +105,7 @@ async function seedItem(status: 'open' | 'resolved'): Promise<{ recordId: string
              'p4-api-decide-' || $1, 'CRUN-P4-API-DECIDE')`,
     [record.id, contract.id, person.id],
   )
-  return { recordId: record.id, itemId: item.id, reasonCodeId }
+  return { recordId: record.id, itemId: item.id, reasonCodeId, departmentId: org.openDepartmentId }
 }
 
 describe('P4 · POST /api/classification/midnight-ph/{item}/decide', () => {
@@ -158,6 +164,37 @@ describe('P4 · POST /api/classification/midnight-ph/{item}/decide', () => {
 
     assertRouteSanity(response)
     expect(response.status).toBe(409)
+  })
+
+  it('PeriodProposed leaves the decision and classification untouched; the same choice succeeds after withdrawClose', async () => {
+    const { itemId, recordId, reasonCodeId, departmentId } = await seedItem('open')
+    const period = await seedAccountingPeriodFixture({
+      departmentId, yearMonth: '2026-05', status: 'proposed',
+    })
+    const { agent } = await app.asStaff()
+    const body = { chosen_source: 'basic_first', reason_code_id: reasonCodeId, note: 'اختيار مسجل' }
+    const refused = await agent
+      .post(`/api/classification/midnight-ph/${itemId}/decide`)
+      .set('Idempotency-Key', 'p4-t03-decide-proposed-refused')
+      .send(body)
+    expect(refused.status, refused.text).toBe(409)
+    expect((refused.body as ErrorEnvelope).code).toBe('PeriodProposed')
+    const untouched = await ownerPool().query<{ n: string }>(
+      'SELECT count(*)::text AS n FROM midnight_ph_decision WHERE day_classification_id = $1',
+      [`DC-API-DECIDE-${recordId}`],
+    )
+    expect(Number(untouched.rows[0]?.n ?? 0)).toBe(0)
+
+    const withdrawn = await agent
+      .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+      .set('Idempotency-Key', 'p4-t03-decide-proposed-withdraw')
+      .send({ note: 'سحب اقتراح الإقفال لإتمام القرار' })
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+    const retried = await agent
+      .post(`/api/classification/midnight-ph/${itemId}/decide`)
+      .set('Idempotency-Key', 'p4-t03-decide-proposed-retry')
+      .send(body)
+    expect(retried.status, retried.text).toBe(200)
   })
 
   it('a second legal entity sees the same by-id decision as an indistinguishable 404', async () => {

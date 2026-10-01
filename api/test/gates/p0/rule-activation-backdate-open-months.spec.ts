@@ -26,6 +26,7 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/attendance-records.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
 
 /**
  * PD-582 (owner decision 28 Sep 2026) — the revision of PD-572's backdating bound.
@@ -309,6 +310,50 @@ describe('PD-582 · a backdated activation replaces a predecessor activated late
 })
 
 describe('PD-582 · the affected window must be entirely open', () => {
+  it('today-effective activation scans the current proposed month and refuses with inside_proposed', async () => {
+    await seedAccounts()
+    const org = await seedOrgFixture()
+    await seedPeriod(org.openDepartmentId, CURRENT, 'proposed', 20)
+    await seedActivePredecessor({
+      nonce: 20,
+      version: 1,
+      multiplier: '1.5000',
+      effectiveFrom: `${EARLIER_MONTH}-01`,
+    })
+    const draft = await seedReadyDraft(2, '2.5000', { nonce: 20 })
+    const service = createActivationService()
+    const todayDate = today()
+
+    const preview = await service.preview(draft.id, todayDate)
+    expect(preview.allowed).toBe(false)
+    expect(preview.refusalCondition).toBe('inside_proposed')
+    expect(preview.blockingMonth).toBe(CURRENT)
+    const error = await refused(() => service.activate(draft.id, ACTIVATOR, REASON, { effectiveFrom: todayDate }))
+    expect((error.details as { condition?: string }).condition).toBe('inside_proposed')
+  })
+
+  it('today-effective activation scans the current closed month and refuses with inside_closed', async () => {
+    await seedAccounts()
+    const org = await seedOrgFixture()
+    await seedPeriod(org.openDepartmentId, CURRENT, 'closed', 21)
+    await seedActivePredecessor({
+      nonce: 21,
+      version: 1,
+      multiplier: '1.5000',
+      effectiveFrom: `${EARLIER_MONTH}-01`,
+    })
+    const draft = await seedReadyDraft(2, '2.5000', { nonce: 21 })
+    const service = createActivationService()
+    const todayDate = today()
+
+    const preview = await service.preview(draft.id, todayDate)
+    expect(preview.allowed).toBe(false)
+    expect(preview.refusalCondition).toBe('inside_closed')
+    expect(preview.blockingMonth).toBe(CURRENT)
+    const error = await refused(() => service.activate(draft.id, ACTIVATOR, REASON, { effectiveFrom: todayDate }))
+    expect((error.details as { condition?: string }).condition).toBe('inside_closed')
+  })
+
   it('refuses when a LATER affected month is closed, naming the blocking month', async () => {
     await seedAccounts()
     const org = await seedOrgFixture()
@@ -481,8 +526,17 @@ describe('PD-582 · the activation hook reprocesses from the backdate', () => {
       'the whole affected window is open, so no period can be skipped as closed',
     ).toBe(0)
     expect(
-      activated.reprocessing?.openPeriodsAffected,
-      'the backdated open month is reprocessed',
+      activated.reprocessing?.departmentMonthsQueued,
+      'the backdated open month is durably queued in its department scope',
     ).toBeGreaterThanOrEqual(1)
+    await drainClassificationRequests()
+    const { rows: requests } = await ownerPool().query<{ status: string; source_kind: string }>(
+      `SELECT status, source_kind FROM classification_request
+        WHERE scope_kind = 'department' AND scope_ref = $1 AND period = $2
+        ORDER BY requested_at DESC LIMIT 1`,
+      [org.openDepartmentId, OPEN_MONTH],
+    )
+    expect(requests[0]?.status).toBe('complete')
+    expect(requests[0]?.source_kind).toBe('rule_activation')
   })
 })

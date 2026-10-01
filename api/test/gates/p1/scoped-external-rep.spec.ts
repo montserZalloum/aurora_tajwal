@@ -195,7 +195,7 @@ async function countOf(sql: string, values: unknown[] = []): Promise<number> {
   return Number(rows[0]?.count ?? '0')
 }
 
-/** `audit_event(action = read, entity_type = person)` — the §2.7 read trail. */
+/** PD-620: person reads must leave the historical read trail unchanged. */
 async function personReadEvents(): Promise<number> {
   return countOf(
     `SELECT count(*)::text AS count FROM audit_event
@@ -524,31 +524,24 @@ describe('§7.3 · a read event per request', () => {
     await app?.close()
   })
 
-  it('writes exactly one event for a list of three people', async () => {
-    // Per REQUEST, not per row (§2.7). A list of people is a read of person data however
-    // many rows it happens to return, and one event per row makes the log unreadable
-    // exactly where somebody is trying to read it.
+  it('writes no read event for a list of three people', async () => {
     expect(await personReadEvents()).toBe(0)
 
     await repAgent.get('/api/persons')
-    expect(await personReadEvents()).toBe(1)
+    expect(await personReadEvents()).toBe(0)
 
     await repAgent.get('/api/persons')
-    expect(await personReadEvents(), 'one per request, so two requests are two').toBe(2)
+    expect(await personReadEvents()).toBe(0)
   })
 
-  it('records the realm and the actor, so the log answers «who»', async () => {
+  it('records no person-read event for an external actor', async () => {
     await repAgent.get('/api/persons')
 
     const { rows } = await ownerPool().query<{ actor_id: string | null; realm: string | null }>(
       `SELECT actor_id, realm FROM audit_event
         WHERE action = 'read' AND entity_type = 'person' ORDER BY at DESC, id DESC LIMIT 1`,
     )
-    expect(rows[0]?.actor_id).toBe(world.rep.userAccountId)
-    // The realm is on the row because "a client rep read this file" and "an employee read
-    // this file" are different sentences, and the audit screen has to be able to tell them
-    // apart without a join.
-    expect(rows[0]?.realm).toBe('external')
+    expect(rows).toHaveLength(0)
   })
 })
 

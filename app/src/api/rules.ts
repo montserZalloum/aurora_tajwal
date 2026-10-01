@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   keepPreviousData,
   useMutation,
@@ -5,6 +6,15 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import {
+  dryRunJobResponseSchema,
+  dryRunProgressEventSchema,
+  dryRunReportResponseSchema,
+  dryRunStartInputSchema,
+  dryRunStartResponseSchema,
+  type DryRunJobResponse,
+  type DryRunStartResponse,
+} from '@tajwal/contracts'
 import type {
   RuleKind,
   RuleSetListTotals,
@@ -95,16 +105,11 @@ export type RuleSetDetail = {
   dryRunReportId: string | null
   completenessReportId: string | null
   rules: RuleRow[]
-  /**
-   * PD-563 (26 Sep 2026) — present ONLY on `POST /rule-sets/{id}/activate`'s response
-   * (undefined on a plain GET): what this activation actually reprocessed. See A-9's
-   * activation callout — «التطبيق سيبدأ من اليوم؛ السجلات من اليوم في الأشهر المفتوحة
-   * تُعاد حسبتها تلقائياً؛ الأشهر المقفلة لا تُلمس».
-   */
+  /** Classification freshness (30 Sep 2026): durable work committed by activation. */
   reprocessing?: {
-    recordsRepaid: number
-    recordsReclassified: number
-    openPeriodsAffected: number
+    departmentMonthsQueued: number
+    contractMonthsQueued: number
+    proposedPeriodsSkipped: number
     closedPeriodsSkipped: number
   }
   /**
@@ -181,7 +186,7 @@ export type DryRunKindOutcome = {
   reason?: string
 }
 
-/** `GET /dry-run-reports/{id}` and the (synchronous, see `useDryRun` below) response of `POST .../dry-run`. */
+/** `GET /dry-run-reports/{id}` — the completed durable report. */
 export type DryRunReport = {
   id: string
   rule_set_id: string
@@ -360,7 +365,7 @@ export function useDryRunReport(id: string | undefined): UseQueryResult<DryRunRe
   return useQuery(
     {
       queryKey: KEYS.dryRunReport(id),
-      queryFn: () => api.get<DryRunReport>(`/dry-run-reports/${id}`),
+      queryFn: async () => dryRunReportResponseSchema.parse(await api.get<unknown>(`/dry-run-reports/${id}`)) as unknown as DryRunReport,
       enabled: hasProvider && !!id,
     },
     client,
@@ -468,28 +473,57 @@ export function useSaveRule(): UseMutationResult<
   )
 }
 
-/**
- * `POST /rule-sets/{id}/dry-run` — runs a NEW dry run for `period`. The landed
- * controller answers synchronously with the finished report (not a job id — spec
- * §4's table describes an eventual SSE job, but `rule-set.controller.ts` as landed
- * returns the report directly, so that is what this hook types and what callers get
- * back from `onSuccess`/`mutateAsync`).
- */
+/** `POST /rule-sets/{id}/dry-run` accepts a job; the report is read on completion. */
 export function useDryRun(
   ruleSetId: string | undefined,
-): UseMutationResult<DryRunReport, ApiError, { period: string }> {
+): UseMutationResult<DryRunStartResponse, ApiError, { period: string }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ period }: { period: string }) =>
-        api.post<DryRunReport>(`/rule-sets/${ruleSetId}/dry-run`, { period }),
-      onSuccess: (report) => {
-        client.setQueryData(KEYS.dryRunReport(report.id), report)
-        if (ruleSetId) void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })
-      },
+      mutationFn: async ({ period }: { period: string }) =>
+        dryRunStartResponseSchema.parse(
+          await api.post<unknown>(`/rule-sets/${ruleSetId}/dry-run`, dryRunStartInputSchema.parse({ period })),
+        ),
     },
     client,
   )
+}
+
+/** SSE makes progress immediate; the bounded status poll covers late subscriptions and reconnects. */
+export function useDryRunJob(ruleSetId: string | undefined, jobId: string | undefined): UseQueryResult<DryRunJobResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const result = useQuery<DryRunJobResponse, ApiError>({
+    queryKey: ['rule-sets', ruleSetId, 'dry-run-jobs', jobId],
+    queryFn: async () => dryRunJobResponseSchema.parse(
+      await api.get<unknown>(`/rule-sets/${ruleSetId}/dry-run-jobs/${jobId}`),
+    ),
+    enabled: hasProvider && Boolean(ruleSetId && jobId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status === 'complete' || status === 'failed' ? false : 2_000
+    },
+  }, client)
+  const terminal = result.data?.status === 'complete' || result.data?.status === 'failed'
+
+  useEffect(() => {
+    if (!jobId || !ruleSetId || !hasProvider || terminal || typeof EventSource === 'undefined') return undefined
+    const source = new EventSource('/api/events')
+    source.onmessage = (message) => {
+      let payload: unknown
+      try { payload = JSON.parse(message.data as string) } catch { return }
+      const parsed = dryRunProgressEventSchema.safeParse(payload)
+      if (!parsed.success || parsed.data.job_id !== jobId || parsed.data.rule_set_id !== ruleSetId) return
+      void client.invalidateQueries({ queryKey: ['rule-sets', ruleSetId, 'dry-run-jobs', jobId] })
+    }
+    return () => source.close()
+  }, [client, hasProvider, jobId, ruleSetId, terminal])
+
+  useEffect(() => {
+    if (result.data?.status === 'complete' && ruleSetId) {
+      void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })
+    }
+  }, [client, result.data?.status, ruleSetId])
+  return result
 }
 
 /**

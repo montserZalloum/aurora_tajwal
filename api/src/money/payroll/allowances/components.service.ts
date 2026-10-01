@@ -469,6 +469,7 @@ export function createSettlementComponentService(): SettlementComponentService {
         await supersedeSettlement(tx, slip.id)
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: slip.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'payslip_line',
@@ -564,6 +565,7 @@ export function createSettlementComponentService(): SettlementComponentService {
         await supersedeSettlement(tx, slip.id)
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          legalEntityId: slip.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'payslip_line',

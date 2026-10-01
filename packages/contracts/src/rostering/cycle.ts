@@ -163,6 +163,11 @@ export type GenerateSummary = {
     roster_pattern_id: string
     code: string
     crew_offset: number
+    /**
+     * `create` = a new snapshot; `regenerate` = the existing one with the same code, period
+     * type and start date was updated in place (PD-628).
+     */
+    mode: 'create' | 'regenerate'
     /** Per month of the generated range, in ascending order. */
     months: readonly { period: string; required_seconds: number; roster_seconds: number }[]
     work_days: number
@@ -191,4 +196,21 @@ export type CycleRow = {
   retired_at: string | null
   created_by: string | null
   created_at: string
+  /** Live generated snapshots of this cycle (R-2's «مولَّدة / غير مولَّدة»); the roster cache is not one. */
+  generated_pattern_count: number
+  /** ISO instant the generator last created or changed one of them; null when never generated. */
+  last_generated_at: string | null
+}
+
+/** `GET /cycles/{id}/generated-patterns` — one live generated snapshot of the cycle. */
+export type GeneratedCyclePattern = {
+  roster_pattern_id: string
+  code: string
+  crew_offset: number
+  period_kind: 'yearly_plan' | 'monthly_slice' | 'date_range'
+  period_start: string
+  period_end: string
+  /** ISO instants. */
+  created_at: string
+  last_generated_at: string | null
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { id, periodString } from '../common.js'
+import { dateString, id, periodString } from '../common.js'
 import { payrollPeriodListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { queueKind } from '../attendance/enums.js'
@@ -116,11 +116,35 @@ export const closePeriodResponseSchema = z.strictObject({
 })
 export type ClosePeriodResponse = z.infer<typeof closePeriodResponseSchema>
 
+/**
+ * PD-624 (answers Q-P6-1): person-days of the period whose `attendance_record.payroll_eligible`
+ * is false — the holding approval stations up to payroll intake have not all approved (the
+ * client is never one of them, FR-WFL-4). The run still computes them; the close and the
+ * payment run's freeze refuse while any remain. Not a queue kind: no queue item, no SLA row,
+ * and no override — the days are approved, not waved through.
+ */
+export const UNAPPROVED_DAYS_BLOCKER = 'unapproved_days' as const
+export const closeBlockerKind = z.union([queueKind, z.literal(UNAPPROVED_DAYS_BLOCKER)])
+export type CloseBlockerKind = z.infer<typeof closeBlockerKind>
+
+/** PD-624: one pending person-day, so the blocker says WHICH days to chase. */
+export const unapprovedDaySchema = z.strictObject({
+  attendance_record_id: id,
+  person_name_ar: z.string().nullable(),
+  job_no: z.string().nullable(),
+  entry_date: dateString,
+  /** `captured` (never submitted into a chain) · `in_chain` · `reopened`. */
+  status: z.string().min(1),
+  /** The role name of the station holding the day when it is `in_chain`; null otherwise. */
+  station_name_ar: z.string().nullable(),
+})
+export type UnapprovedDay = z.infer<typeof unapprovedDaySchema>
+
 /** 409 detail for propose/approve: the blocking items, each with its open queue item. */
 export const blockingItemsSchema = z.strictObject({
   items: z.array(
     z.strictObject({
-      kind: queueKind,
+      kind: closeBlockerKind,
       owner_role: z.string().min(1),
       owner_role_name_ar: z.string().min(1).nullable().optional(),
       subject: z.string().min(1).nullable().optional(),
@@ -131,6 +155,10 @@ export const blockingItemsSchema = z.strictObject({
        * the reason has a queue kind of its own (e.g. `ss_pot_missing` has none).
        */
       halt_reason: payslipHaltReason.nullable().optional(),
+      /** PD-624: on the `unapproved_days` entry — how many person-days are pending. */
+      day_count: z.int().nonnegative().optional(),
+      /** PD-624: the pending days themselves (the first 50, oldest first). */
+      days: z.array(unapprovedDaySchema).optional(),
     }),
   ),
 })

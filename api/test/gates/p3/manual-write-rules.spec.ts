@@ -21,6 +21,7 @@ const ADJUST = 'attendance.adjustment.create'
 
 type WriteBody = {
   record?: { id: string; source_flag: string; corrected?: boolean }
+  adjustment?: { id: string; kind: string; from_seconds: { seconds: number }; to_seconds: { seconds: number } } | null
   code?: string
   details?: {
     fields?: Array<{ path: string }>
@@ -238,6 +239,30 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const payrollInputs = await readPayrollInputs(run.id)
     const contractInput = payrollInputs.find((input) => input.contract.id === contract.id)
     expect(contractInput?.classifiedDays.find((day) => day.date === ENTRY_DATE)?.hasRecord).toBe(true)
+  })
+
+  it('PD-619 returns the from-to history row on the online correction response', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture()
+    if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_FROM_TO' })
+    const { agent } = await app.asStaff()
+    const created = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id, entry_date: ENTRY_DATE,
+      in_at: '08:00', out_at: '17:00', reason_code_id: reasonCodeId,
+    })
+    expect(created.status, created.text).toBe(201)
+    const recordId = (created.body as WriteBody).record?.id
+    expect(recordId).toBeTruthy()
+    const changed = await agent.put(`/api/attendance/${recordId}`).send({
+      kind: 'correction', in_at: '08:00', out_at: '16:00',
+      reason_code_id: reasonCodeId, note: null, override_id: null, expected_version: 1,
+    })
+    expect(changed.status, changed.text).toBe(200)
+    expect((changed.body as WriteBody).adjustment).toMatchObject({
+      kind: 'correction', from_seconds: { seconds: 8 * HOUR }, to_seconds: { seconds: 8 * HOUR },
+    })
   })
 
   it('stores a totals-only create as times_unknown', async () => {
@@ -768,6 +793,55 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     expect(closedApply.status, closedApply.text).toBe(200)
     expect(closedApply.body.rows).toHaveLength(0)
     expect(await countRecords(closedContract.id, '2026-09-10')).toBe(0)
+  })
+
+  it('paste apply refuses a proposed month without writing and applies the same diff after withdrawClose', async () => {
+    await seedPayrollRuleLayer()
+    const contract = await seedContractFixture({ n: 9 })
+    if (contract.departmentId === null) throw new Error('manual rule fixture: proposed contract needs a department')
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-09', hours: 8 })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: contract.departmentId,
+      yearMonth: '2026-09',
+      status: 'open',
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_PASTE_PROPOSED' })
+    const { agent } = await app.asStaff()
+    const preview = await agent.post('/api/attendance/paste').send({
+      department: contract.departmentId,
+      period: '2026-09',
+      anchor: { employment_contract_id: contract.id, day: 10 },
+      block: [['8']],
+      exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(preview.status, preview.text).toBe(200)
+    const diff = preview.body as {
+      diff_id: string
+      rows: Array<{ date: string; status: string }>
+      totals: { change: number }
+    }
+    expect(diff.rows.map((row) => [row.date, row.status])).toEqual([['2026-09-10', 'change']])
+    const input = { reason_code_id: reasonCodeId, note: null, expected_change_count: diff.totals.change }
+    await ownerPool().query(
+      `UPDATE accounting_period SET status = 'proposed', proposed_at = now() WHERE id = $1`,
+      [period.id],
+    )
+    const refused = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(input)
+    expect(refused.status, refused.text).toBe(409)
+    expect(refused.body.code).toBe('PeriodProposed')
+    expect(await countRecords(contract.id, '2026-09-10')).toBe(0)
+
+    const withdrawn = await agent
+      .post(`/api/payroll/periods/${period.id}/withdraw-close`)
+      .set('Idempotency-Key', 'manual-paste-proposed-withdraw')
+      .send({ note: 'سحب اقتراح الإقفال قبل تطبيق اللصق' })
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+    const applied = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(input)
+    expect(applied.status, applied.text).toBe(200)
+    expect(applied.body.rows).toHaveLength(1)
+    expect(await countRecords(contract.id, '2026-09-10')).toBe(1)
   })
 
   it('a site-scoped user and a second-entity user receive 404 for manual, adjust and paste apply without writes', async () => {

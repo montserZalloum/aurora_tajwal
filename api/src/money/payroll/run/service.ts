@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import {
+  BlockingItems,
   ClassificationIncomplete,
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -41,6 +42,8 @@ import {
   type PayrollInputs,
 } from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
+import { unapprovedDaysBlocker } from '../close/support.js'
+import { assertBookingMonthOpen, isBookingMonthLocked } from '../close/booking-month-lock.js'
 
 /**
  * P5-T05 — `PayrollRunService` (spec §2.1, §2.17; PD-374/PD-376): start (rule snapshot +
@@ -140,7 +143,9 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
     }>(`SELECT id, legal_entity_id, year_month, status FROM accounting_period WHERE id = $1`, [periodId])
     const period = rows[0]
     if (!period) throw new Error(`start: no accounting_period ${periodId}`)
-    if (period.status !== 'open' && period.status !== 'reopened') {
+    // PD-629: a monthly run's booking month is its own period — the shared predicate; the
+    // refusal keeps spec §4's `PeriodClosed` code for this (period-scoped) start.
+    if (isBookingMonthLocked(period.status)) {
       throw new PeriodClosed({
         periodId: period.id,
         yearMonth: period.year_month,
@@ -163,6 +168,22 @@ async function resolveSubjectScope(input: StartPayrollRunInput, tx: Tx): Promise
   const cycle = rows[0]
   if (!cycle) throw new Error(`start: no pay_cycle ${input.pay_cycle_id}`)
   const end = cycle.period_end ?? cycle.period_start
+  // PD-629: a cycle's settlement is booked in its END month (PD-441) — refuse the start when
+  // that month is proposed/closed for a participant's department. The start month is
+  // irrelevant (a 13 Apr → 17 May cycle runs with April closed).
+  const { rows: departments } = await tx.query<{ department_id: string }>(
+    `SELECT DISTINCT ec.department_id
+       FROM pay_cycle_participation pcp
+       JOIN employment_contract ec ON ec.id = pcp.employment_contract_id
+      WHERE pcp.pay_cycle_id = $1 AND ec.department_id IS NOT NULL`,
+    [cycle.id],
+  )
+  await assertBookingMonthOpen(tx, {
+    legalEntityId: cycle.legal_entity_id,
+    yearMonth: end.slice(0, 7),
+    departmentIds: departments.map((row) => row.department_id),
+    action: 'start',
+  })
   return {
     legalEntityId: cycle.legal_entity_id,
     decisionDate: end,
@@ -478,7 +499,12 @@ async function writeClassificationRefusalAudit(
   details: ClassificationIncompleteDetails,
   error: unknown,
 ): Promise<void> {
+  // A worker may have inserted the failed run; the synchronous refusal has no row.
+  const { rows: runs } = await appPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM payroll_run WHERE id = $1', [runId],
+  )
   await createAuditWriter().write({
+    legalEntityId: runs[0]?.legal_entity_id ?? ctx.legalEntityId,
     actorId: ctx.actorId,
     actorRole: ctx.actorRole,
     realm: ctx.realm,
@@ -852,6 +878,18 @@ export function createPayrollRunService() {
       const run = await loadRunScoped(scope, runId)
       if (run.version_kind !== 'payment') {
         throw new Error('freeze: only the payment version of a run can be frozen (spec §2.17)')
+      }
+      // PD-624: the payment run is final only once every person-day of its month is approved
+      // up to payroll intake — the same entry (and predicate) the close's blocker list uses.
+      if (run.accounting_period_id) {
+        const blocker = await withTransaction(async (tx) => {
+          const { rows } = await tx.query<{ legal_entity_id: string; department_id: string; year_month: string }>(
+            'SELECT legal_entity_id, department_id, year_month FROM accounting_period WHERE id = $1',
+            [run.accounting_period_id],
+          )
+          return rows[0] ? unapprovedDaysBlocker(tx, rows[0]) : null
+        })
+        if (blocker) throw new BlockingItems({ items: [blocker] })
       }
       await appPool().query(
         `UPDATE payroll_run SET frozen = true, status = 'frozen' WHERE id = $1`,

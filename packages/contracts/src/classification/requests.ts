@@ -20,6 +20,8 @@ export const CLASSIFICATION_REQUEST_SOURCE_KINDS = [
   'badge_reprocess',
   'manual',
   'backfill',
+  'sweep',
+  'rule_activation',
 ] as const
 export type ClassificationRequestSourceKind = (typeof CLASSIFICATION_REQUEST_SOURCE_KINDS)[number]
 export const classificationRequestSourceKind = z.enum(CLASSIFICATION_REQUEST_SOURCE_KINDS)
@@ -35,6 +37,7 @@ export const classificationRequestRowSchema = z
     period: periodSchema,
     status: classificationRequestStatus,
     source_kind: classificationRequestSourceKind,
+    source_kinds: z.array(classificationRequestSourceKind),
     source_ref: z.string().nullable(),
     attempts: z.number().int().nonnegative(),
     not_before: z.string().nullable(),

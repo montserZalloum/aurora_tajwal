@@ -20,6 +20,7 @@ export const TIMESHEET_ROW_CODES = [
   'no_effective_contract',
   'multiple_contracts',
   'out_of_scope',
+  'period_proposed',
   'period_closed',
   'invalid_date',
   'invalid_time',

@@ -4,8 +4,6 @@ import {
   DomainError,
   eosQuerySchema,
 } from '@tajwal/contracts'
-import { createAuditWriter } from '../../kernel/audit/index.js'
-import type { ScopeContext } from '../../kernel/iam/index.js'
 import { createEosService } from '../../money/payroll/index.js'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
@@ -34,36 +32,6 @@ function paramsFrom(query: Query): Record<string, unknown> {
     if (value === undefined) return []
     return [[key, Array.isArray(value) ? value[0] : value]]
   }))
-}
-
-async function auditSynchronousRead(
-  request: HttpRequest,
-  ctx: ScopeContext,
-  key: string,
-  rowCount: number,
-): Promise<void> {
-  await createAuditWriter().write({
-    actorId: ctx.principal.userAccountId,
-    legalEntityId: ctx.principal.legalEntityId,
-    actorRole: ctx.principal.roles[0] ?? null,
-    realm: ctx.principal.realm,
-    entityType: 'report_run',
-    entityId: null,
-    action: 'read',
-    before: null,
-    after: {
-      template_key: key.replaceAll('-', '_'),
-      template_version: 1,
-      row_count: rowCount,
-      trigger: 'manual',
-      schedule_id: null,
-    },
-    reason: null,
-    reasonCodeId: null,
-    ip: request.ip ?? null,
-    station: null,
-    requestId: request.requestId,
-  })
 }
 
 function badQuery(message: string, parameter: string): DomainError {
@@ -117,7 +85,6 @@ export class FixedReportsController {
         else delete response[key]
       }
       if (Object.hasOwn(row, '_masked')) response['_masked'] = row['_masked']
-      await auditSynchronousRead(request, ctx, pathKey, 1)
       return response
     }
 
@@ -130,13 +97,11 @@ export class FixedReportsController {
       if (reason) params['reason'] = reason
       if (unexplained === 'true') params['unexplained'] = true
       const result = await createFixedReportRegistry().run('exceptions_ledger', params, ctx)
-      await auditSynchronousRead(request, ctx, pathKey, result.total_row_count)
       return result
     }
 
     const key = pathKey.replaceAll('-', '_')
     const result = await createFixedReportRegistry().run(key, params, ctx)
-    if (key === 'hire_date_coverage') await auditSynchronousRead(request, ctx, pathKey, result.total_row_count)
     return result
   }
 
@@ -156,7 +121,6 @@ export class FixedReportsController {
     const reason = one(query, 'reason')
     if (reason) params['reason'] = reason
     const result = await createFixedReportRegistry().run('exceptions_ledger', params, ctx)
-    await auditSynchronousRead(request, ctx, 'exceptions-ledger', result.total_row_count)
     return result
   }
 }

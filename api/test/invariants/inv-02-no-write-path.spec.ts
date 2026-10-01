@@ -32,15 +32,9 @@ import { createTestApp, type TestApp } from '../support/app.js'
  *
  * ── ONE CORRECTION TO THE GATE ROW, MADE DELIBERATELY ───────────────────────────────────
  *
- * THERE IS NO OpenAPI DOCUMENT IN THIS REPOSITORY. `api/src/platform/http/openapi.controller.ts`
- * returns a hard-coded stub whose `paths` is `{}`, and `@nestjs/swagger` — a dependency in
- * `api/package.json` — is imported by no file in `api/src`. Asserting «the OpenAPI document
- * has no PUT under /required-hours» against that stub is VACUOUSLY TRUE and proves nothing:
- * it would stay green with a `PUT /api/required-hours` controller sitting next to it, which
- * is precisely the «present, green and dead» shape phase 1 kept producing — a rule-set guard
- * green and dead, `can()` matrix-tested 1,196 ways and called by no controller,
- * `ContractCohortSource` wired to nothing, auth endpoints that did not exist behind 826
- * passing tests.
+ * The OpenAPI document was once a hard-coded `paths: {}` stub. Its negative assertion was
+ * vacuous, so this file first checked the real Express router. The document now derives
+ * its paths from that router; both checks remain, so a change to either surface is visible.
  *
  * So the first mechanism is asserted against the REAL EXPRESS ROUTER — the table
  * `main.ts`'s own `AppModule` + `configureApp` produces — using the mechanism
@@ -49,10 +43,7 @@ import { createTestApp, type TestApp } from '../support/app.js'
  * in that table and a route that does not is not; nothing is inferred from a 404, which
  * cannot tell «no such route» from «no such person».
  *
- * The stub is not left unwatched. `it('is a stub …')` below fails the day `/api/openapi.json`
- * starts describing the real surface, and says in its message to add the document check back
- * ALONGSIDE the router check rather than in place of it. gate.md's row should be amended to
- * read «the router serves no PUT/POST/PATCH/DELETE under …» — reported, not edited here.
+ * The document check below now runs ALONGSIDE the router check, not in place of it.
  *
  * ── WHAT IS RED, AND UNTIL WHEN ─────────────────────────────────────────────────────────
  *
@@ -312,21 +303,17 @@ describe('INV-2 mechanism 1 · no write path on the HTTP surface', () => {
     ).toEqual([])
   })
 
-  it('is a stub at /api/openapi.json, which is why the case above reads the router', async () => {
-    // Not decoration. gate.md's row names a document that does not exist; this asserts the
-    // absence rather than leaving a reader to assume the row was honoured.
+  it('the OpenAPI document also has no mutating projection path', async () => {
     const response = await app.anonymous().get('/api/openapi.json')
     expect(response.status, response.text).toBe(200)
-    const paths = (response.body as { paths?: Record<string, unknown> }).paths ?? {}
-
-    expect(
-      Object.keys(paths),
-      'ONE OF TWO THINGS HAPPENED. Either `/api/openapi.json` now describes the real ' +
-        'surface — in which case add gate.md §2\'s document check to the case above, ' +
-        'ALONGSIDE the router check and not instead of it, and delete this test — or the ' +
-        'stub grew paths by hand, in which case it is a second, unverified description of ' +
-        'an API that already has an authoritative one',
-    ).toEqual([])
+    const paths = (response.body as { paths: Record<string, Record<string, unknown>> }).paths
+    expect(Object.keys(paths).length).toBeGreaterThan(ROUTE_FLOOR)
+    const offenders = Object.entries(paths).flatMap(([path, operations]) =>
+      PROJECTION_PATHS.some((prefix) => path.startsWith(prefix))
+        ? MUTATING_METHODS.filter((method) => method in operations).map((method) => `${method.toUpperCase()} ${path}`)
+        : [],
+    )
+    expect(offenders).toEqual([])
   })
 })
 

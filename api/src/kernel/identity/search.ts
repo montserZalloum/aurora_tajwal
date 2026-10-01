@@ -1,6 +1,5 @@
 import type { AttendanceType, PersonListRow } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
-import { createAuditWriter } from '../audit/index.js'
 import { scoped, type ScopeContext } from '../iam/index.js'
 import type { ListResult, PersonListQuery } from './index.js'
 import {
@@ -244,27 +243,6 @@ export async function searchPersons(
   }))
   const totalRowCount = Number(rows[0]?.total_row_count ?? 0)
 
-  // §2.7: ONE event per REQUEST with the returned ids in `after`, never one per row —
-  // a list of 240 people is still a single read. `super_admin` is exempt, the same as
-  // every single-person read, or the role that can already see the whole estate would
-  // drown the reads anybody would investigate.
-  if (!ctx.principal.roles.includes('super_admin')) {
-    await createAuditWriter().write({
-      actorId: ctx.principal.userAccountId,
-      actorRole: ctx.principal.roles[0] ?? null,
-      realm: ctx.principal.realm,
-      entityType: 'person',
-      entityId: null,
-      action: 'read',
-      before: null,
-      after: { ids: listRows.map((row) => row.id) },
-      reason: null,
-      reasonCodeId: null,
-      ip: null,
-      station: null,
-      requestId: null,
-    })
-  }
-
+  // PD-620: person lists return projected rows without recording who viewed them.
   return { rows: listRows, total_row_count: totalRowCount }
 }

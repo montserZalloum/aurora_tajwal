@@ -104,6 +104,7 @@ export class PgIdentifierService implements IdentifierService {
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'identifier',
@@ -187,6 +188,7 @@ export class PgIdentifierService implements IdentifierService {
 
       await createAuditWriter().write({
         actorId: ctx.principal.userAccountId,
+        legalEntityId: ctx.principal.legalEntityId,
         actorRole: ctx.principal.roles[0] ?? null,
         realm: ctx.principal.realm,
         entityType: 'identifier',

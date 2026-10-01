@@ -7,24 +7,7 @@ import { seedChainFixture, seedExternalRepOf } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
-/**
- * `gate.md` §2, Platform checks: "One `audit_event(action = read, entity_type =
- * attendance_sheet)` per sheet view with every record id; none per cell." Spec §2.10:
- * "each sheet view writes ONE `audit_event(action = read, entity_type =
- * attendance_sheet)` carrying the record ids"; PD-459 pins the exact shape
- * (`entity_id = department_id`, `after = {outcome: 'served', record_ids: [...], date |
- * period}` for a served read, `{outcome: 'denied', reason: 'out_of_scope', ...}` for a
- * refused one — M5 owns the denied half).
- *
- * RED (today): `PortalsModule` is `@Module({})` (`surfaces/portals/portals.module.ts`,
- * P6-T02a) — no controller, so `GET /portal/client/sheets/daily` and `.../monthly`
- * answer 404 in the envelope. `ClientPortalService.dailySheet`/`.monthlySheet` are the
- * P6-T10 factory that owes both the read and its one audit row.
- *
- * A department + chain + client-rep session is the SUBJECT of every case here, never
- * its outcome (ORCHESTRATION §2.5 A) — the attendance records are written directly
- * (`seedAttendanceRecordFixture`), never through the (nonexistent) approval engine.
- */
+/** PD-620 supersedes the portal sheet read-audit requirement for both daily and monthly views. */
 
 const DATE = '2026-05-04'
 const PERIOD = '2026-05'
@@ -87,7 +70,7 @@ async function auditRowsFor(departmentId: string): Promise<
   return rows
 }
 
-describe('portal-read-audited (gates/p6, authored) — one audit_event per sheet view, never per cell', () => {
+describe('PD-620 · portal sheet views write no read audit', () => {
   let app: TestApp
   let org: OrgFixture
 
@@ -111,7 +94,7 @@ describe('portal-read-audited (gates/p6, authored) — one audit_event per sheet
     await app?.close()
   })
 
-  it('a daily sheet of 12 rows writes exactly one audit_event naming all 12 record ids', async () => {
+  it('a daily sheet of 12 rows writes no read audit', async () => {
     const rep = await seedExternalRepOf(app, {
       clientId: org.clientId,
       scopes: [{ kind: 'department', ref: org.openDepartmentId }],
@@ -127,15 +110,13 @@ describe('portal-read-audited (gates/p6, authored) — one audit_event per sheet
     expect(response.status, `daily sheet answered ${response.status}`).toBe(200)
     const parsed = clientSheetResponseSchema.parse(response.body)
     expect(parsed.rows).toHaveLength(12)
+    expect(new Set(parsed.rows.map((row) => row.attendance_record_id))).toEqual(new Set(recordIds))
 
     const events = await auditRowsFor(org.openDepartmentId)
-    expect(events, 'exactly one audit_event for this one sheet view').toHaveLength(1)
-    expect(events[0]!.after.outcome).toBe('served')
-    expect(new Set(events[0]!.after.record_ids ?? [])).toEqual(new Set(recordIds))
-    expect(events[0]!.after.record_ids).toHaveLength(12)
+    expect(events).toHaveLength(0)
   })
 
-  it('a monthly sheet of 12 persons × 5 days (60 rows) writes exactly one audit_event naming all 60 ids', async () => {
+  it('a monthly sheet of 12 persons × 5 days (60 rows) writes no read audit', async () => {
     const rep = await seedExternalRepOf(app, {
       clientId: org.clientId,
       scopes: [{ kind: 'department', ref: org.openDepartmentId }],
@@ -155,15 +136,13 @@ describe('portal-read-audited (gates/p6, authored) — one audit_event per sheet
     expect(response.status, `monthly sheet answered ${response.status}`).toBe(200)
     const parsed = clientSheetResponseSchema.parse(response.body)
     expect(parsed.rows).toHaveLength(60)
+    expect(new Set(parsed.rows.map((row) => row.attendance_record_id))).toEqual(new Set(recordIds))
 
     const events = await auditRowsFor(org.openDepartmentId)
-    expect(events, 'exactly one audit_event for this one sheet view').toHaveLength(1)
-    expect(events[0]!.after.outcome).toBe('served')
-    expect(new Set(events[0]!.after.record_ids ?? [])).toEqual(new Set(recordIds))
-    expect(events[0]!.after.record_ids).toHaveLength(60)
+    expect(events).toHaveLength(0)
   })
 
-  it('two views of the same sheet write two events, never one merged or zero', async () => {
+  it('two views of the same sheet still write no read audit', async () => {
     const rep = await seedExternalRepOf(app, {
       clientId: org.clientId,
       scopes: [{ kind: 'department', ref: org.openDepartmentId }],
@@ -180,6 +159,6 @@ describe('portal-read-audited (gates/p6, authored) — one audit_event per sheet
     expect(second.status).toBe(200)
 
     const events = await auditRowsFor(org.openDepartmentId)
-    expect(events, 'two separate views, two separate audit rows').toHaveLength(2)
+    expect(events).toHaveLength(0)
   })
 })

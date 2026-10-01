@@ -151,23 +151,16 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
     expect(me.body.roles).not.toContain('hr')
     expect(me.body.permissions).not.toContain('workflow.approval.read')
 
-    // PD-474 (orchestrator, from the gate walk): every guard-level 403 is an audited
-    // attempt — gate.md §3 item 1's «the attempt appears in the audit endpoint» for the
-    // rep's deep link to a staff screen. One `read` event, outcome denied, per refusal.
+    // PD-620: the guard still refuses these routes, without a read-audit side effect.
     const { rows: denied } = await ownerPool().query<{ entity_id: string; after: { outcome?: string; required?: string[] } }>(
       `SELECT entity_id, after FROM audit_event
         WHERE actor_id = $1 AND entity_type = 'route' AND action = 'read' AND after ->> 'outcome' = 'denied'`,
       [rep.userAccountId],
     )
-    // (The HR-station queue refusal is the service's station-kind rule — PD-472 — behind
-    // a route the rep's `portals.client.view` opens; the guard audits what IT refuses.)
-    expect(denied.map((r) => r.entity_id)).toEqual(
-      expect.arrayContaining(['GET /api/approval-chains', 'GET /api/users']),
-    )
-    expect(denied.find((r) => r.entity_id === 'GET /api/users')?.after.required).toContain('iam.user_account.read')
+    expect(denied).toHaveLength(0)
   })
 
-  it('§3 — the JPMC rep requesting a Cementra sheet → 403 and one denied audit_event per PD-459', async () => {
+  it('§3 — the JPMC rep requesting a Cementra sheet → 403 without a read audit', async () => {
     const rep = await seedExternalRepOf(app, {
       clientId: jpmc.clientId,
       scopes: [
@@ -192,14 +185,10 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
         WHERE entity_type = 'attendance_sheet' AND entity_id = $1 AND action = 'read'`,
       [cementra.openDepartmentId],
     )
-    expect(rows, 'PD-459: a denied read is audited too, one row per attempt').toHaveLength(2)
-    for (const row of rows) {
-      expect(row.after.outcome).toBe('denied')
-      expect(row.actor_id).toBe(rep.userAccountId)
-    }
+    expect(rows).toHaveLength(0)
   })
 
-  it('§4 — the rep\'s own sheet never carries a sensitive key and is audited as one read naming the record ids', async () => {
+  it('§4 — the rep\'s own sheet never carries a sensitive key or writes a read audit', async () => {
     const rep = await seedExternalRepOf(app, {
       clientId: jpmc.clientId,
       scopes: [{ kind: 'department', ref: jpmc.openDepartmentId }],
@@ -215,6 +204,7 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
     expect(response.status, `own-sheet read answered ${response.status}`).toBe(200)
     const parsed = clientSheetResponseSchema.parse(response.body)
     expect(parsed.rows.length).toBeGreaterThan(0)
+    expect(new Set(parsed.rows.map((row) => row.attendance_record_id))).toEqual(new Set(recordIds))
 
     const forbiddenHit = findForbiddenKey(response.body, FORBIDDEN_FIELDS)
     expect(forbiddenHit, `found a forbidden key at ${forbiddenHit}`).toBeNull()
@@ -224,9 +214,7 @@ describe('M5 §2–§6 (authored) — realm-first, audited denial, hidden fields
         WHERE entity_type = 'attendance_sheet' AND entity_id = $1 AND action = 'read'`,
       [jpmc.openDepartmentId],
     )
-    expect(events, 'one served read, one audit_event').toHaveLength(1)
-    expect(events[0]!.after.outcome).toBe('served')
-    expect(new Set(events[0]!.after.record_ids ?? [])).toEqual(new Set(recordIds))
+    expect(events).toHaveLength(0)
   })
 
   it('§5 — the external admin invites/re-verifies/offboards reps of its OWN client only', async () => {

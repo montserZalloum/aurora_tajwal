@@ -31,6 +31,7 @@ import {
 } from '../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../fixtures/p3/index.js'
 import { seedChainWorld } from '../fixtures/p6/index.js'
+import { seedAccountingPeriodFixture } from '../fixtures/p5/index.js'
 import { ownerPool } from '../setup.js'
 import { createTestApp, type TestApp } from '../support/app.js'
 
@@ -648,6 +649,56 @@ describe('closed periods keep their protection', () => {
     })
     expect(put.status, put.text).toBe(409)
     expect(put.body.code).toBe(DOMAIN_ERROR_CODES.PeriodClosed)
+  })
+
+  it('a proposed month blocks coverage-exception creation with PeriodProposed and no row', async () => {
+    const world = await seedWorld()
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+    const { rows: beforeExceptions } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM roster_coverage_exception WHERE employment_contract_id = $1`,
+      [world.contractA],
+    )
+    const created = await request(world, coverDraft(world))
+    expect(created.status, created.text).toBe(409)
+    expect(created.body.code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+    const { rows: afterExceptions } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM roster_coverage_exception WHERE employment_contract_id = $1`,
+      [world.contractA],
+    )
+    expect(afterExceptions[0]?.n).toBe(beforeExceptions[0]?.n)
+  })
+
+  it('a proposed month blocks a roster-changing assignment with PeriodProposed and no segment', async () => {
+    const world = await seedWorld()
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+    const { rows: before } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM pattern_assignment WHERE employment_contract_id = $1`,
+      [world.contractA],
+    )
+
+    const put = await world.requester.agent.put('/api/assignments').send({
+      employment_contract_id: world.contractA,
+      department_id: world.departmentId,
+      roster_pattern_id: world.otherPatternId,
+      valid_from: '2026-05-20',
+      valid_to: null,
+      reason: 'إسناد داخل شهر مقترح للإقفال',
+    })
+    expect(put.status, put.text).toBe(409)
+    expect(put.body.code).toBe(DOMAIN_ERROR_CODES.PeriodProposed)
+    const { rows: after } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM pattern_assignment WHERE employment_contract_id = $1`,
+      [world.contractA],
+    )
+    expect(after[0]?.n).toBe(before[0]?.n)
   })
 })
 

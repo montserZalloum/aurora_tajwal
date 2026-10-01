@@ -42,12 +42,20 @@ async function storedObjectCount(): Promise<number> {
   return Number(rows[0]?.n ?? '0')
 }
 
-async function seedWorld(monthStatus: 'closed' | 'open', n: number) {
+async function seedWorld(monthStatus: 'closed' | 'open' | 'proposed', n: number) {
   const org = await seedOrgFixture({ n })
-  const yearMonth = monthStatus === 'closed' ? CLOSED_MONTH : OPEN_MONTH
-  await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth, status: monthStatus })
+  const yearMonth = monthStatus === 'open' ? OPEN_MONTH : CLOSED_MONTH
+  const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth, status: monthStatus })
   const reasonCodeId = await seedReasonCode({ domain: 'overtime_authorization', code: `R2010${n}` })
-  return { org, reasonCodeId }
+  return { org, reasonCodeId, periodId: period.id }
+}
+
+async function withdrawProposal(agent: Agent, periodId: string, key: string): Promise<void> {
+  const response = await agent
+    .post(`/api/payroll/periods/${periodId}/withdraw-close`)
+    .set('Idempotency-Key', key)
+    .send({ note: 'سحب اقتراح الإقفال لتحديث التفويض' })
+  expect(response.status, response.text).toBe(200)
 }
 
 function postAuthorisation(
@@ -156,6 +164,31 @@ describe('R2-010/PD-565 — an overtime authorisation refuses a closed month', (
     })
   })
 
+  it('create: a proposed-month authorisation is 409 PeriodProposed, stores nothing, and succeeds after withdrawClose', async () => {
+    await withAttendanceSettings({ otAuthorizationGateFrom: null }, async () => {
+      const { org, reasonCodeId, periodId } = await seedWorld('proposed', 9806)
+      const { agent } = await app.asStaff()
+      const requestedBy = (await seedUser({ id: 'r2010-proposed-create-requester' })).id
+      const before = { auths: await authCount(), objects: await storedObjectCount() }
+      const fields = {
+        departmentId: org.openDepartmentId,
+        fromDate: `${CLOSED_MONTH}-05`,
+        toDate: `${CLOSED_MONTH}-10`,
+        reasonCodeId,
+        requestedBy,
+      }
+      const refused = await postAuthorisation(agent, 'r2010-proposed-create-refused', fields)
+      expect(refused.status, refused.text).toBe(409)
+      expect((refused.body as ErrorEnvelope).code).toBe('PeriodProposed')
+      expect(await authCount()).toBe(before.auths)
+      expect(await storedObjectCount()).toBe(before.objects)
+
+      await withdrawProposal(agent, periodId, 'r2010-proposed-create-withdraw')
+      const retried = await postAuthorisation(agent, 'r2010-proposed-create-retry', fields)
+      expect(retried.status, retried.text).toBe(201)
+    })
+  })
+
   it('revoke: an existing authorisation covering a closed month is 409 PeriodClosed, and the row stays authorised', async () => {
     const org = await seedOrgFixture({ n: 9804 })
     await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'closed' })
@@ -204,5 +237,32 @@ describe('R2-010/PD-565 — an overtime authorisation refuses a closed month', (
     assertSanity(response)
     expect(response.status, response.text).toBe(200)
     expect((response.body as OvertimeAuthorizationRow).status).toBe('revoked')
+  })
+
+  it('revoke: a proposed-month authorisation stays unchanged until withdrawClose, then the same revoke succeeds', async () => {
+    const { org, reasonCodeId, periodId } = await seedWorld('proposed', 9807)
+    const authorisation = await seedOvertimeAuthorizationFixture({
+      departmentId: org.openDepartmentId,
+      fromDate: `${CLOSED_MONTH}-03`,
+      toDate: `${CLOSED_MONTH}-07`,
+      requestedBy: 'r2010-proposed-revoke-requester',
+      authorisedBy: 'r2010-proposed-revoke-authoriser',
+    })
+    const { agent } = await app.asStaff()
+    const revoke = () => agent
+      .post(`/api/overtime-authorizations/${authorisation.id}/revoke`)
+      .send({ reason_code_id: reasonCodeId, note: 'إلغاء التفويض' })
+    const refused = await revoke()
+    expect(refused.status, refused.text).toBe(409)
+    expect((refused.body as ErrorEnvelope).code).toBe('PeriodProposed')
+    const unchanged = await ownerPool().query<{ status: string; revoked_by: string | null }>(
+      'SELECT status, revoked_by FROM overtime_authorization WHERE id = $1', [authorisation.id],
+    )
+    expect(unchanged.rows[0]).toEqual({ status: 'authorised', revoked_by: null })
+
+    await withdrawProposal(agent, periodId, 'r2010-proposed-revoke-withdraw')
+    const retried = await revoke()
+    expect(retried.status, retried.text).toBe(200)
+    expect((retried.body as OvertimeAuthorizationRow).status).toBe('revoked')
   })
 })

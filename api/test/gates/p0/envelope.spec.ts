@@ -1,6 +1,8 @@
 import { DOMAIN_ERROR_CODES, SCOPE_LEVELS, type ErrorEnvelope } from '@tajwal/contracts'
 import type { Agent, Response } from 'supertest'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventsController } from '../../../src/platform/sse.js'
+import { handleDryRunJob, startDryRunWorker, stopDryRunQueue, type DryRunJobData } from '../../../src/kernel/rules/dry-run.job.js'
 import {
   activateSeededRuleSet,
   fixtureId,
@@ -30,11 +32,12 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *   recognising none of them and showing «حدث خطأ», which is how a payroll clerk
  *   learns to click through errors instead of reading them.
  *
- *   A HALT IS A 409 THAT NAMES BOTH RULES. `AmbiguousRuleResolution` is the engine
- *   refusing to guess (PRD §4.2, spec §2.2). There is no `rule_id` tiebreak, ever:
+ *   A HALT NAMES BOTH RULES. `AmbiguousRuleResolution` is the engine
+ *   refusing to guess (PRD §4.2, spec §2.2). The asynchronous dry run records
+ *   that domain error on its job; there is no `rule_id` tiebreak, ever:
  *   a tiebreak returns a number that is stable, plausible and arbitrary, which is
  *   worse than a failure because nobody investigates a number that looks fine. The
- *   409 must therefore carry BOTH rule ids and the subject, or the configurator is
+ *   job failure must therefore carry BOTH rule ids and the subject, or the configurator is
  *   told a conflict exists without being told which conflict or for whom.
  *
  *   EVERY MONEY-PRODUCING RESPONSE CARRIES A trace_id. PRD §7 ties the support
@@ -42,9 +45,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *   ("what did the run do?") to one identifier. Money that arrives without one is
  *   money nobody can explain later.
  *
- * The dry-run endpoint is where a resolution halt reaches HTTP in phase 0: it is the
- * only P0 endpoint that resolves rules against real cohorts (spec §2.5), and a tie
- * must stop the run rather than let it report a difference computed from a guess.
+ * The dry-run worker is the P0 path that resolves rules against real cohorts
+ * (spec §2.5); a tie must fail the job rather than report a guessed difference.
  */
 
 const PERIOD = '2026-05'
@@ -67,8 +69,8 @@ const REPORT_MONEY = fixtureId('DRYRUNMONEY', 9)
 const PAY_PARAMETERS = { enabled: true, salary: '600.0000', denominator_hours_per_day: 8 }
 
 /**
- * Asserts the envelope law and hands back the typed body. Every failure in this file
- * goes through it, so "one envelope" is claimed once and proved everywhere.
+ * Asserts the HTTP envelope law and hands back the typed body. Worker failures
+ * are read from the job status separately because the POST has already returned.
  */
 function envelopeOf(response: Response): ErrorEnvelope {
   const body = response.body as Record<string, unknown>
@@ -138,7 +140,20 @@ async function seedWorld(): Promise<World> {
     ],
   })
 
-  await seedDraftRuleSet({ id: SET_DRAFT, name: 'system v3 — editable', version: 3 })
+  await seedDraftRuleSet({
+    id: SET_DRAFT,
+    name: 'system v3 — editable',
+    version: 3,
+    rules: [{
+      id: fixtureId('RULEPAYDRAFT', 3),
+      kind: 'pay_model',
+      targeting: target('legal_entity', 'eq', 'TAJWAL'),
+      scopeLevel: SCOPE_LEVELS.system,
+      priority: 0,
+      templateId: payTemplate.id,
+      parameters: PAY_PARAMETERS,
+    }],
+  })
 
   // ONE live employment contract, so the dry-run route has a cohort to resolve for.
   //
@@ -186,6 +201,16 @@ describe('phase-0 gate · one error envelope, one halt shape, one trace id', () 
   afterEach(async () => {
     await app?.close()
   })
+  afterAll(async () => { await stopDryRunQueue() })
+
+  async function jobData(jobId: string): Promise<DryRunJobData> {
+    const { rows } = await ownerPool().query<{
+      id: string; rule_set_id: string; period: string; requested_by: string; version_hash: string
+    }>('SELECT id, rule_set_id, period, requested_by, version_hash FROM dry_run_job WHERE id = $1', [jobId])
+    const job = rows[0]!
+    return { job_id: job.id, rule_set_id: job.rule_set_id, period: job.period,
+      requested_by: job.requested_by, version_hash: job.version_hash }
+  }
 
   it('renders a domain halt in the envelope and nothing but the envelope', async () => {
     // Guardrail 3 (PRD §4.4): nothing becomes active without a dry run behind it.
@@ -233,11 +258,16 @@ describe('phase-0 gate · one error envelope, one halt shape, one trace id', () 
     envelopeOf(response)
   })
 
-  it('halts an ambiguous resolution with 409 and names both rules', async () => {
+  it('records an ambiguous resolution as a failed job and names both rules', async () => {
     const response = await agent.post(`/api/rule-sets/${SET_TIED}/dry-run`).send({ period: PERIOD })
 
-    expect(response.status, response.text).toBe(409)
-    const envelope = envelopeOf(response)
+    expect(response.status, response.text).toBe(202)
+    const jobId = (response.body as { job_id: string }).job_id
+    await handleDryRunJob(await jobData(jobId))
+    const status = await agent.get(`/api/rule-sets/${SET_TIED}/dry-run-jobs/${jobId}`)
+    expect(status.status, status.text).toBe(200)
+    expect(status.body.status).toBe('failed')
+    const envelope = status.body.error as ErrorEnvelope
     expect(envelope.code).toBe(DOMAIN_ERROR_CODES.AmbiguousRuleResolution)
 
     const details = envelope.details ?? {}
@@ -255,6 +285,70 @@ describe('phase-0 gate · one error envelope, one halt shape, one trace id', () 
     // caller downstream will use it and the halt becomes advisory.
     expect(details['winner']).toBeUndefined()
     expect(details['rule_id']).toBeUndefined()
+  })
+
+  it('accepts a dry run as a job before a completed report exists', async () => {
+    const response = await agent.post(`/api/rule-sets/${SET_DRAFT}/dry-run`).send({ period: PERIOD })
+
+    expect(response.status, response.text).toBe(202)
+    expect(response.body).toEqual(expect.objectContaining({
+      job_id: expect.any(String),
+      status: 'queued',
+    }))
+    const { rows } = await ownerPool().query(
+      'SELECT id FROM dry_run_report WHERE rule_set_id = $1 AND status = $2',
+      [SET_DRAFT, 'complete'],
+    )
+    expect(rows).toHaveLength(0)
+
+    const jobId = (response.body as { job_id: string }).job_id
+    const other = (await app.asStaff({ login: 'other-dry-run-reader' })).agent
+    expect((await other.get(`/api/rule-sets/${SET_DRAFT}/dry-run-jobs/${jobId}`)).status).toBe(404)
+    const events: Array<Record<string, unknown>> = []
+    const subscription = app.nest.get(EventsController).stream().subscribe((event) => {
+      events.push(event.data as Record<string, unknown>)
+    })
+    await handleDryRunJob(await jobData(jobId))
+    subscription.unsubscribe()
+
+    expect(events.filter((event) => event.job_id === jobId).map((event) => event.status))
+      .toEqual(['running', 'complete'])
+    const status = await agent.get(`/api/rule-sets/${SET_DRAFT}/dry-run-jobs/${jobId}`)
+    expect(status.status, status.text).toBe(200)
+    expect(status.body).toEqual(expect.objectContaining({ status: 'complete', report_id: jobId }))
+    const report = await agent.get(`/api/dry-run-reports/${jobId}`)
+    expect(report.status, report.text).toBe(200)
+    expect(report.body).toEqual(expect.objectContaining({ id: jobId, rule_set_id: SET_DRAFT, status: 'complete' }))
+    const detail = await agent.get(`/api/rule-sets/${SET_DRAFT}`)
+    expect(detail.body.dryRunReportId).toBe(jobId)
+  })
+
+  it('does not attach a queued report after the rule-set hash changes', async () => {
+    const response = await agent.post(`/api/rule-sets/${SET_DRAFT}/dry-run`).send({ period: PERIOD })
+    expect(response.status, response.text).toBe(202)
+    const jobId = (response.body as { job_id: string }).job_id
+    await ownerPool().query('UPDATE rule_set SET version_hash = $2 WHERE id = $1', [SET_DRAFT, 'hash-after-enqueue'])
+
+    await handleDryRunJob(await jobData(jobId))
+    const status = await agent.get(`/api/rule-sets/${SET_DRAFT}/dry-run-jobs/${jobId}`)
+    expect(status.body.status).toBe('failed')
+    const { rows } = await ownerPool().query<{ dry_run_report_id: string | null }>(
+      'SELECT dry_run_report_id FROM rule_set WHERE id = $1', [SET_DRAFT],
+    )
+    expect(rows[0]?.dry_run_report_id).toBeNull()
+    expect((await agent.get(`/api/dry-run-reports/${jobId}`)).status).toBe(404)
+  })
+
+  it('the registered pg-boss worker completes an accepted dry run', async () => {
+    await startDryRunWorker()
+    const response = await agent.post(`/api/rule-sets/${SET_DRAFT}/dry-run`).send({ period: PERIOD })
+    expect(response.status, response.text).toBe(202)
+    const jobId = (response.body as { job_id: string }).job_id
+    await vi.waitFor(async () => {
+      const status = await agent.get(`/api/rule-sets/${SET_DRAFT}/dry-run-jobs/${jobId}`)
+      expect(status.body.status).toBe('complete')
+      expect(status.body.report_id).toBe(jobId)
+    }, { timeout: 20_000, interval: 300 })
   })
 
   it('rejects a targeting attribute outside the closed set with 422, naming the field', async () => {

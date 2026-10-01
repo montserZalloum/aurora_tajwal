@@ -25,6 +25,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { queueItemSubject } from '../attendance/queues/subject-label.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import { findFrozenPeriods, frozenPeriodError } from '../../platform/periods/frozen-periods.js'
 
 /**
  * P4-T05 — the midnight/PH decision writer (`POST
@@ -148,6 +149,7 @@ type DayRow = {
   input_hash: string
   computed_at: Date
   computed_by_run_id: string
+  classifier_version: number | null
 }
 
 type DecisionRow = {
@@ -178,7 +180,7 @@ const DAY_COLUMNS = `
   dc.midnight_split_source, dc.rule_set_id, dc.rule_set_version, dc.trace_id,
   dc.classification_source, dc.standard_day_applied, dc.qualifies_as_worked_day,
   dc.resolved_multipliers, dc.midnight_decision_id, dc.input_hash, dc.computed_at,
-  dc.computed_by_run_id
+  dc.computed_by_run_id, dc.classifier_version
 `
 
 const DECISION_COLUMNS = `
@@ -257,6 +259,16 @@ export function buildMidnightPhDecisionService(
               `legal_entity ${legalEntityId}`,
           )
         }
+
+        // Classification freshness (30 Sep 2026): a proposed month answers with the
+        // actionable PeriodProposed refusal. Closed months retain this route's existing
+        // DatedRowStarted response below.
+        const [frozen] = await findFrozenPeriods(tx, {
+          contractIds: [day.employment_contract_id],
+          from: day.entry_date,
+          to: day.entry_date,
+        })
+        if (frozen?.status === 'proposed') throw frozenPeriodError(frozen)
 
         // The documented precondition (spec §4): a LOCKED contract-day cannot take a decision.
         // Phase 4 ships `NeverLocked`; phase 5 replaces it over `accounting_period`. Checked
@@ -398,6 +410,8 @@ export function buildMidnightPhDecisionService(
 
         await createAuditWriter().write({
           actorId: ctx.actorId,
+          // The decision belongs to the locked day, even when the actor is a system identity.
+          legalEntityId: day.legal_entity_id,
           actorRole: ctx.actorRole,
           realm: ctx.realm,
           entityType: 'midnight_ph_decision',
@@ -709,6 +723,7 @@ function mapDay(row: DayRow): DayClassificationRow {
     input_hash: row.input_hash,
     computed_at: row.computed_at.toISOString(),
     computed_by_run_id: row.computed_by_run_id,
+    classifier_version: row.classifier_version,
   })
 }
 
