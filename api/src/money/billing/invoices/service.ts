@@ -6,6 +6,7 @@ import {
   DomainError,
   InvoiceImmutable,
   ClientApprovalOutstanding,
+  CrossContractOverlapUnresolved,
   HeldLines,
   OpenQueueItems,
   SecondApproverRequired,
@@ -25,6 +26,7 @@ import {
   type InvoiceSupersedeResponse,
   type InvoiceSupersedeDecisionRequest,
   type InvoiceSupersedeRequest,
+  type CrossContractOverlapDetails,
   type InvoicesListQuery,
   type InvoicesListResponse,
 } from '@tajwal/contracts'
@@ -39,6 +41,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
 import { lockBillingContractPeriod } from '../run/lock.js'
+import { readCrossContractOverlapBlocksForRecords } from '../../cross-contract-overlap-gate.js'
 import {
   invoiceClientApprovalHooks,
   type InvoiceClientApprovalRecord,
@@ -1940,6 +1943,20 @@ export class PgInvoiceService implements InvoiceService {
           supersedesInvoiceId: invoice.supersedes_invoice_id,
           forUpdate: true,
         })
+        const overlapDays = await readCrossContractOverlapBlocksForRecords(
+          tx,
+          contract.legal_entity_id,
+          sourceRows
+            .map((row) => row.attendance_record_id)
+            .filter((id): id is string => id !== null),
+        )
+        if (overlapDays.length > 0) {
+          const details: CrossContractOverlapDetails = {
+            operation: 'invoice_issue',
+            person_days: overlapDays,
+          }
+          throw new CrossContractOverlapUnresolved(details)
+        }
         const heldRows = sourceRows.filter((row) => row.status === 'held')
         if (heldRows.length > 0) {
           throw new HeldLines({

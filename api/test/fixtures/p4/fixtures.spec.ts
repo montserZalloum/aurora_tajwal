@@ -53,8 +53,8 @@ describe('p4 fixtures', () => {
     expect(PH_CROSSING_NIGHT_SHA256).toBe('abc34ceff63757171b88cd123bd78220e145dc84a3470ac743d88509db3cec67')
     expect(STANDARD_DAY_COHORT_SHA256).toBe('7f707a38b9033ccf76273abfd2aa2a555f34ca72af1a7a8c062556c8d0ff0baf')
     expect(AUTHORISATION_CASES_SHA256).toBe('59c44bcc0ebd2fddc4900af38f94d525763bb22c39d4b38ab081fc4b5067f02c')
-    expect(TOTALS_ONLY_DAY_SHA256).toBe('ad7bcea5152c0f665f0c12a9684bf4358d8495873ca79ad1ff40d2f19f2e833c')
-    expect(OVERLAPPING_TIMED_RECORDS_SHA256).toBe('92fbcb765ad04e74e2e94b212387b0c85f8a80c418b462253ba477bced78164e')
+    expect(TOTALS_ONLY_DAY_SHA256).toBe('b1eb7b6d090b21e71fe7c7006ae3d2d5e24d9517cfdf174188df68af629f5856')
+    expect(OVERLAPPING_TIMED_RECORDS_SHA256).toBe('accce8ac842ff40363fc94575608e8ef1095a3eb35b7cd38d5c12242b12852a9')
   })
 
   describe('the five corpus grids', () => {
@@ -325,12 +325,15 @@ describe('p4 fixtures', () => {
       expect(TOTALS_ONLY_DAY.records.every((r) => r.punch_in === null && r.punch_out === null)).toBe(true)
       expect(TOTALS_ONLY_DAY.expected.person_day.concurrency_check_kind).toBe('day_sum_only')
       expect(TOTALS_ONLY_DAY.expected.person_day.total_actual_hours).toBe(16)
+      expect(TOTALS_ONLY_DAY.expected.person_day.summed_contract_hours).toBe(16)
       expect(TOTALS_ONLY_DAY.expected.person_day.statutory_overtime_hours).toBe(8)
       expect(TOTALS_ONLY_DAY.expected.person_day.over_16h).toBe(false) // 16 is not > 16
 
       expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.concurrency_check_kind).toBe('time_overlap')
       expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.overlap_seconds).toBe(3600)
-      expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.queue_item).toBe('attribution_ambiguous')
+      expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.queue_item).toBe('cross_contract_overlap')
+      expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.person_day_total_hours).toBe(15)
+      expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.summed_contract_hours).toBe(16)
       expect(OVERLAPPING_TIMED_RECORDS.non_overlapping_control.expected.overlap_seconds).toBe(0)
       expect(OVERLAPPING_TIMED_RECORDS.non_overlapping_control.expected.queue_item).toBeNull()
     })

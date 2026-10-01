@@ -330,7 +330,13 @@ describe('queue resolutions verify their claimed source repair (W2)', () => {
     const item = await seedReviewQueueItemFixture({
       kind: 'attribution_ambiguous',
       subjectRef: { person_id: contract.personId, entry_date: ENTRY_DATE },
-      evidence: { candidate_contract_ids: [contract.id] },
+      evidence: {
+        candidate_contracts: [{
+          contract_id: contract.id,
+          site_id: contract.siteId,
+          department: 'قسم الإنتاج',
+        }],
+      },
       personId: contract.personId,
     })
 
@@ -389,7 +395,13 @@ describe('queue resolutions verify their claimed source repair (W2)', () => {
     const item = await seedReviewQueueItemFixture({
       kind: 'attribution_ambiguous',
       subjectRef: { person_id: contract.personId, entry_date: ENTRY_DATE },
-      evidence: { candidate_contract_ids: [contract.id] },
+      evidence: {
+        candidate_contracts: [{
+          contract_id: contract.id,
+          site_id: contract.siteId,
+          department: 'قسم الإنتاج',
+        }],
+      },
       personId: contract.personId,
     })
 

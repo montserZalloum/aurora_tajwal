@@ -19,6 +19,7 @@ import type {
   BillingLineStatus,
   BillingTraceStep,
   ClassificationIncompleteDetails,
+  CrossContractOverlapDetails,
   HourClass,
 } from '@tajwal/contracts'
 import { useMe } from '../../api/auth'
@@ -252,6 +253,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const classificationRefusal = startError?.code === 'ClassificationIncomplete'
     ? startError.details as ClassificationIncompleteDetails
     : null
+  const overlapRefusal = startError?.code === 'CrossContractOverlapUnresolved'
+    ? startError.details as CrossContractOverlapDetails
+    : null
+  const overlapColumns: Col<CrossContractOverlapDetails['person_days'][number]>[] = [
+    {
+      key: 'person',
+      header: 'الموظف',
+      render: (day) => <div><div className="font-semibold">{day.person_name_ar ?? 'الموظف'}</div><Code>{day.job_no ?? 'رقم وظيفي غير متاح'}</Code></div>,
+    },
+    { key: 'date', header: 'التاريخ', render: (day) => <Code>{day.entry_date_label}</Code> },
+    { key: 'contracts', header: 'العقود المتداخلة', render: (day) => <Code>{day.contract_labels_ar.join('، ') || 'عقد غير متاح'}</Code> },
+  ]
   const classificationGapCols: Col<ClassificationIncompleteDetails['gaps'][number]>[] = [
     {
       key: 'person',
@@ -393,7 +406,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         </Callout>
       )}
-      {canStartRun && startError && !classificationRefusal && (
+      {canStartRun && overlapRefusal && (
+        <Callout tone="red" title="لا يمكن تشغيل الفوترة حتى إصلاح تداخل الحضور">
+          <div data-testid={TESTIDS.b1.overlapRefusal} className="space-y-2">
+            <p>صحّح الفترة على أحد العقود من شاشة الدوام، ثم أعد تشغيل التصنيف. لا يمكن تجاوز هذا الحظر.</p>
+            <DataTable
+              cols={overlapColumns}
+              rows={overlapRefusal.person_days}
+              rowKey={(day) => `${day.queue_item_id}-${day.entry_date}`}
+              countLabel="يوم متداخل"
+            />
+          </div>
+        </Callout>
+      )}
+      {canStartRun && startError && !classificationRefusal && !overlapRefusal && (
         <Callout tone="red" title="تعذّر بدء الفوترة">{startError.messageAr || 'حاول مرة أخرى.'}</Callout>
       )}
       {canStartRun && runQuery.error && <Callout tone="red" title="تعذّر متابعة التشغيل">{runQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}

@@ -542,7 +542,7 @@ export interface Mover {
    * transaction; the same transaction writes `person_merge.moved`, which is why the record
    * cannot disagree with the result (0103).
    */
-  move(mergedPersonId: string, survivorPersonId: string, tx: Tx): Promise<number>
+  move(mergedPersonId: string, survivorPersonId: string, tx: Tx, ctx?: ScopeContext): Promise<number>
 }
 
 /**

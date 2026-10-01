@@ -248,6 +248,8 @@ export const QUEUE_KINDS = [
   'billing_correction_choice',
   // PD-542 — raised by the department × month classification coverage reconciler
   'classification_missing',
+  // PD-661 — physical attendance intervals overlap across employment contracts
+  'cross_contract_overlap',
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
 
@@ -282,6 +284,7 @@ export const QUEUE_KIND_LABEL_AR = {
   billing_no_rate: 'بند بلا سعر بيع',
   billing_correction_choice: 'تصحيح فاتورة بانتظار اختيار العميل',
   classification_missing: 'تصنيف الشهر غير مكتمل',
+  cross_contract_overlap: 'تداخل حضور بين عقود الشخص',
 } as const satisfies Record<QueueKind, string>
 
 // `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
@@ -430,6 +433,9 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   billing_correction_choice: ['acknowledged'],
   // PD-542 — the coverage reconciler closes it when the month becomes complete.
   classification_missing: ['acknowledged'],
+  // PD-661: the operator may request a live interval re-check; it resolves only if the
+  // attendance has already been repaired, and never assigns or accepts hours.
+  cross_contract_overlap: ['corrected'],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
 
 // ───────────────────────────────────────────────── overtime authorisation

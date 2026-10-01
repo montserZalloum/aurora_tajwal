@@ -18,6 +18,7 @@ import { PAYROLL_RUN_STATUS_LABEL_AR, PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASON
 import { PAY_CYCLE_STATUS_LABEL_AR } from '@tajwal/contracts'
 import type {
   ClassificationIncompleteDetails,
+  CrossContractOverlapDetails,
   PayrollRunHalt,
   PayCycleHalf,
   PayCycleRow,
@@ -345,6 +346,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     ? start.error?.details as ClassificationIncompleteDetails
     : null
   const classificationGapRows = classificationDetails?.gaps ?? []
+  const overlapDetails = start.error?.code === 'CrossContractOverlapUnresolved'
+    ? start.error.details as CrossContractOverlapDetails
+    : null
+  const overlapColumns: Col<CrossContractOverlapDetails['person_days'][number]>[] = [
+    {
+      key: 'person',
+      header: 'الموظف',
+      render: (day) => <div><div className="font-semibold">{day.person_name_ar ?? 'الموظف'}</div><Code>{day.job_no ?? 'رقم وظيفي غير متاح'}</Code></div>,
+    },
+    { key: 'date', header: 'التاريخ', render: (day) => <Code>{day.entry_date_label}</Code> },
+    { key: 'contracts', header: 'العقود المتداخلة', render: (day) => <Code>{day.contract_labels_ar.join('، ') || 'عقد غير متاح'}</Code> },
+  ]
   const classificationReadinessHref = startAttempt?.departmentId && startAttempt.period
     ? `/payroll/close?department=${encodeURIComponent(startAttempt.departmentId)}&period=${encodeURIComponent(startAttempt.period)}`
     : null
@@ -636,7 +649,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {reasonCodesQuery.error && (
           <Callout tone="red" title="تعذّر تحميل رموز الأسباب">{reasonCodesQuery.error.messageAr || reasonCodesQuery.error.messageEn}</Callout>
         )}
-        {start.isError && !classificationRefusal && (
+        {start.isError && !classificationRefusal && !overlapDetails && (
           <Callout tone="red" title="تعذّر الاحتساب رغم النقص">{start.error.messageAr || start.error.messageEn}</Callout>
         )}
       </Modal>
@@ -678,6 +691,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Button>
               )}
             </div>
+          </div>
+        </Callout>
+      ) : overlapDetails ? (
+        <Callout tone="red" title="لا يمكن بدء الرواتب حتى إصلاح تداخل الحضور">
+          <div data-testid={TESTIDS.p2.overlapRefusal} className="space-y-2">
+            <p>صحّح الفترة على أحد العقود من شاشة الدوام، ثم أعد تشغيل التصنيف. لا يمكن تجاوز هذا الحظر.</p>
+            <DataTable
+              cols={overlapColumns}
+              rows={overlapDetails.person_days}
+              rowKey={(day) => `${day.queue_item_id}-${day.entry_date}`}
+              countLabel="يوم متداخل"
+            />
           </div>
         </Callout>
       ) : (

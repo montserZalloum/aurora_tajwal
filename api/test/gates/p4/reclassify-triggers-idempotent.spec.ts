@@ -22,6 +22,7 @@ import {
   seedAttendanceRecordFixture,
   seedAttendanceRuleLayer,
   seedOvertimeAuthorizationFixture,
+  seedPunchPairFixture,
   seedReviewQueueItemFixture,
 } from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
@@ -296,6 +297,59 @@ describe('reclassify-triggers-idempotent · the §2.9 triggers, idempotency and 
     )
     expect(afterSecondDay.rows[0]?.n, 'no new day row').toBe(afterFirstDay.rows[0]?.n)
     expect(await traceCount(), 'no new resolution_trace on an equal hash').toBe(afterFirstTrace)
+  })
+
+  it('reclassifies when only the pair gaps change while the earliest/latest envelope stays equal', async () => {
+    const world = await seedWorld()
+    const originalPairs = await Promise.all([
+      seedPunchPairFixture({
+        personId: world.personId,
+        employmentContractId: world.contractId,
+        entryDate: DATE,
+        inAt: `${DATE}T08:00:00+03:00`,
+        outAt: `${DATE}T11:00:00+03:00`,
+        pairingMethod: 'manual',
+      }),
+      seedPunchPairFixture({
+        personId: world.personId,
+        employmentContractId: world.contractId,
+        entryDate: DATE,
+        inAt: `${DATE}T12:00:00+03:00`,
+        outAt: `${DATE}T19:00:00+03:00`,
+        pairingMethod: 'manual',
+      }),
+    ])
+    const runner = createClassificationRunner()
+    const first = await runner.reclassify(world.recordId, CTX)
+    const firstTraceCount = Number(await traceCount())
+    const { rows: before } = await ownerPool().query<{ input_hash: string }>(
+      'SELECT input_hash FROM day_classification WHERE attendance_record_id = $1',
+      [world.recordId],
+    )
+
+    // Both versions total ten hours and keep the envelope at 08:00–19:00; only the
+    // inter-pair gaps move. The runner must see the exact intervals in its input hash.
+    await ownerPool().query(
+      `UPDATE punch_pair
+          SET out_at = $2::timestamptz, duration_seconds = 18000
+        WHERE id = $1`,
+      [originalPairs[0]!.id, `${DATE}T13:00:00+03:00`],
+    )
+    await ownerPool().query(
+      `UPDATE punch_pair
+          SET in_at = $2::timestamptz, duration_seconds = 18000
+        WHERE id = $1`,
+      [originalPairs[1]!.id, `${DATE}T14:00:00+03:00`],
+    )
+
+    const second = await runner.reclassify(world.recordId, CTX)
+    const { rows: after } = await ownerPool().query<{ input_hash: string }>(
+      'SELECT input_hash FROM day_classification WHERE attendance_record_id = $1',
+      [world.recordId],
+    )
+    expect(second.day_classification.id).toBe(first.day_classification.id)
+    expect(after[0]?.input_hash).not.toBe(before[0]?.input_hash)
+    expect(await traceCount()).toBe(String(firstTraceCount + 1))
   })
 
   it('a changed input updates the same day row and appends exactly one new resolution_trace', async () => {

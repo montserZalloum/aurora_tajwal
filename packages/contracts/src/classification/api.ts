@@ -143,6 +143,17 @@ export const personDayClassificationRowSchema = z
     person_id: id,
     entry_date: dateString,
     total_actual_seconds: z.int().nonnegative(),
+    /** Sum of per-contract classified seconds, retained beside physical union time. */
+    summed_contract_seconds: z.int().nonnegative(),
+    /** Exact interval union for fully timed days; NULL for the documented day-sum fallback. */
+    interval_union_seconds: z.int().nonnegative().nullable(),
+    /** Repeated physical time across contracts; NULL when any contributor has unknown times. */
+    overlap_seconds: z.int().nonnegative().nullable(),
+    /** Live queue state; unresolved items block money until repaired and reclassified. */
+    cross_contract_overlap_open: z.boolean(),
+    /** Cross-entry-date overlap seconds, for naming the other day in T-4. */
+    cross_date_overlap_seconds: z.int().nonnegative().default(0),
+    cross_date_overlap_dates: z.array(dateString).default([]),
     statutory_basic_seconds: z.int().nonnegative(),
     statutory_overtime_seconds: z.int().nonnegative(),
     contract_count: z.int().positive(),

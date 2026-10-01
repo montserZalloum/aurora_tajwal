@@ -158,6 +158,7 @@ const PERIOD_LOCKED_QUEUE_KINDS_SQL = [
   ...CLASSIFICATION_QUEUE_KINDS,
   'cross_statement_duplicate',
   'negative_rest_gap',
+  'cross_contract_overlap',
 ]
   .map((kind) => `'${kind}'`)
   .join(', ')

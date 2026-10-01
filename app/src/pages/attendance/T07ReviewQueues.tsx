@@ -140,11 +140,13 @@ function payslipHrefForNegativeNet(item: ReviewQueueItemDetail): string | null {
   return `/payroll/payslip?person_id=${encodeURIComponent(personId)}&period=${encodeURIComponent(period)}`
 }
 
-/** Phase-3 ambiguity carries candidate_contract_ids; person-day overlap findings carry
- *  contributions and keep their pre-existing decision-only resolve behaviour. */
+/** Phase-3 ambiguity carries a candidate contract list; legacy person-day overlap carries
+ *  contributions and is never decision-resolvable. Seed and runtime candidate shapes differ. */
 function hasPhase3AttributionEvidence(item: ReviewQueueItemDetail): boolean {
-  const candidateIds = item.evidence['candidate_contract_ids']
-  return item.kind === 'attribution_ambiguous' && Array.isArray(candidateIds)
+  return item.kind === 'attribution_ambiguous' && (
+    Array.isArray(item.evidence['candidate_contract_ids']) ||
+    Array.isArray(item.evidence['candidate_contracts'])
+  )
 }
 
 /** Only items that identify an attendance record/day can verify an attendance adjustment. */
@@ -265,7 +267,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ? detail.contract_candidates?.[Number(assignedContractIndex)]
       : undefined
   const evidenceEntries = detail
-    ? Object.entries(detail.evidence).filter(([key]) => !(isPhase3Attribution && key === 'candidate_contract_ids'))
+    ? Object.entries(detail.evidence).filter(([key]) =>
+        !(isPhase3Attribution && (key === 'candidate_contract_ids' || key === 'candidate_contracts')),
+      )
     : []
 
   // ── the four writes (each invalidates the ['review-queue'] prefix on success) ──
@@ -350,6 +354,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *  uses the candidate the operator already chose (the must-pick guard survives);
    *  anything else opens the inline ref form for its one required key. */
   function startResolve(item: ReviewQueueItemDetail, rk: ResolutionKind) {
+    if (item.kind === 'cross_contract_overlap' && rk === 'corrected') {
+      // This is a re-check action, not a request to name an attendance_adjustment row.
+      postResolve(item, rk, null)
+      return
+    }
     // A payroll run raises this item when no bracket covers the month's final date.
     // The API verifies that source fact directly; it is not an attendance adjustment id.
     if (item.kind === 'tax_brackets_missing' && rk === 'corrected') {
@@ -668,6 +677,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
                   {/* P4-T11 — the classification kinds render their own payloads above;
                       a kind without a renderer keeps the generic priced-candidates card. */}
+                  {detail.kind === 'cross_contract_overlap' && (
+                    <Callout data-testid={TESTIDS.t7.overlapRepair} tone="red" icon={<Link2 className="w-3.5 h-3.5" />} title="صحّح وقت أحد العقدين ثم أعد التحقق">
+                      عدّل وقت الحضور من شاشة T-1 باستخدام «من-إلى»، أو أصلح زوج البصمات من شاشة T-6:
+                      {' '}<Link data-testid={TESTIDS.t7.overlapRepairT1} to="/attendance/monthly-grid" className="font-bold underline">T-1 — الدوام من-إلى</Link>
+                      {' '}أو{' '}<Link data-testid={TESTIDS.t7.overlapRepairT6} to="/attendance/punch-inspector" className="font-bold underline">T-6 — فاحص البصمات</Link>.
+                      {' '}زر «تحقق من التصحيح» يعيد فحص الفترات الحية؛ لن يغلق البند ما دام التداخل قائماً.
+                    </Callout>
+                  )}
                   {/* PD-504 — an unknown badge is settled on E-4, not here: the mapping makes the
                       identifier, a rerun of the batch attributes the punches and closes this item. */}
                   {detail.kind === 'unknown_badge' && (
@@ -840,7 +857,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {detail.admissible_resolutions.filter((rk) => {
                         if (isPhase3Attribution && rk === 'assigned_contract') return false
                         if (rk === 'paired' || rk === 'mapped_identifier' || rk === 'authorisation_attached') return false
-                        if (rk === 'corrected' && detail.kind !== 'tax_brackets_missing' && !hasAttendanceDayForCorrection(detail)) return false
+                        if (rk === 'corrected' && detail.kind !== 'tax_brackets_missing' && detail.kind !== 'cross_contract_overlap' && !hasAttendanceDayForCorrection(detail)) return false
                         if (rk === 'candidate_chosen' && PayloadRenderer) return false
                         return true
                       }).map((rk) => (

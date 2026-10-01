@@ -99,6 +99,7 @@ export {
   ClassificationIncomplete,
   ClientApprovalOutstanding,
   ContinuityViolation,
+  CrossContractOverlapUnresolved,
   DOMAIN_ERROR_CODES,
   DomainError,
   ExportGenerationFailed,
@@ -133,6 +134,8 @@ export {
 } from './errors.js'
 export type {
   ClassificationIncompleteDetails,
+  CrossContractOverlapDetails,
+  CrossContractOverlapPersonDay,
   DomainErrorCode,
   ErrorEnvelope,
   FieldError,

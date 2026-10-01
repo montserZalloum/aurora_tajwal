@@ -253,6 +253,7 @@ type AttendanceRow = {
   overtime_eligible: boolean
   punch_in_at: Date | null
   punch_out_at: Date | null
+  punch_intervals: Array<{ in_at: string; out_at: string | null }>
 }
 
 type DayRow = {
@@ -1124,6 +1125,10 @@ export function buildClassificationRunner(
       outOfRoster: record.out_of_roster,
       inAt: instantString(dayInput.inAt),
       outAt: instantString(dayInput.outAt),
+      punchIntervals: record.punch_intervals.map((interval) => ({
+        inAt: interval.in_at,
+        outAt: interval.out_at,
+      })),
       roster: dayInput.roster === null ? null : { kind: dayInput.roster.kind, seconds: dayInput.roster.seconds },
       rosterSource: prepared.rosterSource,
       standardDaySeconds: prepared.standardDaySeconds,
@@ -1801,7 +1806,7 @@ const RECORD_COLUMNS = `
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,
   person.name_ar AS person_name_ar, department.name_ar AS department_name_ar,
-  pp.in_at AS punch_in_at, pp.out_at AS punch_out_at
+  pp.in_at AS punch_in_at, pp.out_at AS punch_out_at, pp.intervals AS punch_intervals
 `
 
 const RECORD_JOINS = `
@@ -1811,7 +1816,12 @@ const RECORD_JOINS = `
   LEFT JOIN site s ON s.id = ar.site_id
   LEFT JOIN department ON department.id = ar.department_id
   LEFT JOIN LATERAL (
-    SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
+    SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at,
+           COALESCE(jsonb_agg(jsonb_build_object(
+             'in_at', to_char(p.in_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+             'out_at', CASE WHEN p.out_at IS NULL THEN NULL
+               ELSE to_char(p.out_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END
+           ) ORDER BY p.in_at, p.id) FILTER (WHERE p.id IS NOT NULL), '[]'::jsonb) AS intervals
       FROM punch_pair p
      WHERE p.person_id = ar.person_id
        AND p.employment_contract_id = ar.employment_contract_id
@@ -2181,8 +2191,9 @@ async function failRun(tx: Tx, runId: string, error: unknown): Promise<void> {
 /**
  * P4-T13 — the whole run's per-record reads, in a fixed number of set-oriented queries
  * instead of ~4 per record. The answers are byte-for-byte what the per-record `rosterDay`
- * / `loadRosterSource` / `legalEntityCodeById` calls return, so `DayInput`, `rosterSource`
- * and every `input_hash` are unchanged:
+ * / `loadRosterSource` / `legalEntityCodeById` calls return, so `DayInput` and
+ * `rosterSource` are unchanged. The idempotency hash additionally includes the current
+ * punch-pair interval list, which the former earliest-in/latest-out envelope omitted:
  *
  *   - `rosterDays` is the SAME `rostering_day()` the single-record path calls, over all the
  *     run's contracts × its date window (the function computes a month per call anyway, so

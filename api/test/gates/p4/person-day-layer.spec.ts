@@ -11,7 +11,7 @@ import { ownerPool } from '../../setup.js'
  *
  *   > one CURRENT row per (entity, person, date) regardless of contract count; `over_16h` false
  *   > at exactly 16 h and true at 16 h 1 s; `over_24h` at 24 h 1 s; timed rows with an overlap ⇒
- *   > `time_overlap` and an `attribution_ambiguous` item; phase-3 `over_16h_person_day` items are
+ *   > `time_overlap` and a repair-only `cross_contract_overlap` item; phase-3 `over_16h_person_day` items are
  *   > closed when the total drops below 16 h and opened when it rises; a same-day duplicate
  *   > merge combines a colliding pair.
  *
@@ -136,6 +136,9 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     const { personId } = await seedPersonDayWorld([{ seconds: 8 * HOUR }, { seconds: 8 * HOUR }])
     const row = await classify(personId)
     expect(row.total_actual_seconds).toBe(16 * HOUR)
+    expect(row.summed_contract_seconds).toBe(16 * HOUR)
+    expect(row.interval_union_seconds).toBeNull()
+    expect(row.overlap_seconds).toBeNull()
     expect(row.contract_count).toBe(2)
     expect(row.over_16h, '16 h is not > 16 h').toBe(false)
     expect(row.over_24h).toBe(false)
@@ -168,22 +171,27 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     }
   })
 
-  it('two timed rows sharing an instant ⇒ time_overlap and an attribution_ambiguous item', async () => {
+  it('two timed contract rows sharing an hour ⇒ statutory time is the union and a repair blocker opens', async () => {
     const { personId } = await seedPersonDayWorld([
       { seconds: 8 * HOUR, inAt: `${DAY}T06:00:00+03:00`, outAt: `${DAY}T14:00:00+03:00` },
       { seconds: 8 * HOUR, inAt: `${DAY}T13:00:00+03:00`, outAt: `${DAY}T21:00:00+03:00` },
     ])
     const row = await classify(personId)
     expect(row.concurrency_check_kind).toBe('time_overlap')
+    expect(row.total_actual_seconds).toBe(15 * HOUR)
+    expect(row.summed_contract_seconds).toBe(16 * HOUR)
+    expect(row.interval_union_seconds).toBe(15 * HOUR)
+    expect(row.overlap_seconds).toBe(HOUR)
+    expect(row.over_16h).toBe(false)
 
-    const { rows: items } = await ownerPool().query<{ kind: string }>(
-      `SELECT kind FROM review_queue_item
-        WHERE kind = 'attribution_ambiguous'
+    const { rows: items } = await ownerPool().query<{ kind: string; blocks_close: boolean }>(
+      `SELECT kind, blocks_close FROM review_queue_item
+        WHERE kind = 'cross_contract_overlap'
           AND subject_ref->>'person_id' = $1
           AND subject_ref->>'entry_date' = $2`,
       [personId, DAY],
     )
-    expect(items.map((item) => item.kind)).toContain('attribution_ambiguous')
+    expect(items).toEqual([{ kind: 'cross_contract_overlap', blocks_close: true }])
   })
 
   it('two fully timed rows that only TOUCH at an endpoint run time_overlap and open NO item', async () => {
@@ -201,7 +209,7 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
 
     const { rows: items } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n FROM review_queue_item
-        WHERE kind = 'attribution_ambiguous'
+        WHERE kind = 'cross_contract_overlap'
           AND subject_ref->>'person_id' = $1
           AND subject_ref->>'entry_date' = $2`,
       [personId, DAY],

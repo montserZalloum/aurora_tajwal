@@ -35,6 +35,8 @@ export type ClassificationInputHashMaterial = {
   /** Punch/manual instants when the record has them; null on a totals-only site. */
   inAt: string | null
   outAt: string | null
+  /** Every current pair interval, including gaps and an open pair's null OUT. */
+  punchIntervals: readonly { inAt: string; outAt: string | null }[]
   /** The resolved roster cover (PD-349) and the phase-2 row it came from. */
   roster: { kind: string; seconds: number } | null
   rosterSource: { kind: string; id: string } | null
@@ -96,6 +98,10 @@ export function classificationInputHash(material: ClassificationInputHashMateria
     out_of_roster: material.outOfRoster,
     in_at: material.inAt,
     out_at: material.outAt,
+    punch_intervals: material.punchIntervals.map((interval) => ({
+      in_at: interval.inAt,
+      out_at: interval.outAt,
+    })),
     roster:
       material.roster === null
         ? null

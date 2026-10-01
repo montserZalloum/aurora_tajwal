@@ -16,6 +16,7 @@ import type {
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
+import { fmtDate } from '../../src/lib/format'
 
 /**
  * Phase-4, `app/test/pages/t04-split.spec.tsx` (P4-T12's focused page spec):
@@ -192,6 +193,12 @@ function buildPersonDayResponse(): PersonDayResponse {
       person_id: PERSON_ID,
       entry_date: dateOf(1),
       total_actual_seconds: 23400,
+      summed_contract_seconds: 23400,
+      interval_union_seconds: null,
+      overlap_seconds: null,
+      cross_contract_overlap_open: false,
+      cross_date_overlap_seconds: 0,
+      cross_date_overlap_dates: [],
       statutory_basic_seconds: 23400,
       statutory_overtime_seconds: 9000,
       contract_count: 1,
@@ -211,10 +218,41 @@ function buildPersonDayResponse(): PersonDayResponse {
       person_id: PERSON_ID,
       entry_date: dateOf(2),
       total_actual_seconds: 57600,
+      summed_contract_seconds: 57600,
+      interval_union_seconds: 57600,
+      overlap_seconds: 0,
+      cross_contract_overlap_open: false,
+      cross_date_overlap_seconds: 0,
+      cross_date_overlap_dates: [],
       statutory_basic_seconds: 28800,
       statutory_overtime_seconds: 28800,
       contract_count: 1,
       contributing_contract_ids: [CONTRACT_ID],
+      trace_id: null,
+      concurrency_check_kind: 'time_overlap',
+      over_16h: false,
+      over_24h: false,
+      statutory_day_seconds: 28800,
+      computed_at: '2026-09-01T06:00:00.000Z',
+      superseded_at: null,
+      superseded_by: null,
+    },
+    {
+      id: 'PDC-3',
+      legal_entity_id: 'TAJWAL',
+      person_id: PERSON_ID,
+      entry_date: dateOf(3),
+      total_actual_seconds: 43200,
+      summed_contract_seconds: 57600,
+      interval_union_seconds: 43200,
+      overlap_seconds: 14400,
+      cross_contract_overlap_open: true,
+      cross_date_overlap_seconds: 3600,
+      cross_date_overlap_dates: [dateOf(4)],
+      statutory_basic_seconds: 28800,
+      statutory_overtime_seconds: 14400,
+      contract_count: 2,
+      contributing_contract_ids: [CONTRACT_ID, CONTRACT_ID_2],
       trace_id: null,
       concurrency_check_kind: 'time_overlap',
       over_16h: false,
@@ -358,6 +396,23 @@ describe('P4 · T-4 renders the person-day classification split from the server'
     // §5.4.5: the screen says WHICH check ran, in the contract's own vocabulary.
     expect(within(card).getByText(/فحص مجموع اليوم فقط/)).toBeTruthy()
     expect(within(card).getAllByText('مجموع اليوم').length, 'the totals-only per-day badge is missing').toBeGreaterThan(0)
+    expect(within(card).getByTestId(TESTIDS.t4.overlapFlag)).toBeTruthy()
+    expect(within(card).getByTestId(TESTIDS.t4.moneyBlocked).textContent).toMatch(/الرواتب والفوترة/)
+    expect(within(card).getAllByTestId(TESTIDS.t4.overlapDetails)).toHaveLength(1)
+    const cleanDay = within(card).getAllByTestId(TESTIDS.t4.row)
+      .find((row) => row.getAttribute('data-row-key') === dateOf(2))
+    expect(cleanDay).toBeTruthy()
+    expect(cleanDay?.querySelector(`[data-testid="${TESTIDS.t4.overlapFlag}"]`)).toBeNull()
+    const overlapDay = within(card).getAllByTestId(TESTIDS.t4.row)
+      .find((row) => row.getAttribute('data-row-key') === dateOf(3))
+    expect(overlapDay?.textContent).toContain('ساعات متداخلة بين العقود')
+    expect(within(overlapDay!).getByTestId(TESTIDS.t4.overlapSeconds).textContent).toContain('5:00')
+    expect(within(overlapDay!).getByTestId(TESTIDS.t4.crossDateOverlapSeconds).textContent).toContain('1:00')
+    expect(within(overlapDay!).getByTestId(TESTIDS.t4.sameDateOverlapSeconds).textContent).toContain('4:00')
+    expect(within(overlapDay!).getByTestId(TESTIDS.t4.overlapActual).textContent).toContain('12')
+    expect(within(overlapDay!).getByTestId(TESTIDS.t4.summedSeconds).textContent).toContain('16')
+    expect(within(overlapDay!).getByTestId(TESTIDS.t4.overlapDates).textContent).toContain(fmtDate(dateOf(4)))
+    expect(overlapDay?.textContent).toContain('من أصل 16:00 مسجلة')
   })
 
   it('renders no person-day card at all when the classification layer is unavailable', async () => {

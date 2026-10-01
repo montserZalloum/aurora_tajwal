@@ -10,6 +10,7 @@ const material: ClassificationInputHashMaterial = {
   outOfRoster: false,
   inAt: null,
   outAt: null,
+  punchIntervals: [],
   roster: { kind: 'work', seconds: 28_800 },
   rosterSource: { kind: 'pattern_assignment', id: 'PATTERN-1' },
   standardDaySeconds: null,
@@ -40,5 +41,29 @@ describe('classification input hash versioning', () => {
     expect(classificationInputHash(material)).not.toBe(
       classificationInputHash({ ...material, classifierVersion: material.classifierVersion + 1 }),
     )
+  })
+
+  it('hashes every live pair interval even when the earliest/latest envelope is unchanged', () => {
+    const envelope = {
+      inAt: '2026-09-30T05:00:00.000Z',
+      outAt: '2026-09-30T16:00:00.000Z',
+    }
+    const before = classificationInputHash({
+      ...material,
+      ...envelope,
+      punchIntervals: [
+        { inAt: '2026-09-30T05:00:00.000000Z', outAt: '2026-09-30T08:00:00.000000Z' },
+        { inAt: '2026-09-30T09:00:00.000000Z', outAt: '2026-09-30T16:00:00.000000Z' },
+      ],
+    })
+    const after = classificationInputHash({
+      ...material,
+      ...envelope,
+      punchIntervals: [
+        { inAt: '2026-09-30T05:00:00.000000Z', outAt: '2026-09-30T10:00:00.000000Z' },
+        { inAt: '2026-09-30T11:00:00.000000Z', outAt: '2026-09-30T16:00:00.000000Z' },
+      ],
+    })
+    expect(before).not.toBe(after)
   })
 })

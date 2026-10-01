@@ -323,4 +323,72 @@ describe('B-1 explains a billing run refused for incomplete day classification (
     expect(text).toContain('ناقص')
     expect(text).toContain('قديم')
   })
+
+  it('renders person-day names, job number, date and contracts for the overlap refusal', async () => {
+    serveBase()
+    serve('GET', /^\/api\/commercial-contracts(\?.*)?$/, {
+      body: {
+        rows: [{
+          id: CONTRACT_ID,
+          legal_entity_id: 'TAJWAL',
+          client_id: CLIENT_ID,
+          code: 'CC-B01',
+          name_ar: 'عقد الفوترة التجريبي',
+          valid_from: '2026-01-01',
+          valid_to: null,
+        }],
+        total_row_count: 1,
+        totals: {},
+      },
+    })
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'U-1', login: 'u-1', display_name: 'مدير المشروع' },
+        realm: 'staff',
+        roles: ['project_manager'],
+        role_names_ar: ['مدير المشروع'],
+        permissions: ['billing.billing_line.read', 'billing.run.start'],
+        scopes: [],
+        field_visibility: {},
+      },
+    })
+    serve('POST', /^\/api\/billing\/runs$/, {
+      status: 409,
+      body: {
+        code: 'CrossContractOverlapUnresolved',
+        message_ar: 'لا يمكن تشغيل الفوترة حتى إصلاح تداخل العقود',
+        message_en: 'cross-contract overlap remains unresolved',
+        details: {
+          operation: 'billing_run',
+          person_days: [{
+            queue_item_id: 'RQ-OVERLAP-BILL-1',
+            person_id: 'PERSON-OVERLAP-1',
+            person_name_ar: 'ليان الحسن',
+            job_no: 'JOB-661',
+            entry_date: '2026-07-14',
+            entry_date_label: '14/07/2026',
+            employment_contract_ids: ['CONTRACT-A', 'CONTRACT-B'],
+            attendance_record_ids: ['RECORD-A', 'RECORD-B'],
+            contract_labels_ar: ['موقع التعبئة — فني', 'موقع الشحن — مراقب'],
+            overlap_seconds: 4 * 3600,
+          }],
+        },
+      },
+    })
+    mount()
+    const start = await screen.findByRole('button', { name: /تشغيل الفوترة/ })
+    await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(start)
+
+    const refusal = await screen.findByTestId(TESTIDS.b1.overlapRefusal)
+    expect(refusal.textContent).toContain('ليان الحسن')
+    expect(refusal.textContent).toContain('JOB-661')
+    expect(refusal.textContent).toContain('14/07/2026')
+    expect(refusal.textContent).toContain('موقع التعبئة — فني')
+    expect(refusal.textContent).toContain('موقع الشحن — مراقب')
+    expect(refusal.textContent).not.toContain('PERSON-OVERLAP-1')
+    expect(refusal.textContent).not.toContain('CONTRACT-A')
+    expect(refusal.textContent).not.toContain('CONTRACT-B')
+    expect(refusal.textContent).not.toContain('RECORD-A')
+  })
 })

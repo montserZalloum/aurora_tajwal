@@ -7,6 +7,7 @@ import {
 } from '../../../src/kernel/identity/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import {
   seedMergeCandidateFixture,
@@ -17,6 +18,11 @@ import {
   defaultLegalEntityId,
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import {
+  seedAttendanceRecordFixture,
+} from '../../fixtures/p3/index.js'
+import { seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
 
 /**
  * Phase 4, P4-T02 (delta) — the merge movers for the two classification tables.
@@ -363,5 +369,222 @@ describe('P4 movers · person_day_classification combines a same-day collision',
     expect(current).toHaveLength(1)
     expect(current[0]?.total_actual_seconds).toBe(EIGHT_HOURS + TEN_HOURS)
     expect(await currentRows(merged.id), 'nothing current names the archived man').toHaveLength(0)
+  })
+
+  it('rebuilds timed totals and opens one survivor overlap item when merge creates the overlap', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const survivor = await seedPersonFixture({ n: 5, nameAr: 'دمج التداخل 1' })
+    const merged = await seedPersonFixture({ n: 6, nameAr: 'دمج التداخل 2' })
+    const survivorContract = await seedContractFixture({
+      n: 5,
+      personId: survivor.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0],
+      gradeId: lookups.gradeIds[0],
+      isPrimary: true,
+    })
+    const mergedContract = await seedContractFixture({
+      n: 6,
+      personId: merged.id,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[1],
+      gradeId: lookups.gradeIds[1],
+      attendanceType: 'يوميات',
+      payRateKind: 'daily',
+      payRate: '25.0000',
+    })
+    await seedRosterCoverFixture({
+      contractIds: [survivorContract.id, mergedContract.id],
+      period: P5_PERIOD_MAY,
+      hours: 8,
+    })
+    for (const contract of [survivorContract, mergedContract]) {
+      await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId: org.openDepartmentId,
+        entryDate: MERGED_DAY,
+        deviceSeconds: EIGHT_HOURS,
+        payableSeconds: EIGHT_HOURS,
+        manualInAt: `${MERGED_DAY}T08:00:00+03:00`,
+        manualOutAt: `${MERGED_DAY}T16:00:00+03:00`,
+        status: 'approved',
+      })
+    }
+    await seedPayrollRuleLayer()
+    const runner = createClassificationRunner()
+    for (const person of [survivor, merged]) {
+      await runner.run(
+        { scope: 'person', ref: person.id, period: P5_PERIOD_MAY },
+        {
+          actorId: 'p4-t02-overlap-merge',
+          actorRole: 'system',
+          realm: 'staff',
+          requestId: 'p4-t02-overlap-merge',
+          legalEntityId: org.legalEntityId,
+        },
+      )
+    }
+    const before = await ownerPool().query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM review_queue_item
+        WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
+          AND subject_ref->>'entry_date' = $1`,
+      [MERGED_DAY],
+    )
+    expect(before.rows[0]?.count).toBe('0')
+
+    const reasonCodeId = await seedReasonCode({ domain: 'identity', code: 'DUPLICATE_PERSON' })
+    await seedMergeCandidateFixture({
+      n: 3,
+      personAId: survivor.id,
+      personBId: merged.id,
+      score: '0.80',
+      matchedOn: ['passport_no', 'birth_date_phone'],
+    })
+    const ctx = await mergeContext()
+    const merge = createMergeService()
+    const preview = await merge.preview(
+      { a: survivor.id, b: merged.id, survivor: survivor.id },
+      ctx,
+    )
+    await merge.execute({
+      a: survivor.id,
+      b: merged.id,
+      survivor: survivor.id,
+      reason_code_id: reasonCodeId,
+      note: 'الملفان لشخص واحد',
+      preview_hash: preview.preview_hash,
+    }, ctx)
+
+    const current = await ownerPool().query<{
+      total_actual_seconds: number
+      summed_contract_seconds: number
+      interval_union_seconds: number | null
+      overlap_seconds: number | null
+      concurrency_check_kind: string
+    }>(
+      `SELECT total_actual_seconds, summed_contract_seconds, interval_union_seconds,
+              overlap_seconds, concurrency_check_kind
+         FROM person_day_classification
+        WHERE person_id = $1 AND entry_date = $2::date AND superseded_at IS NULL`,
+      [survivor.id, MERGED_DAY],
+    )
+    expect(current.rows[0]).toMatchObject({
+      total_actual_seconds: EIGHT_HOURS,
+      summed_contract_seconds: EIGHT_HOURS * 2,
+      interval_union_seconds: EIGHT_HOURS,
+      overlap_seconds: EIGHT_HOURS,
+      concurrency_check_kind: 'time_overlap',
+    })
+    const { rows: queue } = await ownerPool().query<{
+      id: string
+      status: string
+      subject_ref: Record<string, unknown>
+      evidence: Record<string, unknown>
+      due_at: Date | null
+      queue_sla_rule_id: string | null
+      blocks_close: boolean
+    }>(
+      `SELECT id, status, subject_ref, evidence, due_at, queue_sla_rule_id, blocks_close
+         FROM review_queue_item
+        WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
+          AND subject_ref->>'person_id' = $1 AND subject_ref->>'entry_date' = $2`,
+      [survivor.id, MERGED_DAY],
+    )
+    expect(queue).toHaveLength(1)
+    expect(queue[0]?.subject_ref).toMatchObject({ person_id: survivor.id, entry_date: MERGED_DAY })
+    expect(queue[0]?.evidence['contributions']).toHaveLength(2)
+    expect(queue[0]?.evidence['overlap_seconds']).toBe(EIGHT_HOURS)
+    expect(queue[0]?.due_at).toBeTruthy()
+    expect(queue[0]?.queue_sla_rule_id).toBeTruthy()
+    expect(queue[0]?.blocks_close).toBe(true)
+    const { rows: audit } = await ownerPool().query<{ action: string; after: Record<string, unknown> }>(
+      `SELECT action, after FROM audit_event
+        WHERE entity_type = 'review_queue_item' AND entity_id = $1 ORDER BY at DESC LIMIT 1`,
+      [queue[0]!.id],
+    )
+    expect(audit[0]?.action).toBe('create')
+    expect(audit[0]?.after).toMatchObject({ kind: 'cross_contract_overlap', blocks_close: true })
+  })
+
+  it('reclassifies cross-midnight days and reconciles person-day alerts after a merge', async () => {
+    const org = await seedOrgFixture()
+    const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
+    const survivor = await seedPersonFixture({ n: 15, nameAr: 'دمج منتصف الليل 1' })
+    const merged = await seedPersonFixture({ n: 16, nameAr: 'دمج منتصف الليل 2' })
+    const survivorContract = await seedContractFixture({
+      n: 15, personId: survivor.id, siteId: org.siteId, departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[0], gradeId: lookups.gradeIds[0], isPrimary: true,
+    })
+    const mergedContract = await seedContractFixture({
+      n: 16, personId: merged.id, siteId: org.siteId, departmentId: org.openDepartmentId,
+      jobTitleId: lookups.jobTitleIds[1], gradeId: lookups.gradeIds[1], isPrimary: false,
+    })
+    const nextDay = '2026-05-15'
+    await seedRosterCoverFixture({ contractIds: [survivorContract.id, mergedContract.id], period: P5_PERIOD_MAY, hours: 16 })
+    await seedAttendanceRecordFixture({
+      employmentContractId: survivorContract.id, departmentId: org.openDepartmentId,
+      entryDate: MERGED_DAY, deviceSeconds: 17 * 3600, payableSeconds: 17 * 3600,
+      manualInAt: `${MERGED_DAY}T13:00:00+03:00`, manualOutAt: `${nextDay}T06:00:00+03:00`, status: 'approved',
+    })
+    await seedAttendanceRecordFixture({
+      employmentContractId: mergedContract.id, departmentId: org.openDepartmentId,
+      entryDate: nextDay, deviceSeconds: 17 * 3600, payableSeconds: 17 * 3600,
+      manualInAt: `${nextDay}T05:00:00+03:00`, manualOutAt: `${nextDay}T22:00:00+03:00`, status: 'approved',
+    })
+    await seedPayrollRuleLayer()
+    const runner = createClassificationRunner()
+    for (const person of [survivor, merged]) {
+      await runner.run({ scope: 'person', ref: person.id, period: P5_PERIOD_MAY }, {
+        actorId: 'p4-t02-cross-midnight-merge', actorRole: 'system', realm: 'staff',
+        requestId: 'p4-t02-cross-midnight-merge', legalEntityId: org.legalEntityId,
+      })
+    }
+
+    const reasonCodeId = await seedReasonCode({ domain: 'identity', code: 'DUPLICATE_PERSON' })
+    await seedMergeCandidateFixture({
+      n: 17, personAId: survivor.id, personBId: merged.id, score: '0.80',
+      matchedOn: ['passport_no', 'birth_date_phone'],
+    })
+    const ctx = await mergeContext()
+    const merge = createMergeService()
+    const preview = await merge.preview({ a: survivor.id, b: merged.id, survivor: survivor.id }, ctx)
+    await merge.execute({
+      a: survivor.id, b: merged.id, survivor: survivor.id, reason_code_id: reasonCodeId,
+      note: 'ملفان لشخص واحد', preview_hash: preview.preview_hash,
+    }, ctx)
+
+    const { rows: items } = await ownerPool().query<{ entry_date: string; evidence: Record<string, unknown> }>(
+      `SELECT subject_ref->>'entry_date' AS entry_date, evidence FROM review_queue_item
+        WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
+          AND subject_ref->>'person_id' = $1 ORDER BY subject_ref->>'entry_date'`,
+      [survivor.id],
+    )
+    expect(items.map((item) => item.entry_date)).toEqual([MERGED_DAY, nextDay])
+    expect(items.every((item) => item.evidence['cross_date_overlap_seconds'] === 3600)).toBe(true)
+    const { rows: days } = await ownerPool().query<{
+      entry_date: string; total_actual_seconds: number; over_16h: boolean; over_24h: boolean;
+    }>(
+      `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, total_actual_seconds, over_16h, over_24h
+         FROM person_day_classification WHERE person_id = $1 AND entry_date = ANY($2::date[])
+          AND superseded_at IS NULL ORDER BY entry_date`,
+      [survivor.id, [MERGED_DAY, nextDay]],
+    )
+    expect(days).toMatchObject([
+      { entry_date: MERGED_DAY, total_actual_seconds: 17 * 3600, over_16h: true, over_24h: false },
+      { entry_date: nextDay, total_actual_seconds: 17 * 3600, over_16h: true, over_24h: false },
+    ])
+    const { rows: alerts } = await ownerPool().query<{ entry_date: string; kind: string }>(
+      `SELECT subject_ref->>'entry_date' AS entry_date, kind FROM review_queue_item
+        WHERE person_id = $1 AND kind = 'over_16h_person_day' AND status <> 'resolved'
+        ORDER BY subject_ref->>'entry_date'`,
+      [survivor.id],
+    )
+    expect(alerts).toEqual([
+      { entry_date: MERGED_DAY, kind: 'over_16h_person_day' },
+      { entry_date: nextDay, kind: 'over_16h_person_day' },
+    ])
   })
 })

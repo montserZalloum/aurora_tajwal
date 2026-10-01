@@ -316,6 +316,7 @@ export type TotalsOnlyDay = {
     per_contract_overtime_hours: number[]
     person_day: {
       total_actual_hours: number
+      summed_contract_hours: number
       statutory_basic_hours: number
       statutory_overtime_hours: number
       contract_count: number
@@ -352,7 +353,8 @@ export type OverlappingTimedRecords = {
       concurrency_check_kind: 'time_overlap'
       overlap_seconds: number
       overlap_window: { from: string; to: string }
-      queue_item: 'attribution_ambiguous'
+      queue_item: 'cross_contract_overlap'
+      summed_contract_hours: number
       person_day_total_hours: number
       over_16h: boolean
     }
@@ -370,6 +372,7 @@ export type OverlappingTimedRecords = {
       concurrency_check_kind: 'time_overlap'
       overlap_seconds: number
       queue_item: null
+      summed_contract_hours: number
       person_day_total_hours: number
       over_16h: boolean
     }

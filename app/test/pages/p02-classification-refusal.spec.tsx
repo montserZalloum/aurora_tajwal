@@ -156,6 +156,46 @@ describe('P-2 classification refusal and override (PD-542 · plan §E)', () => {
       .toBe(`/payroll/close?department=${DEPARTMENT_ID}&period=${PERIOD}`)
   })
 
+  it('renders person-day names, job number, date and contracts for the non-overridable overlap 409', async () => {
+    serveBase({ start: {
+      status: 409,
+      body: {
+        code: 'CrossContractOverlapUnresolved',
+        message_ar: 'لا يمكن بدء الرواتب حتى إصلاح تداخل العقود',
+        message_en: 'cross-contract overlap remains unresolved',
+        details: {
+          operation: 'payroll_run_start',
+          person_days: [{
+            queue_item_id: 'RQ-OVERLAP-1',
+            person_id: 'PERSON-OVERLAP-1',
+            person_name_ar: 'ليان الحسن',
+            job_no: 'JOB-661',
+            entry_date: '2026-09-04',
+            entry_date_label: '04/09/2026',
+            employment_contract_ids: ['CONTRACT-A', 'CONTRACT-B'],
+            attendance_record_ids: ['RECORD-A', 'RECORD-B'],
+            contract_labels_ar: ['موقع التعبئة — فني', 'موقع الشحن — مراقب'],
+            overlap_seconds: 4 * 3600,
+          }],
+        },
+      },
+    } })
+    mount()
+    await startMonthlyRun()
+
+    const refusal = await screen.findByTestId(TESTIDS.p2.overlapRefusal)
+    expect(refusal.textContent).toContain('ليان الحسن')
+    expect(refusal.textContent).toContain('JOB-661')
+    expect(refusal.textContent).toContain('04/09/2026')
+    expect(refusal.textContent).toContain('موقع التعبئة — فني')
+    expect(refusal.textContent).toContain('موقع الشحن — مراقب')
+    expect(refusal.textContent).not.toContain('PERSON-OVERLAP-1')
+    expect(refusal.textContent).not.toContain('CONTRACT-A')
+    expect(refusal.textContent).not.toContain('CONTRACT-B')
+    expect(refusal.textContent).not.toContain('RECORD-A')
+    expect(screen.queryByRole('button', { name: 'احتساب رغم النقص' })).toBeNull()
+  })
+
   it('shows the override only with permission and re-POSTs a reasoned classification_override', async () => {
     serveBase({ permissions: ['payroll.run.execute'] })
     mount()

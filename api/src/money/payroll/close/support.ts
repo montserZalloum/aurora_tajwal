@@ -19,6 +19,7 @@ import {
   readClassificationCoverage,
 } from '../../../operations/classification/index.js'
 import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
+import { readCrossContractOverlapBlocksForDepartment } from '../../cross-contract-overlap-gate.js'
 
 /**
  * P5-T15 — the shared machinery of the close (`accounting_period` is T15's; spec §1.1,
@@ -348,6 +349,37 @@ export async function collectBlockers(
       halt_reason: null,
     })
     seen.add(item.id)
+  }
+
+  // PD-661 is a domain invariant, not a mutable queue-SLA choice. Match by contributing
+  // contract because one person's overlap may cross department ids and the queue row itself
+  // intentionally has no single department_id.
+  const overlapDays = await readCrossContractOverlapBlocksForDepartment(
+    tx,
+    period.legal_entity_id,
+    period.department_id,
+    period.year_month,
+  )
+  const { rows: overlapRoleRows } = await tx.query<{ name_ar: string }>(
+    `SELECT name_ar FROM role WHERE code = 'payroll_accountant' LIMIT 1`,
+  )
+  for (const personDay of overlapDays) {
+    const item: BlockingItem = {
+      kind: 'cross_contract_overlap',
+      owner_role: 'payroll_accountant',
+      owner_role_name_ar: overlapRoleRows[0]?.name_ar ?? null,
+      subject: queueItemSubject({
+        subject_ref: { entry_date: personDay.entry_date },
+        person_name_ar: personDay.person_name_ar,
+        job_no: personDay.job_no,
+      }),
+      queue_item_id: personDay.queue_item_id,
+      halt_reason: null,
+    }
+    const existing = items.findIndex((candidate) => candidate.queue_item_id === personDay.queue_item_id)
+    if (existing >= 0) items[existing] = item
+    else items.push(item)
+    seen.add(personDay.queue_item_id)
   }
 
   const [year, month] = period.year_month.split('-').map(Number)

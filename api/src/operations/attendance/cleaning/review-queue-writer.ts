@@ -41,6 +41,8 @@ export type QueueItemWrite<K extends QueueKind> = {
   importBatchId?: string | null
   period?: string | null
   severity?: QueueSeverity
+  /** A domain invariant may force a close blocker irrespective of the mutable queue SLA. */
+  blocksCloseOverride?: boolean
   /** CONVENTIONS §3 — the batch's own `legal_entity_id`. Every caller already holds it;
    *  omitting it lets the column default silently land the ticket in the wrong entity. */
   legalEntityId: string
@@ -95,7 +97,7 @@ export async function raiseQueueItems(
       severity: item.severity ?? 'normal',
       due_after_hours: sla.dueAfterHours,
       escalates_to_role_id: sla.escalatesToRoleId,
-      blocks_close: sla.blocksClose,
+      blocks_close: item.blocksCloseOverride ?? sla.blocksClose,
       queue_sla_rule_id: sla.queueSlaRuleId,
     }
   })
