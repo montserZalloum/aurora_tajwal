@@ -112,9 +112,7 @@ export const rejectSchema = z.strictObject({
 })
 export type RejectInput = z.infer<typeof rejectSchema>
 
-/** The `.reject` response. `moved_to_station` is null when the subject stepped back to
- *  `captured` (no station before the first one, §2.2); `client_approval_state` is null
- *  when the chain has no client station or the rejection did not touch it (§2.4). */
+/** The `.reject` response. `moved_to_station` is null when the sheet stepped back before its first station. */
 export const rejectResponseSchema = z.strictObject({
   moved_to_station: approvalStationRowSchema.nullable(),
 })

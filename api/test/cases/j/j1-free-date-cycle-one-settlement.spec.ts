@@ -10,6 +10,7 @@ import { seedPayCycleFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } fr
 import type { RuleSpec } from '../../fixtures/p0/index.js'
 import { payModelTemplateId } from '../../../db/seed/templates.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 /**
  * Case **J1** — `cases/j/j1-free-date-cycle-one-settlement.spec.ts`.
@@ -119,6 +120,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       contractFrom: '2026-04-13',
       contractTo: '2026-04-30',
       primary: true,
+      approvalState: 'unsigned',
     })
     await seedPayrollMonthFixture({
       period: '2026-05',
@@ -132,6 +134,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       secondsByDay: { ...grid([1, 2], 8), 3: 4 * HOUR },
       org: a.org,
       contractTo: '2026-05-17',
+      approvalState: 'unsigned',
     })
 
     const b = await seedPayrollMonthFixture({
@@ -145,6 +148,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       contractFrom: '2026-04-13',
       contractTo: '2026-04-30',
       primary: true,
+      approvalState: 'unsigned',
     })
     await seedPayrollMonthFixture({
       period: '2026-05',
@@ -158,6 +162,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       secondsByDay: grid([1, 2, 3, 4, 5], 8),
       org: b.org,
       contractTo: '2026-05-17',
+      approvalState: 'unsigned',
     })
 
     const c = await seedPayrollMonthFixture({
@@ -171,6 +176,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       contractFrom: '2026-04-13',
       contractTo: '2026-04-30',
       primary: true,
+      approvalState: 'unsigned',
     })
     await seedPayrollMonthFixture({
       period: '2026-05',
@@ -184,7 +190,13 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       secondsByDay: { ...grid([1, 2, 3, 4], 8), 5: 4 * HOUR },
       org: c.org,
       contractTo: '2026-05-17',
+      approvalState: 'unsigned',
     })
+
+    for (const participant of [a, b, c]) {
+      await completeDepartmentDaysFixture({ departmentId: participant.department.id, yearMonth: '2026-04' })
+      await completeDepartmentDaysFixture({ departmentId: participant.department.id, yearMonth: '2026-05' })
+    }
 
     // ONE free-date cycle 13 Apr–17 May with its own population and personal daily rates
     // (`0501:28-67`; `spec.md:581`). `personal_daily_rate` is the shutdown's personal rate.
@@ -217,6 +229,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       realm: 'staff',
       request_id: CTX.requestId,
     })
+    await createPayrollRunService().freeze(started.run_id, CTX)
 
     // The runs's two slips per participant: 100 h / 80 h / 60 h across the halves.
     //   A: 80 h × 40 ÷ 12 = 266.666666… ⇒ line 266.6666; 20 h × 40 ÷ 12 = 66.666666… ⇒

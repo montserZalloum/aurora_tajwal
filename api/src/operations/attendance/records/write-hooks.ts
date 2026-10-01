@@ -38,7 +38,7 @@ export type AttendanceRecordWriteEvent = {
    * (`acceptOutOfRoster`), neither of which touches those columns. Carries the
    * adjustment's reason code for the phase-4 sheet-level change reconciliation seam
    * (`PD-658`). P1 keeps this event metadata without changing approval state or writing
-   * attendance `client_approval` rows. `undefined` for every other writer.
+   * workflow approval instances. `undefined` for every other writer.
    */
   adjustment?: { reasonCodeId: string | null }
   reasonCodeId?: string | null

@@ -9,8 +9,7 @@ import { fixtureId } from '../p0/index.js'
  * itself is phase 1's own, already-registered route and is exercised as the OUTCOME in
  * the cases that are actually ABOUT creating one (M4 case 1, 4); every other case that
  * needs a delegation already in force (M4 cases 2, 3, 5, 6, 7; inv-14-portal) seeds it
- * here instead, the same split `seedSubjectAtStation` (`chains.ts`) draws for a
- * station position.
+ * here instead; the approval tests themselves place sheet instances through the engine.
  *
  * `to_date` is the one inclusive upper bound in this schema (`delegation_range:
  * from_date <= to_date`, 0105) — never `[from, to)` — so a delegation whose `to_date`

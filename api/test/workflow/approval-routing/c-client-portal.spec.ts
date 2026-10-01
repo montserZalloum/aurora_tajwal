@@ -15,7 +15,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
 
-  it('lists the sheet at the linked client station and approves through the shared engine without legacy client items', async () => {
+  it('lists and approves the client station through the same daily-sheet instance', async () => {
     const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
     const sheet = world.sheets[0]!
     const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
@@ -52,12 +52,12 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
       route: [],
     })
     expect(act.status, act.text).toBe(200)
-    const { rows: legacyItems } = await ownerPool().query(
-      `SELECT ca.id FROM client_approval ca JOIN attendance_record ar ON ar.id = ca.attendance_record_id
-        WHERE ar.department_id = $1 AND ar.entry_date = $2::date`,
-      [world.org.openDepartmentId, sheet.entryDate],
+    const { rows: completed } = await ownerPool().query<{ state: string }>(
+      `SELECT state FROM approval_instance WHERE daily_sheet_id = $1 AND state <> 'superseded'
+        ORDER BY cycle DESC LIMIT 1`,
+      [sheet.id],
     )
-    expect(legacyItems).toEqual([])
+    expect(completed[0]?.state).toBe('completed')
   })
 
   it('serves the changed-sheet diff and client notification link at the receiving station', async () => {

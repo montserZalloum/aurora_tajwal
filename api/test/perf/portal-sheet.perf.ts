@@ -77,7 +77,6 @@ describe(`phase-6 gate §4 (authored) · client-portal daily sheet, ${HEADCOUNT}
         entryDate: DATE,
         payableSeconds: 8 * 3600,
         deviceSeconds: 8 * 3600,
-        status: 'captured',
       })
       seeded.push(record.id)
     }

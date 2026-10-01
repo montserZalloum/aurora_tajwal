@@ -25,6 +25,7 @@ import { seedAttendanceMonthFixture, seedAttendanceRecordFixture } from '../p3/i
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { ownerPool } from '../../setup.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
 
 /**
  * `analysis-world.ts` — the shared world builder for the T04 analysis/infrastructure lane
@@ -502,17 +503,14 @@ export async function seedRunRecords(options: {
       { actorId: 'p7-t09-fixture', actorRole: 'system', realm: 'staff', requestId: 'p7-t09-fixture' },
     )
   }
-  // PD-452: only the landed workflow's approved status is eligible for billing;
-  // seedAttendanceMonthFixture deliberately creates captured records, so this fixture
-  // completes the subject after phase 4 writes its persisted day classifications.
-  await ownerPool().query(
-    `UPDATE attendance_record
-        SET status = 'approved'
-      WHERE employment_contract_id = ANY($1::text[])
-        AND entry_date >= $2::date
-        AND entry_date < ($2::date + INTERVAL '1 month')`,
-    [options.contractIds, `${options.period}-01`],
+  // Billing subjects are approved by the workflow engine after classifications settle.
+  const { rows: departments } = await ownerPool().query<{ department_id: string }>(
+    `SELECT DISTINCT department_id FROM employment_contract WHERE id = ANY($1::text[])`,
+    [options.contractIds],
   )
+  for (const { department_id } of departments) {
+    await completeDepartmentDaysFixture({ departmentId: department_id, yearMonth: options.period })
+  }
   return recordCount
 }
 
@@ -597,17 +595,15 @@ export async function seedK1StatementRecords(options: {
     }
   }
 
-  // PD-452: captured is evidence, not billing input; the workflow's approval path leaves
-  // the record at approved, which is the only status the billing run selects.  The payable
-  // layer setting is the same guard used by phase 3's fixture, so this helper changes only
-  // the phase-3 subject before the phase-4 runner reads it.
+  // The payable-layer setting is the same guard used by phase 3's fixture. Approval is
+  // completed through the workflow after all fingerprinted attendance content is final.
   const client = await ownerPool().connect()
   try {
     await client.query('BEGIN')
     await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
     await client.query(
       `UPDATE attendance_record ar
-          SET status = 'approved', payable_seconds = input.payable_seconds
+          SET payable_seconds = input.payable_seconds
          FROM jsonb_to_recordset($1::jsonb) AS input(id text, payable_seconds int)
         WHERE ar.id = input.id
           AND ar.employment_contract_id = ANY($2::text[])`,
@@ -665,6 +661,13 @@ export async function seedK1StatementRecords(options: {
     }]
   })
   await seedDayClassificationRows(dayRows)
+  const { rows: departments } = await ownerPool().query<{ department_id: string }>(
+    'SELECT DISTINCT department_id FROM employment_contract WHERE id = ANY($1::text[])',
+    [contractIds],
+  )
+  for (const { department_id } of departments) {
+    await completeDepartmentDaysFixture({ departmentId: department_id, yearMonth: options.period })
+  }
 }
 
 /** The period's approved attendance records must exist before `BillingRunService.start`. */

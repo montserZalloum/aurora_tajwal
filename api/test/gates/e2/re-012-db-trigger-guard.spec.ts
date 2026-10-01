@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultLegalEntityId, seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
-import { seedChainFixture, seedSubjectAtStation } from '../../fixtures/p6/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -16,7 +16,6 @@ import { ownerPool } from '../../setup.js'
  */
 
 const CLOSED_ENTRY_DATE = `${P5_PERIOD_MAY}-10`
-const CLOSED_CONTROL_DATE = '2026-04-10'
 const OPEN_PERIOD = '2026-06'
 const OPEN_ENTRY_DATE = `${OPEN_PERIOD}-10`
 
@@ -188,7 +187,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     expect(rows).toHaveLength(1)
   })
 
-  it('allows proposed-period workflow status/sign transitions but still blocks the same status change when closed', async () => {
+  it('completes a proposed-period workflow on its instance without changing attendance source version', async () => {
     const proposed = await seedWorld(111, 'proposed')
     const proposedRecord = await seedAttendanceRecordFixture({
       employmentContractId: proposed.contract.id,
@@ -196,35 +195,23 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
-      status: 'captured',
     })
-    const chain = await seedChainFixture({
-      n: 111,
-      scopeKind: 'department',
-      scopeRef: proposed.org.openDepartmentId,
-      clientApprovalEnabled: false,
-    })
-    const station = chain.stations[0]
-    if (!station) throw new Error('workflow trigger fixture must have a first station')
-    await expect(seedSubjectAtStation({ recordId: proposedRecord.id, stationId: station.id })).resolves.toMatchObject({
-      recordId: proposedRecord.id,
-    })
-    await expect(ownerPool().query(
-      `UPDATE attendance_record SET escalated_at = now() WHERE id = $1`, [proposedRecord.id],
-    )).resolves.toBeDefined()
-
-    const closed = await seedWorld(112, 'closed', '2026-04')
-    const closedRecord = await seedAttendanceRecordFixture({
-      employmentContractId: closed.contract.id,
-      departmentId: closed.contract.departmentId!,
-      entryDate: CLOSED_CONTROL_DATE,
-      deviceSeconds: 28800,
-      payableSeconds: 0,
-      status: 'captured',
-    })
-    await expect(ownerPool().query(
-      "UPDATE attendance_record SET status = 'approved' WHERE id = $1", [closedRecord.id],
-    )).rejects.toThrow(/closed.*inputs are frozen after close/s)
+    const { rows: before } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [proposedRecord.id],
+    )
+    await completeDepartmentDaysFixture({ departmentId: proposed.org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
+    const { rows: instance } = await ownerPool().query<{ state: string; approved_fingerprint: string | null }>(
+      `SELECT state, approved_fingerprint FROM approval_instance
+        WHERE daily_sheet_id = (SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date)
+        ORDER BY cycle DESC LIMIT 1`,
+      [proposed.org.openDepartmentId, CLOSED_ENTRY_DATE],
+    )
+    const { rows: after } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [proposedRecord.id],
+    )
+    expect(instance[0]?.state).toBe('completed')
+    expect(instance[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(after[0]?.version).toBe(before[0]?.version)
   })
 })
 

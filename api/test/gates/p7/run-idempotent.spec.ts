@@ -7,6 +7,8 @@ import {
   seedEngineSubject,
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -63,6 +65,7 @@ describe('P7 gate · billing run idempotency (gate.md:19)', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
 
     const input = {
       scope: { commercial_contract_id: subject.org.commercialContractId },
@@ -109,6 +112,7 @@ describe('P7 gate · billing run idempotency (gate.md:19)', () => {
         ruleSetVersion: 1,
       },
     ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     const input = {
       scope: { commercial_contract_id: subject.org.commercialContractId },
       period: PERIOD,
@@ -121,6 +125,15 @@ describe('P7 gate · billing run idempotency (gate.md:19)', () => {
               authorised_overtime_seconds = $3 WHERE attendance_record_id = $1`,
       [record.id, 7 * HOUR, 3 * HOUR],
     )
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    const approvals = await readAttendanceDayApprovals(ownerPool(), {
+      legalEntityId: subject.org.legalEntityId,
+      attendanceRecordIds: [record.id],
+    })
+    expect(approvals[0], 'the changed sheet must be completed through the workflow engine').toMatchObject({
+      approved: true,
+      reason: 'approved',
+    })
 
     const second = await runService.start(input, writeCtx())
     expect(second.run_id, 'a changed input snapshot is a NEW run').not.toBe(first.run_id)
@@ -138,6 +151,6 @@ describe('P7 gate · billing run idempotency (gate.md:19)', () => {
       [record.id],
     )
     const overtime = live.find((line) => line.hour_class === 'overtime')
-    expect(overtime?.quantity_seconds, 'the re-created overtime line carries the new 3 h').toBe(3 * HOUR)
+    expect(overtime?.quantity_seconds, `the re-created overtime line carries the new 3 h; live=${JSON.stringify(live)}`).toBe(3 * HOUR)
   })
 })

@@ -247,6 +247,44 @@ describe('corrections-rules — R-27 lifecycle invariants', () => {
     expect(new Dec(note.lines[0]?.unit_rate ?? '0').eq(new Dec('4'))).toBe(true)
   })
 
+  it('gates each manual credit-note attendance line on the current completed cycle', async () => {
+    const world = await seedCorrectionsWorld('credit_note')
+    const issued = await issueJuly(world)
+    const person = personNamed(world, 'أحمد علي')
+    const { rows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM billing_line
+        WHERE invoice_id = $1 AND employment_contract_id = $2
+          AND entry_date = '2026-07-10'::date AND source_kind = 'attendance'
+          AND adjusts_billing_line_id IS NULL
+        ORDER BY id LIMIT 1`,
+      [issued.invoice.id, person.contractId],
+    )
+    const lineId = rows[0]?.id
+    if (!lineId) throw new Error('corrections-rules: no attendance source line for manual gate')
+    await reopenDay(
+      world,
+      person.id,
+      '2026-07-10',
+      [
+        { kind: 'basic', seconds: 8 * HOUR },
+        { kind: 'authorised_overtime', seconds: 4 * HOUR },
+      ],
+      writeContext(world.readerUserId, 'manual credit-note approval gate'),
+      { completeApproval: false },
+    )
+    const reasonCodeId = await seedBillingReason('MANUAL_CREDIT_NOTE_GATE')
+    await expect(
+      createCreditNoteService().create(
+        issued.invoice.id,
+        { lines: [{ billing_line_id: lineId, quantity: '4.0000' }], reason_code_id: reasonCodeId },
+        writeContext(world.readerUserId, 'manual correction credit note'),
+      ),
+    ).rejects.toMatchObject({
+      code: 'ApprovalChainIncomplete',
+      details: { count: 1, reason_counts: { returned: 1 } },
+    })
+  })
+
   it('uses a carried correction rate when a previously added class disappears', async () => {
     const world = await seedDocumentsWorld({
       names: ['ماهر كفنيّ'],
@@ -559,7 +597,7 @@ describe('corrections-rules — R-27 lifecycle invariants', () => {
     expect(status[0]?.status).toBe('applied')
   })
 
-  it('routes a correction on a superseded invoice to the live replacement and applies it there', async () => {
+  it('routes a correction to the live supersede replacement but refuses its stale approval basis', async () => {
     const world = await seedCorrectionsWorld('next_period_adjustment')
     const issued = await issueJuly(world)
     const reason = await seedBillingReason('RULE_LIVE_REPLACEMENT')
@@ -597,36 +635,29 @@ describe('corrections-rules — R-27 lifecycle invariants', () => {
       status: 'routed',
     })
 
-    const issuedReplacement = await createInvoiceService().issue(
+    // The positive supersede copy was priced under the original approval. Once
+    // the source day changes and completes a new cycle, PD-657 requires a fresh
+    // billing basis; a correction routed to that replacement cannot make the
+    // historical copy current by itself.
+    await expect(createInvoiceService().issue(
       replacement.id,
       {},
-      writeContext(world.readerUserId, 'issue replacement'),
+      writeContext(world.readerUserId, 'issue stale-basis replacement'),
+    )).rejects.toMatchObject({
+      code: 'BillingApprovalBasisChanged',
+      details: { reason: 'changed_since_billing_run', count: 1 },
+    })
+    const { rows: unchanged } = await ownerPool().query<{
+      invoice_status: string
+      correction_status: string
+    }>(
+      `SELECT i.status AS invoice_status, bc.status AS correction_status
+         FROM invoice i
+         JOIN billing_correction bc ON bc.id = $2
+        WHERE i.id = $1`,
+      [replacement.id, correctionId],
     )
-    expect(issuedReplacement.invoice.status).toBe('issued')
-    expect(new Dec(issuedReplacement.invoice.subtotal_adjustments).isZero()).toBe(false)
-    const { rows: applied } = await ownerPool().query<{ status: string }>(
-      'SELECT status FROM billing_correction WHERE id = $1',
-      [correctionId],
-    )
-    expect(applied[0]?.status).toBe('applied')
-
-    // Superseding the now-corrected replacement must carry its applied correction in
-    // `subtotal_adjustments`; the positive supersede copy is not a fresh correction.
-    const secondReason = await seedBillingReason('RULE_CARRY_CORRECTION')
-    await createInvoiceService().supersede(
-      replacement.id,
-      { reason_code_id: secondReason },
-      writeContext(world.readerUserId, 'request corrected replacement supersede'),
-    )
-    const carried = await createInvoiceService().approveSupersede(
-      replacement.id,
-      {},
-      writeContext(world.approverUserId, 'approve corrected replacement supersede'),
-    )
-    expect(carried.replacement_invoice).not.toBeNull()
-    expect(new Dec(carried.replacement_invoice?.subtotal_adjustments ?? '0').eq(
-      new Dec(issuedReplacement.invoice.subtotal_adjustments),
-    )).toBe(true)
+    expect(unchanged[0]).toEqual({ invoice_status: 'draft', correction_status: 'routed' })
   })
 
   it('refuses a supersede request while a correction remains open on the invoice', async () => {
@@ -849,6 +880,42 @@ describe('corrections-rules — R-27 lifecycle invariants', () => {
     ).rejects.toMatchObject({
       status: 409,
       details: { reason: expect.stringMatching(/^(held|no_rate)$/) },
+    })
+    const { rows } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM billing_correction WHERE id = $1',
+      [correctionId],
+    )
+    expect(rows[0]?.status).toBe('awaiting_choice')
+  })
+
+  it('refuses a client correction choice until the source day completes its new approval cycle', async () => {
+    const world = await seedCorrectionsWorld('client_choice')
+    await issueJuly(world)
+    const person = personNamed(world, 'أحمد علي')
+    await flipAhmed(world, 4 * HOUR)
+    const detected = await createCorrectionDetector().detect(writeContext(world.readerUserId))
+    const correctionId = detected.correction_ids[0]
+    if (!correctionId) throw new Error('corrections-rules: no client-choice correction')
+    await reopenDay(
+      world,
+      person.id,
+      '2026-07-10',
+      [
+        { kind: 'basic', seconds: 8 * HOUR },
+        { kind: 'authorised_overtime', seconds: 5 * HOUR },
+      ],
+      writeContext(world.readerUserId, 'client choice approval gate'),
+      { completeApproval: false },
+    )
+    await expect(
+      createCorrectionService().choose(
+        correctionId,
+        { policy: 'credit_note' },
+        writeContext(world.readerUserId, 'choose before approval completes'),
+      ),
+    ).rejects.toMatchObject({
+      code: 'ApprovalChainIncomplete',
+      details: { count: 1, reason_counts: { returned: 1 } },
     })
     const { rows } = await ownerPool().query<{ status: string }>(
       'SELECT status FROM billing_correction WHERE id = $1',

@@ -34,7 +34,7 @@ import {
   readClassificationCoverage,
   readClassificationCoverageGaps,
 } from '../../../operations/classification/index.js'
-import { computeRun, ensureActor, markRunFailed } from './compute.js'
+import { computeRun, ensureActor, markRunFailed, notifyRunFinished } from './compute.js'
 import {
   computeInputsHash,
   readPayrollClassificationScope,
@@ -42,7 +42,11 @@ import {
   type PayrollInputs,
 } from './inputs.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
-import { unapprovedDaysBlocker } from '../close/support.js'
+import {
+  unapprovedDaysBlockerForCycle,
+  unapprovedDaysBlockerForPeriodRun,
+  type BlockingItem,
+} from '../close/support.js'
 import { assertBookingMonthOpen, isBookingMonthLocked } from '../close/booking-month-lock.js'
 
 /**
@@ -629,9 +633,40 @@ export function createPayrollRunService() {
             ],
           )
 
-          // Reclassify and gate immediately before the input reader, inside this same Tx 1.
-          // A refusal rolls the inserted row, classifications and refresh marks back together.
+          // Reclassify before the approval gate: classification can change fingerprinted
+          // sheet content, so payment start must see the post-classification approval state.
           const classified = await classifyAndReadPayrollCoverage(runId, ruleSet.id, ctx)
+          if (input.version_kind === 'payment') {
+            let approvalBlocker: BlockingItem | null = null
+            if (scope.accountingPeriodId) {
+              const { rows: periods } = await tx.query<{
+                legal_entity_id: string
+                department_id: string
+                year_month: string
+              }>(
+                'SELECT legal_entity_id, department_id, trim(year_month::text) AS year_month FROM accounting_period WHERE id = $1',
+                [scope.accountingPeriodId],
+              )
+              const period = periods[0]
+              approvalBlocker = period ? await unapprovedDaysBlockerForPeriodRun(tx, {
+                legalEntityId: period.legal_entity_id,
+                departmentId: period.department_id,
+                yearMonth: period.year_month,
+                employmentContractIds: classified.contractIds,
+                runId,
+                basisMode: 'capture',
+              }) : null
+            } else if (scope.payCycleId) {
+              approvalBlocker = await unapprovedDaysBlockerForCycle(tx, {
+                legalEntityId: scope.legalEntityId,
+                payCycleId: scope.payCycleId,
+                employmentContractIds: classified.contractIds,
+                runId,
+                basisMode: 'capture',
+              })
+            }
+            if (approvalBlocker) throw new BlockingItems({ items: [approvalBlocker] })
+          }
           const totalGaps = classified.coverage.missing + classified.coverage.stale
           if (totalGaps > 0) {
             const gapPeople = await readPayrollClassificationGapPeople(tx, scope.legalEntityId, classified.gaps)
@@ -875,26 +910,104 @@ export function createPayrollRunService() {
 
     async freeze(runId: string, ctx: WriteContext): Promise<FreezePayrollRunResponse> {
       const scope = scopeFromWrite(ctx)
-      const run = await loadRunScoped(scope, runId)
-      if (run.version_kind !== 'payment') {
-        throw new Error('freeze: only the payment version of a run can be frozen (spec §2.17)')
-      }
-      // PD-624: the payment run is final only once every person-day of its month is approved
-      // up to payroll intake — the same entry (and predicate) the close's blocker list uses.
-      if (run.accounting_period_id) {
-        const blocker = await withTransaction(async (tx) => {
-          const { rows } = await tx.query<{ legal_entity_id: string; department_id: string; year_month: string }>(
-            'SELECT legal_entity_id, department_id, year_month FROM accounting_period WHERE id = $1',
+      await withTransaction(async (tx) => {
+        const runQuery = scoped(
+          {
+            text: `SELECT id, legal_entity_id, accounting_period_id, pay_cycle_id,
+                          version_kind, sequence, status
+                     FROM payroll_run WHERE id = $1`,
+            values: [runId],
+          },
+          scope,
+          { legal_entity: 'legal_entity_id' },
+        )
+        const { rows: runs } = await tx.query<{
+          id: string
+          legal_entity_id: string
+          accounting_period_id: string | null
+          pay_cycle_id: string | null
+          version_kind: string
+          sequence: number
+          status: string
+        }>(`${runQuery.text} FOR UPDATE`, runQuery.values)
+        const run = runs[0]
+        if (!run) throw new Error(`payroll run ${runId} does not exist`)
+        if (run.version_kind !== 'payment' || run.status !== 'completed') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن تجميد إلا نسخة دفع مكتملة',
+            messageEn: 'only a completed payment run can be frozen',
+            details: { run_id: run.id, version_kind: run.version_kind, status: run.status },
+          })
+        }
+
+        const { rows: latestRuns } = await tx.query<{ id: string }>(
+          `SELECT id FROM payroll_run
+            WHERE accounting_period_id IS NOT DISTINCT FROM $1
+              AND pay_cycle_id IS NOT DISTINCT FROM $2
+              AND version_kind = 'payment'
+              AND status <> 'failed'
+            ORDER BY sequence DESC LIMIT 1`,
+          [run.accounting_period_id, run.pay_cycle_id],
+        )
+        if (latestRuns[0]?.id !== run.id) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن تجميد إلا أحدث نسخة دفع في النطاق',
+            messageEn: 'only the latest live payment run in this scope can be frozen',
+            details: { run_id: run.id, latest_run_id: latestRuns[0]?.id ?? null },
+          })
+        }
+
+        let blocker: BlockingItem | null = null
+        if (run.accounting_period_id) {
+          const { rows: periods } = await tx.query<{
+            legal_entity_id: string
+            department_id: string
+            year_month: string
+          }>(
+            'SELECT legal_entity_id, department_id, trim(year_month::text) AS year_month FROM accounting_period WHERE id = $1',
             [run.accounting_period_id],
           )
-          return rows[0] ? unapprovedDaysBlocker(tx, rows[0]) : null
-        })
+          const period = periods[0]
+          blocker = period ? await unapprovedDaysBlockerForPeriodRun(tx, {
+            legalEntityId: period.legal_entity_id,
+            departmentId: period.department_id,
+            yearMonth: period.year_month,
+            runId: run.id,
+            basisMode: 'compare',
+          }) : null
+        } else if (run.pay_cycle_id) {
+          blocker = await unapprovedDaysBlockerForCycle(tx, {
+            legalEntityId: run.legal_entity_id,
+            payCycleId: run.pay_cycle_id,
+            runId: run.id,
+            basisMode: 'compare',
+          })
+        }
         if (blocker) throw new BlockingItems({ items: [blocker] })
-      }
-      await appPool().query(
-        `UPDATE payroll_run SET frozen = true, status = 'frozen' WHERE id = $1`,
-        [runId],
-      )
+
+        const { rowCount } = await tx.query(
+          `UPDATE payroll_run SET frozen = true, status = 'frozen'
+            WHERE id = $1 AND legal_entity_id = $2
+              AND version_kind = 'payment' AND status = 'completed'`,
+          [run.id, run.legal_entity_id],
+        )
+        if (rowCount !== 1) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'تغيّرت حالة نسخة الدفع — أعد تحميلها قبل التجميد',
+            messageEn: 'payment run status changed before freeze; reload and retry',
+            details: { run_id: run.id },
+          })
+        }
+      })
+      // PD-656 makes a frozen payment version the settlement source. Re-run the finish
+      // reaction now that this version is visible to the settlement selector.
+      await notifyRunFinished(runId, ctx)
       return { run_id: runId, frozen: true, status: 'frozen' }
     },
   }

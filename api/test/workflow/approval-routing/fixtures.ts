@@ -31,7 +31,6 @@ export async function seedRoutingWorld(
       entryDate,
       payableSeconds: 28_800,
       deviceSeconds: 28_800,
-      status: 'captured',
     })
     const sheet = await seedDailySheetFixture({
       departmentId: org.openDepartmentId,

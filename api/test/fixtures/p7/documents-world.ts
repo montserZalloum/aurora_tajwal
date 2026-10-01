@@ -9,11 +9,18 @@ import {
   type OrgFixture,
 } from '../p1/index.js'
 import { seedAttendanceRecordFixture } from '../p3/index.js'
+import {
+  completeDepartmentDaysFixture,
+  registerApprovalFixtureHooks,
+} from '../approval/complete-sheets.js'
 import { seedRosterCoverFixture } from '../p2/index.js'
 import { lineAmount } from '../../../src/money/billing/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+import { recheckSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
+import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
 
 /**
  * `documents-world.ts` — the shared arrange world for the P7-T04β DOCUMENTS lane
@@ -195,7 +202,9 @@ export async function addAttendanceDay(
   personId: string,
   entryDate: string,
   buckets: readonly DocBucket[],
+  options: { completeApproval?: boolean } = {},
 ): Promise<DocDay> {
+  registerApprovalFixtureHooks()
   const person = world.people.find((p) => p.id === personId)
   if (!person) throw new Error(`documents-world: person ${personId} is not in the world`)
   const period = entryDate.slice(0, 7)
@@ -207,6 +216,19 @@ export async function addAttendanceDay(
     entryDate,
     payableSeconds: 0,
   })
+
+  if (options.completeApproval !== false) {
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: period })
+  }
+  const approval = options.completeApproval === false
+    ? null
+    : (await readAttendanceDayApprovals(ownerPool(), {
+        legalEntityId: world.org.legalEntityId,
+        attendanceRecordIds: [record.id],
+      }))[0]
+  if (options.completeApproval !== false && (!approval?.approved || !approval.approval_instance_id || !approval.approved_fingerprint)) {
+    throw new Error(`documents-world: attendance record ${record.id} has no completed approval basis`)
+  }
 
   const byClass: Record<DocHourClass, number> = {
     regular: 0,
@@ -262,6 +284,8 @@ export async function addAttendanceDay(
       amount: money.amount,
       billable: true,
       status: 'draft',
+      approval_instance_id: approval?.approval_instance_id ?? null,
+      approved_fingerprint: approval?.approved_fingerprint ?? null,
     })
     lineIds.push(lineId)
   }
@@ -391,7 +415,9 @@ export async function addPhase4Day(
   personId: string,
   entryDate: string,
   buckets: readonly Phase4Bucket[],
+  options: { completeApproval?: boolean } = {},
 ): Promise<Phase4Day> {
+  registerApprovalFixtureHooks()
   const person = world.people.find((p) => p.id === personId)
   if (!person) throw new Error(`documents-world: person ${personId} is not in the world`)
   const period = entryDate.slice(0, 7)
@@ -460,7 +486,19 @@ export async function addPhase4Day(
   })
 
   await writeClassificationsViaWriter([record.id], writeContext(world.readerUserId))
-  const lineIds = await priceClassification(world, record.id, period)
+  if (options.completeApproval !== false) {
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: period })
+  }
+  const approval = options.completeApproval === false
+    ? null
+    : (await readAttendanceDayApprovals(ownerPool(), {
+        legalEntityId: world.org.legalEntityId,
+        attendanceRecordIds: [record.id],
+      }))[0]
+  if (options.completeApproval !== false && (!approval?.approved || !approval.approval_instance_id || !approval.approved_fingerprint)) {
+    throw new Error(`documents-world: attendance record ${record.id} has no completed approval basis`)
+  }
+  const lineIds = await priceClassification(world, record.id, period, approval)
   return { recordId: record.id, dayClassificationId, lineIds }
 }
 
@@ -486,6 +524,7 @@ export async function reopenDay(
   entryDate: string,
   buckets: readonly Phase4Bucket[],
   ctx: WriteContext,
+  options: { completeApproval?: boolean } = {},
 ): Promise<void> {
   const person = world.people.find((p) => p.id === personId)
   if (!person) throw new Error(`documents-world: person ${personId} is not in the world`)
@@ -500,8 +539,14 @@ export async function reopenDay(
   for (const bucket of buckets) byBucket[bucket.kind] += bucket.seconds
   const overtime = byBucket.authorised_overtime + byBucket.unauthorised_overtime
 
-  const { rows } = await ownerPool().query<{ record_id: string; day_id: string }>(
-    `SELECT dc.attendance_record_id AS record_id, dc.id AS day_id
+  const { rows } = await ownerPool().query<{
+    record_id: string
+    day_id: string
+    legal_entity_id: string
+    department_id: string
+  }>(
+    `SELECT dc.attendance_record_id AS record_id, dc.id AS day_id,
+            ar.legal_entity_id, ar.department_id
        FROM day_classification dc
        JOIN attendance_record ar ON ar.id = dc.attendance_record_id
       WHERE ar.person_id = $1 AND ar.entry_date = $2`,
@@ -548,6 +593,16 @@ export async function reopenDay(
   }
 
   await writeClassificationsViaWriter([row.record_id], ctx)
+  if (row.department_id) {
+    await withTransaction((tx) => recheckSheets(tx, [{ departmentId: row.department_id, sheetDate: entryDate }], {
+      legalEntityId: row.legal_entity_id,
+      actorId: ctx.actorId,
+      source: 'user',
+    }))
+    if (options.completeApproval !== false) {
+      await completeDepartmentDaysFixture({ departmentId: row.department_id, yearMonth: entryDate.slice(0, 7) })
+    }
+  }
   void person
 }
 
@@ -560,6 +615,7 @@ async function priceClassification(
   world: DocumentsWorld,
   recordId: string,
   period: string,
+  approval: { approval_instance_id: string | null; approved_fingerprint: string | null } | null | undefined,
 ): Promise<string[]> {
   const { rows } = await ownerPool().query<{
     id: string
@@ -618,6 +674,8 @@ async function priceClassification(
       amount: money.amount,
       billable: true,
       status: 'draft',
+      approval_instance_id: approval?.approval_instance_id ?? null,
+      approved_fingerprint: approval?.approved_fingerprint ?? null,
     })
     lineIds.push(lineId)
   }

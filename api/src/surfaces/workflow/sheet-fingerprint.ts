@@ -87,7 +87,7 @@ export function buildSheetFingerprint(rows: readonly SheetSnapshotRow[]): string
 }
 
 export async function loadDailySheetSnapshot(
-  tx: Tx,
+  tx: Pick<Tx, 'query'>,
   dailySheetId: string,
 ): Promise<{ rows: SheetSnapshotRow[]; fingerprint: string }> {
   const { rows } = await tx.query<SheetSnapshotRow>(
@@ -152,7 +152,7 @@ export async function loadDailySheetSnapshot(
 
 /** Load the worker-day rows for a paged set of sheets with one query. */
 export async function loadDailySheetSnapshots(
-  tx: Tx,
+  tx: Pick<Tx, 'query'>,
   dailySheetIds: readonly string[],
 ): Promise<Map<string, { rows: SheetSnapshotRow[]; fingerprint: string }>> {
   const result = new Map<string, { rows: SheetSnapshotRow[]; fingerprint: string }>()

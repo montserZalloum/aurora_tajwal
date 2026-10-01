@@ -30,6 +30,7 @@ import {
   quotationRowSchema,
 } from './rows.js'
 import { classificationSourceParameters } from '../rules/templates/classification_source.js'
+import { attendanceApprovalReasonCountsSchema } from '../workflow/attendance-approval.js'
 
 /**
  * The wire contracts of the billing module (phase-7 spec §4). One schema per route,
@@ -102,6 +103,8 @@ export const billingRunCountsSchema = z.strictObject({
   lines_by_hour_class: z.record(z.string(), count),
   held: count,
   no_rate: count,
+  approval_incomplete: count,
+  approval_incomplete_by_reason: attendanceApprovalReasonCountsSchema,
 })
 export type BillingRunCounts = z.infer<typeof billingRunCountsSchema>
 
@@ -298,11 +301,13 @@ export const invoiceBlockerSchema = z.strictObject({
   kind: z.enum([
     'held_lines',
     'open_queue_items',
-    'client_approval_outstanding',
+    'approval_chain_incomplete',
+    'changed_since_billing_run',
     'no_lines',
   ]),
   message_ar: z.string().min(1),
   count: count.optional(),
+  reason_counts: attendanceApprovalReasonCountsSchema.optional(),
 })
 export type InvoiceBlocker = z.infer<typeof invoiceBlockerSchema>
 

@@ -74,7 +74,7 @@ async function fileScenario(net: string, placeholder: string) {
 }
 
 async function newerRun(s: Awaited<ReturnType<typeof fileScenario>>, net: string) {
-  const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: s.period.id, sequence: 1 })
+  const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: s.period.id, sequence: 1, status: 'frozen' })
   await seedPayslipFixture({
     payrollRunId: run.id,
     personId: s.month.person.id,

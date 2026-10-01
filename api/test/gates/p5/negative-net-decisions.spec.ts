@@ -365,6 +365,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       [suspendedRun.run_id, month.person.id],
     )
     expect(suspended[0]).toMatchObject({ run_status: 'completed', slip_status: 'suspended', halt_reason: 'negative_net_suspended', net: '0.0000', decision_lines: '0' })
+    await runs.freeze(suspendedRun.run_id, CTX)
     await expect(createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX))
       .rejects.toMatchObject({ status: 409 })
     const { rows: openItem } = await ownerPool().query<{ status: string; amount: string }>(
@@ -623,8 +624,13 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       `SELECT status FROM payroll_run WHERE id = $1`, [consumedRun.run_id],
     )
     expect(status[0]?.status).toBe('completed')
+    await createPayrollRunService().freeze(consumedRun.run_id, CTX)
+    const { rows: frozenStatus } = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM payroll_run WHERE id = $1`, [consumedRun.run_id],
+    )
+    expect(frozenStatus[0]?.status).toBe('frozen')
 
-    await expect(voidAppliedDecision(overrideId), 'a completed payment version has consumed this obligation')
+    await expect(voidAppliedDecision(overrideId), 'a frozen payment version has consumed this obligation')
       .rejects.toMatchObject({ code: 'NegativeNetDecisionLocked', status: 409 })
     const { rows: unchanged } = await ownerPool().query<{ override_status: string; carry_status: string }>(
       `SELECT o.status AS override_status, c.status AS carry_status

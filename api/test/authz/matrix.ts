@@ -470,7 +470,6 @@ export const PERMISSIONS = [
   'billing.run.start',
   'billing.invoice.manage',
   'billing.invoice.issue',
-  'billing.invoice.issue_without_client_approval',
   'billing.invoice.supersede',
   'billing.credit_note.manage',
   'billing.credit_note.approve',
@@ -590,8 +589,6 @@ export const SENSITIVE_PERMISSIONS = [
   // document the client will be billed from, and each is irreversible by editing a draft:
   //   · `billing.invoice.issue` — assigns the legal entity's sequence number, freezes the
   //     lines and the snapshot; spec §2.6 bolds it «sensitive, reason optional, audited».
-  //   · `billing.invoice.issue_without_client_approval` — overrides an unpassed client
-  //     station (FR-WFL-4): the invoice moves without the client's signature.
   //   · `billing.invoice.supersede` — a full credit note + a replacement, atomically.
   //   · `billing.credit_note.manage` / `billing.credit_note.approve` — the two hands of a
   //     correction on an issued invoice (the CHECK still forbids one ACTOR doing both).
@@ -603,7 +600,6 @@ export const SENSITIVE_PERMISSIONS = [
   'billing.credit_note.approve',
   'billing.credit_note.manage',
   'billing.invoice.issue',
-  'billing.invoice.issue_without_client_approval',
   'billing.invoice.supersede',
   'billing.quotation.accept',
   // Phase 8: verify, explain, post, internal close and override migration require reasons.
@@ -2546,13 +2542,6 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
   },
   // SENSITIVE. The invoice lifecycle's irrevocable half (spec §2.6, §7 security).
   'billing.invoice.issue': {
-    super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
-    department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
-    internal_auditor: D, data_entry: D,
-    external_client_admin: D, employee_self_service: D,
-  },
-  // SENSITIVE. FR-WFL-4's override: issue without the client station's approval.
-  'billing.invoice.issue_without_client_approval': {
     super_admin: A, project_manager: A, site_manager: D, site_supervisor: D,
     department_head: D, hr: D, payroll_accountant: D, external_client_rep: D,
     internal_auditor: D, data_entry: D,

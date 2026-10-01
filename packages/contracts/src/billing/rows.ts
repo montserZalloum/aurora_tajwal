@@ -190,7 +190,6 @@ export const invoiceRowSchema = z.strictObject({
   superseded_by_invoice_id: id.nullable(),
   supersedes_invoice_id: id.nullable(),
   issued_snapshot: z.record(z.string(), z.unknown()).nullable(),
-  client_approval_ref: z.string().nullable(),
   line_row_count: nonNegativeInt,
   created_by: z.string().nullable(),
   created_at: instantString,

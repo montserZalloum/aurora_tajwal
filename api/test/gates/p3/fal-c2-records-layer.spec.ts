@@ -701,7 +701,6 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         // rejection with nowhere to fall back to actually leaves behind; the point
         // of the case (PD-276/PD-197 — a rejected record still counts toward the
         // person-day sum) does not turn on which of the two it is.
-        status: 'captured',
       })
       expect(captured.outOfRoster).toBe(false)
       expect(rejected.outOfRoster).toBe(false)

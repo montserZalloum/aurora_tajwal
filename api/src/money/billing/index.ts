@@ -114,7 +114,7 @@ import type { WriteContext } from '../../platform/db/repository.js'
 
 export {
   AmbiguousRuleResolution,
-  ClientApprovalOutstanding,
+  ApprovalChainIncomplete,
   HeldLines,
   InvoiceImmutable,
   NoBillingRate,
@@ -515,16 +515,11 @@ export { owedBy } from './not-implemented.js'
 // barrel and never re-implements a truncation (R-6).
 export { grandTotal, lineAmount, taxAmount } from './amounts.js'
 
-/* ───────────────────────────────── the issue's client-approval registry (WFL → BIL) */
-//
-// `surfaces/workflow/subscriptions/invoice-client-approval.ts` registers on this through the
-// barrel — the shape payroll's `closeHooks` set (`money/payroll/index.ts`, P6-T11b).
+/* ───────────────────────────────── attendance approval registry (WFL → BIL) */
 export {
-  billingRunClientApprovalHooks,
-  invoiceClientApprovalHooks,
-  type BillingRunClientApprovalEvent,
-  type BillingRunClientApprovalVerdict,
-  type InvoiceClientApprovalEvent,
-  type InvoiceClientApprovalRecord,
-  type InvoiceClientApprovalVerdict,
-} from './invoices/client-approval-hooks.js'
+  attendanceApprovalHooks,
+  assertAttendanceApprovalsComplete,
+  readAttendanceApprovals,
+  summarizeIncompleteAttendanceApprovals,
+} from './invoices/attendance-approval-hooks.js'
+export type { AttendanceApprovalEvent, AttendanceApprovalVerdict } from './invoices/attendance-approval-hooks.js'

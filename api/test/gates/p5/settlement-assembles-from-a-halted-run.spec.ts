@@ -15,24 +15,23 @@ import {
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * `P5-FIX-05` (d) — a halt is a PERSON's condition, never the run's population's (T27-H §5.3).
+ * PD-656 re-pin: settlement reads only a frozen payment run. A halted PERSON'S slip stays
+ * excluded inside that run; one halted slip does not exclude another person's computed slip.
  *
  * Sources, line by line:
  *   · spec.md:389-396 (§2.1 compute) — `halt(person, reason) -- slip status halted`; the
  *     person-level pass «halt[s] the PERSON on negative»; `run.status := completed (or
  *     halted if any halt)`. The run's `halted` is the ROLL-UP of its persons' halts; every
  *     other person's slip is `computed`, exactly as in a completed run.
- *   · spec.md:601-603 (§2.17) — «halted slips block» the CLOSE, listed by kind with an
- *     owner; nothing blocks the other persons' settlements.
+ *   · PD-656 / F-1 — only a frozen payment run is a settlement source.
  *   · spec.md:620 (INV-12) — a negative summed net «halts the person into
  *     `review_queue(negative_net)`».
- *   · settlement.service.ts — the assemble selected slips only from runs
- *     `IN ('completed','frozen')`, so ONE negative_net person zeroed every `net_payable`
- *     of the month (all of 05/cementra-main's BU column in the corpus).
+ *   · settlement.service.ts — the assemble selects only the frozen payment version; it
+ *     excludes halted slips within that run while settling computed slips.
  *
  * ## §2.5 A — the checks this file answers
- * - **Red for the right reason.** Before the fix the first assemble threw 409 «no payable
- *   slips to assemble» (the run's status filter), never a schema error.
+ * - **Reaches the writer.** The frozen payment run, computed slip and halted slip are the
+ *   SUBJECT; settlement assembly and `net_payable` are the service's OUTCOME.
  * - **Reaches the writer.** The halted run, the computed slip and the halted slip are the
  *   SUBJECT (seedPayslipFixture is permitted for settlement specs); the settlement row and
  *   its `net_payable` are the service's OUTCOME.
@@ -50,7 +49,7 @@ const CTX: WriteContext = {
   requestId: 'p5-halted-run-assemble',
 }
 
-describe('p5 gate · a settlement assembles from a HALTED run for the persons the halt did not touch', () => {
+describe('p5 gate · a frozen payment settlement excludes only the halted person', () => {
   let app: TestApp
 
   beforeAll(async () => {
@@ -89,7 +88,7 @@ describe('p5 gate · a settlement assembles from a HALTED run for the persons th
       versionKind: 'payment',
       accountingPeriodId: period.id,
       sequence: 1,
-      status: 'halted',
+      status: 'frozen',
     })
     await seedPayslipFixture({
       payrollRunId: run.id,

@@ -230,7 +230,6 @@ type AttendanceRow = {
   entry_date_label: string
   payable_seconds: number
   source_flag: string
-  status: string
   out_of_roster: boolean
   times_unknown: boolean
   manual_in_at: Date | null
@@ -1127,7 +1126,6 @@ export function buildClassificationRunner(
       entryDate: record.entry_date,
       actualSeconds: dayInput.actualSeconds,
       sourceFlag: record.source_flag,
-      status: record.status,
       outOfRoster: record.out_of_roster,
       inAt: instantString(dayInput.inAt),
       outAt: instantString(dayInput.outAt),
@@ -1804,7 +1802,7 @@ const RECORD_COLUMNS = `
   ar.id, ar.person_id, ar.employment_contract_id, ar.site_id, ar.department_id,
   to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date, ar.payable_seconds, ar.source_flag,
   to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
-  ar.status, ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
+  ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,
   person.name_ar AS person_name_ar, department.name_ar AS department_name_ar,

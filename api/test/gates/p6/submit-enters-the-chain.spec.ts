@@ -11,7 +11,7 @@ describe('gates/p6 · PD-656 sign enters the pinned daily-sheet chain', () => {
   beforeAll(async () => { app = await createTestApp() })
   afterAll(async () => { await app?.close() })
 
-  it('writes a daily_sheet submit action and projects its pending station to worker rows', async () => {
+  it('writes a daily_sheet submit action and keeps its pending station on the instance', async () => {
     const world = await seedRoutingWorld(app)
     const sheet = world.sheets[0]!
     const response = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
@@ -33,10 +33,5 @@ describe('gates/p6 · PD-656 sign enters the pinned daily-sheet chain', () => {
       [sheet.id],
     )
     expect(instance[0]).toEqual({ state: 'at_station', current_station_id: world.final.id })
-    const { rows: projected } = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
-      [world.records[0]!.id],
-    )
-    expect(projected[0]).toEqual({ status: 'in_chain', current_station_id: world.final.id })
   })
 })

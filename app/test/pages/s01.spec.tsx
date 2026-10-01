@@ -96,7 +96,7 @@ const ME_RESPONSE: PortalMeResponse = {
 
 const ATTENDANCE_RESPONSE: MyAttendanceResponse = {
   rows: [
-    { attendance_record_id: '01AREC00000000000S01A001', entry_date: '2026-08-01', payable_seconds: 30600, status: 'approved' }, // 8.5h
+    { attendance_record_id: '01AREC00000000000S01A001', entry_date: '2026-08-01', payable_seconds: 30600, approval_reason: 'approved' }, // 8.5h
   ],
   total_row_count: 1,
 }

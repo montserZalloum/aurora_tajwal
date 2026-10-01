@@ -29,7 +29,6 @@ export type ClassificationInputHashMaterial = {
   /** `attendance_record.payable_seconds` — already rounded at station D (DD-16). */
   actualSeconds: number
   sourceFlag: string
-  status: string
   /** `attendance_record.out_of_roster` (generated, 0301). */
   outOfRoster: boolean
   /** Punch/manual instants when the record has them; null on a totals-only site. */
@@ -92,7 +91,6 @@ export function classificationInputHash(material: ClassificationInputHashMateria
     entry_date: material.entryDate,
     actual_seconds: integer(material.actualSeconds, 'actualSeconds'),
     source_flag: material.sourceFlag,
-    status: material.status,
     out_of_roster: material.outOfRoster,
     in_at: material.inAt,
     out_at: material.outAt,

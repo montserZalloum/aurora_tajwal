@@ -450,7 +450,10 @@ export const TESTIDS = {
     advanceDialog: 'dialog-s1-advance-request', advanceAmount: 's1-advance-amount', submitAdvance: 's1-submit-advance', error: 's1-error',
     identityTab: 's1-identity-tab', attendanceTab: 's1-attendance-tab', slipTab: 's1-slip-tab', advanceTab: 's1-advance-tab', leaveTab: 's1-leave-tab',
   },
-  b1: { billingClassificationRefusal: 'b1-billing-classification-refusal' },
+  b1: {
+    billingClassificationRefusal: 'b1-billing-classification-refusal',
+    billingApprovalIncomplete: 'b1-billing-approval-incomplete',
+  },
   r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail', month: 'r7-month', person: 'r7-person', row: 'r7-row' },
   r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes' },
   rp1: {

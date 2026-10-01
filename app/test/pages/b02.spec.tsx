@@ -86,7 +86,6 @@ const INVOICE: InvoiceRow = {
   superseded_by_invoice_id: null,
   supersedes_invoice_id: null,
   issued_snapshot: null,
-  client_approval_ref: null,
   line_row_count: 1,
   created_by: 'U-1',
   created_at: '2026-08-01T06:00:00+03:00',

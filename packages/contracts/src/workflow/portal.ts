@@ -7,7 +7,8 @@ import { pageQuerySchema } from '../pagination.js'
 import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
 import { createAdvanceSchema } from '../payroll/advance.js'
 import { createLeaveRequestSchema } from '../payroll/leave.js'
-import { clientApprovalState, subjectFlag } from './enums.js'
+import { subjectFlag } from './enums.js'
+import { attendanceApprovalReasonSchema } from './attendance-approval.js'
 
 /**
  * The two portals (spec §2.10, C-1/C-2/S-1). Every read here is SCOPED and AUDITED
@@ -59,18 +60,6 @@ export const clientSheetRowSchema = z.strictObject({
   payable_seconds: z.int().nonnegative(),
   device_seconds: z.int().nonnegative(),
   flags: z.array(z.strictObject({ flag: subjectFlag, reason_ar: z.string().min(1) })),
-  /** Legacy display compatibility only. P1 attendance actions use daily_sheet instance
-   *  state and never read or write per-record client_approval rows; phase 5 replaces this
-   *  field in C-1/C-2. */
-  client_approval: z
-    .strictObject({
-      state: clientApprovalState,
-      required_approvals: z.int().min(1).max(2),
-      received: nonNegativeInt,
-    })
-    .nullable(),
-  status: z.string().min(1),
-  current_station_id: id.nullable(),
 })
 export type ClientSheetRow = z.infer<typeof clientSheetRowSchema>
 
@@ -203,7 +192,7 @@ const myAttendanceRowSchema = z.strictObject({
   attendance_record_id: id,
   entry_date: dateString,
   payable_seconds: z.int().nonnegative(),
-  status: z.string().min(1),
+  approval_reason: attendanceApprovalReasonSchema,
 })
 
 export const myAttendanceResponseSchema = z.strictObject({

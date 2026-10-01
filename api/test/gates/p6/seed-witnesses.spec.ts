@@ -110,14 +110,11 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       expect(flagSet.has('out_of_roster'), 'one flagged record must be out_of_roster').toBe(true)
       expect(flagSet.has('open_queue_item'), 'one flagged record must have an open review_queue_item').toBe(true)
       const { rows: resetState } = await ownerPool().query<{
-        legacy_items: number
         attendance_actions: number
         sheet_actions: number
         instances: number
       }>(
         `SELECT
-           (SELECT count(*)::int FROM client_approval ca
-             JOIN attendance_record ar ON ar.id = ca.attendance_record_id WHERE ar.department_id = $1) AS legacy_items,
            (SELECT count(*)::int FROM approval_action aa
              JOIN attendance_record ar ON ar.id = aa.subject_ref
             WHERE aa.subject_kind = 'attendance_record' AND ar.department_id = $1) AS attendance_actions,
@@ -128,7 +125,7 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
              JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id WHERE ds.department_id = $1) AS instances`,
         [departmentId],
       )
-      expect(resetState[0]).toEqual({ legacy_items: 0, attendance_actions: 0, sheet_actions: 0, instances: 0 })
+      expect(resetState[0]).toEqual({ attendance_actions: 0, sheet_actions: 0, instances: 0 })
     })
 
     it('item 3 · the workflow rejection vocabulary: ≥ 3 active reason_code rows with domain = workflow, one requiring a note', async () => {
@@ -169,16 +166,16 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
       ).toBe(true)
     })
 
-    it('item 6 · a Golden internal-only chain leaves captured records and no signed sheets after reset', async () => {
+    it('item 6 · a Golden internal-only chain leaves attendance rows and no submitted sheets after reset', async () => {
       const departmentId = departmentIdFor('GLD', 'المستودعات')
       const { stationIdByKind } = await departmentChain(departmentId)
       expect(stationIdByKind.client_rep, 'a Golden chain must have NO client_rep station').toBeUndefined()
       const { rows } = await ownerPool().query<{ n: number }>(
         `SELECT count(*)::int AS n FROM attendance_record
-          WHERE department_id = $1 AND status = 'captured' AND current_station_id IS NULL`,
+          WHERE department_id = $1`,
         [departmentId],
       )
-      expect(rows[0]?.n, 'the phase-6 seed does not submit attendance records').toBeGreaterThan(0)
+      expect(rows[0]?.n, 'the phase-6 seed leaves source attendance rows').toBeGreaterThan(0)
       const { rows: sheets } = await ownerPool().query<{ n: number }>(
         `SELECT count(*)::int AS n FROM daily_sheet
           WHERE department_id = $1 AND (status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL)`,
@@ -263,8 +260,6 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
           steps: number
           snapshots: number
           events: number
-          client_items: number
-          positioned_records: number
           signed_sheets: number
         }>(
           `SELECT
@@ -274,9 +269,6 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
              (SELECT count(*)::int FROM approval_instance_step) AS steps,
              (SELECT count(*)::int FROM approval_sheet_snapshot) AS snapshots,
              (SELECT count(*)::int FROM approval_instance_event) AS events,
-             (SELECT count(*)::int FROM client_approval) AS client_items,
-             (SELECT count(*)::int FROM attendance_record
-               WHERE status <> 'captured' OR current_station_id IS NOT NULL) AS positioned_records,
              (SELECT count(*)::int FROM daily_sheet
                WHERE status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL) AS signed_sheets`,
         )

@@ -933,7 +933,7 @@ async function assertNegativeNetCarryVoidable(
        JOIN payslip_line l ON l.payslip_id = p.id AND l.override_id = c.override_id
                             AND l.line_type = 'carried_negative_net'
       WHERE c.override_id = $1 AND c.status = 'active'
-        AND r.version_kind = 'payment' AND r.status = 'completed'
+        AND r.version_kind = 'payment' AND r.status IN ('completed', 'frozen')
       LIMIT 1`,
     [overrideId],
   )

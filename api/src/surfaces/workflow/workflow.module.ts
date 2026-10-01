@@ -7,11 +7,10 @@ import { registerNotificationSubscriptions } from './notifications/subscriptions
 import { registerCloseSubscriptions } from './subscriptions/close.js'
 import { registerDisbursementRefreshSubscriptions } from './subscriptions/disbursement-refresh.js'
 import { registerEditReopenSubscriptions } from './subscriptions/edits.js'
-import {
-  registerBillingRunClientApprovalSubscriptions,
-  registerInvoiceClientApprovalSubscriptions,
-} from './subscriptions/invoice-client-approval.js'
+import { registerAttendanceApprovalSubscriptions } from './subscriptions/invoice-client-approval.js'
 import { registerSignSubscriptions } from './subscriptions/sign.js'
+import { registerAttendanceDayApprovalReader } from '../../kernel/approval/index.js'
+import { readAttendanceDayApprovals } from './attendance-approval-predicate.js'
 
 /**
  * P6-T02a registers this EMPTY, before wave 1 starts (ORCHESTRATION §2.3): an
@@ -63,15 +62,14 @@ import { registerSignSubscriptions } from './subscriptions/sign.js'
  * (`sync` does not import `surfaces/workflow`). Same name-keyed replace-on-reconstruct
  * reasoning. The only attendance instance entry point is this daily-sheet sign hook.
  *
- * P7 wave 1 (FR-WFL-4, CONVENTIONS §1 — the arrow is `WFL → BIL`): `onModuleInit` ADDITIVELY
- * also registers the invoice issue's client-approval blocker on `money/billing`'s
- * `invoiceClientApprovalHooks` (`subscriptions/invoice-client-approval.ts`). Same name-keyed
+ * Phase 3 (PD-657, CONVENTIONS §1 — the arrow is `WFL → BIL`): `onModuleInit` registers the
+ * full attendance approval predicate on billing's `attendanceApprovalHooks`. Same name-keyed
  * replace-on-reconstruct reasoning.
  *
  * E2E-R02-014 (CONVENTIONS §1 — the arrow is `WFL → PAY`/`WFL → DIS`): `onModuleInit`
  * ADDITIVELY also registers the settlement-refresh subscriber on `money/payroll`'s
- * `runFinishedHooks` (`subscriptions/disbursement-refresh.ts`) — a newer completed/halted
- * payment run refreshes the month's settlements and their unfiled instructions. Same
+ * `runFinishedHooks` (`subscriptions/disbursement-refresh.ts`) — a newly frozen payment run
+ * refreshes the month's settlements and their unfiled instructions. Same
  * name-keyed replace-on-reconstruct reasoning.
  */
 @Module({
@@ -79,11 +77,11 @@ import { registerSignSubscriptions } from './subscriptions/sign.js'
 })
 export class WorkflowModule implements OnModuleInit {
   onModuleInit(): void {
+    registerAttendanceDayApprovalReader(readAttendanceDayApprovals)
     registerNotificationSubscriptions()
     registerEditReopenSubscriptions()
     registerCloseSubscriptions()
-    registerInvoiceClientApprovalSubscriptions()
-    registerBillingRunClientApprovalSubscriptions()
+    registerAttendanceApprovalSubscriptions()
     registerSignSubscriptions()
     registerDisbursementRefreshSubscriptions()
   }

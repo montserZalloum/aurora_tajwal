@@ -5,7 +5,6 @@ import {
   resolveQueueSla,
   subjectRefKeysFor,
   type AdjustmentKind,
-  type AttendanceStatus,
   type OtAuthorizationStatus,
   type OtScopeKind,
   type QueueKind,
@@ -158,7 +157,6 @@ export type SeedAttendanceRecordOptions = {
   manualOutAt?: string | null
   /** `0301:74`. A totals-only row carries no times — `0301:105-106`, guarantee 6. */
   timesUnknown?: boolean
-  status?: AttendanceStatus
   billable?: boolean
   /**
    * ISO instant. Defaults to 20:00 Asia/Amman on `entryDate` — DERIVED, not `now()`, so the
@@ -364,10 +362,10 @@ export async function seedAttendanceRecordFixture(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
           device_seconds, payable_seconds, source_flag, billable, suggested_seconds,
-          punch_pair_id, manual_in_at, manual_out_at, times_unknown, status, captured_at,
+          punch_pair_id, manual_in_at, manual_out_at, times_unknown, captured_at,
           created_by)
        VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10, $11, $12,
-               $13::timestamptz, $14::timestamptz, $15, $16, $17::timestamptz, $18)
+               $13::timestamptz, $14::timestamptz, $15, $16::timestamptz, $17)
        -- out_of_roster is left at its column DEFAULT (false); 0301:289-297's AFTER INSERT
        -- statement trigger overwrites it from rostering_day() before this transaction can
        -- read it back (PD-109).
@@ -388,7 +386,6 @@ export async function seedAttendanceRecordFixture(
         manualInAt,
         manualOutAt,
         timesUnknown,
-        options.status ?? 'captured',
         // DERIVED FROM THE ROW, never the clock — 20:00 Asia/Amman on the entry day, which
         // is when a supervisor closes the sheet. `0301:79` defaults this to `now()`, and a
         // fixture that took the default would make `offline-week` and

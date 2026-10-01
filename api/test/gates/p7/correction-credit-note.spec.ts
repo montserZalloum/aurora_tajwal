@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { createCorrectionDetector, createInvoiceService } from '../../../src/money/billing/index.js'
+import { createCorrectionDetector, createCreditNoteService, createInvoiceService } from '../../../src/money/billing/index.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import {
   DOC_PERIOD,
+  personNamed,
   reopenDay,
   seedCorrectionsWorld,
   writeContext,
@@ -99,6 +101,16 @@ async function originalsOf(invoiceId: string): Promise<string[]> {
     [invoiceId],
   )
   return rows.map((r) => r.row)
+}
+
+async function sheetFor(world: DocumentsWorld, entryDate: string): Promise<string> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+    [world.org.openDepartmentId, entryDate],
+  )
+  const id = rows[0]?.id
+  if (!id) throw new Error(`correction-credit-note: no sheet for ${entryDate}`)
+  return id
 }
 
 describe('correction-credit-note — the detector posts adjustments onto a credit note (gate.md:20)', () => {
@@ -198,5 +210,109 @@ describe('correction-credit-note — the detector posts adjustments onto a credi
       expect(correction.exception_ledger_entry_id, '§5.7.1a: every correction has its ledger entry').not.toBeNull()
       expect(correction.target_credit_note_id, 'it targets the credit note').not.toBeNull()
     }
+  })
+
+  it('X10 · keeps an issued invoice untouched; correction and credit note wait for the new approval cycle', async () => {
+    const world = await seedCorrectionsWorld('credit_note')
+    const issued = await issueJulyInvoice(world)
+    const originals = await originalsOf(issued.invoice.id)
+    const ahmed = personNamed(world, 'أحمد علي')
+
+    await reopenDay(
+      world,
+      ahmed.id,
+      '2026-07-10',
+      [
+        { kind: 'basic', seconds: 8 * HOUR },
+        { kind: 'authorised_overtime', seconds: 4 * HOUR },
+      ],
+      writeContext(world.readerUserId, 'X10 invalidation before correction'),
+      { completeApproval: false },
+    )
+
+    const waiting = await createCorrectionDetector().detect(writeContext(world.readerUserId, 'X10 pending new cycle'))
+    expect(waiting.correction_ids).toEqual([])
+    expect(await originalsOf(issued.invoice.id)).toEqual(originals)
+
+    const sheetId = await sheetFor(world, '2026-07-10')
+    const { rows: pending } = await ownerPool().query<{ state: string; cycle: number }>(
+      'SELECT state, cycle FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle DESC LIMIT 1',
+      [sheetId],
+    )
+    expect(pending[0]).toMatchObject({ state: 'returned', cycle: 2 })
+
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: DOC_PERIOD })
+    const routed = await createCorrectionDetector().detect(writeContext(world.readerUserId, 'X10 after new cycle'))
+    expect(routed.correction_ids).toHaveLength(1)
+    expect(await originalsOf(issued.invoice.id)).toEqual(originals)
+    const { rows: targetNoteRows } = await ownerPool().query<{ target_credit_note_id: string | null }>(
+      'SELECT target_credit_note_id FROM billing_correction WHERE id = $1',
+      [routed.correction_ids[0]],
+    )
+    const noteId = targetNoteRows[0]?.target_credit_note_id
+    if (!noteId) throw new Error('X10: routed correction did not create its credit note')
+
+    await reopenDay(
+      world,
+      ahmed.id,
+      '2026-07-10',
+      [
+        { kind: 'basic', seconds: 8 * HOUR },
+        { kind: 'authorised_overtime', seconds: 5 * HOUR },
+      ],
+      writeContext(world.readerUserId, 'X10 invalidate before credit-note approval'),
+      { completeApproval: false },
+    )
+    await expect(
+      createCreditNoteService().approve(
+        noteId,
+        {},
+        writeContext(world.approverUserId, 'X10 blocked credit-note approval'),
+      ),
+    ).rejects.toMatchObject({
+      code: 'ApprovalChainIncomplete',
+      details: { reason_counts: { returned: 1 } },
+    })
+
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: DOC_PERIOD })
+    await createCreditNoteService().approve(
+      noteId,
+      {},
+      writeContext(world.approverUserId, 'X10 approve after new cycle'),
+    )
+    await reopenDay(
+      world,
+      ahmed.id,
+      '2026-07-10',
+      [
+        { kind: 'basic', seconds: 8 * HOUR },
+        { kind: 'authorised_overtime', seconds: 6 * HOUR },
+      ],
+      writeContext(world.readerUserId, 'X10 invalidate before credit-note issue'),
+      { completeApproval: false },
+    )
+    await expect(
+      createCreditNoteService().issue(
+        noteId,
+        {},
+        writeContext(world.approverUserId, 'X10 blocked credit-note issue'),
+      ),
+    ).rejects.toMatchObject({
+      code: 'ApprovalChainIncomplete',
+      details: { reason_counts: { returned: 1 } },
+    })
+
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: DOC_PERIOD })
+    const creditNote = await createCreditNoteService().issue(
+      noteId,
+      {},
+      writeContext(world.approverUserId, 'X10 issue after new cycle'),
+    )
+    expect(creditNote.credit_note.status).toBe('issued')
+    const { rows: invoiceRows } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM invoice WHERE id = $1',
+      [issued.invoice.id],
+    )
+    expect(invoiceRows[0]?.status).toBe('issued')
   })
 })

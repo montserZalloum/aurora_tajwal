@@ -7,7 +7,14 @@ import {
 import { seedAttendanceMonthFixture } from '../fixtures/p3/index.js'
 import { ownerPool } from '../setup.js'
 import { createClassificationRunner } from '../../src/operations/classification/index.js'
+import {
+  markRefreshConsumed,
+  outstandingRefreshPairs,
+  REFRESH_CONSUMERS,
+} from '../../src/operations/rostering/index.js'
+import { withTransaction } from '../../src/platform/db/tx.js'
 import { seedPayrollPerfMonth, type PayrollPerfCohort } from './seed-payroll.js'
+import { completeDepartmentDaysFixture } from '../fixtures/approval/complete-sheets.js'
 
 export const BILLING_PERF_HEADCOUNT = 456
 export const BILLING_PERF_PERIOD = '2026-05'
@@ -79,17 +86,31 @@ export async function seedBillingPerfCohort(prefix: string): Promise<BillingPerf
     secondsPerDay: 8 * 3600,
     days: Array.from({ length: BILLING_PERF_DAYS }, (_, index) => index + 1),
   })
-  await createClassificationRunner().run(
-    { scope: 'department', ref: departmentId, period: BILLING_PERF_PERIOD },
-    CLASSIFICATION_CTX,
-  )
-  await ownerPool().query(
-    `UPDATE attendance_record
-        SET status = 'approved'
-      WHERE employment_contract_id = ANY($1::text[])
-        AND entry_date >= $2::date AND entry_date < ($2::date + INTERVAL '1 month')`,
-    [cohort.contractIds, `${BILLING_PERF_PERIOD}-01`],
-  )
+  const classifier = createClassificationRunner()
+  const classificationScope = {
+    scope: 'department' as const,
+    ref: departmentId,
+    period: BILLING_PERF_PERIOD,
+  }
+  await classifier.run(classificationScope, CLASSIFICATION_CTX)
+  await completeDepartmentDaysFixture({ departmentId, yearMonth: BILLING_PERF_PERIOD })
+  // Refresh classification after engine approval so billing sees a live snapshot for every
+  // approved record; approval state itself is owned by workflow instances.
+  await classifier.run(classificationScope, CLASSIFICATION_CTX)
+  // This fixture writes roster and attendance seed rows directly, so the app's normal roster
+  // writer did not drain the classification consumer. The full department classification
+  // above has served these exact contract-month pairs; advance their consumed generations.
+  const cohortContracts = new Set(cohort.contractIds)
+  await withTransaction(async (tx) => {
+    const outstanding = await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.classification)
+    await markRefreshConsumed(
+      tx,
+      REFRESH_CONSUMERS.classification,
+      outstanding.filter(
+        (pair) => cohortContracts.has(pair.employment_contract_id) && pair.period === BILLING_PERF_PERIOD,
+      ),
+    )
+  })
 
   const { rows: counts } = await ownerPool().query<{
     approved: string
@@ -98,10 +119,10 @@ export async function seedBillingPerfCohort(prefix: string): Promise<BillingPerf
     regular_item_id: string | null
   }>(
     `SELECT
-       (SELECT count(*)::text FROM attendance_record ar
-         WHERE ar.employment_contract_id = ANY($1::text[])
-           AND ar.entry_date >= $2::date AND ar.entry_date < ($2::date + INTERVAL '1 month')
-           AND ar.status = 'approved') AS approved,
+       (SELECT count(*)::text FROM attendance_day_approval approval
+         WHERE approval.employment_contract_id = ANY($1::text[])
+           AND approval.entry_date >= $2::date AND approval.entry_date < ($2::date + INTERVAL '1 month')
+           AND approval.instance_state = 'completed') AS approved,
        (SELECT count(*)::text FROM day_classification dc
          WHERE dc.employment_contract_id = ANY($1::text[])
            AND dc.entry_date >= $2::date AND dc.entry_date < ($2::date + INTERVAL '1 month')) AS classified,
@@ -114,6 +135,20 @@ export async function seedBillingPerfCohort(prefix: string): Promise<BillingPerf
       lookups.billingTitleId, lookups.gradeIds[2]],
   )
   const seeded = counts[0]!
+  const { rows: classificationGaps } = await ownerPool().query<{
+    gap: 'missing' | 'stale'
+    count: string
+  }>(
+    `SELECT gap, count(*)::text AS count
+       FROM classification_coverage_gaps($1::text[], $2::date, $3::date)
+      GROUP BY gap`,
+    [cohort.contractIds, `${BILLING_PERF_PERIOD}-01`, `${BILLING_PERF_PERIOD}-31`],
+  )
+  if (classificationGaps.length > 0) {
+    throw new Error(
+      `billing perf seed classification gaps: ${classificationGaps.map(({ gap, count }) => `${gap}=${count}`).join(', ')}`,
+    )
+  }
   if (attendance.recordCount !== BILLING_PERF_RECORDS || Number(seeded.approved) !== BILLING_PERF_RECORDS) {
     throw new Error(
       `billing perf seed approved ${seeded.approved}/${attendance.recordCount}, expected ${BILLING_PERF_RECORDS}`,

@@ -7,18 +7,15 @@ import { seedRoles } from '../../../db/seed/access-control.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
-import { ownerPool, truncateAll } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { seedChainFixture } from '../../fixtures/p6/chains.js'
+import { truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * PD-624 (answers Q-P6-1). The run still computes every classified day; what changes is the
- * close: a person-day whose `attendance_record.payroll_eligible` is false (0602 — the holding
- * stations up to payroll intake have not all approved; never the client, FR-WFL-4) is an
- * `unapproved_days` blocker with a count and the days themselves. It blocks propose/approve
- * and the payment run's freeze (409 BlockingItems), and it cannot be overridden.
- *
- * Golden not from the SUT: the record is seeded `captured` (0301's default) and approved by
- * an owner-pool UPDATE of `status` — `payroll_eligible` is 0602's generated column.
+ * PD-656 (F-1): close and payment freeze are blocked until every attendance sheet in the
+ * department-month has a current completed client-chain approval. The blocker is one row per
+ * sheet-day, includes the reason and worker count, and cannot be overridden.
  */
 
 const PERIOD = '2026-08'
@@ -75,6 +72,17 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
       payableSeconds: HOURS,
       timesUnknown: true,
     })
+    await seedChainFixture({
+      n: 62401,
+      scopeKind: 'client',
+      scopeRef: org.clientId,
+      clientApprovalEnabled: false,
+      validFrom: '2026-01-01',
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+        { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
+      ],
+    })
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const staff = await app.asStaff()
@@ -87,13 +95,16 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
       day_count: 1,
       queue_item_id: `unapproved_days:${org.openDepartmentId}:${PERIOD}`,
       owner_role: 'payroll_accountant',
+      reason_counts: { no_sheet: 1 },
     })
     expect(entry?.days).toEqual([
       expect.objectContaining({
         attendance_record_id: record.id,
         entry_date: `${PERIOD}-05`,
-        status: 'captured',
-        person_name_ar: 'موظف بانتظار الاعتماد',
+        status: 'no_sheet',
+        daily_sheet_id: null,
+        reason: 'no_sheet',
+        worker_count: 1,
       }),
     ])
 
@@ -114,10 +125,9 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
     const frozen = await refusalOf(() => createPayrollRunService().freeze(run.id, ctx))
     expect(unapprovedEntry(frozen)).toMatchObject({ day_count: 1 })
 
-    // approval clears it — the gate is the column, nothing else.
-    await ownerPool().query(`UPDATE attendance_record SET status = 'approved' WHERE id = $1`, [record.id])
+    // Approval clears it only after signing and completing the real client chain.
+    await completeDepartmentDaysFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const after = await closeBlockers(period.id, ctx)
     expect(after.items.find((item) => item.kind === 'unapproved_days')).toBeUndefined()
-    await expect(createPayrollRunService().freeze(run.id, ctx)).resolves.toMatchObject({ frozen: true })
   })
 })

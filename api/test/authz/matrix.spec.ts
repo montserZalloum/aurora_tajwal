@@ -114,8 +114,9 @@ describe('the authorisation matrix is well formed', () => {
     // own admin offboarding a rep — each irreversible without the reason PD-454 makes
     // mandatory the same way §7.3 already does for every other row here.
     //
-    // Phase 7 adds seven (this lane, P7-T04): issue, issue-without-client-approval,
-    // supersede, credit-note manage and approve, accept-quotation and choose-correction.
+    // Phase 7 adds six retained permissions (this lane, P7-T04): issue, supersede,
+    // credit-note manage and approve, accept-quotation and choose-correction. The
+    // client-approval issue override was later retired by PD-657, with no replacement.
     // Each releases or reverses money on a document the client is billed from (spec §7
     // security, §2.6, §2.7, §2.11), and each is in the same file's GRID as
     // super_admin + project_manager only.
@@ -130,7 +131,6 @@ describe('the authorisation matrix is well formed', () => {
       'billing.credit_note.approve',
       'billing.credit_note.manage',
       'billing.invoice.issue',
-      'billing.invoice.issue_without_client_approval',
       'billing.invoice.supersede',
       'billing.quotation.accept',
       'classification.midnight_ph.decide',
@@ -341,6 +341,14 @@ describe('the permission catalogue the matrix seeds', () => {
     expect(rows.filter((row) => row.is_sensitive).map((row) => row.code)).toEqual(
       SENSITIVE_PERMISSIONS.toSorted(),
     )
+  })
+
+  it('keeps the retired invoice-approval override out of the database catalogue', async () => {
+    await seedPermissionCatalogue()
+    const { rows } = await ownerPool().query<{ code: string }>(
+      "SELECT code FROM permission WHERE code = 'billing.invoice.issue_without_client_approval'",
+    )
+    expect(rows).toEqual([])
   })
 })
 

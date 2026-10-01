@@ -51,7 +51,6 @@ describe('gates/p6 · client portal reads the daily-sheet path without writing r
           entryDate,
           payableSeconds: 8 * 3_600,
           deviceSeconds: 8 * 3_600,
-          status: 'captured',
         })
         recordIds.get(entryDate)!.push(record.id)
       }

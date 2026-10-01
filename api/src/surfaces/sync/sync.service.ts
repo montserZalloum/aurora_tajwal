@@ -347,7 +347,6 @@ type RecordForConflict = {
   siteId: string
   departmentId: string | null
   updatedAt: string
-  status: string
   payableSeconds: number
   deviceSeconds: number
   entryDate: string
@@ -360,7 +359,6 @@ type ConflictRow = {
   site_id: string
   department_id: string | null
   updated_at: string
-  status: string
   payable_seconds: number
   device_seconds: number
   entry_date: string
@@ -374,7 +372,6 @@ function mapConflictRow(row: ConflictRow): RecordForConflict {
     siteId: row.site_id,
     departmentId: row.department_id,
     updatedAt: row.updated_at,
-    status: row.status,
     payableSeconds: row.payable_seconds,
     deviceSeconds: row.device_seconds,
     entryDate: row.entry_date,
@@ -383,7 +380,7 @@ function mapConflictRow(row: ConflictRow): RecordForConflict {
 
 const CONFLICT_ROW_SELECT =
   `id, version, person_id, site_id, department_id, updated_at::text AS updated_at, ` +
-  `status, payable_seconds, device_seconds, entry_date::text AS entry_date`
+  `payable_seconds, device_seconds, entry_date::text AS entry_date`
 
 /** `adjustment`'s own conflict-check read — the record `payload.attendance_record_id`
  *  names, scoped to the device's OWN legal entity (item 2: a bare `WHERE id = $1` let a
@@ -455,7 +452,6 @@ async function raiseSyncConflictItem(
         server: {
           version: existing.version,
           updated_at: existing.updatedAt,
-          status: existing.status,
           payable_seconds: existing.payableSeconds,
           device_seconds: existing.deviceSeconds,
         },
