@@ -11,18 +11,20 @@
 <main class="wrap">
 <section class="hero">
   <h1>فجوات النظام</h1>
-  <p>كل خطوة في الرحلة لا يسمح بها النظام حالياً كما يجب. كل فجوة مذكورة أيضاً داخل الدرس الذي تظهر فيه.</p>
+  <p>تجمع القائمة فجوات الرحلة المفتوحة والمغلقة. الفجوة المغلقة تبقى هنا لتوثيق سبب تغيّر التدريب؛ راجع حالتها قبل اتباع درس قديم.</p>
   <p>عند إصلاح فجوة: حدّث حالتها هنا إلى «مغلقة»، وعدّل خطوات الدرس، واحذف مربع الفجوة منه.</p>
 </section>
 <div class="tbl-wrap"><table class="tbl">
   <tr><th>الشدة</th><th>المعنى</th><th>العدد</th></tr>
-  <tr><td>يمنع إكمال الخطوة</td><td>لا يمكن إنجاز الخطوة من الشاشات إطلاقاً.</td><td>3</td></tr>
+  <tr><td>يمنع إكمال الخطوة</td><td>فجوات مفتوحة تمنع إنجاز الخطوة من الشاشات.</td><td>1 مفتوحة</td></tr>
   <tr><td>يغيّر النتيجة</td><td>تكتمل الخطوة، لكن نتيجة خالد ستختلف عن ماهر بسبب النظام لا بسبب المدخلات.</td><td>4</td></tr>
   <tr><td>يبطئ المستخدم</td><td>تكتمل الخطوة بطريق التفافي أو بجهد زائد.</td><td>9</td></tr>
-  <tr><td>ملاحظة</td><td>لا أثر على هذا التدريب، لكنها تستحق الإصلاح.</td><td>5</td></tr>
+  <tr><td>ملاحظة</td><td>فجوات مفتوحة لا تمنع إكمال التدريب.</td><td>5 مفتوحة</td></tr>
+  <tr><td>مغلقة</td><td>تم توثيق السلوك الحالي وتحديث الدروس.</td><td>2</td></tr>
 </table></div>
 <div class="filters" role="group" aria-label="تصفية حسب الشدة">
   <button data-filter="all" aria-pressed="true">الكل (21)</button>
+  <button data-filter="closed" aria-pressed="false">مغلقة (2)</button>
   <button data-filter="blocker" aria-pressed="false">يمنع إكمال الخطوة</button>
   <button data-filter="diff" aria-pressed="false">يغيّر النتيجة</button>
   <button data-filter="friction" aria-pressed="false">يبطئ المستخدم</button>
@@ -184,33 +186,33 @@
   </dl>
 </article>
 <article class="gap gap-card" id="G-16" data-sev="friction">
-  <div class="gap-head"><span class="gap-id">G-16</span><b>التوقيع يوماً بيوم فقط</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
+  <div class="gap-head"><span class="gap-id">G-16</span><b>إرسال كشف يوم واحد في كل مرة</b><span class="sev">يبطئ المستخدم</span><span class="sev">الحالة: مفتوحة</span></div>
   <dl>
     <dt>أين يظهر</dt><dd><a href="lessons/22-sign-daily-sheet.html#gap-G-16">الدرس 22 — توقيع الكشف اليومي</a></dd>
-    <dt>ما المطلوب من المستخدم</dt><dd>توقيع كشوف شهر آب لقسم الصيانة الكهربائية بعد مراجعتها.</dd>
-    <dt>ما الذي يمنعه الآن</dt><dd>الشاشة توقّع يوماً واحداً في كل مرة: الشهر يحتاج 31 توقيعاً منفصلاً، ولا يوجد توقيع لأسبوع أو شهر.</dd>
-    <dt>السلوك المتوقع من النظام</dt><dd>توقيع مجموعة أيام (أسبوع أو شهر) بعد مراجعتها.</dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>إرسال كشوف أيام شهر آب لقسم الصيانة الكهربائية بعد مراجعتها.</dd>
+    <dt>ما الذي يبطئك الآن</dt><dd>الشاشة ترسل كشف يوم واحد وقسم واحد في كل مرة: الشهر يحتاج 31 إرسالاً منفصلاً، ولا يوجد إرسال لأسبوع أو شهر.</dd>
+    <dt>السلوك المتوقع من النظام</dt><dd>إرسال مجموعة أيام (أسبوع أو شهر) بعد مراجعتها واعتمادها.</dd>
     <dt>للفريق التقني</dt><dd><code>useSignSheet only in app/src/pages/attendance/T02DailySheet.tsx:190</code></dd>
   </dl>
 </article>
-<article class="gap gap-card" id="G-17" data-sev="blocker">
-  <div class="gap-head"><span class="gap-id">G-17</span><b>لا يمكن إنشاء سلسلة اعتماد لقسم جديد، والتوقيع يتخطى الاعتماد بصمت</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مفتوحة</span></div>
+<article class="gap gap-card" id="G-17" data-sev="blocker" data-state="closed">
+  <div class="gap-head"><span class="gap-id">G-17</span><b>مغلقة: لم يكن إنشاء السلسلة أو رفض الإرسال عند غيابها متاحاً</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مغلقة · 2026-10-01</span></div>
   <dl>
-    <dt>أين يظهر</dt><dd><a href="lessons/22-sign-daily-sheet.html#gap-G-17">الدرس 22 — توقيع الكشف اليومي</a> · <a href="lessons/24-approval.html#gap-G-17">الدرس 24 — الاعتماد</a></dd>
-    <dt>ما المطلوب من المستخدم</dt><dd>أن يدخل كل يوم موقَّع في سلسلة اعتماد القسم (المشرف ← ممثل العميل ← الموارد البشرية ← استلام الرواتب).</dd>
-    <dt>ما الذي يمنعه الآن</dt><dd>شاشة «سلاسل الاعتماد» تعدّل السلاسل الموجودة فقط ولا تنشئ سلسلة. قسم «الصيانة الكهربائية» في مصنع البادية بلا سلسلة، فيُوقَّع اليوم ولا يُرسَل إلى أي اعتماد: تبقى السجلات «مُلتقَط» ولا تظهر أي رسالة.</dd>
-    <dt>السلوك المتوقع من النظام</dt><dd>إنشاء سلسلة لقسم أو موقع أو عميل من الشاشة، وتنبيه عند التوقيع إذا لم تغطِّ أي سلسلة السجلات.</dd>
-    <dt>للفريق التقني</dt><dd><code>useCreateChain unused (app/src/api/workflow.ts:165) · approval.service.ts:994-1025 (skipped no_chain) · subscriptions/sign.ts:13-18</code></dd>
+    <dt>أين يظهر</dt><dd>ظهرت سابقاً في <a href="lessons/22-sign-daily-sheet.html">الدرس 22 — إرسال كشف اليوم</a> و<a href="lessons/24-approval.html">الدرس 24 — سلسلة الاعتماد وبوابة العميل</a>.</dd>
+    <dt>ما المطلوب من المستخدم</dt><dd>أن يمر كل كشف مؤهل في سلسلة العميل، من الإرسال إلى إكمال المحطات المطلوبة.</dd>
+    <dt>ما الذي كان يمنعه</dt><dd>لم تكن الشاشة تنشئ سلسلة للعميل، وكان الإرسال بلا سلسلة يسمح بتجاوز الاعتماد بصمت. أضاف A-14 إنشاء السلسلة المؤرخة، وأصبح T-2 يرفض الإرسال حتى توجد سلسلة سارية.</dd>
+    <dt>ما الذي تغيّر (2026-10-01)</dt><dd>يمكن إنشاء سلسلة مرتبطة بالعميل في A-14، ويمنع T-2 إرسال كشف إذا لم توجد سلسلة سارية. يجب أن تسبق تهيئة السلسلة إرسال الكشف؛ لا تُرحّل الأيام الموقعة قبلها بأثر رجعي.</dd>
+    <dt>مصادر السلوك</dt><dd><code>app/src/pages/admin/A14ApprovalChains.tsx</code> · <code>app/src/pages/attendance/T02DailySheet.tsx</code> · <code>api/src/surfaces/workflow/subscriptions/sign.ts</code> · PD-651, PD-660</dd>
   </dl>
 </article>
-<article class="gap gap-card" id="G-18" data-sev="blocker">
-  <div class="gap-head"><span class="gap-id">G-18</span><b>لا توجد شاشة اعتماد للمحطات الداخلية</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مفتوحة</span></div>
+<article class="gap gap-card" id="G-18" data-sev="blocker" data-state="closed">
+  <div class="gap-head"><span class="gap-id">G-18</span><b>مغلقة: لم يكن للمحطات الداخلية صندوق اعتماد</b><span class="sev">يمنع إكمال الخطوة</span><span class="sev">الحالة: مغلقة · 2026-10-01</span></div>
   <dl>
-    <dt>أين يظهر</dt><dd><a href="lessons/24-approval.html#gap-G-18">الدرس 24 — الاعتماد</a></dd>
+    <dt>أين يظهر</dt><dd>ظهرت سابقاً في <a href="lessons/24-approval.html">الدرس 24 — سلسلة الاعتماد وبوابة العميل</a>.</dd>
     <dt>ما المطلوب من المستخدم</dt><dd>أن يعتمد المشرف ثم الموارد البشرية ثم استلام الرواتب أيام الدوام، ويعتمدها ممثل العميل من بوابته.</dd>
-    <dt>ما الذي يمنعه الآن</dt><dd>حتى مع وجود سلسلة، لا توجد شاشة «صندوق اعتماد» للمحطات الداخلية. و«بوابة العميل — الكشف اليومي» تعمل فقط عند محطة العميل، ولا تصلها السجلات لأن المحطة التي قبلها لا تتحرك.</dd>
-    <dt>السلوك المتوقع من النظام</dt><dd>صندوق اعتماد لكل محطة، بحيث تمر الأيام في السلسلة حتى العميل وتعود.</dd>
-    <dt>للفريق التقني</dt><dd><code>GET /approvals/:station/queue, POST /approvals/:station/act (approval.controller.ts:253-282) have no staff screen; app/src/api/portal.ts is the only caller (C-1/C-2)</code></dd>
+    <dt>ما الذي كان يمنعه</dt><dd>لم يكن للمحطات الداخلية صندوق وارد، لذلك لم يكن ممكناً لها اتخاذ قرار ونقل الكشف إلى المحطة التالية.</dd>
+    <dt>ما الذي تغيّر (2026-10-01)</dt><dd>يعرض T-16 الكشوف المنتظرة والمعادة، ويتيح للمحطة الداخلية الموافقة مع وجهة تالية أو الإرجاع بسبب إلى حاملها السابق. تبقى البوابة للقرار الخارجي للعميل.</dd>
+    <dt>مصادر السلوك</dt><dd><code>app/src/pages/attendance/T16ApprovalInbox.tsx</code> · <code>app/src/pages/portal/ClientApprovalPage.tsx</code> · <code>api/src/surfaces/workflow/approval.service.ts</code></dd>
   </dl>
 </article>
 <article class="gap gap-card" id="G-19" data-sev="note">
