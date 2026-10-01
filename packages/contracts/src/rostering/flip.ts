@@ -2,7 +2,44 @@ import { z } from 'zod'
 import { dateString, id, periodString, reasonText, timeString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { TRANSITION_DAY_RULES, type TransitionDayRule } from './cycle.js'
-import type { DayKind } from './pattern.js'
+import { DAY_KINDS, type DayKind } from './pattern.js'
+
+const transitionDayPreviewSchema = z.object({
+  employment_contract_id: id,
+  person_id: id,
+  date: dateString,
+  rule_applied: z.enum(TRANSITION_DAY_RULES),
+  day_kind: z.enum(DAY_KINDS),
+  outgoing_seconds: z.number().int().nonnegative(),
+  incoming_seconds: z.number().int().nonnegative(),
+  seconds: z.number().int().nonnegative(),
+  outgoing_pattern_id: id.nullable(),
+  outgoing_pattern_code: z.string().nullable(),
+  outgoing_pattern_name_ar: z.string().nullable().optional(),
+  incoming_pattern_id: id,
+  incoming_pattern_code: z.string(),
+  incoming_pattern_name_ar: z.string().optional(),
+  over_16h: z.boolean(),
+}).strict()
+
+const flipHoursDeltaSchema = z.object({
+  employment_contract_id: id,
+  period: periodString,
+  required_seconds_before: z.number().int().nonnegative(),
+  required_seconds_after: z.number().int().nonnegative(),
+  roster_seconds_before: z.number().int().nonnegative(),
+  roster_seconds_after: z.number().int().nonnegative(),
+}).strict()
+
+const flipPayImpactSchema = z.object({
+  employment_contract_id: id,
+  period: periodString,
+  status: z.enum(['indicative', 'not_computed']),
+  amount_before: z.string().nullable(),
+  amount_after: z.string().nullable(),
+  delta: z.string().nullable(),
+  reason: z.string().nullable(),
+}).strict()
 
 /**
  * The flip (FR-ROS-6, 6a, 6b; phase-2 spec §1.3 and §2.3; goal G4).
@@ -14,7 +51,7 @@ import type { DayKind } from './pattern.js'
  *
  * So the preview carries the CUT-OVER MOMENT (a date and a time), the transition day per
  * contract with its two halves spelled out, Δالمطلوب and Δ`roster_hours` per month, an
- * INDICATIVE pay delta, and the list of approved days that will re-open. Confirm posts the
+ * INDICATIVE pay delta, and the touched daily sheets with current approval instances. Confirm posts the
  * preview's id, and the event stores the report the actor saw — because in six months,
  * when somebody asks why that month was short, the answer has to be the picture that was
  * on the screen and not a recomputation of a world that has moved.
@@ -40,6 +77,37 @@ export const FLIP_REOPEN_SOURCE_LABEL_AR = {
   NoApprovals: 'لا توجد محطات اعتماد',
   ApprovalStations: 'محطات الاعتماد',
 } as const satisfies Record<FlipReopenSource, string>
+
+export const flipTouchedSheetSchema = z.object({
+  employment_contract_id: id,
+  date: dateString,
+  /** Workflow station kind; the UI maps it to Arabic copy. */
+  station: z.enum(['preparer', 'supervisor', 'client_rep', 'hr', 'payroll_intake', 'custom']),
+  approval_state: z.enum(['completed', 'in_chain']),
+}).strict()
+
+/** R-6 preview response. */
+export const flipPreviewReportSchema: z.ZodType<FlipPreviewReport> = z.object({
+  preview_id: id,
+  scope_kind: z.enum(FLIP_SCOPE_KINDS),
+  scope_ref: id,
+  scope_name_ar: z.string().nullable().optional(),
+  effective_from: dateString,
+  new_pattern_id: id,
+  new_pattern_code: z.string(),
+  new_pattern_name_ar: z.string().nullable().optional(),
+  transition_day_rule_applied: z.enum(TRANSITION_DAY_RULES),
+  cutover_moment: timeString.nullable(),
+  affected_contract_ids: z.array(id),
+  transition_days: z.array(transitionDayPreviewSchema),
+  hours_deltas: z.array(flipHoursDeltaSchema),
+  pay_impact: z.array(flipPayImpactSchema),
+  reopen_days: z.array(flipTouchedSheetSchema),
+  reopen_source: z.enum(FLIP_REOPEN_SOURCES),
+  inputs_hash: z.string(),
+  expires_at: z.string().datetime(),
+  compensation_allowance_rule_id: id.nullable().optional(),
+}).strict()
 
 export const flipPreviewSchema = z.object({
   scope_kind: z.enum(FLIP_SCOPE_KINDS),
@@ -148,13 +216,9 @@ export type FlipPreviewReport = {
   transition_days: readonly TransitionDayPreview[]
   hours_deltas: readonly FlipHoursDelta[]
   pay_impact: readonly FlipPayImpact[]
-  /**
-   * Every approved day the flip touches re-enters approval at its first station. Approvals
-   * exist from phases 3 and 6; until then this is empty and `source` says so out loud, so
-   * an empty list cannot be read as "nothing will re-open".
-   */
-  reopen_days: readonly { employment_contract_id: string; date: string; station: string }[]
-  reopen_source: string
+  /** Current approval instances on touched attendance sheets; content fingerprints decide invalidation. */
+  reopen_days: readonly z.infer<typeof flipTouchedSheetSchema>[]
+  reopen_source: FlipReopenSource
   /** What confirm compares against. A holiday inserted after this was taken invalidates it. */
   inputs_hash: string
   expires_at: string

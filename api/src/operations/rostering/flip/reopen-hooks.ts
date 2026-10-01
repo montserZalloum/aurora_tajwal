@@ -6,12 +6,9 @@ import { createHookRegistry } from '../../../platform/hooks.js'
  * "phase 2's flip service calls workflow.reopen(records, reason = flip); the client item,
  * if any, is re-opened too").
  *
- * NOT `ApprovalReopenSource` (this barrel's `index.ts`). That seam is PINNED to
- * `NoApprovals` by a landed phase-2 gate (`gates/p2/g4-single-employee-midmonth-flip
- * .spec.ts`: "an empty re-open list … with `source = NoApprovals`", asserted against
- * `preview.reopen_source` and `flip_preview.preview_report.reopen_source` — a real
- * `ApprovalReopenSource` there would turn that gate red). This hook is therefore a
- * SEPARATE, additive registry `flip/confirm.ts` fires inside its own transaction — it
+ * NOT `ApprovalReopenSource` (this barrel's `index.ts`), which reads current instances for
+ * the preview. This hook is a SEPARATE, additive registry `flip/confirm.ts` fires inside
+ * its own transaction — it
  * changes nothing about `preview`/`ApprovalReopenSource`, only what `confirm` does after
  * its own writes commit-or-rollback together — mirroring `operations/attendance`'s
  * `attendanceRecordWriteHooks` (`records/write-hooks.ts`, P4-FIX-12a) for the identical

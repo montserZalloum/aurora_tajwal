@@ -982,7 +982,10 @@ describe('T-2 signs through the server, not a local flag', () => {
     expect(screen.getByText('استكمال ساعات العامل')).toBeTruthy()
     expect(screen.getByText('يرجى مراجعة ساعات يوم العمل')).toBeTruthy()
     expect(screen.queryByText(/طلب استرجاع رسمي/)).toBeNull()
+    const correctionPathCopy = 'ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.'
+    expect(screen.getByText(correctionPathCopy)).toBeTruthy()
     fireEvent.click(signOff)
+    expect(screen.getAllByText(correctionPathCopy)).toHaveLength(2)
     const route = screen.getByTestId(TESTIDS.t2.route)
     const destination = within(route).getByRole('combobox', { name: 'الوجهة التالية' })
     expect(destination.className).toContain('min-h-[44px]')

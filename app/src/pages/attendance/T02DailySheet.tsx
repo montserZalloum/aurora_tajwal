@@ -640,6 +640,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Callout tone="amber" title="أُعيد الكشف إليك للتعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           <strong>{approval.latest_rejection.reason_ar}</strong>
           {approval.latest_rejection.note && <p className="mt-1">{approval.latest_rejection.note}</p>}
+          <p className="mt-2">ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.</p>
         </Callout>
       )}
       {approval?.chain_status === 'missing' && (
@@ -869,6 +870,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </>
         )}
       >
+        <p className="mb-3 text-sm text-slate-600">
+          ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.
+        </p>
         <Callout tone="emerald" title="ملخص الكشف الجاهز للاعتماد">
           <div className="grid grid-cols-2 gap-1 num text-[11px] pt-1">
             <span>القسم: <strong>{departmentName}</strong></span>
