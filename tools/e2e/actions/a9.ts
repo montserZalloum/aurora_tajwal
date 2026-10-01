@@ -25,24 +25,57 @@ export async function runCompleteness(page: ActionPage, input: { ruleSetId: stri
   })
 }
 
-export async function dryRun(page: ActionPage, input: { ruleSet: string; period: string }, opts: ActionOptions = {}) {
+export async function dryRun(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; period: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'dryRun', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSet)
+    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
     await row.click()
     await chooseMonth(page.getByTestId('a9-dry-run-period'), input.period)
     return clickAndWaitForApi(page.getByTestId('a9-dry-run'), { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/dry-run$/ })
   })
 }
 
-export async function activateRuleSet(page: ActionPage, input: { ruleSet: string; reason: string; effectiveFrom: string }, opts: ActionOptions = {}) {
+export async function activateRuleSet(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; reason: string; effectiveFrom: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-9', 'activateRuleSet', opts, async () => {
-    const row = await businessRow(page, 'a9-row', input.ruleSet)
+    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
     await row.click()
     await page.getByTestId('a9-activate').click()
     const dialog = page.getByTestId('dialog-activate-rule-set')
     await dialog.waitFor({ state: 'visible' })
     await dialog.getByTestId('a9-effective-from').fill(input.effectiveFrom)
     await dialog.getByTestId('a9-activation-reason').fill(input.reason)
-    return clickAndWaitForApi(dialog.getByTestId('a9-confirm-activation'), { page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/activate$/ })
+    // Activating a backdated global system set may replay months of open attendance;
+    // keep the shared response wait longer than the default 15 seconds.
+    return clickAndWaitForApi(dialog.getByTestId('a9-confirm-activation'), {
+      page, method: 'POST', urlPattern: /\/api\/rule-sets\/[^/]+\/activate(?:[?#].*)?$/, timeoutMs: 60_000,
+    })
+  })
+}
+
+/** Read A-9's own backdate preview; this never confirms/activates the draft. */
+export async function previewActivation(page: ActionPage, input: { ruleSet: string; ruleSetId?: string; effectiveFrom: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-9', 'previewActivation', opts, async () => {
+    const row = await businessRow(page, 'a9-row', input.ruleSetId ?? input.ruleSet)
+    await row.click()
+    const activate = page.getByTestId('a9-activate')
+    await activate.waitFor({ state: 'visible' })
+    if (await activate.isDisabled()) throw new Error('A-9 activation remains disabled; run dry-run and completeness first.')
+    await activate.click()
+    const dialog = page.getByTestId('dialog-activate-rule-set')
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByTestId('a9-effective-from').fill(input.effectiveFrom)
+    await page.waitForFunction(() => {
+      const refusal = document.querySelector('[data-testid="a9-activation-refusal"]')
+      if (refusal) return true
+      const preview = document.querySelector('[data-testid="a9-recompute-preview"]')
+      return Boolean(preview && !preview.textContent?.includes('جارٍ حساب'))
+    })
+    const refusal = dialog.getByTestId('a9-activation-refusal')
+    const allowed = !(await refusal.isVisible().catch(() => false))
+    const message = allowed
+      ? (await dialog.getByTestId('a9-recompute-preview').innerText()).trim()
+      : (await refusal.innerText()).trim()
+    const confirmDisabled = await dialog.getByTestId('a9-confirm-activation').isDisabled()
+    await dialog.getByTestId('dialog-cancel').last().click()
+    return { ruleSet: input.ruleSet, effectiveFrom: input.effectiveFrom, allowed, confirmDisabled, message }
   })
 }
