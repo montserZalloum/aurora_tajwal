@@ -157,7 +157,7 @@ Every other screen here can stay a table row for now. T-1 cannot — it is where
 
 | # | Screen | Device | Phase | Key content |
 |---|---|---|---|---|
-| C-1 | Client portal — daily sheet | **Touch** | P6 | Client-scoped read-only sheet view and route/history; approve or return with mandatory reason only when the path reaches that client station; no attendance edits; optional common-route batch preserves per-sheet actions |
+| C-1 | Client portal — daily sheet (`/portal/client-daily`) | **Touch** | P6 | Client-scoped read-only sheet view and route/history; approve or return with mandatory reason only when the path reaches that client station; no attendance edits; optional common-route batch preserves per-sheet actions |
 | C-2 | Client portal — monthly sheet | **Touch** | P6 | Monthly grouping of the client’s daily sheets and their individual routes/actions; approve or return each eligible sheet with reason; no separate monthly approval state and no attendance edits |
 | S-1 | Employee portal | **Touch** | P6 | Own data, attendance, slip, advance balance, leave request |
 | N-1 | Notification centre | Desktop | P6 | In-system notifications are the **only** channel (§4.11 rules out email dependency): assignments, escalations, rejections, close-state changes, device-silent alerts |

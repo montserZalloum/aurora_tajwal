@@ -145,7 +145,7 @@ The client station is an ordinary holding station in the same ordered chain. C-1
 
 Calculations, audit/post-audit payroll runs and previews remain available before approval completes. Full-chain completion with an unchanged approved fingerprint gates department close, payment-run start and freeze. Settlement uses only a frozen payment-version run. Billing-run lines, invoice preview and issue also require that same full-chain predicate; `billing.invoice.issue_without_client_approval` is retired, with no override. A missing chain or changed/superseded sheet is never treated as approved. The existing two-step accounting-period close is separate from daily-sheet routing.
 
-**Current-code gap against this decision:** the P5 close/freeze blocker still reads the generated `attendance_record.payroll_eligible` status projection (`api/src/money/payroll/close/support.ts`); it does not gate payment-run start or re-check the sheet fingerprint at the gate. The P7 billing hook still checks the legacy per-record `client_approval` row (`api/src/surfaces/workflow/subscriptions/invoice-client-approval.ts`), so an internal-only or unresolved chain is not held for full-chain completion. These paths are superseded by PD-656/PD-657 and must be replaced for the target gate above; the full-chain predicate is not present in this build.
+**Implemented:** payroll and billing gates use the attendance approval basis through `api/src/money/payroll/close/support.ts`, `api/src/money/payroll/run/service.ts`, `api/src/money/payroll/settlement/settlement.service.ts` and the billing hooks. Payroll checks the basis at freeze; billing lines are checked at issue. See PD-656, PD-657 and implementation rulings PD-662…PD-663.
 
 ### 2.5 Batch routing and exceptions
 

@@ -60,7 +60,6 @@ Labels in the six lessons and corrections below are copied from these rendered a
 | حفظ | app/src/pages/admin/A14ApprovalChains.tsx:421 |
 | إرسال الكشف إلى الاعتماد | app/src/pages/attendance/T02DailySheet.tsx:532 |
 | إرسال الكشف | app/src/pages/attendance/T02DailySheet.tsx:867 |
-| يتطلب اعتماد العميل على الكشوف (legacy contract field) | app/src/pages/admin/A01Clients.tsx:283,783 |
 | أرسِل إلى | app/src/ui/ApprovalRoutePicker.tsx:118 |
 | ثم أرسِل إلى | app/src/ui/ApprovalRoutePicker.tsx:118 |
 | مسار الاعتماد | app/src/ui/ApprovalPath.tsx:91 |

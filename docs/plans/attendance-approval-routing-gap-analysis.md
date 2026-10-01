@@ -1,6 +1,6 @@
 # Attendance approval routing — gap analysis and implementation plan
 
-**Status:** design only; nothing is implemented. **Ready to build: no business decision remains open.**
+**Status:** Implemented on branch issues/approval-routing (1 Oct 2026); implementation rulings PD-661…PD-663.
 **Revision 4 (30 Sep 2026):** records the final decisions F-1…F-12 (§2.2).
 - Revision 3 added F-1…F-9, replacing revision 2's decisions and its payroll/billing questions.
 - Revision 4 adds F-10 (a change while the sheet is in the chain), F-11 (a change after completion invalidates the approval) and F-12 (retire the billing override, keep carry-through). These close Q-B1.
@@ -704,14 +704,14 @@ These are targeted api specs on template-cloned lane DBs. **UI** rows also get a
 
 ### 17.2 Technical — decided during implementation
 
-- The shape of the shared approval predicate: a workflow-owned SQL view (recommended, following `approval_subject_flag`) versus a hook, and whether `attendance_record.status` survives as a display projection.
-- The exact list of disbursement and payment-file paths that must require a frozen payment run (P6).
-- Batch-approval rules when selected sheets have different chains or carry-through would differ (refuse vs split).
-- Route payload shape for carry-through (`route: station_id[]`) and its error details.
-- Notification wording and dedupe keys for arrived, returned and escalated sheets.
-- The exact fingerprint field list (§7.8) against the sheet's print/view payload, and the hash's canonical form.
-- The complete inventory of `attendance_record` writers to wire in phase 4, and the reconciliation sweep's cadence.
-- The diff presentation limits (how many rows inline before «عرض كل التغييرات»).
-- The A-14 single-person-chain warning: which scopes to evaluate.
-- Hook and blocker renames (`attendanceApprovalHooks`, `approval_chain_incomplete`) and their contract codes.
-- The T-16 screen id and nav placement, confirmed against `screens.ts` at build time.
+- Resolved during implementation; see §18 and PD-662 for the technical answers.
+
+## 18. Implementation notes
+
+The §17.2 technical answers are recorded in **PD-662**: route payload and unambiguous empty-route handling; all-or-refuse common-route batch approval with no batch reject; one completed-instance/current-fingerprint predicate; payroll freeze and billing issue rechecks; invoice and payment populations; invalid-chain restart/cycle behavior; `no_department`; reserved system actor; receiving-pool notifications and recipient-realm links; fingerprint and writer-reconciliation handling; and shared hook/screen wiring.
+
+Deliberate deviations from the design record:
+
+- **A-14:** there is no “end chain” control; it was not included in §12.1.
+- **R-6:** the reopen preview now lists sheets that may restart.
+- **Offline T-10:** signing uses the server's default route.
