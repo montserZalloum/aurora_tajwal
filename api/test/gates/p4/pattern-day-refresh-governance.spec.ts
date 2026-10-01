@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedRosterCoverFixture, seedSpecialPeriodFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
@@ -21,8 +21,10 @@ type PatternWorld = {
   agent: Awaited<ReturnType<TestApp['asStaff']>>['agent']
   contractId: string
   departmentId: string
+  siteId: string
   personId: string
   patternId: string
+  shiftTypeId: string
   patternIdsByPeriod: ReadonlyMap<string, string>
   recordId: string
 }
@@ -52,6 +54,7 @@ async function seedPatternWorld(n: number, periods: readonly string[] = [PERIOD]
     departmentId: org.openDepartmentId,
   })
   let patternId = ''
+  let shiftTypeId = ''
   const patternIdsByPeriod = new Map<string, string>()
   for (const period of periods) {
     const cover = await seedRosterCoverFixture({
@@ -61,6 +64,7 @@ async function seedPatternWorld(n: number, periods: readonly string[] = [PERIOD]
       restWeekdays: [],
     })
     patternIdsByPeriod.set(period, cover.patternId)
+    if (period === PERIOD || shiftTypeId === '') shiftTypeId = cover.shiftTypeId
     if (period === PERIOD || patternId === '') patternId = cover.patternId
   }
   await seedAttendanceRecordFixture({
@@ -83,8 +87,10 @@ async function seedPatternWorld(n: number, periods: readonly string[] = [PERIOD]
     agent: session.agent,
     contractId: contract.id,
     departmentId: org.openDepartmentId,
+    siteId: org.siteId,
     personId: person.id,
     patternId,
+    shiftTypeId,
     patternIdsByPeriod,
     recordId,
   }
@@ -94,6 +100,41 @@ async function putRestDay(world: PatternWorld, patternId = world.patternId, date
   return world.agent.put(`/api/patterns/${patternId}/days`).send({
     days: [{ date, day_kind: 'rest', seconds: 0, shift_type_id: null }],
   })
+}
+
+async function putWorkDay(
+  world: PatternWorld,
+  options: { patternId?: string; date?: string; seconds?: number; shiftTypeId?: string | null } = {},
+) {
+  return world.agent.put(`/api/patterns/${options.patternId ?? world.patternId}/days`).send({
+    days: [{
+      date: options.date ?? EDIT_DATE,
+      day_kind: 'work',
+      seconds: options.seconds ?? HOURS,
+      shift_type_id: options.shiftTypeId === undefined ? world.shiftTypeId : options.shiftTypeId,
+    }],
+  })
+}
+
+async function markBoundaryDay(world: PatternWorld): Promise<void> {
+  await ownerPool().query(
+    `UPDATE pattern_day
+        SET boundary_split = true, boundary_role = 'both'
+      WHERE roster_pattern_id = $1 AND date = $2::date`,
+    [world.patternId, EDIT_DATE],
+  )
+}
+
+async function boundaryFor(patternId: string, date = EDIT_DATE): Promise<{ split: boolean; role: string | null }> {
+  const { rows } = await ownerPool().query<{ boundary_split: boolean; boundary_role: string | null }>(
+    `SELECT boundary_split, boundary_role
+       FROM pattern_day
+      WHERE roster_pattern_id = $1 AND date = $2::date`,
+    [patternId, date],
+  )
+  const row = rows[0]
+  if (!row) throw new Error(`no pattern_day ${patternId} ${date}`)
+  return { split: row.boundary_split, role: row.boundary_role }
 }
 
 async function kindFor(patternId: string, date: string): Promise<string | undefined> {
@@ -170,6 +211,155 @@ describe('PUT /patterns/:id/days · classification freshness and frozen roster g
     expect(response.body.code).toBe('PeriodClosed')
     expect(response.body.details?.year_month).toBe(PERIOD)
     expect(await kindFor(world.patternId, EDIT_DATE)).toBe('work')
+  })
+
+  it('refuses a proposed-month re-save that changes only boundary_split/boundary_role', async () => {
+    const world = await seedPatternWorld(8405)
+    await markBoundaryDay(world)
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+
+    const response = await putWorkDay(world)
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.code).toBe('PeriodProposed')
+    expect(await boundaryFor(world.patternId)).toEqual({ split: true, role: 'both' })
+  })
+
+  it('refuses a closed-month re-save that changes only boundary_split/boundary_role', async () => {
+    const world = await seedPatternWorld(8406)
+    await markBoundaryDay(world)
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'closed',
+    })
+
+    const response = await putWorkDay(world)
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.code).toBe('PeriodClosed')
+    expect(await boundaryFor(world.patternId)).toEqual({ split: true, role: 'both' })
+  })
+
+  it('allows a true no-op re-save in a proposed month', async () => {
+    const world = await seedPatternWorld(8407)
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+
+    const response = await putWorkDay(world)
+    expect(response.status, response.text).toBe(200)
+    expect(await boundaryFor(world.patternId)).toEqual({ split: false, role: null })
+  })
+
+  it('refuses a proposed-month re-save that changes only the effective shift window', async () => {
+    const world = await seedPatternWorld(8408)
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+
+    const response = await putWorkDay(world, { shiftTypeId: null })
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.code).toBe('PeriodProposed')
+    const { rows } = await ownerPool().query<{ shift_type_id: string | null }>(
+      `SELECT shift_type_id FROM pattern_day WHERE roster_pattern_id = $1 AND date = $2::date`,
+      [world.patternId, EDIT_DATE],
+    )
+    expect(rows[0]?.shift_type_id).toBe(world.shiftTypeId)
+  })
+
+  it('refuses a base-seconds change that payroll rounding hides but bill_original still changes', async () => {
+    const world = await seedPatternWorld(8410)
+    await seedSpecialPeriodFixture({
+      scopeKind: 'site',
+      scopeRef: world.siteId,
+      validFrom: EDIT_DATE,
+      validTo: '2026-05-21',
+      rosterPatternId: world.patternId,
+      adjustKind: 'ratio',
+      adjustValue: '0.5000',
+      nameAr: 'نافذة لاختبار التقريب',
+    })
+    await ownerPool().query(
+      `UPDATE commercial_contract
+          SET special_period_billing_face = 'bill_original'
+        WHERE client_id = (SELECT client_id FROM site WHERE id = $1)`,
+      [world.siteId],
+    )
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'proposed',
+    })
+
+    const response = await putWorkDay(world, { seconds: HOURS + 1 })
+
+    expect(response.status, response.text).toBe(409)
+    expect(response.body.code).toBe('PeriodProposed')
+  })
+
+  it('accepts the boundary-only change after reopening and drains classification freshness', async () => {
+    const world = await seedPatternWorld(8409)
+    await markBoundaryDay(world)
+    await seedAccountingPeriodFixture({
+      departmentId: world.departmentId,
+      yearMonth: PERIOD,
+      status: 'open',
+    })
+
+    const response = await putWorkDay(world)
+    expect(response.status, response.text).toBe(200)
+    expect(await boundaryFor(world.patternId)).toEqual({ split: false, role: null })
+
+    const { rows: classification } = await ownerPool().query<{
+      roster_day_kind: string
+      roster_seconds: number
+    }>(
+      `SELECT roster_day_kind, roster_seconds
+         FROM day_classification WHERE attendance_record_id = $1`,
+      [world.recordId],
+    )
+    const { rows: effectiveDay } = await ownerPool().query<{
+      day_kind: string
+      roster_seconds: number
+      boundary_split: boolean
+    }>(
+      `SELECT day_kind, roster_seconds, boundary_split
+         FROM rostering_day(ARRAY[$1]::text[], $2::date, $2::date)
+        WHERE employment_contract_id = $1`,
+      [world.contractId, EDIT_DATE],
+    )
+    expect(effectiveDay[0]).toEqual({ day_kind: 'work', roster_seconds: HOURS, boundary_split: false })
+    // The classification contract stores kind and scheduled seconds, not the display-only
+    // crew-boundary marker. Its effective roster cover must still agree with the live day.
+    expect(classification[0]).toEqual({ roster_day_kind: 'work', roster_seconds: HOURS })
+
+    const { rows: runs } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM classification_run
+        WHERE trigger_kind = 'roster_change' AND scope_ref = $1 AND period = $2`,
+      [world.contractId, PERIOD],
+    )
+    expect(runs[0]?.count, 'a roster_change classification run was drained').toBeGreaterThan(0)
+
+    const { rows: consumed } = await ownerPool().query<{
+      generation: number
+      consumed_generation: number
+    }>(
+      `SELECT q.generation, c.consumed_generation
+         FROM rostering_projection_refresh_queue q
+         JOIN rostering_refresh_consumption c
+           ON c.employment_contract_id = q.employment_contract_id AND c.period = q.period
+        WHERE q.employment_contract_id = $1 AND q.period = $2 AND c.consumer = 'classification'`,
+      [world.contractId, PERIOD],
+    )
+    expect(consumed).toHaveLength(1)
+    expect(consumed[0]?.consumed_generation).toBe(consumed[0]?.generation)
   })
 
   it('allows an edit confined to a live month when another assigned month is closed', async () => {
