@@ -218,9 +218,10 @@ export const midnightPhDecisionRowSchema = z
   })
 export type MidnightPhDecisionRow = z.infer<typeof midnightPhDecisionRowSchema>
 
-/** `classification_run` (0402), column for column. */
+/** `classification_run` (0402), including the 1112 background-request failure audit fields. */
 export const classificationRunRowSchema = z.strictObject({
   id,
+  classification_request_id: id.nullable(),
   legal_entity_id: id,
   scope_kind: classificationRunScopeKind,
   scope_ref: z.string().min(1),
@@ -230,7 +231,8 @@ export const classificationRunRowSchema = z.strictObject({
   started_at: z.string(),
   finished_at: z.string().nullable(),
   status: classificationRunStatus,
-  rule_set_id: id,
+  rule_set_id: id.nullable(),
+  error: z.string().nullable(),
   record_count: z.int().nonnegative(),
   changed_count: z.int().nonnegative(),
   unchanged_count: z.int().nonnegative(),

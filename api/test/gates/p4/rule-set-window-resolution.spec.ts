@@ -79,7 +79,8 @@ beforeAll(() => {
  *   window; status is the lifecycle) and **§2.5** (`activate()` marks the previously active
  *   set `superseded` with `superseded_by`, all in one transaction).
  * - **phase-4 spec §2.9** (recomputation, triggers, idempotency: the runner resolves a rule
- *   set per record/period, `rule_set_id` is NOT NULL on the run).
+ *   set per record/period; running/complete runs require one, while 1112 permits a NULL set
+ *   only on a failed background-request audit row).
  * - **migration `0006_rules.sql`**: the `rule_set` table, `rule_set_one_active_system`, and
  *   the INV-15 trigger `rule_set_is_frozen`.
  * - **16 Sep 2026 handoff** (`docs/handoffs/2026-09-16-p4-t14-gate-rerun.md`).

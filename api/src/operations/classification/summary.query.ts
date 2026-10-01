@@ -100,14 +100,15 @@ const SUMMARY_COLUMNS = `
 `
 
 const RUN_COLUMNS = `
-  id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by,
-  started_at::text AS started_at, finished_at::text AS finished_at, status, rule_set_id,
+  id, classification_request_id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by,
+  started_at::text AS started_at, finished_at::text AS finished_at, status, rule_set_id, error,
   record_count, changed_count, unchanged_count, halted_count, halts,
   queue_items_opened, queue_items_closed, locked_skipped
 `
 
 type RunRow = {
   id: string
+  classification_request_id: string | null
   legal_entity_id: string
   scope_kind: ClassificationRunRow['scope_kind']
   scope_ref: string
@@ -117,7 +118,8 @@ type RunRow = {
   started_at: string
   finished_at: string | null
   status: ClassificationRunRow['status']
-  rule_set_id: string
+  rule_set_id: string | null
+  error: string | null
   record_count: number
   changed_count: number
   unchanged_count: number
@@ -270,6 +272,7 @@ export function buildClassificationRunsQueryService(): ClassificationRunsQuerySe
         }
         return classificationRunRowSchema.parse({
           id: row.id,
+          classification_request_id: row.classification_request_id,
           legal_entity_id: row.legal_entity_id,
           scope_kind: row.scope_kind,
           scope_ref: row.scope_ref,
@@ -280,6 +283,7 @@ export function buildClassificationRunsQueryService(): ClassificationRunsQuerySe
           finished_at: row.finished_at,
           status: row.status,
           rule_set_id: row.rule_set_id,
+          error: row.error,
           record_count: row.record_count,
           changed_count: row.changed_count,
           unchanged_count: row.unchanged_count,

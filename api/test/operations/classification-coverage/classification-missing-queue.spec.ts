@@ -28,7 +28,10 @@ import { seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
-import { drainClassificationRequests } from '../../../src/operations/classification/request-drain.js'
+import {
+  createClassificationRequestDrainer,
+  drainClassificationRequests,
+} from '../../../src/operations/classification/request-drain.js'
 
 /**
  * PD-542 — queue ownership, reconciliation, recovery, notification, and escalation for
@@ -475,6 +478,69 @@ describe('classification_missing queue item (PD-542)', () => {
     expect(trigger[0]?.trigger_kind).toBe('sweep')
   })
 
+  it('records all three failed attempts and surfaces request_failed coverage', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const world = await seedGapWorld(54218)
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01'
+        WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'`,
+      [world.org.legalEntityId],
+    )
+    const requestId = ulid()
+    const error = 'injected terminal classification failure'
+    await ownerPool().query(
+      `INSERT INTO classification_request
+         (id, legal_entity_id, scope_kind, scope_ref, period, status, source_kind,
+          source_ref, source_refs, requested_by)
+       VALUES ($1, $2, 'department', $3, $4, 'pending', 'manual', $5, ARRAY[$5]::text[], NULL)`,
+      [requestId, world.org.legalEntityId, world.org.openDepartmentId, PERIOD, `MANUAL-${requestId}`],
+    )
+    const drainer = createClassificationRequestDrainer({
+      retryDelayMs: () => 0,
+      runnerFactory: () => ({
+        runWithTrigger: async () => { throw new Error(error) },
+      }),
+    })
+
+    await drainer.drainClassificationRequests()
+
+    const { rows: requestRows } = await ownerPool().query<{
+      status: string
+      attempts: number
+      last_error: string | null
+    }>(
+      `SELECT status, attempts, last_error FROM classification_request WHERE id = $1`,
+      [requestId],
+    )
+    const { rows: failedRuns } = await ownerPool().query<{
+      id: string
+      status: string
+      error: string | null
+      classification_request_id: string | null
+    }>(
+      `SELECT id, status, error, classification_request_id FROM classification_run
+        WHERE classification_request_id = $1 ORDER BY started_at, id`,
+      [requestId],
+    )
+    const { coverage } = await readClassificationCoverage({
+      contractIds: [world.contract.id],
+      from: `${PERIOD}-01`,
+      to: `${PERIOD}-31`,
+    })
+
+    expect(requestRows).toEqual([{ status: 'failed', attempts: 3, last_error: error }])
+    expect(failedRuns).toHaveLength(3)
+    expect(new Set(failedRuns.map((run) => run.id)).size).toBe(3)
+    expect(failedRuns.every((run) =>
+      run.status === 'failed' && run.error === error && run.classification_request_id === requestId,
+    )).toBe(true)
+    expect(coverage).toMatchObject({
+      refresh_state: 'attention',
+      refresh_reason_code: 'request_failed',
+    })
+  })
+
   it('opens a durable recovery item after three sweep requests in 24 hours and stops enqueueing', async () => {
     await seedRoles()
     await seedAttendanceRuleLayer()
@@ -584,6 +650,48 @@ describe('classification_missing queue item (PD-542)', () => {
       refresh_reason: 'أيام متوقفة بسبب تعارض في قواعد الاحتساب — راجع القواعد.',
     })
     expect(coverage.halted).toBe(1)
+  })
+
+  it('does not let a failed latest run suppress a live coverage repair', async () => {
+    await seedRoles()
+    await seedAttendanceRuleLayer()
+    const world = await seedGapWorld(54217)
+    await ageGapRecord(world.record.id)
+    const { rows: rules } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM rule_set
+        WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active' LIMIT 1`,
+      [world.org.legalEntityId],
+    )
+    const halt = JSON.stringify([{ subject: world.person.id, code: 'AmbiguousRuleResolution', rules: [] }])
+    await ownerPool().query(
+      `INSERT INTO classification_run
+         (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status,
+          rule_set_id, started_at, finished_at, record_count, halted_count, halts)
+       VALUES ($1, $2, 'person', $3, $4, 'manual', 'complete', $5,
+               now() - interval '2 hours', now() - interval '2 hours', 1, 1, $6::jsonb),
+              ($7, $2, 'person', $3, $4, 'sweep', 'failed', $5,
+               now(), now(), 1, 1, $8::jsonb)`,
+      [
+        `CRUN-COVERAGE-HALT-${world.contract.id}`,
+        world.org.legalEntityId,
+        world.person.id,
+        PERIOD,
+        rules[0]!.id,
+        halt,
+        `CRUN-COVERAGE-FAILED-${world.contract.id}`,
+        JSON.stringify([{ subject: world.person.id, code: 'WorkerCrash', rules: [] }]),
+      ],
+    )
+
+    await sweepClassificationCoverageGaps()
+
+    const { rows: requests } = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_kind = 'department' AND scope_ref = $2
+          AND period = $3 AND source_kind = 'sweep'`,
+      [world.org.legalEntityId, world.org.openDepartmentId, PERIOD],
+    )
+    expect(requests).toEqual([{ status: 'pending' }])
   })
 
   it('keeps a complete contract current beside a department-level missing item', async () => {
