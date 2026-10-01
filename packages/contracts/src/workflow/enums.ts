@@ -126,6 +126,8 @@ export const NOTIFICATION_KINDS = [
   'report_ready',
   /** PD-658: an in-chain attendance sheet changed after submission. */
   'approval_changed',
+  /** A daily sheet has reached a new approval station (P5a). */
+  'approval_arrived',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 

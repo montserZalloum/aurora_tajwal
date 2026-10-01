@@ -37,6 +37,7 @@ type DailySheetRow = {
   status: string
   client_id: string
   client_name_ar: string
+  site_name_ar: string
 }
 
 type ApprovalInstanceRow = {
@@ -449,7 +450,7 @@ export async function recheckSheets(
   if (!existenceRows[0]?.has_live_instance) return 0
   const { rows: sheets } = await tx.query<DailySheetRow>(
     'SELECT ds.id, ds.legal_entity_id, ds.site_id, ds.department_id, d.name_ar AS department_name_ar, ' +
-      'ds.sheet_date::text AS sheet_date, ds.status, s.client_id, c.name_ar AS client_name_ar ' +
+      'ds.sheet_date::text AS sheet_date, ds.status, s.client_id, c.name_ar AS client_name_ar, s.name_ar AS site_name_ar ' +
       'FROM daily_sheet ds JOIN unnest($1::text[], $2::date[]) AS touched(department_id, sheet_date) ' +
       'ON touched.department_id = ds.department_id AND touched.sheet_date = ds.sheet_date ' +
       'JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id ' +

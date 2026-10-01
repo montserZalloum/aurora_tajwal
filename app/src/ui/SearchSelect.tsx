@@ -41,6 +41,7 @@ export function SearchSelect({
   noMatchLabel = 'لا نتائج مطابقة',
   clearable = true,
   disabled,
+  touch = false,
   className,
   'aria-label': ariaLabel,
   optionTestId,
@@ -60,6 +61,8 @@ export function SearchSelect({
   /** Offer the ✕ that resets to `''`. */
   clearable?: boolean
   disabled?: boolean
+  /** Tablet-friendly input height for touch workflows. */
+  touch?: boolean
   className?: string
   'aria-label'?: string
   optionTestId?: string
@@ -143,7 +146,7 @@ export function SearchSelect({
 
   return (
     <div data-testid={rest['data-testid']} data-row-key={rest['data-row-key']} data-col-key={rest['data-col-key']} className={cn('relative min-w-0', className)}>
-      <div className={cn('fld flex items-center gap-1 p-0 pe-1', disabled && 'bg-slate-100 border-slate-200 cursor-not-allowed', !disabled && 'cursor-pointer')}>
+      <div className={cn('fld flex items-center gap-1 p-0 pe-1', touch && 'min-h-[44px]', disabled && 'bg-slate-100 border-slate-200 cursor-not-allowed', !disabled && 'cursor-pointer')}>
         <input
           ref={inputRef}
           role="combobox"
@@ -167,7 +170,8 @@ export function SearchSelect({
           }}
           onKeyDown={onKeyDown}
           className={cn(
-            'w-full min-w-0 bg-transparent border-0 p-1.5 text-xs focus:outline-none focus:ring-0 disabled:cursor-not-allowed',
+            'w-full min-w-0 bg-transparent border-0 p-1.5 focus:outline-none focus:ring-0 disabled:cursor-not-allowed',
+            touch ? 'min-h-[44px] text-sm' : 'text-xs',
             selected ? 'text-slate-800' : 'placeholder:text-slate-400',
             !open && !selected && 'placeholder:text-slate-500',
           )}

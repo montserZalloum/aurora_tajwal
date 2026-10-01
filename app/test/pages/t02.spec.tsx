@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildGridRows, daysInMonth, SITES } from '@tajwal/seed-data'
+import { actSchema, listDailySheetsQuerySchema, signSheetSchema, unsignedSheetDaysQuerySchema } from '@tajwal/contracts'
 import type {
+  DailySheetApprovalResponse,
   DepartmentRow,
   GridCell,
   GridColumnTotal,
@@ -17,6 +19,7 @@ import type {
 import T02DailySheet from '../../src/pages/attendance/T02DailySheet'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import type { ReasonCodeRow } from '../../src/api/identity'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * T-2 «كشف الدوام اليومي للقسم» — one department, one day, on a tablet in a supervisor's
@@ -292,6 +295,67 @@ const DAILY_SHEET_ROW = {
   signed_offline: false,
 }
 
+const PREPARER_STATION_ID = '01STATION000000000000T2PREP'
+const NEXT_STATION_ID = '01STATION000000000000T2NEXT'
+const PREPARER_ROLE_ID = '01ROLE000000000000000T2PREP'
+const NEXT_ROLE_ID = '01ROLE000000000000000T2NEXT'
+
+const DAILY_SHEET_APPROVAL: DailySheetApprovalResponse = {
+  daily_sheet_id: DAILY_SHEET_ROW.id,
+  change_events: [],
+  legal_entity_id: LEGAL_ENTITY_ID,
+  client_id: '01CLIENT000000000000T02STUB1',
+  client_name_ar: 'عميل اختبار',
+  site_id: 'JPMC',
+  site_name_ar: JPMC.name,
+  department_id: DEPARTMENT_ID,
+  department_name_ar: DEPT,
+  sheet_date: DEFAULT_DATE,
+  sheet_status: 'open',
+  instance_id: null,
+  cycle: null,
+  state: 'unsigned',
+  chain_status: 'available',
+  chain_id: '01CHAIN00000000000000T2TEST',
+  chain_stations: [
+    { station_id: PREPARER_STATION_ID, role_id: PREPARER_ROLE_ID, role_name_ar: 'المُعِدّ', station_kind: 'preparer', required: true, allows_dual: false, sequence: 1, turnaround_sla_hours: null },
+    { station_id: NEXT_STATION_ID, role_id: NEXT_ROLE_ID, role_name_ar: 'المشرف', station_kind: 'supervisor', required: true, allows_dual: false, sequence: 2, turnaround_sla_hours: 24 },
+  ],
+  current_station_id: null,
+  action_station_id: null,
+  current_station_since: null,
+  can_edit_returned: false,
+  submitted_by: null,
+  submitted_by_name_ar: null,
+  path: [],
+  allowed_next: [],
+  route_options: [{ from_station_id: PREPARER_STATION_ID, destinations: [{ station_id: NEXT_STATION_ID, eligible_for_carry_through: false }] }],
+  dual_progress: null,
+  latest_rejection: null,
+  worker_count: 1,
+  payable_seconds: 0,
+  workers: [],
+}
+
+const RETURNED_GROUP_ID = '01GROUP0000000000000T2RET'
+const returnedApprovalFixture: DailySheetApprovalResponse = {
+  ...DAILY_SHEET_APPROVAL,
+  sheet_status: 'supervisor_signed',
+  instance_id: '01INSTANCE00000000000T2RET',
+  cycle: 1,
+  state: 'returned',
+  current_station_id: NEXT_STATION_ID,
+  action_station_id: PREPARER_STATION_ID,
+  current_station_since: '2026-08-18T06:00:00.000Z',
+  can_edit_returned: true,
+  path: [
+    { ordinal: 0, station_id: PREPARER_STATION_ID, station_kind: 'preparer', role_id: PREPARER_ROLE_ID, group_id: RETURNED_GROUP_ID, required: true, entered_at: '2026-08-18T06:00:00.000Z', popped_at: null, carried: false, action_ids: [] },
+    { ordinal: 1, station_id: NEXT_STATION_ID, station_kind: 'supervisor', role_id: NEXT_ROLE_ID, group_id: RETURNED_GROUP_ID, required: true, entered_at: '2026-08-18T06:00:00.000Z', popped_at: null, carried: true, action_ids: [] },
+  ],
+  route_options: [{ from_station_id: PREPARER_STATION_ID, destinations: [{ station_id: NEXT_STATION_ID, eligible_for_carry_through: false }] }],
+  latest_rejection: { reason_code_id: '01REASONCODE000000T2RET', reason_ar: 'استكمال ساعات العامل', note: 'يرجى مراجعة ساعات يوم العمل', at: '2026-08-18T05:00:00.000Z' },
+}
+
 // ── the grid converter (P3-T15 — PD-286): buildGridRows' seed shape onto GridResponse ──────
 
 function totalsOf(actual: string): GridTotals {
@@ -400,7 +464,11 @@ type Route = {
 
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let contractValidationFailures: Array<{ method: string; url: string }> = []
 let fetchMock: ReturnType<typeof vi.fn>
+let approvalReply: DailySheetApprovalResponse = DAILY_SHEET_APPROVAL
+let permissionsReply: string[] = []
+let unsignedDaysCount = 1
 
 /** Later registrations win, so one test can override a default without unstubbing. */
 function serve(method: string, path: RegExp, reply: Route['reply']) {
@@ -422,10 +490,35 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-08-18T09:00:00+03:00'))
   routes = []
   calls = []
+  contractValidationFailures = []
+  approvalReply = DAILY_SHEET_APPROVAL
+  permissionsReply = []
+  unsignedDaysCount = 1
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
     calls.push({ method, url, init })
+
+    const parsedUrl = new URL(url, 'http://t02.test')
+    const query = Object.fromEntries(parsedUrl.searchParams.entries())
+    let requestBody: unknown
+    if (init.body) {
+      try { requestBody = JSON.parse(String(init.body)) } catch { requestBody = init.body }
+    }
+    const validList = method === 'GET' && parsedUrl.pathname === '/api/daily-sheets'
+      ? listDailySheetsQuerySchema.safeParse(query).success
+      : method === 'GET' && parsedUrl.pathname === '/api/daily-sheets/unsigned-days'
+        ? unsignedSheetDaysQuerySchema.safeParse(query).success
+        : true
+    const validMutation = method === 'POST' && /^\/api\/daily-sheets\/[^/]+\/sign$/.test(parsedUrl.pathname)
+      ? signSheetSchema.safeParse(requestBody).success
+      : method === 'POST' && /^\/api\/approvals\/[^/]+\/act$/.test(parsedUrl.pathname)
+        ? actSchema.safeParse(requestBody).success
+      : true
+    if (!validList || !validMutation) {
+      contractValidationFailures.push({ method, url })
+      return Promise.resolve(new Response(JSON.stringify({ code: 'ContractValidationFailed', message_ar: 'صيغة الطلب غير صالحة', message_en: 'contract validation failed' }), { status: 422, headers: { 'content-type': 'application/json' } }))
+    }
 
     for (const route of routes) {
       const match = route.path.exec(url)
@@ -471,6 +564,7 @@ function mount() {
   // AHEAD of any route a test registered before calling `mount()` — none of them overlaps
   // a POST path.
   serve('GET', /^\/api\/sites(?:\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
+  serve('GET', /^\/api\/auth\/me$/, { body: { user: { id: '01USER0000000000000T2TEST', login: 't2-test', display_name: 'مستخدم الاختبار' }, realm: 'staff', roles: [], permissions: permissionsReply, scopes: [], field_visibility: {} } })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(?:\?.*)?$/, {
     body: { rows: DEPARTMENT_ROWS, total_row_count: DEPARTMENT_ROWS.length, totals: {} },
   })
@@ -482,14 +576,22 @@ function mount() {
   })
   serve('GET', /^\/api\/daily-sheets(\?|$)/, {
     body: {
-      rows: [DAILY_SHEET_ROW],
+      rows: [approvalReply === returnedApprovalFixture ? { ...DAILY_SHEET_ROW, status: 'supervisor_signed' } : DAILY_SHEET_ROW],
       total_row_count: 1,
       totals: {
         by_status: { open: 1, supervisor_signed: 0, client_signed: 0, locked: 0 },
         headcount: 1,
         actual: { seconds: 0 },
+        exception_count: 0,
       },
     },
+  })
+  serve('GET', /^\/api\/daily-sheets\/[^/]+\/approval$/, { body: approvalReply })
+  serve('GET', /^\/api\/daily-sheets\/unsigned-days(?:\?.*)?$/, {
+    body: { department_id: DEPARTMENT_ID, date_from: '2026-08-12', date_to: DEFAULT_DATE, count: unsignedDaysCount },
+  })
+  serve('POST', /^\/api\/approvals\/[^/]+\/act$/, {
+    body: { subject: { kind: 'daily_sheet', ref: DAILY_SHEET_ROW.id, status: 'in_chain', current_station_id: NEXT_STATION_ID }, moved_to_station: null, dual_progress: null },
   })
   serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -665,14 +767,16 @@ describe('T-2 signs through the server, not a local flag', () => {
   async function openSignOffAndConfirm() {
     const signButton = await waitFor(
       () => {
-        const button = screen.getByRole('button', { name: 'اعتماد وتوقيع الكشف اليومي' }) as HTMLButtonElement
+        const button = screen.getByTestId(TESTIDS.t2.signOff) as HTMLButtonElement
         if (button.disabled) throw new Error("the sign button is still disabled — the day's sheet row has not arrived (PD-291)")
         return button
       },
       { timeout: 500 },
     )
     fireEvent.click(signButton)
-    fireEvent.click(screen.getByRole('button', { name: /^تأكيد وتوقيع الكشف/ }))
+    const confirm = await screen.findByTestId(TESTIDS.t2.confirmSignOff)
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(confirm)
   }
 
   it('posts to POST /api/daily-sheets/{id}/sign with an Idempotency-Key', async () => {
@@ -696,15 +800,34 @@ describe('T-2 signs through the server, not a local flag', () => {
       headerOf(signCall?.init ?? {}, 'Idempotency-Key'),
       'the sign request carries no Idempotency-Key',
     ).toBeTruthy()
+    const body = signSheetSchema.parse(JSON.parse(String(signCall?.init.body)))
+    expect(body.route, 'T-2 did not send the destination route selected from the served approval chain').toEqual([NEXT_STATION_ID])
+    expect(contractValidationFailures, 'a T-2 list query or sign body failed its contract schema in the API stub').toEqual([])
   })
 
   it('shows the DS-59 lock only once the server confirms the signature — never before, and never merely on the click', async () => {
-    // POST /daily-sheets/{id}/sign has a declared REQUEST shape (`signSheetSchema`,
-    // sync.ts:409-417) but no declared RESPONSE type anywhere in packages/contracts — the
-    // gap this file's header names in PD-145's terms is the sheet GET, not this POST, but
-    // the same rule applies: don't invent one. `{}` is a neutral 2xx body; nothing below
-    // reads a field off it, only the status.
-    serve('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/, { status: 200, body: {} })
+    // The sign endpoint returns the strict DailySheetRow contract. List-only projection
+    // fields on DAILY_SHEET_ROW would make the client reject the 200 before onSuccess.
+    serve('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/, {
+      status: 200,
+      body: {
+        id: DAILY_SHEET_ROW.id,
+        legal_entity_id: DAILY_SHEET_ROW.legal_entity_id,
+        site_id: DAILY_SHEET_ROW.site_id,
+        department_id: DAILY_SHEET_ROW.department_id,
+        sheet_date: DAILY_SHEET_ROW.sheet_date,
+        template_id: DAILY_SHEET_ROW.template_id,
+        status: DAILY_SHEET_ROW.status,
+        supervisor_signed_by: DAILY_SHEET_ROW.supervisor_signed_by,
+        supervisor_signed_at: DAILY_SHEET_ROW.supervisor_signed_at,
+        client_signed_by: DAILY_SHEET_ROW.client_signed_by,
+        client_signed_at: DAILY_SHEET_ROW.client_signed_at,
+        document_key: DAILY_SHEET_ROW.document_key,
+        note: DAILY_SHEET_ROW.note,
+        created_at: DAILY_SHEET_ROW.created_at,
+        updated_at: DAILY_SHEET_ROW.updated_at,
+      },
+    })
     mount()
 
     // The POSITIVE control gate.md §3 item 6 asks for and the delta rework's blocker #2
@@ -786,6 +909,75 @@ describe('T-2 signs through the server, not a local flag', () => {
       'the sheet reads as locked even though the (mocked) sign request was refused with 409',
     ).toHaveLength(0)
   })
+
+  it('shows the missing-chain pointer before signing, then the served Arabic refusal and permitted A-14 link', async () => {
+    approvalReply = { ...DAILY_SHEET_APPROVAL, chain_status: 'missing', chain_id: null, chain_stations: [], allowed_next: [], route_options: [] }
+    permissionsReply = ['workflow.approval_chain.read']
+    serve('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/, {
+      status: 409,
+      body: { code: 'ApprovalChainMissing', message_ar: 'لا توجد سلسلة اعتماد سارية لهذا العميل', message_en: 'approval chain missing', details: {}, trace_id: '01TRACE0000000000000T2ERR' },
+    })
+    mount()
+
+    await screen.findByText('لا توجد سلسلة اعتماد سارية لهذا العميل')
+    const pointer = screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' })
+    expect(pointer.getAttribute('href')).toBe('/admin/approval-chains')
+    expect(pointer.className).toContain('min-h-[44px]')
+    expect(callsTo('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/)).toHaveLength(0)
+
+    fireEvent.click(screen.getByTestId(TESTIDS.t2.signOff))
+    const confirm = await screen.findByTestId(TESTIDS.t2.confirmSignOff)
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(confirm)
+    await screen.findByText('لا توجد سلسلة اعتماد سارية لهذا العميل', {}, { timeout: 500 })
+    await waitFor(() => expect(callsTo('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/)).toHaveLength(1))
+    expect(screen.getAllByRole('link', { name: 'إعداد سلسلة الاعتماد' })).toHaveLength(2)
+  })
+
+  it('hides the chain setup link when the caller lacks chain-read permission', async () => {
+    approvalReply = { ...DAILY_SHEET_APPROVAL, chain_status: 'missing', chain_id: null, chain_stations: [], allowed_next: [], route_options: [] }
+    mount()
+    await screen.findByText('لا توجد سلسلة اعتماد سارية لهذا العميل')
+    expect(screen.queryByRole('link', { name: 'إعداد سلسلة الاعتماد' })).toBeNull()
+  })
+
+  it('unlocks an editable returned preparer group by action_station_id, pins its reason, and resubmits through that station', async () => {
+    approvalReply = returnedApprovalFixture
+    mount()
+
+    const signOff = await waitFor(() => {
+      const button = screen.getByTestId(TESTIDS.t2.signOff) as HTMLButtonElement
+      if (button.disabled) throw new Error('the returned sheet is not yet available for resubmission')
+      return button
+    })
+    expect(signOff.textContent).toContain('إعادة الإرسال')
+    expect(screen.getByTestId(TESTIDS.t2.approvalPath)).toBeTruthy()
+    expect(screen.getByText('استكمال ساعات العامل')).toBeTruthy()
+    expect(screen.getByText('يرجى مراجعة ساعات يوم العمل')).toBeTruthy()
+    expect(screen.queryByText(/طلب استرجاع رسمي/)).toBeNull()
+    fireEvent.click(signOff)
+    const route = screen.getByTestId(TESTIDS.t2.route)
+    const destination = within(route).getByRole('combobox', { name: 'الوجهة التالية' })
+    expect(destination.className).toContain('min-h-[44px]')
+    expect((screen.getByTestId(TESTIDS.t2.confirmSignOff) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByTestId(TESTIDS.t2.confirmSignOff))
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/approvals\/[^/]+\/act$/)).toHaveLength(1))
+    const call = callsTo('POST', /^\/api\/approvals\/[^/]+\/act$/)[0]!
+    expect(new URL(call.url, 'http://t02.test').pathname).toBe(`/api/approvals/${PREPARER_STATION_ID}/act`)
+    expect(actSchema.parse(JSON.parse(String(call.init.body)))).toEqual({
+      subject_kind: 'daily_sheet', subject_ref: DAILY_SHEET_ROW.id, decision: 'approve', route: [NEXT_STATION_ID], note: null,
+    })
+  })
+
+  it('labels the server unsigned-days count with the seven-day window and Arabic agreement', async () => {
+    unsignedDaysCount = 3
+    const { container } = mount()
+    const indicator = await within(container).findByTestId(TESTIDS.t2.unsignedDays)
+    expect(indicator.textContent).toContain('آخر ٧ أيام: ٣ أيام بلا كشف موقَّع.')
+    const request = calls.find((call) => call.method === 'GET' && call.url.includes('/daily-sheets/unsigned-days'))
+    expect(new URL(request!.url, 'http://t02.test').searchParams.get('days')).toBe('7')
+  })
 })
 
 // ── 4. touch targets — regression guard, not a gap (tasks.md:95; DS-54) ─────────────────────
@@ -810,7 +1002,7 @@ describe('touch targets survive the wiring (gate.md §3 item 6; tasks.md:95; DS-
   it('keeps the sign-off action and every approved-hours cell at ≥44px', async () => {
     const { container } = mount()
 
-    const signOff = screen.getByRole('button', { name: 'اعتماد وتوقيع الكشف اليومي' })
+    const signOff = screen.getByTestId(TESTIDS.t2.signOff)
     expect(
       declaredTargetHeight(signOff),
       'the primary sign-off action declares no ≥44px target',

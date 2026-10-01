@@ -7,6 +7,8 @@ import type {
   ActResponse,
   ApprovalChainWithStations,
   ApprovalChainRow,
+  ApprovalChainPreviewInput,
+  ApprovalChainPreviewResponse,
   ApprovalStationRow,
   ApprovalStatsResponse,
   ApprovalSubjectKind,
@@ -60,6 +62,8 @@ export type ActorContext = {
   delegationId: string | null
   realm: Realm
   legalEntityId: string
+  /** Request permissions are carried only for read projections that expose an edit affordance. */
+  permissions?: readonly string[]
 }
 
 /* ──────────────────────────────────────── T03 · chain resolution and stations */
@@ -88,6 +92,9 @@ export interface ChainService {
 
   /** A-14 configuration blocker panel: clients with a missing or near-expiry chain. */
   clientCoverage(query: ClientChainCoverageQuery, legalEntityId: string): Promise<ClientChainCoverageResponse>
+
+  /** A-14's read-only, draft-based single-person warning preview. */
+  preview(input: ApprovalChainPreviewInput, legalEntityId: string): Promise<ApprovalChainPreviewResponse | null>
 
   /** One chain with its stations, ordered by `sequence` — the order §2.1's engine walks. */
   get(id: string): Promise<ApprovalChainWithStations>

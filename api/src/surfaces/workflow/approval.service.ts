@@ -9,6 +9,8 @@ import {
   type ApprovalInboxQuery,
   type ApprovalInboxResponse,
   type ApprovalPathStep,
+  type ApprovalPathStation,
+  type ApprovalRouteOption,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
   type FieldError,
@@ -345,29 +347,62 @@ export async function recipientsForRoleWithinScope(
   tx: Tx,
   roleId: string,
   scope: { departmentId: string | null; siteId: string; clientId: string; legalEntityId: string },
+  realm?: 'staff' | 'external',
 ): Promise<string[]> {
   const day = today()
   const { rows } = await tx.query<{ user_account_id: string }>(
     `SELECT DISTINCT ur.user_account_id
        FROM user_role ur
        JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
-       JOIN user_account ua ON ua.id = ur.user_account_id
-       LEFT JOIN external_user_link l ON l.user_account_id = ua.id
+      JOIN user_account ua ON ua.id = ur.user_account_id
+      LEFT JOIN external_user_link l ON l.user_account_id = ua.id
       WHERE ur.role_id = $1 AND ur.withdrawn_at IS NULL
+        AND ua.status = 'active' AND ($8::text IS NULL OR ua.realm = $8)
         AND ur.valid_from <= $2 AND (ur.valid_to IS NULL OR $2 < ur.valid_to)
         AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2 AND (ds.valid_to IS NULL OR $2 < ds.valid_to)
         -- The daily suspension job may not have run yet. An external link whose
         -- Amman due date has passed is already ineligible for a new notice.
-        AND (ua.realm <> 'external' OR l.reverify_due_at IS NULL OR l.reverify_due_at >= $7::timestamptz)
+        AND (ua.realm <> 'external' OR (l.client_id = $5 AND l.offboarded_at IS NULL
+          AND (l.reverify_due_at IS NULL OR l.reverify_due_at >= $7::timestamptz)))
         AND (
           (ds.scope_kind = 'department' AND ds.scope_ref = $3)
           OR (ds.scope_kind = 'site' AND ds.scope_ref = $4)
           OR (ds.scope_kind = 'client' AND ds.scope_ref = $5)
           OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
         )`,
-    [roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId, businessDateStart(day)],
+    [roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId, businessDateStart(day), realm ?? null],
   )
   return rows.map((r) => r.user_account_id)
+}
+
+async function notifyApprovalArrival(
+  tx: Tx,
+  sheet: DailySheetContext,
+  instanceId: string,
+  stepOrdinal: number,
+  station: ApprovalStationRow,
+): Promise<void> {
+  const isClientStation = station.station_kind === 'client_rep'
+  const recipients = await recipientsForRoleWithinScope(tx, station.role_id, {
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    clientId: sheet.client_id,
+    legalEntityId: sheet.legal_entity_id,
+  }, isClientStation ? 'external' : 'staff')
+  if (recipients.length === 0) return
+  await createNotificationRouter().notify({
+    kind: 'approval_arrived',
+    severity: 'info',
+    entity: { type: 'daily_sheet', id: sheet.id },
+    recipients: { userIds: recipients },
+    titleAr: 'وصل كشف يومي إلى محطة الاعتماد',
+    bodyAr: `وصل كشف ${sheet.department_name_ar} بتاريخ ${humanDate(sheet.sheet_date)} إلى محطتكم`,
+    link: isClientStation
+      ? `/portal/client/daily?department_id=${sheet.department_id}&date=${sheet.sheet_date}`
+      : `/attendance/approval-inbox?sheet_id=${sheet.id}`,
+    dedupeKey: `approval-arrived:${instanceId}:${stepOrdinal}`,
+    sourceRef: { instance_id: instanceId, step_ordinal: stepOrdinal, station_id: station.id },
+  }, tx)
 }
 
 type DailySheetContext = {
@@ -380,6 +415,7 @@ type DailySheetContext = {
   status: string
   client_id: string
   client_name_ar: string
+  site_name_ar: string
 }
 
 async function loadDailySheetForUpdate(
@@ -391,7 +427,7 @@ async function loadDailySheetForUpdate(
   const { rows } = await tx.query<DailySheetContext>(
     `SELECT ds.id, ds.legal_entity_id, ds.site_id, ds.department_id,
             d.name_ar AS department_name_ar, ds.sheet_date::text AS sheet_date,
-            ds.status, c.id AS client_id, c.name_ar AS client_name_ar
+            ds.status, c.id AS client_id, c.name_ar AS client_name_ar, s.name_ar AS site_name_ar
        FROM daily_sheet ds
        JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id
        JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
@@ -743,9 +779,15 @@ async function loadApprovalPath(tx: Tx, instanceId: string): Promise<ApprovalPat
     entered_at: Date
     popped_at: Date | null
     carried: boolean
+    action_ids: string[]
   }>(
     `SELECT step.ordinal, step.station_id, station.station_kind, station.role_id,
             step.group_id, station.required, step.entered_at, step.popped_at,
+            ARRAY(SELECT action.id FROM approval_action action
+                   WHERE action.instance_id = step.instance_id
+                     AND action.station_id = step.station_id
+                     AND action.group_id = step.group_id
+                   ORDER BY action.at, action.id) AS action_ids,
             EXISTS (
               SELECT 1 FROM approval_action action
                WHERE action.instance_id = step.instance_id
@@ -768,7 +810,42 @@ async function loadApprovalPath(tx: Tx, instanceId: string): Promise<ApprovalPat
     entered_at: row.entered_at.toISOString(),
     popped_at: row.popped_at?.toISOString() ?? null,
     carried: row.carried,
+    action_ids: row.action_ids,
   }))
+}
+
+async function loadApprovalPathStations(tx: Tx, chainId: string): Promise<ApprovalPathStation[]> {
+  const { rows } = await tx.query<ApprovalPathStation>(
+    `SELECT station.id AS station_id, station.role_id, role.name_ar AS role_name_ar,
+            station.station_kind, station.required, station.allows_dual, station.sequence,
+            station.turnaround_sla_hours
+       FROM approval_station station JOIN role ON role.id = station.role_id
+      WHERE station.chain_id = $1 ORDER BY station.sequence`,
+    [chainId],
+  )
+  return rows
+}
+
+async function loadRouteOptions(
+  tx: Tx,
+  stations: readonly ApprovalStationRow[],
+  actor: ActorContext,
+  scope: StationScope,
+): Promise<ApprovalRouteOption[]> {
+  const ordered = [...stations].sort((a, b) => a.sequence - b.sequence)
+  const options: ApprovalRouteOption[] = []
+  for (const from of ordered) {
+    const destinations = allowedNext(ordered, from)
+    if (destinations.length === 0) continue
+    options.push({
+      from_station_id: from.id,
+      destinations: await Promise.all(destinations.map(async (destination) => ({
+        station_id: destination.id,
+        eligible_for_carry_through: (await eligibilityAtStation(tx, actor, destination, scope)) !== null,
+      }))),
+    })
+  }
+  return options
 }
 
 async function loadApprovalPaths(tx: Tx, instanceIds: readonly string[]): Promise<Map<string, ApprovalPathStep[]>> {
@@ -785,10 +862,16 @@ async function loadApprovalPaths(tx: Tx, instanceIds: readonly string[]): Promis
     entered_at: Date
     popped_at: Date | null
     carried: boolean
+    action_ids: string[]
   }>(
     `SELECT step.instance_id, step.ordinal, step.station_id, station.station_kind,
             station.role_id, step.group_id, station.required, step.entered_at,
             step.popped_at,
+            ARRAY(SELECT action.id FROM approval_action action
+                   WHERE action.instance_id = step.instance_id
+                     AND action.station_id = step.station_id
+                     AND action.group_id = step.group_id
+                   ORDER BY action.at, action.id) AS action_ids,
             EXISTS (
               SELECT 1 FROM approval_action action
                WHERE action.instance_id = step.instance_id
@@ -813,6 +896,7 @@ async function loadApprovalPaths(tx: Tx, instanceIds: readonly string[]): Promis
       entered_at: row.entered_at.toISOString(),
       popped_at: row.popped_at?.toISOString() ?? null,
       carried: row.carried,
+      action_ids: row.action_ids,
     })
     result.set(row.instance_id, path)
   }
@@ -825,6 +909,7 @@ async function loadInboxFlags(
   tx: Tx,
   recordIds: readonly string[],
   actorId: string,
+  exactReceiptScope?: { departmentId: string; dateFrom: string; dateTo: string },
 ): Promise<Map<string, InboxFlag[]>> {
   const result = new Map<string, InboxFlag[]>()
   if (recordIds.length === 0) return result
@@ -851,12 +936,15 @@ async function loadInboxFlags(
         AND EXISTS (
           SELECT 1 FROM station_view_receipt receipt
            WHERE receipt.actor_id = $2
-             AND receipt.scope_ref ->> 'department_id' = ar.department_id
-             AND receipt.scope_ref ->> 'date_from' <= ar.entry_date::text
-             AND receipt.scope_ref ->> 'date_to' >= ar.entry_date::text
+             AND receipt.scope_ref ->> 'department_id' = ${exactReceiptScope ? '$3' : 'ar.department_id'}
+             AND ${exactReceiptScope
+               ? "receipt.scope_ref ->> 'date_from' = $4 AND receipt.scope_ref ->> 'date_to' = $5"
+               : "receipt.scope_ref ->> 'date_from' <= ar.entry_date::text AND receipt.scope_ref ->> 'date_to' >= ar.entry_date::text"}
              AND receipt.viewed_at < ae.at
         )`,
-    [recordIds, actorId],
+    exactReceiptScope
+      ? [recordIds, actorId, exactReceiptScope.departmentId, exactReceiptScope.dateFrom, exactReceiptScope.dateTo]
+      : [recordIds, actorId],
   )
   for (const row of editedRows) {
     append(row.attendance_record_id, {
@@ -865,6 +953,36 @@ async function loadInboxFlags(
     })
   }
   return result
+}
+
+/** Count the exact daily-sheet population `batchDailySheets()` will lock and compare. */
+async function dailySheetBatchExpectedCount(
+  tx: Tx,
+  actor: ActorContext,
+  stationId: string,
+  scope: { departmentId: string; dateFrom: string; dateTo: string },
+): Promise<{ candidateCount: number; flaggedCount: number; expectedCount: number }> {
+  const { rows } = await tx.query<{ daily_sheet_id: string; attendance_record_id: string }>(
+    `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id
+       FROM approval_instance ai
+       JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
+       JOIN attendance_record ar ON ar.legal_entity_id = ds.legal_entity_id
+        AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+      WHERE ai.legal_entity_id = $1 AND ai.current_station_id = $2
+        AND ai.state IN ('at_station', 'returned') AND ds.department_id = $3
+        AND ds.sheet_date >= $4::date AND ds.sheet_date <= $5::date
+      ORDER BY ds.sheet_date, ds.id, ar.id`,
+    [actor.legalEntityId, stationId, scope.departmentId, scope.dateFrom, scope.dateTo],
+  )
+  const sheetByRecord = new Map(rows.map((row) => [row.attendance_record_id, row.daily_sheet_id]))
+  const flags = await loadInboxFlags(tx, rows.map((row) => row.attendance_record_id), actor.actorId, scope)
+  const flaggedSheets = new Set<string>()
+  for (const row of rows) {
+    if ((flags.get(row.attendance_record_id)?.length ?? 0) > 0) flaggedSheets.add(row.daily_sheet_id)
+  }
+  const candidateCount = new Set(sheetByRecord.values()).size
+  const flaggedCount = flaggedSheets.size
+  return { candidateCount, flaggedCount, expectedCount: candidateCount - flaggedCount }
 }
 
 type InboxEligibleGrant = {
@@ -965,14 +1083,16 @@ async function applyDailySheetRoute(
 ): Promise<void> {
   let senderActionId = params.sourceActionId
   let previousStation = params.sourceStation
+  let pendingStepOrdinal: number | null = null
   for (let index = 0; index < params.plan.entries.length; index += 1) {
     const entry = params.plan.entries[index]!
-    await appendInstanceStep(tx, {
+    const stepOrdinal = await appendInstanceStep(tx, {
       instanceId: params.instanceId,
       stationId: entry.station.id,
       groupId: entry.groupId,
       enteredByActionId: senderActionId,
     })
+    if (entry.station.id === params.plan.pendingStation?.id) pendingStepOrdinal = stepOrdinal
     if (entry.carried && entry.authorization) {
       const carriedActor: ActorContext = {
         ...params.actor,
@@ -1021,6 +1141,9 @@ async function applyDailySheetRoute(
     params.plan.completed ? 'approved' : 'in_chain',
     params.plan.pendingStation?.id ?? null,
   )
+  if (params.plan.pendingStation && pendingStepOrdinal !== null) {
+    await notifyApprovalArrival(tx, params.sheet, params.instanceId, pendingStepOrdinal, params.plan.pendingStation)
+  }
 }
 
 /** PD-652/655: one atomic member of the common-route daily-sheet batch. */
@@ -1381,13 +1504,15 @@ async function rejectAtDailySheet(
   // linear. A later rejection therefore unwinds to the group before this visit,
   // instead of finding a stale copy of the same group again (PD-653).
   const returnedGroupId = ulid()
+  const returningStepOrdinals = new Map<string, number>()
   for (const returningStation of returningStations) {
-    await appendInstanceStep(tx, {
+    const stepOrdinal = await appendInstanceStep(tx, {
       instanceId: instance.id,
       stationId: returningStation.id,
       groupId: returnedGroupId,
       enteredByActionId: actionId,
     })
+    returningStepOrdinals.set(returningStation.id, stepOrdinal)
   }
   await tx.query(
     `UPDATE approval_instance
@@ -1404,32 +1529,37 @@ async function rejectAtDailySheet(
     [input.reason_code_id, sheet.legal_entity_id],
   )
   const reasonName = reasonRows[0]?.name_ar ?? input.reason_code_id
-  const recipientSet = new Set<string>()
+  const router = createNotificationRouter()
   for (const returningStation of returningStations) {
     const recipients = await recipientsForRoleWithinScope(tx, returningStation.role_id, {
       departmentId: sheet.department_id,
       siteId: sheet.site_id,
       clientId: sheet.client_id,
       legalEntityId: sheet.legal_entity_id,
-    })
-    for (const recipient of recipients) recipientSet.add(recipient)
-  }
-  const recipients = [...recipientSet]
-  if (recipients.length > 0) {
-    await createNotificationRouter().notify(
-      {
-        kind: 'rejection',
-        severity: 'warning',
-        entity: { type: 'daily_sheet', id: sheet.id },
-        recipients: { userIds: recipients },
-        titleAr: 'أُعيد كشف يومي إلى محطتكم',
-        bodyAr: `أُعيد كشف ${sheet.department_name_ar} بتاريخ ${humanDate(sheet.sheet_date)} بسبب «${reasonName}»${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`,
-        link: `/daily-sheets/${sheet.id}/approval`,
-        dedupeKey: `daily-sheet-rejection:${instance.id}:${instance.cycle}:${actionId}`,
-        sourceRef: { instance_id: instance.id, cycle: instance.cycle, action_id: actionId, reason_code_id: input.reason_code_id },
+    }, returningStation.station_kind === 'client_rep' ? 'external' : 'staff')
+    const stepOrdinal = returningStepOrdinals.get(returningStation.id)
+    if (recipients.length === 0 || stepOrdinal === undefined) continue
+    const isClientStation = returningStation.station_kind === 'client_rep'
+    await router.notify({
+      kind: 'rejection',
+      severity: 'warning',
+      entity: { type: 'daily_sheet', id: sheet.id },
+      recipients: { userIds: recipients },
+      titleAr: 'أُعيد كشف يومي إلى محطتكم',
+      bodyAr: `أُعيد كشف ${sheet.department_name_ar} بتاريخ ${humanDate(sheet.sheet_date)} بسبب «${reasonName}»${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`,
+      link: isClientStation
+        ? `/portal/client/daily?department_id=${sheet.department_id}&date=${sheet.sheet_date}`
+        : `/attendance/approval-inbox?sheet_id=${sheet.id}`,
+      dedupeKey: `daily-sheet-rejection:${instance.id}:${stepOrdinal}`,
+      sourceRef: {
+        instance_id: instance.id,
+        cycle: instance.cycle,
+        action_id: actionId,
+        step_ordinal: stepOrdinal,
+        station_id: returningStation.id,
+        reason_code_id: input.reason_code_id,
       },
-      tx,
-    )
+    }, tx)
   }
   return { moved_to_station: previousStation }
 }
@@ -1458,6 +1588,7 @@ type HistoryDbRow = {
   subject_hours_snapshot: number | null
   actor_display_name: string
   acting_for_display_name: string | null
+  reason_ar: string | null
 }
 
 function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
@@ -1483,6 +1614,7 @@ function mapHistoryRow(row: HistoryDbRow): ApprovalActionHistoryRow {
     subject_hours_snapshot: row.subject_hours_snapshot,
     actor_display_name: row.actor_display_name,
     acting_for_display_name: row.acting_for_display_name,
+    reason_ar: row.reason_ar,
   }
 }
 
@@ -1628,6 +1760,12 @@ export function createPgApprovalService(): ApprovalService {
         // Verify client ownership before reading worker rows or exposing the path.
         await assertDailySheetActorClient(tx, sheet, actor)
         const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
+        const { rows: versionRows } = await tx.query<{ id: string; version: number }>(
+          `SELECT id, version FROM attendance_record
+            WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+          [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date],
+        )
+        const versions = new Map(versionRows.map((row) => [row.id, row.version]))
         const { rows: instanceRows } = await tx.query<{
           id: string
           chain_id: string
@@ -1653,22 +1791,33 @@ export function createPgApprovalService(): ApprovalService {
         }
 
         let path: ApprovalPathStep[] = []
+        let chainStations: ApprovalPathStation[] = []
+        let routeOptions: ApprovalRouteOption[] = []
         let allowed: ApprovalStationRow[] = []
+        let actionStation: ApprovalStationRow | null = null
+        let dualProgress: DailySheetApprovalResponse['dual_progress'] = null
+        let canEditReturned = false
         let latestRejection: DailySheetApprovalResponse['latest_rejection'] = null
         let changeEvents: DailySheetChangeEvent[] = []
         let submittedBy: string | null = null
+        let submittedByName: string | null = null
+        let stations: ApprovalStationRow[] = []
         if (instance) {
           let currentPathActionId: string | null = null
           path = await loadApprovalPath(tx, instance.id)
-          const { rows: senderRows } = await tx.query<{ actor_id: string }>(
-            `SELECT action.actor_id
-               FROM approval_instance_step step
-               JOIN approval_action action ON action.id = step.entered_by_action_id
-              WHERE step.instance_id = $1 AND step.popped_at IS NULL
-              ORDER BY step.ordinal DESC LIMIT 1`,
+          const { rows: senderRows } = await tx.query<{ actor_id: string; display_name: string }>(
+            `SELECT action.actor_id, account.display_name
+               FROM approval_action action
+               JOIN user_account account ON account.id = action.actor_id
+              WHERE action.instance_id = $1 AND action.decision = 'submit'
+              ORDER BY action.at DESC, action.id DESC LIMIT 1`,
             [instance.id],
           )
           submittedBy = senderRows[0]?.actor_id ?? null
+          submittedByName = senderRows[0]?.display_name ?? null
+          stations = await loadStationsForChain(tx, instance.chain_id)
+          chainStations = await loadApprovalPathStations(tx, instance.chain_id)
+          routeOptions = await loadRouteOptions(tx, stations, actor, stationScopeForSheet(sheet))
           if (instance.current_station_id) {
             const { rows: currentPathRows } = await tx.query<{ entered_by_action_id: string }>(
               `SELECT entered_by_action_id FROM approval_instance_step
@@ -1677,8 +1826,7 @@ export function createPgApprovalService(): ApprovalService {
               [instance.id],
             )
             currentPathActionId = currentPathRows[0]?.entered_by_action_id ?? null
-            const stationRows = await loadStationsForChain(tx, instance.chain_id)
-            const current = stationRows.find((station) => station.id === instance.current_station_id)
+            const current = stations.find((station) => station.id === instance.current_station_id)
             if (current) {
               if (actor.realm === 'external') {
                 if (current.station_kind !== 'client_rep') {
@@ -1690,26 +1838,72 @@ export function createPgApprovalService(): ApprovalService {
                     details: { station_id: current.id },
                   })
                 }
-                const eligibility = await eligibilityAtStation(tx, actor, current, stationScopeForSheet(sheet))
-                if (!eligibility) throw stationRoleMismatch(current.role_id, actor.actorId)
               }
-              allowed = allowedNext(stationRows, current)
+
+              const activeSteps = path.filter((step) => step.popped_at === null)
+              const headGroupId = activeSteps.at(-1)?.group_id
+              const headSteps = headGroupId
+                ? activeSteps.filter((step) => step.group_id === headGroupId)
+                : []
+              const eligibleHeadStations = [] as Array<{
+                station: ApprovalStationRow
+                ordinal: number
+                authorization: { actingForUserId: string | null; delegationId: string | null }
+              }>
+              for (const step of headSteps) {
+                const candidate = stations.find((station) => station.id === step.station_id)
+                if (!candidate) continue
+                const authorization = await eligibilityAtStation(tx, actor, candidate, stationScopeForSheet(sheet))
+                if (authorization) eligibleHeadStations.push({ station: candidate, ordinal: step.ordinal, authorization })
+              }
+              eligibleHeadStations.sort((left, right) =>
+                Number(left.authorization.actingForUserId !== null) - Number(right.authorization.actingForUserId !== null)
+                  || right.ordinal - left.ordinal
+                  || String(left.authorization.delegationId ?? '').localeCompare(String(right.authorization.delegationId ?? '')),
+              )
+              actionStation = eligibleHeadStations[0]?.station ?? null
+
+              const internalReturnedStation = instance.state === 'returned' && actor.realm === 'staff'
+                && headSteps.some((step) => stations.find((station) => station.id === step.station_id)?.station_kind !== 'client_rep')
+              const callerEligibleAtInternalStation = eligibleHeadStations.some((entry) => entry.station.station_kind !== 'client_rep')
+              canEditReturned = internalReturnedStation
+                && (callerEligibleAtInternalStation || actor.permissions?.includes('attendance.adjustment.create') === true)
+
+              if (actionStation) allowed = allowedNext(stations, actionStation)
+              if (actionStation?.allows_dual && headGroupId) {
+                const { rows: dualRows } = await tx.query<{ group_id: string | null; received: number }>(
+                  `SELECT step.group_id,
+                          (SELECT count(DISTINCT coalesce(action.acting_for_user_id, action.actor_id))::int
+                             FROM approval_action action
+                            WHERE action.instance_id = step.instance_id AND action.station_id = step.station_id
+                              AND action.group_id = step.group_id AND action.decision = 'approve') AS received
+                     FROM approval_instance_step step
+                    WHERE step.instance_id = $1 AND step.station_id = $2
+                      AND step.group_id = $3 AND step.popped_at IS NULL
+                    ORDER BY step.ordinal DESC LIMIT 1`,
+                  [instance.id, actionStation.id, headGroupId],
+                )
+                dualProgress = { required: 2, received: dualRows[0]?.received ?? 0 }
+              }
             }
           }
           const { rows: rejectionRows } = await tx.query<{
             reason_code_id: string
+            reason_ar: string
             note: string | null
             at: Date
           }>(
-            `SELECT reason_code_id, note, at FROM approval_action
-              WHERE instance_id = $1 AND decision = 'reject'
-              ORDER BY at DESC, id DESC LIMIT 1`,
+            `SELECT action.reason_code_id, reason.name_ar AS reason_ar, action.note, action.at
+               FROM approval_action action JOIN reason_code reason ON reason.id = action.reason_code_id
+              WHERE action.instance_id = $1 AND action.decision = 'reject'
+              ORDER BY action.at DESC, action.id DESC LIMIT 1`,
             [instance.id],
           )
           const rejection = rejectionRows[0]
           if (rejection) {
             latestRejection = {
               reason_code_id: rejection.reason_code_id,
+              reason_ar: rejection.reason_ar,
               note: rejection.note,
               at: rejection.at.toISOString(),
             }
@@ -1763,6 +1957,26 @@ export function createPgApprovalService(): ApprovalService {
                 after: changeSnapshot(row.after),
               })),
             }))
+        } else if (sheet.status === 'open' && actor.realm === 'staff') {
+          try {
+            const resolved = await createChainService().resolve({
+              legalEntityId: sheet.legal_entity_id,
+              departmentId: sheet.department_id,
+              siteId: sheet.site_id,
+              clientId: sheet.client_id,
+              workPackageId: null,
+              entryDate: sheet.sheet_date,
+            }, tx, true)
+            stations = resolved.stations
+            chainStations = await loadApprovalPathStations(tx, resolved.chain.id)
+            const origin = stations.find((station) => station.station_kind === 'preparer')
+            if (origin) {
+              allowed = allowedNext(stations, origin)
+              routeOptions = await loadRouteOptions(tx, stations, actor, stationScopeForSheet(sheet))
+            }
+          } catch (error) {
+            if (!(error instanceof DomainError) || error.code !== DOMAIN_ERROR_CODES.ChainNotResolved) throw error
+          }
         }
         const state: DailySheetApprovalResponse['state'] = instance
           ? instance.state === 'superseded' ? 'no_chain' : instance.state
@@ -1788,12 +2002,15 @@ export function createPgApprovalService(): ApprovalService {
           authorised_overtime_seconds: row.authorised_overtime_seconds,
           unauthorised_overtime_seconds: row.unauthorised_overtime_seconds,
           source_flag: row.source_flag,
+          version: versions.get(row.attendance_record_id)!,
         }))
         return {
           daily_sheet_id: sheet.id,
           legal_entity_id: sheet.legal_entity_id,
           client_id: sheet.client_id,
+          client_name_ar: sheet.client_name_ar,
           site_id: sheet.site_id,
+          site_name_ar: sheet.site_name_ar,
           department_id: sheet.department_id,
           department_name_ar: sheet.department_name_ar,
           sheet_date: sheet.sheet_date,
@@ -1801,14 +2018,23 @@ export function createPgApprovalService(): ApprovalService {
           instance_id: instance?.id ?? null,
           cycle: instance?.cycle ?? null,
           state,
-          chain_id: instance?.chain_id ?? null,
+          chain_status: instance || chainStations.length > 0 ? 'available' : 'missing',
+          chain_id: instance?.chain_id ?? (chainStations.length > 0 ? stations[0]?.chain_id ?? null : null),
+          chain_stations: chainStations,
           current_station_id: instance?.current_station_id ?? null,
+          action_station_id: actionStation?.id ?? null,
           current_station_since: instance?.current_station_since?.toISOString() ?? null,
+          can_edit_returned: canEditReturned,
           submitted_by: submittedBy,
+          submitted_by_name_ar: submittedByName,
           path,
           allowed_next: allowed,
+          route_options: routeOptions,
+          dual_progress: dualProgress,
           latest_rejection: latestRejection,
           change_events: changeEvents,
+          worker_count: workers.length,
+          payable_seconds: workers.reduce((total, worker) => total + worker.payable_seconds, 0),
           workers,
         }
       })
@@ -1976,6 +2202,13 @@ export function createPgApprovalService(): ApprovalService {
           [...inboxValues, query.flagged ?? null],
         )
         const counts = countRows[0] ?? { candidate_count: 0, filtered_count: 0, flagged_count: 0 }
+        const batchPopulation = query.station_id && query.department_id && query.date_from && query.date_to
+          ? await dailySheetBatchExpectedCount(tx, actor, query.station_id, {
+              departmentId: query.department_id,
+              dateFrom: query.date_from,
+              dateTo: query.date_to,
+            })
+          : null
         const { rows: candidates } = await tx.query<{
           daily_sheet_id: string
           instance_id: string
@@ -2019,8 +2252,9 @@ export function createPgApprovalService(): ApprovalService {
         const { rows: sheetRecords } = await tx.query<{
           daily_sheet_id: string
           attendance_record_id: string
+          version: number
         }>(
-          `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id
+          `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.version
              FROM daily_sheet ds
              JOIN attendance_record ar
                ON ar.legal_entity_id = ds.legal_entity_id
@@ -2030,6 +2264,7 @@ export function createPgApprovalService(): ApprovalService {
           [sheetIds],
         )
         const flagsByRecord = await loadInboxFlags(tx, sheetRecords.map((row) => row.attendance_record_id), actor.actorId)
+        const versionByRecord = new Map(sheetRecords.map((row) => [row.attendance_record_id, row.version]))
         const flaggedRecordsBySheet = new Map<string, number>()
         for (const record of sheetRecords) {
           if ((flagsByRecord.get(record.attendance_record_id)?.length ?? 0) > 0) {
@@ -2065,8 +2300,8 @@ export function createPgApprovalService(): ApprovalService {
                 date_from: query.date_from,
                 date_to: query.date_to,
               }),
-              Number(counts.candidate_count),
-              flaggedCount,
+              batchPopulation?.candidateCount ?? Number(counts.candidate_count),
+              batchPopulation?.flaggedCount ?? flaggedCount,
             ],
           )
         }
@@ -2131,6 +2366,7 @@ export function createPgApprovalService(): ApprovalService {
             authorised_overtime_seconds: worker.authorised_overtime_seconds,
             unauthorised_overtime_seconds: worker.unauthorised_overtime_seconds,
             source_flag: worker.source_flag,
+            version: versionByRecord.get(worker.attendance_record_id)!,
             flags: flagsByRecord.get(worker.attendance_record_id) ?? [],
           })),
         }))
@@ -2138,6 +2374,7 @@ export function createPgApprovalService(): ApprovalService {
           rows: pageRows,
           total_row_count: Number(counts.filtered_count),
           flagged_count: flaggedCount,
+          batch_expected_count: batchPopulation?.expectedCount ?? null,
           view_receipt_id: viewReceiptId,
           totals: {},
         }
@@ -2159,9 +2396,11 @@ export function createPgApprovalService(): ApprovalService {
           select: 'aa.id, aa.legal_entity_id, aa.subject_kind, aa.subject_ref, aa.station_id, aa.actor_id, ' +
             'aa.acting_for_user_id, aa.delegation_id, aa.decision, aa.reason_code_id, aa.note, aa.at, ' +
             'aa.batch_id, aa.instance_id, aa.group_id, aa.carried, aa.from_station_id, aa.to_station_id, aa.subject_hours_snapshot, ' +
-            'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name',
+            'actor.display_name AS actor_display_name, acting_for.display_name AS acting_for_display_name, ' +
+            'reason.name_ar AS reason_ar',
           from: 'approval_action aa JOIN user_account actor ON actor.id = aa.actor_id ' +
-            'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id',
+            'LEFT JOIN user_account acting_for ON acting_for.id = aa.acting_for_user_id ' +
+            'LEFT JOIN reason_code reason ON reason.id = aa.reason_code_id AND reason.legal_entity_id = aa.legal_entity_id',
           where: 'aa.subject_kind = $1 AND aa.subject_ref = $2 AND aa.legal_entity_id = $3',
           values: [subjectKind, subjectRef, actor.legalEntityId],
           orderBy: ['at DESC', 'id DESC'],

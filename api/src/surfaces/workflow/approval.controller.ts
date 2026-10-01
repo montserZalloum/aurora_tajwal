@@ -12,11 +12,18 @@ import {
   updateApprovalChainSchema,
   updateStationSchema,
   approvalInboxQuerySchema,
+  approvalInboxFilterOptionsSchema,
   type ActInput,
   type ActResponse,
   type ApprovalChainWithStations,
+  approvalChainPreviewSchema,
+  type ApprovalChainPreviewInput,
+  type ApprovalChainPreviewResponse,
   type ApprovalInboxQuery,
   type ApprovalInboxResponse,
+  type ApprovalInboxFilterOptions,
+  type ApprovalChainEditorOptions,
+  type WorkflowReasonCodesResponse,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
   type BatchInput,
@@ -41,6 +48,7 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 import { subjectLegalEntityId } from './approval.service.js'
 import { loadDepartmentSubjectContext } from './chain.service.js'
 import { createApprovalService, createBatchService, createChainService, type ActorContext } from './index.js'
+import { readApprovalChainEditorOptions, readApprovalInboxFilterOptions, readWorkflowReasonCodes } from './approval-routing-read.service.js'
 
 /**
  * `ApprovalController` — the chain CRUD/resolve routes and the single-subject
@@ -108,6 +116,7 @@ function actorContextFrom(req: HttpRequest): ActorContext {
     delegationId: null,
     realm: scope.principal.realm,
     legalEntityId: scope.principal.legalEntityId,
+    permissions: scope.principal.permissions,
   }
 }
 
@@ -135,6 +144,29 @@ export class ApprovalController {
   }
 
   @RequirePermission('workflow.approval_chain.read')
+  @Get('approval-chains/editor-options')
+  async editorOptions(@Req() req: HttpRequest): Promise<ApprovalChainEditorOptions> {
+    return readApprovalChainEditorOptions(requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval_chain.read')
+  @Post('approval-chains/preview')
+  async previewChain(
+    @Body(zodBody(approvalChainPreviewSchema)) body: ApprovalChainPreviewInput,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainPreviewResponse> {
+    const preview = await createChainService().preview(body, requestScope(req).principal.legalEntityId)
+    if (!preview) throw new NotFoundException(`client ${body.client_id} does not exist`)
+    return preview
+  }
+
+  @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage')
+  @Get('approvals/workflow-reasons')
+  async workflowReasons(@Req() req: HttpRequest): Promise<WorkflowReasonCodesResponse> {
+    return readWorkflowReasonCodes(requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval_chain.read')
   @Get('approval-chains/coverage')
   async clientCoverage(
     @Query(zodBody(clientChainCoverageQuerySchema)) query: ClientChainCoverageQuery,
@@ -150,6 +182,15 @@ export class ApprovalController {
     @Req() req: HttpRequest,
   ): Promise<ApprovalInboxResponse> {
     return createApprovalService().inbox(query, actorContextFrom(req))
+  }
+
+  @RequirePermission('workflow.approval.read')
+  @Get('approvals/inbox/filter-options')
+  async inboxFilterOptions(@Req() req: HttpRequest): Promise<ApprovalInboxFilterOptions> {
+    const { principal } = requestScope(req)
+    return approvalInboxFilterOptionsSchema.parse(
+      await readApprovalInboxFilterOptions(principal.userAccountId, principal.legalEntityId),
+    )
   }
 
   @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage')

@@ -59,6 +59,7 @@ type DailySheetEscalationRow = {
   client_id: string
   legal_entity_id: string
   escalates_to_role_id: string | null
+  station_kind: StationKind
 }
 
 /** PD-659: the sheet instance owns SLA entry time and idempotency for attendance. */
@@ -77,7 +78,7 @@ async function sweepDailySheetInstanceBreaches(tx: Tx, asOf: string, day: string
       RETURNING ai.id AS instance_id, ai.cycle, ds.id AS daily_sheet_id,
                 ds.sheet_date::text AS sheet_date, ds.department_id,
                 d.name_ar AS department_name_ar, ds.site_id, s.client_id,
-                ai.legal_entity_id, st.escalates_to_role_id`,
+                ai.legal_entity_id, st.escalates_to_role_id, st.station_kind`,
     [asOf],
   )
   if (rows.length === 0) return 0
@@ -115,6 +116,9 @@ async function sweepDailySheetInstanceBreaches(tx: Tx, asOf: string, day: string
           recipients: { userIds: recipients },
           titleAr: 'تجاوز كشف الاعتماد المهلة الزمنية',
           bodyAr: `تجاوز كشف ${row.department_name_ar} بتاريخ ${humanDate(row.sheet_date)} مهلة المحطة المحددة`,
+          link: row.station_kind === 'client_rep'
+            ? `/portal/client/daily?department_id=${row.department_id}&date=${row.sheet_date}`
+            : `/attendance/approval-inbox?sheet_id=${row.daily_sheet_id}`,
           dedupeKey: `daily-sheet-sla:${row.instance_id}:${row.cycle}:${day}`,
           sourceRef: { instance_id: row.instance_id, cycle: row.cycle, daily_sheet_id: row.daily_sheet_id },
         },

@@ -1,327 +1,433 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, ArrowDown, ArrowUp, Plus, Save, Workflow, X } from 'lucide-react'
+import { useMe } from '../../api/auth'
 import {
-  Workflow, ChevronLeft, Users2, UserCheck, Repeat, Building2, Landmark, ShieldCheck,
-  AlertTriangle, CheckCircle2, Pencil, Save, Globe2,
-} from 'lucide-react'
-import { Page, Control, EmptyState } from '../../ui/Page'
-import { Card, Callout, KpiCard } from '../../ui/Card'
-import { Badge, type Tone } from '../../ui/Badge'
+  useApprovalChainEditorOptions,
+  useApprovalChainPreview,
+  useApprovalChains,
+  useClientChainCoverage,
+  useCreateApprovalChain,
+  useForkApprovalChain,
+} from '../../api/approval-routing'
+import { useApprovalStats, useUpdateStation } from '../../api/workflow'
+import { TESTIDS } from '../../testids'
+import { Page } from '../../ui/Page'
+import { Card, Callout } from '../../ui/Card'
 import { Button } from '../../ui/Button'
-import { Select, Input } from '../../ui/Field'
+import { Field, Input, Select } from '../../ui/Field'
+import { Modal } from '../../ui/Modal'
+import { SearchSelect } from '../../ui/SearchSelect'
 import { Num } from '../../ui/Num'
-import { Pager } from '../../ui/Pager'
-import {
-  useApprovalStats, useChains, useUpdateStation,
-  STATION_KIND_AR,
-  type ApprovalChainWithStations, type ApprovalStationRow, type StationKind,
-} from '../../api/workflow'
-import { useRoles } from '../../api/users'
-import { useFlash } from '../../lib/use-flash'
+import type { ApprovalChainPreviewInput, ApprovalChainWithStations, CreateApprovalChainInput, StationKind, UpdateApprovalChainInput } from '@tajwal/contracts'
 import type { ScreenDef } from '../../nav/screens'
-import { usePage } from '../../api/query-plumbing'
+import { businessToday } from '../../lib/business-date'
+import { fmtDate } from '../../lib/format'
+import type { ApiError } from '../../api/client'
 
-/**
- * A-14 «سلاسل الاعتماد» — wired (P6-T12) against `app/src/api/workflow.ts` and
- * `api/src/surfaces/workflow/{approval,escalation}.controller.ts` (spec §4, §5).
- *
- * The prototype's `CHAINS`/`INFLIGHT` module-level fake arrays and `SITES`/`CLIENTS`
- * picker are gone (CONVENTIONS §6 — deleted, never hidden): the chain picker is built
- * from the SERVED `GET /approval-chains` list, station role names resolve through
- * `GET /roles` (`approval_station.role_id` carries no display name on the wire), and
- * the dual/rotating/single mode («فرد/مزدوج/دوّار») is computed from the served
- * `allows_dual`/`rotating` booleans — never a fake `mode` field. The in-flight/stuck
- * KPI row that used to count the local `INFLIGHT` array now reads `GET
- * /approvals/stats?department_id=` (INV-9 — a served aggregate, never `rows.length`).
- *
- * Chain composition and dated forks are handled through the chain contract; this screen
- * keeps only the station role/mode/SLA editor until phase 5 rebuilds A-14.
- */
+type StationDraft = CreateApprovalChainInput['stations'][number] & { existingStationId?: string }
 
-type ApproverMode = 'فرد' | 'مزدوج' | 'دوّار'
-
-function modeOf(station: Pick<ApprovalStationRow, 'allows_dual' | 'rotating'>): ApproverMode {
-  if (station.rotating) return 'دوّار'
-  if (station.allows_dual) return 'مزدوج'
-  return 'فرد'
+function fieldErrors(error: ApiError | null): Record<string, string> {
+  const fields = error?.details.fields
+  if (!Array.isArray(fields)) return {}
+  return Object.fromEntries(fields.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return []
+    const row = item as { path?: unknown; message_ar?: unknown }
+    return typeof row.path === 'string' && typeof row.message_ar === 'string' ? [[row.path, row.message_ar]] : []
+  }))
 }
 
-const MODE_TONE: Record<ApproverMode, Tone> = { 'فرد': 'slate', 'مزدوج': 'purple', 'دوّار': 'cyan' }
-
-const STATION_KIND_TONE: Record<StationKind, Tone> = {
-  preparer: 'slate', supervisor: 'blue', client_rep: 'cyan', hr: 'amber', payroll_intake: 'emerald', custom: 'purple',
-}
-const STATION_KIND_ICON: Record<StationKind, React.ReactNode> = {
-  preparer: <Users2 className="w-3.5 h-3.5" />,
-  supervisor: <ShieldCheck className="w-3.5 h-3.5" />,
-  client_rep: <UserCheck className="w-3.5 h-3.5" />,
-  hr: <Users2 className="w-3.5 h-3.5" />,
-  payroll_intake: <Landmark className="w-3.5 h-3.5" />,
-  custom: <Building2 className="w-3.5 h-3.5" />,
-}
-
-/** A station's LOCAL edit draft — mirrors `updateStationSchema`'s five fields, with
- *  `mode` standing in for `allows_dual`/`rotating` (the xor the schema enforces). */
-type StationEdit = {
-  roleId: string
-  mode: ApproverMode
-  turnaroundSlaHours: number | ''
-  escalatesToRoleId: string
-}
-
-function editFrom(station: ApprovalStationRow): StationEdit {
-  return {
-    roleId: station.role_id,
-    mode: modeOf(station),
-    turnaroundSlaHours: station.turnaround_sla_hours ?? '',
-    escalatesToRoleId: station.escalates_to_role_id ?? '',
+function routeDestinations(stations: readonly StationDraft[], from: number): StationDraft[] {
+  const result: StationDraft[] = []
+  for (const station of stations.slice(from + 1)) {
+    result.push(station)
+    if (station.required) break
   }
+  return result
+}
+
+function initialStations(): StationDraft[] {
+  return [
+    { sequence: 1, role_id: '', station_kind: 'preparer', required: true, allows_dual: false, rotating: false, turnaround_sla_hours: null, escalates_to_role_id: null },
+    { sequence: 2, role_id: '', station_kind: 'custom', required: true, allows_dual: false, rotating: false, turnaround_sla_hours: null, escalates_to_role_id: null },
+  ]
+}
+
+function fromChain(chain: ApprovalChainWithStations): StationDraft[] {
+  return chain.stations.map((station) => ({
+    existingStationId: station.id,
+    sequence: station.sequence,
+    role_id: station.role_id,
+    station_kind: station.station_kind,
+    required: station.required,
+    allows_dual: station.allows_dual,
+    rotating: station.rotating,
+    turnaround_sla_hours: station.turnaround_sla_hours,
+    escalates_to_role_id: station.escalates_to_role_id,
+  }))
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  // ── the served chains — no more local CHAINS array ─────────────────────────
-  const { page, limit, setPage } = usePage()
-  const chainsQuery = useChains({ page, limit })
-  const chains = chainsQuery.data?.rows ?? []
-  const [selectedChainId, setSelectedChainId] = useState<string | null>(null)
-  const selectedChain: ApprovalChainWithStations | null =
-    chains.find((c) => c.id === selectedChainId) ?? chains[0] ?? null
+  const me = useMe()
+  const canRead = me.data?.permissions.includes('workflow.approval_chain.read') === true
+  const canUpdate = me.data?.permissions.includes('workflow.approval_chain.update') === true
+  const canReadStats = me.data?.permissions.includes('workflow.approval.read') === true
+  const optionsQuery = useApprovalChainEditorOptions(canRead)
+  const options = optionsQuery.data
+  const coverageQuery = useClientChainCoverage(canRead)
+  const [clientId, setClientId] = useState('')
+  const [selectedVersionId, setSelectedVersionId] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [validFrom, setValidFrom] = useState(businessToday())
+  const [nameAr, setNameAr] = useState('سلسلة اعتماد')
+  const [stations, setStations] = useState<StationDraft[]>([])
+  const [editingChainId, setEditingChainId] = useState<string | null>(null)
+  const [editorMode, setEditorMode] = useState<'create' | 'fork' | 'live'>('create')
+  const [saveError, setSaveError] = useState<ApiError | null>(null)
+  const [previewReady, setPreviewReady] = useState(false)
 
-  // ── station role names resolve through GET /roles — no more fake pools ─────
-  const rolesQuery = useRoles({ page: 1, limit: 500 })
-  const roles = rolesQuery.data?.rows ?? []
-  const roleNameById = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const role of roles) map.set(role.id, role.name_ar)
-    return map
-  }, [roles])
-  const roleNameOf = (id: string | null): string | null => (id ? (roleNameById.get(id) ?? '—') : null)
-
-  // ── the KPI row — GET /approvals/stats?department_id= (INV-9) ──────────────
-  const departmentId = selectedChain?.scope_kind === 'department' ? selectedChain.scope_ref : undefined
-  // Held off the wire until the chain list has settled — firing unfiltered while
-  // `departmentId` is still unresolved would send that as the FIRST stats call.
-  const statsQuery = useApprovalStats(departmentId, { enabled: !chainsQuery.isPending })
-  const stats = statsQuery.data ?? null
-  const inFlight = stats ? stats.stations.reduce((a, s) => a + s.in_flight, 0) : null
-  const pastSla = stats ? stats.stations.reduce((a, s) => a + s.past_sla, 0) : null
-  const slaBreaches = stats ? stats.departments.reduce((a, d) => a + d.sla_breaches, 0) : null
-  const blockingItems = stats ? stats.departments.reduce((a, d) => a + d.blocking_queue_items, 0) : null
-
-  const stations = useMemo(
-    () => (selectedChain ? [...selectedChain.stations].sort((a, b) => a.sequence - b.sequence) : []),
-    [selectedChain],
+  const chainsQuery = useApprovalChains(clientId || undefined)
+  const chains = useMemo(
+    () => [...(chainsQuery.data?.rows ?? [])].sort((a, b) => a.valid_from.localeCompare(b.valid_from)),
+    [chainsQuery.data],
   )
+  const selectedVersion = chains.find((chain) => chain.id === selectedVersionId) ?? chains.at(-1) ?? null
+  const roleOptions = options?.roles ?? []
+  const internalRoles = roleOptions.filter((role) => role.realm === 'staff').map((role) => ({ value: role.id, label: role.name_ar }))
+  const externalRoles = roleOptions.filter((role) => role.realm === 'external').map((role) => ({ value: role.id, label: role.name_ar }))
+  const clientOptions = (options?.clients ?? []).map((client) => ({ value: client.id, label: client.name_ar }))
+  const errors = fieldErrors(saveError)
+  const create = useCreateApprovalChain()
+  const fork = useForkApprovalChain()
+  const updateStationMutation = useUpdateStation()
+  const statsQuery = useApprovalStats(undefined, { enabled: canReadStats && selectedVersion !== null })
+  const previewInput = useMemo<ApprovalChainPreviewInput | null>(() => {
+    if (!dialogOpen || !clientId || stations.length < 2 || stations.some((station) => !station.role_id)) return null
+    return { client_id: clientId, stations: stations.map(({ role_id, station_kind, required }) => ({ role_id, station_kind, required })) }
+  }, [clientId, dialogOpen, stations])
+  useEffect(() => {
+    setPreviewReady(false)
+    if (!previewInput) return
+    const timeout = window.setTimeout(() => setPreviewReady(true), 300)
+    return () => window.clearTimeout(timeout)
+  }, [previewInput])
+  const previewQuery = useApprovalChainPreview(previewInput, canRead && previewReady)
+  const saving = create.isPending || fork.isPending || updateStationMutation.isPending
 
-  const { message: flash, flash: notify } = useFlash()
-
-  // ── editing a station — PUT /approval-chains/{id}/stations/{sid} ───────────
-  const [editMode, setEditMode] = useState(false)
-  const [stationEdits, setStationEdits] = useState<Record<string, StationEdit>>({})
-  const editOf = (station: ApprovalStationRow): StationEdit => stationEdits[station.id] ?? editFrom(station)
-  const setEditOf = (stationId: string, next: StationEdit) =>
-    setStationEdits((prev) => ({ ...prev, [stationId]: next }))
-
-  const updateStation = useUpdateStation()
-  function saveStation(chainId: string, station: ApprovalStationRow) {
-    const edit = editOf(station)
-    updateStation.mutate(
-      {
-        chainId,
-        stationId: station.id,
-        body: {
-          role_id: edit.roleId,
-          allows_dual: edit.mode === 'مزدوج',
-          rotating: edit.mode === 'دوّار',
-          turnaround_sla_hours: edit.turnaroundSlaHours === '' ? null : Number(edit.turnaroundSlaHours),
-          escalates_to_role_id: edit.escalatesToRoleId || null,
-        },
-      },
-      {
-        onSuccess: () => {
-          setStationEdits((prev) => {
-            const next = { ...prev }
-            delete next[station.id]
-            return next
-          })
-        },
-      },
-    )
+  function openCreate(forClientId = clientId) {
+    setClientId(forClientId)
+    setEditingChainId(null)
+    setEditorMode('create')
+    setSelectedVersionId('')
+    setValidFrom(businessToday())
+    setNameAr('سلسلة اعتماد')
+    setStations(initialStations())
+    setSaveError(null)
+    create.reset()
+    fork.reset()
+    setDialogOpen(true)
   }
-  function toggleEditMode() {
-    if (!editMode) {
-      setEditMode(true)
+
+  function openVersionFork(chain: ApprovalChainWithStations) {
+    setEditingChainId(chain.id)
+    setEditorMode('fork')
+    setValidFrom(businessToday())
+    setNameAr(chain.name_ar)
+    setStations(fromChain(chain))
+    setSaveError(null)
+    create.reset()
+    fork.reset()
+    setDialogOpen(true)
+  }
+
+  function openLiveEdit(chain: ApprovalChainWithStations) {
+    setClientId(chain.scope_ref)
+    setSelectedVersionId(chain.id)
+    setEditingChainId(chain.id)
+    setEditorMode('live')
+    setValidFrom(chain.valid_from)
+    setNameAr(chain.name_ar)
+    setStations(fromChain(chain))
+    setSaveError(null)
+    updateStationMutation.reset()
+    setDialogOpen(true)
+  }
+
+  function updateStation(index: number, patch: Partial<StationDraft>) {
+    setStations((current) => current.map((station, stationIndex) => stationIndex === index ? { ...station, ...patch } : station))
+  }
+
+  function moveStation(index: number, offset: -1 | 1) {
+    const target = index + offset
+    if (index === 0 || target <= 0 || target >= stations.length) return
+    setStations((current) => {
+      const next = [...current]
+      ;[next[index], next[target]] = [next[target]!, next[index]!]
+      return next.map((station, sequence) => ({ ...station, sequence: sequence + 1 }))
+    })
+  }
+
+  function save() {
+    if (editorMode === 'live' || !clientId || stations.length < 2 || stations.some((station) => !station.role_id)) return
+    setSaveError(null)
+    const cleanStations = stations.map((station, index) => ({
+      sequence: index + 1,
+      role_id: station.role_id,
+      station_kind: station.station_kind,
+      required: station.required,
+      allows_dual: station.allows_dual,
+      rotating: station.rotating,
+      turnaround_sla_hours: station.turnaround_sla_hours,
+      escalates_to_role_id: station.escalates_to_role_id,
+    }))
+    if (editingChainId) {
+      const body: UpdateApprovalChainInput = { valid_from: validFrom, stations: cleanStations }
+      fork.mutate({ id: editingChainId, body }, {
+        onSuccess: (chain) => { setSelectedVersionId(chain.id); setDialogOpen(false) },
+        onError: setSaveError,
+      })
       return
     }
-    // Saving: only stations actually touched carry a local draft — everything else
-    // never leaves the browser unchanged.
-    if (selectedChain) {
-      for (const station of stations) {
-        if (stationEdits[station.id]) saveStation(selectedChain.id, station)
-      }
+    const body: CreateApprovalChainInput = {
+      scope_kind: 'client',
+      scope_ref: clientId,
+      name_ar: nameAr.trim(),
+      valid_from: validFrom,
+      stations: cleanStations,
     }
-    setEditMode(false)
-    notify('تم إرسال تعديلات السلسلة')
+    create.mutate(body, {
+      onSuccess: (chain) => { setSelectedVersionId(chain.id); setDialogOpen(false) },
+      onError: setSaveError,
+    })
   }
 
-  const loading = chainsQuery.isPending
-  const failed = chainsQuery.isError
+  function addStation() {
+    const next: StationDraft = {
+      sequence: stations.length + 1,
+      role_id: '',
+      station_kind: 'custom',
+      required: stations.length > 0,
+      allows_dual: false,
+      rotating: false,
+      turnaround_sla_hours: null,
+      escalates_to_role_id: null,
+    }
+    setStations((current) => [...current, next])
+  }
+
+  function saveLiveStation(index: number) {
+    const chain = chains.find((candidate) => candidate.id === editingChainId)
+    const station = stations[index]
+    if (!chain || !station?.existingStationId || !station.role_id) return
+    setSaveError(null)
+    updateStationMutation.mutate({
+      chainId: chain.id,
+      stationId: station.existingStationId,
+      body: {
+        role_id: station.role_id,
+        allows_dual: station.allows_dual,
+        rotating: station.rotating,
+        turnaround_sla_hours: station.turnaround_sla_hours,
+        escalates_to_role_id: station.escalates_to_role_id,
+      },
+    }, { onError: setSaveError })
+  }
 
   return (
-    <Page
-      screen={screen}
-      icon={<Workflow className="w-4 h-4" />}
-      toolbar={
-        chains.length > 0 && selectedChain ? (
-          <>
-            <Control label="السلسلة">
-              <select
-                value={selectedChain.id}
-                onChange={(e) => setSelectedChainId(e.target.value)}
-                className="text-xs font-bold bg-transparent border-0 focus:ring-0 p-0 cursor-pointer"
-              >
-                {chains.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
-              </select>
-            </Control>
-            <span className="text-[11px] text-slate-500 mr-auto">
-              <Num value={chainsQuery.data?.total_row_count ?? 0} kind="int" bold /> سلسلة معرَّفة
-              <Pager
-                page={page}
-                limit={limit}
-                totalRowCount={chainsQuery.data?.total_row_count ?? 0}
-                onPage={setPage}
+    <Page screen={screen} icon={<Workflow className="w-4 h-4" />}>
+      {optionsQuery.isError && <Callout tone="red" title="تعذّر تحميل خيارات السلاسل">{optionsQuery.error.messageAr || 'تعذّر الاتصال بالخادم'}</Callout>}
+      {coverageQuery.isError && <Callout tone="amber" title="تعذّر تحميل تغطية العملاء">{coverageQuery.error.messageAr || 'تعذّر الاتصال بالخادم'}</Callout>}
+      {statsQuery.isError && <Callout tone="amber" title="تعذّر تحميل مؤشرات الاعتماد">{statsQuery.error.messageAr || 'تعذّر الاتصال بالخادم'}</Callout>}
+
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] gap-3">
+        <Card title="سلاسل الاعتماد حسب العميل" bodyClass="space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="العميل" className="min-w-[18rem]">
+              <SearchSelect
+                data-testid={TESTIDS.a14.client}
+                aria-label="العميل"
+                value={clientId}
+                options={clientOptions}
+                onChange={(value) => { setClientId(value); setSelectedVersionId('') }}
+                emptyLabel="اختر العميل"
+                clearable={false}
               />
-            </span>
-          </>
-        ) : undefined
-      }
-    >
-      {flash && <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>{flash}</Callout>}
+            </Field>
+            {canUpdate && <Button data-testid={TESTIDS.a14.create} variant="primary" icon={<Plus className="w-4 h-4" />} disabled={!clientId || !options} onClick={() => openCreate()}>إنشاء سلسلة</Button>}
+          </div>
 
-      {failed && (
-        <Callout tone="red" title="تعذّر تحميل سلاسل الاعتماد" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-          {chainsQuery.error.messageAr || chainsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
-          {chainsQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {chainsQuery.error.traceId}</span>}
-        </Callout>
-      )}
+          {!clientId ? (
+            <p className="py-8 text-center text-sm text-slate-500">اختر عميلاً لعرض إصدارات سلسلة الاعتماد.</p>
+          ) : chainsQuery.isPending ? (
+            <p className="py-8 text-center text-sm text-slate-500">جارٍ تحميل الإصدارات…</p>
+          ) : chains.length === 0 ? (
+            <div className="rounded border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+              لا توجد سلسلة اعتماد لهذا العميل.
+              {canUpdate && <Button className="ms-3" variant="secondary" onClick={() => openCreate()}>إنشاء سلسلة</Button>}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-[15rem_minmax(0,1fr)] gap-3">
+              <ol className="space-y-1" data-testid={TESTIDS.a14.versions}>
+                {chains.map((chain) => (
+                  <li key={chain.id}>
+                    <button
+                      data-testid={TESTIDS.a14.version}
+                      data-row-key={chain.id}
+                      className={`w-full rounded border p-2 text-start text-sm ${selectedVersion?.id === chain.id ? 'border-blue-400 bg-blue-50' : 'border-slate-200 bg-white hover:bg-slate-50'}`}
+                      onClick={() => setSelectedVersionId(chain.id)}
+                    >
+                      <span className="block font-semibold">سارية من {fmtDate(chain.valid_from)}</span>
+                      <span className="block text-xs text-slate-500">{chain.valid_to ? `حتى ${fmtDate(chain.valid_to)}` : 'سارية حالياً'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              {selectedVersion && (
+                <div className="space-y-3" data-testid={TESTIDS.a14.detail}>
+                  {selectedVersion.warnings.includes('single_person_chain') && (
+                    <Callout tone="amber" title="تنبيه: شخص واحد مؤهل للمسار كله">
+                      قد يُحتسب اعتماد الشخص نفسه لأكثر من محطة متتابعة.
+                    </Callout>
+                  )}
+                  <ol className="space-y-2">
+                    {selectedVersion.stations.map((station, index) => {
+                      const role = roleOptions.find((candidate) => candidate.id === station.role_id)
+                      const stationStats = statsQuery.data?.stations.find((stat) => stat.station_id === station.id)
+                      const next = routeDestinations(fromChain(selectedVersion), index)
+                        .map((destination) => roleOptions.find((candidate) => candidate.id === destination.role_id)?.name_ar)
+                        .filter((name): name is string => Boolean(name))
+                      return (
+                        <li key={station.id} className="rounded border border-slate-200 bg-white p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <strong>{role?.name_ar ?? 'دور المحطة'}</strong>
+                            <div className="flex flex-wrap gap-1.5">
+                              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">{station.required ? 'مطلوبة' : 'يمكن تخطيها'}</span>
+                              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">{station.allows_dual ? 'موافقتان' : station.rotating ? 'اعتماد بالتناوب' : 'اعتماد واحد'}</span>
+                              {station.turnaround_sla_hours && <span className="rounded bg-amber-50 px-2 py-0.5 text-xs">المهلة {station.turnaround_sla_hours} ساعة</span>}
+                              {stationStats && <span className="rounded bg-blue-50 px-2 py-0.5 text-xs">قيد الاعتماد: <Num value={stationStats.in_flight} kind="int" /></span>}
+                              {stationStats && <span className="rounded bg-red-50 px-2 py-0.5 text-xs">تجاوزت المهلة: <Num value={stationStats.past_sla} kind="int" /></span>}
+                            </div>
+                          </div>
+                          <p className="mt-2 text-xs text-slate-600">من {role?.name_ar ?? 'هذه المحطة'}: {next.length ? next.join(' · ') : 'لا توجد محطة تالية'}</p>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                  {canUpdate && selectedVersion.valid_to === null && <Button data-testid={TESTIDS.a14.editLive} variant="secondary" icon={<Save className="w-4 h-4" />} onClick={() => openLiveEdit(selectedVersion)}>تعديل خصائص المحطات الحالية</Button>}
+                  {canUpdate && <Button data-testid={TESTIDS.a14.fork} variant="secondary" icon={<Save className="w-4 h-4" />} onClick={() => openVersionFork(selectedVersion)}>إنشاء إصدار جديد</Button>}
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
 
-      {statsQuery.isError && (
-        <Callout tone="amber" title="تعذّر تحميل مؤشرات السلسلة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-          {statsQuery.error.messageAr || statsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
-        </Callout>
-      )}
-
-      {updateStation.isError && (
-        <Callout tone="red" title="تعذّر حفظ تعديل المحطة" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-          {updateStation.error.messageAr || updateStation.error.messageEn || 'تعذّر الاتصال بالخادم'}
-        </Callout>
-      )}
-
-      <div className="grid grid-cols-4 gap-3 shrink-0">
-        <KpiCard label="قيد الاعتماد الآن" value={inFlight === null ? '…' : <Num value={inFlight} kind="int" />} icon={<Workflow className="w-4 h-4" />} tone="blue" context="عبر محطات السلسلة المختارة" />
-        <KpiCard label="متجاوزة هدف المحطة" value={pastSla === null ? '…' : <Num value={pastSla} kind="int" tone={pastSla ? 'bad' : 'auto'} />} icon={<AlertTriangle className="w-4 h-4" />} tone="red" context="تجاوزت turnaround_sla_hours" />
-        <KpiCard label="خروق مهلة القسم" value={slaBreaches === null ? '…' : <Num value={slaBreaches} kind="int" tone={slaBreaches ? 'bad' : 'auto'} />} icon={<Repeat className="w-4 h-4" />} tone="amber" context="GET /approvals/stats" />
-        <KpiCard label="بنود تحجب المراجعة" value={blockingItems === null ? '…' : <Num value={blockingItems} kind="int" />} icon={<UserCheck className="w-4 h-4" />} tone="cyan" context="blocking_queue_items" />
+        <Card title="عملاء بلا سلسلة سارية" bodyClass="space-y-2">
+          {(coverageQuery.data?.rows ?? []).length === 0 && !coverageQuery.isPending && <p className="text-sm text-slate-500">كل العملاء لديهم سلسلة سارية.</p>}
+          {(coverageQuery.data?.rows ?? []).map((row) => (
+            <div key={row.client_id} data-testid={TESTIDS.a14.coverageRow} data-row-key={row.client_id} className="flex items-center justify-between gap-2 rounded border border-slate-200 p-2">
+              <div>
+                <div className="text-sm font-semibold">{row.client_name_ar}</div>
+                <div className="text-xs text-amber-700">{row.reason === 'missing' ? 'لا توجد سلسلة سارية' : `تنتهي في ${row.valid_to ? fmtDate(row.valid_to) : '—'}`}</div>
+              </div>
+              {canUpdate && <Button data-testid={TESTIDS.a14.createForClient} className="px-2 py-1 text-[11px]" variant="secondary" onClick={() => openCreate(row.client_id)}>إنشاء سلسلة</Button>}
+            </div>
+          ))}
+        </Card>
       </div>
 
-      {loading ? (
-        <Card className="min-h-0 flex-1"><p className="text-[11px] text-slate-400">جارٍ تحميل سلاسل الاعتماد…</p></Card>
-      ) : chains.length === 0 ? (
-        <Card className="min-h-0 flex-1">
-          <EmptyState icon={<Workflow className="w-5 h-5" />} title="لا سلاسل اعتماد معرَّفة بعد" hint="لا توجد أي سلسلة محفوظة لهذا الكيان القانوني" />
-        </Card>
-      ) : selectedChain && (
-        <Card
-          className="shrink-0"
-          title={<>سلسلة الاعتماد — {selectedChain.name_ar}</>}
-          icon={<Workflow className="w-3.5 h-3.5" />}
-          refId="FR-WFL-1 / FR-WFL-2"
-          actions={
-            <Button
-              variant={editMode ? 'success' : 'secondary'}
-              icon={editMode ? <Save className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
-              onClick={toggleEditMode}
-            >
-              {editMode ? 'حفظ التعديلات' : 'تحرير السلسلة'}
-            </Button>
-          }
-        >
-          {editMode && rolesQuery.truncated && (
-            <div className="mb-2 text-[10px] text-amber-700">القائمة مقتطعة — ضيّق البحث</div>
-          )}
-          <div className="flex items-stretch gap-1 overflow-x-auto pb-2">
-            {stations.map((station, i) => {
-              const edit = editOf(station)
-              const roleName = roleNameOf(station.role_id)
-              return (
-                <div key={station.id} className="flex items-stretch shrink-0">
-                  <div className="w-52 border border-slate-200 rounded p-2.5 flex flex-col gap-1.5 bg-white shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center num shrink-0">{station.sequence}</span>
-                        <Badge tone={STATION_KIND_TONE[station.station_kind]} className="gap-1">
-                          {STATION_KIND_ICON[station.station_kind]}{STATION_KIND_AR[station.station_kind]}
-                        </Badge>
-                      </span>
-                      {station.is_external && <Badge tone="cyan"><Globe2 className="w-2.5 h-2.5" />خارجي</Badge>}
-                    </div>
+      <Modal
+        data-testid={TESTIDS.a14.dialog}
+        open={dialogOpen}
+        onClose={() => { if (!saving) setDialogOpen(false) }}
+        title={editorMode === 'live' ? 'تعديل خصائص المحطات الحالية' : editorMode === 'fork' ? 'إنشاء إصدار جديد' : 'إنشاء سلسلة اعتماد'}
+        icon={<Workflow className="w-4 h-4 text-blue-400" />}
+        width="max-w-5xl"
+        footer={(
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" onClick={() => setDialogOpen(false)} disabled={saving}>إلغاء</Button>
+            {editorMode !== 'live' && <Button data-testid={TESTIDS.a14.save} variant="primary" icon={<Save className="w-4 h-4" />} onClick={save} disabled={!canUpdate || saving || !clientId || stations.length < 2 || stations.some((station) => !station.role_id) || (editorMode === 'create' && !nameAr.trim())}>{editorMode === 'fork' ? `حفظ كنسخة جديدة من تاريخ ${fmtDate(validFrom)}` : `إنشاء سلسلة من تاريخ ${fmtDate(validFrom)}`}</Button>}
+          </>
+        )}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {editorMode === 'create' && <Field label="اسم السلسلة" required><Input data-testid={TESTIDS.a14.name} value={nameAr} onChange={(event) => setNameAr(event.target.value)} />{errors.name_ar && <span className="mt-1 block text-xs text-red-700">{errors.name_ar}</span>}</Field>}
+          {editorMode !== 'live' && <Field label="تاريخ السريان" required>
+            <Input data-testid={TESTIDS.a14.validFrom} type="date" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} />
+            {errors.valid_from && <span className="mt-1 block text-xs text-red-700">{errors.valid_from}</span>}
+          </Field>}
+        </div>
 
-                    {editMode ? (
-                      <Select value={edit.roleId} onChange={(e) => setEditOf(station.id, { ...edit, roleId: e.target.value })} className="text-[11px] py-1">
-                        {roles.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
-                      </Select>
-                    ) : (
-                      <div className="text-[11px] text-slate-700 font-semibold leading-relaxed">{roleName ?? '…'}</div>
-                    )}
+        {saveError && <Callout tone="red" title="تعذّر حفظ إصدار السلسلة" icon={<AlertTriangle className="w-4 h-4" />}>
+          {saveError.messageAr || 'راجع الحقول المطلوبة.'}
+        </Callout>}
+        {previewQuery.data?.warnings.includes('single_person_chain') && <Callout tone="amber" title="تنبيه: شخص واحد مؤهل للمسار كله">قد يُحتسب اعتماد الشخص نفسه لأكثر من محطة متتابعة.</Callout>}
+        {previewQuery.isError && <Callout tone="amber" title="تعذّر فحص أهلية المسار">{previewQuery.error.messageAr || 'تعذّر الاتصال بالخادم'}</Callout>}
 
-                    {editMode ? (
-                      <Select value={edit.mode} onChange={(e) => setEditOf(station.id, { ...edit, mode: e.target.value as ApproverMode })} className="text-[11px] py-1">
-                        <option value="فرد">فرد</option>
-                        <option value="مزدوج">مزدوج</option>
-                        <option value="دوّار">دوّار</option>
-                      </Select>
-                    ) : (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge tone={MODE_TONE[modeOf(station)]}>{modeOf(station)}</Badge>
-                      </div>
-                    )}
-
-                    <div className="text-[10px] text-slate-500 mt-auto pt-1 border-t border-slate-100 space-y-1">
-                      {editMode ? (
-                        <div className="flex items-center gap-1">
-                          الهدف:
-                          <Input
-                            type="number"
-                            numeric
-                            min={1}
-                            value={edit.turnaroundSlaHours}
-                            onChange={(e) => setEditOf(station.id, { ...edit, turnaroundSlaHours: e.target.value === '' ? '' : Number(e.target.value) })}
-                            className="w-16 text-left"
-                          />
-                          <span>س</span>
-                        </div>
-                      ) : (
-                        <div>الهدف: <Num value={station.turnaround_sla_hours ?? 0} kind="hours" bold className="text-slate-700" suffix=" س" /></div>
-                      )}
-                      {editMode ? (
-                        <Select value={edit.escalatesToRoleId} onChange={(e) => setEditOf(station.id, { ...edit, escalatesToRoleId: e.target.value })} className="text-[10px] py-1">
-                          <option value="">— لا تصعيد —</option>
-                          {roles.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
-                        </Select>
-                      ) : (
-                        <div>يتصعّد إلى {roleNameOf(station.escalates_to_role_id) ?? '—'}</div>
-                      )}
-                    </div>
-                  </div>
-                  {i < stations.length - 1 && (
-                    <div className="flex items-center text-slate-300 shrink-0 px-0.5"><ChevronLeft className="w-5 h-5" /></div>
-                  )}
+        <ol className="mt-3 space-y-3" data-testid={TESTIDS.a14.stations}>
+          {stations.map((station, index) => {
+            const kind = station.station_kind as StationKind
+            const fixedInFork = editorMode === 'fork' && Boolean(station.existingStationId)
+            const eligibleRoles = kind === 'client_rep' ? externalRoles : internalRoles
+            const roleName = eligibleRoles.find((role) => role.value === station.role_id)?.label ?? 'اختر الدور'
+            const escalationOptions = [{ value: '', label: 'بلا تصعيد' }, ...internalRoles]
+            return (
+              <li key={`${index}-${station.sequence}`} data-testid={TESTIDS.a14.station} data-row-key={String(index + 1)} className="rounded border border-slate-200 bg-slate-50 p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <strong>المحطة {new Intl.NumberFormat('ar-JO').format(index + 1)}</strong>
+                  {editorMode !== 'live' && <div className="flex gap-1">
+                    <Button data-testid={TESTIDS.a14.moveUp} className="px-2 py-1" variant="ghost" title="تحريك لأعلى" disabled={index <= 1} onClick={() => moveStation(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
+                    <Button data-testid={TESTIDS.a14.moveDown} className="px-2 py-1" variant="ghost" title="تحريك لأسفل" disabled={index === 0 || index >= stations.length - 1} onClick={() => moveStation(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button data-testid={TESTIDS.a14.remove} className="px-2 py-1" variant="ghost" title="حذف المحطة" disabled={index === 0 || stations.length <= 2} onClick={() => setStations((current) => current.filter((_, itemIndex) => itemIndex !== index).map((item, sequence) => ({ ...item, sequence: sequence + 1 })))}><X className="h-4 w-4" /></Button>
+                  </div>}
                 </div>
-              )
-            })}
-          </div>
-        </Card>
-      )}
-
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {editorMode !== 'live' && <Field label="نوع المحطة">
+                    <Select data-testid={TESTIDS.a14.kind} value={station.station_kind} disabled={index === 0 || fixedInFork} onChange={(event) => {
+                      const nextKind = event.target.value as StationKind
+                      updateStation(index, { station_kind: nextKind, role_id: '' })
+                    }}>
+                      {index === 0 && <option value="preparer">المُعِدّ</option>}
+                      <option value="supervisor">مشرف</option>
+                      <option value="custom">محطة مخصّصة</option>
+                      <option value="hr">الموارد البشرية</option>
+                      <option value="payroll_intake">استلام الرواتب</option>
+                      <option value="client_rep">ممثل العميل</option>
+                    </Select>
+                    {errors[`stations.${index}.station_kind`] && <span className="mt-1 block text-xs text-red-700">{errors[`stations.${index}.station_kind`]}</span>}
+                  </Field>}
+                  <Field label="الدور">
+                    <SearchSelect data-testid={TESTIDS.a14.role} aria-label={`دور المحطة ${index + 1}`} value={station.role_id} options={eligibleRoles} onChange={(value) => updateStation(index, { role_id: value })} emptyLabel="اختر الدور" clearable={false} disabled={fixedInFork} />
+                    {errors[`stations.${index}.role_id`] && <span className="mt-1 block text-xs text-red-700">{errors[`stations.${index}.role_id`]}</span>}
+                    <span className="sr-only">{roleName}</span>
+                  </Field>
+                  {editorMode !== 'live' && <Field label="المرور بالمحطة">
+                    <Select data-testid={TESTIDS.a14.required} value={station.required ? 'required' : 'skippable'} disabled={index === 0 || index === stations.length - 1} onChange={(event) => updateStation(index, { required: event.target.value === 'required' })}>
+                      <option value="required">مطلوبة</option><option value="skippable">يمكن تخطيها</option>
+                    </Select>
+                    {errors[`stations.${index}.required`] && <span className="mt-1 block text-xs text-red-700">{errors[`stations.${index}.required`]}</span>}
+                  </Field>}
+                  <Field label="قاعدة الاعتماد">
+                    <Select data-testid={TESTIDS.a14.mode} value={station.allows_dual ? 'dual' : station.rotating ? 'rotating' : 'single'} disabled={fixedInFork} onChange={(event) => updateStation(index, { allows_dual: event.target.value === 'dual', rotating: event.target.value === 'rotating' })}>
+                      <option value="single">اعتماد واحد</option><option value="dual">موافقتان مستقلتان</option><option value="rotating">اعتماد بالتناوب</option>
+                    </Select>
+                  </Field>
+                  <Field label="مهلة المحطة بالساعات">
+                    <Input data-testid={TESTIDS.a14.sla} type="number" min={1} step={1} value={station.turnaround_sla_hours ?? ''} disabled={fixedInFork} onChange={(event) => updateStation(index, { turnaround_sla_hours: event.target.value === '' ? null : Number(event.target.value) })} />
+                  </Field>
+                  <Field label="دور التصعيد">
+                    <SearchSelect data-testid={TESTIDS.a14.escalation} aria-label={`دور تصعيد المحطة ${index + 1}`} value={station.escalates_to_role_id ?? ''} options={escalationOptions} onChange={(value) => updateStation(index, { escalates_to_role_id: value || null })} emptyLabel="بلا تصعيد" disabled={fixedInFork} />
+                  </Field>
+                </div>
+                {errors[`stations.${index}.sequence`] && <p className="mt-1 text-xs text-red-700">{errors[`stations.${index}.sequence`]}</p>}
+                {editorMode === 'live' && <Button data-testid={TESTIDS.a14.saveStation} variant="primary" icon={<Save className="h-4 w-4" />} disabled={!canUpdate || saving || !station.role_id} onClick={() => saveLiveStation(index)}>حفظ</Button>}
+                {index < stations.length - 1 && <p data-testid={TESTIDS.a14.preview} className="mt-2 text-xs text-blue-800">من {roleName}: {routeDestinations(stations, index).map((candidate) => eligibleRoles.find((role) => role.value === candidate.role_id)?.label ?? roleOptions.find((role) => role.id === candidate.role_id)?.name_ar ?? 'دور المحطة').join(' · ') || 'لا توجد محطة تالية'}</p>}
+              </li>
+            )
+          })}
+        </ol>
+        {errors.stations && <p className="text-sm text-red-700">{errors.stations}</p>}
+        {errors.scope_ref && <p className="text-sm text-red-700">{errors.scope_ref}</p>}
+        {editorMode !== 'live' && canUpdate && <Button data-testid={TESTIDS.a14.add} variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={addStation}>إضافة محطة</Button>}
+      </Modal>
     </Page>
   )
 }
