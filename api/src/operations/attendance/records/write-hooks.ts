@@ -1,6 +1,7 @@
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import { createHookRegistry } from '../../../platform/hooks.js'
+import type { WorkflowEditAudit } from './sheet-change-hooks.js'
 
 /**
  * The attendance side of P4-FIX-12a (spec §2.9): every attendance record WRITE and
@@ -40,6 +41,9 @@ export type AttendanceRecordWriteEvent = {
    * attendance `client_approval` rows. `undefined` for every other writer.
    */
   adjustment?: { reasonCodeId: string | null }
+  reasonCodeId?: string | null
+  /** Present when the edit used PD-654's returned-holder authority. */
+  workflowEdit?: WorkflowEditAudit | null
 }
 
 export const attendanceRecordWriteHooks = createHookRegistry<AttendanceRecordWriteEvent>(

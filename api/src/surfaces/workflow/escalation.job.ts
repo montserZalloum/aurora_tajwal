@@ -21,6 +21,7 @@ import { recipientsForRoleWithinScope } from './approval.service.js'
 import type { EscalationJob } from './index.js'
 import { createNotificationRouter } from './notifications.factories.js'
 import { resolveActiveRoleHoldersInScope } from './notifications/router.js'
+import { reconcileLiveApprovalSheets } from './sheet-recheck.js'
 
 /**
  * `PgEscalationJob` — sheet-instance station SLAs, queue-kind SLAs, `closeBlockers` and
@@ -440,6 +441,7 @@ export function createPgEscalationJob(): EscalationJob {
   return {
     async runStationEscalation(tx: Tx, asOf: string): Promise<number> {
       const day = asOf.slice(0, 10)
+      await reconcileLiveApprovalSheets(tx, 250)
       const count = await sweepDailySheetInstanceBreaches(tx, asOf, day)
       await sweepQueueKindBreaches(tx, asOf, day)
       return count

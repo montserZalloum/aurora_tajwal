@@ -162,6 +162,59 @@ export const dailySheetWorkerApprovalRowSchema = z.strictObject({
 })
 export type DailySheetWorkerApprovalRow = z.infer<typeof dailySheetWorkerApprovalRowSchema>
 
+export const dailySheetChangeSnapshotSchema = z.strictObject({
+  attendance_record_id: id,
+  person_id: id,
+  person_name_ar: z.string().min(1),
+  employment_contract_id: id,
+  payable_seconds: nonNegativeInt,
+  actual_seconds: nonNegativeInt.nullable(),
+  manual_in_at: instantString.nullable(),
+  manual_out_at: instantString.nullable(),
+  first_in_at: instantString.nullable(),
+  last_out_at: instantString.nullable(),
+  times_unknown: z.boolean(),
+  out_of_roster: z.boolean(),
+  out_of_roster_accepted_by: id.nullable(),
+  out_of_roster_accepted_at: instantString.nullable(),
+  day_kind: z.string().nullable(),
+  classification_source: z.string().nullable(),
+  roster_seconds: nonNegativeInt.nullable(),
+  ph_allowance_seconds: nonNegativeInt.nullable(),
+  standard_day_applied: z.boolean().nullable(),
+  qualifies_as_worked_day: z.boolean().nullable(),
+  basic_seconds: nonNegativeInt.nullable(),
+  overtime_seconds: nonNegativeInt.nullable(),
+  rest_day_seconds: nonNegativeInt.nullable(),
+  holiday_seconds: nonNegativeInt.nullable(),
+  authorised_overtime_seconds: nonNegativeInt.nullable(),
+  unauthorised_overtime_seconds: nonNegativeInt.nullable(),
+  midnight_split_applied: z.boolean().nullable(),
+  midnight_split_source: z.string().nullable(),
+  source_flag: z.string().min(1),
+})
+export type DailySheetChangeSnapshot = z.infer<typeof dailySheetChangeSnapshotSchema>
+
+export const dailySheetChangeRowSchema = z.strictObject({
+  attendance_record_id: id,
+  person_name_ar: z.string().min(1),
+  before: dailySheetChangeSnapshotSchema.nullable(),
+  after: dailySheetChangeSnapshotSchema.nullable(),
+})
+
+export const dailySheetChangeEventSchema = z.strictObject({
+  event_type: z.enum(['changed_after_submit', 'returned_holder_edit', 'change_reconciled']),
+  at: instantString,
+  actor_id: id.nullable(),
+  source: z.enum(['user', 'job']),
+  reason_code_id: id.nullable(),
+  reason_ar: z.string().nullable(),
+  before_fingerprint: z.string().nullable(),
+  after_fingerprint: z.string().nullable(),
+  rows: z.array(dailySheetChangeRowSchema),
+})
+export type DailySheetChangeEvent = z.infer<typeof dailySheetChangeEventSchema>
+
 export const dailySheetApprovalResponseSchema = z.strictObject({
   daily_sheet_id: id,
   legal_entity_id: id,
@@ -181,6 +234,7 @@ export const dailySheetApprovalResponseSchema = z.strictObject({
   path: z.array(approvalPathStepSchema),
   allowed_next: z.array(approvalStationRowSchema),
   latest_rejection: z.strictObject({ reason_code_id: id, note: z.string().nullable(), at: instantString }).nullable(),
+  change_events: z.array(dailySheetChangeEventSchema),
   workers: z.array(dailySheetWorkerApprovalRowSchema),
 })
 export type DailySheetApprovalResponse = z.infer<typeof dailySheetApprovalResponseSchema>

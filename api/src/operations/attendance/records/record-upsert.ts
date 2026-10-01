@@ -1,5 +1,6 @@
 import { ulid } from 'ulid'
 import type { Tx } from '../../../platform/db/tx.js'
+import { publishAttendanceSheetChange } from './sheet-change-hooks.js'
 
 /**
  * INTERNAL — no barrel export, no `RecordService` interface (`tasks.md:83` names one that
@@ -59,6 +60,21 @@ export async function upsertAttributedRecord(
   )
   if (!priorRows[0]) throw new Error(`upsertAttributedRecord: no punch_pair ${pairId}`)
   const previousContractId = priorRows[0].employment_contract_id
+  const affectedContractIds = [...new Set([input.employmentContractId, previousContractId].filter(
+    (contractId): contractId is string => contractId !== null,
+  ))]
+  const { rows: beforeRecords } = await tx.query<{
+    id: string
+    department_id: string | null
+    entry_date: string
+  }>(
+    `SELECT id, department_id, entry_date::text AS entry_date
+       FROM attendance_record
+      WHERE legal_entity_id = $1 AND person_id = $2
+        AND employment_contract_id = ANY($3::text[]) AND entry_date = $4::date
+      ORDER BY id FOR UPDATE`,
+    [input.legalEntityId, input.personId, affectedContractIds, input.entryDate],
+  )
   await tx.query('UPDATE punch_pair SET employment_contract_id = $1 WHERE id = $2', [
     input.employmentContractId,
     pairId,
@@ -134,5 +150,18 @@ export async function upsertAttributedRecord(
     )
     previousRecordId = previousRows[0]?.id ?? null
   }
+  await publishAttendanceSheetChange({
+    tx,
+    legalEntityId: input.legalEntityId,
+    attendanceRecordIds: [recordId, ...(previousRecordId ? [previousRecordId] : [])],
+    sheetKeys: [
+      ...beforeRecords.flatMap((row) => row.department_id === null
+        ? []
+        : [{ departmentId: row.department_id, sheetDate: row.entry_date }]),
+      ...(input.departmentId === null ? [] : [{ departmentId: input.departmentId, sheetDate: input.entryDate }]),
+    ],
+    actorId: input.actorId,
+    source: input.actorId === null ? 'job' : 'user',
+  })
   return { recordId, deviceSeconds, previousRecordId }
 }

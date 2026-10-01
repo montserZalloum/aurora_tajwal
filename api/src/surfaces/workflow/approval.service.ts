@@ -17,6 +17,8 @@ import {
   type RejectInput,
   type RejectResponse,
   type DailySheetApprovalResponse,
+  type DailySheetChangeEvent,
+  type DailySheetChangeSnapshot,
   type DailySheetWorkerApprovalRow,
   type SubjectFlag,
 } from '@tajwal/contracts'
@@ -32,6 +34,46 @@ import { allowedNext } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
 import { createChainService } from './chain.factories.js'
 import { loadDailySheetSnapshot, loadDailySheetSnapshots, type SheetSnapshotRow } from './sheet-fingerprint.js'
+import { carryReturnedHolderEdits } from './change-event-handoff.js'
+
+function changeSnapshot(row: SheetSnapshotRow | null): DailySheetChangeSnapshot | null {
+  if (!row) return null
+  const instant = (value: string | Date | null): string | null => {
+    if (value === null) return null
+    return value instanceof Date ? value.toISOString() : new Date(value).toISOString()
+  }
+  return {
+    attendance_record_id: row.attendance_record_id,
+    person_id: row.person_id,
+    person_name_ar: row.person_name_ar,
+    employment_contract_id: row.employment_contract_id,
+    payable_seconds: row.payable_seconds,
+    actual_seconds: row.actual_seconds,
+    manual_in_at: instant(row.manual_in_at),
+    manual_out_at: instant(row.manual_out_at),
+    first_in_at: instant(row.first_in_at),
+    last_out_at: instant(row.last_out_at),
+    times_unknown: row.times_unknown,
+    out_of_roster: row.out_of_roster,
+    out_of_roster_accepted_by: row.out_of_roster_accepted_by,
+    out_of_roster_accepted_at: instant(row.out_of_roster_accepted_at),
+    day_kind: row.day_kind,
+    classification_source: row.classification_source,
+    roster_seconds: row.roster_seconds,
+    ph_allowance_seconds: row.ph_allowance_seconds,
+    standard_day_applied: row.standard_day_applied,
+    qualifies_as_worked_day: row.qualifies_as_worked_day,
+    basic_seconds: row.basic_seconds,
+    overtime_seconds: row.overtime_seconds,
+    rest_day_seconds: row.rest_day_seconds,
+    holiday_seconds: row.holiday_seconds,
+    authorised_overtime_seconds: row.authorised_overtime_seconds,
+    unauthorised_overtime_seconds: row.unauthorised_overtime_seconds,
+    midnight_split_applied: row.midnight_split_applied,
+    midnight_split_source: row.midnight_split_source,
+    source_flag: row.source_flag,
+  }
+}
 
 /**
  * `PgApprovalService` — daily-sheet instance start, routed act/reject, the
@@ -167,7 +209,7 @@ async function assertReasonCodeResolves(
 
 // -------------------------------------------------------------------- rows
 
-type StationScope = {
+export type StationScope = {
   departmentId: string | null
   siteId: string
   clientId: string
@@ -673,7 +715,7 @@ async function saveSheetSnapshot(
   )
 }
 
-async function projectDailySheetState(
+export async function projectDailySheetState(
   tx: Tx,
   sheet: DailySheetContext,
   state: 'in_chain' | 'approved',
@@ -999,10 +1041,11 @@ export async function approveDailySheetBatchMember(
   const { rows: instanceRows } = await tx.query<{
     id: string
     chain_id: string
+    cycle: number
     state: 'at_station' | 'returned' | 'completed' | 'superseded'
     current_station_id: string | null
   }>(
-    `SELECT id, chain_id, state, current_station_id
+    `SELECT id, chain_id, cycle, state, current_station_id
        FROM approval_instance
       WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state <> 'superseded'
       FOR UPDATE`,
@@ -1012,8 +1055,13 @@ export async function approveDailySheetBatchMember(
   if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned') || instance.current_station_id !== station.id) {
     throw dailySheetNotAtStation(station.id, sheet.id)
   }
-  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string; entered_at: Date }>(
-    `SELECT station_id, group_id, entered_at FROM approval_instance_step
+  const { rows: headRows } = await tx.query<{
+    station_id: string
+    group_id: string
+    entered_at: Date
+    entered_by_action_id: string
+  }>(
+    `SELECT station_id, group_id, entered_at, entered_by_action_id FROM approval_instance_step
       WHERE instance_id = $1 AND popped_at IS NULL
       ORDER BY ordinal DESC LIMIT 1`,
     [instance.id],
@@ -1077,6 +1125,17 @@ export async function approveDailySheetBatchMember(
     actor: effectiveActor,
     batchId,
   })
+  if (instance.state === 'returned' && plan.pendingStation) {
+    await carryReturnedHolderEdits(tx, {
+      legalEntityId: sheet.legal_entity_id,
+      instanceId: instance.id,
+      cycle: instance.cycle,
+      holderStationId: station.id,
+      previousSnapshotActionId: head.entered_by_action_id,
+      sendSnapshotActionId: actionId,
+      nextStationId: plan.pendingStation.id,
+    })
+  }
   return pathSignature
 }
 
@@ -1109,8 +1168,14 @@ async function actAtDailySheet(
   if (!instance || (instance.state !== 'at_station' && instance.state !== 'returned')) {
     throw dailySheetNotAtStation(station.id, sheet.id)
   }
-  const { rows: headRows } = await tx.query<{ station_id: string; group_id: string; entered_at: Date }>(
+  const { rows: headRows } = await tx.query<{
+    station_id: string
+    group_id: string
+    entered_at: Date
+    entered_by_action_id: string
+  }>(
     `SELECT step.station_id, step.group_id, step.entered_at
+            , step.entered_by_action_id
        FROM approval_instance_step step
       WHERE step.instance_id = $1 AND step.popped_at IS NULL
         AND step.group_id = (
@@ -1195,6 +1260,17 @@ async function actAtDailySheet(
     totalSeconds,
     actor: effectiveActor,
   })
+  if (instance.state === 'returned' && plan.pendingStation) {
+    await carryReturnedHolderEdits(tx, {
+      legalEntityId: sheet.legal_entity_id,
+      instanceId: instance.id,
+      cycle: instance.cycle,
+      holderStationId: station.id,
+      previousSnapshotActionId: head.entered_by_action_id,
+      sendSnapshotActionId: sourceActionId,
+      nextStationId: plan.pendingStation.id,
+    })
+  }
   const nextState = plan.completed ? 'completed' : 'at_station'
   return {
     subject: { kind: 'daily_sheet', ref: sheet.id, status: nextState, current_station_id: plan.pendingStation?.id ?? null },
@@ -1316,9 +1392,10 @@ async function rejectAtDailySheet(
   await tx.query(
     `UPDATE approval_instance
         SET state = 'returned', current_station_id = $2,
-            current_station_since = now(), escalated_at = NULL
+            current_station_since = now(), escalated_at = NULL,
+            submitted_fingerprint = $3
       WHERE id = $1`,
-    [instance.id, previousStation.id],
+    [instance.id, previousStation.id, snapshot.fingerprint],
   )
   await projectDailySheetState(tx, sheet, 'in_chain', previousStation.id)
 
@@ -1561,7 +1638,7 @@ export function createPgApprovalService(): ApprovalService {
         }>(
           `SELECT id, chain_id, cycle, state, current_station_id, current_station_since
              FROM approval_instance
-            WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state <> 'superseded'
+            WHERE daily_sheet_id = $1 AND legal_entity_id = $2
             ORDER BY cycle DESC LIMIT 1`,
           [sheet.id, sheet.legal_entity_id],
         )
@@ -1578,8 +1655,10 @@ export function createPgApprovalService(): ApprovalService {
         let path: ApprovalPathStep[] = []
         let allowed: ApprovalStationRow[] = []
         let latestRejection: DailySheetApprovalResponse['latest_rejection'] = null
+        let changeEvents: DailySheetChangeEvent[] = []
         let submittedBy: string | null = null
         if (instance) {
+          let currentPathActionId: string | null = null
           path = await loadApprovalPath(tx, instance.id)
           const { rows: senderRows } = await tx.query<{ actor_id: string }>(
             `SELECT action.actor_id
@@ -1591,6 +1670,13 @@ export function createPgApprovalService(): ApprovalService {
           )
           submittedBy = senderRows[0]?.actor_id ?? null
           if (instance.current_station_id) {
+            const { rows: currentPathRows } = await tx.query<{ entered_by_action_id: string }>(
+              `SELECT entered_by_action_id FROM approval_instance_step
+                WHERE instance_id = $1 AND popped_at IS NULL
+                ORDER BY ordinal DESC LIMIT 1`,
+              [instance.id],
+            )
+            currentPathActionId = currentPathRows[0]?.entered_by_action_id ?? null
             const stationRows = await loadStationsForChain(tx, instance.chain_id)
             const current = stationRows.find((station) => station.id === instance.current_station_id)
             if (current) {
@@ -1628,6 +1714,55 @@ export function createPgApprovalService(): ApprovalService {
               at: rejection.at.toISOString(),
             }
           }
+          const { rows: eventRows } = await tx.query<{
+            event_type: DailySheetChangeEvent['event_type']
+            actor_id: string | null
+            source: 'user' | 'job'
+            reason_code_id: string | null
+            created_at: Date | string
+            details: {
+              holder_station_id?: string
+              reason_ar?: string
+              before_fingerprint?: string
+              after_fingerprint?: string
+              baseline_action_id?: string
+              rows?: Array<{
+                attendance_record_id: string
+                person_name_ar?: string
+                before: SheetSnapshotRow | null
+                after: SheetSnapshotRow | null
+              }>
+            }
+          }>(
+            `SELECT event_type, actor_id, source, reason_code_id, created_at, details
+               FROM approval_instance_event
+              WHERE instance_id = $1 AND cycle = $2
+                AND event_type IN ('changed_after_submit', 'returned_holder_edit', 'change_reconciled')
+              ORDER BY created_at, id`,
+            [instance.id, instance.cycle],
+          )
+          changeEvents = eventRows
+            .filter((event) => currentPathActionId !== null &&
+              event.details.baseline_action_id === currentPathActionId &&
+              !(event.event_type === 'returned_holder_edit' &&
+                instance.state === 'returned' &&
+                event.details.holder_station_id === instance.current_station_id))
+            .map((event) => ({
+              event_type: event.event_type,
+              at: event.created_at instanceof Date ? event.created_at.toISOString() : new Date(event.created_at).toISOString(),
+              actor_id: event.actor_id,
+              source: event.source,
+              reason_code_id: event.reason_code_id,
+              reason_ar: event.details.reason_ar ?? null,
+              before_fingerprint: event.details.before_fingerprint ?? null,
+              after_fingerprint: event.details.after_fingerprint ?? null,
+              rows: (event.details.rows ?? []).map((row) => ({
+                attendance_record_id: row.attendance_record_id,
+                person_name_ar: row.person_name_ar ?? row.after?.person_name_ar ?? row.before?.person_name_ar ?? 'عامل',
+                before: changeSnapshot(row.before),
+                after: changeSnapshot(row.after),
+              })),
+            }))
         }
         const state: DailySheetApprovalResponse['state'] = instance
           ? instance.state === 'superseded' ? 'no_chain' : instance.state
@@ -1673,6 +1808,7 @@ export function createPgApprovalService(): ApprovalService {
           path,
           allowed_next: allowed,
           latest_rejection: latestRejection,
+          change_events: changeEvents,
           workers,
         }
       })

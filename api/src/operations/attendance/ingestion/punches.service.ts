@@ -28,6 +28,7 @@ import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { queueItemSlaFor, legalEntityCodeById } from '../records/records-support.js'
 import { instantWithinWindow, shiftWindowFor } from '../records/shift-window.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
+import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
 import { createAlertsService, createAttributionService } from '../records.factories.js'
 import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
@@ -443,7 +444,15 @@ export async function manualPair(
   writeCtx: WriteContext,
   scopeCtx: ScopeContext,
 ): Promise<ManualPairResult> {
-  const result = await inTransaction(async (tx) => {
+  const result = await inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    {
+      legalEntityId: scopeCtx.principal.legalEntityId,
+      actorId: writeCtx.actorId,
+      source: 'user',
+      reasonCodeId: input.reason_code_id,
+    },
+    async () => {
     const inEventId = 'in_event_id' in input ? input.in_event_id : null
     const outEventId = 'out_event_id' in input ? input.out_event_id : null
     const inPunch = inEventId ? await findPunchById(tx, inEventId, scopeCtx) : null
@@ -705,7 +714,8 @@ export async function manualPair(
       recordIdForMismatch: recordId,
       legalEntityId: anchor.legal_entity_id,
     }
-  })
+    },
+  ))
   if (result.recordIdForMismatch) scheduleRosterMismatchDetectionAfterImport([result.recordIdForMismatch], result.legalEntityId)
   return {
     pair: result.pair,

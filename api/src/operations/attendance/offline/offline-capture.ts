@@ -5,6 +5,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
+import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
 import { createPayableService } from '../records.factories.js'
 
 /**
@@ -141,6 +142,7 @@ export type OfflineCaptureContext =
        *  sitting in a batch waiting for a connection, which is the condition the whole design
        *  exists to tolerate. */
       staleReference: boolean
+      workflowEdit?: WorkflowEditAudit
     }
   | {
       channel: 'online'
@@ -153,6 +155,7 @@ export type OfflineCaptureContext =
        *  (PD-206), since an online write has no tablet capture instant distinct from the
        *  server's own. */
       capturedAt: string
+      workflowEdit?: WorkflowEditAudit
     }
 
 export type OfflineManualEntryResult = {
@@ -296,7 +299,16 @@ export async function applyOfflineManualEntry(
   offline: OfflineCaptureContext,
   ctx: WriteContext,
 ): Promise<OfflineManualEntryResult> {
-  return inTransaction(async (tx) => {
+  return inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    {
+      legalEntityId: offline.legalEntityId,
+      actorId: ctx.actorId,
+      source: ctx.actorId ? 'user' : 'job',
+      reasonCodeId: input.reason_code_id ?? null,
+      workflowEdit: offline.workflowEdit ?? null,
+    },
+    async () => {
     const contract = await selectContract(tx, input.contract_id, offline.legalEntityId)
     // RE-012/PD-565: refused up front, before any write.
     await assertPeriodOpenForDepartmentDay(tx, contract.departmentId, input.entry_date)
@@ -441,6 +453,15 @@ export async function applyOfflineManualEntry(
         ...(offline.channel === 'online' && offline.importAudit
           ? { import_id: offline.importAudit.importId, row_no: offline.importAudit.rowNo }
           : {}),
+        ...(offline.workflowEdit
+          ? { workflow_edit: {
+              instance_id: offline.workflowEdit.instanceId,
+              cycle: offline.workflowEdit.cycle,
+              ...(offline.workflowEdit.actingForUserId
+                ? { acting_for_user_id: offline.workflowEdit.actingForUserId }
+                : {}),
+            } }
+          : {}),
       },
       reason: auditReason,
       reasonCodeId: input.reason_code_id ?? null,
@@ -467,7 +488,8 @@ export async function applyOfflineManualEntry(
       siteId: contract.siteId,
       departmentId: contract.departmentId,
     }
-  })
+    },
+  ))
 }
 type AdjustmentBeforeRow = {
   entry_date: string
@@ -533,7 +555,16 @@ export async function applyOfflineAdjustment(
   offline: OfflineCaptureContext,
   ctx: WriteContext,
 ): Promise<OfflineAdjustmentResult> {
-  return inTransaction(async (tx) => {
+  return inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    {
+      legalEntityId: offline.legalEntityId,
+      actorId: ctx.actorId,
+      source: ctx.actorId ? 'user' : 'job',
+      reasonCodeId: input.reason_code_id,
+      workflowEdit: offline.workflowEdit ?? null,
+    },
+    async () => {
     if (input.to_seconds !== undefined) {
       throw new Error(
         'applyOfflineAdjustment: a payable-target correction (`to_seconds`) can move ' +
@@ -691,6 +722,15 @@ export async function applyOfflineAdjustment(
         ...(offline.channel === 'online' && offline.importAudit
           ? { import_id: offline.importAudit.importId, row_no: offline.importAudit.rowNo }
           : {}),
+        ...(offline.workflowEdit
+          ? { workflow_edit: {
+              instance_id: offline.workflowEdit.instanceId,
+              cycle: offline.workflowEdit.cycle,
+              ...(offline.workflowEdit.actingForUserId
+                ? { acting_for_user_id: offline.workflowEdit.actingForUserId }
+                : {}),
+            } }
+          : {}),
       },
       reason: auditReason,
       reasonCodeId: input.reason_code_id,
@@ -712,5 +752,6 @@ export async function applyOfflineAdjustment(
     }
 
     return { recordId, adjustmentId, adjustmentAt, adjustmentSeconds: runningSeconds }
-  })
+    },
+  ))
 }

@@ -33,6 +33,7 @@ import {
 import { ulid } from 'ulid'
 import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
 import { recordSubject, recordSubjects } from '../../kernel/identity/index.js'
+import { publishAttendanceSheetChange } from '../attendance/index.js'
 import { createTraceStore } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { Repository } from '../../platform/db/repository.js'
@@ -794,6 +795,13 @@ export function buildClassificationRunner(
         },
         { ...ctx, legalEntityId },
       )
+      await publishAttendanceSheetChange({
+        tx,
+        legalEntityId,
+        attendanceRecordIds: [plan.persisted.attendance_record_id],
+        actorId: ctx.actorId,
+        source: ctx.actorId === null ? 'job' : 'user',
+      })
       return { unchanged: false, row: plan.row, traceId: plan.traceId as string, opened, closed }
     }
     return { unchanged: true, row: plan.row, traceId: plan.traceId, opened, closed }
@@ -957,6 +965,19 @@ export function buildClassificationRunner(
       }
     })
     await personDay.classifyMany(personDayInputs, { ...ctx, legalEntityId })
+
+    const changedRecordIds = plans
+      .filter((plan) => !plan.unchanged)
+      .map((plan) => plan.persisted.attendance_record_id)
+    if (changedRecordIds.length > 0) {
+      await publishAttendanceSheetChange({
+        tx,
+        legalEntityId,
+        attendanceRecordIds: changedRecordIds,
+        actorId: ctx.actorId,
+        source: ctx.actorId === null ? 'job' : 'user',
+      })
+    }
 
     return { counters, halts }
   }

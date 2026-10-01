@@ -359,6 +359,14 @@ export async function truncateAll(): Promise<void> {
   if (!tables.length) return
   const list = tables.map((t) => `"${t}"`).join(', ')
   await ownerPool().query(`TRUNCATE ${list} RESTART IDENTITY CASCADE`)
+  // The reserved job actor is migration-owned reference data, but user_account is part of
+  // each test's mutable fixture set. Restore this one row after the global truncate so
+  // FK-backed audit actions can identify automated work without borrowing a human actor.
+  await ownerPool().query(
+    `INSERT INTO user_account (id, legal_entity_id, realm, login, display_name, status)
+     VALUES ('system', default_legal_entity_id(), 'staff', 'system', 'النظام', 'active')
+     ON CONFLICT DO NOTHING`,
+  )
 }
 
 /**

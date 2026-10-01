@@ -34,6 +34,7 @@ import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { resolveQueueSlaForEntity } from '../cleaning/parameters.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { upsertAttributedRecord } from '../records/record-upsert.js'
+import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
 import { createPayableService } from '../records.factories.js'
 import type { QueueService } from '../index.js'
 import {
@@ -496,30 +497,36 @@ async function assignAttributionContracts(
     )
   }
 
-  const recordIds = new Set<string>()
-  for (const pair of pairs) {
-    const upserted = await upsertAttributedRecord(tx, pair.id, {
-      personId,
-      employmentContractId: contract.id,
-      entryDate,
-      siteId: contract.site_id,
-      departmentId: contract.department_id,
-      legalEntityId: contract.legal_entity_id,
-      actorId: ctx.actorId,
-    })
-    recordIds.add(upserted.recordId)
-    if (upserted.previousRecordId !== null) recordIds.add(upserted.previousRecordId)
-  }
-
-  const payable = createPayableService()
-  for (const recordId of recordIds) await payable.payable(recordId)
-
-  await attendanceRecordWriteHooks.run({
+  await withAttendanceSheetChangeBatch(
     tx,
-    legalEntityId: item.legal_entity_id,
-    attendanceRecordIds: [...recordIds],
-    ctx: { ...ctx, legalEntityId: item.legal_entity_id },
-  })
+    { legalEntityId: item.legal_entity_id, actorId: ctx.actorId, source: 'user' },
+    async () => {
+      const recordIds = new Set<string>()
+      for (const pair of pairs) {
+        const upserted = await upsertAttributedRecord(tx, pair.id, {
+          personId,
+          employmentContractId: contract.id,
+          entryDate,
+          siteId: contract.site_id,
+          departmentId: contract.department_id,
+          legalEntityId: contract.legal_entity_id,
+          actorId: ctx.actorId,
+        })
+        recordIds.add(upserted.recordId)
+        if (upserted.previousRecordId !== null) recordIds.add(upserted.previousRecordId)
+      }
+
+      const payable = createPayableService()
+      for (const recordId of recordIds) await payable.payable(recordId)
+
+      await attendanceRecordWriteHooks.run({
+        tx,
+        legalEntityId: item.legal_entity_id,
+        attendanceRecordIds: [...recordIds],
+        ctx: { ...ctx, legalEntityId: item.legal_entity_id },
+      })
+    },
+  )
 }
 
 async function verifyPairExistsForQueuePunch(
