@@ -653,7 +653,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     ).toBe(200)
     expect(
       (await runsForRecord(nothing.id)).length,
-      'no effective rule set ⇒ no classification_run can exist (rule_set_id is NOT NULL)',
+      'no effective rule set ⇒ this synchronous writer opens no run (queued failures may store a failed run without a rule set)',
     ).toBe(0)
     expect(
       await dayRowsForRecord(nothing.id),

@@ -143,6 +143,17 @@ export const personDayClassificationRowSchema = z
     person_id: id,
     entry_date: dateString,
     total_actual_seconds: z.int().nonnegative(),
+    /** Sum of per-contract classified seconds, retained beside physical union time. */
+    summed_contract_seconds: z.int().nonnegative(),
+    /** Exact interval union for fully timed days; NULL for the documented day-sum fallback. */
+    interval_union_seconds: z.int().nonnegative().nullable(),
+    /** Repeated physical time across contracts; NULL when any contributor has unknown times. */
+    overlap_seconds: z.int().nonnegative().nullable(),
+    /** Live queue state; unresolved items block money until repaired and reclassified. */
+    cross_contract_overlap_open: z.boolean(),
+    /** Cross-entry-date overlap seconds, for naming the other day in T-4. */
+    cross_date_overlap_seconds: z.int().nonnegative().default(0),
+    cross_date_overlap_dates: z.array(dateString).default([]),
     statutory_basic_seconds: z.int().nonnegative(),
     statutory_overtime_seconds: z.int().nonnegative(),
     contract_count: z.int().positive(),
@@ -218,9 +229,10 @@ export const midnightPhDecisionRowSchema = z
   })
 export type MidnightPhDecisionRow = z.infer<typeof midnightPhDecisionRowSchema>
 
-/** `classification_run` (0402), column for column. */
+/** `classification_run` (0402), including the 1112 background-request failure audit fields. */
 export const classificationRunRowSchema = z.strictObject({
   id,
+  classification_request_id: id.nullable(),
   legal_entity_id: id,
   scope_kind: classificationRunScopeKind,
   scope_ref: z.string().min(1),
@@ -230,7 +242,8 @@ export const classificationRunRowSchema = z.strictObject({
   started_at: z.string(),
   finished_at: z.string().nullable(),
   status: classificationRunStatus,
-  rule_set_id: id,
+  rule_set_id: id.nullable(),
+  error: z.string().nullable(),
   record_count: z.int().nonnegative(),
   changed_count: z.int().nonnegative(),
   unchanged_count: z.int().nonnegative(),

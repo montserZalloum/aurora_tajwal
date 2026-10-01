@@ -1,6 +1,6 @@
 # Attendance approval routing — gap analysis and implementation plan
 
-**Status:** Implemented on branch issues/approval-routing (1 Oct 2026); implementation rulings PD-661…PD-663.
+**Status:** Implemented on branch issues/approval-routing (1 Oct 2026); implementation rulings PD-670…PD-672.
 **Revision 4 (30 Sep 2026):** records the final decisions F-1…F-12 (§2.2).
 - Revision 3 added F-1…F-9, replacing revision 2's decisions and its payroll/billing questions.
 - Revision 4 adds F-10 (a change while the sheet is in the chain), F-11 (a change after completion invalidates the approval) and F-12 (retire the billing override, keep carry-through). These close Q-B1.
@@ -704,11 +704,11 @@ These are targeted api specs on template-cloned lane DBs. **UI** rows also get a
 
 ### 17.2 Technical — decided during implementation
 
-- Resolved during implementation; see §18 and PD-662 for the technical answers.
+- Resolved during implementation; see §18 and PD-671 for the technical answers.
 
 ## 18. Implementation notes
 
-The §17.2 technical answers are recorded in **PD-662**: route payload and unambiguous empty-route handling; all-or-refuse common-route batch approval with no batch reject; one completed-instance/current-fingerprint predicate; payroll freeze and billing issue rechecks; invoice and payment populations; invalid-chain restart/cycle behavior; `no_department`; reserved system actor; receiving-pool notifications and recipient-realm links; fingerprint and writer-reconciliation handling; and shared hook/screen wiring.
+The §17.2 technical answers are recorded in **PD-671**: route payload and unambiguous empty-route handling; all-or-refuse common-route batch approval with no batch reject; one completed-instance/current-fingerprint predicate; payroll freeze and billing issue rechecks; invoice and payment populations; invalid-chain restart/cycle behavior; `no_department`; reserved system actor; receiving-pool notifications and recipient-realm links; fingerprint and writer-reconciliation handling; and shared hook/screen wiring.
 
 Deliberate deviations from the design record:
 

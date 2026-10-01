@@ -165,5 +165,36 @@ describe('classification_coverage SQL functions', () => {
       code: 'AmbiguousRuleResolution',
       rules: ['R-A', 'R-B'],
     })
+
+    // A failed background attempt is newer than the last real result, but it is not a
+    // classification result and must not replace that result's subject-halt evidence.
+    await ownerPool().query(
+      `INSERT INTO classification_run
+         (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status,
+          rule_set_id, started_at, finished_at, halted_count, halts)
+       VALUES ($1, $2, 'person', $3, $4, 'manual', 'failed', $5,
+               now() + interval '1 minute', now() + interval '1 minute', 1, $6::jsonb)`,
+      [
+        `CRUN-BC-FAILED-${month.contract.id}`,
+        month.org.legalEntityId,
+        month.person.id,
+        P5_PERIOD_MAY,
+        (await ownerPool().query<{ rule_set_id: string }>(
+          `SELECT rule_set_id FROM classification_run WHERE id = $1`,
+          [runId],
+        )).rows[0]!.rule_set_id,
+        JSON.stringify([{ subject: month.person.id, code: 'WorkerCrash', rules: [] }]),
+      ],
+    )
+    const afterFailedLatest = await ownerPool().query<{ halt: Record<string, unknown> | null }>(
+      `SELECT halt FROM classification_coverage_gaps($1::text[], $2::date, $3::date)`,
+      [[month.contract.id], '2026-05-01', '2026-05-31'],
+    )
+    expect(afterFailedLatest.rows).toHaveLength(3)
+    expect(afterFailedLatest.rows[0]?.halt).toEqual({
+      subject: month.person.id,
+      code: 'AmbiguousRuleResolution',
+      rules: ['R-A', 'R-B'],
+    })
   })
 })

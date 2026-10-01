@@ -9,7 +9,7 @@ import { scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { Repository, type WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
-import { assertNoFrozenPeriod } from '../../platform/periods/frozen-periods.js'
+import { frozenPeriodError } from '../../platform/periods/frozen-periods.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { onlyRow, withSpecialPeriodOverlapMapped, type Queryable } from './calendar-support.js'
 import type { ListResult, SpecialPeriodService } from './index.js'
@@ -62,41 +62,80 @@ type SpecialPeriodImpactScope = Pick<
 /**
  * Classification freshness (30 Sep 2026): special-period windows change required hours
  * for rostered contract-days in their scope. Resolve the affected contracts from the same
- * scope dimensions as the projection (legal entity, client, site or assignment department),
+ * scope dimensions as the projection (legal entity, client, effective site or contract department),
  * then refuse if any day in the half-open window touches a frozen department-month.
  */
 async function assertSpecialPeriodWindowWritable(tx: Tx, scope: SpecialPeriodImpactScope): Promise<void> {
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT DISTINCT ec.id
-       FROM employment_contract ec
-       JOIN pattern_assignment pa ON pa.employment_contract_id = ec.id
-       LEFT JOIN site s ON s.id = ec.site_id
-       -- The projection applies a window by the ROSTERED site (the pattern's scope site),
-       -- not only the contract's own; match either, so a worker rostered on another site's
-       -- pattern is never missed. Over-matching can only refuse more, never unfreeze.
-       LEFT JOIN roster_pattern rp ON rp.id = pa.roster_pattern_id
-       LEFT JOIN site ps ON ps.id = rp.scope_site_id
-      WHERE pa.valid_from < $5::date
-        AND (pa.valid_to IS NULL OR pa.valid_to > $4::date)
-        AND ($3::text IS NULL OR pa.roster_pattern_id = $3)
+  const { rows } = await tx.query<{
+    id: string
+    department_id: string
+    year_month: string
+    status: 'proposed' | 'closed'
+  }>(
+    `WITH frozen_days AS (
+       SELECT ap.id AS period_id, trim(ap.year_month) AS year_month, ap.status,
+              ec.id AS contract_id, ec.legal_entity_id, ec.department_id,
+              days.roster_date::date AS roster_date
+         FROM accounting_period ap
+         JOIN employment_contract ec ON ec.department_id = ap.department_id
+         CROSS JOIN LATERAL (
+           SELECT to_date(trim(ap.year_month) || '-01', 'YYYY-MM-DD') AS month_start
+         ) month
+         CROSS JOIN LATERAL generate_series(
+           GREATEST(month.month_start, $4::date, ec.effective_from)::timestamp,
+           LEAST(
+             (month.month_start + interval '1 month' - interval '1 day')::date,
+             $5::date - 1,
+             COALESCE(ec.effective_to - 1,
+               (month.month_start + interval '1 month' - interval '1 day')::date)
+           )::timestamp,
+           interval '1 day'
+         ) AS days(roster_date)
+        WHERE ap.status IN ('proposed', 'closed')
+          AND month.month_start < $5::date
+          AND month.month_start + interval '1 month' > $4::date
+     ), resolved_days AS (
+       -- Mirror rostering_projection_walk: a transition override supplies this day's pattern
+       -- and site; only a day without one falls through to its dated assignment.
+       SELECT fd.*,
+              COALESCE(tdo.incoming_pattern_id, pa.roster_pattern_id) AS resolved_pattern_id,
+              COALESCE(override_pattern.scope_site_id, segment_pattern.scope_site_id)
+                AS resolved_site_id
+         FROM frozen_days fd
+         LEFT JOIN transition_day_override tdo
+           ON tdo.employment_contract_id = fd.contract_id AND tdo.date = fd.roster_date
+         LEFT JOIN roster_pattern override_pattern ON override_pattern.id = tdo.incoming_pattern_id
+         LEFT JOIN pattern_assignment pa
+           ON tdo.employment_contract_id IS NULL
+          AND pa.employment_contract_id = fd.contract_id
+          AND pa.valid_from <= fd.roster_date
+          AND (pa.valid_to IS NULL OR fd.roster_date < pa.valid_to)
+         LEFT JOIN roster_pattern segment_pattern ON segment_pattern.id = pa.roster_pattern_id
+     )
+     SELECT r.period_id AS id, r.department_id, r.year_month, r.status
+       FROM resolved_days r
+       LEFT JOIN site effective_site ON effective_site.id = r.resolved_site_id
+      WHERE r.resolved_pattern_id IS NOT NULL
+        AND ($3::text IS NULL OR r.resolved_pattern_id = $3)
         AND (
-             ($1 = 'legal_entity' AND ec.legal_entity_id = $2)
-          OR ($1 = 'client' AND (s.client_id = $2 OR ps.client_id = $2))
-          OR ($1 = 'site' AND (ec.site_id = $2 OR rp.scope_site_id = $2))
-          OR ($1 = 'department' AND pa.department_id = $2)
-        )`,
+             ($1 = 'legal_entity' AND r.legal_entity_id = $2)
+          OR ($1 = 'client' AND effective_site.client_id = $2)
+          OR ($1 = 'site' AND r.resolved_site_id = $2)
+          OR ($1 = 'department' AND r.department_id = $2)
+        )
+      ORDER BY r.year_month, CASE r.status WHEN 'proposed' THEN 0 ELSE 1 END, r.department_id
+      LIMIT 1`,
     [scope.scope_kind, scope.scope_ref, scope.roster_pattern_id, scope.valid_from, scope.valid_to],
   )
-  if (rows.length === 0) return
-
-  const exclusiveEnd = new Date(`${scope.valid_to}T00:00:00.000Z`)
-  exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() - 1)
-  const inclusiveEnd = exclusiveEnd.toISOString().slice(0, 10)
-  await assertNoFrozenPeriod(tx, {
-    contractIds: rows.map((row) => row.id),
-    from: scope.valid_from,
-    to: inclusiveEnd,
-  })
+  const first = rows[0]
+  if (first) {
+    throw frozenPeriodError({
+      id: first.id,
+      departmentId: first.department_id,
+      yearMonth: first.year_month,
+      status: first.status,
+    })
+  }
 }
 
 async function readSpecialPeriodRow(queryable: Queryable, id: string): Promise<SpecialPeriodRow> {

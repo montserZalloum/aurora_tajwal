@@ -3,8 +3,20 @@ import {
   type PersonDayClassificationRow,
 } from '@tajwal/contracts'
 import { ulid } from 'ulid'
+import { createAuditWriter } from '../../kernel/audit/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
+import {
+  summarizeCrossContractIntervals,
+  summarizeCrossDateContractIntervals,
+  type AttendanceInterval,
+  type CrossDateOverlapSummary,
+} from '../attendance/cross-contract-overlap.js'
+import {
+  liveCrossContractOverlap,
+  liveCrossContractOverlapEvidence,
+  type LiveCrossContractOverlap,
+} from '../attendance/cross-contract-overlap-live.js'
 import { raiseQueueItems } from '../attendance/cleaning/review-queue-writer.js'
 import {
   legalEntityCodeById,
@@ -20,7 +32,7 @@ import {
  * on each row and 16 h/day — 8 h of statutory overtime — once both are summed. This
  * pass is the ONLY place that sees every contract of the person for the day, so it is
  * also the authoritative re-evaluation of phase 3's `over_16h_person_day` /
- * `over_24h_person_day` alerts and the home of the same-instant overlap check.
+ * `over_24h_person_day` alerts and the source of physical-time union/overlap evidence.
  *
  * DEPENDENCY LAW. Nothing here prices: seconds are integers, there is no import from
  * `api/src/money/**`, and no `Money`/JOD/rounding token appears. `api/test/gates/p4/dependency-law.spec.ts`
@@ -35,8 +47,8 @@ import {
  * THE QUEUE SEAM IS REUSED, NOT REPRODUCED. Openings go through phase 3's
  * `raiseQueueItems` (its `ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <>
  * 'resolved'` is the idempotency) with the SLA resolved by `queueItemSlaFor`, exactly as
- * `alerts.service.ts` does. The shared queue writer and audit writer are NOT edited; a
- * stale alert is closed by a scoped UPDATE that satisfies the 0302 resolution CHECKs.
+ * `alerts.service.ts` does. Overlap repair auto-resolution is scoped to this dedicated kind
+ * and writes an audit event with the repaired record ids and current intervals.
  */
 
 const OVER_16H_SECONDS = 16 * 3600
@@ -84,8 +96,7 @@ type DayRow = {
   site_id: string
   actual_seconds: number
   times_unknown: boolean
-  in_at: Date | null
-  out_at: Date | null
+  time_intervals: AttendanceInterval[]
 }
 
 type PersonDayDbRow = {
@@ -94,6 +105,9 @@ type PersonDayDbRow = {
   person_id: string
   entry_date: string
   total_actual_seconds: number
+  summed_contract_seconds: number
+  interval_union_seconds: number | null
+  overlap_seconds: number | null
   statutory_basic_seconds: number
   statutory_overtime_seconds: number
   contract_count: number
@@ -109,7 +123,8 @@ type PersonDayDbRow = {
 }
 
 const PERSON_DAY_COLUMNS = `
-  id, legal_entity_id, person_id, entry_date, total_actual_seconds, statutory_basic_seconds,
+  id, legal_entity_id, person_id, entry_date, total_actual_seconds, summed_contract_seconds,
+  interval_union_seconds, overlap_seconds, statutory_basic_seconds,
   statutory_overtime_seconds, contract_count, contributing_contract_ids, trace_id,
   concurrency_check_kind, over_16h, over_24h, statutory_day_seconds, computed_at,
   superseded_at, superseded_by
@@ -134,24 +149,88 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
         // §2.7: the CURRENT day_classification rows for this person-day, across
         // contracts/sites/statements — both sides bound to the CALLER's entity so a
         // global person id cannot pull another entity's rows in.
-        const rows = await loadCurrentDayRows(tx, personId, entryDate, legalEntityId)
+        const surroundingRows = await loadDayRowsForGroups(
+          tx,
+          [personId],
+          adjacentEntryDates(entryDate),
+          legalEntityId,
+        )
+        const rowsByDate = groupRowsByEntryDate(surroundingRows)
+        const rows = rowsByDate.get(entryDate) ?? []
         if (rows.length === 0) {
           throw noCurrentDayRows(personId, entryDate, legalEntityId)
         }
 
         const group = computeGroup(rows, statutoryDaySeconds)
+        const crossDateOverlaps = summarizeCrossDateRows(surroundingRows)
+        // PD-661: a positive-duration overlap between different contracts opens one
+        // idempotent dedicated blocker. Touching endpoints are not overlap. Geographic
+        // implausibility stays phase 3's and is deliberately not recomputed here.
+        const openOverlapDates = await loadOpenOverlapDates(
+          tx,
+          legalEntityId,
+          personId,
+          adjacentEntryDates(entryDate),
+        )
+        const candidateDates = new Set([
+          entryDate,
+          ...adjacentEntryDates(entryDate),
+          ...crossDateOverlaps.keys(),
+          ...openOverlapDates,
+        ])
+        const frozenPersonDays = await loadFrozenPersonDayKeys(
+          tx,
+          legalEntityId,
+          [personId],
+          [...candidateDates],
+        )
+        const relevantDates = candidateDates
+        const liveChecksByDate = new Map<string, LiveCrossContractOverlap>()
+        for (const date of relevantDates) {
+          const live = await liveCrossContractOverlap(tx, legalEntityId, personId, date)
+          liveChecksByDate.set(date, live)
+          if (
+            live.has_positive_overlap &&
+            canReconcileOverlapItemForDate(live, date, personId, frozenPersonDays)
+          ) {
+            await openCrossContractOverlap(tx, {
+              ctx,
+              personId,
+              entryDate: date,
+              legalEntityId,
+              live,
+            })
+          }
+        }
 
-        // §2.8 / §2.7: a genuine positive-duration same-instant overlap across two
-        // DIFFERENT contributing rows opens one idempotent `attribution_ambiguous` item.
-        // Touching endpoints are not an overlap. Geographic implausibility stays phase 3's
-        // (it needs punch times at pairing) and is deliberately not recomputed here.
-        if (group.hasOverlap) {
-          await openAttributionAmbiguous(tx, {
-            personId,
-            entryDate,
-            legalEntityId,
-            rows,
-          })
+        // PD-631 freezes the single shared PDC row when any contributing contract's period
+        // is frozen. That must not suppress the independent PD-661 blocker for a mutable
+        // contract participating on the same date.
+        const targetKey = personDayKey(personId, entryDate)
+        if (frozenPersonDays.has(targetKey)) {
+          const prior = await lockCurrentPersonDay(tx, legalEntityId, personId, entryDate)
+          if (prior) {
+            for (const date of relevantDates) {
+              const live = liveChecksByDate.get(date)
+              if (
+                !live || live.has_positive_overlap ||
+                !canReconcileOverlapItemForDate(live, date, personId, frozenPersonDays)
+              ) continue
+              await autoResolveCrossContractOverlap(tx, ctx, {
+                personId,
+                entryDate: date,
+                legalEntityId,
+                live,
+                personDayId: null,
+              })
+            }
+            const frozenRow = await selectPersonDay(tx, prior.id, legalEntityId)
+            if (!frozenRow) throw new Error(`frozen person-day ${prior.id} missing after read`)
+            return mapPersonDay(
+              frozenRow,
+              liveChecksByDate.get(entryDate)?.has_positive_overlap ?? false,
+            )
+          }
         }
 
         // Append-only supersession (PD-347): stamp the CURRENT row, then insert the
@@ -171,16 +250,20 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
         await tx.query(
           `INSERT INTO person_day_classification
              (id, legal_entity_id, person_id, entry_date, total_actual_seconds,
+              summed_contract_seconds, interval_union_seconds, overlap_seconds,
               statutory_basic_seconds, statutory_overtime_seconds, contract_count,
               contributing_contract_ids, trace_id, concurrency_check_kind, over_16h, over_24h,
               statutory_day_seconds)
-           VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::text[], NULL, $10, $11, $12, $13)`,
+           VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12::text[], NULL, $13, $14, $15, $16)`,
           [
             newId,
             legalEntityId,
             personId,
             entryDate,
             group.total,
+            group.summedContractSeconds,
+            group.intervalUnionSeconds,
+            group.overlapSeconds,
             group.statutoryBasic,
             group.statutoryOvertime,
             group.contractCount,
@@ -220,9 +303,24 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           rows,
         })
 
+        for (const date of relevantDates) {
+          const live = liveChecksByDate.get(date)
+          if (
+            !live || live.has_positive_overlap ||
+            !canReconcileOverlapItemForDate(live, date, personId, frozenPersonDays)
+          ) continue
+          await autoResolveCrossContractOverlap(tx, ctx, {
+            personId,
+            entryDate: date,
+            legalEntityId,
+            live,
+            personDayId: date === entryDate ? newId : null,
+          })
+        }
+
         const inserted = await selectPersonDay(tx, newId, legalEntityId)
         if (!inserted) throw new Error(`person-day ${newId} missing after insert`)
-        return mapPersonDay(inserted)
+        return mapPersonDay(inserted, liveChecksByDate.get(entryDate)?.has_positive_overlap ?? false)
       })
     },
 
@@ -251,7 +349,8 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
       return inTransaction(async (tx) => {
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
         const personIds = [...new Set(ordered.map((group) => group.personId))]
-        const dates = [...new Set(ordered.map((group) => group.entryDate))]
+        const inputDates = [...new Set(ordered.map((group) => group.entryDate))]
+        const dates = [...new Set(inputDates.flatMap(adjacentEntryDates))]
 
         const dayRows = await loadDayRowsForGroups(tx, personIds, dates, legalEntityId)
         const rowsByGroup = new Map<string, GroupDayRow[]>()
@@ -260,7 +359,7 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           rowsByGroup.get(personDayKey(row.person_id, row.entry_date))?.push(row)
         }
 
-        const computed: ComputedGroup[] = ordered.map((group) => {
+        const computedAll: ComputedGroup[] = ordered.map((group) => {
           const rows = rowsByGroup.get(personDayKey(group.personId, group.entryDate)) ?? []
           if (rows.length === 0) {
             throw noCurrentDayRows(group.personId, group.entryDate, legalEntityId)
@@ -268,24 +367,89 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           return { group, rows, computation: computeGroup(rows, group.statutoryDaySeconds), newId: ulid() }
         })
 
-        // Overlap items stay per group: they are rare (only timed multi-contract days) and
-        // the idempotent writer is phase 3's, unchanged.
-        for (const entry of computed) {
-          if (entry.computation.hasOverlap) {
-            await openAttributionAmbiguous(tx, {
-              personId: entry.group.personId,
-              entryDate: entry.group.entryDate,
+        const rowsByPerson = groupRowsByPerson(dayRows)
+        const crossDateOverlapsByPerson = new Map<string, Map<string, CrossDateOverlapSummary>>()
+        for (const [personId, rows] of rowsByPerson) {
+          crossDateOverlapsByPerson.set(personId, summarizeCrossDateRows(rows))
+        }
+        const openOverlapDatesByPerson = await loadOpenOverlapDatesForGroups(
+          tx,
+          legalEntityId,
+          personIds,
+          dates,
+        )
+        const candidateDatesByPerson = new Map<string, Set<string>>()
+        for (const entry of computedAll) {
+          const datesForPerson = candidateDatesByPerson.get(entry.group.personId) ?? new Set<string>()
+          for (const date of adjacentEntryDates(entry.group.entryDate)) datesForPerson.add(date)
+          for (const date of crossDateOverlapsByPerson.get(entry.group.personId)?.keys() ?? []) {
+            datesForPerson.add(date)
+          }
+          for (const date of openOverlapDatesByPerson.get(entry.group.personId) ?? []) {
+            datesForPerson.add(date)
+          }
+          candidateDatesByPerson.set(entry.group.personId, datesForPerson)
+        }
+        const frozenPersonDays = await loadFrozenPersonDayKeys(
+          tx,
+          legalEntityId,
+          personIds,
+          [...new Set([...candidateDatesByPerson.values()].flatMap((values) => [...values]))],
+        )
+        const liveChecksByPersonDay = new Map<string, LiveCrossContractOverlap>()
+
+        // PD-661's dedicated item is idempotent per person-day and separate from the
+        // phase-3 attribution_ambiguous item and its assignment resolution.
+        for (const entry of computedAll) {
+          const crossDateOverlaps = crossDateOverlapsByPerson.get(entry.group.personId) ?? new Map()
+          const candidateDates = new Set([
+            entry.group.entryDate,
+            ...adjacentEntryDates(entry.group.entryDate),
+            ...crossDateOverlaps.keys(),
+            ...(openOverlapDatesByPerson.get(entry.group.personId) ?? []),
+          ])
+          const relevantDates = candidateDates
+          for (const date of relevantDates) {
+            const live = await liveCrossContractOverlap(
+              tx,
               legalEntityId,
-              rows: entry.rows,
-            })
+              entry.group.personId,
+              date,
+            )
+            liveChecksByPersonDay.set(personDayKey(entry.group.personId, date), live)
+            if (
+              live.has_positive_overlap &&
+              canReconcileOverlapItemForDate(live, date, entry.group.personId, frozenPersonDays)
+            ) {
+              await openCrossContractOverlap(tx, {
+                ctx,
+                personId: entry.group.personId,
+                entryDate: date,
+                legalEntityId,
+                live,
+              })
+            }
           }
         }
+
+        // Keep an existing PDC byte-identical when any contributing department-month has
+        // frozen it. The queue blocker above is independently eligible on mutable dates.
+        const priors = await loadCurrentPersonDays(tx, legalEntityId, personIds, dates)
+        const priorIdByKey = new Map(
+          priors.map((prior) => [personDayKey(prior.person_id, prior.entry_date), prior.id]),
+        )
+        const frozenExisting = computedAll.filter((entry) => {
+          const key = personDayKey(entry.group.personId, entry.group.entryDate)
+          return frozenPersonDays.has(key) && priorIdByKey.has(key)
+        })
+        const computed = computedAll.filter((entry) => {
+          const key = personDayKey(entry.group.personId, entry.group.entryDate)
+          return !frozenPersonDays.has(key) || !priorIdByKey.has(key)
+        })
 
         // PD-347: stamp every prior CURRENT row, then insert the replacements. The stamp
         // MUST precede the inserts, because the partial unique index only tolerates one
         // CURRENT row per `(legal_entity, person, date)` at any statement boundary.
-        const priors = await loadCurrentPersonDays(tx, legalEntityId, personIds, dates)
-        const priorIdByKey = new Map(priors.map((prior) => [personDayKey(prior.person_id, prior.entry_date), prior.id]))
         const supersede = computed.flatMap((entry) => {
           const priorId = priorIdByKey.get(personDayKey(entry.group.personId, entry.group.entryDate))
           return priorId === undefined ? [] : [{ priorId, newId: entry.newId }]
@@ -309,7 +473,7 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
         // through phase 3's idempotent writer.
         const openItems = await loadOpenPersonDayItems(tx, legalEntityId, personIds, dates)
         const stale: string[] = []
-        const results: PersonDayClassificationRow[] = []
+        const resultsByKey = new Map<string, PersonDayClassificationRow>()
         for (const entry of computed) {
           const key = personDayKey(entry.group.personId, entry.group.entryDate)
           const specs: readonly PersonDayAlertSpec[] = [
@@ -346,10 +510,55 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           }
           const row = insertedById.get(entry.newId)
           if (!row) throw new Error(`person-day ${entry.newId} missing after insert`)
-          results.push(mapPersonDay(row))
+          const crossDateOverlaps = crossDateOverlapsByPerson.get(entry.group.personId) ?? new Map()
+          const candidateDates = new Set([
+            entry.group.entryDate,
+            ...adjacentEntryDates(entry.group.entryDate),
+            ...crossDateOverlaps.keys(),
+            ...(openOverlapDatesByPerson.get(entry.group.personId) ?? []),
+          ])
+          const relevantDates = candidateDates
+          for (const date of relevantDates) {
+            let live = liveChecksByPersonDay.get(personDayKey(entry.group.personId, date))
+            if (!live) {
+              live = await liveCrossContractOverlap(tx, legalEntityId, entry.group.personId, date)
+              liveChecksByPersonDay.set(personDayKey(entry.group.personId, date), live)
+            }
+            if (
+              live.has_positive_overlap ||
+              !canReconcileOverlapItemForDate(live, date, entry.group.personId, frozenPersonDays)
+            ) continue
+            await autoResolveCrossContractOverlap(tx, ctx, {
+              personId: entry.group.personId,
+              entryDate: date,
+              legalEntityId,
+              live,
+              personDayId: date === entry.group.entryDate ? entry.newId : null,
+            })
+          }
+          resultsByKey.set(key, mapPersonDay(
+            row,
+            liveChecksByPersonDay.get(personDayKey(entry.group.personId, entry.group.entryDate))
+              ?.has_positive_overlap ?? false,
+          ))
+        }
+        for (const entry of frozenExisting) {
+          const key = personDayKey(entry.group.personId, entry.group.entryDate)
+          const priorId = priorIdByKey.get(key)
+          if (!priorId) continue
+          const row = await selectPersonDay(tx, priorId, legalEntityId)
+          if (!row) throw new Error(`frozen person-day ${priorId} missing after read`)
+          resultsByKey.set(key, mapPersonDay(
+            row,
+            liveChecksByPersonDay.get(key)?.has_positive_overlap ?? false,
+          ))
         }
         await closePersonDayItems(tx, [...new Set(stale)], ctx.actorId, legalEntityId)
-        return results
+        return ordered.map((group) => {
+          const result = resultsByKey.get(personDayKey(group.personId, group.entryDate))
+          if (!result) throw new Error(`person-day ${group.personId} on ${group.entryDate} has no result`)
+          return result
+        })
       })
     },
   }
@@ -369,59 +578,10 @@ async function resolveCallerLegalEntity(tx: Tx, ctx: PersonDayWriteContext): Pro
 }
 
 /**
- * The attendance windows behind the current rows, mirroring phase 3's `alerts.service.ts`
- * exactly: a punch pair's MIN(in)/MAX(out) when one exists, else the record's manual
- * from-to entry (PD-12), with `times_unknown` read beside them so the check can degrade.
- */
-async function loadCurrentDayRows(
-  tx: Tx,
-  personId: string,
-  entryDate: string,
-  legalEntityId: string,
-): Promise<DayRow[]> {
-  const { rows } = await tx.query<DayRow>(
-    `SELECT dc.employment_contract_id, dc.attendance_record_id, ar.site_id, dc.actual_seconds,
-            ar.times_unknown,
-            COALESCE(pp.in_at, ar.manual_in_at) AS in_at,
-            COALESCE(pp.out_at, ar.manual_out_at) AS out_at
-       FROM day_classification dc
-       JOIN attendance_record ar ON ar.id = dc.attendance_record_id
-       LEFT JOIN LATERAL (
-         SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
-           FROM punch_pair p
-          WHERE p.person_id = ar.person_id
-            AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
-       ) pp ON TRUE
-      WHERE dc.person_id = $1
-        AND dc.entry_date = $2::date
-        AND dc.legal_entity_id = $3
-        AND ar.legal_entity_id = $3
-      ORDER BY dc.employment_contract_id, dc.attendance_record_id`,
-    [personId, entryDate, legalEntityId],
-  )
-  return rows
-}
-
-/**
  * A positive-duration overlap between two DIFFERENT rows. `a.in < b.out && b.in < a.out` is
  * strict on both sides, so two shifts that merely touch at an endpoint (`a.out = b.in`) are
  * NOT an overlap — the spec's «touching endpoints are not overlap».
  */
-function hasPositiveOverlap(rows: readonly DayRow[]): boolean {
-  for (let i = 0; i < rows.length; i += 1) {
-    for (let j = i + 1; j < rows.length; j += 1) {
-      const a = rows[i] as DayRow
-      const b = rows[j] as DayRow
-      if (a.in_at === null || a.out_at === null || b.in_at === null || b.out_at === null) continue
-      if (a.in_at.getTime() < b.out_at.getTime() && b.in_at.getTime() < a.out_at.getTime()) {
-        return true
-      }
-    }
-  }
-  return false
-}
-
 async function lockCurrentPersonDay(
   tx: Tx,
   legalEntityId: string,
@@ -466,6 +626,9 @@ type GroupDayRow = DayRow & { person_id: string; entry_date: string }
 /** The per-group statutory verdict `computeGroup` produces — shared by both paths. */
 type GroupComputation = {
   total: number
+  summedContractSeconds: number
+  intervalUnionSeconds: number | null
+  overlapSeconds: number | null
   statutoryBasic: number
   statutoryOvertime: number
   contributingContractIds: string[]
@@ -504,6 +667,84 @@ function personDayKey(personId: string, entryDate: string): string {
   return `${personId}|${entryDate}`
 }
 
+function adjacentEntryDates(entryDate: string): string[] {
+  const center = Date.parse(`${entryDate}T00:00:00.000Z`)
+  if (!Number.isFinite(center)) throw new Error(`invalid entry date for adjacent-day check: ${entryDate}`)
+  return [-1, 0, 1].map((offset) =>
+    new Date(center + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  )
+}
+
+function groupRowsByEntryDate(rows: readonly GroupDayRow[]): Map<string, GroupDayRow[]> {
+  const result = new Map<string, GroupDayRow[]>()
+  for (const row of rows) {
+    const group = result.get(row.entry_date) ?? []
+    group.push(row)
+    result.set(row.entry_date, group)
+  }
+  return result
+}
+
+function groupRowsByPerson(rows: readonly GroupDayRow[]): Map<string, GroupDayRow[]> {
+  const result = new Map<string, GroupDayRow[]>()
+  for (const row of rows) {
+    const group = result.get(row.person_id) ?? []
+    group.push(row)
+    result.set(row.person_id, group)
+  }
+  return result
+}
+
+function summarizeCrossDateRows(rows: readonly GroupDayRow[]): Map<string, CrossDateOverlapSummary> {
+  return summarizeCrossDateContractIntervals(rows.map((row) => ({
+    entry_date: row.entry_date,
+    employment_contract_id: row.employment_contract_id,
+    intervals: row.time_intervals,
+  })))
+}
+
+/** A cross-midnight recheck may see a neighboring entry date whose accounting period is
+ * already proposed/closed. Keep its queue snapshot frozen while still writing a blocker for
+ * the mutable participating date. */
+async function loadFrozenPersonDayKeys(
+  tx: Tx,
+  legalEntityId: string,
+  personIds: readonly string[],
+  dates: readonly string[],
+): Promise<Set<string>> {
+  if (personIds.length === 0 || dates.length === 0) return new Set()
+  const { rows } = await tx.query<{ person_id: string; entry_date: string }>(
+    `SELECT DISTINCT ar.person_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date
+       FROM attendance_record ar
+       JOIN employment_contract ec
+         ON ec.id = ar.employment_contract_id AND ec.legal_entity_id = ar.legal_entity_id
+       JOIN accounting_period ap
+         ON ap.department_id = ec.department_id
+        AND trim(ap.year_month) = to_char(ar.entry_date, 'YYYY-MM')
+      WHERE ar.legal_entity_id = $1 AND ar.person_id = ANY($2::text[])
+        AND ar.entry_date = ANY($3::date[]) AND ap.status IN ('proposed', 'closed')`,
+    [legalEntityId, personIds, dates],
+  )
+  return new Set(rows.map((row) => personDayKey(row.person_id, row.entry_date)))
+}
+
+/**
+ * Queue lifecycle follows the periods of live records participating on this entry date,
+ * independently of the shared PDC freeze. If a repair removed every live row, retain the
+ * prior fallback: no remaining frozen attendance row means a stale open item can resolve.
+ */
+function canReconcileOverlapItemForDate(
+  live: LiveCrossContractOverlap,
+  entryDate: string,
+  personId: string,
+  frozenPersonDays: ReadonlySet<string>,
+): boolean {
+  const dateContributions = live.contributions.filter((row) => row.entry_date === entryDate)
+  return dateContributions.length > 0
+    ? dateContributions.some((row) => row.period_is_mutable)
+    : !frozenPersonDays.has(personDayKey(personId, entryDate))
+}
+
 function noCurrentDayRows(personId: string, entryDate: string, legalEntityId: string): Error {
   return new Error(
     `person-day ${personId} on ${entryDate} has no CURRENT day_classification rows ` +
@@ -517,15 +758,35 @@ function noCurrentDayRows(personId: string, entryDate: string, legalEntityId: st
  * and both alert reconciliations read.
  */
 function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): GroupComputation {
-  let total = 0
+  let summedContractSeconds = 0
+  const payableByContract = new Map<string, number>()
   for (const row of rows) {
     const seconds = assertNonNegativeSafeInteger(
       Number(row.actual_seconds),
       `day_classification.actual_seconds for contract ${row.employment_contract_id}`,
     )
-    total += seconds
-    assertNonNegativeSafeInteger(total, 'total_actual_seconds')
+    summedContractSeconds += seconds
+    assertNonNegativeSafeInteger(summedContractSeconds, 'summed_contract_seconds')
+    const contractTotal = (payableByContract.get(row.employment_contract_id) ?? 0) + seconds
+    assertNonNegativeSafeInteger(contractTotal, 'single_contract_actual_seconds')
+    payableByContract.set(row.employment_contract_id, contractTotal)
   }
+
+  const intervalSummary = summarizeCrossContractIntervals(rows.map((row) => ({
+    employment_contract_id: row.employment_contract_id,
+    intervals: row.time_intervals,
+  })))
+  const everyRowTimed = rows.every(
+    (row) => !row.times_unknown && row.time_intervals.length > 0,
+  )
+  // Keep the classified amount as the compliance basis, removing only seconds physically
+  // counted under more than one contract. This preserves rounding, grace and withholding
+  // already reflected in day_classification.actual_seconds for clean/single-contract days.
+  const maxSingleContractSeconds = Math.max(...payableByContract.values())
+  const total = everyRowTimed
+    ? Math.max(maxSingleContractSeconds, summedContractSeconds - intervalSummary.overlapSeconds)
+    : summedContractSeconds
+  assertNonNegativeSafeInteger(total, 'total_actual_seconds')
 
   const statutoryBasic = Math.min(total, statutoryDaySeconds)
   const statutoryOvertime = Math.max(total - statutoryDaySeconds, 0)
@@ -543,15 +804,15 @@ function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): Gro
   const over16h = total > OVER_16H_SECONDS
   const over24h = total > OVER_24H_SECONDS
 
-  const everyRowTimed = rows.every(
-    (row) => !row.times_unknown && row.in_at !== null && row.out_at !== null,
-  )
   const concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind'] = everyRowTimed
     ? 'time_overlap'
     : 'day_sum_only'
 
   return {
     total,
+    summedContractSeconds,
+    intervalUnionSeconds: everyRowTimed ? intervalSummary.intervalUnionSeconds : null,
+    overlapSeconds: everyRowTimed ? intervalSummary.overlapSeconds : null,
     statutoryBasic,
     statutoryOvertime,
     contributingContractIds,
@@ -560,7 +821,7 @@ function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): Gro
     over24h,
     concurrencyCheckKind,
     degradedToDaySum: concurrencyCheckKind === 'day_sum_only',
-    hasOverlap: concurrencyCheckKind === 'time_overlap' && hasPositiveOverlap(rows),
+    hasOverlap: intervalSummary.hasPositiveCrossContractOverlap,
   }
 }
 
@@ -574,13 +835,22 @@ async function loadDayRowsForGroups(
   const { rows } = await tx.query<GroupDayRow>(
     `SELECT dc.person_id, to_char(dc.entry_date, 'YYYY-MM-DD') AS entry_date,
             dc.employment_contract_id, dc.attendance_record_id, ar.site_id, dc.actual_seconds,
-            ar.times_unknown,
-            COALESCE(pp.in_at, ar.manual_in_at) AS in_at,
-            COALESCE(pp.out_at, ar.manual_out_at) AS out_at
+            (ar.times_unknown OR COALESCE(pp.open_pair_count, 0) > 0 OR
+              (COALESCE(pp.pair_count, 0) = 0 AND
+                (ar.manual_in_at IS NULL OR ar.manual_out_at IS NULL))) AS times_unknown,
+            COALESCE(
+              pp.intervals,
+              CASE WHEN ar.manual_in_at IS NOT NULL AND ar.manual_out_at IS NOT NULL
+                THEN jsonb_build_array(jsonb_build_object('in_at', ar.manual_in_at, 'out_at', ar.manual_out_at))
+                ELSE '[]'::jsonb END
+            ) AS time_intervals
        FROM day_classification dc
        JOIN attendance_record ar ON ar.id = dc.attendance_record_id
        LEFT JOIN LATERAL (
-         SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
+         SELECT COUNT(*)::int AS pair_count,
+                COUNT(*) FILTER (WHERE p.out_at IS NULL)::int AS open_pair_count,
+                jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
+                          ORDER BY p.in_at) FILTER (WHERE p.out_at IS NOT NULL) AS intervals
            FROM punch_pair p
           WHERE p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
@@ -594,6 +864,48 @@ async function loadDayRowsForGroups(
     [personIds, dates, legalEntityId],
   )
   return rows
+}
+
+async function loadOpenOverlapDates(
+  tx: Tx,
+  legalEntityId: string,
+  personId: string,
+  dates: readonly string[],
+): Promise<string[]> {
+  const { rows } = await tx.query<{ entry_date: string }>(
+    `SELECT DISTINCT subject_ref->>'entry_date' AS entry_date
+       FROM review_queue_item
+      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap' AND status <> 'resolved'
+        AND subject_ref->>'person_id' = $2 AND subject_ref->>'entry_date' = ANY($3::text[])
+      ORDER BY entry_date`,
+    [legalEntityId, personId, dates],
+  )
+  return rows.map((row) => row.entry_date)
+}
+
+async function loadOpenOverlapDatesForGroups(
+  tx: Tx,
+  legalEntityId: string,
+  personIds: readonly string[],
+  dates: readonly string[],
+): Promise<Map<string, string[]>> {
+  const { rows } = await tx.query<{ person_id: string; entry_date: string }>(
+    `SELECT DISTINCT subject_ref->>'person_id' AS person_id,
+            subject_ref->>'entry_date' AS entry_date
+       FROM review_queue_item
+      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap' AND status <> 'resolved'
+        AND subject_ref->>'person_id' = ANY($2::text[])
+        AND subject_ref->>'entry_date' = ANY($3::text[])
+      ORDER BY person_id, entry_date`,
+    [legalEntityId, personIds, dates],
+  )
+  const result = new Map<string, string[]>()
+  for (const row of rows) {
+    const entries = result.get(row.person_id) ?? []
+    entries.push(row.entry_date)
+    result.set(row.person_id, entries)
+  }
+  return result
 }
 
 /** The CURRENT person-day rows for the whole batch, locked, in one query. */
@@ -642,6 +954,9 @@ async function insertPersonDays(
     person_id: insert.personId,
     entry_date: insert.entryDate,
     total_actual_seconds: insert.computation.total,
+    summed_contract_seconds: insert.computation.summedContractSeconds,
+    interval_union_seconds: insert.computation.intervalUnionSeconds,
+    overlap_seconds: insert.computation.overlapSeconds,
     statutory_basic_seconds: insert.computation.statutoryBasic,
     statutory_overtime_seconds: insert.computation.statutoryOvertime,
     contract_count: insert.computation.contractCount,
@@ -653,16 +968,19 @@ async function insertPersonDays(
   }))
   const { rows } = await tx.query<PersonDayDbRow>(
     `INSERT INTO person_day_classification
-       (id, legal_entity_id, person_id, entry_date, total_actual_seconds, statutory_basic_seconds,
-        statutory_overtime_seconds, contract_count, contributing_contract_ids, trace_id,
+       (id, legal_entity_id, person_id, entry_date, total_actual_seconds, summed_contract_seconds,
+        interval_union_seconds, overlap_seconds, statutory_basic_seconds, statutory_overtime_seconds,
+        contract_count, contributing_contract_ids, trace_id,
         concurrency_check_kind, over_16h, over_24h, statutory_day_seconds)
      SELECT m.id, m.legal_entity_id, m.person_id, m.entry_date::date, m.total_actual_seconds,
+            m.summed_contract_seconds, m.interval_union_seconds, m.overlap_seconds,
             m.statutory_basic_seconds, m.statutory_overtime_seconds, m.contract_count,
             m.contributing_contract_ids, NULL, m.concurrency_check_kind, m.over_16h, m.over_24h,
             m.statutory_day_seconds
        FROM jsonb_to_recordset($1::jsonb) AS m(
          id text, legal_entity_id text, person_id text, entry_date text,
-         total_actual_seconds int, statutory_basic_seconds int, statutory_overtime_seconds int,
+         total_actual_seconds int, summed_contract_seconds int, interval_union_seconds int,
+         overlap_seconds int, statutory_basic_seconds int, statutory_overtime_seconds int,
          contract_count int, contributing_contract_ids text[], concurrency_check_kind text,
          over_16h boolean, over_24h boolean, statutory_day_seconds int)
      RETURNING ${PERSON_DAY_COLUMNS}`,
@@ -828,43 +1146,195 @@ async function raisePersonDayAlert(tx: Tx, params: ReconcileParams): Promise<voi
   )
 }
 
-/**
- * Step 4 of the attribution chain, reused for the same-instant overlap (§2.8): one
- * idempotent `attribution_ambiguous` item per person-day, with the contributing records
- * side by side as evidence. The fallback is OFFERED, never applied — nothing here chooses
- * a contract.
- */
-async function openAttributionAmbiguous(
+/** PD-661's dedicated, repair-only, no-override money blocker. */
+async function openCrossContractOverlap(
   tx: Tx,
   params: {
+    ctx: PersonDayWriteContext
     personId: string
     entryDate: string
     legalEntityId: string
-    rows: readonly DayRow[]
+    live: LiveCrossContractOverlap
   },
 ): Promise<void> {
   const legalEntityCode = await legalEntityCodeById(tx, params.legalEntityId)
-  const sla = await queueItemSlaFor(tx, legalEntityCode, 'attribution_ambiguous')
-
+  const sla = await queueItemSlaFor(tx, legalEntityCode, 'cross_contract_overlap')
+  const live = params.live
+  const evidence = liveCrossContractOverlapEvidence(live)
+  const { rows: priorRows } = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item
+      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap'
+        AND status <> 'resolved'
+        AND subject_ref->>'person_id' = $2 AND subject_ref->>'entry_date' = $3`,
+    [params.legalEntityId, params.personId, params.entryDate],
+  )
+  const priorIds = new Set(priorRows.map((row) => row.id))
   await raiseQueueItems(
     tx,
     [
       {
-        kind: 'attribution_ambiguous',
+        kind: 'cross_contract_overlap',
         subjectRef: { person_id: params.personId, entry_date: params.entryDate },
-        evidence: { contributions: contributionEvidence(params.rows) },
+        evidence,
         personId: params.personId,
         period: params.entryDate.slice(0, 7),
         legalEntityId: params.legalEntityId,
+        severity: 'critical',
+        blocksCloseOverride: true,
       },
     ],
     () => sla,
   )
+
+  // The generic writer owns SLA/due_at/idempotency. This detector adds an audit event for
+  // newly created domain blockers and refreshes their live evidence on subsequent passes.
+  const { rows: openItems } = await tx.query<{
+    id: string
+    evidence: Record<string, unknown>
+  }>(
+    `SELECT id, evidence FROM review_queue_item
+      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap'
+        AND status <> 'resolved'
+        AND subject_ref->>'person_id' = $2 AND subject_ref->>'entry_date' = $3
+      ORDER BY id FOR UPDATE`,
+    [params.legalEntityId, params.personId, params.entryDate],
+  )
+  for (const item of openItems) {
+    if (!priorIds.has(item.id)) {
+      await createAuditWriter().write({
+        actorId: params.ctx.actorId,
+        actorRole: params.ctx.actorRole,
+        realm: params.ctx.realm,
+        legalEntityId: params.legalEntityId,
+        entityType: 'review_queue_item',
+        entityId: item.id,
+        action: 'create',
+        before: null,
+        after: {
+          kind: 'cross_contract_overlap',
+          subject_ref: { person_id: params.personId, entry_date: params.entryDate },
+          evidence,
+          blocks_close: true,
+        },
+        reason: 'PD-661 cross-contract overlap detected from live attendance intervals',
+        reasonCodeId: null,
+        ip: params.ctx.ip ?? null,
+        station: params.ctx.station ?? null,
+        requestId: params.ctx.requestId,
+      })
+    }
+    const refreshed = await tx.query(
+      `UPDATE review_queue_item SET evidence = $2::jsonb, updated_at = now()
+        WHERE id = $1 AND evidence IS DISTINCT FROM $2::jsonb`,
+      [item.id, JSON.stringify(evidence)],
+    )
+    if ((refreshed.rowCount ?? 0) === 0) continue
+    await createAuditWriter().write({
+      actorId: params.ctx.actorId,
+      actorRole: params.ctx.actorRole,
+      realm: params.ctx.realm,
+      legalEntityId: params.legalEntityId,
+      entityType: 'review_queue_item',
+      entityId: item.id,
+      action: 'update',
+      before: { evidence: item.evidence },
+      after: { evidence, evidence_refreshed_from_live_person_day: true },
+      reason: params.ctx.reason ?? 'PD-661 refreshed overlap evidence from live attendance intervals',
+      reasonCodeId: null,
+      ip: params.ctx.ip ?? null,
+      station: params.ctx.station ?? null,
+      requestId: params.ctx.requestId,
+    })
+  }
+}
+
+async function autoResolveCrossContractOverlap(
+  tx: Tx,
+  ctx: PersonDayWriteContext,
+  params: {
+    personId: string
+    entryDate: string
+    legalEntityId: string
+    live: LiveCrossContractOverlap
+    personDayId: string | null
+  },
+): Promise<void> {
+  const { rows: openItems } = await tx.query<{
+    id: string
+    status: string
+    evidence: Record<string, unknown>
+  }>(
+    `SELECT id, status, evidence FROM review_queue_item
+      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap'
+        AND status <> 'resolved'
+        AND subject_ref->>'person_id' = $2 AND subject_ref->>'entry_date' = $3
+      ORDER BY detected_at, id
+      FOR UPDATE`,
+    [params.legalEntityId, params.personId, params.entryDate],
+  )
+  for (const item of openItems) {
+    const resolutionRef = {
+      ...(params.personDayId ? { person_day_classification_id: params.personDayId } : {}),
+      rechecked_entry_date: params.entryDate,
+      live_interval_recheck: {
+        has_positive_overlap: params.live.has_positive_overlap,
+        overlap_seconds: params.live.overlap_seconds,
+        same_date_overlap_seconds: params.live.same_date_overlap_seconds,
+        cross_date_overlap_seconds: params.live.cross_date_overlap_seconds,
+        cross_date_overlap_dates: params.live.cross_date_overlap_dates,
+      },
+      repaired_attendance_record_ids: params.live.attendance_record_ids,
+    }
+    const resolutionNote =
+      'Automatically resolved after attendance intervals were repaired and the open month was reclassified.'
+    await tx.query(
+      `UPDATE review_queue_item
+          SET status = 'resolved', resolution_kind = 'corrected',
+              resolution_ref = $2::jsonb, resolution_note = $3,
+              resolved_by = $4, resolved_at = now(), blocks_close = true
+        WHERE id = $1`,
+      [item.id, JSON.stringify(resolutionRef), resolutionNote, ctx.actorId],
+    )
+    await createAuditWriter().write({
+      actorId: ctx.actorId,
+      actorRole: ctx.actorRole,
+      realm: ctx.realm,
+      legalEntityId: params.legalEntityId,
+      entityType: 'review_queue_item',
+      entityId: item.id,
+      action: 'update',
+      before: { status: item.status, evidence: item.evidence },
+      after: {
+        status: 'resolved',
+        resolution_kind: 'corrected',
+        resolution_ref: resolutionRef,
+        repair: {
+          attendance_record_ids: resolutionRef.repaired_attendance_record_ids,
+          intervals: params.live.contributions.map((row) => ({
+            entry_date: row.entry_date,
+            attendance_record_id: row.attendance_record_id,
+            employment_contract_id: row.employment_contract_id,
+            intervals: row.intervals,
+          })),
+          person_day_classification_id: params.personDayId,
+        },
+      },
+      reason: ctx.reason ?? 'PD-661 automatic resolution after attendance repair and reclassification',
+      reasonCodeId: null,
+      ip: ctx.ip ?? null,
+      station: ctx.station ?? null,
+      requestId: ctx.requestId,
+    })
+  }
 }
 
 function contributionEvidence(rows: readonly DayRow[]): Array<Record<string, unknown>> {
   return rows.map((row) => {
     const seconds = Number(row.actual_seconds)
+    const intervals = row.time_intervals.map((interval) => ({
+      in_at: interval.in_at instanceof Date ? interval.in_at.toISOString() : interval.in_at,
+      out_at: interval.out_at instanceof Date ? interval.out_at.toISOString() : interval.out_at,
+    }))
     return {
       attendance_record_id: row.attendance_record_id,
       employment_contract_id: row.employment_contract_id,
@@ -874,20 +1344,30 @@ function contributionEvidence(rows: readonly DayRow[]): Array<Record<string, unk
       site_id: row.site_id,
       payable_seconds: seconds,
       actual_seconds: seconds,
-      in_at: row.in_at ? row.in_at.toISOString() : null,
-      out_at: row.out_at ? row.out_at.toISOString() : null,
+      // Keep the prior single-interval evidence keys for existing readers. Never use an
+      // envelope for multiple intervals: `intervals` is the authoritative physical evidence.
+      in_at: intervals.length === 1 ? intervals[0]?.in_at : null,
+      out_at: intervals.length === 1 ? intervals[0]?.out_at : null,
+      intervals,
       times_unknown: row.times_unknown,
     }
   })
 }
 
-function mapPersonDay(row: PersonDayDbRow): PersonDayClassificationRow {
+function mapPersonDay(
+  row: PersonDayDbRow,
+  crossContractOverlapOpen: boolean,
+): PersonDayClassificationRow {
   return personDayClassificationRowSchema.parse({
     id: row.id,
     legal_entity_id: row.legal_entity_id,
     person_id: row.person_id,
     entry_date: row.entry_date,
     total_actual_seconds: row.total_actual_seconds,
+    summed_contract_seconds: row.summed_contract_seconds,
+    interval_union_seconds: row.interval_union_seconds,
+    overlap_seconds: row.overlap_seconds,
+    cross_contract_overlap_open: crossContractOverlapOpen,
     statutory_basic_seconds: row.statutory_basic_seconds,
     statutory_overtime_seconds: row.statutory_overtime_seconds,
     contract_count: row.contract_count,

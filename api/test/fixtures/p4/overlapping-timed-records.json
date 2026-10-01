@@ -3,7 +3,7 @@
  "fixture": "overlapping-timed-records",
  "authored_by": "P4-T01",
  "why_authored": "The time_overlap leg of concurrency plausibility (PRD §5.4.5, spec.md §2.7–2.8): two timed records of one person-day that share an instant. The corpus has no usable instance (the only timed corpus, Phosphate July, is single-contract), so this is authored. Not corpus-derived.",
- "expectation_source": "spec.md §2.7 (same-instant overlap across rows ⇒ review_queue attribution_ambiguous; never a rejection — §2.8) and gate.md §2 (person-day-layer)",
+ "expectation_source": "PD-661 (cross-contract overlap blocks until attendance is repaired; fully timed compliance uses the physical interval union)",
  "timezone": "Asia/Amman",
  "person_ref": "P4OV-0001",
  "overlap_case": {
@@ -16,8 +16,9 @@
    "concurrency_check_kind": "time_overlap",
    "overlap_seconds": 3600,
    "overlap_window": { "from": "2026-07-14T13:00:00+03:00", "to": "2026-07-14T14:00:00+03:00" },
-   "queue_item": "attribution_ambiguous",
-   "person_day_total_hours": 16,
+   "queue_item": "cross_contract_overlap",
+   "summed_contract_hours": 16,
+   "person_day_total_hours": 15,
    "over_16h": false
   }
  },
@@ -31,6 +32,7 @@
    "concurrency_check_kind": "time_overlap",
    "overlap_seconds": 0,
    "queue_item": null,
+   "summed_contract_hours": 12,
    "person_day_total_hours": 12,
    "over_16h": false
   },

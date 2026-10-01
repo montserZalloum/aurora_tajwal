@@ -4,9 +4,11 @@ import {
   BillingRunResponse,
   BillingRunScope,
   AmbiguousRuleResolution,
+  CrossContractOverlapUnresolved,
   NoRuleResolves,
   type BillingClassificationRow,
   type ClassificationIncompleteDetails,
+  type CrossContractOverlapDetails,
   type ResolutionTraceStep,
   type TargetingSubject,
   billingRecognitionParameters,
@@ -37,6 +39,7 @@ import {
 import { createCurrentPayrollPeriodRead, type CurrentPayrollPeriodRead } from "../../payroll/index.js";
 import { NotFoundException } from "@nestjs/common";
 import { appPool } from "../../../platform/db/pool.js";
+import { readCrossContractOverlapBlocksForRecords } from "../../cross-contract-overlap-gate.js";
 import { currentTx, onCommit, withTransaction, type Tx } from "../../../platform/db/tx.js";
 import { publishEvent } from "../../../platform/sse.js";
 import { scoped } from "../../../kernel/iam/index.js";
@@ -2118,6 +2121,28 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       approvalReasonCounts[row.reason] = (approvalReasonCounts[row.reason] ?? 0) + 1;
     }
     const approvedCandidates = candidates.filter((candidate) => !blockedIds.has(candidate.id));
+    const overlapDays = await readCrossContractOverlapBlocksForRecords(
+      tx,
+      entityId,
+      candidates.map((candidate) => candidate.id),
+    );
+    if (overlapDays.length > 0) {
+      const additionalBlockers = blockedRows.length > 0
+        ? [{
+            code: 'ApprovalChainIncomplete',
+            details: {
+              count: blockedRows.length,
+              reason_counts: approvalReasonCounts,
+            },
+          }]
+        : undefined;
+      const details: CrossContractOverlapDetails = {
+        operation: 'billing_run',
+        person_days: overlapDays,
+        ...(additionalBlockers ? { additional_blockers: additionalBlockers } : {}),
+      };
+      throw new CrossContractOverlapUnresolved(details);
+    }
     // PD-543: a record this run would bill with a missing or stale day classification
     // refuses the run, before any snapshot, row or line is written (classification-gate.ts).
     classificationRefusal = await readBillingClassificationGaps(

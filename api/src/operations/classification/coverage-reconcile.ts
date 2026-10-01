@@ -466,11 +466,12 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
            FROM gaps g
            JOIN attendance_record ar ON ar.id = g.attendance_record_id
            LEFT JOIN LATERAL (
-             SELECT cr.finished_at
-               FROM classification_run cr
-              WHERE cr.legal_entity_id = $1
-                AND cr.period = $4
-                AND (
+              SELECT cr.finished_at
+                FROM classification_run cr
+               WHERE cr.legal_entity_id = $1
+                 AND cr.period = $4
+                 AND cr.status = 'complete'
+                 AND (
                   (cr.scope_kind = 'legal_entity' AND cr.scope_ref = $1)
                   OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
                   OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)

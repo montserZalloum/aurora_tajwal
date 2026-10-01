@@ -87,11 +87,11 @@ export class ClassificationModule {
           await dispatcher.dispatch({ kind: 'attendance_change', attendanceRecordId }, ctx)
         } catch (error) {
           // The three «classification never refuses the write» rules (spec §2.9,
-          // P4-FIX-12a). `NoActiveRuleSetError` is raised before a run row can exist
-          // (`rule_set_id` is NOT NULL); this synchronous writer catches it without claiming
-          // persisted run evidence. A queued import records that distinct failure on
-          // `classification_request`. The other skips are run-row facts: subject halts live
-          // in `halts`, and a locked contract-day lives in `locked_skipped`.
+          // P4-FIX-12a). `NoActiveRuleSetError` is raised before this synchronous runner opens
+          // a run; this writer catches it without claiming persisted run evidence. A queued
+          // request records the failure on both `classification_request` and a linked failed
+          // run (whose `rule_set_id` may be NULL). The other skips are run-row facts: subject
+          // halts live in `halts`, and a locked contract-day lives in `locked_skipped`.
           // Any OTHER error is a genuine defect and must fail the write.
           if (
             error instanceof NoActiveRuleSetError ||

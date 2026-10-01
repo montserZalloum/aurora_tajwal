@@ -82,6 +82,8 @@ export const CLASSIFICATION_QUEUE_KINDS = [
   'midnight_ph_choice',
   'unauthorised_overtime',
   'classification_missing',
+  // PD-661 — person-day classification detector, separately gated from attribution ambiguity.
+  'cross_contract_overlap',
 ] as const satisfies readonly QueueKind[]
 export type ClassificationQueueKind = (typeof CLASSIFICATION_QUEUE_KINDS)[number]
 export const classificationQueueKind = z.enum(CLASSIFICATION_QUEUE_KINDS)

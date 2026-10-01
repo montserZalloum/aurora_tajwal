@@ -103,6 +103,8 @@ export type SubjectRefByQueueKind = {
   /** §2.7 step 4: which contract/department the day belongs to. Per person-day, because
    *  that is the granularity the supervisor classifies at. */
   attribution_ambiguous: { person_id: string; entry_date: string }
+  /** PD-661: physical attendance intervals overlap across the person's contracts. */
+  cross_contract_overlap: { person_id: string; entry_date: string }
   /** §2.4. The badge is the subject, not each punch behind it — E-4 sorts a badge queue by
    *  `punch_count`, and 40 punches from one unknown badge are ONE mapping decision.
    *
@@ -227,6 +229,7 @@ export const SUBJECT_REF_KEYS = {
   over_16h_person_day: ['person_id', 'entry_date'],
   over_24h_person_day: ['person_id', 'entry_date'],
   attribution_ambiguous: ['person_id', 'entry_date'],
+  cross_contract_overlap: ['person_id', 'entry_date'],
   unknown_badge: ['raw_badge', 'device_serial', 'period'],
   ambiguous_badge: ['raw_badge', 'device_serial', 'period'],
   foreign_candidate: ['raw_badge', 'device_serial', 'period'],

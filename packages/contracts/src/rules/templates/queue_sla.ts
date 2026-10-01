@@ -93,6 +93,7 @@ export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'tax_brackets_missing',
   'roster_exceeds_nominal',
   'classification_missing',
+  'cross_contract_overlap',
 ] as const satisfies readonly QueueKind[]
 
 /**

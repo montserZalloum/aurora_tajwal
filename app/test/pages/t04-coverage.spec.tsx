@@ -410,7 +410,9 @@ describe('T-4 classification coverage callout (PD-542)', () => {
 function personDayRow(date: string, actual: number, basic: number, overtime: number) {
   return {
     id: `01PDAY00000000000${date.replaceAll('-', '')}`, legal_entity_id: 'TAJWAL', person_id: PERSON_ID,
-    entry_date: date, total_actual_seconds: actual, statutory_basic_seconds: basic,
+    entry_date: date, total_actual_seconds: actual, summed_contract_seconds: actual,
+    interval_union_seconds: null, overlap_seconds: null, cross_contract_overlap_open: false,
+    statutory_basic_seconds: basic,
     statutory_overtime_seconds: overtime, contract_count: 1, contributing_contract_ids: ['01CONTRACT000000T4COV01'],
     trace_id: null, concurrency_check_kind: 'day_sum_only', over_16h: false, over_24h: false,
     statutory_day_seconds: 28_800, computed_at: '2026-08-31T09:00:00.000Z', superseded_at: null, superseded_by: null,
@@ -451,7 +453,7 @@ describe('T-4 terminology: attendance vs payable vs overtime vs compliance', () 
 
     const card = await screen.findByTestId(TESTIDS.t4.personDayClassification)
     expect(screen.getByText('تصنيف ساعات العمل لأغراض الامتثال')).toBeTruthy()
-    expect(card.textContent).toContain('ولا يحدد الساعات المدفوعة أو الإضافي المستحق')
+    expect(card.textContent).toContain('تبقى الأجور والفوترة لكل عقد')
     expect(card.textContent).toContain('ضمن اليوم القانوني')
     expect(card.textContent).toContain('فوق اليوم القانوني')
     expect(card.textContent).not.toContain('أساسي نظامي')

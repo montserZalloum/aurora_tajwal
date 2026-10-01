@@ -339,7 +339,7 @@ export class PgMergeService implements MergeService {
       const moved: Record<string, number> = {}
       for (const mover of registry().all()) {
         try {
-          moved[mover.entity] = await mover.move(pair.merged, pair.survivor, tx)
+          moved[mover.entity] = await mover.move(pair.merged, pair.survivor, tx, ctx)
         } catch (error) {
           if (!isMergeConstraintViolation(error)) throw error
           throw mergeConflict(error, pair)

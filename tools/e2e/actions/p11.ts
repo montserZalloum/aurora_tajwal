@@ -1,16 +1,28 @@
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError } from '../errors.js'
+import { gotoScreen } from '../nav.js'
 import { onScreen } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
 type Period = { month: string; scope: string }
-async function selectPeriod(page: ActionPage, input: Period) {
+async function selectPeriod(page: ActionPage, input: Period, opts: ActionOptions = {}) {
   const select = page.getByTestId('p11-period')
   await select.waitFor({ state: 'visible' })
   await page.waitForLoadState('networkidle')
+  let departmentId: string | undefined
   for (let pageNumber = 0; pageNumber < 40; pageNumber++) {
-    const value = await select.locator('option').evaluateAll((options, { month, scope }) => options.find((option) => (option as HTMLOptionElement).value.includes(month) && (option.textContent?.includes(scope) || (option as HTMLOptionElement).value.includes(scope)))?.getAttribute('value') ?? '', input)
-    if (value) { await select.selectOption(value); return }
+    const options = await select.locator('option').evaluateAll((items) => items.map((option) => ({
+      value: (option as HTMLOptionElement).value,
+      text: option.textContent ?? '',
+    })))
+    const match = options.find((option) => option.value.includes(input.month)
+      && (option.text.includes(input.scope) || option.value.includes(input.scope)))
+    if (match) { await select.selectOption(match.value); return }
+    const scopeOption = options.find((option) => option.text.includes(input.scope))
+    if (scopeOption) {
+      const separator = scopeOption.value.includes('::') ? '::' : '|'
+      departmentId ??= scopeOption.value.split(separator)[0]
+    }
     const next = page.getByTestId('p11-periods-pager-next')
     if (!await next.count() || await next.isDisabled()) break
     const first = await select.locator('option').first().getAttribute('value')
@@ -18,11 +30,25 @@ async function selectPeriod(page: ActionPage, input: Period) {
     await page.waitForFunction((previous) => (document.querySelector('[data-testid="p11-period"] option') as HTMLOptionElement | null)?.value !== previous, first)
     await page.waitForLoadState('networkidle')
   }
+  // P-11 defaults to a recent-month window. Older periods remain reachable through
+  // the screen's department/period context link; use that UI route when the default
+  // picker has no option for the requested month.
+  if (departmentId) {
+    await gotoScreen(page, 'P-11', { department: departmentId, period: input.month }, { config: opts.config })
+    await page.waitForLoadState('networkidle')
+    const linkedSelect = page.getByTestId('p11-period')
+    await linkedSelect.waitFor({ state: 'visible' })
+    const linkedValue = await linkedSelect.locator('option').evaluateAll((options, { month, scope }) => options.find((option) => {
+      const item = option as HTMLOptionElement
+      return item.value.includes(month) && (item.textContent?.includes(scope) || item.value.includes(scope))
+    })?.getAttribute('value') ?? '', input)
+    if (linkedValue) { await linkedSelect.selectOption(linkedValue); return }
+  }
   throw new HarnessError('SELECTOR_NOT_FOUND', `No P-11 period for ${input.scope} ${input.month}.`)
 }
 export async function readReadiness(page: ActionPage, input: Period, opts: ActionOptions = {}) {
   return onScreen(page, 'P-11', 'readReadiness', opts, async () => {
-    await selectPeriod(page, input)
+    await selectPeriod(page, input, opts)
     await page.waitForLoadState('networkidle')
     const blockerCard = page.locator('section.card').filter({ has: page.getByText('عناصر الطابور الحاجبة للإقفال — بالنوع ومالكها', { exact: true }) })
     const blockers = await blockerCard.getByTestId('p11-row').evaluateAll((rows) => rows.map((row) => ({ key: row.getAttribute('data-row-key') ?? '', text: (row.textContent ?? '').replace(/\s+/g, ' ').trim() })))
@@ -56,13 +82,13 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
 }
 export async function propose(page: ActionPage, input: Period, opts: ActionOptions = {}) {
   return onScreen(page, 'P-11', 'proposeClose', opts, async () => {
-    await selectPeriod(page, input)
+    await selectPeriod(page, input, opts)
     return clickAndWaitForApi(page.getByTestId('p11-propose'), { page, method: 'POST', urlPattern: '/api/payroll/periods/' })
   })
 }
 export async function withdraw(page: ActionPage, input: Period & { reason: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'P-11', 'withdrawClose', opts, async () => {
-    await selectPeriod(page, input)
+    await selectPeriod(page, input, opts)
     await page.getByTestId('p11-withdraw').click()
     const dialog = page.getByTestId('dialog-withdraw-close')
     await dialog.getByTestId('p11-withdraw-reason').fill(input.reason)
@@ -71,7 +97,25 @@ export async function withdraw(page: ActionPage, input: Period & { reason: strin
 }
 export async function approve(page: ActionPage, input: Period, opts: ActionOptions = {}) {
   return onScreen(page, 'P-11', 'approveClose', opts, async () => {
-    await selectPeriod(page, input)
+    await selectPeriod(page, input, opts)
     return clickAndWaitForApi(page.getByTestId('p11-approve'), { page, method: 'POST', urlPattern: '/api/payroll/periods/' })
+  })
+}
+
+export async function reopen(page: ActionPage, input: Period & { reason: string; note: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-11', 'reopenClosedPeriod', opts, async () => {
+    await selectPeriod(page, input, opts)
+    const opener = page.getByTestId('p11-reopen')
+    await opener.waitFor({ state: 'visible' })
+    await opener.click()
+    const dialog = page.getByTestId('dialog-reopen-close')
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.getByTestId('p11-reopen-reason').selectOption({ label: input.reason })
+    await dialog.getByTestId('p11-reopen-note').fill(input.note)
+    return clickAndWaitForApi(dialog.getByTestId('p11-confirm-reopen'), {
+      page,
+      method: 'POST',
+      urlPattern: /\/api\/payroll\/periods\/[^/]+\/reopen/,
+    })
   })
 }

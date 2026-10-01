@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import { PeriodClosed, PeriodProposed } from '@tajwal/contracts'
 import type { ClassificationRequestRow, ClassificationRunTriggerKind } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -12,7 +13,7 @@ import {
   markPayrollClassificationRefreshPairsConsumed,
 } from './index.js'
 import { publishClassificationRunEvent } from './run-events.js'
-import { NoActiveRuleSetError } from './runner.js'
+import { NoActiveRuleSetError, type ClassificationRunExecutionContext } from './runner.js'
 import {
   reconcileClassificationCoverage,
   sweepClassificationCoverageGaps,
@@ -55,6 +56,19 @@ type RequestSources = {
   source_refs: string[]
 }
 
+type FailedRunAttempt = {
+  runId: string
+  classificationRequestId: string
+  legalEntityId: string
+  scopeKind: ClassificationRequestRow['scope_kind']
+  scopeRef: string
+  period: string
+  triggerKind: ClassificationRunTriggerKind
+  triggeredBy: string
+  ruleSetId: string | null
+  startedAt: string
+}
+
 function iso(value: Date | null): string | null {
   return value?.toISOString() ?? null
 }
@@ -67,6 +81,93 @@ function requestRowFromDb(row: DbClassificationRequestRow): ClassificationReques
     started_at: iso(row.started_at),
     finished_at: iso(row.finished_at),
   }
+}
+
+function triggerKindForRequest(row: ClassificationRequestRow): ClassificationRunTriggerKind {
+  const sourceKinds = new Set([row.source_kind, ...row.source_kinds])
+  return sourceKinds.has('rule_activation')
+    ? 'rule_activation'
+    : sourceKinds.has('sweep')
+      ? 'sweep'
+      : 'import'
+}
+
+function failedRunAttemptForRequest(
+  row: ClassificationRequestRow,
+  runId = ulid(),
+  startedAt = row.started_at ?? new Date().toISOString(),
+): FailedRunAttempt {
+  return {
+    runId,
+    classificationRequestId: row.id,
+    legalEntityId: row.legal_entity_id,
+    scopeKind: row.scope_kind,
+    scopeRef: row.scope_ref,
+    period: row.period,
+    triggerKind: triggerKindForRequest(row),
+    triggeredBy: row.source_kind === 'rule_activation' || row.source_kinds.includes('rule_activation')
+      ? row.requested_by ?? 'system'
+      : 'system',
+    ruleSetId: null,
+    startedAt,
+  }
+}
+
+async function recordFailedRun(attempt: FailedRunAttempt, error: string): Promise<void> {
+  try {
+    // The request error and retry state are committed first. A later run constraint or
+    // database guard can fail this audit insert without erasing that durable retry decision.
+    await withTransaction((tx) => tx.query(
+      `INSERT INTO classification_run
+         (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by,
+          status, rule_set_id, classification_request_id, error, started_at, finished_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), 'failed', $8, $9, $10,
+               $11::timestamptz, now())`,
+      [
+        attempt.runId,
+        attempt.legalEntityId,
+        attempt.scopeKind,
+        attempt.scopeRef,
+        attempt.period,
+        attempt.triggerKind,
+        attempt.triggeredBy,
+        attempt.ruleSetId,
+        attempt.classificationRequestId,
+        error,
+        attempt.startedAt,
+      ],
+    ))
+  } catch (insertError) {
+    reportBackgroundError(insertError, 'failed-run audit insert')
+  }
+}
+
+async function committedCompleteRunForAttempt(attempt: FailedRunAttempt): Promise<string | null> {
+  const { rows } = await appPool().query<{ id: string }>(
+    `SELECT id FROM classification_run
+      WHERE id = $1 AND classification_request_id = $2 AND status = 'complete'`,
+    [attempt.runId, attempt.classificationRequestId],
+  )
+  return rows[0]?.id ?? null
+}
+
+async function ruleSetIdForAttempt(tx: Tx, legalEntityId: string, date: string): Promise<string | null> {
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM rule_set
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status IN ('active', 'superseded')
+        AND effective_from <= $2::date AND (effective_to IS NULL OR $2::date < effective_to)
+      LIMIT 1`,
+    [legalEntityId, date],
+  )
+  return rows[0]?.id ?? null
+}
+
+function isFrozenPeriodRefusal(error: unknown): boolean {
+  if (error instanceof PeriodProposed || error instanceof PeriodClosed) return true
+  if (!error || typeof error !== 'object') return false
+  const pgError = error as { code?: unknown; message?: unknown }
+  return pgError.code === '23001' &&
+    typeof pgError.message === 'string' && /\((?:proposed|closed)\)/i.test(pgError.message)
 }
 
 function requestScopeLockKey(row: Pick<ClassificationRequestRow, 'legal_entity_id' | 'scope_kind' | 'scope_ref' | 'period'>): string {
@@ -150,6 +251,8 @@ type ClassificationRunnerPort = ReturnType<typeof createClassificationRunnerPort
 export type ClassificationRequestDrainerDependencies = {
   /** Narrow runner-port seam for deterministic transient-error specs. */
   runnerFactory?: () => Pick<ClassificationRunnerPort, 'runWithTrigger'>
+  /** Re-pay seam: failures here must be recorded even though no runner run is opened yet. */
+  repayScope?: (tx: Tx, row: ClassificationRequestRow) => Promise<void>
   /** Retry delay in milliseconds; the default is exponential and capped at 30 seconds. */
   retryDelayMs?: (attempt: number) => number
 }
@@ -168,6 +271,7 @@ export function createClassificationRequestDrainer(
   let activeDrain: Promise<void> | null = null
   let requestedWhileDraining = false
   const runnerFactory = dependencies.runnerFactory ?? createClassificationRunnerPort
+  const repayScope = dependencies.repayScope ?? repayActivationScope
   const retryDelayMs = dependencies.retryDelayMs ?? ((attempt: number) => Math.min(30_000, 1000 * 2 ** (attempt - 1)))
 
   async function claim(): Promise<ClassificationRequestRow | null> {
@@ -203,21 +307,32 @@ export function createClassificationRequestDrainer(
     await afterClassificationRequestFinished(row)
   }
 
-  async function finishNoRuleSet(row: ClassificationRequestRow, error: NoActiveRuleSetError): Promise<void> {
+  async function finishNoRuleSet(
+    row: ClassificationRequestRow,
+    error: NoActiveRuleSetError,
+    attempt: FailedRunAttempt,
+  ): Promise<void> {
+    const message = error.message.slice(0, 4000)
     await appPool().query(
       `UPDATE classification_request
           SET status = 'failed', finished_at = now(), not_before = NULL,
               last_error_code = 'no_active_rule_set', last_error = $2
         WHERE id = $1 AND status = 'running'`,
-      [row.id, error.message],
+      [row.id, message],
     )
+    await recordFailedRun(attempt, message)
     await afterClassificationRequestFinished(row)
   }
 
-  async function finishError(row: ClassificationRequestRow, error: unknown): Promise<void> {
+  async function finishError(
+    row: ClassificationRequestRow,
+    error: unknown,
+    attempt: FailedRunAttempt,
+  ): Promise<void> {
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 4000)
     const terminal = row.attempts >= 3
     const delayMs = Math.max(0, Math.trunc(retryDelayMs(row.attempts)))
+    let requestError = message
     await withTransaction(async (tx) => {
       await lockRequestScope(tx, row)
       if (!terminal) {
@@ -231,6 +346,7 @@ export function createClassificationRequestDrainer(
           const current = rows[0]
           if (!current) throw new Error(`running classification request ${row.id} lost its source refs`)
           await mergeIntoPending(tx, pendingId, current)
+          requestError = `Request merged into pending request ${pendingId}. ${message}`.slice(0, 4000)
           await markMergedIntoPending(tx, row.id, pendingId, message)
           return
         }
@@ -247,6 +363,7 @@ export function createClassificationRequestDrainer(
         [row.id, terminal, delayMs, message],
       )
     })
+    await recordFailedRun(attempt, requestError)
     await afterClassificationRequestFinished(row)
   }
 
@@ -270,14 +387,12 @@ export function createClassificationRequestDrainer(
       scopes: [{ kind: 'legal_entity', ref: row.legal_entity_id }],
       asOf: `${row.period}-01`,
     }
+    const triggerKind = triggerKindForRequest(row)
+    const failureRun = failedRunAttemptForRequest(row)
 
+    let result: { run_id: string } | null
     try {
-      const triggerKind: ClassificationRunTriggerKind = sourceKinds.has('rule_activation')
-        ? 'rule_activation'
-        : sourceKinds.has('sweep')
-          ? 'sweep'
-          : 'import'
-      const result = await withTransaction(async (tx) => {
+      result = await withTransaction(async (tx) => {
         if (await requestScopeIsFrozen(tx, row)) return null
         publishClassificationRunEvent({
           phase: 'started',
@@ -300,14 +415,19 @@ export function createClassificationRequestDrainer(
           contractRows.map(({ id }) => id),
           [row.period],
         )
+        const fromDate = await governedFromDate(tx, row)
+        failureRun.ruleSetId = await ruleSetIdForAttempt(
+          tx,
+          row.legal_entity_id,
+          fromDate ?? `${row.period}-01`,
+        )
         // PD-563: rounding/grace are re-paid before classification whenever the rules may have
         // moved — an activation, or a sweep repair (which also heals an activation whose
         // request met a frozen month and was withdrawn later). Re-paying is idempotent: each
         // record resolves its rules by its own entry_date.
         if (sourceKinds.has('rule_activation') || sourceKinds.has('sweep')) {
-          await repayActivationScope(tx, row)
+          await repayScope(tx, row)
         }
-        const fromDate = await governedFromDate(tx, row)
         const run = await runnerFactory().runWithTrigger(
           triggerKind,
           {
@@ -317,20 +437,65 @@ export function createClassificationRequestDrainer(
             ...(fromDate === null ? {} : { fromDate }),
           },
           ctx,
+          {
+            runId: failureRun.runId,
+            classificationRequestId: row.id,
+            onRunInserted: ({ runId, ruleSetId, startedAt }) => {
+              failureRun.runId = runId
+              failureRun.ruleSetId = ruleSetId
+              failureRun.startedAt = startedAt
+            },
+          } satisfies ClassificationRunExecutionContext,
         )
         await markPayrollClassificationRefreshPairsConsumed(refreshPairs)
         return run
       })
+    } catch (error) {
+      let committedRunId: string | null
+      try {
+        committedRunId = await committedCompleteRunForAttempt(failureRun)
+      } catch (lookupError) {
+        // A failed lookup cannot distinguish a rolled-back run from a COMMIT whose
+        // acknowledgement was lost. Leave the request running for stale recovery to decide.
+        reportBackgroundError(lookupError, 'classification run commit lookup')
+        return
+      }
+      if (committedRunId) {
+        try {
+          await finishSuccess(row, committedRunId)
+        } catch (finishError) {
+          reportBackgroundError(finishError, 'classification request commit recovery')
+        }
+        return
+      }
+      if (isFrozenPeriodRefusal(error)) {
+        // A period that becomes proposed/closed during the transaction is a designed skip,
+        // the same as the preflight check; its rolled-back run is not a worker crash.
+        await finishSuccess(row, null)
+        return
+      }
+      if (error instanceof NoActiveRuleSetError) {
+        await finishNoRuleSet(row, error, failureRun)
+      } else {
+        await finishError(row, error, failureRun)
+      }
+      return
+    }
+
+    try {
       await finishSuccess(row, result?.run_id ?? null)
-      if (result?.run_id) {
+    } catch (error) {
+      // Classification committed with its complete run. A request-finalization or coverage
+      // reporting problem must not turn that successful run into a second failed execution.
+      reportBackgroundError(error, 'classification request success finish')
+      return
+    }
+    if (result?.run_id) {
+      try {
         const summary = await createClassificationRunsQueryService().get(scope, result.run_id)
         publishClassificationRunEvent({ phase: 'completed', runId: result.run_id, summary })
-      }
-    } catch (error) {
-      if (error instanceof NoActiveRuleSetError) {
-        await finishNoRuleSet(row, error)
-      } else {
-        await finishError(row, error)
+      } catch (error) {
+        reportBackgroundError(error, 'classification run completion event')
       }
     }
   }
@@ -427,7 +592,12 @@ export function sweepClassificationRequests(): Promise<void> {
       [staleMinutes],
     )
     for (const candidate of staleRows) {
-      const recovered = await withTransaction(async (tx): Promise<ClassificationRequestRow | null> => {
+      const recovered = await withTransaction(async (tx): Promise<{
+        request: ClassificationRequestRow
+        attempt?: FailedRunAttempt
+        error?: string
+        completedRunId?: string
+      } | null> => {
         await lockRequestScope(tx, candidate)
         const { rows } = await tx.query<DbClassificationRequestRow>(
           `SELECT ${REQUEST_COLUMNS}
@@ -439,6 +609,26 @@ export function sweepClassificationRequests(): Promise<void> {
         )
         const row = rows[0]
         if (!row) return null
+        const request = requestRowFromDb(row)
+        const { rows: committedRuns } = await tx.query<{ id: string }>(
+          `SELECT id FROM classification_run
+            WHERE classification_request_id = $1 AND status = 'complete'
+            ORDER BY started_at DESC, id DESC
+            LIMIT 1`,
+          [row.id],
+        )
+        const committedRunId = committedRuns[0]?.id
+        if (committedRunId) {
+          await tx.query(
+            `UPDATE classification_request
+                SET status = 'complete', run_id = $2, finished_at = now(), not_before = NULL,
+                    last_error_code = NULL, last_error = NULL
+              WHERE id = $1 AND status = 'running'`,
+            [row.id, committedRunId],
+          )
+          return { request, completedRunId: committedRunId }
+        }
+        const attempt = failedRunAttemptForRequest(request)
 
         const pendingId = await findPendingSibling(tx, row)
         if (pendingId) {
@@ -450,28 +640,40 @@ export function sweepClassificationRequests(): Promise<void> {
           const current = sourceRows[0]
           if (!current) throw new Error(`running classification request ${row.id} lost its source refs`)
           await mergeIntoPending(tx, pendingId, current)
+          const error = `Request merged into pending request ${pendingId}. worker_abandoned`.slice(0, 4000)
           await markMergedIntoPending(
             tx,
             row.id,
             pendingId,
-            'Recovered after the worker stopped before completion.',
-            true,
+            'worker_abandoned',
           )
-          return requestRowFromDb(row)
+          return { request: requestRowFromDb(row), attempt, error }
         }
 
+        const terminal = request.attempts >= 3
         await tx.query(
           `UPDATE classification_request
-              SET status = 'pending', started_at = NULL, finished_at = NULL,
-                  attempts = attempts + 1, not_before = now(),
+              SET status = CASE WHEN $2::boolean THEN 'failed' ELSE 'pending' END,
+                  started_at = CASE WHEN $2::boolean THEN started_at ELSE NULL END,
+                  finished_at = CASE WHEN $2::boolean THEN now() ELSE NULL END,
+                  not_before = CASE WHEN $2::boolean THEN NULL ELSE now() END,
                   last_error_code = 'stale_running',
-                  last_error = 'Recovered after the worker stopped before completion.'
+                  last_error = 'worker_abandoned'
             WHERE id = $1 AND status = 'running'`,
-          [row.id],
+          [row.id, terminal],
         )
-        return requestRowFromDb(row)
+        return { request: requestRowFromDb(row), attempt, error: 'worker_abandoned' }
       })
-      if (recovered) await afterClassificationRequestFinished(recovered)
+      if (recovered) {
+        if (recovered.completedRunId) {
+          await afterClassificationRequestFinished(recovered.request)
+          continue
+        }
+        if (recovered.attempt && recovered.error) {
+          await recordFailedRun(recovered.attempt, recovered.error)
+        }
+        await afterClassificationRequestFinished(recovered.request)
+      }
     }
     await productionDrainer.drainClassificationRequests()
     await sweepClassificationCoverageGaps()

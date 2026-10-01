@@ -121,6 +121,14 @@ export type RunSelection = {
   holidayCalendarId?: string
 }
 
+/** Optional request-queue correlation carried into the run's insert transaction. */
+export type ClassificationRunExecutionContext = {
+  runId?: string
+  classificationRequestId?: string
+  /** Captures the exact run identity and governing set before classification starts. */
+  onRunInserted?: (run: { runId: string; ruleSetId: string; startedAt: string }) => void
+}
+
 /**
  * The trigger-aware surface `triggers.ts` calls: the same runner with the `trigger_kind`
  * and selection the public `run`/`reclassify` do not carry. Not part of the barrel's
@@ -131,6 +139,7 @@ export type ClassificationRunnerPort = ClassificationRunnerShape & {
     triggerKind: ClassificationRunTriggerKind,
     selection: RunSelection,
     ctx: WriteContext,
+    execution?: ClassificationRunExecutionContext,
   ): Promise<RunClassificationResponse>
   reclassifyWithTrigger(
     triggerKind: ClassificationRunTriggerKind,
@@ -244,6 +253,7 @@ type AttendanceRow = {
   overtime_eligible: boolean
   punch_in_at: Date | null
   punch_out_at: Date | null
+  punch_intervals: Array<{ in_at: string; out_at: string | null }>
 }
 
 type DayRow = {
@@ -502,6 +512,7 @@ export function buildClassificationRunner(
     triggerKind: ClassificationRunTriggerKind,
     selection: RunSelection,
     ctx: WriteContext,
+    execution?: ClassificationRunExecutionContext,
   ): Promise<RunClassificationResponse> {
     if (currentTx() !== undefined) {
       return inTransaction(async (tx) => {
@@ -509,8 +520,8 @@ export function buildClassificationRunner(
         const records = await loadScopeRecords(tx, legalEntityId, selection)
         const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
         const classifierVersion = await readClassifierVersion(tx)
-        const runId = ulid()
-        await insertRun(tx, {
+        const runId = execution?.runId ?? ulid()
+        const inserted = await insertRun(tx, {
           runId,
           legalEntityId,
           triggerKind,
@@ -519,7 +530,9 @@ export function buildClassificationRunner(
           period: selection.period,
           ruleSetId: ruleSet.id,
           actorId: ctx.actorId,
+          classificationRequestId: execution?.classificationRequestId ?? null,
         })
+        execution?.onRunInserted?.({ runId, ruleSetId: ruleSet.id, startedAt: inserted.startedAt })
         const { counters, halts } = await processRecords(
           tx,
           legalEntityId,
@@ -539,8 +552,8 @@ export function buildClassificationRunner(
       const records = await loadScopeRecords(tx, legalEntityId, selection)
       const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
       const classifierVersion = await readClassifierVersion(tx)
-      const runId = ulid()
-      await insertRun(tx, {
+      const runId = execution?.runId ?? ulid()
+      const inserted = await insertRun(tx, {
         runId,
         legalEntityId,
         triggerKind,
@@ -549,7 +562,9 @@ export function buildClassificationRunner(
         period: selection.period,
         ruleSetId: ruleSet.id,
         actorId: ctx.actorId,
+        classificationRequestId: execution?.classificationRequestId ?? null,
       })
+      execution?.onRunInserted?.({ runId, ruleSetId: ruleSet.id, startedAt: inserted.startedAt })
       return { legalEntityId, records, runId, classifierVersion }
     })
 
@@ -568,7 +583,7 @@ export function buildClassificationRunner(
       await withTransaction((tx) => finishRun(tx, prep.runId, counters, halts))
       return { run_id: prep.runId }
     } catch (error) {
-      await withTransaction((tx) => failRun(tx, prep.runId)).catch(() => {})
+      await withTransaction((tx) => failRun(tx, prep.runId, error)).catch(() => {})
       throw error
     }
   }
@@ -753,7 +768,7 @@ export function buildClassificationRunner(
           ),
         ).catch(() => {})
       } else {
-        await withTransaction((tx) => failRun(tx, prep.runId)).catch(() => {})
+        await withTransaction((tx) => failRun(tx, prep.runId, error)).catch(() => {})
       }
       throw error
     }
@@ -1129,6 +1144,10 @@ export function buildClassificationRunner(
       outOfRoster: record.out_of_roster,
       inAt: instantString(dayInput.inAt),
       outAt: instantString(dayInput.outAt),
+      punchIntervals: record.punch_intervals.map((interval) => ({
+        inAt: interval.in_at,
+        outAt: interval.out_at,
+      })),
       roster: dayInput.roster === null ? null : { kind: dayInput.roster.kind, seconds: dayInput.roster.seconds },
       rosterSource: prepared.rosterSource,
       standardDaySeconds: prepared.standardDaySeconds,
@@ -1806,7 +1825,7 @@ const RECORD_COLUMNS = `
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,
   person.name_ar AS person_name_ar, department.name_ar AS department_name_ar,
-  pp.in_at AS punch_in_at, pp.out_at AS punch_out_at
+  pp.in_at AS punch_in_at, pp.out_at AS punch_out_at, pp.intervals AS punch_intervals
 `
 
 const RECORD_JOINS = `
@@ -1816,7 +1835,12 @@ const RECORD_JOINS = `
   LEFT JOIN site s ON s.id = ar.site_id
   LEFT JOIN department ON department.id = ar.department_id
   LEFT JOIN LATERAL (
-    SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
+    SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at,
+           COALESCE(jsonb_agg(jsonb_build_object(
+             'in_at', to_char(p.in_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+             'out_at', CASE WHEN p.out_at IS NULL THEN NULL
+               ELSE to_char(p.out_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') END
+           ) ORDER BY p.in_at, p.id) FILTER (WHERE p.id IS NOT NULL), '[]'::jsonb) AS intervals
       FROM punch_pair p
      WHERE p.person_id = ar.person_id
        AND p.employment_contract_id = ar.employment_contract_id
@@ -1910,10 +1934,12 @@ async function loadScopeRecords(
 }
 
 /**
- * The record's date has no governing system rule set (spec §2.9, PD-351). A TYPED error so the
- * attendance write hook can separate «no set ⇒ a run cannot exist (`rule_set_id` is NOT NULL)
- * ⇒ commit the write and classify nothing» from a genuine defect. `POST /classification/run`
- * does not catch it — as a plain `Error` it already answered 500, and it still does.
+ * The record's date has no governing system rule set (spec §2.9, PD-351). A TYPED error lets the
+ * attendance write hook distinguish «no set ⇒ this runner has not opened a run ⇒ commit the
+ * write and classify nothing» from a genuine defect. A queued request can separately preserve
+ * that failure in a failed audit run with no `rule_set_id`; running and complete runs still
+ * require one. `POST /classification/run` does not catch it — as a plain `Error` it already
+ * answered 500, and it still does.
  */
 export class NoActiveRuleSetError extends Error {
   constructor(message: string) {
@@ -2052,14 +2078,16 @@ type InsertRunInput = {
   period: string
   ruleSetId: string
   actorId: string
+  classificationRequestId?: string | null
 }
 
-async function insertRun(tx: Tx, input: InsertRunInput): Promise<void> {
-  await tx.query(
+async function insertRun(tx: Tx, input: InsertRunInput): Promise<{ startedAt: string }> {
+  const { rows } = await tx.query<{ started_at: string }>(
     `INSERT INTO classification_run
        (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by, status,
-        rule_set_id)
-     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), 'running', $8)`,
+        rule_set_id, classification_request_id)
+     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), 'running', $8, $9)
+     RETURNING started_at::text AS started_at`,
     [
       input.runId,
       input.legalEntityId,
@@ -2074,8 +2102,12 @@ async function insertRun(tx: Tx, input: InsertRunInput): Promise<void> {
       // for a caller that deliberately passes ''.
       input.actorId,
       input.ruleSetId,
+      input.classificationRequestId ?? null,
     ],
   )
+  const row = rows[0]
+  if (!row) throw new Error(`classification run ${input.runId} was not inserted`)
+  return { startedAt: row.started_at }
 }
 
 async function finishRun(
@@ -2165,18 +2197,22 @@ async function finishRun(
   }
 }
 
-async function failRun(tx: Tx, runId: string): Promise<void> {
+async function failRun(tx: Tx, runId: string, error: unknown): Promise<void> {
+  const message = (error instanceof Error ? error.message : String(error)).slice(0, 4000)
   await tx.query(
-    `UPDATE classification_run SET status = 'failed', finished_at = now() WHERE id = $1`,
-    [runId],
+    `UPDATE classification_run
+        SET status = 'failed', finished_at = now(), error = $2
+      WHERE id = $1`,
+    [runId, message],
   )
 }
 
 /**
  * P4-T13 — the whole run's per-record reads, in a fixed number of set-oriented queries
  * instead of ~4 per record. The answers are byte-for-byte what the per-record `rosterDay`
- * / `loadRosterSource` / `legalEntityCodeById` calls return, so `DayInput`, `rosterSource`
- * and every `input_hash` are unchanged:
+ * / `loadRosterSource` / `legalEntityCodeById` calls return, so `DayInput` and
+ * `rosterSource` are unchanged. The idempotency hash additionally includes the current
+ * punch-pair interval list, which the former earliest-in/latest-out envelope omitted:
  *
  *   - `rosterDays` is the SAME `rostering_day()` the single-record path calls, over all the
  *     run's contracts × its date window (the function computes a month per call anyway, so

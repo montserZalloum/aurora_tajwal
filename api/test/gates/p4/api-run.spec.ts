@@ -1,11 +1,17 @@
-import type { ErrorEnvelope, RunClassificationResponse } from '@tajwal/contracts'
+import { PeriodProposed, type ErrorEnvelope, type RunClassificationResponse } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Subscription } from 'rxjs'
 import { EventsController } from '../../../src/platform/sse.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
 import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import {
+  P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
+  seedPayrollMonthFixture,
+} from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { setPeriodLock } from '../../../src/operations/classification/index.js'
 
 /**
  * `gate.md` §2, `gates/p4/api-run.spec.ts`:
@@ -99,7 +105,7 @@ describe('P4 · POST /api/classification/run and its run summary', () => {
   it('starts a run, replays the Idempotency-Key to the same run_id, and reports the run summary', async () => {
     const org = await seedOrgFixture()
     // The T09 runner resolves the entity's ACTIVE system rule set before it opens the
-    // run (spec §2.9), and `classification_run.rule_set_id` is a NOT NULL FK to it. The
+    // running/complete row (spec §2.9); 1112 permits NULL only on a failed audit row. The
     // fixture seeds the org; this seeds the same valid active rule layer the T09 runner
     // gate specs use, effective from before the May 2026 period.
     await seedAttendanceRuleLayer()
@@ -130,6 +136,69 @@ describe('P4 · POST /api/classification/run and its run summary', () => {
     expect(envelope.halts).toBeDefined()
     expect(envelope.queue_items_opened).toBeDefined()
     expect(envelope.queue_items_closed).toBeDefined()
+  })
+
+  it('keeps a failed run row when the public run is refused by a proposed period', async () => {
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      workedDays: [4],
+      restWeekdays: [],
+      classify: false,
+    })
+    const accountingPeriod = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: month.period,
+      status: 'proposed',
+    })
+    expect(month.dayCount).toBeGreaterThan(0)
+
+    const { agent } = await app.asStaff()
+    // Inject the race refusal after the runner has committed its setup row. The production
+    // period lock normally short-circuits an already-proposed month as locked_skipped.
+    const previousPeriodLock = setPeriodLock({
+      isLocked: async () => {
+        throw new PeriodProposed({ periodId: accountingPeriod.id, yearMonth: month.period })
+      },
+    })
+    const response = await (async () => {
+      try {
+        return await agent
+          .post(`/api/classification/run?scope=department&ref=${month.department.id}&period=${month.period}`)
+          .set('Idempotency-Key', 'p4-t03-api-run-proposed-period')
+          .send({})
+      } finally {
+        setPeriodLock(previousPeriodLock)
+      }
+    })()
+
+    const { rows } = await ownerPool().query<{
+      id: string
+      status: string
+      error: string | null
+      finished_at: string | null
+    }>(
+      `SELECT id, status, error, finished_at::text AS finished_at
+         FROM classification_run
+        WHERE scope_kind = 'department' AND scope_ref = $1 AND period = $2
+          AND trigger_kind = 'manual'
+        ORDER BY started_at DESC, id DESC`,
+      [month.department.id, month.period],
+    )
+    expect({ responseStatus: response.status, rows }).toMatchObject({
+      responseStatus: 409,
+      rows: [expect.objectContaining({
+        status: 'failed',
+        error: expect.stringContaining('proposed for close'),
+        finished_at: expect.any(String),
+      })],
+    })
   })
 
   it('rejects a missing scope with the error envelope rather than starting a run', async () => {

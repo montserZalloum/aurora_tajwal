@@ -16,6 +16,7 @@ import {
 
 const RUN = {
   id: 'CRUN-1',
+  classification_request_id: null,
   legal_entity_id: 'LE-1',
   scope_kind: 'department',
   scope_ref: 'DEP-1',
@@ -26,6 +27,7 @@ const RUN = {
   finished_at: null,
   status: 'running',
   rule_set_id: 'RS-1',
+  error: null,
   record_count: 0,
   changed_count: 0,
   unchanged_count: 0,

@@ -280,8 +280,8 @@ describe('phase 5 · strict refusal of an unknown parameter', () => {
 })
 
 describe('queue kinds (PD-542)', () => {
-  it('QUEUE_KINDS has 29 entries, including six payroll, two billing, and the classification blocker', () => {
-    expect(QUEUE_KINDS).toHaveLength(29)
+  it('QUEUE_KINDS has 30 entries, including payroll, billing, coverage, and overlap blockers', () => {
+    expect(QUEUE_KINDS).toHaveLength(30)
     expect([...PAYROLL_QUEUE_KINDS]).toEqual([
       'negative_net',
       'tax_brackets_missing',
@@ -292,18 +292,27 @@ describe('queue kinds (PD-542)', () => {
     ])
     // Phase 7 (spec §2.2 step 5, §2.7) appended the billing run's two, both non-blocking.
     expect([...BILLING_QUEUE_KINDS]).toEqual(['billing_no_rate', 'billing_correction_choice'])
-    expect([...QUEUE_KINDS].slice(-3)).toEqual([...BILLING_QUEUE_KINDS, 'classification_missing'])
+    expect([...QUEUE_KINDS].slice(-4)).toEqual([
+      ...BILLING_QUEUE_KINDS,
+      'classification_missing',
+      'cross_contract_overlap',
+    ])
     expect(RESOLUTION_KINDS_BY_QUEUE_KIND.classification_missing).toEqual(['acknowledged'])
+    expect(RESOLUTION_KINDS_BY_QUEUE_KIND.cross_contract_overlap).toEqual(['corrected'])
   })
 
   it('every queue kind has a resolution list', () => {
     for (const kind of QUEUE_KINDS) {
       const resolutions = RESOLUTION_KINDS_BY_QUEUE_KIND[kind]
-      expect(resolutions.length, `${kind} admits no resolution`).toBeGreaterThan(0)
+      if (kind === 'cross_contract_overlap') {
+        expect(resolutions, 'corrected requests the live re-check after repair').toEqual(['corrected'])
+      } else {
+        expect(resolutions.length, `${kind} admits no resolution`).toBeGreaterThan(0)
+      }
     }
   })
 
-  it('six kinds block the close, and the generated default agrees', () => {
+  it('seven kinds block the close, and the generated default agrees', () => {
     expect([...QUEUE_KINDS_BLOCKING_CLOSE]).toEqual([
       'unauthorised_overtime',
       'negative_rest_gap',
@@ -311,6 +320,7 @@ describe('queue kinds (PD-542)', () => {
       'tax_brackets_missing',
       'roster_exceeds_nominal',
       'classification_missing',
+      'cross_contract_overlap',
     ])
     const parsed = queueSlaParameters.parse({})
     const blocking = QUEUE_KINDS.filter((kind) => parsed.by_kind[kind]?.blocks_close === true)

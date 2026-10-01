@@ -2,9 +2,11 @@ import { ulid } from 'ulid'
 import {
   BlockingItems,
   ClassificationIncomplete,
+  CrossContractOverlapUnresolved,
   DOMAIN_ERROR_CODES,
   DomainError,
   NoRuleResolves,
+  type CrossContractOverlapDetails,
   type ClassificationIncompleteDetails,
 } from '@tajwal/contracts'
 import type {
@@ -30,6 +32,7 @@ import { releaseAdvanceRepaymentPostingsForRun } from '../advances/service.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunner,
+  createPersonDayClassificationService,
   markPayrollClassificationRefreshPairsConsumed,
   reconcileClassificationCoverage,
   readClassificationCoverage,
@@ -42,6 +45,7 @@ import {
   readPayrollInputs,
   type PayrollInputs,
 } from './inputs.js'
+import { readCrossContractOverlapBlocksForContracts } from '../../cross-contract-overlap-gate.js'
 import { writePayrollInputSnapshot } from './snapshot.js'
 import {
   unapprovedDaysBlockerForCycle,
@@ -254,6 +258,7 @@ async function classifyAndReadPayrollCoverage(
   coverage: Awaited<ReturnType<typeof readClassificationCoverage>>['coverage']
   gaps: Awaited<ReturnType<typeof readClassificationCoverageGaps>>
   reconcileTargets: Array<{ legalEntityId: string; departmentId: string; period: string }>
+  window: { from: string; to: string }
 }> {
   const payrollScope = await readPayrollClassificationScope(runId)
   const { window, contractIds, departmentMismatchContractIds } = payrollScope
@@ -321,7 +326,13 @@ async function classifyAndReadPayrollCoverage(
       period,
     })),
   )
-  return { contractIds, coverage, gaps, reconcileTargets }
+  return {
+    contractIds,
+    coverage,
+    gaps,
+    reconcileTargets,
+    window: { from: window.periodStart, to: window.periodEnd },
+  }
 }
 
 /**
@@ -562,7 +573,10 @@ async function readPayrollClassificationGapPeople(
   }]))
 }
 
-export function createPayrollRunService() {
+export function createPayrollRunService(dependencies: {
+  persistOverlapFindings?: typeof persistNewPayrollOverlapFindings
+} = {}) {
+  const persistOverlapFindings = dependencies.persistOverlapFindings ?? persistNewPayrollOverlapFindings
   return {
     async start(
       input: StartPayrollRunInput,
@@ -575,6 +589,13 @@ export function createPayrollRunService() {
           details: ClassificationIncompleteDetails
           error: unknown
           reconcileTargets: Array<{ legalEntityId: string; departmentId: string; period: string }>
+        } | null
+      } = { value: null }
+      const refusedOverlap: {
+        value: {
+          error: unknown
+          details: CrossContractOverlapDetails
+          legalEntityId: string
         } | null
       } = { value: null }
 
@@ -638,8 +659,8 @@ export function createPayrollRunService() {
           // Reclassify before the approval gate: classification can change fingerprinted
           // sheet content, so payment start must see the post-classification approval state.
           const classified = await classifyAndReadPayrollCoverage(runId, ruleSet.id, ctx)
+          let approvalBlocker: BlockingItem | null = null
           if (input.version_kind === 'payment') {
-            let approvalBlocker: BlockingItem | null = null
             if (scope.accountingPeriodId) {
               const { rows: periods } = await tx.query<{
                 legal_entity_id: string
@@ -667,8 +688,37 @@ export function createPayrollRunService() {
                 basisMode: 'capture',
               })
             }
-            if (approvalBlocker) throw new BlockingItems({ items: [approvalBlocker] })
           }
+          const overlapDays = await readCrossContractOverlapBlocksForContracts(
+            tx,
+            scope.legalEntityId,
+            classified.contractIds,
+            classified.window.from,
+            classified.window.to,
+          )
+          if (overlapDays.length > 0) {
+            const details: CrossContractOverlapDetails = {
+              operation: 'payroll_run_start',
+              person_days: overlapDays,
+              ...(approvalBlocker ? {
+                additional_blockers: [{
+                  code: DOMAIN_ERROR_CODES.BlockingItems,
+                  details: {
+                    ...new BlockingItems({ items: [approvalBlocker] }).details,
+                    count: approvalBlocker.day_count ?? approvalBlocker.days?.length ?? 1,
+                  },
+                }],
+              } : {}),
+            }
+            const refusal = new CrossContractOverlapUnresolved(details)
+            refusedOverlap.value = {
+              error: refusal,
+              details,
+              legalEntityId: scope.legalEntityId,
+            }
+            throw refusal
+          }
+          if (approvalBlocker) throw new BlockingItems({ items: [approvalBlocker] })
           const totalGaps = classified.coverage.missing + classified.coverage.stale
           if (totalGaps > 0) {
             const gapPeople = await readPayrollClassificationGapPeople(tx, scope.legalEntityId, classified.gaps)
@@ -794,6 +844,27 @@ export function createPayrollRunService() {
           ])
         })
       } catch (error) {
+        const overlapRefusal = refusedOverlap.value
+        if (overlapRefusal && overlapRefusal.error === error) {
+          try {
+            await persistOverlapFindings(
+              overlapRefusal.details,
+              overlapRefusal.legalEntityId,
+              ctx,
+            )
+          } catch (persistenceError) {
+            // The transaction already decided to refuse. Persistence is best-effort and
+            // must never replace the stable domain 409 with a secondary write failure.
+            console.warn('PD-661 could not persist payroll overlap findings after refusal', {
+              error,
+              persistenceError,
+              person_days: overlapRefusal.details.person_days.map((day) => ({
+                person_id: day.person_id,
+                entry_date: day.entry_date,
+              })),
+            })
+          }
+        }
         const refusal = refusedCoverage.value
         if (refusal && refusal.error === error) {
           await writeClassificationRefusalAudit(runId, ctx, refusal.details, error)
@@ -1026,6 +1097,40 @@ export function createPayrollRunService() {
       await notifyRunFinished(runId, ctx)
       return { run_id: runId, frozen: true, status: 'frozen' }
     },
+  }
+}
+
+async function persistNewPayrollOverlapFindings(
+  details: CrossContractOverlapDetails,
+  legalEntityId: string,
+  ctx: WriteContext,
+): Promise<void> {
+  const targets = new Map<string, { personId: string; entryDate: string }>()
+  for (const day of details.person_days) {
+    targets.set(`${day.person_id}|${day.entry_date}`, {
+      personId: day.person_id,
+      entryDate: day.entry_date,
+    })
+  }
+  const personDay = createPersonDayClassificationService()
+  for (const target of targets.values()) {
+    const { rows: frozen } = await appPool().query<{ frozen: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1
+           FROM attendance_record ar
+           JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+           JOIN accounting_period ap ON ap.department_id = ec.department_id
+             AND trim(ap.year_month) = to_char(ar.entry_date, 'YYYY-MM')
+          WHERE ar.legal_entity_id = $1 AND ar.person_id = $2 AND ar.entry_date = $3::date
+            AND ap.status IN ('proposed', 'closed')
+       ) AS frozen`,
+      [legalEntityId, target.personId, target.entryDate],
+    )
+    if (frozen[0]?.frozen) continue
+    await personDay.classify(
+      { personId: target.personId, entryDate: target.entryDate, statutoryDaySeconds: 8 * 3600 },
+      { ...ctx, legalEntityId },
+    )
   }
 }
 

@@ -144,6 +144,7 @@ describe('P4-FIX-05 · classification_run.locked_skipped column', () => {
     const row = rows[0]!
     const parsed = classificationRunRowSchema.parse({
       id: row.id,
+      classification_request_id: null,
       legal_entity_id: row.legal_entity_id,
       scope_kind: row.scope_kind,
       scope_ref: row.scope_ref,
@@ -154,6 +155,7 @@ describe('P4-FIX-05 · classification_run.locked_skipped column', () => {
       finished_at: row.finished_at ? row.finished_at.toISOString() : null,
       status: row.status,
       rule_set_id: row.rule_set_id,
+      error: null,
       record_count: row.record_count,
       changed_count: row.changed_count,
       unchanged_count: row.unchanged_count,

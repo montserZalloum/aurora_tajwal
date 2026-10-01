@@ -979,6 +979,9 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     classification_missing: () => {
       throw new Error('review queue seed: classification_missing has no phase-3 detector')
     },
+    cross_contract_overlap: () => {
+      throw new Error('review queue seed: cross_contract_overlap has no phase-3 seed builder')
+    },
   }
 }
 

@@ -1,9 +1,9 @@
 import {
   CLASSIFICATION_QUEUE_KINDS,
+  CrossContractOverlapUnresolved,
   DOMAIN_ERROR_CODES,
   DomainError,
   PHASE_3_QUEUE_KINDS,
-  PeriodClosed,
   QUEUE_KIND_LABEL_AR,
   QUEUE_KINDS,
   RESOLUTION_KIND_LABEL_AR,
@@ -25,6 +25,7 @@ import {
   type ReviewQueueListTotals,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { liveCrossContractOverlap } from '../cross-contract-overlap-live.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
@@ -189,7 +190,7 @@ export class PgQueueService implements QueueService {
       // them — Postgres refuses with 23514, which the error filter renders as a 500. Caught
       // HERE, before the UPDATE, as a real 409 instead.
       assertQueueItemStatusAdmits('defer', before)
-      assertQueueItemPeriodOpen(before)
+      await assertQueueItemPeriodOpen(tx, before)
 
       // NEVER moves due_at (PD-155: a deferral is the human saying "not yet", never a way to
       // push the SLA out) and, just as deliberately, never checks `reason_code.requires_note`
@@ -220,7 +221,7 @@ export class PgQueueService implements QueueService {
       // them is `review_queue_item_unresolved_is_clean` refusing with 23514 — a 500 unless
       // caught here first.
       assertQueueItemStatusAdmits('escalate', before)
-      assertQueueItemPeriodOpen(before)
+      await assertQueueItemPeriodOpen(tx, before)
 
       // The HUMAN escalation — a different mechanism from the hourly
       // `escalateOverdueQueueItems` job (queues/escalation.job.ts), which this method does
@@ -251,7 +252,87 @@ export class PgQueueService implements QueueService {
       // UPDATE would succeed silently and replace who settled the ticket, and when, with
       // whoever clicked last — never raised by Postgres, so it can only be caught here.
       assertQueueItemStatusAdmits('resolve', before)
-      assertQueueItemPeriodOpen(before)
+      await assertQueueItemPeriodOpen(tx, before)
+
+      if (before.kind === 'cross_contract_overlap') {
+        const personId = before.subject_ref['person_id']
+        const entryDate = before.subject_ref['entry_date']
+        if (typeof personId !== 'string' || typeof entryDate !== 'string') {
+          throw new Error(`cross_contract_overlap item ${before.id} has an invalid person-day subject`)
+        }
+        const liveCheck = await liveCrossContractOverlap(
+          tx,
+          before.legal_entity_id,
+          personId,
+          entryDate,
+        )
+        if (liveCheck.has_positive_overlap) {
+          throw new CrossContractOverlapUnresolved({
+            operation: 'queue_item_resolve',
+            person_days: [{
+              queue_item_id: before.id,
+              person_id: personId,
+              person_name_ar: liveCheck.person_name_ar,
+              job_no: liveCheck.job_no,
+              entry_date: entryDate,
+              employment_contract_ids: liveCheck.employment_contract_ids,
+              attendance_record_ids: liveCheck.attendance_record_ids,
+              contract_labels_ar: liveCheck.contract_labels_ar,
+              entry_date_label: liveCheck.entry_date_label,
+              overlap_seconds: liveCheck.overlap_seconds,
+            }],
+          })
+        }
+        if (input.resolution_kind !== 'corrected') {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: 'لا يُغلق تداخل العقود إلا بعد إصلاح الفترات والتحقق منها مباشرة',
+            messageEn: 'cross-contract overlap can only resolve as corrected after a live interval re-check',
+            details: { queue_item_id: before.id, admissible: ['corrected'] },
+          })
+        }
+        const resolutionRef = {
+          live_interval_recheck: {
+            has_positive_overlap: liveCheck.has_positive_overlap,
+            same_date_overlap_seconds: liveCheck.same_date_overlap_seconds,
+            cross_date_overlap_seconds: liveCheck.cross_date_overlap_seconds,
+            overlap_seconds: liveCheck.overlap_seconds,
+            employment_contract_ids: liveCheck.employment_contract_ids,
+            attendance_record_ids: liveCheck.attendance_record_ids,
+            intervals: liveCheck.contributions.map((row) => ({
+              entry_date: row.entry_date,
+              attendance_record_id: row.attendance_record_id,
+              employment_contract_id: row.employment_contract_id,
+              intervals: row.intervals,
+            })),
+          },
+        }
+        const resolutionNote =
+          'Resolved after live interval re-check found no positive overlap; attendance repair verified.'
+        await tx.query(
+          `UPDATE review_queue_item
+              SET status = 'resolved', resolution_kind = 'corrected',
+                  resolution_ref = $2::jsonb, resolution_note = $3,
+                  resolved_by = $4, resolved_at = now(), reason_code_id = $5
+            WHERE id = $1`,
+          [before.id, JSON.stringify(resolutionRef), resolutionNote, ctx.actorId, input.reason_code_id ?? null],
+        )
+        return requireQueueItemRow(await readQueueItemDetailRow(tx, id), id)
+      }
+
+      if (
+        before.kind === 'attribution_ambiguous' &&
+        input.resolution_kind === 'assigned_contract' &&
+        isLegacyPersonDayOverlapEvidence(before.evidence)
+      ) {
+        throw repairValidation(
+          before,
+          'assigned_contract',
+          'بيانات المرشّحين مفقودة؛ أعد تصنيف الحضور قبل الإسناد',
+          'assigned_contract is forbidden for legacy attribution items without candidate_contract_ids',
+        )
+      }
 
       // PD-112: the 422 is a DomainError raised HERE, never a Zod refinement — the schema
       // has no path parameter to check the kind against. `admissibleResolutionKinds()`
@@ -326,15 +407,28 @@ type AttributionContractCandidate = {
   label_ar: string
 }
 
-/** Only phase-3 attribution findings carry this evidence shape; person-day overlap findings
- *  carry `contributions` and keep their existing decision-only behaviour. */
+/** Normalize both persisted phase-3 candidate shapes; seed fixtures use candidate_contracts. */
 function phase3CandidateIds(evidence: Record<string, unknown>): string[] | undefined {
   const value = evidence['candidate_contract_ids']
-  if (!Array.isArray(value)) return undefined
+  if (Array.isArray(value)) {
+    if (!value.every((id) => typeof id === 'string')) return []
+    return value
+  }
+  const candidates = evidence['candidate_contracts']
+  if (!Array.isArray(candidates)) return undefined
+  const ids = candidates.map((candidate) =>
+    typeof candidate === 'object' && candidate !== null &&
+    typeof (candidate as Record<string, unknown>)['contract_id'] === 'string'
+      ? (candidate as Record<string, string>)['contract_id']
+      : null,
+  )
   // The evidence key identifies phase 3 even when corrupted; an empty safe set makes the
   // UI offer nothing and keeps resolve from falling through to decision-only semantics.
-  if (!value.every((id) => typeof id === 'string')) return []
-  return value
+  return ids.every((id): id is string => id !== null) ? ids : []
+}
+
+function isLegacyPersonDayOverlapEvidence(evidence: Record<string, unknown>): boolean {
+  return Array.isArray(evidence['contributions']) && phase3CandidateIds(evidence) === undefined
 }
 
 async function activeAttributionContractCandidates(
@@ -799,18 +893,20 @@ function assertQueueItemStatusAdmits(
 }
 
 /**
- * E2E-014: an item of a CLOSED month takes no decision. Classification of a closed
- * contract-day is locked (`locked_skipped`, money/payroll/close/lock.ts), so a resolution
- * could never reach the frozen pay, and a deferral or an escalation would only hand that
- * dead end to someone else. The refusal is P-2's own 409 `PeriodClosed`, which routes the
- * correction to فروقات. `assign` stays open: it names who owns the item, and decides nothing.
+ * E2E-014 / PD-631: an attendance item whose effective department scope touches a proposed
+ * or closed month takes no decision. Classification of a closed contract-day is locked
+ * (`locked_skipped`, money/payroll/close/lock.ts), so a resolution could never reach the
+ * frozen pay, and a deferral or an escalation would only hand that dead end to someone else.
+ * The shared guard chooses P-2's typed 409 `PeriodProposed` or `PeriodClosed`, routing the
+ * correction to withdrawal or فروقات. `assign` stays open: it names who owns the item, and
+ * decides nothing.
  */
-function assertQueueItemPeriodOpen(before: QueueItemDbRow): void {
-  if (before.closed_period_id === null) return
-  throw new PeriodClosed({
-    periodId: before.closed_period_id,
-    yearMonth: before.closed_period_year_month ?? '',
-    status: 'closed',
+async function assertQueueItemPeriodOpen(tx: Tx, before: QueueItemDbRow): Promise<void> {
+  if (before.period_scope_from === null) return
+  await assertNoFrozenPeriod(tx, {
+    departmentIds: before.period_scope_department_ids ?? [],
+    from: before.period_scope_from,
+    to: before.period_scope_to,
   })
 }
 
@@ -908,6 +1004,7 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
   const shipped = new Set<QueueKind>([
     ...(PHASE_3_QUEUE_KINDS as readonly QueueKind[]),
     ...(CLASSIFICATION_QUEUE_KINDS as readonly QueueKind[]),
+    'cross_contract_overlap',
     'negative_net',
     'tax_brackets_missing',
     'cycle_window_breach',
@@ -947,7 +1044,7 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
       due_after_hours: sla.due_after_hours,
       escalates_to_role_id: escalatesToRoleId,
       escalates_to_role_name_ar: escalatesToRoleNameAr,
-      blocks_close: sla.blocks_close,
+      blocks_close: kind === 'cross_contract_overlap' || sla.blocks_close,
       queue_sla_rule_id: resolved?.ruleId ?? null,
       detector_shipped: shipped.has(kind),
     })

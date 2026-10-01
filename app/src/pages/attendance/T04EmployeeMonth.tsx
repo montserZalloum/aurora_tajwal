@@ -93,6 +93,17 @@ function hoursDisplay(s: SecondsObject): string {
   return Hours.fromSeconds(s.seconds).toDecimalHours().toDecimalPlaces(1).toString()
 }
 
+/** Duration wording in the overlap warning is clock time, unlike payroll hour quantities. */
+function overlapTimeDisplay(seconds: number): string {
+  const safeSeconds = Math.max(0, Math.trunc(seconds))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+  const remainder = safeSeconds % 60
+  return remainder > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+    : `${hours}:${String(minutes).padStart(2, '0')}`
+}
+
 /**
  * §5.4.5 — the person-day concurrency check is a STORED FACT, not prose: on a
  * totals-only site the check degrades to the day sum and the UI must say which one
@@ -541,7 +552,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ) : (
               <div data-testid={TESTIDS.t4.personDayClassification} className="space-y-2">
                 <p className="text-[11px] text-slate-600">
-                  هذا التصنيف لأغراض التحقق من حدود ساعات العمل (اليوم القانوني) ولا يحدد الساعات المدفوعة أو الإضافي المستحق — تلك في «إجماليات الشهر» أعلاه.
+                  هذا التصنيف لأغراض التحقق من حدود ساعات العمل (اليوم القانوني). تبقى الأجور والفوترة لكل عقد؛ ويُوقف تشغيلها عند وجود تداخل حتى تصحيح الحضور.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
@@ -567,6 +578,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         <span>ضمن اليوم القانوني <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
                         <span>فوق اليوم القانوني <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
                       </div>
+                      {row.cross_contract_overlap_open && (
+                        <div data-testid={TESTIDS.t4.overlapFlag} className="mt-1">
+                          <Badge tone="red">تداخل يحتاج تصحيحاً</Badge>
+                          <p data-testid={TESTIDS.t4.overlapDetails} className="mt-1 text-[10px] text-red-800">
+                            {(row.cross_date_overlap_seconds > 0 || (row.overlap_seconds ?? 0) > 0)
+                              ? <>
+                                  ساعات متداخلة بين العقود
+                                  {row.overlap_seconds !== null && row.overlap_seconds > 0 && <>
+                                    {' '}داخل هذا التاريخ: <span data-testid={TESTIDS.t4.sameDateOverlapSeconds} className="num font-semibold">{overlapTimeDisplay(row.overlap_seconds)}</span>؛
+                                  </>}
+                                  {row.cross_date_overlap_seconds > 0 && <>
+                                    {' '}ومع التاريخ <span data-testid={TESTIDS.t4.overlapDates}>{row.cross_date_overlap_dates.map(fmtDate).join('، ')}</span>: <span data-testid={TESTIDS.t4.crossDateOverlapSeconds} className="num font-semibold">{overlapTimeDisplay(row.cross_date_overlap_seconds)}</span>؛
+                                  </>}
+                                  {row.overlap_seconds !== null && <>
+                                    {' '}الإجمالي: <span data-testid={TESTIDS.t4.overlapSeconds} className="num font-semibold">{overlapTimeDisplay(row.overlap_seconds + row.cross_date_overlap_seconds)}</span>؛
+                                  </>}
+                                  {' — '}الساعات الفعلية <span data-testid={TESTIDS.t4.overlapActual} className="num font-semibold">{overlapTimeDisplay(row.total_actual_seconds)}</span>
+                                  {' من أصل '}<span data-testid={TESTIDS.t4.summedSeconds} className="num">{overlapTimeDisplay(row.summed_contract_seconds)}</span> مسجلة.
+                                </>
+                              : 'توجد فترات متداخلة بين العقود؛ يلزم تصحيح أوقات الحضور.'}
+                          </p>
+                          <p data-testid={TESTIDS.t4.moneyBlocked} className="mt-1 text-[10px] font-semibold text-red-700">
+                            الرواتب والفوترة وإقفال الشهر متوقفة حتى إصلاح الفترات وإعادة التصنيف.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

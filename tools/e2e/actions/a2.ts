@@ -55,6 +55,8 @@ export async function createDepartment(page: ActionPage, input: {
   return onScreen(page, 'A-2', 'createDepartment', opts, async () => {
     await page.getByTestId('a2-site-search').fill(input.site)
     const siteRow = await businessRow(page, 'a2-row', input.site)
+    const siteId = await siteRow.getAttribute('data-row-key')
+    if (!siteId) throw new Error(`A-2 site row has no key for ${input.site}`)
     await siteRow.click()
     await page.getByTestId('a2-departments').click()
     const dialog = page.getByTestId('dialog-new-department')

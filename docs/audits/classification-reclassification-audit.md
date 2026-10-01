@@ -276,10 +276,10 @@ Live months then read stale and the sweep reclassifies them, paced. Proposed and
 
 ### Remaining risks and deferred items
 
-- The drainer runs a request in one transaction. A crash rolls back the run row, and only the request row keeps the error.
+- ~~The drainer runs a request in one transaction. A crash rolls back the run row, and only the request row keeps the error.~~ **Fixed 1 Oct 2026 (1112).** Every failed background attempt, including re-pay failures and `worker_abandoned` stale recoveries, now leaves a `failed` run with the same error as its request, linked through `classification_request_id`. Latest-halt and sweep readers read complete runs only. Stale recovery no longer double-counts an attempt, and it completes a request whose linked run had already committed.
 - A pending sibling merge resets a request's attempt count. The sweep's own 24 h budget still bounds automatic repairs.
-- A pattern-day re-save does not compare `boundary_split`/`boundary_role` in the frozen-month snapshot.
-- The special-period freeze check matches the contract site and the pattern scope site, but ignores transition-day site overrides. It over-refuses rather than under-refuses.
+- ~~A pattern-day re-save does not compare `boundary_split`/`boundary_role` in the frozen-month snapshot.~~ **Fixed 1 Oct 2026.** The real bypasses were a `shift_type` change, which alters clocks and midnight crossing and therefore pairing, and a base-seconds change that payroll rounding hides but `bill_original` does not. The snapshot now compares effective shift windows, base seconds and the boundary fields. The boundary fields alone could not be reached, because `putDays` refuses generated patterns.
+- ~~The special-period freeze check … ignores transition-day site overrides. It over-refuses rather than under-refuses.~~ **Fixed 1 Oct 2026.** The check was wrong in both directions. It under-refused when an override moved a frozen day into the window's site, and over-refused when an override moved the day out. It now resolves each frozen day the way `rostering_projection_walk` does.
 - Resolution kinds for non-attendance items (`corrected` on roster/advance kinds) now require acknowledging after fixing the source. There are no dedicated repair screens for them yet (for example tax brackets).
 - `run.job.ts` (an unregistered pg-boss path defaulting to `NEVER_LOCKED`) remains dead code.
 - The 16 `roster-vs-actual` / `mismatch` / detector failures fail on main as well and are unrelated.

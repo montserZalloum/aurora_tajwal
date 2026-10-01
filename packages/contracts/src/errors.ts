@@ -54,6 +54,8 @@ export const DOMAIN_ERROR_CODES = {
   ReasonRequired: 'ReasonRequired',
   /** Payroll start refused because one or more live attendance records lack current classification. 409. */
   ClassificationIncomplete: 'ClassificationIncomplete',
+  /** PD-661: money or close refused while a cross-contract overlap remains unresolved. 409, no override. */
+  CrossContractOverlapUnresolved: 'CrossContractOverlapUnresolved',
   /** Same Idempotency-Key, different request body. 422. */
   IdempotencyKeyConflict: 'IdempotencyKeyConflict',
   /** A payload failed its schema — targeting, parameters, scope_level. 422 with per-field details. */
@@ -794,6 +796,43 @@ export class ClassificationIncomplete extends DomainError {
       status: 409,
       messageAr: CLASSIFICATION_INCOMPLETE_MESSAGES[process].ar,
       messageEn: CLASSIFICATION_INCOMPLETE_MESSAGES[process].en,
+      details,
+    })
+  }
+}
+
+export type CrossContractOverlapPersonDay = {
+  queue_item_id: string
+  person_id: string
+  person_name_ar: string | null
+  job_no: string | null
+  entry_date: string
+  entry_date_label: string
+  employment_contract_ids: string[]
+  attendance_record_ids: string[]
+  contract_labels_ar: string[]
+  overlap_seconds: number | null
+}
+
+export type CrossContractOverlapDetails = {
+  operation: string
+  person_days: CrossContractOverlapPersonDay[]
+  /** Other gate refusals evaluated before this overlap refusal. */
+  additional_blockers?: Array<{
+    code: string
+    details: Record<string, unknown>
+  }>
+}
+
+/** PD-661's non-overridable refusal for money, close, and decision-only queue resolution. */
+export class CrossContractOverlapUnresolved extends DomainError {
+  constructor(details: CrossContractOverlapDetails) {
+    super({
+      code: DOMAIN_ERROR_CODES.CrossContractOverlapUnresolved,
+      status: 409,
+      messageAr: 'توجد ساعات حضور متداخلة بين عقود الشخص؛ صحّح الفترات وأعد التصنيف قبل المتابعة',
+      messageEn:
+        'cross-contract attendance overlap must be repaired and reclassified before this operation can continue',
       details,
     })
   }

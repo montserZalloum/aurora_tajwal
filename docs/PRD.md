@@ -1631,6 +1631,8 @@ Two consequences, both design-level:
 2. Getting a device onto Cementra is a **design dependency, not an audit nicety** — it gates a rule the customer has already confirmed he wants. Tracked in §11 as a deployment decision.
 3. Where times *do* exist, the check is three-way and the third leg is new in v1.1: same-instant overlap · impossible person-day total · **geographic implausibility** against the travel-time matrix (§5.3.5, `FR-ATT-5`). A pair of records 30 minutes apart at Shidiya and Attarat is not an overlap by the clock and is still impossible; v1.0 stored `site.geo` and never read it.
 
+Operational enforcement of overlapping timed attendance across contracts is ruled by **PD-661**.
+
 ---
 
 ### 5.5 Payroll engine

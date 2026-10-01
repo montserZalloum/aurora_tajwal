@@ -69,7 +69,28 @@ const DAY_COLUMNS = `
 /** Every `person_day_classification` column the contract names. */
 const PERSON_DAY_COLUMNS = `
   id, legal_entity_id, person_id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date,
-  total_actual_seconds, statutory_basic_seconds, statutory_overtime_seconds, contract_count,
+  total_actual_seconds, summed_contract_seconds, interval_union_seconds, overlap_seconds,
+  EXISTS (SELECT 1 FROM review_queue_item rqi
+           WHERE rqi.legal_entity_id = person_day_classification.legal_entity_id
+             AND rqi.kind = 'cross_contract_overlap' AND rqi.status <> 'resolved'
+             AND rqi.subject_ref->>'person_id' = person_day_classification.person_id
+             AND rqi.subject_ref->>'entry_date' = person_day_classification.entry_date::text)
+    AS cross_contract_overlap_open,
+  COALESCE((SELECT (rqi.evidence->>'cross_date_overlap_seconds')::int
+              FROM review_queue_item rqi
+             WHERE rqi.legal_entity_id = person_day_classification.legal_entity_id
+               AND rqi.kind = 'cross_contract_overlap' AND rqi.status <> 'resolved'
+               AND rqi.subject_ref->>'person_id' = person_day_classification.person_id
+               AND rqi.subject_ref->>'entry_date' = person_day_classification.entry_date::text
+             ORDER BY rqi.id LIMIT 1), 0) AS cross_date_overlap_seconds,
+  COALESCE((SELECT rqi.evidence->'cross_date_overlap_dates'
+              FROM review_queue_item rqi
+             WHERE rqi.legal_entity_id = person_day_classification.legal_entity_id
+               AND rqi.kind = 'cross_contract_overlap' AND rqi.status <> 'resolved'
+               AND rqi.subject_ref->>'person_id' = person_day_classification.person_id
+               AND rqi.subject_ref->>'entry_date' = person_day_classification.entry_date::text
+             ORDER BY rqi.id LIMIT 1), '[]'::jsonb) AS cross_date_overlap_dates,
+  statutory_basic_seconds, statutory_overtime_seconds, contract_count,
   contributing_contract_ids, trace_id, concurrency_check_kind, over_16h, over_24h,
   statutory_day_seconds, computed_at::text AS computed_at, superseded_at::text AS superseded_at,
   superseded_by

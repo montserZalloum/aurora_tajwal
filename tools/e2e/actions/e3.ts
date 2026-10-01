@@ -38,7 +38,7 @@ export async function readContracts(page: ActionPage, input: PersonKey & { asOf?
     return { person: input.person, asOf: await page.getByTestId('e3-as-of').inputValue(), contracts: contracts.map((contract, index) => ({ ...contract, id: ids[index] ?? '' })) }
   })
 }
-export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string }, opts: ActionOptions = {}) {
+export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean }, opts: ActionOptions = {}) {
   return action(page, 'createContract', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
@@ -49,6 +49,7 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
     if (input.payRateKind) await form.getByTestId('e3-pay-rate-kind').selectOption(input.payRateKind)
+    if (input.isPrimary !== undefined) await form.getByTestId('e3-is-primary').setChecked(input.isPrimary)
     await form.getByTestId('e3-effective-from').fill(input.effectiveFrom)
     if (input.effectiveTo) await form.getByTestId('e3-effective-to').fill(input.effectiveTo)
     return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: '/api/persons/' })

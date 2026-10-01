@@ -105,13 +105,48 @@ async function rosterPicture(tx: Tx, contractId: string, dates: readonly string[
   if (dates.length === 0) return new Map()
   const sorted = [...dates].toSorted()
   const { rows } = await tx.query<{ date: string; picture: string }>(
-    `SELECT to_char(d.date, 'YYYY-MM-DD') AS date,
+    `WITH contract AS (
+       SELECT id, person_id FROM employment_contract WHERE id = $1
+     ),
+     -- Compare effective clock windows, not shift_type ids: different catalog rows can
+     -- name the same clocks, while a changed clock changes attendance pairing and payroll.
+     shift_windows AS (
+       SELECT w.date,
+              jsonb_agg(
+                jsonb_build_array(w.window_start::text, w.window_end::text, w.crosses_midnight)
+                ORDER BY w.source, w.window_start, w.window_end, w.crosses_midnight
+              ) AS shape
+         FROM contract ec
+         CROSS JOIN LATERAL rostering_shift_windows(
+           ARRAY[ec.person_id]::text[], $2::date, $3::date
+         ) w
+        WHERE w.employment_contract_id = ec.id
+        GROUP BY w.date
+     )
+     SELECT to_char(d.date, 'YYYY-MM-DD') AS date,
             -- «no roster» is one fact whatever produced it: no segment, or a segment whose
             -- pattern has no day there (0735's cache never fills a closed month).
             CASE WHEN d.day_kind IS NULL THEN 'none'
-                 ELSE concat_ws('|', d.source, d.day_kind, d.pattern_code, d.required_seconds, d.roster_seconds)
+                 ELSE concat_ws(
+                   '|', d.source, d.day_kind, d.pattern_code, d.required_seconds,
+                   -- rostering_day exposes the split flag but not the cycle crew's role.
+                   d.roster_seconds,
+                   -- A special-period ratio can round two source values alike on payroll
+                   -- while bill_original still distinguishes their unadjusted seconds.
+                   CASE WHEN d.source = 'segment' THEN pd.seconds END,
+                   d.boundary_split,
+                   CASE WHEN d.source = 'segment' THEN pd.boundary_role END,
+                   COALESCE(shift_windows.shape, '[]'::jsonb)::text
+                 )
             END AS picture
        FROM rostering_day(ARRAY[$1]::text[], $2::date, $3::date, 'payroll') d
+       LEFT JOIN pattern_assignment pa
+         ON pa.employment_contract_id = d.employment_contract_id
+        AND pa.valid_from <= d.date AND (pa.valid_to IS NULL OR d.date < pa.valid_to)
+        AND d.source = 'segment'
+       LEFT JOIN pattern_day pd
+         ON pd.roster_pattern_id = pa.roster_pattern_id AND pd.date = d.date
+       LEFT JOIN shift_windows ON shift_windows.date = d.date
       WHERE to_char(d.date, 'YYYY-MM-DD') = ANY($4::text[])`,
     [contractId, sorted[0], sorted[sorted.length - 1], sorted],
   )

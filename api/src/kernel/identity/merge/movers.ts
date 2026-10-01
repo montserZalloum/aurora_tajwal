@@ -1,6 +1,13 @@
 import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import { ulid } from 'ulid'
+import { createAuditWriter } from '../../audit/index.js'
+import type { ScopeContext } from '../../iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { buildPersonDayClassificationService } from '../../../operations/classification/person-day.js'
+import {
+  liveCrossContractOverlap,
+  liveCrossContractOverlapEvidence,
+} from '../../../operations/attendance/cross-contract-overlap-live.js'
 import type { Mover, MoverPreview, MoverRegistry } from '../index.js'
 
 /**
@@ -324,8 +331,145 @@ const PHASE_3_MOVERS: readonly Mover[] = [
   }),
   tableMover({ entity: 'punch_events', table: 'punch_event', personColumn: 'person_id' }),
   tableMover({ entity: 'punch_pairs', table: 'punch_pair', personColumn: 'person_id' }),
-  tableMover({ entity: 'review_queue_items', table: 'review_queue_item', personColumn: 'person_id' }),
+  reviewQueueItemMover(),
 ]
+
+/**
+ * Queue rows have a denormalized `person_id` for reads AND a person id in their stable
+ * `subject_ref`. Cross-contract overlap items are keyed by that subject, so moving only the
+ * column strands the item. This mover rewrites both and folds any survivor-day duplicate into
+ * the surviving open item; that item remains open, so the merge never releases a money gate.
+ */
+function reviewQueueItemMover(): Mover {
+  return {
+  entity: 'review_queue_items',
+  table: 'review_queue_item',
+  personColumns: ['person_id'],
+
+  async preview(mergedPersonId): Promise<MoverPreview> {
+    const { rows } = await appPool().query<{ id: string }>(
+      'SELECT id FROM review_queue_item WHERE person_id = $1 ORDER BY id',
+      [mergedPersonId],
+    )
+    return { entity: 'review_queue_items', count: rows.length, sample: rows.slice(0, SAMPLE_LIMIT).map((row) => row.id), conflicts: [] }
+  },
+
+  async move(mergedPersonId, survivorPersonId, tx, ctx): Promise<number> {
+    const { rows: overlapItems } = await tx.query<{
+      id: string
+      legal_entity_id: string
+      person_id: string | null
+      subject_ref: Record<string, unknown>
+      status: string
+      evidence: Record<string, unknown>
+    }>(
+      `SELECT id, legal_entity_id, person_id, subject_ref, status, evidence
+         FROM review_queue_item
+        WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
+          AND person_id = ANY($1::text[])
+        ORDER BY legal_entity_id, subject_ref->>'entry_date',
+                 (person_id = $2) DESC, id
+        FOR UPDATE`,
+      [[mergedPersonId, survivorPersonId], survivorPersonId],
+    )
+    const byPersonDay = new Map<string, typeof overlapItems>()
+    for (const item of overlapItems) {
+      const date = item.subject_ref['entry_date']
+      if (typeof date !== 'string') continue
+      const key = `${item.legal_entity_id}|${date}`
+      byPersonDay.set(key, [...(byPersonDay.get(key) ?? []), item])
+    }
+    for (const items of byPersonDay.values()) {
+      if (items.length < 2) continue
+      const winner = items.find((item) => item.person_id === survivorPersonId) ?? items[0]!
+      for (const duplicate of items) {
+        if (duplicate.id === winner.id) continue
+        if (!ctx) throw new Error('reviewQueueItemMover requires merge context to audit duplicate overlap supersession')
+        const after = {
+          status: 'resolved',
+          resolution_kind: 'corrected',
+          resolution_ref: { superseded_by_queue_item_id: winner.id },
+          resolution_note: 'Superseded as a duplicate during person merge; the surviving overlap item remains open and money stays blocked.',
+          resolved_by: ctx.principal.userAccountId,
+        }
+        await tx.query(
+          `UPDATE review_queue_item
+              SET status = 'resolved', resolution_kind = 'corrected',
+                  resolution_ref = $2::jsonb, resolution_note = $3,
+                  resolved_by = $4, resolved_at = now(), blocks_close = true
+            WHERE id = $1`,
+          [duplicate.id, JSON.stringify(after.resolution_ref), after.resolution_note, ctx.principal.userAccountId],
+        )
+        await createAuditWriter().write({
+          actorId: ctx.principal.userAccountId,
+          actorRole: ctx.principal.roles[0] ?? null,
+          realm: ctx.principal.realm,
+          legalEntityId: duplicate.legal_entity_id,
+          entityType: 'review_queue_item',
+          entityId: duplicate.id,
+          action: 'update',
+          before: duplicate,
+          after,
+          reason: after.resolution_note,
+          reasonCodeId: null,
+          ip: null,
+          station: null,
+          requestId: null,
+        })
+      }
+    }
+    const moved = await tx.query(
+      `UPDATE review_queue_item
+          SET person_id = $2,
+              subject_ref = CASE WHEN kind = 'cross_contract_overlap'
+                THEN jsonb_set(subject_ref, '{person_id}', to_jsonb($2::text), true)
+                ELSE subject_ref END
+        WHERE person_id = $1`,
+      [mergedPersonId, survivorPersonId],
+    )
+    // Resolved overlap history also carries the canonical survivor subject after a merge.
+    await tx.query(
+      `UPDATE review_queue_item
+          SET subject_ref = jsonb_set(subject_ref, '{person_id}', to_jsonb($2::text), true)
+        WHERE kind = 'cross_contract_overlap' AND subject_ref->>'person_id' = $1
+          AND person_id IS DISTINCT FROM $2`,
+      [mergedPersonId, survivorPersonId],
+    )
+    for (const items of byPersonDay.values()) {
+      const openItems = items.filter((item) => item.status !== 'resolved')
+      if (openItems.length === 0) continue
+      const winner = openItems.find((item) => item.person_id === survivorPersonId) ?? openItems[0]!
+      const entryDate = winner.subject_ref['entry_date']
+      if (typeof entryDate !== 'string') continue
+      const live = await liveCrossContractOverlap(tx, winner.legal_entity_id, survivorPersonId, entryDate)
+      const evidence = liveCrossContractOverlapEvidence(live)
+      if (JSON.stringify(winner.evidence) === JSON.stringify(evidence)) continue
+      await tx.query('UPDATE review_queue_item SET evidence = $2::jsonb, updated_at = now() WHERE id = $1', [
+        winner.id,
+        JSON.stringify(evidence),
+      ])
+      if (!ctx) throw new Error('reviewQueueItemMover requires merge context to audit overlap evidence refresh')
+      await createAuditWriter().write({
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? null,
+        realm: ctx.principal.realm,
+        legalEntityId: winner.legal_entity_id,
+        entityType: 'review_queue_item',
+        entityId: winner.id,
+        action: 'update',
+        before: { evidence: winner.evidence },
+        after: { evidence, overlap_evidence_refreshed_after_person_merge: true },
+        reason: 'PD-661 live overlap evidence refreshed during person merge',
+        reasonCodeId: null,
+        ip: null,
+        station: null,
+        requestId: null,
+      })
+    }
+    return moved.rowCount ?? 0
+  },
+  }
+}
 
 /**
  * The merged man's CURRENT person-day rows the survivor already holds for the same legal
@@ -339,6 +483,8 @@ const PERSON_DAY_COLLISION_SQL = `
          s.legal_entity_id,
          s.total_actual_seconds        AS survivor_total,
          m.total_actual_seconds        AS merged_total,
+         s.summed_contract_seconds    AS survivor_summed_contract_seconds,
+         m.summed_contract_seconds    AS merged_summed_contract_seconds,
          s.statutory_day_seconds       AS survivor_bound,
          m.statutory_day_seconds       AS merged_bound,
          s.contract_count              AS survivor_contracts,
@@ -363,6 +509,8 @@ type PersonDayCollision = {
   legal_entity_id: string
   survivor_total: number
   merged_total: number
+  survivor_summed_contract_seconds: number
+  merged_summed_contract_seconds: number
   survivor_bound: number
   merged_bound: number
   survivor_contracts: number
@@ -476,9 +624,10 @@ const personDayMover: Mover = {
           ]
         : [],
     }
+
   },
 
-  async move(mergedPersonId, survivorPersonId, tx): Promise<number> {
+  async move(mergedPersonId, survivorPersonId, tx, ctx): Promise<number> {
     // 0. Read the collisions FIRST and refuse an irreconcilable one before any write, so a
     //    refusal leaves every row exactly where it was. The read is stable: the repoint in
     //    step 1 only affects rows with no survivor counterpart, and this query is filtered
@@ -491,6 +640,14 @@ const personDayMover: Mover = {
     if (irreconcilable.length > 0) {
       throw irreconcilableBoundConflict(irreconcilable, mergedPersonId, survivorPersonId)
     }
+
+    const { rows: movedDayKeys } = await tx.query<{ legal_entity_id: string; entry_date: string }>(
+      `SELECT legal_entity_id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date
+         FROM person_day_classification
+        WHERE person_id = ANY($1::text[]) AND superseded_at IS NULL
+        ORDER BY legal_entity_id, entry_date`,
+      [[mergedPersonId, survivorPersonId]],
+    )
 
     // 1. Repoint every current merged row the survivor does not already hold for that day.
     const repointed = await tx.query(
@@ -511,6 +668,8 @@ const personDayMover: Mover = {
     for (const collision of collisions) {
       const replacementId = ulid()
       const total = collision.survivor_total + collision.merged_total
+      const summedContractSeconds =
+        collision.survivor_summed_contract_seconds + collision.merged_summed_contract_seconds
       const basic = Math.min(total, collision.survivor_bound)
       const overtime = Math.max(total - collision.survivor_bound, 0)
       const contributing = [...collision.survivor_contract_ids, ...collision.merged_contract_ids]
@@ -527,17 +686,19 @@ const personDayMover: Mover = {
       await tx.query(
         `INSERT INTO person_day_classification
            (id, legal_entity_id, person_id, entry_date, total_actual_seconds,
+            summed_contract_seconds, interval_union_seconds, overlap_seconds,
             statutory_basic_seconds, statutory_overtime_seconds, contract_count,
             contributing_contract_ids, trace_id, concurrency_check_kind, over_16h, over_24h,
             statutory_day_seconds, computed_at)
-         VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::text[], NULL, $10, $11, $12,
-                 $13, now())`,
+         VALUES ($1, $2, $3, $4::date, $5, $6, NULL, NULL, $7, $8, $9, $10::text[], NULL, $11, $12, $13,
+                 $14, now())`,
         [
           replacementId,
           collision.legal_entity_id,
           survivorPersonId,
           collision.entry_date,
           total,
+          summedContractSeconds,
           basic,
           overtime,
           collision.survivor_contracts + collision.merged_contracts,
@@ -551,9 +712,184 @@ const personDayMover: Mover = {
       )
     }
 
+    await reclassifyMergedPersonDays(tx, survivorPersonId, movedDayKeys, ctx)
+
     // Each collision moved exactly one merged row, into the combined replacement.
     return (repointed.rowCount ?? 0) + collisions.length
   },
+}
+
+/** Reclassify merge-affected open person-days through PD-661's normal person-day service.
+ * This recomputes physical intervals, the over-16h/24h alerts, and the dedicated overlap queue
+ * through the shared writer (SLA, due date, idempotency, audit). Nearby dates are included so
+ * cross-midnight overlap created by the identity merge is also reconciled. */
+async function reclassifyMergedPersonDays(
+  tx: import('../../../platform/db/tx.js').Tx,
+  survivorPersonId: string,
+  affectedDays: readonly { legal_entity_id: string; entry_date: string }[],
+  ctx: ScopeContext | undefined,
+): Promise<void> {
+  const candidateDatesByEntity = new Map<string, Set<string>>()
+  for (const affected of affectedDays) {
+    const dates = candidateDatesByEntity.get(affected.legal_entity_id) ?? new Set<string>()
+    const center = Date.parse(`${affected.entry_date}T00:00:00.000Z`)
+    for (const offset of [-1, 0, 1]) {
+      dates.add(new Date(center + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
+    }
+    candidateDatesByEntity.set(affected.legal_entity_id, dates)
+  }
+
+  const classifier = buildPersonDayClassificationService()
+  for (const [legalEntityId, dates] of candidateDatesByEntity) {
+    const { rows } = await tx.query<{
+      entry_date: string
+      statutory_day_seconds: number
+    }>(
+      `SELECT pdc.entry_date::text AS entry_date, pdc.statutory_day_seconds
+         FROM person_day_classification pdc
+        WHERE pdc.legal_entity_id = $1 AND pdc.person_id = $2
+          AND pdc.superseded_at IS NULL AND pdc.entry_date = ANY($3::date[])
+          AND EXISTS (
+            SELECT 1 FROM day_classification dc
+            JOIN attendance_record ar ON ar.id = dc.attendance_record_id
+            WHERE dc.legal_entity_id = pdc.legal_entity_id
+              AND dc.person_id = pdc.person_id AND dc.entry_date = pdc.entry_date
+              AND ar.legal_entity_id = pdc.legal_entity_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM day_classification dc
+            JOIN attendance_record ar ON ar.id = dc.attendance_record_id
+            JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+            JOIN accounting_period ap ON ap.department_id = ec.department_id
+              AND trim(ap.year_month) = to_char(ar.entry_date, 'YYYY-MM')
+            WHERE dc.legal_entity_id = pdc.legal_entity_id
+              AND dc.person_id = pdc.person_id AND dc.entry_date = pdc.entry_date
+              AND ap.status IN ('proposed', 'closed')
+          )
+        ORDER BY pdc.entry_date`,
+      [legalEntityId, survivorPersonId, [...dates]],
+    )
+    if (rows.length === 0) continue
+    await classifier.classifyMany(
+      rows.map((row) => ({
+        personId: survivorPersonId,
+        entryDate: row.entry_date,
+        statutoryDaySeconds: Number(row.statutory_day_seconds),
+      })),
+      {
+        actorId: ctx?.principal.userAccountId ?? `merge:${survivorPersonId}`,
+        actorRole: ctx?.principal.roles[0] ?? 'system',
+        realm: ctx?.principal.realm ?? 'staff',
+        requestId: `merge-person-day:${survivorPersonId}:${legalEntityId}`,
+        reason: 'PD-661 reclassification after person merge',
+        legalEntityId,
+      },
+    )
+    await collapseMergedPersonDayAlerts(
+      tx,
+      survivorPersonId,
+      legalEntityId,
+      rows.map((row) => row.entry_date),
+      ctx,
+    )
+  }
+}
+
+/** Reconcile threshold alerts against the merged classifier result: keep one current alert
+ * when required, close every stale alert otherwise, and audit duplicate history. */
+async function collapseMergedPersonDayAlerts(
+  tx: import('../../../platform/db/tx.js').Tx,
+  personId: string,
+  legalEntityId: string,
+  dates: readonly string[],
+  ctx: ScopeContext | undefined,
+): Promise<void> {
+  if (dates.length === 0) return
+  const { rows: dayRows } = await tx.query<{
+    entry_date: string
+    over_16h: boolean
+    over_24h: boolean
+  }>(
+    `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, over_16h, over_24h
+       FROM person_day_classification
+      WHERE legal_entity_id = $1 AND person_id = $2 AND entry_date = ANY($3::date[])
+        AND superseded_at IS NULL`,
+    [legalEntityId, personId, dates],
+  )
+  const dayStatus = new Map(dayRows.map((row) => [row.entry_date, row]))
+  const { rows } = await tx.query<{
+    id: string
+    kind: string
+    entry_date: string
+    subject_ref: Record<string, unknown>
+    evidence: Record<string, unknown>
+    detected_at: Date
+  }>(
+    `SELECT id, kind, subject_ref, evidence, detected_at,
+            subject_ref->>'entry_date' AS entry_date
+       FROM review_queue_item
+      WHERE legal_entity_id = $1 AND person_id = $2
+        AND kind = ANY($3::text[]) AND status <> 'resolved'
+        AND subject_ref->>'entry_date' = ANY($4::text[])
+      ORDER BY kind, subject_ref->>'entry_date', detected_at, id
+      FOR UPDATE`,
+    [legalEntityId, personId, ['over_16h_person_day', 'over_24h_person_day'], dates],
+  )
+  const groups = new Map<string, typeof rows>()
+  for (const row of rows) {
+    const key = `${row.kind}|${row.entry_date}`
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  for (const [key, alerts] of groups) {
+    const separator = key.indexOf('|')
+    const kind = key.slice(0, separator)
+    const entryDate = key.slice(separator + 1)
+    const expected = dayStatus.get(entryDate)
+    const shouldRemainOpen = kind === 'over_16h_person_day'
+      ? (expected?.over_16h ?? false)
+      : (expected?.over_24h ?? false)
+    const winner = shouldRemainOpen ? alerts[0] : undefined
+    const toResolve = winner ? alerts.slice(1) : alerts
+    if (toResolve.length === 0) continue
+    if (!ctx) throw new Error('person-day alert reconciliation after merge requires audit context')
+    for (const duplicate of toResolve) {
+      const resolutionRef = winner
+        ? { superseded_by_queue_item_id: winner.id }
+        : { reclassified_after_merge: true }
+      const resolutionNote = winner
+        ? 'Duplicate person-day alert superseded during person merge; the live classification result remains authoritative.'
+        : 'Person-day alert resolved after merge reclassification showed the threshold is no longer exceeded.'
+      await tx.query(
+        `UPDATE review_queue_item
+            SET status = 'resolved', resolution_kind = 'acknowledged',
+                resolution_ref = $2::jsonb, resolution_note = $3,
+                resolved_by = $4, resolved_at = now()
+          WHERE id = $1`,
+        [duplicate.id, JSON.stringify(resolutionRef), resolutionNote, ctx.principal.userAccountId],
+      )
+      await createAuditWriter().write({
+        actorId: ctx.principal.userAccountId,
+        actorRole: ctx.principal.roles[0] ?? null,
+        realm: ctx.principal.realm,
+        legalEntityId,
+        entityType: 'review_queue_item',
+        entityId: duplicate.id,
+        action: 'update',
+        before: duplicate,
+        after: {
+          status: 'resolved',
+          resolution_kind: 'acknowledged',
+          resolution_ref: resolutionRef,
+          resolution_note: resolutionNote,
+        },
+        reason: 'PD-661 person-day alerts reconciled after merge reclassification',
+        reasonCodeId: null,
+        ip: null,
+        station: null,
+        requestId: null,
+      })
+    }
+  }
 }
 
 /**

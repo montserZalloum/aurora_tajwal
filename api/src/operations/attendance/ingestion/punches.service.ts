@@ -30,6 +30,7 @@ import { instantWithinWindow, shiftWindowFor } from '../records/shift-window.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
 import { createAlertsService, createAttributionService } from '../records.factories.js'
+import { resolvePairedUnpairedPunchItems } from '../queues/paired-punch-queue-reconciliation.js'
 import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
 import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write-rules.js'
@@ -660,14 +661,18 @@ export async function manualPair(
     }
 
     const eventIds = punchEventIds
+    const resolvedReviewItemIds = await resolvePairedUnpairedPunchItems(
+      tx,
+      anchor.legal_entity_id,
+      eventIds.map((punchEventId) => ({ punchEventId, punchPairId: pairId })),
+    )
     const { rows: queueRows } = await tx.query<{ id: string }>(
       `SELECT id FROM review_queue_item
-        WHERE legal_entity_id = $1 AND kind IN ('unpaired_punch', 'orphan_out')
+        WHERE legal_entity_id = $1 AND kind = 'orphan_out'
           AND status <> 'resolved' AND subject_ref->>'punch_event_id' = ANY($2::text[])
         ORDER BY detected_at, id`,
       [anchor.legal_entity_id, eventIds],
     )
-    const resolvedReviewItemIds: string[] = []
     for (const item of queueRows) {
       await createQueueService().resolve(item.id, {
         resolution_kind: 'paired', resolution_ref: { punch_pair_id: pairId },

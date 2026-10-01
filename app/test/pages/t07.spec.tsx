@@ -212,6 +212,20 @@ function fixtureRows(): ReviewQueueItemRow[] {
     queueRow({ id: 'RQ-UP-2', kind: 'unpaired_punch', overdue: false, due_at: '2099-01-01T06:10:00+02:00' }),
     queueRow({ id: 'RQ-UP-3', kind: 'unpaired_punch', overdue: false, due_at: '2099-01-01T06:10:00+02:00' }),
     queueRow({ id: 'RQ-ORPHAN-1', kind: 'orphan_out', overdue: false, due_at: '2099-01-01T06:10:00+02:00' }),
+    queueRow({
+      id: 'RQ-OVERLAP-1',
+      kind: 'cross_contract_overlap',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { person_id: 'PERSON-1021', entry_date: '2026-08-18' },
+      evidence: {
+        summed_contract_seconds: 16 * 3600,
+        interval_union_seconds: 12 * 3600,
+        overlap_seconds: 4 * 3600,
+        contributions: [],
+      },
+      blocks_close: true,
+    }),
   ]
 }
 
@@ -280,6 +294,7 @@ const SHIPPED_NON_PHASE3_QUEUE_KINDS = new Set<string>([
   'midnight_ph_choice', 'unauthorised_overtime', 'classification_missing',
   'negative_net', 'tax_brackets_missing', 'cycle_window_breach', 'advance_reconciliation_gap',
   'advance_recovery', 'negative_rest_gap', 'cross_statement_duplicate',
+  'cross_contract_overlap',
 ])
 
 function isDetectorShipped(kind: (typeof QUEUE_KINDS_CONTRACT)[number]): boolean {
@@ -295,7 +310,7 @@ function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: read
     escalates_to_role_id: ROLE_ENG,
     escalates_to_role_name_ar: Q1.escalatesTo,
     // queue.ts:50-56 — exactly two of the twenty kinds ever block an accounting close.
-    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap',
+    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap' || kind === 'cross_contract_overlap',
     queue_sla_rule_id: SLA_RULE_ID,
     detector_shipped: isDetectorShipped(kind),
   }
@@ -568,8 +583,8 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
     // silently comparing 17 against some other wrong number.
     // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds; phase 7
     // (T04s, spec §2.2 step 5 / §2.7) appended the billing run's two; PD-542 adds the
-    // department-month classification blocker — twenty-nine.
-    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off twenty-nine').toBe(29)
+    // department-month classification blocker; PD-661 adds the repair-only overlap blocker.
+    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off thirty').toBe(30)
 
     expect(
       railKindButtons().length,
@@ -892,6 +907,36 @@ describe('an item of a closed month is read-only (E2E-014)', () => {
   })
 })
 
+describe('cross-contract overlap explains the attendance repair and rechecks live intervals (PD-661)', () => {
+  it('links T-1 and T-6, then posts the corrected recheck without an adjustment reference', async () => {
+    const itemId = 'RQ-OVERLAP-1'
+    mount()
+    const kindButton = await waitFor(() => {
+      const found = screen.getAllByTestId(TESTIDS.t7.kind)
+        .find((button) => button.getAttribute('data-row-key') === 'cross_contract_overlap')
+      if (!found) throw new Error('cross_contract_overlap rail button has not loaded')
+      return found as HTMLButtonElement
+    })
+    fireEvent.click(kindButton)
+    await waitFor(() => expect(mainListRows()).toHaveLength(1))
+    fireEvent.click(rowAt(0))
+
+    const callout = await screen.findByTestId(TESTIDS.t7.overlapRepair)
+    expect(callout.textContent).toContain('من-إلى')
+    expect(screen.getByTestId(TESTIDS.t7.overlapRepairT1).getAttribute('href')).toBe('/attendance/monthly-grid')
+    expect(screen.getByTestId(TESTIDS.t7.overlapRepairT6).getAttribute('href')).toBe('/attendance/punch-inspector')
+    const recheck = await screen.findByRole('button', { name: 'تحقق من التصحيح' })
+    fireEvent.click(recheck)
+
+    await waitFor(() => expect(postedBodies.some((post) => post.id === itemId && post.action === 'resolve')).toBe(true))
+    expect(postedBodies.find((post) => post.id === itemId && post.action === 'resolve')?.body).toEqual({
+      resolution_kind: 'corrected',
+      resolution_ref: null,
+    })
+    expect(screen.queryByTestId(TESTIDS.t7.confirmResolution)).toBeNull()
+  })
+})
+
 describe('phase-3 attribution resolutions repair attendance from a named contract', () => {
   it('shows candidate names and sends the selected id only in the repair request', async () => {
     const itemId = 'RQ-ATTRIBUTION-AMBIGUOUS-1'
@@ -906,7 +951,10 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
       evidence: {
         person_id: 'PERSON-ATTR-1',
         entry_date: '2026-08-19',
-        candidate_contract_ids: [firstContractId, secondContractId],
+        candidate_contracts: [
+          { contract_id: firstContractId, site_id: 'SITE-A', department: 'قسم التعبئة' },
+          { contract_id: secondContractId, site_id: 'SITE-B', department: 'قسم الشافطة' },
+        ],
       },
     }))
     detailOverrides.set(itemId, {
