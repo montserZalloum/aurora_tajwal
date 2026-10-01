@@ -150,7 +150,7 @@ const UNAPPROVED_DAY_STATUS_AR: Record<string, string> = {
   no_sheet: 'لم يُفتح الكشف',
   in_chain: 'بانتظار المحطة',
   returned: 'أُعيد إلى المحطة',
-  no_chain: 'بلا سلسلة اعتماد',
+  no_chain: 'بلا سلسلة اعتماد سارية',
   no_department: 'سجل بلا قسم — لا كشف يومي له',
   changed_after_approval: 'تغيّر بعد اكتمال الاعتماد',
   changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',

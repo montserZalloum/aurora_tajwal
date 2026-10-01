@@ -5,6 +5,7 @@ import { findFrozenPeriods } from '../../platform/periods/frozen-periods.js'
 import { loadDailySheetSnapshots, buildSheetFingerprint, type SheetSnapshotRow } from './sheet-fingerprint.js'
 import { createChainService } from './chain.factories.js'
 import { createNotificationRouter } from './notifications.factories.js'
+import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { recipientsForRoleWithinScope } from './approval.service.js'
 
 /**
@@ -173,12 +174,13 @@ async function notifyPool(
     excludeActorId: string | null
   },
 ): Promise<void> {
+  const recipientRealm = station.station_kind === 'client_rep' ? 'external' : 'staff'
   const recipients = (await recipientsForRoleWithinScope(tx, station.role_id, {
     departmentId: sheet.department_id,
     siteId: sheet.site_id,
     clientId: sheet.client_id,
     legalEntityId: sheet.legal_entity_id,
-  })).filter((recipientId) => recipientId !== input.excludeActorId)
+  }, recipientRealm)).filter((recipientId) => recipientId !== input.excludeActorId)
   if (recipients.length === 0) return
   await createNotificationRouter().notify({
     kind: 'approval_changed',
@@ -187,9 +189,7 @@ async function notifyPool(
     recipients: { userIds: recipients },
     titleAr: input.titleAr,
     bodyAr: input.bodyAr,
-    link: station.station_kind === 'client_rep'
-      ? `/portal/client/daily?department_id=${encodeURIComponent(sheet.department_id)}&date=${encodeURIComponent(sheet.sheet_date)}`
-      : `/attendance/approval-inbox?sheet_id=${encodeURIComponent(sheet.id)}`,
+    link: dailySheetApprovalNotificationLink(sheet, recipientRealm),
     dedupeKey: input.dedupeKey,
     sourceRef: { instance_id: input.instanceId, cycle: input.cycle },
   }, tx)
@@ -245,6 +245,14 @@ async function restartCompleted(
   const reasonCodeId = reasonCodeFor(cause)
   if (!validChain || !resolution || !preparer) {
     const reasonAr = 'بلا سلسلة اعتماد'
+    await tx.query(
+      `UPDATE daily_sheet
+          SET status = 'open', supervisor_signed_by = NULL, supervisor_signed_at = NULL,
+              supervisor_signed_title_ar = NULL, client_signed_by = NULL, client_signed_at = NULL,
+              client_signed_title_ar = NULL, updated_at = now()
+        WHERE id = $1 AND legal_entity_id = $2`,
+      [sheet.id, sheet.legal_entity_id],
+    )
     await insertEvent(tx, {
       legalEntityId: sheet.legal_entity_id,
       instanceId: instance.id,
@@ -252,7 +260,12 @@ async function restartCompleted(
       eventType: 'approval_invalidated',
       cause,
       reasonCodeId,
-      details: { ...details, reason_ar: reasonAr },
+      details: {
+        ...details,
+        reason_ar: reasonAr,
+        daily_sheet_status_before: sheet.status,
+        daily_sheet_status_after: 'open',
+      },
     })
     return
   }

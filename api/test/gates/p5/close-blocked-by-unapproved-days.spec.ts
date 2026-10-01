@@ -3,13 +3,13 @@ import { BlockingItems, DomainError } from '@tajwal/contracts'
 import { createAccountingPeriodService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { closeBlockers, overrideBlocker } from '../../../src/money/payroll/close/periods.service.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { seedRoles } from '../../../db/seed/access-control.js'
+import { seedPermissions, seedRoles } from '../../../db/seed/access-control.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
-import { truncateAll } from '../../setup.js'
+import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -54,6 +54,7 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
 
   it('lists, blocks, refuses override and freeze until the day is approved', async () => {
     await seedRoles()
+    await seedPermissions()
     await seedAttendanceRuleLayer()
     const org = await seedOrgFixture()
     const person = await seedPersonFixture({ n: 62401, nameAr: 'موظف بانتظار الاعتماد' })
@@ -83,6 +84,12 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
         { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
       ],
     })
+    await ownerPool().query(
+      `INSERT INTO role_permission (role_id, permission_id)
+       SELECT r.id, p.id FROM role r CROSS JOIN permission p
+        WHERE r.code = 'site_supervisor' AND p.code = 'attendance.attendance_record.manage'
+       ON CONFLICT DO NOTHING`,
+    )
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const staff = await app.asStaff()

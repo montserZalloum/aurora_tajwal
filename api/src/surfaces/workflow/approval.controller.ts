@@ -235,9 +235,13 @@ export class ApprovalController {
 
   @RequirePermission('workflow.approval_chain.read')
   @Get('approval-chains/resolve')
-  async resolve(@Query(zodBody(resolveChainQuerySchema)) query: ResolveChainQuery): Promise<ApprovalChainWithStations> {
+  async resolve(
+    @Query(zodBody(resolveChainQuerySchema)) query: ResolveChainQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainWithStations> {
     const context = await loadDepartmentSubjectContext(query.department_id)
     if (!context) throw new NotFoundException(`department ${query.department_id} does not exist`)
+    assertOwnEntity({ legal_entity_id: context.legalEntityId }, req, 'department')
     const { chain } = await createChainService().resolve({
       legalEntityId: context.legalEntityId,
       departmentId: query.department_id,

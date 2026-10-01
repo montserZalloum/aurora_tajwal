@@ -139,4 +139,32 @@ describe('T · daily-sheet approval routing tenancy', () => {
     const after = await ownerPool().query('SELECT count(*)::int AS count FROM approval_batch')
     expect(after.rows).toEqual(before.rows)
   })
+
+  it('returns 404 when resolving a department in another legal entity', async () => {
+    second ??= await seedSecondLegalEntity()
+    const clientId = fixtureId('RESCLIENT')
+    const siteId = fixtureId('RESSITE')
+    const departmentId = fixtureId('RESDEPT')
+    await ownerPool().query(
+      `INSERT INTO client (id, legal_entity_id, code, name_ar)
+       VALUES ($1, $2, 'RESOLVE-CLIENT', 'عميل أجنبي')`,
+      [clientId, second.id],
+    )
+    await ownerPool().query(
+      `INSERT INTO site (id, legal_entity_id, client_id, code, name_ar)
+       VALUES ($1, $2, $3, 'RESOLVE-SITE', 'موقع أجنبي')`,
+      [siteId, second.id, clientId],
+    )
+    await ownerPool().query(
+      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on)
+       VALUES ($1, $2, $3, 'RESOLVE-DEPT', 'قسم أجنبي', DATE '2026-01-01')`,
+      [departmentId, second.id, siteId],
+    )
+
+    const { agent } = await app.asStaffWith(['workflow.approval_chain.read'])
+    const response = await agent.get(
+      `/api/approval-chains/resolve?department_id=${departmentId}&date=2026-09-01`,
+    )
+    expect(response.status, response.text).toBe(404)
+  })
 })

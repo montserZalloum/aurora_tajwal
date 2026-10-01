@@ -37,6 +37,7 @@ import type { ActorContext, ApprovalService } from './index.js'
 import { allowedNext } from './state-machine.js'
 import { createNotificationRouter } from './notifications.factories.js'
 import { createChainService } from './chain.factories.js'
+import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { loadDailySheetSnapshot, loadDailySheetSnapshots, type SheetSnapshotRow } from './sheet-fingerprint.js'
 import { carryReturnedHolderEdits } from './change-event-handoff.js'
 
@@ -400,9 +401,7 @@ async function notifyApprovalArrival(
     recipients: { userIds: recipients },
     titleAr: 'وصل كشف يومي إلى محطة الاعتماد',
     bodyAr: `وصل كشف ${sheet.department_name_ar} بتاريخ ${humanDate(sheet.sheet_date)} إلى محطتكم`,
-    link: isClientStation
-      ? `/portal/client/daily?department_id=${sheet.department_id}&date=${sheet.sheet_date}`
-      : `/attendance/approval-inbox?sheet_id=${sheet.id}`,
+    link: dailySheetApprovalNotificationLink(sheet, isClientStation ? 'external' : 'staff'),
     dedupeKey: `approval-arrived:${instanceId}:${stepOrdinal}`,
     sourceRef: { instance_id: instanceId, step_ordinal: stepOrdinal, station_id: station.id },
   }, tx)
@@ -1525,9 +1524,7 @@ async function rejectAtDailySheet(
       recipients: { userIds: recipients },
       titleAr: 'أُعيد كشف يومي إلى محطتكم',
       bodyAr: `أُعيد كشف ${sheet.department_name_ar} بتاريخ ${humanDate(sheet.sheet_date)} بسبب «${reasonName}»${input.note?.trim() ? ` — ${input.note.trim()}` : ''}`,
-      link: isClientStation
-        ? `/portal/client/daily?department_id=${sheet.department_id}&date=${sheet.sheet_date}`
-        : `/attendance/approval-inbox?sheet_id=${sheet.id}`,
+      link: dailySheetApprovalNotificationLink(sheet, isClientStation ? 'external' : 'staff'),
       dedupeKey: `daily-sheet-rejection:${instance.id}:${stepOrdinal}`,
       sourceRef: {
         instance_id: instance.id,
@@ -1656,20 +1653,28 @@ export function createPgApprovalService(): ApprovalService {
         )
         const effectiveRoute = plan.entries.map((entry) => entry.station.id)
         const instanceId = ulid()
+        const { rows: cycleRows } = await t.query<{ next_cycle: number }>(
+          `SELECT COALESCE(MAX(cycle), 0)::int + 1 AS next_cycle
+             FROM approval_instance
+            WHERE daily_sheet_id = $1 AND legal_entity_id = $2`,
+          [sheet.id, sheet.legal_entity_id],
+        )
+        const cycle = cycleRows[0]?.next_cycle ?? 1
         await t.query(
           `INSERT INTO approval_instance
              (id, legal_entity_id, daily_sheet_id, chain_id, cycle, state,
               current_station_id, current_station_since, submitted_fingerprint,
               approved_fingerprint, started_by, completed_at)
-           VALUES ($1, $2, $3, $4, 1, $5, $6,
-                   CASE WHEN $5 = 'completed' THEN NULL ELSE now() END,
-                   $7, CASE WHEN $5 = 'completed' THEN $7 ELSE NULL END,
-                   $8, CASE WHEN $5 = 'completed' THEN now() ELSE NULL END)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7,
+                   CASE WHEN $6 = 'completed' THEN NULL ELSE now() END,
+                   $8, CASE WHEN $6 = 'completed' THEN $8 ELSE NULL END,
+                   $9, CASE WHEN $6 = 'completed' THEN now() ELSE NULL END)`,
           [
             instanceId,
             sheet.legal_entity_id,
             sheet.id,
             resolved.chain.id,
+            cycle,
             plan.completed ? 'completed' : 'at_station',
             plan.pendingStation?.id ?? null,
             snapshot.fingerprint,
@@ -1783,6 +1788,7 @@ export function createPgApprovalService(): ApprovalService {
         let submittedBy: string | null = null
         let submittedByName: string | null = null
         let stations: ApprovalStationRow[] = []
+        let chainUnavailable = false
         if (instance) {
           let currentPathActionId: string | null = null
           path = await loadApprovalPath(tx, instance.id)
@@ -1969,11 +1975,12 @@ export function createPgApprovalService(): ApprovalService {
             }
           } catch (error) {
             if (!(error instanceof DomainError) || error.code !== DOMAIN_ERROR_CODES.ChainNotResolved) throw error
+            chainUnavailable = true
           }
         }
         const state: DailySheetApprovalResponse['state'] = instance
           ? instance.state === 'superseded' ? 'no_chain' : instance.state
-          : sheet.status === 'open' ? 'unsigned' : 'no_chain'
+          : chainUnavailable || sheet.status !== 'open' ? 'no_chain' : 'unsigned'
         const workers: DailySheetWorkerApprovalRow[] = snapshot.rows.map((row) => ({
           attendance_record_id: row.attendance_record_id,
           person_id: row.person_id,

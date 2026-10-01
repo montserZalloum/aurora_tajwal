@@ -3,6 +3,7 @@ import { ulid } from 'ulid'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedIdentifierFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedAccountingPeriodFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { buildCsvUploadFixture, ensureDeviceFixture } from '../../fixtures/p3/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import type { Agent } from 'supertest'
@@ -12,6 +13,7 @@ import { withTransaction } from '../../../src/platform/db/tx.js'
 import { createPayableService } from '../../../src/operations/attendance/records.factories.js'
 import { attendanceSheetChangeHooks } from '../../../src/operations/attendance/index.js'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { closeBlockers } from '../../../src/money/payroll/close/periods.service.js'
 import { reconcileLiveApprovalSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
 import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
@@ -521,6 +523,11 @@ describe('X · attendance approval sheet change handling', () => {
       event_type: 'approval_invalidated',
       details: expect.objectContaining({ reason_ar: 'بلا سلسلة اعتماد' }),
     })
+    const { rows: sheetState } = await ownerPool().query<{ status: string; supervisor_signed_by: string | null }>(
+      'SELECT status, supervisor_signed_by FROM daily_sheet WHERE id = $1',
+      [sheet.id],
+    )
+    expect(sheetState[0]).toEqual({ status: 'open', supervisor_signed_by: null })
     expect(invalidated[0]?.details.rows).toHaveLength(1)
     const approval = await world.approver.agent.get(`/api/daily-sheets/${sheet.id}/approval`)
     expect(approval.status, approval.text).toBe(200)
@@ -529,6 +536,92 @@ describe('X · attendance approval sheet change handling', () => {
       event_type: 'approval_invalidated', actor_display_name: expect.any(String), reason_ar: 'بلا سلسلة اعتماد',
       rows: [expect.objectContaining({ before: expect.any(Object), after: expect.any(Object) })],
     }))
+  })
+
+  it('reopens an invalid-chain sheet, blocks payroll as no_chain, then completes it in cycle 2 after repair', async () => {
+    await seedPayrollRuleLayer()
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { n: 77401 })
+    const sheet = await sign(world)
+    await approve(world, sheet.id)
+    const period = await seedAccountingPeriodFixture({
+      departmentId: world.org.openDepartmentId,
+      yearMonth: '2026-09',
+    })
+    const payrollUser = await app.asStaffWith(['payroll.period.read'])
+
+    const preparerRoleId = world.chain.stations[0]!.roleId
+    const managePermission = 'attendance.attendance_record.manage'
+    await ownerPool().query(
+      `DELETE FROM role_permission rp USING permission p
+        WHERE rp.permission_id = p.id AND rp.role_id = $1 AND p.code = $2`,
+      [preparerRoleId, managePermission],
+    )
+    try {
+      const corrected = await adjust(world.approver.agent, world.records[0]!.id, await reasonCode())
+      expect(corrected.status, corrected.text).toBe(200)
+
+      const { rows: reopened } = await ownerPool().query<{
+        status: string
+        supervisor_signed_by: string | null
+        client_signed_by: string | null
+      }>(
+        'SELECT status, supervisor_signed_by, client_signed_by FROM daily_sheet WHERE id = $1',
+        [sheet.id],
+      )
+      expect(reopened[0]).toEqual({ status: 'open', supervisor_signed_by: null, client_signed_by: null })
+
+      const blockers = await closeBlockers(period.id, {
+        actorId: payrollUser.userAccountId,
+        actorRole: 'payroll_accountant',
+        realm: 'staff',
+        requestId: `invalid-chain-${sheet.id}`,
+        legalEntityId: world.org.legalEntityId,
+      })
+      const dayBlocker = blockers.items.find((item) => item.kind === 'unapproved_days')
+      expect(dayBlocker).toMatchObject({
+        owner_role: 'super_admin',
+        owner_permission: 'workflow.approval_chain.update',
+        reason_counts: { no_chain: 1 },
+        reason_owners: { no_chain: 'super_admin' },
+        reason_permissions: { no_chain: 'workflow.approval_chain.update' },
+        days: [expect.objectContaining({ reason: 'no_chain', reason_owner_role: 'super_admin' })],
+      })
+      expect(dayBlocker?.subject).toContain('بلا سلسلة اعتماد سارية: 1')
+
+      await ownerPool().query(
+        `INSERT INTO role_permission (role_id, permission_id)
+         SELECT $1, id FROM permission WHERE code = $2 ON CONFLICT DO NOTHING`,
+        [preparerRoleId, managePermission],
+      )
+    } finally {
+      await ownerPool().query(
+        `INSERT INTO role_permission (role_id, permission_id)
+         SELECT $1, id FROM permission WHERE code = $2 ON CONFLICT DO NOTHING`,
+        [preparerRoleId, managePermission],
+      )
+    }
+
+    const resigned = await sign(world)
+    expect(resigned.id).toBe(sheet.id)
+    const completed = await approve(world, sheet.id)
+    expect(completed.status, completed.text).toBe(200)
+    const { rows: cycles } = await ownerPool().query<{ cycle: number; state: string }>(
+      'SELECT cycle, state FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle',
+      [sheet.id],
+    )
+    expect(cycles).toEqual([
+      { cycle: 1, state: 'superseded' },
+      { cycle: 2, state: 'completed' },
+    ])
+
+    const unblocked = await closeBlockers(period.id, {
+      actorId: payrollUser.userAccountId,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: `repaired-chain-${sheet.id}`,
+      legalEntityId: world.org.legalEntityId,
+    })
+    expect(unblocked.items.some((item) => item.kind === 'unapproved_days')).toBe(false)
   })
 
   it('a proposed month is skipped by reconciliation even when a stale completion is present', async () => {

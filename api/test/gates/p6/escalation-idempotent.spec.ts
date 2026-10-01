@@ -3,11 +3,12 @@ import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedDailySheetFixture } from '../../fixtures/p3/index.js'
-import { seedChainFixture, seedStationActor } from '../../fixtures/p6/index.js'
+import { seedChainFixture, seedClientRepActor, seedStationActor } from '../../fixtures/p6/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import { createEscalationJob } from '../../../src/surfaces/workflow/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import type { RoleCode } from '../../authz/matrix.js'
 
 /**
  * Re-pinned by PD-652: attendance SLA state belongs to the daily-sheet instance and
@@ -27,6 +28,8 @@ afterAll(async () => {
 
 type EscalationWorld = {
   sheetId: string
+  clientId: string
+  sheetDate: string
   departmentId: string
   recordId: string
   instanceId: string
@@ -34,11 +37,16 @@ type EscalationWorld = {
   firstApprover: Awaited<ReturnType<typeof seedStationActor>>
   firstStationId: string
   secondStationId: string
-  firstEscalationTarget: Awaited<ReturnType<typeof seedStationActor>>
+  firstEscalationTarget:
+    | Awaited<ReturnType<typeof seedStationActor>>
+    | Awaited<ReturnType<typeof seedClientRepActor>>
   secondEscalationTarget: Awaited<ReturnType<typeof seedStationActor>>
 }
 
-async function seedInstanceAtFirstStation(n: number): Promise<EscalationWorld> {
+async function seedInstanceAtFirstStation(
+  n: number,
+  firstEscalationRoleCode: RoleCode = 'hr',
+): Promise<EscalationWorld> {
   const org = await seedOrgFixture({ n })
   const person = await seedPersonFixture({ n })
   const contract = await seedContractFixture({
@@ -74,10 +82,12 @@ async function seedInstanceAtFirstStation(n: number): Promise<EscalationWorld> {
     scopes: [{ kind: 'department', ref: org.openDepartmentId }],
     permissions: ['workflow.approval.act', 'workflow.approval.read'],
   })
-  const firstEscalationTarget = await seedStationActor(app, {
-    roleCode: 'hr',
-    scopes: [{ kind: 'department', ref: org.openDepartmentId }],
-  })
+  const firstEscalationTarget = firstEscalationRoleCode === 'external_client_rep'
+    ? await seedClientRepActor(app, { n, clientId: org.clientId })
+    : await seedStationActor(app, {
+        roleCode: firstEscalationRoleCode,
+        scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+      })
   const secondEscalationTarget = await seedStationActor(app, {
     roleCode: 'payroll_accountant',
     scopes: [{ kind: 'department', ref: org.openDepartmentId }],
@@ -96,7 +106,7 @@ async function seedInstanceAtFirstStation(n: number): Promise<EscalationWorld> {
         stationKind: 'supervisor',
         roleCode: 'department_head',
         turnaroundSlaHours: 24,
-        escalatesToRoleCode: 'hr',
+        escalatesToRoleCode: firstEscalationRoleCode,
       },
       {
         sequence: 3,
@@ -128,6 +138,8 @@ async function seedInstanceAtFirstStation(n: number): Promise<EscalationWorld> {
 
   return {
     sheetId: sheet.id,
+    clientId: org.clientId,
+    sheetDate: '2026-05-05',
     departmentId: org.openDepartmentId,
     recordId: record.id,
     instanceId,
@@ -181,6 +193,23 @@ describe('gates/p6 · escalation-idempotent for daily-sheet instances', () => {
     )
     expect(rows[0]?.current_station_id).toBe(world.firstStationId)
     expect(rows[0]?.escalated_at?.toISOString()).toBe(asOf.toISOString())
+  })
+
+  it('routes an escalation to an external role holder through the client portal', async () => {
+    const world = await seedInstanceAtFirstStation(9610, 'external_client_rep')
+    const asOf = new Date('2026-05-10T12:00:00Z')
+    await setInstanceStationAge(world.instanceId, new Date(asOf.getTime() - 25 * 3_600_000))
+
+    const escalated = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf.toISOString()))
+    expect(escalated).toBe(1)
+    const { rows } = await ownerPool().query<{ link: string | null }>(
+      `SELECT link FROM notification
+        WHERE kind = 'sla_breach' AND recipient_user_id = $1 AND entity_id = $2`,
+      [world.firstEscalationTarget.userAccountId, world.sheetId],
+    )
+    expect(rows).toEqual([{
+      link: `/portal/client-daily?department_id=${world.departmentId}&date=${world.sheetDate}`,
+    }])
   })
 
   it('does not re-notify a sheet that remains at the same station on the next day', async () => {

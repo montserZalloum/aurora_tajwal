@@ -1,5 +1,5 @@
 import { Money, RULE_KINDS, SCOPE_LEVELS, type RuleKind } from '@tajwal/contracts'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createContractCohortSource } from '../../../src/kernel/identity/index.js'
 import {
   createActivationService,
@@ -29,6 +29,8 @@ import {
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+
+afterEach(() => vi.useRealTimers())
 
 /**
  * RE-008 / PD-568 (26 Sep 2026, owner decision 2) — the real dry-run preview.
@@ -302,6 +304,14 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
     // (two rest days in one contract-period, one before `effective_from`, one on/after
     // it, so AFTER prices TWO windows for the SAME `rest_day_work|rest_day` key while
     // BEFORE prices only one) and proves three independently-computed numbers agree.
+    // The two-window case needs one day before today's effective date. If the suite
+    // happens to run on day 1, pin the business clock to day 2 so the same falsifier
+    // remains meaningful instead of failing because the calendar has no earlier day.
+    const wallToday = today()
+    if (wallToday.slice(8, 10) === '01') {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(`${wallToday.slice(0, 7)}-02T12:00:00.000Z`))
+    }
     const period = today().slice(0, 7)
     const todayStr = today()
     const todayDay = Number(todayStr.slice(8, 10))

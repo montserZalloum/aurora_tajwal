@@ -105,7 +105,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
     )
     expect(notifications).toContainEqual(expect.objectContaining({
       recipient_user_id: world.approver.userAccountId,
-      link: `/portal/client/daily?department_id=${world.org.openDepartmentId}&date=${sheet.entryDate}`,
+      link: `/portal/client-daily?department_id=${world.org.openDepartmentId}&date=${sheet.entryDate}`,
     }))
   })
 

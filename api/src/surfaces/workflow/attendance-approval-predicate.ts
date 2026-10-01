@@ -5,6 +5,7 @@ import {
   type AttendanceDayApproval,
 } from '../../kernel/approval/index.js'
 import type { Tx } from '../../platform/db/tx.js'
+import { isAttendanceChainValid } from './chain.service.js'
 import { loadDailySheetSnapshots } from './sheet-fingerprint.js'
 
 export type { AttendanceApprovalReason, AttendanceApprovalScope, AttendanceDayApproval }
@@ -123,6 +124,15 @@ export async function readAttendanceDayApprovals(
     values,
   )
 
+  // Validate each configured chain once for this read. A client chain may remain
+  // dated and present after its preparer role loses the manage permission required
+  // by §6.3; such a day is a chain blocker, not an unsigned sheet.
+  const chainValidity = new Map<string, boolean>()
+  const chainIds = [...new Set(rows.flatMap((row) => row.effective_client_chain_id ? [row.effective_client_chain_id] : []))]
+  for (const chainId of chainIds) {
+    chainValidity.set(chainId, await isAttendanceChainValid(tx, chainId))
+  }
+
   const sheetIds = [...new Set(rows.flatMap((row) => row.daily_sheet_id ? [row.daily_sheet_id] : []))]
   const snapshots = await loadDailySheetSnapshots(tx, sheetIds)
 
@@ -133,7 +143,7 @@ export async function readAttendanceDayApprovals(
       : null
     if (!row.department_id) {
       reason = 'no_department'
-    } else if (!row.effective_client_chain_id) {
+    } else if (!row.effective_client_chain_id || !chainValidity.get(row.effective_client_chain_id)) {
       reason = 'no_chain'
     } else if (!row.daily_sheet_id) {
       reason = 'no_sheet'

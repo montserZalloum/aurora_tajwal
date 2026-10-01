@@ -62,8 +62,8 @@ async function secondCommercialContract(clientId: string, n: number, validFrom: 
   await ownerPool().query(
     `INSERT INTO commercial_contract
        (id, legal_entity_id, client_id, code, valid_from, special_month_billing_face,
-        billable_default, client_approval_enabled, external_reverify_days, status, created_by)
-     SELECT $1, legal_entity_id, $2, $3, $4::date, 'value', true, false, 90, 'active', 'fixture'
+        billable_default, external_reverify_days, status, created_by)
+     SELECT $1, legal_entity_id, $2, $3, $4::date, 'value', true, 90, 'active', 'fixture'
        FROM client WHERE id = $2`,
     [id, clientId, `CMCB-${n}`, validFrom],
   )

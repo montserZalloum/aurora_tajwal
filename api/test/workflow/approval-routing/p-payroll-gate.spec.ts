@@ -32,6 +32,7 @@ import { seedChainFixture } from '../../fixtures/p6/chains.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedRoutingWorld } from './fixtures.js'
+import { seedPermissions } from '../../../db/seed/access-control.js'
 
 const PERIOD = '2026-09'
 const HOURS = 8 * 60 * 60
@@ -62,6 +63,16 @@ function unapprovedEntry(error: unknown): Record<string, unknown> | undefined {
 }
 
 class RollbackPreview extends Error {}
+
+async function grantPreparerManagePermission(): Promise<void> {
+  await seedPermissions()
+  await ownerPool().query(
+    `INSERT INTO role_permission (role_id, permission_id)
+     SELECT r.id, p.id FROM role r CROSS JOIN permission p
+      WHERE r.code = 'site_supervisor' AND p.code = 'attendance.attendance_record.manage'
+     ON CONFLICT DO NOTHING`,
+  )
+}
 
 describe('PD-656 · attendance approval payroll and settlement gates', () => {
   let app: TestApp
@@ -177,6 +188,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
         { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
       ],
     })
+    await grantPreparerManagePermission()
     const cycle = await seedPayCycleFixture({
       kind: 'free_date',
       periodStart: '2026-09-01',
@@ -226,6 +238,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
         { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
       ],
     })
+    await grantPreparerManagePermission()
     const cycle = await seedPayCycleFixture({
       kind: 'free_date',
       periodStart: '2026-09-01',
@@ -445,6 +458,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
         { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
       ],
     })
+    await grantPreparerManagePermission()
 
     const predicate = await readAttendanceDayApprovals(ownerPool(), {
       legalEntityId: org.legalEntityId,

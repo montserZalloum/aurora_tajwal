@@ -20,6 +20,7 @@ import { humanDate } from '../../platform/time.js'
 import { recipientsForRoleWithinScope } from './approval.service.js'
 import type { EscalationJob } from './index.js'
 import { createNotificationRouter } from './notifications.factories.js'
+import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { resolveActiveRoleHoldersInScope } from './notifications/router.js'
 import { reconcileLiveApprovalSheets } from './sheet-recheck.js'
 
@@ -100,30 +101,34 @@ async function sweepDailySheetInstanceBreaches(tx: Tx, asOf: string, day: string
 
   const router = createNotificationRouter()
   for (const group of groups.values()) {
-    const recipients = await recipientsForRoleWithinScope(tx, group.escalates_to_role_id!, {
-      departmentId: group.department_id,
-      siteId: group.site_id,
-      clientId: group.client_id,
-      legalEntityId: group.legal_entity_id,
-    })
-    if (recipients.length === 0) continue
-    for (const row of group.sheets) {
-      await router.notify(
-        {
-          kind: 'sla_breach',
-          severity: 'warning',
-          entity: { type: 'daily_sheet', id: row.daily_sheet_id },
-          recipients: { userIds: recipients },
-          titleAr: 'تجاوز كشف الاعتماد المهلة الزمنية',
-          bodyAr: `تجاوز كشف ${row.department_name_ar} بتاريخ ${humanDate(row.sheet_date)} مهلة المحطة المحددة`,
-          link: row.station_kind === 'client_rep'
-            ? `/portal/client/daily?department_id=${row.department_id}&date=${row.sheet_date}`
-            : `/attendance/approval-inbox?sheet_id=${row.daily_sheet_id}`,
-          dedupeKey: `daily-sheet-sla:${row.instance_id}:${row.cycle}:${day}`,
-          sourceRef: { instance_id: row.instance_id, cycle: row.cycle, daily_sheet_id: row.daily_sheet_id },
-        },
-        tx,
-      )
+    for (const realm of ['external', 'staff'] as const) {
+      const recipients = await recipientsForRoleWithinScope(tx, group.escalates_to_role_id!, {
+        departmentId: group.department_id,
+        siteId: group.site_id,
+        clientId: group.client_id,
+        legalEntityId: group.legal_entity_id,
+      }, realm)
+      if (recipients.length === 0) continue
+      for (const row of group.sheets) {
+        await router.notify(
+          {
+            kind: 'sla_breach',
+            severity: 'warning',
+            entity: { type: 'daily_sheet', id: row.daily_sheet_id },
+            recipients: { userIds: recipients },
+            titleAr: 'تجاوز كشف الاعتماد المهلة الزمنية',
+            bodyAr: `تجاوز كشف ${row.department_name_ar} بتاريخ ${humanDate(row.sheet_date)} مهلة المحطة المحددة`,
+            link: dailySheetApprovalNotificationLink({
+              id: row.daily_sheet_id,
+              department_id: row.department_id,
+              sheet_date: row.sheet_date,
+            }, realm),
+            dedupeKey: `daily-sheet-sla:${row.instance_id}:${row.cycle}:${day}`,
+            sourceRef: { instance_id: row.instance_id, cycle: row.cycle, daily_sheet_id: row.daily_sheet_id },
+          },
+          tx,
+        )
+      }
     }
   }
   return rows.length
@@ -329,8 +334,9 @@ type DepartmentStatRow = { department_id: string; sla_breaches: string; blocking
  * expects THIS route, called with no month of its own, to count it on whatever real day the
  * suite runs. Bounding by `date_trunc('month', escalated_at) = date_trunc('month', now())`
  * would pass only in May of whatever year the suite happens to run in and fail every other
- * month — including today. `sla_breaches` therefore counts every `escalated_at IS NOT NULL`
- * row for the department, unbounded by month, so M9 case 4 is green on every date it runs.
+ * month — including today. `sla_breaches` therefore counts every live (`at_station` or
+ * `returned`) row with `escalated_at IS NOT NULL` for the department, unbounded by month,
+ * without counting completed or superseded history.
  */
 async function stats(query: { department_id?: string }, legalEntityId: string): Promise<ApprovalStatsResponse> {
   const departmentId = query.department_id ?? null
@@ -368,6 +374,7 @@ async function stats(query: { department_id?: string }, legalEntityId: string): 
             (SELECT count(*) FROM approval_instance ai
               JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
               WHERE ds.department_id = d.id AND ai.legal_entity_id = d.legal_entity_id
+                AND ai.state IN ('at_station', 'returned')
                 AND ai.escalated_at IS NOT NULL) AS sla_breaches,
             (SELECT count(*) FROM review_queue_item qi
               WHERE qi.legal_entity_id = d.legal_entity_id AND qi.department_id = d.id

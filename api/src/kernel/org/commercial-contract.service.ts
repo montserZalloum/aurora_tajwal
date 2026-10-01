@@ -43,7 +43,7 @@ import { findOverlappingContract, onlyRow, withOverlapMapped } from './support.j
 const COLUMNS = `id, legal_entity_id, client_id, code,
   valid_from::text AS valid_from, valid_to::text AS valid_to,
   price_list_id, invoice_template_id, holiday_recognition_policy_id,
-  special_month_billing_face, billable_default, client_approval_enabled,
+  special_month_billing_face, billable_default,
   external_reverify_days, supersedes_commercial_contract_id, quotation_id,
   correction_policy, status, created_by, created_at::text AS created_at,
   bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate::text AS tax_rate,
@@ -75,10 +75,10 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
           const { rows } = await tx.query<CommercialContractRow>(
             `INSERT INTO commercial_contract
                (id, legal_entity_id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
-                special_month_billing_face, billable_default, client_approval_enabled,
+                special_month_billing_face, billable_default,
                 external_reverify_days, correction_policy, status, created_by)
-             SELECT $1, c.legal_entity_id, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14
-               FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($15::text, default_legal_entity_id())
+             SELECT $1, c.legal_entity_id, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13
+               FROM client c WHERE c.id = $2 AND c.legal_entity_id = COALESCE($14::text, default_legal_entity_id())
              RETURNING ${COLUMNS}`,
             [
               id,
@@ -90,7 +90,6 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               input.invoice_template_id,
               input.special_month_billing_face,
               input.billable_default,
-              input.client_approval_enabled,
               input.external_reverify_days,
               input.correction_policy,
               input.status,
@@ -125,9 +124,8 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
             `UPDATE commercial_contract
                 SET code = $2, valid_from = $3::date, valid_to = $4::date, price_list_id = $5,
                     invoice_template_id = $6, special_month_billing_face = $7, billable_default = $8,
-                    client_approval_enabled = $9, external_reverify_days = $10,
-                    correction_policy = $11, status = $12
-              WHERE id = $1 AND legal_entity_id = COALESCE($13::text, default_legal_entity_id())
+                    external_reverify_days = $9, correction_policy = $10, status = $11
+              WHERE id = $1 AND legal_entity_id = COALESCE($12::text, default_legal_entity_id())
               RETURNING ${COLUMNS}`,
             [
               id,
@@ -138,7 +136,6 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               input.invoice_template_id,
               input.special_month_billing_face,
               input.billable_default,
-              input.client_approval_enabled,
               input.external_reverify_days,
               input.correction_policy,
               input.status,
@@ -188,7 +185,6 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
       input.invoice_template_id !== undefined ? input.invoice_template_id : predecessor.invoice_template_id
     const specialMonthBillingFace = input.special_month_billing_face ?? predecessor.special_month_billing_face
     const billableDefault = input.billable_default ?? predecessor.billable_default
-    const clientApprovalEnabled = input.client_approval_enabled ?? predecessor.client_approval_enabled
     const externalReverifyDays = input.external_reverify_days ?? predecessor.external_reverify_days
     const correctionPolicy = input.correction_policy !== undefined ? input.correction_policy : predecessor.correction_policy
     const status = input.status ?? predecessor.status
@@ -206,13 +202,13 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
           const { rows } = await tx.query<CommercialContractRow>(
             `INSERT INTO commercial_contract
                (id, legal_entity_id, client_id, code, valid_from, valid_to, price_list_id, invoice_template_id,
-                special_month_billing_face, billable_default, client_approval_enabled,
+                special_month_billing_face, billable_default,
                 external_reverify_days, correction_policy, status,
                 supersedes_commercial_contract_id, created_by,
                 bills_rest_pay, billing_class_multipliers, cost_basis, tax_rate, currency,
                 billing_invoice_basis, billing_terms_unconfirmed)
-             VALUES ($1, COALESCE($23::text, default_legal_entity_id()), $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                     $15, $16, $17::jsonb, $18, $19::numeric, $20, $21, $22)
+             VALUES ($1, COALESCE($22::text, default_legal_entity_id()), $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10, $11, $12, $13,
+                     $14, $15, $16::jsonb, $17, $18::numeric, $19, $20, $21)
              RETURNING ${COLUMNS}`,
             [
               id,
@@ -224,7 +220,6 @@ class CommercialContractRepository extends Repository<CommercialContractRow> {
               invoiceTemplateId,
               specialMonthBillingFace,
               billableDefault,
-              clientApprovalEnabled,
               externalReverifyDays,
               correctionPolicy,
               status,

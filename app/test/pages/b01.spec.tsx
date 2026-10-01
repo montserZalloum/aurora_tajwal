@@ -383,7 +383,7 @@ describe('B-1 reports approval exclusions from the parsed billing-run contract (
     const text = incomplete.textContent ?? ''
     expect(text).toContain('اعتماد الكشوف اليومية غير مكتمل: 2')
     expect(text).toContain('كشف غير موقّع: 1')
-    expect(text).toContain('بلا سلسلة اعتماد: 1')
+    expect(text).toContain('بلا سلسلة اعتماد سارية: 1')
     expect(incomplete.parentElement?.parentElement?.className).toContain('border-red-300')
   })
 })

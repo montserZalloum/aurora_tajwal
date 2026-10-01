@@ -248,6 +248,26 @@ describe('I · daily-sheet inbox and station queue', () => {
       in_flight: 1,
     }))
 
+    const completed = await world.approver.agent.post(`/api/approvals/${world.final.id}/act`).send({
+      subject_kind: 'daily_sheet',
+      subject_ref: sheet.id,
+      decision: 'approve',
+      route: [],
+    })
+    expect(completed.status, completed.text).toBe(200)
+    await ownerPool().query(
+      'UPDATE approval_instance SET escalated_at = now() WHERE daily_sheet_id = $1',
+      [sheet.id],
+    )
+    const completedStats = await world.approver.agent.get(
+      `/api/approvals/stats?department_id=${world.org.openDepartmentId}`,
+    )
+    expect(completedStats.status, completedStats.text).toBe(200)
+    expect(completedStats.body.departments).toContainEqual(expect.objectContaining({
+      department_id: world.org.openDepartmentId,
+      sla_breaches: 0,
+    }))
+
     await ownerPool().query('UPDATE approval_chain SET valid_to = $2::date WHERE id = $1', [
       world.chain.chainId,
       '2026-02-01',

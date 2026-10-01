@@ -443,6 +443,23 @@ async function validateClientChain(
   return errors
 }
 
+/** The payroll approval predicate uses the same §6.3 rules as chain resolution.
+ *  A configured chain is not usable when its preparer role loses
+ *  `attendance.attendance_record.manage`, even though the dated chain row still
+ *  exists. */
+export async function isAttendanceChainValid(runner: Queryable, chainId: string): Promise<boolean> {
+  const chain = await loadChainDbRow(runner, chainId)
+  if (!chain) return false
+  const stations = await loadStations(runner, chainId)
+  return (await validateClientChain(
+    runner,
+    chain.legal_entity_id,
+    chain.scope_kind,
+    chain.scope_ref,
+    stations,
+  )).length === 0
+}
+
 // ------------------------------------------------------------------- service
 
 export function createPgChainService(): ChainService {

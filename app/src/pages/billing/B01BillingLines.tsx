@@ -100,7 +100,7 @@ const APPROVAL_REASON_LABEL_AR: Record<Exclude<AttendanceApprovalReason, 'approv
   no_sheet: 'لم يُفتح الكشف',
   in_chain: 'بانتظار المحطة',
   returned: 'أُعيد إلى المحطة',
-  no_chain: 'بلا سلسلة اعتماد',
+  no_chain: 'بلا سلسلة اعتماد سارية',
   no_department: 'سجل بلا قسم — لا كشف يومي له',
   changed_after_approval: 'تغيّر بعد اكتمال الاعتماد',
   changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',

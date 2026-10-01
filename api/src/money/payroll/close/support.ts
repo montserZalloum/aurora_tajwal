@@ -203,7 +203,7 @@ const UNAPPROVED_REASON_LABEL_AR: Record<Exclude<AttendanceApprovalReason, 'appr
   no_sheet: 'لا يوجد كشف',
   in_chain: 'في سلسلة الاعتماد',
   returned: 'مُعاد',
-  no_chain: 'بلا سلسلة',
+  no_chain: 'بلا سلسلة اعتماد سارية',
   no_department: 'سجل بلا قسم — لا كشف يومي له',
   changed_after_approval: 'تغيّر بعد الاعتماد',
   changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',

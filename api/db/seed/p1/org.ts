@@ -123,9 +123,9 @@ async function seedClients(): Promise<void> {
     await pool.query(
       `INSERT INTO commercial_contract
          (id, legal_entity_id, client_id, code, valid_from, valid_to,
-          special_month_billing_face, billable_default, client_approval_enabled,
+          special_month_billing_face, billable_default,
           status, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4::date, $5::date, $6, $7, $8, $9)
        ON CONFLICT DO NOTHING`,
       [
         commercialContractId(client.contractNo),
@@ -135,7 +135,6 @@ async function seedClients(): Promise<void> {
         client.to,
         face,
         client.billableDefault,
-        client.clientApproval,
         status,
         SEED_ACTOR,
       ],

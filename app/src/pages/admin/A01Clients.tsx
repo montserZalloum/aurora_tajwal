@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   Briefcase, Plus, CalendarRange, CalendarDays, History, Percent,
-  ShieldCheck, FileText, FilePlus, Search, Archive, ArchiveRestore, GitBranch, Pencil, AlertTriangle, Lock,
+  FileText, FilePlus, Search, Archive, ArchiveRestore, GitBranch, Pencil, AlertTriangle, Lock,
 } from 'lucide-react'
 import {
   commercialContractSuccessorSchema,
@@ -109,7 +109,6 @@ type ContractForm = {
   invoiceTemplateId: string
   face: SpecialMonthBillingFace
   billable: boolean
-  approval: boolean
   reverifyDays: string
   correction: string
   status: ClientStatus
@@ -123,7 +122,6 @@ function formOf(row: CommercialContractRow): ContractForm {
     invoiceTemplateId: row.invoice_template_id ?? '',
     face: row.special_month_billing_face,
     billable: row.billable_default,
-    approval: row.client_approval_enabled,
     reverifyDays: String(row.external_reverify_days),
     correction: row.correction_policy ?? '',
     status: row.status,
@@ -143,7 +141,6 @@ const FIRST_CONTRACT_FORM: ContractForm = {
   invoiceTemplateId: '',
   face: 'value',
   billable: true,
-  approval: false,
   reverifyDays: '90',
   correction: '',
   status: 'active',
@@ -277,12 +274,10 @@ function ContractTermsFields({
           onChange={(e) => setForm({ ...form, billable: e.target.checked })}
           label="فوترة افتراضية للساعات"
         />
-        <Checkbox
-          checked={form.approval}
-          onChange={(e) => setForm({ ...form, approval: e.target.checked })}
-          label="يتطلب اعتماد العميل على الكشوف"
-        />
       </div>
+      <Callout tone="slate" title="اعتماد العميل" className="col-span-2">
+        مشاركة العميل تُحدد بمحطة «ممثل العميل» في سلسلة الاعتماد، وليس بخيار مستقل في العقد.
+      </Callout>
     </>
   )
 }
@@ -487,7 +482,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       invoice_template_id: createForm.invoiceTemplateId === '' ? null : createForm.invoiceTemplateId,
       special_month_billing_face: createForm.face,
       billable_default: createForm.billable,
-      client_approval_enabled: createForm.approval,
       external_reverify_days: parseIntegerInput(createForm.reverifyDays),
       correction_policy: createForm.correction === '' ? null : createForm.correction,
       status: createForm.status,
@@ -522,7 +516,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       invoice_template_id: editForm.invoiceTemplateId === '' ? null : editForm.invoiceTemplateId,
       special_month_billing_face: editForm.face,
       billable_default: editForm.billable,
-      client_approval_enabled: editForm.approval,
       external_reverify_days: parseIntegerInput(editForm.reverifyDays),
       correction_policy: editForm.correction === '' ? null : editForm.correction,
       status: editForm.status,
@@ -567,9 +560,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       changed.special_month_billing_face = successorForm.face
     }
     if (successorForm.billable !== current.billable_default) changed.billable_default = successorForm.billable
-    if (successorForm.approval !== current.client_approval_enabled) {
-      changed.client_approval_enabled = successorForm.approval
-    }
     const nextDays = parseIntegerInput(successorForm.reverifyDays)
     if (Number.isFinite(nextDays) && nextDays !== current.external_reverify_days) {
       changed.external_reverify_days = nextDays
@@ -773,20 +763,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Stat label="عدد المواقع" value={<Num value={sitesQuery.data?.total_row_count ?? 0} kind="int" />} />
                   <Stat label="إعادة تحقق ممثلي العميل (يوم)" value={<Num value={current.external_reverify_days} kind="int" />} />
                 </div>
-                <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+                <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
                   <ReadOnly
                     label="فوترة افتراضية للساعات"
                     refId="FR-BIL-4"
                     value={current.billable_default ? 'مفعّلة' : 'معطّلة'}
-                  />
-                  <ReadOnly
-                    label="يتطلب اعتماد العميل على الكشوف"
-                    value={
-                      <span className="flex items-center gap-1.5">
-                        <ShieldCheck className="w-3 h-3 text-slate-400" />
-                        {current.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
-                      </span>
-                    }
                   />
                   <ReadOnly
                     label="سياسة التصحيح"
@@ -818,7 +799,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <span>
                       {version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
                       {' · '}وجه الشهر الخاص: {SPECIAL_MONTH_BILLING_FACE_LABEL_AR[version.special_month_billing_face]}
-                      {' · '}اعتماد العميل: {version.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
                     </span>
                   ),
                   tone: (version.id === current?.id ? 'blue' : 'slate') as 'blue' | 'slate',

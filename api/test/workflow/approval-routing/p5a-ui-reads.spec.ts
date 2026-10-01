@@ -296,7 +296,7 @@ describe('P5a · approval-routing UI reads', () => {
 
     await ownerPool().query('UPDATE approval_chain SET valid_to = DATE \'2026-02-01\' WHERE id = $1', [world.chain.chainId])
     const missing = dailySheetApprovalResponseSchema.parse((await world.preparer.agent.get(`/api/daily-sheets/${sheet.id}/approval`)).body)
-    expect(missing).toMatchObject({ state: 'unsigned', chain_status: 'missing', chain_id: null, chain_stations: [], allowed_next: [] })
+    expect(missing).toMatchObject({ state: 'no_chain', chain_status: 'missing', chain_id: null, chain_stations: [], allowed_next: [] })
   })
 
   it('returns group action station and edit authority separately from the current station after a rejection', async () => {
@@ -460,7 +460,7 @@ describe('P5a · approval-routing UI reads', () => {
     expect(clientNotices).toEqual([expect.objectContaining({
       recipient_user_id: client.approver.userAccountId,
       kind: 'approval_arrived',
-      link: `/portal/client/daily?department_id=${client.org.openDepartmentId}&date=${clientSheet.entryDate}`,
+      link: `/portal/client-daily?department_id=${client.org.openDepartmentId}&date=${clientSheet.entryDate}`,
     })])
   })
 

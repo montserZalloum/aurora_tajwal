@@ -52,7 +52,6 @@ const CONTRACT_WITHOUT_BILLING_FIELDS: CommercialContractRow = {
   holiday_recognition_policy_id: null,
   special_month_billing_face: 'value',
   billable_default: true,
-  client_approval_enabled: false,
   external_reverify_days: 90,
   supersedes_commercial_contract_id: null,
   quotation_id: null,
