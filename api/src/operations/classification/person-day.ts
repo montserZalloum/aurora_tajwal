@@ -24,6 +24,7 @@ import {
   openQueueItemId,
   queueItemSlaFor,
 } from '../attendance/records/records-support.js'
+import { effectiveSegmentPredicateForDay } from '../attendance/segments/effective-segments.js'
 
 /**
  * P4-T08 — the person-day compliance layer (spec §2.7–§2.8, FR-EMP-16, FR-ATT-9,
@@ -858,7 +859,7 @@ async function loadDayRowsForGroups(
            FROM punch_pair p
           WHERE p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE dc.person_id = ANY($1::text[])
         AND dc.entry_date = ANY($2::date[])

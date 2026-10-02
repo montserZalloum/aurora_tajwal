@@ -61,6 +61,7 @@ import {
 import { buildAuthorisationSplitService } from './third-pass-authorisation.js'
 import { buildClassificationTraceBuilder } from './trace-builder.js'
 import { reconcileClassificationCoverage } from './coverage-reconcile.js'
+import { effectiveSegmentPredicateForDay } from '../attendance/segments/effective-segments.js'
 
 /**
  * P4-T09 — the classification runner (spec §2.9, §4). `runner.ts` owns the ORCHESTRATION
@@ -1844,7 +1845,7 @@ const RECORD_JOINS = `
       FROM punch_pair p
      WHERE p.person_id = ar.person_id
        AND p.employment_contract_id = ar.employment_contract_id
-       AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+       AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
   ) pp ON TRUE
 `
 

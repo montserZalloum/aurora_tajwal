@@ -6,7 +6,7 @@ import {
 } from '../../kernel/approval/index.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { isAttendanceChainValid } from './chain.service.js'
-import { loadDailySheetSnapshots } from './sheet-fingerprint.js'
+import { loadDailySheetSnapshots, sheetFingerprintsMatch } from './sheet-fingerprint.js'
 
 export type { AttendanceApprovalReason, AttendanceApprovalScope, AttendanceDayApproval }
 
@@ -152,7 +152,13 @@ export async function readAttendanceDayApprovals(
     } else if (row.instance_state === 'at_station') {
       reason = 'in_chain'
     } else if (row.instance_state === 'completed') {
-      reason = currentFingerprint !== null && row.approved_fingerprint === currentFingerprint
+      // The comparison is the version-aware one, not string equality: a pre-deploy
+      // (v1) approval must keep comparing in v1 or the deploy would re-open every
+      // approved sheet, while a v2 approval also has to notice an open
+      // `segment_conflict` (PD-673 §15.4). `currentFingerprint` stays as the
+      // presence test it was — a sheet with no snapshot cannot be approved.
+      reason = currentFingerprint !== null &&
+        sheetFingerprintsMatch(row.approved_fingerprint, snapshots.get(row.daily_sheet_id)?.rows ?? [])
         ? 'approved'
         : 'changed_after_approval'
     } else {

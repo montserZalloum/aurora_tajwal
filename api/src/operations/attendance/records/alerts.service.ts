@@ -11,6 +11,7 @@ import type { AlertsService } from '../index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { legalEntityCodeById, openQueueItemId, queryable, queueItemSlaFor } from './records-support.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 
 /** spec.md:351 — thresholds in seconds, never hard-coded by the client (they ride the
  *  response too, as `threshold_seconds`). */
@@ -64,7 +65,7 @@ async function contributionsFor(
          SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
            FROM punch_pair p
           WHERE p.person_id = ar.person_id AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date = $2::date AND ar.legal_entity_id = $3
       ORDER BY ar.employment_contract_id`,
@@ -229,7 +230,7 @@ async function geographicCandidates(
          SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
            FROM punch_pair p
           WHERE p.person_id = ar.person_id AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date = $2::date AND ar.legal_entity_id = $3
       ORDER BY COALESCE(pp.in_at, ar.manual_in_at) ASC NULLS LAST, ar.employment_contract_id`,

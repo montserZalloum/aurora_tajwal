@@ -592,7 +592,26 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
 
     const record = await recordFor(world.contract.id, ENTRY_DATE)
     expect(record, 'both person-owned pairs must reach the day record').toBeDefined()
-    expect(record?.device_seconds, '(07:02→15:04:30) + (15:04→next-day 06:59:30)').toBe(86_280)
+    // PD-673 R7 CHANGED THIS EXPECTATION, and the old value was the bug. The file's punches are
+    // 07:02 in, 15:04 in, 15:04:30 out, then next-day 06:59:30 out — so the two `roster_window`
+    // pairs are 07:02→15:04:30 and 15:04→next-day 06:59:30, and they OVERLAP BY 30 SECONDS. The
+    // old 86,280 was the §3 double count: two overlapping segments summed into one day.
+    //
+    // R7 decides a residual overlap is a conflict and never a sum («two device pairs overlapping
+    // → create a `segment_conflict`, never sum, never auto-supersede»), so the SECOND pair is
+    // now stored HELD and the day is the first pair's 8 h 2 min 30 s. §15.2 lists this row
+    // explicitly: an overlapping device pair, «including another device pair after cleaning».
+    // See `gates/inout/segment-arrival.spec.ts` for the same rule at the unit grain.
+    expect(record?.device_seconds, 'the HELD pair contributes nothing — it is evidence, not attendance').toBe(28_950)
+    const { rows: heldRows } = await ownerPool().query<{ held: string }>(
+      'SELECT count(*)::text AS held FROM punch_pair WHERE person_id = $1 AND entry_date = $2::date AND held_by_item_id IS NOT NULL',
+      [world.worker.id, ENTRY_DATE],
+    )
+    expect(
+      Number(heldRows[0]?.held ?? '0'),
+      'and the overlapping pair is HELD rather than dropped (R2: evidence is never deleted), so ' +
+        'the overlap is reviewed instead of paid twice',
+    ).toBe(1)
     expect(record?.payable_seconds ?? 0).toBeGreaterThan(0)
   })
 })

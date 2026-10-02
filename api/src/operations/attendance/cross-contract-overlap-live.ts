@@ -4,6 +4,7 @@ import {
   summarizeCrossDateContractIntervals,
   type AttendanceInterval,
 } from './cross-contract-overlap.js'
+import { effectiveSegmentPredicateForDay } from './segments/effective-segments.js'
 
 export type LiveAttendanceIntervalRow = {
   entry_date: string
@@ -123,7 +124,7 @@ export async function liveCrossContractOverlap(
           WHERE p.legal_entity_id = ar.legal_entity_id
             AND p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE ar.legal_entity_id = $1 AND ar.person_id = $2
         AND ar.entry_date BETWEEN $3::date - 1 AND $3::date + 2

@@ -1324,6 +1324,8 @@ export type SeedPunchPairOptions = {
   importBatchId?: string | null
   reasonCodeId?: string | null
   note?: string | null
+  /** Optional caller-owned transaction — see the note at the INSERT below. */
+  tx?: { query: <T>(sql: string, values?: unknown[]) => Promise<{ rows: T[] }> }
 }
 
 /**
@@ -1458,7 +1460,13 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
     options.note ?? '',
   )
 
-  const { rows } = await ownerPool().query<PunchPairRow>(
+  // `tx` EXISTS FOR ONE REASON (PD-673 WS-C, migration 1151). The effective-segment exclusion
+  // constraint is DEFERRABLE INITIALLY DEFERRED, so an overlapping pair is refused at COMMIT —
+  // which means a spec that seeds an overlapping pair and supersedes it LATER, in a second
+  // transaction, now fails exactly as the database would fail a writer that did the same. The
+  // production writer does both in one transaction (offline-capture.ts:629-658), and this
+  // option lets a spec do the same instead of weakening the constraint to accommodate it.
+  const { rows } = await (options.tx ?? ownerPool()).query<PunchPairRow>(
     // `duration_seconds` is the CHECK's own expression, evaluated by the same database that
     // will then check it; `crosses_midnight` is GENERATED and therefore absent from the list.
     `INSERT INTO punch_pair

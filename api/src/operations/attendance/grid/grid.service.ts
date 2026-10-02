@@ -40,6 +40,7 @@ import { readAttendanceClassificationCoverage } from './classification-coverage-
 import { closedMonthDays } from './closed-month-days.js'
 import { fetchPersonDayAlertsForPeople, personMonth } from './person-month.service.js'
 import {
+  effectiveSegmentPredicateForDay,
   loadEffectiveSegments,
   loadOpenEvidence,
   segmentKey,
@@ -434,7 +435,7 @@ async function fetchRecords(
               FROM punch_pair p
              WHERE p.person_id = ar.person_id
                AND p.employment_contract_id = ar.employment_contract_id
-               AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+               AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
           ) pp ON TRUE
          WHERE ar.employment_contract_id = ANY($1) AND ar.entry_date BETWEEN $2 AND $3
       `,

@@ -352,3 +352,20 @@ export async function fullyExemptPeople(
   }
   return out
 }
+
+/**
+ * The WS-C arrival matrix's exempt carve-out (PD-673 R7's last sentence, R9): a fixed-pay
+ * exempt contract never gets a `segment_conflict`, halt or hold from its stray punches. It is
+ * the §12.0 predicate itself, per CONTRACT and on the held segment's own `entry_date` — a
+ * person exempt on a monthly contract stays attendance-based on a يوميات one. The
+ * transaction is not needed for the read: the predicate reads configuration (person flag,
+ * contract pay kind, the resolved rule), never the attendance rows the caller is writing.
+ */
+export async function conflictExemptForPerson(
+  _tx: unknown,
+  _personId: string,
+  contractId: string,
+  entryDate: string,
+): Promise<boolean> {
+  return isFixedPayExempt(contractId, entryDate)
+}
