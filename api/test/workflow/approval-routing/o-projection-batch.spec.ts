@@ -104,7 +104,7 @@ describe('O · instance-owned approval state and common-route batch', () => {
       [world.sheets[0]!.id],
     )
     expect(completedFingerprint[0]?.state).toBe('completed')
-    expect(completedFingerprint[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(completedFingerprint[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
   })
 
   it('rolls back every member and the batch row when a later sheet action fails', async () => {

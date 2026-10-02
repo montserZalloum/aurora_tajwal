@@ -852,7 +852,7 @@ describe('roster changes on an approved attendance day (PD-658 / PD-650)', () =>
     )
     expect(before).toHaveLength(1)
     expect(before[0]).toMatchObject({ cycle: 1, state: 'completed' })
-    expect(before[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(before[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
 
     await requestAndApprove(world, coverDraft(world))
 

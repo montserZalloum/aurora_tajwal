@@ -210,7 +210,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       'SELECT version FROM attendance_record WHERE id = $1', [proposedRecord.id],
     )
     expect(instance[0]?.state).toBe('completed')
-    expect(instance[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(instance[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
     expect(after[0]?.version).toBe(before[0]?.version)
   })
 })

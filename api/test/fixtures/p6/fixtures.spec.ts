@@ -166,6 +166,6 @@ describe('p6 fixtures · the shared attendance approval fixture uses the engine'
       [world.org.openDepartmentId, record.entryDate],
     )
     expect(rows[0]).toMatchObject({ state: 'completed' })
-    expect(rows[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(rows[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
   })
 })

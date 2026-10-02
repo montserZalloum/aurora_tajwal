@@ -174,7 +174,7 @@ describe('P7 · PD-657 full-chain billing approval gate', () => {
       [subject.org.openDepartmentId, record.entryDate],
     )
     expect(instance[0]?.state).toBe('completed')
-    expect(instance[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(instance[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
     const { rows: clientStations } = await ownerPool().query<{ count: number }>(
       `SELECT count(*)::int AS count FROM approval_station
         WHERE chain_id = $1 AND station_kind = 'client_rep'`,
@@ -279,7 +279,7 @@ describe('P7 · PD-657 full-chain billing approval gate', () => {
       [subject.org.openDepartmentId, record.entryDate],
     )
     expect(completed[0]?.state).toBe('completed')
-    expect(completed[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(completed[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
     const paid = await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
@@ -390,7 +390,7 @@ describe('P7 · PD-657 full-chain billing approval gate', () => {
     expect(firstLines).toHaveLength(1)
     expect(firstLines[0]).toMatchObject({ quantity_seconds: 8 * HOUR })
     expect(firstLines[0]?.approval_instance_id).toBeTruthy()
-    expect(firstLines[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(firstLines[0]?.approved_fingerprint).toMatch(/^v2:[a-f0-9]{64}$/)
     const invoices = createInvoiceService()
     const draft = await invoices.createDraft(request, billingCtx)
 
