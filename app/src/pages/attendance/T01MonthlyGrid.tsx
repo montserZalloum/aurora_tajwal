@@ -422,6 +422,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [pasteInput, setPasteInput] = useState<PasteInput | null>(null)
 
   const cellRefs = useRef(new Map<string, HTMLDivElement>())
+  /**
+   * Every cell node the ref factory has already seen. `setCellRef(key)` is a fresh
+   * callback each render, so React re-attaches it to the SAME node on every render; only
+   * a node not in this set is a genuine (virtualizer) remount whose focus may be restored.
+   */
+  const seenCellNodes = useRef(new WeakSet<HTMLDivElement>())
   const popoverRef = useRef<HTMLDivElement | null>(null)
   /** Mirrors `editor` for the ref callbacks below: a cell must never take focus from an open editor. */
   const editorRef = useRef<EditorState | null>(null)
@@ -480,6 +486,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   useEffect(() => {
     setSelectedDay(null)
   }, [departmentId, period])
+
+  // The day detail is a light popover: Escape or a press anywhere outside it closes it.
+  // A press on another day cell closes it too, and that cell's click re-selects.
+  const dayDetailRef = useRef<HTMLDivElement>(null)
+  const dayDetailOpen = selectedDay !== null
+  useEffect(() => {
+    if (!dayDetailOpen) return
+    function onPointerDown(e: PointerEvent) {
+      if (dayDetailRef.current && !dayDetailRef.current.contains(e.target as Node)) setSelectedDay(null)
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      // An open cell editor owns Escape (it cancels the edit).
+      if (e.key === 'Escape' && editorRef.current === null) setSelectedDay(null)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [dayDetailOpen])
 
   const manualEntry = useManualEntry()
   // Ctrl+D's fill-down writes N entries: no per-write invalidation, one at the end.
@@ -562,10 +589,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return (el: HTMLDivElement | null) => {
       if (el) {
         cellRefs.current.set(key, el)
+        const remount = !seenCellNodes.current.has(el)
+        seenCellNodes.current.add(el)
         // Only a REMOUNT of the logically-focused cell (the virtualizer scrolled it out and back)
         // restores focus — never while an editor is open, whose disabled inputs blur to <body>
         // during a pending write, and never during that write.
-        if (key === focusedKey && editorRef.current === null && !writePendingRef.current && document.activeElement === document.body) {
+        if (remount && key === focusedKey && editorRef.current === null && !writePendingRef.current && document.activeElement === document.body) {
           el.focus({ preventScroll: true })
         }
       } else {
@@ -905,11 +934,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {showLegend && (
         <Card title="دليل الرموز — أربع طبقات بكل خلية" icon={<BookOpenText className="w-3.5 h-3.5" />} refId="DS-57 · DS-59" className="shrink-0">
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] text-slate-600">
-            <LegendSwatch className="bg-red-50" label="غياب" />
-            <LegendSwatch className="bg-blue-50" label="إجازة معتمدة" />
-            <LegendSwatch className="bg-amber-50" label="عطلة رسمية" />
-            <LegendSwatch className="bg-slate-100" label="راحة / جمعة" />
-            <LegendSwatch className="bg-violet-50" label="خارج الروستر" />
+            <LegendSwatch className={KIND_TINT['غياب']} label="غياب" />
+            <LegendSwatch className={KIND_TINT['إجازة معتمدة']} label="إجازة معتمدة" />
+            <LegendSwatch className={KIND_TINT['عطلة رسمية']} label="عطلة رسمية" />
+            <LegendSwatch className={KIND_TINT['راحة']} label="راحة / جمعة" />
+            <LegendSwatch className={KIND_TINT['خارج الروستر']} label="خارج الروستر" />
             <div className="flex items-center gap-1.5"><CornerDemo /> تعديل يدوي / تجاوز (زاوية 4px)</div>
             <div className="flex items-center gap-1.5"><UnderlineDemo cls="border-b border-slate-300" /> آلي</div>
             <div className="flex items-center gap-1.5"><UnderlineDemo cls="border-b border-dashed border-blue-500" /> يدوي</div>
@@ -1262,6 +1291,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       */}
       {selectedDay && (
         <div
+          ref={dayDetailRef}
           // The detail is addressable (`day-detail`) only once the day read has answered:
           // its body — including the «لماذا هذا الرقم؟» action — is present with it, so a
           // consumer never reads a half-rendered panel.

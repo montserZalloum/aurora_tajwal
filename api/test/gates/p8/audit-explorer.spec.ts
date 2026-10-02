@@ -19,11 +19,12 @@ import { businessDateStart, nextBusinessDate } from '../../../src/platform/time.
  */
 
 describe('P8 audit explorer', () => {
-  it('returns exactly the seven picker kinds and searches real instances within the entity', async () => {
+  it('returns exactly the eight picker kinds and searches real instances within the entity', async () => {
     const world = await seedReportingWorld()
     try {
       expect(AUDIT_EXPLORER_KINDS).toEqual([
         'person', 'employment_contract', 'attendance_record', 'payslip', 'invoice', 'user_account', 'rule_set',
+        'review_queue_item',
       ])
       const explorer = createAuditExplorerService()
       const matches = auditExplorerEntitiesResponseSchema.parse(await explorer.entities({

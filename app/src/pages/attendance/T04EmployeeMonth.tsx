@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
-import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock } from 'lucide-react'
+import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock, Scale } from 'lucide-react'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
 import { Card, Callout } from '../../ui/Card'
@@ -109,9 +110,12 @@ function overlapTimeDisplay(seconds: number): string {
  * totals-only site the check degrades to the day sum and the UI must say which one
  * ran. The label map is the screen's only vocabulary for it.
  */
+// It names the METHOD, never a finding: `time_overlap` only says the punch times were
+// compared, so «تداخل» here would read as a detected overlap. A real one is a T-7
+// `attribution_ambiguous` item, not this field.
 const CONCURRENCY_CHECK_LABEL: Record<ConcurrencyCheckKind, string> = {
-  time_overlap: 'فحص التداخل الزمني',
-  day_sum_only: 'فحص مجموع اليوم فقط — لا أوقات بصمة في هذا الموقع',
+  time_overlap: 'بالنطاق الزمني',
+  day_sum_only: 'بمجموع اليوم فقط — لا أوقات بصمة في هذا الموقع',
 }
 function secondsCell(s: SecondsObject | null) {
   return s === null
@@ -204,6 +208,31 @@ function AttendanceSummaryRow({ summary }: { summary: AttendanceMonthSummary }) 
 
 /** A malformed `hours` string must not throw at RENDER and blank the whole strip
  *  (T-1's `isZeroHours`, same rule, same reason — there is no ErrorBoundary in app/src). */
+function LegendSwatch({ className, label }: { className: string; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className={cn('w-5 h-4 rounded border border-slate-300 shrink-0', className)} />
+      <span>{label}</span>
+    </div>
+  )
+}
+function LegendUnderline({ cls, label }: { cls: string; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className={cn('w-5 h-4 shrink-0', cls)} />
+      <span>{label}</span>
+    </div>
+  )
+}
+function LegendDot({ className, label }: { className: string; label: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', className)} />
+      <span>{label}</span>
+    </div>
+  )
+}
+
 function isZeroHours(hours: string): boolean {
   try {
     return Hours.fromDecimalHours(hours).isZero()
@@ -212,12 +241,24 @@ function isZeroHours(hours: string): boolean {
   }
 }
 
+/** `?period=` is honoured only in the `YYYY-MM` shape the month read expects. */
+const PERIOD_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const me = useMe()
   const canReadApproval = me.data?.permissions.includes('workflow.approval.read') === true
-  const [selectedPerson, setSelectedPerson] = useState<PersonRef | null>(null)
-  // Opens on the business clock's month (Asia/Amman); the picker reaches any year from there.
-  const [period, setPeriod] = useState(currentPeriod)
+  // A deep link (`?person=<id>&period=YYYY-MM`, e.g. from T-6) opens on that person and
+  // month. The link carries only the id; the chip's name comes from the month read below.
+  const [searchParams] = useSearchParams()
+  const [selectedPerson, setSelectedPerson] = useState<PersonRef | null>(() => {
+    const id = searchParams.get('person')
+    return id ? { id, name_ar: '', master_job_number: null } : null
+  })
+  // Opens on the linked month, else the business clock's month (Asia/Amman).
+  const [period, setPeriod] = useState(() => {
+    const linked = searchParams.get('period')
+    return linked && PERIOD_PARAM.test(linked) ? linked : currentPeriod()
+  })
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
 
@@ -247,9 +288,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    */
   const personDayQuery = usePersonDay(personId ?? null, period)
   const personDayRows = personDayQuery.data?.rows ?? []
+  const personDayCheckKinds = Array.from(new Set(personDayRows.map((row) => row.concurrency_check_kind)))
+  const mixedCheckKinds = personDayCheckKinds.length > 1
+  // The legal daily limit the rows were measured against, named only when every row agrees.
+  const statutoryDaySeconds = Array.from(new Set(personDayRows.map((row) => row.statutory_day_seconds)))
+  const legalDayLimit = statutoryDaySeconds.length === 1 ? hoursDisplay({ seconds: statutoryDaySeconds[0] }) : null
 
   const loading = !!personId && monthQuery.isPending
   const monthError = personId && monthQuery.isError ? monthQuery.error : null
+
+  // A linked person arrives as a bare id: name the chip from the server's month once it answers.
+  const pickerSelected: PersonRef | null =
+    selectedPerson && selectedPerson.name_ar === ''
+      ? (monthData ? { id: selectedPerson.id, name_ar: monthData.person_name_ar, master_job_number: monthData.job_no } : null)
+      : selectedPerson
 
   const daysArr = useMemo(
     () => Array.from({ length: monthData?.days_in_month ?? 0 }, (_, i) => i + 1),
@@ -273,7 +325,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               inputTestId={TESTIDS.t4.personSearchInput}
               optionTestId={TESTIDS.t4.personSearchOption}
               value={selectedPerson?.id ?? null}
-              selected={selectedPerson}
+              selected={pickerSelected}
               onChange={(next) => {
                 setSelectedPerson(next)
                 setDrawerDay(null)
@@ -349,10 +401,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             icon={<CalendarDays className="w-3.5 h-3.5" />}
             refId="§6.4.1 (T-4) · §5.4.4"
             dense
-            className="flex-1 min-h-0 flex flex-col"
-            bodyClass="flex-1 min-h-0 flex flex-col"
+            className="flex-1 flex flex-col"
+            bodyClass="flex-1 flex flex-col"
           >
-            <div dir="ltr" className="flex-1 min-h-0 overflow-auto">
+            <div data-testid={TESTIDS.t4.legend} className="flex flex-wrap gap-x-5 gap-y-2 px-2.5 py-2 border-b border-slate-200 text-[10px] text-slate-600">
+              <LegendSwatch className={KIND_TINT['غياب']} label="غياب" />
+              <LegendSwatch className={KIND_TINT['إجازة معتمدة']} label="إجازة معتمدة" />
+              <LegendSwatch className={KIND_TINT['عطلة رسمية']} label="عطلة رسمية" />
+              <LegendSwatch className={KIND_TINT['راحة']} label="راحة / جمعة" />
+              <LegendSwatch className={KIND_TINT['خارج الروستر']} label="خارج الروستر" />
+              <LegendUnderline cls="border-b border-slate-300" label="آلي" />
+              <LegendUnderline cls="border-b border-dashed border-blue-500" label="يدوي" />
+              <LegendUnderline cls="border-b border-dotted border-slate-400" label="مقترح" />
+              <LegendUnderline cls="border-b-[3px] border-double border-emerald-500" label="مرحّل" />
+              <LegendUnderline cls="border-b border-dashed border-violet-600" label="مصلح" />
+              <div className="flex items-center gap-1.5"><span className="w-0 h-0 border-t-[6px] border-l-[6px] border-t-amber-600 border-l-transparent" /> مُعدَّل — سُجّل تصحيح بعد إدخال الدوام</div>
+              <div className="flex items-center gap-1.5"><Lock className="w-3 h-3 text-slate-400" /> يوم مقفل</div>
+              <div className="flex items-center gap-1.5"><MoonStar className="w-3 h-3 text-indigo-500" /> وردية تعبر منتصف الليل</div>
+              <LegendDot className="bg-red-600" label="نقطة: غائب" />
+              <LegendDot className="bg-amber-500" label="نقطة: معلّق بانتظار المراجعة" />
+              <LegendDot className="bg-orange-500" label="نقطة: تأخير" />
+              <LegendSwatch className="bg-amber-100" label="الإجمالي الشخصي: أكثر من 16س" />
+              <LegendSwatch className="bg-red-100" label="الإجمالي الشخصي: أكثر من 24س" />
+              <LegendSwatch className="bg-blue-100" label="الإجمالي الشخصي: أكثر من عقد له سجل" />
+            </div>
+            <div dir="ltr" className="flex-1 overflow-auto">
               {/* day header */}
               <div dir="ltr" className="flex w-full min-w-max sticky top-0 z-20 bg-slate-50 border-b border-slate-200">
                 <div className="flex flex-1 min-w-0">
@@ -536,13 +609,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             Phase 4's person-day layer (spec §5, FR-EMP-16): the statutory split and the
             concurrency check actually run. Rendered only when the server supplied rows —
             an unavailable or empty answer is never turned into a client-computed zero.
+            It is a compliance view, not pay: a fully rostered 12 h day reads 8 + 4 here and
+            12 basic / 0 overtime in «إجماليات الشهر». Kept visually apart (grey dashed
+            section, neutral numbers) and never worded as «إضافي», which names paid overtime only.
           */}
           {(personDayRows.length > 0 || personDayQuery.error?.status === 403) && (
             <Card
-              title="تصنيف ساعات العمل لأغراض الامتثال"
-              icon={<UserCheck className="w-3.5 h-3.5" />}
+              title="الامتثال لساعات العمل القانونية"
+              icon={<Scale className="w-3.5 h-3.5" />}
               refId="§5.4.4 · FR-EMP-16 · §5.4.5"
               dense
+              className="bg-slate-50 border-dashed border-slate-300 shadow-none"
               bodyClass="p-2.5 space-y-2"
             >
               {personDayQuery.error?.status === 403 ? (
@@ -551,32 +628,38 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Callout>
               ) : (
               <div data-testid={TESTIDS.t4.personDayClassification} className="space-y-2">
-                <p className="text-[11px] text-slate-600">
-                  هذا التصنيف لأغراض التحقق من حدود ساعات العمل (اليوم القانوني). تبقى الأجور والفوترة لكل عقد؛ ويُوقف تشغيلها عند وجود تداخل حتى تصحيح الحضور.
-                </p>
+                <div className="rounded border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-600 space-y-0.5">
+                  <p className="font-bold text-slate-700">لأغراض الامتثال فقط — لا يغيّر الأجر مباشرة.</p>
+                  <p>
+                    تُجمع ساعات الموظف في اليوم من كل عقوده وتُقارَن بالحد اليومي القانوني
+                    {legalDayLimit !== null && <> (<span className="num">{legalDayLimit}</span> ساعات)</>}.
+                    الساعات فوق هذا الحد ليست ساعات إضافية مدفوعة؛ الأساسي والإضافي المستحق في «إجماليات الشهر» أعلاه.
+                  </p>
+                </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] text-slate-500">الفحص المطبَّق:</span>
-                  {Array.from(new Set(personDayRows.map((row) => row.concurrency_check_kind))).map((kind) => (
+                  <span className="text-[10px] text-slate-500">طريقة الفحص:</span>
+                  {personDayCheckKinds.map((kind) => (
                     <Badge key={kind} tone={kind === 'day_sum_only' ? 'amber' : 'blue'}>
                       {CONCURRENCY_CHECK_LABEL[kind]}
                     </Badge>
                   ))}
                   <span className="text-[10px] text-slate-400">
-                    عدد الأيام: <span className="num">{personDayQuery.data?.total_row_count ?? personDayRows.length}</span> — من GET /classification/person-day
+                    عدد الأيام: <span className="num">{personDayQuery.data?.total_row_count ?? personDayRows.length}</span>
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
                   {personDayRows.map((row) => (
-                    <div key={row.entry_date} data-testid={TESTIDS.t4.row} data-row-key={row.entry_date} className="border border-slate-200 rounded p-1.5 bg-slate-50">
+                    <div key={row.entry_date} data-testid={TESTIDS.t4.row} data-row-key={row.entry_date} className="border border-slate-200 rounded p-1.5 bg-white">
                       <div className="flex items-center justify-between gap-1">
                         <span className="num text-[10px] text-slate-500">{fmtDate(row.entry_date)}</span>
-                        <Badge tone={row.concurrency_check_kind === 'day_sum_only' ? 'amber' : 'blue'}>
-                          {row.concurrency_check_kind === 'day_sum_only' ? 'مجموع اليوم' : 'تداخل زمني'}
-                        </Badge>
+                        {/* The method is stated once above; a day repeats it only as the exception. */}
+                        {mixedCheckKinds && row.concurrency_check_kind === 'day_sum_only' && (
+                          <Badge tone="amber">مجموع اليوم</Badge>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 text-[10px] text-slate-600">
-                        <span>ضمن اليوم القانوني <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
-                        <span>فوق اليوم القانوني <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-amber-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
+                        <span>ضمن الحد اليومي القانوني <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>
+                        <span>فوق الحد اليومي القانوني <span className={cn('num font-bold', row.statutory_overtime_seconds > 0 ? 'text-slate-700' : 'text-slate-400')}>{hoursDisplay({ seconds: row.statutory_overtime_seconds })}</span></span>
                       </div>
                       {row.cross_contract_overlap_open && (
                         <div data-testid={TESTIDS.t4.overlapFlag} className="mt-1">

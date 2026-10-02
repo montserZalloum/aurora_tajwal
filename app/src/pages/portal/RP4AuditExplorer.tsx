@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   History, Search, User, Users, FileText, CalendarDays, Receipt, FileSpreadsheet, SlidersHorizontal,
-  ShieldCheck, GitCompare, ListFilter,
+  ShieldCheck, GitCompare, ListFilter, ListChecks,
 } from 'lucide-react'
 import {
   AUDIT_ACTION_LABEL_AR,
@@ -21,10 +21,10 @@ import { messageOf } from '../../lib/api-errors'
 import type { ScreenDef } from '../../nav/screens'
 import { usePage } from '../../api/query-plumbing'
 import { useAuditActors, useAuditDiff, useAuditEntities, useAuditTimeline } from '../../api/audit'
-import { auditFieldLabel } from './audit-field-labels'
+import { auditFieldLabel, auditValueLabel } from './audit-field-labels'
 
 // ── RP-4 · the audit explorer (spec §2.7, R-12/A-22) ────────────────────────
-// The picker's seven kinds, an instance search, the server's timeline, and a
+// The picker's kinds, an instance search, the server's timeline, and a
 // diff the SERVER computes — the client never compares before/after itself, so
 // a masked field can never leak through a client-side diff. Reads stay hidden
 // until the «show reads» toggle is on (R-12).
@@ -39,6 +39,7 @@ const KIND_LABELS: Record<AuditExplorerKind, { label: string; icon: React.ReactN
   invoice: { label: 'فاتورة', icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
   user_account: { label: 'مستخدم', icon: <Users className="w-3.5 h-3.5" /> },
   rule_set: { label: 'قاعدة', icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
+  review_queue_item: { label: 'بند مراجعة', icon: <ListChecks className="w-3.5 h-3.5" /> },
 }
 
 const TONE_BY_ACTION: Record<string, 'blue' | 'emerald' | 'red' | 'amber' | 'slate'> = {
@@ -52,6 +53,14 @@ const TONE_BY_ACTION: Record<string, 'blue' | 'emerald' | 'red' | 'amber' | 'sla
 function actionLabel(action: string): string {
   return AUDIT_ACTION_LABEL_AR[action as keyof typeof AUDIT_ACTION_LABEL_AR] ?? action
 }
+
+/** The server's specific name for the act (a T-7 «إقرار» stored as `update`), else the action. */
+function eventActionLabel(event: { action: string; action_detail_ar?: string | null }): string {
+  return event.action_detail_ar ?? actionLabel(event.action)
+}
+
+/** User-reference columns that do not end in `_id` but still hold a bare id. */
+const USER_REF_FIELDS = new Set(['assigned_to', 'resolved_by'])
 
 type FieldDiff = { field: string; label: string | null; before: React.ReactNode; after: React.ReactNode }
 
@@ -91,16 +100,18 @@ function displayValue(value: unknown): string {
   return JSON.stringify(value)
 }
 
-/** An id column never shows a bare ULID: the document's own label, else «(معرّف)». */
+/** An id column never shows a bare ULID: the document's own label, else «(معرّف)»; a
+ *  mapped code word (a queue status or decision) shows its Arabic name. */
 function idValue(
+  entityType: string,
   field: string,
   raw: unknown,
   document: Record<string, unknown> | undefined,
 ): React.ReactNode {
-  if (field.endsWith('_id') && typeof raw === 'string' && ULID_RE.test(raw)) {
+  if ((field.endsWith('_id') || USER_REF_FIELDS.has(field)) && typeof raw === 'string' && ULID_RE.test(raw)) {
     return documentLabel(document, field) ?? <span className="num text-slate-400">{IDENTIFIER_PLACEHOLDER}</span>
   }
-  return displayValue(raw)
+  return auditValueLabel(entityType, field, raw) ?? displayValue(raw)
 }
 
 /** Debounce the instance search so typing does not fire one request per keystroke. */
@@ -158,8 +169,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const diffRows: FieldDiff[] = (diff?.changed_fields ?? []).map((field) => ({
     field,
     label: auditFieldLabel(selectedEvent?.entity_type ?? entityType, field),
-    before: idValue(field, diff?.before[field], diff?.before),
-    after: idValue(field, diff?.after[field], diff?.after),
+    before: idValue(selectedEvent?.entity_type ?? entityType, field, diff?.before[field], diff?.before),
+    after: idValue(selectedEvent?.entity_type ?? entityType, field, diff?.after[field], diff?.after),
   }))
 
   // Reset selections and paging when switching the entity source or view mode.
@@ -183,7 +194,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         className={cn('text-xs font-bold bg-transparent border-0 p-0 cursor-pointer transition hover:text-blue-600 hover:underline underline-offset-2',
           selectedEvent?.id === event.id ? 'text-blue-700 underline' : 'text-slate-800')}
       >
-        <span>{event.entity_type_label_ar}</span><span className="mx-1 text-slate-400">·</span><span>{actionLabel(event.action)}</span>
+        <span>{event.entity_type_label_ar}</span><span className="mx-1 text-slate-400">·</span><span>{eventActionLabel(event)}</span>
       </button>
     ),
     actor: event.actor_display_name ?? '—',
@@ -299,7 +310,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Card title="تفاصيل الحدث" icon={<GitCompare className="w-3.5 h-3.5" />} className="flex-1 min-h-0 flex flex-col overflow-y-auto">
               <div className="grid grid-cols-4 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded p-2 shrink-0">
                 <Stat label="نوع السجل" value={selectedEvent.entity_type_label_ar} />
-                <Stat label="الإجراء" value={<Badge tone={TONE_BY_ACTION[selectedEvent.action] ?? 'slate'}>{actionLabel(selectedEvent.action)}</Badge>} />
+                <Stat label="الإجراء" value={<Badge tone={TONE_BY_ACTION[selectedEvent.action] ?? 'slate'}>{eventActionLabel(selectedEvent)}</Badge>} />
                 <Stat label="الفاعل" value={selectedEvent.actor_display_name ?? '—'} />
                 <Stat label="التاريخ والوقت" value={<span className="num">{fmtDateTime(selectedEvent.at)}</span>} />
                 <Stat label="رمز السبب" value={selectedEvent.reason_name_ar ? <Badge tone="emerald">{selectedEvent.reason_name_ar}</Badge> : <Badge tone="red">بدون سبب</Badge>} />

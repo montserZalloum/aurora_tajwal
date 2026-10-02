@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
-import { Clock, Plus, Pencil, AlertTriangle, LogOut, LogIn } from 'lucide-react'
+import { Clock, Plus, Pencil, AlertTriangle, LogOut, LogIn, X } from 'lucide-react'
 import { boundarySplit, createShiftTypeSchema } from '@tajwal/contracts'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -46,7 +46,9 @@ type FormState = {
   siteId: string
 }
 
-const emptyForm: FormState = { code: '', name: '', start: '07:00', end: '15:00', handover: '07:00', siteId: '' }
+// No handover by default: «no handover» is a choice (NULL), and a pre-filled time would
+// record a handover nobody picked. A native time input has no clear control, hence the ×.
+const emptyForm: FormState = { code: '', name: '', start: '07:00', end: '15:00', handover: '', siteId: '' }
 
 function formFromShift(s: ShiftTypeRow): FormState {
   return {
@@ -389,7 +391,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             hint="تقرر أي طاقم يملك اليوم العابر (BR-5) — اتركها فارغة لشفت لا يُسلَّم أبداً"
             error={modal.fieldError ?? undefined}
           >
-            <Input data-testid={TESTIDS.r1.handover} type="time" value={modal.form.handover} onChange={(e) => setForm({ handover: e.target.value })} numeric />
+            <div className="flex items-center gap-1">
+              <Input data-testid={TESTIDS.r1.handover} type="time" value={modal.form.handover} onChange={(e) => setForm({ handover: e.target.value })} numeric />
+              {modal.form.handover && (
+                <button
+                  data-testid={TESTIDS.r1.handoverClear}
+                  type="button"
+                  aria-label="مسح لحظة التسليم"
+                  title="مسح — بلا لحظة تسليم"
+                  onClick={() => setForm({ handover: '' })}
+                  className="shrink-0 text-slate-400 hover:text-red-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </Field>
           <Field label="نطاق الموقع">
             <Select data-testid={TESTIDS.r1.scopeSite} value={modal.form.siteId} onChange={(e) => setForm({ siteId: e.target.value })}>

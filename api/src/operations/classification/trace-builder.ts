@@ -252,6 +252,9 @@ function requireConsistentWinner(kind: RuleEvidenceKind, entry: LocalRuleEvidenc
 }
 
 /** `formula` — the identity branch the first pass actually applied, in integer seconds. */
+// T-1 reads the input, formula, split and authorisation strings below into Arabic hours
+// by exact pattern (`app/src/api/classification-trace-text.ts`); a changed wording falls
+// back to raw text there, so change both together.
 function formulaStep(input: ClassificationTraceInputShape): ClassificationTraceStep {
   const row = input.dayClassification
   const { basic, overtime, restDay, holiday, phAllowance } = input.firstPass.buckets

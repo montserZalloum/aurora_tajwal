@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 import type { TagListTotals } from '@tajwal/contracts'
 import { api, type ApiError } from './client'
-import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
+import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin, useFanOut } from './query-plumbing'
 import type { ListResponse, PageParams } from './query-plumbing'
 
 /**
@@ -114,6 +114,25 @@ export function useTagMembers(
 }
 
 // ── mutations ─────────────────────────────────────────────────────────────
+
+/** Person memberships use the same per-tag cache as the assignment mutations. */
+export function usePersonTagMemberships(tagIds: string[], personId: string, asOf: string) {
+  return useFanOut<TagMembershipRow, {
+    rows: TagMembershipRow[]; isPending: boolean; error: unknown
+  }>(tagIds, {
+    key: (tagId) => KEYS.members(tagId, asOf, OPTION_PAGE, personId),
+    fetch: (tagId, page) => api.get<ListResponse<TagMembershipRow>>(
+      `/tags/${tagId}/members${qs({ as_of: asOf, subject_ref: personId }, page)}`,
+    ),
+    combine: (results) => ({
+      rows: results.flatMap((result) => result.data?.rows ?? []).filter(
+        (row) => row.subject_kind === 'person' && row.subject_ref === personId,
+      ),
+      isPending: results.some((result) => result.isPending),
+      error: results.find((result) => result.error)?.error,
+    }),
+  })
+}
 
 /** `POST /tags` — the server assigns `code`; the catalogue is re-read on success
  *  (CONVENTIONS §6) rather than spliced in locally, so a rename or a dedup the

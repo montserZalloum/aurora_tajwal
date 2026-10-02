@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   CleaningState,
@@ -1155,5 +1155,53 @@ describe('G-12: the day opens on today or on the last day inspected — never a 
     serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
     mount()
     expect(dateInput().value).toBe('2026-08-18')
+  })
+})
+
+describe('T-6 hands the inspected person and month to T-4 «شهر الموظف»', () => {
+  const ME_PATH = /^\/api\/auth\/me(?:\?|$)/
+
+  function LocationProbe() {
+    const location = useLocation()
+    return <div data-testid="location">{location.pathname + location.search}</div>
+  }
+
+  function mountWithProbe() {
+    serve('GET', /^\/api\/persons(\?|$)/, { body: { rows: [NAJEH_PERSON_ROW], total_row_count: 1, totals: {} } })
+    serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[T6.path]}>
+          <T06PunchInspector screen={T6} />
+          <LocationProbe />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('opens /attendance/employee-month with ?person=<id>&period=<the inspected day\'s month>', async () => {
+    serve('GET', ME_PATH, { body: { permissions: ['attendance.punch.manage', 'attendance.attendance_record.read'] } })
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mountWithProbe()
+    fireEvent.change(dateInput(), { target: { value: NAJEH_DATE } })
+
+    const button = await screen.findByRole('button', { name: /شهر الموظف/ })
+    fireEvent.click(button)
+
+    const url = new URL(screen.getByTestId('location').textContent ?? '', 'http://t06.test')
+    expect(url.pathname).toBe('/attendance/employee-month')
+    expect(url.searchParams.get('person')).toBe(NAJEH_PERSON_ID)
+    expect(url.searchParams.get('period')).toBe(NAJEH_DATE.slice(0, 7))
+  })
+
+  it('offers no handoff to a user who cannot read T-4 — never a link into a 403', async () => {
+    serve('GET', ME_PATH, { body: { permissions: ['attendance.punch.manage'] } })
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mountWithProbe()
+    fireEvent.change(dateInput(), { target: { value: NAJEH_DATE } })
+    await waitForPunchesRequest(NAJEH_DATE)
+    await waitFor(() => expect(callsTo('GET', ME_PATH).length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: /شهر الموظف/ })).toBeNull()
   })
 })

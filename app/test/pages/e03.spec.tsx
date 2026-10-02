@@ -1401,6 +1401,65 @@ describe('amending a rate', () => {
     expect(within(row(C_DAILY)).getAllByText(DAILY_RATE).length).toBeGreaterThan(0)
   })
 
+  it('corrects a legacy شفتات/hourly unit on an amendment that names no rate (E2E-011)', async () => {
+    const legacyShifts = { ...suction, attendance_type: 'شفتات', pay_rate_kind: 'hourly' as const }
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, { body: listOf([packing, legacyShifts]) })
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    expect(within(row(C_DAILY)).getByText(/وحدة قديمة/)).toBeTruthy()
+
+    openAmend(C_DAILY)
+    expect(screen.getByText('يُصحَّح العقد مع هذا التعديل')).toBeTruthy()
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+    setControl(/السبب/, 'تصحيح وحدة أجر عقد شفتات')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    const [amend] = await waitFor(() => {
+      const posts = callsTo('POST', /\/amend$/)
+      if (posts.length === 0) throw new Error('the amendment sent nothing')
+      return posts
+    })
+    // The server checks the MERGED successor: an inherited `hourly` is
+    // `pay_rate_kind_mismatch`, so the ruled unit must travel even with no new rate.
+    expect(bodyOf(amend).changes).toEqual({ pay_rate_kind: 'monthly' })
+  })
+
+  it('shows the 422 reasons that no box on the form can carry (E2E-011)', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      status: 422,
+      body: {
+        code: 'ValidationFailed',
+        message_ar: 'فشل التحقق من صحة الطلب',
+        message_en: 'an amendment must change something',
+        details: {
+          fields: [{
+            path: 'changes',
+            code: 'custom',
+            message_ar: 'لم يتغيّر شيء في العقد',
+            message_en: 'an amendment must change something; name at least one field',
+          }],
+        },
+        trace_id: '01TRACE000000000000000E33',
+      },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+
+    openAmend(C_DAILY)
+    setControl(/تاريخ المذكرة/, MEMO_DATE)
+    setControl(/السبب/, 'بلا تغيير')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    await waitFor(() => expect(screen.getByText('لم يتغيّر شيء في العقد')).toBeTruthy())
+  })
+
   it('binds a proposed-period refusal to the effective-date field', async () => {
     serveSeededState()
     serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {

@@ -10,7 +10,7 @@ import R04YearlyPlan from '../../src/pages/roster/R04YearlyPlan'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
- * R-4 «الخطة السنوية (الفوسفات)» against the real API (spec §4, §5 and README §6).
+ * R-4 «الخطة السنوية» against the real API (spec §4, §5 and README §6).
  *
  * This file automates `gate.md` §3 check 1 — the most specific manual check in phase 2,
  * and the only one that names numbers:
@@ -140,7 +140,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   and `.num` is what carries that; the strip's totals are the numbers `gate.md` §3.1
  *   reads out loud, so they are held to it.
  *
- *   The plan picker — the «أنماط الفوسفات المتاحة» card the approved layout already has —
+ *   The plan picker — the «الخطط السنوية المتاحة» card the approved layout already has —
  *   lists YEARLY PLANS only.
  *
  * ── the two controls, and what each is for ──────────────────────────────────
@@ -492,6 +492,9 @@ function serve(method: string, path: RegExp, reply: Route['reply']) {
 }
 
 beforeEach(() => {
+  // R-4 opens on the business clock's month (`currentPeriod()`); pin it inside the plan.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-01-15T09:00:00+03:00'))
   routes = []
   calls = []
   patterns = [...SEEDED_PATTERNS]
@@ -553,6 +556,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   document.documentElement.removeAttribute('dir')
   document.documentElement.removeAttribute('lang')
   vi.unstubAllGlobals()
@@ -563,13 +567,13 @@ afterEach(() => {
 function serveSeededState() {
   serve('GET', /^\/api\/patterns$/, (req) => {
     // BR-14 in the query string, and the `WHERE` clause `PatternService.list` really runs:
-    // `period` is mandatory, and it matches `period_start` EXACTLY — a yearly plan is
-    // listed by the month it begins in, not by every month it covers.
+    // `period` is mandatory, and a pattern is listed in every month its range overlaps.
     const period = req.query.get('period')
     if (!period) return { status: 422, body: PATTERN_SCOPE_REQUIRED }
     const site = req.query.get('site')
     const rows = patterns
-      .filter((row) => row.period_start === `${period}-01` && (!site || row.scope_site_id === site))
+      .filter((row) => row.period_start <= lastDayOfMonth(period) && row.period_end >= `${period}-01`)
+      .filter((row) => !site || row.scope_site_id === site)
       .map((row) => withMonthAggregates(row, period))
     return { body: listOf(rows) }
   })
@@ -669,9 +673,9 @@ function cardTitled(title: RegExp): HTMLElement {
   return found
 }
 
-/** The plans R-4 offers to load — the body rows of the «أنماط» card. */
+/** The plans R-4 offers to load — the body rows of the «الخطط السنوية المتاحة» card. */
 function planRows(): HTMLElement[] {
-  const card = cardTitledOrNull(/أنماط/)
+  const card = cardTitledOrNull(/الخطط السنوية المتاحة/)
   if (!card) return []
   return within(card)
     .queryAllByRole('row')
@@ -680,7 +684,7 @@ function planRows(): HTMLElement[] {
 
 /**
  * Load one plan the way a user does. The approved layout offers two routes to it — a row
- * of the «أنماط» card and the «النمط» select in the toolbar — so the helper takes whichever
+ * of the «الخطط السنوية المتاحة» card and the «النمط» select in the toolbar — so the helper takes whichever
  * is there and keeps the mechanic out of the cases, which are statements about behaviour.
  */
 async function selectPlan(plan: PatternRow) {

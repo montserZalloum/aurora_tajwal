@@ -371,6 +371,25 @@ export const RESOLUTION_KIND_LABEL_AR = {
   override_applied: 'تطبيق قرار صافي سالب',
 } as const satisfies Record<ResolutionKind, string>
 
+/** The VERB an operator clicks for each resolution (T-7's action bar) — also how RP-4 names
+ *  a resolve in the audit timeline, so the button and the audit trail say the same word. */
+export const RESOLUTION_ACTION_LABEL_AR = {
+  paired: 'اقتران',
+  discarded: 'استبعاد',
+  accepted_foreign: 'قبول ضمن هذا الموقع',
+  returned: 'إعادة للموقع الأصلي',
+  assigned_contract: 'إسناد إلى عقد',
+  mapped_identifier: 'ربط بطاقة',
+  acknowledged: 'إقرار',
+  corrected: 'تصحيح',
+  candidate_chosen: 'اختيار الاحتساب',
+  authorisation_attached: 'إرفاق تفويض',
+  accepted_unauthorised: 'قبول غير مفوَّض',
+  server_version_kept: 'إبقاء نسخة الخادم',
+  offline_version_applied: 'تطبيق النسخة غير المتصلة',
+  override_applied: 'تطبيق قرار صافي سالب',
+} as const satisfies Record<ResolutionKind, string>
+
 /**
  * PD-116. Which resolutions each kind admits. `resolve` returns 422 with both the
  * kind and the admissible list in `details` when a caller sends anything else —

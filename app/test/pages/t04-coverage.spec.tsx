@@ -389,7 +389,7 @@ describe('T-4 classification coverage callout (PD-542)', () => {
 
     expect(screen.getByText('جارٍ تحديث التصنيف تلقائياً…')).toBeTruthy()
     expect(screen.getAllByText('لا تملك صلاحية عرض تفاصيل التصنيف.').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText('تصنيف ساعات العمل لأغراض الامتثال')).toBeTruthy()
+    expect(screen.getByText('الامتثال لساعات العمل القانونية')).toBeTruthy()
   })
 
   it('switches to the in-flight callout after enqueue invalidates attendance', async () => {
@@ -452,11 +452,66 @@ describe('T-4 terminology: attendance vs payable vs overtime vs compliance', () 
     expect(screen.getByText('حضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه')).toBeTruthy()
 
     const card = await screen.findByTestId(TESTIDS.t4.personDayClassification)
-    expect(screen.getByText('تصنيف ساعات العمل لأغراض الامتثال')).toBeTruthy()
-    expect(card.textContent).toContain('تبقى الأجور والفوترة لكل عقد')
-    expect(card.textContent).toContain('ضمن اليوم القانوني')
-    expect(card.textContent).toContain('فوق اليوم القانوني')
+    expect(screen.getByText('الامتثال لساعات العمل القانونية')).toBeTruthy()
+    expect(card.textContent).toContain('لأغراض الامتثال فقط — لا يغيّر الأجر مباشرة.')
+    expect(card.textContent).toContain('ضمن الحد اليومي القانوني')
+    expect(card.textContent).toContain('فوق الحد اليومي القانوني')
     expect(card.textContent).not.toContain('أساسي نظامي')
     expect(card.textContent).not.toContain('إضافي نظامي')
+  })
+
+  // The 01/09 question: a 12 h shift rostered and worked in full is 12 basic / 0 paid
+  // overtime for pay, and still 8 within + 4 above the legal day for compliance. Both stay
+  // on screen; the compliance 4 is never worded or coloured as overtime.
+  it('shows a fully rostered 12 h day as 12 basic / 0 overtime in pay and 8 + 4 in the legal view', async () => {
+    await mount({
+      coverage: coverage('complete'),
+      totals: totals({
+        device: { seconds: 43_620 },
+        payable: { seconds: 43_200 },
+        required: { seconds: 43_200 },
+        basic: { seconds: 43_200 },
+        ot_authorised: { seconds: 0 },
+        ot_unauthorised: { seconds: 0 },
+        rest: { seconds: 0 },
+        holiday: { seconds: 0 },
+      }),
+      personDayRows: [personDayRow('2026-08-05', 43_200, 28_800, 14_400)],
+    })
+    await loadedMonth()
+
+    // Pay: labels and meaning unchanged, 12 basic and 0 in both overtime kinds.
+    const payTotals = screen.getByTestId(TESTIDS.t4.monthTotals)
+    const payField = (label: string) => {
+      const field = Array.from(payTotals.children).find((child) => child.querySelector('label')?.textContent?.startsWith(label))
+      if (!field) throw new Error(`pay field «${label}» is missing`)
+      return field.querySelector('.num')?.textContent ?? ''
+    }
+    expect(payField('المطلوب حسب الروستر')).toMatch(/^12(\.0+)?$/)
+    expect(payField('الساعات الأساسية المستحقة')).toMatch(/^12(\.0+)?$/)
+    expect(payField('إضافي مفوَّض')).toMatch(/^0(\.0+)?$/)
+    expect(payField('إضافي غير مفوَّض')).toMatch(/^0(\.0+)?$/)
+    expect(screen.getByText('يُدفع كإضافي')).toBeTruthy()
+
+    // Compliance: visible although every hour is rostered and basic.
+    const card = await screen.findByTestId(TESTIDS.t4.personDayClassification)
+    const day = card.querySelector(`[data-row-key="2026-08-05"]`) as HTMLElement
+    expect(day, 'the compliance day is hidden').toBeTruthy()
+    const within = Array.from(day.querySelectorAll('span')).find((el) => el.firstChild?.textContent?.startsWith('ضمن الحد اليومي القانوني'))
+    const above = Array.from(day.querySelectorAll('span')).find((el) => el.firstChild?.textContent?.startsWith('فوق الحد اليومي القانوني'))
+    expect(within?.querySelector('.num')?.textContent).toMatch(/^8(\.0+)?$/)
+    expect(above?.querySelector('.num')?.textContent).toMatch(/^4(\.0+)?$/)
+    // The legal 4 is neither called overtime nor painted as a warning.
+    expect(day.textContent).not.toMatch(/إضافي|overtime/i)
+    expect(above?.querySelector('.num')?.className).not.toMatch(/amber|red|rose/)
+    // The explicit no-direct-pay-effect copy and the limit it measures against.
+    expect(card.textContent).toContain('لأغراض الامتثال فقط — لا يغيّر الأجر مباشرة.')
+    expect(card.textContent).toContain('الساعات فوق هذا الحد ليست ساعات إضافية مدفوعة')
+    expect(card.textContent).toMatch(/الحد اليومي القانوني \(8(\.0+)? ساعات\)/)
+    // No developer text (API routes) reaches the user.
+    expect(card.textContent).not.toMatch(/GET \/|\/classification\//)
+    // The pay totals and the compliance section stay separate surfaces.
+    expect(payTotals.contains(card)).toBe(false)
+    expect(card.contains(payTotals)).toBe(false)
   })
 })

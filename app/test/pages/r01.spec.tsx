@@ -1244,6 +1244,35 @@ describe('a shift type is created and replaced through the API', () => {
     )
   })
 
+  it('opens a new shift with no handover, and the × clears one back to NULL', async () => {
+    serveSeededState()
+    mount()
+    await waitFor(() => shiftRow(MORNING_NAME))
+
+    // A pre-filled handover records a moment nobody chose; a native time input has no
+    // clear control, so «no handover» must be the default and reachable in one click.
+    fireEvent.click(actionButton(/إضافة نوع شفت/, '§4 gives R-1 POST /shift-types'))
+    const created = openDialog()
+    expect(
+      (fieldControl(/لحظة التسليم/, created) as HTMLInputElement).value,
+      'a new shift type opens with a handover nobody picked',
+    ).toBe('')
+    expect(within(created).queryByTestId('r1-handover-clear')).toBeNull()
+    fireEvent.click(within(created).getByRole('button', { name: /إلغاء/ }))
+
+    const form = openEditForm('SH-D12')
+    fireEvent.click(within(form).getByTestId('r1-handover-clear'))
+    expect((fieldControl(/لحظة التسليم/, form) as HTMLInputElement).value).toBe('')
+    fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
+
+    const [put] = await waitFor(() => {
+      const requests = callsTo('PUT', /^\/api\/shift-types\//)
+      if (requests.length === 0) throw new Error('the edit form sent nothing')
+      return requests
+    })
+    expect(put?.body?.['handover_moment'], 'a cleared handover was not sent as NULL').toBeNull()
+  })
+
   it('PUTs the whole row, not a patch of the handover that changed', async () => {
     serveSeededState()
     mount()

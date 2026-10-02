@@ -21,6 +21,25 @@ export {
 export type { CreateShiftTypeInput, ListShiftTypesQuery, ShiftTypeRow, UpdateShiftTypeInput } from './shift-type.js'
 
 export {
+  PLAIN_REST,
+  boundaryDayWindow,
+  cycleAddDays,
+  cycleDaysBetween,
+  cycleEachDate,
+  entryDay,
+  exitDay,
+  expandCycle,
+  interiorDay,
+} from './cycle-expansion.js'
+export type {
+  BoundaryDayShape,
+  CycleSegmentInput,
+  CycleShiftWindow,
+  ExpandCycleOptions,
+  GeneratedDay,
+} from './cycle-expansion.js'
+
+export {
   TRANSITION_DAY_RULE_LABEL_AR,
   TRANSITION_DAY_RULES,
   createCycleSchema,

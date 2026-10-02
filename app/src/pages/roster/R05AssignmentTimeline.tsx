@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
-import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info, Search, Plus, CheckCircle2 } from 'lucide-react'
+import { GanttChartSquare, AlertTriangle, Split, XCircle, Users, Info, Search, Plus, CheckCircle2, X, Sigma } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { RowCount } from '../../ui/DataTable'
@@ -10,10 +11,11 @@ import { Badge, type Tone } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Field, Select, Stat } from '../../ui/Field'
 import { Drawer } from '../../ui/Modal'
+import { LoadingOverlay, LoadingSpinner } from '../../ui/Loading'
 import { patternFitsDepartment } from '@tajwal/contracts'
-import type { ScreenDef } from '../../nav/screens'
+import { SCREEN_BY_ID, type ScreenDef } from '../../nav/screens'
 import { useAssignments, usePutAssignment, useCloseAssignment, usePatterns, type AssignmentRow } from '../../api/rostering'
-import { useContracts, type EmploymentContractRow } from '../../api/identity'
+import { useContracts, usePerson, type EmploymentContractRow } from '../../api/identity'
 import { useMe } from '../../api/auth'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { useFlash } from '../../lib/use-flash'
@@ -158,17 +160,23 @@ function useEligiblePatterns(
  * (the primary one, else the first) — a first segment normally opens with the contract, and
  * today would leave the worker unrostered from his hire date to now (G-09).
  */
-function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') => void }) {
-  const [person, setPerson] = useState<PersonRef | null>(null)
+function NewAssignmentForm({ initialPerson, initialContractId, onDone }: {
+  initialPerson?: PersonRef | null
+  initialContractId?: string
+  onDone: (outcome: 'opened' | 'split') => void
+}) {
+  const [person, setPerson] = useState<PersonRef | null>(initialPerson ?? null)
   const [typedFrom, setTypedFrom] = useState<string | null>(null)
-  const [contractId, setContractId] = useState('')
+  const [contractId, setContractId] = useState(initialContractId ?? '')
   const [patternId, setPatternId] = useState('')
   const putMutation = usePutAssignment()
 
   const today = businessToday()
   const liveTodayQuery = useContracts(person?.id, today)
   const liveToday = liveTodayQuery.data?.rows ?? []
-  const contractStart = (liveToday.find((c) => c.is_primary) ?? liveToday[0])?.effective_from
+  // A contract already chosen (E-3's per-row shortcut, or the select) anchors the start date.
+  const contractStart = (liveToday.find((c) => c.id === contractId)
+    ?? liveToday.find((c) => c.is_primary) ?? liveToday[0])?.effective_from
   const validFrom = typedFrom ?? contractStart ?? today
 
   const contractsQuery = useContracts(person?.id, validFrom)
@@ -182,7 +190,7 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
   const effectivePatternId = patterns.some((p) => p.id === patternId) ? patternId : ''
 
   function submit() {
-    if (!contract || !effectivePatternId || !validFrom) return
+    if (putMutation.isPending || !contract || !effectivePatternId || !validFrom) return
     putMutation.mutate(
       {
         employment_contract_id: contract.id,
@@ -198,6 +206,11 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
 
   return (
     <>
+      <LoadingOverlay
+        open={putMutation.isPending}
+        label="جارٍ إنشاء الإسناد…"
+        data-testid={`${TESTIDS.r5.assignmentDialog}-loading`}
+      />
       <Field label="الموظف">
         <PersonPicker data-testid={TESTIDS.r5.person} inputTestId={TESTIDS.r5.personInput} optionTestId={TESTIDS.r5.personOption} value={person?.id ?? null} selected={person} onChange={(next) => { setPerson(next); setContractId(''); putMutation.reset() }} />
       </Field>
@@ -222,8 +235,8 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
         </Select>
         {patternsTruncated && <p className="text-[10px] text-amber-700 mt-1">القائمة مقتطعة — ضيّق البحث</p>}
       </Field>
-      <Button data-testid={TESTIDS.r5.save} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} disabled={!contract || !effectivePatternId || !validFrom || putMutation.isPending} onClick={submit} className="w-full justify-center">
-        إنشاء الإسناد
+      <Button data-testid={TESTIDS.r5.save} variant="primary" icon={putMutation.isPending ? <LoadingSpinner className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />} disabled={!contract || !effectivePatternId || !validFrom || putMutation.isPending} onClick={submit} className="w-full justify-center">
+        {putMutation.isPending ? 'جارٍ إنشاء الإسناد…' : 'إنشاء الإسناد'}
       </Button>
       {putMutation.isError && (
         <div data-testid={TESTIDS.r5.error} className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1.5 flex items-start gap-1.5">
@@ -238,6 +251,27 @@ function NewAssignmentForm({ onDone }: { onDone: (outcome: 'opened' | 'split') =
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const { page, limit, setPage, resetPage } = usePage()
   const [filterPattern, setFilterPattern] = useState('all')
+  // `?person=` (and a row's `&contract=`) arrive from E-3's shortcuts: the timeline opens
+  // on that employee — or that one contract — and «إسناد جديد» opens with both already
+  // picked. The chip clears them.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const personFilter = searchParams.get('person') ?? undefined
+  const contractFilter = searchParams.get('contract') ?? undefined
+  const personFilterQuery = usePerson(personFilter)
+  const heldContracts = useContracts(contractFilter ? personFilter : undefined, businessToday())
+  const heldContract = heldContracts.data?.rows.find((c) => c.id === contractFilter)
+  const personFilterRef = personFilterQuery.data
+    ? { id: personFilterQuery.data.id, name_ar: personFilterQuery.data.name_ar, master_job_number: personFilterQuery.data.master_job_number }
+    : null
+  // One write, page included: `resetPage()` rewrites the URL from its own copy of the
+  // params and would put `?person=` straight back.
+  function clearPersonFilter() {
+    const next = new URLSearchParams(searchParams)
+    next.delete('person')
+    next.delete('contract')
+    next.delete('page')
+    setSearchParams(next, { replace: true })
+  }
   const [zoomMonth, setZoomMonth] = useState('all')
 
   // Every filter is the SERVER's (`pattern_code`, `period`, `q`), so the pager counts the
@@ -261,6 +295,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     pattern_code: filterPattern === 'all' ? undefined : filterPattern,
     period: zoomMonth === 'all' ? undefined : `${YEAR}-${String(Number(zoomMonth)).padStart(2, '0')}`,
     q: serverSearch || undefined,
+    person: personFilter,
+    contract: contractFilter,
     page,
     limit,
   })
@@ -289,6 +325,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // The server still enforces it; this only hides the entry point.
   const meQuery = useMe()
   const canWrite = meQuery.data?.permissions.includes('rostering.assignment.write') ?? false
+  const canReadMatloub = meQuery.data?.permissions.includes(SCREEN_BY_ID['R-7']!.permission) ?? false
   const [creating, setCreating] = useState(false)
   const { message: created, flash } = useFlash()
 
@@ -346,14 +383,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (zoomMonth === 'all') {
       return Array.from({ length: 12 }, (_, i) => {
         const m = i + 1
-        return { dayIdx: dayIndexOfYear(isoDay(YEAR, m, 1)), label: MONTHS_AR[m - 1]!.slice(0, 4) }
+        return { dayIdx: dayIndexOfYear(isoDay(YEAR, m, 1)), num: String(m), label: MONTHS_AR[m - 1]!.slice(0, 4) }
       })
     }
     const m = Number(zoomMonth)
     const dim = daysInMonth(YEAR, m)
     const days = Array.from(new Set([1, 5, 10, 15, 20, 25, dim].filter((d) => d <= dim)))
-    return days.map((d) => ({ dayIdx: dayIndexOfYear(isoDay(YEAR, m, d)), label: String(d) }))
+    return days.map((d) => ({ dayIdx: dayIndexOfYear(isoDay(YEAR, m, d)), num: undefined, label: String(d) }))
   }, [zoomMonth])
+
+  // R-7 «عرض المطلوب» for the employee, contract and month in view — the question after
+  // an assignment changes is what it did to المطلوب.
+  const navigate = useNavigate()
+  const openMatloub = (link: { person?: string; contract?: string; period?: string }) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(link)) if (value) params.set(key, value)
+    const query = params.toString()
+    navigate(`${SCREEN_BY_ID['R-7']!.path}${query ? `?${query}` : ''}`)
+  }
+  const zoomPeriod = zoomMonth === 'all' ? undefined : `${YEAR}-${String(Number(zoomMonth)).padStart(2, '0')}`
+  // A segment's month: the zoomed month when the segment runs through it, else its first month.
+  const segmentPeriod = (seg: AssignmentRow) => {
+    if (zoomPeriod && seg.valid_from.slice(0, 7) <= zoomPeriod && (!seg.valid_to || addDays(seg.valid_to, -1).slice(0, 7) >= zoomPeriod)) return zoomPeriod
+    return seg.valid_from.slice(0, 7)
+  }
 
   const renderedRows = useMemo(() => {
     return contracts
@@ -452,6 +505,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <CheckCircle2 className="w-4 h-4" />{created}
             </span>
           )}
+          {canReadMatloub && (
+            <Button icon={<Sigma className="w-3.5 h-3.5" />} onClick={() => openMatloub({ person: personFilter, contract: contractFilter, period: zoomPeriod })}>
+              عرض المطلوب
+            </Button>
+          )}
           {canWrite && (
             <Button data-testid={TESTIDS.r5.addAssignment} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => { setSelectedId(null); setCreating(true) }}>
               إسناد جديد
@@ -461,6 +519,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
       toolbar={
         <>
+          {(personFilter || contractFilter) && (
+            <span className="inline-flex items-center gap-1.5 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-bold text-blue-800">
+              <Users className="w-3.5 h-3.5" />
+              {personFilterRef?.name_ar ?? 'موظف محدد'}
+              {personFilterRef?.master_job_number && <Code className="text-blue-500">{personFilterRef.master_job_number}</Code>}
+              {contractFilter && (
+                <span className="font-normal">
+                  · {heldContract
+                    ? [heldContract.job_title_ar, heldContract.site_name_ar, heldContract.department_name_ar].filter(Boolean).join(' · ') || 'عقد العمل'
+                    : 'عقد محدد'}
+                </span>
+              )}
+              <button type="button" onClick={clearPersonFilter} aria-label="عرض كل الموظفين" title="عرض كل الموظفين" className="text-blue-400 hover:text-blue-700">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          )}
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -524,9 +599,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
         <div className="flex items-stretch gap-2 mb-1">
           <div className="w-40 shrink-0" />
-          <div className="flex-1 relative h-4" dir="ltr">
+          <div className={`flex-1 relative ${zoomMonth === 'all' ? 'h-7' : 'h-4'}`} dir="ltr">
             {ticks.map((t, i) => (
-              <div key={i} className="absolute top-0 text-[9px] text-slate-400 num -translate-x-1/2 whitespace-nowrap" style={{ left: `${leftPctFor(t.dayIdx)}%` }}>{t.label}</div>
+              <div key={i} className="absolute top-0 text-[9px] leading-tight text-slate-900 -translate-x-1/2 whitespace-nowrap text-center" style={{ left: `${leftPctFor(t.dayIdx)}%` }}>
+                {t.num && <div className="num font-bold">{t.num}</div>}
+                <div className={t.num ? undefined : 'num'}>{t.label}</div>
+              </div>
             ))}
           </div>
         </div>
@@ -543,7 +621,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   </div>
                   <div className="flex items-center gap-1 justify-end mt-0.5">
                     {first.site_name_ar && <Badge tone={badgeTone(siteTone)}>{first.site_name_ar}</Badge>}
-                    <Code className="text-[9px] text-slate-400">{first.master_job_number ?? ''}</Code>
+                    {/* <Code className="text-[9px] text-slate-400">{first.master_job_number ?? ''}</Code> */}
                   </div>
                 </div>
                 <div className="flex-1 relative" style={{ height: `${group.laneCount * 22 + 4}px` }} dir="ltr">
@@ -593,15 +671,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Drawer data-testid={TESTIDS.r5.detailsDialog} open={!!selectedSeg} onClose={() => setSelectedId(null)} title={selectedSeg ? `مقطع الإسناد — ${selectedSeg.person_name_ar ?? ''}` : ''} icon={<GanttChartSquare className="w-4 h-4" />}>
         {selectedSeg && (
           <>
-            <div className="grid grid-cols-2 gap-2">
+            {/* One field per row, wrapping: `Stat` truncates, and a pattern's name
+                («صباحي ثابت — الرقيم — 2026-07-1…») lost its tail at half the drawer's width. */}
+            <div className="grid grid-cols-1 gap-2 [&_.truncate]:whitespace-normal [&_.truncate]:break-words">
               <Stat label="الموظف" value={<>{selectedSeg.person_name_ar ?? '—'} {selectedSeg.master_job_number && <Code className="text-slate-400">{selectedSeg.master_job_number}</Code>}</>} />
               <Stat label="الموقع" value={selectedSeg.site_name_ar ? <Badge tone={badgeTone(selectedTone)}>{selectedSeg.site_name_ar}</Badge> : '—'} />
               <Stat label="النمط" value={<span className="font-bold">{selectedSeg.pattern_name_ar ?? patternNames.byId.get(selectedSeg.roster_pattern_id) ?? '—'} <Code>{selectedSeg.pattern_code}</Code></span>} />
               <Stat label="القسم" value={selectedSeg.department_id ? departmentNames.byId.get(selectedSeg.department_id) ?? '—' : '—'} />
-              <Stat label="من" value={<Code>{fmtDate(selectedSeg.valid_from)}</Code>} />
-              <Stat label="إلى" value={selectedSeg.valid_to ? <Code>{fmtDate(selectedSeg.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge>} />
-              <Stat className="col-span-2" label="سبب الإسناد" value={selectedSeg.reason ?? '—'} />
+              <div className="grid grid-cols-2 gap-2">
+                <Stat label="من" value={<Code>{fmtDate(selectedSeg.valid_from)}</Code>} />
+                <Stat label="إلى" value={selectedSeg.valid_to ? <Code>{fmtDate(selectedSeg.valid_to)}</Code> : <Badge tone="emerald">مفتوح</Badge>} />
+              </div>
+              <Stat label="سبب الإسناد" value={selectedSeg.reason ?? '—'} />
             </div>
+
+            {canReadMatloub && (() => {
+              const period = segmentPeriod(selectedSeg)
+              const [y, m] = period.split('-')
+              return (
+                <button
+                  type="button"
+                  onClick={() => openMatloub({ person: selectedSeg.person_id, contract: selectedSeg.employment_contract_id, period })}
+                  className="w-full flex items-center gap-1.5 rounded border border-blue-200 bg-blue-50 px-2 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+                >
+                  <Sigma className="w-3.5 h-3.5" />
+                  أثر هذا المقطع على المطلوب — {MONTHS_AR[Number(m) - 1]} <span className="num">{y}</span>
+                  <span className="mr-auto">←</span>
+                </button>
+              )
+            })()}
 
             <div className="border-t border-slate-200 pt-2 space-y-2">
               <div className="text-xs font-bold flex items-center gap-1.5"><Split className="w-3.5 h-3.5 text-blue-600" /> تقسيم المقطع</div>
@@ -664,6 +762,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Drawer data-testid={TESTIDS.r5.assignmentDialog} open={creating} onClose={() => setCreating(false)} title="إسناد جديد" icon={<Plus className="w-4 h-4" />}>
         <NewAssignmentForm
+          initialPerson={personFilterRef}
+          initialContractId={contractFilter}
           onDone={(outcome) => {
             setCreating(false)
             flash(outcome === 'split' ? 'قُسِم المقطع القائم وفُتح المقطع الجديد' : 'فُتح مقطع الإسناد')

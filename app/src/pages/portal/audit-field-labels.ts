@@ -7,6 +7,8 @@
  * service's camelCase diffs). An unmapped key is shown in mono LTR as-is so a new
  * writer field is visible immediately rather than silently blank.
  */
+import { QUEUE_KIND_LABEL_AR, RESOLUTION_ACTION_LABEL_AR } from '@tajwal/contracts'
+
 export const AUDIT_FIELD_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   person: {
     id: 'المعرّف',
@@ -224,6 +226,41 @@ export const AUDIT_FIELD_LABELS: Readonly<Record<string, Readonly<Record<string,
     activatedBy: 'فعّلها',
     createdBy: 'أنشأها',
   },
+  review_queue_item: {
+    kind: 'نوع البند',
+    severity: 'الأهمية',
+    status: 'الحالة',
+    assigned_to: 'المكلَّف بالمراجعة',
+    assigned_at: 'تاريخ التكليف',
+    deferred_until: 'مؤجَّل حتى',
+    defer_reason_code_id: 'سبب التأجيل',
+    escalated_at: 'تاريخ التصعيد',
+    escalates_to_role_id: 'يُصعَّد إلى',
+    resolution_kind: 'القرار',
+    resolution_ref: 'مرجع القرار',
+    resolution_note: 'ملاحظة القرار',
+    resolved_by: 'حسمه',
+    resolved_at: 'تاريخ الحسم',
+    reason_code_id: 'رمز السبب',
+    due_at: 'موعد الاستحقاق',
+    blocks_close: 'يحجب إقفال الشهر',
+    updated_at: 'آخر تعديل',
+  },
+}
+
+/** Field VALUES a diff shows in Arabic — a code word (status, decision, kind) is never
+ *  shown raw to an operator. Keyed by entity type, then field, then the stored value. */
+const AUDIT_VALUE_LABELS: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>> = {
+  review_queue_item: {
+    status: { open: 'مفتوح', deferred: 'مؤجَّل', escalated: 'مُصعَّد', resolved: 'محلول' },
+    resolution_kind: RESOLUTION_ACTION_LABEL_AR,
+    kind: QUEUE_KIND_LABEL_AR,
+  },
+}
+
+/** The Arabic label for a diff VALUE, or `null` when the value is not a mapped code word. */
+export function auditValueLabel(entityType: string, field: string, value: unknown): string | null {
+  return typeof value === 'string' ? AUDIT_VALUE_LABELS[entityType]?.[field]?.[value] ?? null : null
 }
 
 /** The Arabic label for a diff field, or `null` when the static map does not name it. */

@@ -130,12 +130,12 @@ export function buildGridRows(
 /** DS-57 — cell tint per day kind. Very light so the number stays readable. */
 export const KIND_TINT: Record<DayKind, string> = {
   'عمل': '',
-  'راحة': 'bg-slate-100',
-  'جمعة': 'bg-slate-100',
-  'عطلة رسمية': 'bg-amber-50',
-  'غياب': 'bg-red-50',
-  'إجازة معتمدة': 'bg-blue-50',
-  'خارج الروستر': 'bg-violet-50',
+  'راحة': 'bg-slate-200',
+  'جمعة': 'bg-slate-200',
+  'عطلة رسمية': 'bg-amber-200',
+  'غياب': 'bg-red-200',
+  'إجازة معتمدة': 'bg-sky-200',
+  'خارج الروستر': 'bg-violet-200',
 }
 
 /** Source flag → underline style (PRD §6.4.1 precedence layer 3); مصلح is «مُصلَح من بصمة». */

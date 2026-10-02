@@ -88,7 +88,7 @@ import { useMe } from '../../api/auth'
 
 /** spec.md:364 — out-of-roster violet. DataTable's `rowTone` has no violet member
  *  (DataTable.tsx:54-60), so this screen renders its own <tr> and states the class. */
-const OUT_OF_ROSTER_ROW = 'bg-violet-50 hover:bg-violet-100/60'
+const OUT_OF_ROSTER_ROW = 'bg-violet-200 hover:bg-violet-300/60'
 
 const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emerald' | 'blue' | 'purple' | 'slate' | 'amber'> = {
   'آلي': 'emerald',

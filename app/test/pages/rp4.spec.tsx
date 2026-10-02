@@ -28,10 +28,10 @@ const entityIds = [
   '01ARZ3NDEKTSV4RRFFQ69G5FAX', '01ARZ3NDEKTSV4RRFFQ69G5FAY',
   '01ARZ3NDEKTSV4RRFFQ69G5FAZ', '01ARZ3NDEKTSV4RRFFQ69G5FBA',
   '01ARZ3NDEKTSV4RRFFQ69G5FBB', '01ARZ3NDEKTSV4RRFFQ69G5FBC',
-  '01ARZ3NDEKTSV4RRFFQ69G5FBD',
+  '01ARZ3NDEKTSV4RRFFQ69G5FBD', '01ARZ3NDEKTSV4RRFFQ69G5FBE',
 ]
 const pickerLabels = [
-  'موظف', 'عقد', 'يوم دوام', 'قسيمة', 'فاتورة', 'مستخدم', 'قاعدة',
+  'موظف', 'عقد', 'يوم دوام', 'قسيمة', 'فاتورة', 'مستخدم', 'قاعدة', 'بند مراجعة',
 ] as const
 const entities = auditExplorerEntitiesResponseSchema.parse({
   rows: AUDIT_EXPLORER_KINDS.map((type, index) => ({
@@ -72,7 +72,7 @@ function renderPage() {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('RP-4 audit explorer', () => {
-  it('renders the seven picker kinds and uses the server timeline and projection-safe diff', async () => {
+  it('renders the eight picker kinds and uses the server timeline and projection-safe diff', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/audit/entities')) return reply(entities)
@@ -85,6 +85,7 @@ describe('RP-4 audit explorer', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     expect(AUDIT_EXPLORER_KINDS).toEqual([
       'person', 'employment_contract', 'attendance_record', 'payslip', 'invoice', 'user_account', 'rule_set',
+      'review_queue_item',
     ])
     for (const label of pickerLabels) expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
     expect(await screen.findByText('عمر السكري — 82308')).toBeInTheDocument()
@@ -171,6 +172,45 @@ describe('RP-4 audit explorer', () => {
     expect(screen.getByText('(معرّف)')).toBeInTheDocument()
     expect(document.body.textContent ?? '').not.toContain(entityIds[1])
     expect(document.body.textContent ?? '').not.toContain(entityIds[2])
+  })
+
+  it('names a T-7 queue action by its verb and shows the queue diff values in Arabic', async () => {
+    const queueTimeline = auditExplorerTimelineResponseSchema.parse({
+      rows: [{ id: EVENT_ID, at: '2026-10-01T08:00:00.000Z', actor_id: ACTOR_ID,
+        actor_display_name: 'مشرف الدوام', actor_role: 'attendance_supervisor', realm: 'staff',
+        entity_type: 'review_queue_item', entity_type_label_ar: 'بند طابور المراجعة', entity_id: entityIds[7],
+        action: 'update', action_detail_ar: 'إقرار',
+        before: { status: 'open' }, after: { status: 'resolved', resolution_kind: 'acknowledged' },
+        reason: null, reason_code_id: null }],
+      total_row_count: 1,
+    })
+    const queueDiff = auditExplorerDiffResponseSchema.parse({
+      event_id: EVENT_ID,
+      changed_fields: ['status', 'resolution_kind', 'resolved_by'],
+      before: { status: 'open', resolution_kind: null, resolved_by: null },
+      after: { status: 'resolved', resolution_kind: 'acknowledged', resolved_by: ACTOR_ID },
+    })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/audit/entities')) return reply(entities)
+      if (url.includes('/diff')) return reply(queueDiff)
+      if (url.includes('/audit/actors')) return reply(actors)
+      return reply(queueTimeline)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'بند مراجعة' }))
+    expect(await screen.findByText('محلول')).toBeInTheDocument()
+    expect(screen.getByText('مفتوح')).toBeInTheDocument()
+    // The timeline row and the event's action badge both say «إقرار», never «تعديل»; the
+    // decision value in the diff says it too.
+    expect(screen.getAllByText('إقرار').length).toBeGreaterThanOrEqual(3)
+    const row = screen.getByTestId('rp4-event-row')
+    expect(row.textContent).toContain('إقرار')
+    expect(row.textContent).not.toContain('تعديل')
+    expect(screen.getByText('حسمه')).toBeInTheDocument()
+    expect(document.body.textContent ?? '').not.toContain('acknowledged')
+    expect(document.body.textContent ?? '').not.toContain(ACTOR_ID)
   })
 
   it('pages the timeline through the server count', async () => {

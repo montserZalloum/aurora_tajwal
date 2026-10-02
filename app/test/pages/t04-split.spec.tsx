@@ -394,7 +394,9 @@ describe('P4 · T-4 renders the person-day classification split from the server'
     expect(within(card).getAllByText('6.5').length, 'the statutory basic split is missing').toBeGreaterThan(0)
     expect(within(card).getAllByText('2.5').length, 'the statutory overtime split is missing').toBeGreaterThan(0)
     // §5.4.5: the screen says WHICH check ran, in the contract's own vocabulary.
-    expect(within(card).getByText(/فحص مجموع اليوم فقط/)).toBeTruthy()
+    expect(within(card).getByText('طريقة الفحص:')).toBeTruthy()
+    expect(within(card).getByText(/بمجموع اليوم فقط/)).toBeTruthy()
+    expect(within(card).getByText('بالنطاق الزمني')).toBeTruthy()
     expect(within(card).getAllByText('مجموع اليوم').length, 'the totals-only per-day badge is missing').toBeGreaterThan(0)
     expect(within(card).getByTestId(TESTIDS.t4.overlapFlag)).toBeTruthy()
     expect(within(card).getByTestId(TESTIDS.t4.moneyBlocked).textContent).toMatch(/الرواتب والفوترة/)

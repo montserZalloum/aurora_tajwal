@@ -7,19 +7,26 @@ import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
+import { currentPeriod } from '../../lib/business-date'
+import { MonthPicker } from '../../ui/MonthPicker'
 import { cn } from '../../lib/utils'
 import { usePatterns, usePatternDays, useSlicePattern, DAY_KIND_AR } from '../../api/rostering'
 import type { DayKind, PatternDayRow, PatternRow } from '../../api/rostering'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE } from '../../api/query-plumbing'
 
-/** R-4 — الخطة السنوية (الفوسفات). Wired to `GET /patterns` + `GET /patterns/{id}/days` +
+/** R-4 — الخطة السنوية. Wired to `GET /patterns` + `GET /patterns/{id}/days` +
  *  `POST /patterns/{id}/slices` (phase-2 spec §4/§5). PRD §5.2.1/§5.2.3, FR-ROS-3a/3b.
  *
+ *  Any site's yearly plan belongs here — the first one in the corpus is Phosphate's, but
+ *  nothing on this screen may name a client or assume its dates (FR-ROS-3a: «one instance
+ *  of the parameter space, not a special case»).
+ *
  *  BR-14 makes `GET /patterns` need a `period` (`yyyy-MM`) on every call — a bare code is
- *  not a key — so the toolbar's «تاريخ بداية الخطة» control drives the period the plan
- *  picker asks for, and `usePatterns` is asked for `period_kind: 'yearly_plan'` so a
- *  monthly slice sharing that same `period_start` is never offered as a plan.
+ *  not a key — so the toolbar's «شهر ضمن الخطة» month picker drives the period the plan
+ *  picker asks for. The server lists every pattern whose range overlaps that month, and
+ *  `usePatterns` is asked for `period_kind: 'yearly_plan'` so a monthly slice of the same
+ *  month is never offered as a plan.
  *
  *  Every day drawn in the strip below is `GET /patterns/{id}/days` — no `from`/`to` bound
  *  is sent, so the server answers with the whole pattern, half-open exclusivity included.
@@ -30,6 +37,9 @@ import { OPTION_PAGE } from '../../api/query-plumbing'
 const arSub = (main: string, sub: string) => (
   <>{main}<span className="block text-[9px] text-slate-400 font-normal">{sub}</span></>
 )
+
+/** The plan strip's day axis: 31 equal columns that stretch to the card's width. */
+const DAY_GRID = 'flex-1 grid grid-cols-[repeat(31,minmax(0,1fr))] gap-[2px]'
 
 const DAY_KIND_TONE: Record<DayKind, 'amber' | 'slate' | 'purple'> = {
   work: 'amber', rest: 'slate', public_holiday: 'purple',
@@ -42,9 +52,9 @@ type HandoverExample = {
   position: 'داخل النافذة' | 'على حافة النافذة'; result: string; kind: 'split' | 'whole'
 }
 const HANDOVER_EXAMPLES: HandoverExample[] = [
-  { shift: 'صباحي (نمط الفوسفات القياسي)', window: '06:00–18:00', time: '12:00', position: 'داخل النافذة', result: '6 + 6 — انقسام مناصفة بين الوردية الخارجة والداخلة', kind: 'split' },
-  { shift: 'مسائي (نمط A2/B2)', window: '18:00–06:00', time: '18:00', position: 'على حافة النافذة', result: 'نقل كامل لليوم — بدون انقسام على الإطلاق', kind: 'whole' },
-  { shift: 'افتراضي — موقع مستقبلي', window: '06:00–18:00', time: '10:00', position: 'داخل النافذة', result: '4 + 8 — نفس المولّد، بدون أي تعديل على الكود', kind: 'split' },
+  { shift: 'صباحي', window: '06:00–18:00', time: '12:00', position: 'داخل النافذة', result: '6 + 6 — انقسام مناصفة بين الوردية الخارجة والداخلة', kind: 'split' },
+  { shift: 'مسائي', window: '18:00–06:00', time: '18:00', position: 'على حافة النافذة', result: 'نقل كامل لليوم — بدون انقسام على الإطلاق', kind: 'whole' },
+  { shift: 'صباحي — تسليم مبكر', window: '06:00–18:00', time: '10:00', position: 'داخل النافذة', result: '4 + 8 — انقسام بحسب موضع لحظة التسليم', kind: 'split' },
 ]
 const handoverCols: Col<HandoverExample>[] = [
   { key: 'shift', header: 'الوردية الداخلة', render: (h) => h.shift },
@@ -53,12 +63,6 @@ const handoverCols: Col<HandoverExample>[] = [
   { key: 'position', header: 'موضعها من النافذة', render: (h) => <Badge tone={h.kind === 'split' ? 'amber' : 'emerald'} dot>{h.position}</Badge> },
   { key: 'result', header: 'الناتج', render: (h) => <span className={cn('font-bold', h.kind === 'split' ? 'text-amber-700' : 'text-emerald-700')}>{h.result}</span> },
 ]
-
-const START_OPTIONS = [
-  { value: '2026-01-01', label: '01/01/2026 — بداية السنة المالية 2026' },
-  { value: '2025-10-01', label: '01/10/2025 — الفترة السابقة' },
-]
-const DEFAULT_START = START_OPTIONS[0]!.value
 
 // ── month grouping over the server's own days ───────────────────────────────
 
@@ -119,8 +123,7 @@ const PATTERN_COLS: Col<PatternRow>[] = [
 ]
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  const [startISO, setStartISO] = useState(DEFAULT_START)
-  const period = startISO.slice(0, 7)
+  const [period, setPeriod] = useState(() => currentPeriod())
 
   const [patternId, setPatternId] = useState<string | undefined>(undefined)
   const [selectedMonthKey, setSelectedMonthKey] = useState('')
@@ -168,7 +171,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function handleReset() {
-    setStartISO(DEFAULT_START)
+    setPeriod(currentPeriod())
     setPatternId(undefined)
   }
 
@@ -218,10 +221,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {plans.map((p) => <option key={p.id} value={p.id}>{p.name_ar}</option>)}
             </ControlSelect>
           </Control>
-          <Control label="تاريخ بداية الخطة">
-            <ControlSelect value={startISO} onChange={(e) => setStartISO(e.target.value)}>
-              {START_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </ControlSelect>
+          <Control label="شهر ضمن الخطة">
+            <MonthPicker value={period} onChange={(p) => { setPeriod(p); setPatternId(undefined) }} />
           </Control>
           {(patternsQuery.isFetching || daysQuery.isFetching) && (
             <span className="text-[10px] text-slate-400 mr-auto">جارٍ التحميل…</span>
@@ -261,15 +262,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       <Callout className="shrink-0" tone="blue" icon={<Info className="w-3.5 h-3.5" />} title="المطلوب لا يُخزَّن أبداً" right={<RefTag>FR-ROS-3b · §5.2.3</RefTag>}>
         الشريحة أدناه ساعات <b>الخطة</b> (roster hours) فقط. المطلوب الفعلي لكل موظف/شهر يُشتق منها عبر
-        عبور مقاطع الإسناد ثم استبعاد أيام الراحة والعطل الرسمية — ويُعاد اشتقاقه في كل تشغيل رواتب، لا يُقرأ من عمود مخزَّن. نمط فوسفات واحد
-        وحده يتراوح <b className="num">168–204</b> ساعة عبر أشهر السنة (§5.2)، وتخزين الرقم كان أحد أسباب فشل النظام السابق.
+        عبور مقاطع الإسناد ثم استبعاد أيام الراحة والعطل الرسمية — ويُعاد اشتقاقه في كل تشغيل رواتب، لا يُقرأ من عمود مخزَّن. ساعات النمط
+        الواحد تتغيّر من شهر إلى آخر (انظر مقارنة الأشهر أدناه)، فأي رقم ثابت مخزَّن يصبح خاطئاً عند أول تغيير في الروستر.
       </Callout>
 
-      <Card className="shrink-0" title="أنماط الفوسفات المتاحة (اضغط صفاً لتحميل خطته)" icon={<CalendarRange className="w-3.5 h-3.5" />} refId="R-3 · FR-ROS-9">
+      <Card className="shrink-0" title="الخطط السنوية المتاحة (اضغط صفاً لتحميل خطته)" icon={<CalendarRange className="w-3.5 h-3.5" />} refId="R-3 · FR-ROS-9">
         {plans.length === 0 ? (
           <EmptyState
-            title="لا توجد خطط سنوية لهذه الفترة"
-            hint={patternsQuery.isPending ? 'جارٍ التحميل…' : 'اختر تاريخ بداية آخر من الشريط أعلاه.'}
+            title="لا توجد خطة سنوية تغطي هذا الشهر"
+            hint={patternsQuery.isPending ? 'جارٍ التحميل…' : 'اختر شهراً آخر من الشريط أعلاه.'}
           />
         ) : (
           <DataTable
@@ -311,12 +312,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           />
         ) : (
           <div className="overflow-x-auto pb-1">
-            <div className="min-w-max">
+            <div className="min-w-[760px]">
               <div className="flex items-center gap-1 mb-1">
                 <div className="w-28 shrink-0" />
-                <div dir="ltr" className="flex gap-[2px]">
+                <div dir="ltr" className={DAY_GRID}>
                   {Array.from({ length: 31 }, (_, i) => (
-                    <div key={i} className="w-5 text-center text-[8px] text-slate-400 num">{i + 1}</div>
+                    <div key={i} className="text-center text-[8px] text-slate-400 num">{i + 1}</div>
                   ))}
                 </div>
               </div>
@@ -336,26 +337,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         <span className="text-[10px] font-bold text-slate-700">{MONTHS_AR[g.month - 1]}</span>
                         <span className="num text-[9px] text-slate-400">{g.year}</span>
                       </div>
-                      <div dir="ltr" className="flex gap-[2px]">
+                      <div dir="ltr" className={DAY_GRID}>
                         {Array.from({ length: 31 }, (_, i) => {
                           const day = g.days.find((d) => Number(d.date.slice(8, 10)) === i + 1)
-                          if (!day) return <div key={i} className="w-5 h-5" />
+                          if (!day) return <div key={i} className="h-5" />
                           const hours = day.seconds / 3600
                           const half = day.boundary_split
                           const bg = day.day_kind === 'rest' ? 'bg-slate-100 border border-slate-200'
                             : day.day_kind === 'public_holiday' ? 'bg-purple-300'
                             : 'bg-amber-300'
+                          // Every day keeps its own column so the axis above stays aligned;
+                          // a boundary day is drawn as half of its column, not a narrower slot.
                           return (
-                            <div
-                              key={i}
-                              title={`${fmtDate(day.date)} — ${DAY_KIND_AR[day.day_kind]} — ${hours} ساعة${half ? ' — نصف يوم عند حد الدورة' : ''}`}
-                              className={cn(
-                                'rounded-[2px] flex items-center justify-center text-[8px] font-bold text-slate-700',
-                                half ? 'w-2.5 h-5' : 'w-5 h-5',
-                                bg,
-                              )}
-                            >
-                              {day.seconds > 0 ? hours : ''}
+                            <div key={i} className="flex justify-center">
+                              <div
+                                title={`${fmtDate(day.date)} — ${DAY_KIND_AR[day.day_kind]} — ${hours} ساعة${half ? ' — نصف يوم عند حد الدورة' : ''}`}
+                                className={cn(
+                                  'rounded-[2px] flex items-center justify-center text-[8px] font-bold text-slate-700',
+                                  half ? 'w-1/2 h-5' : 'w-full h-5',
+                                  bg,
+                                )}
+                              >
+                                {day.seconds > 0 ? hours : ''}
+                              </div>
                             </div>
                           )
                         })}
@@ -391,7 +395,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
 
           <div className="space-y-1 mb-3">
-            <div className="micro">مقارنة الساعات عبر أشهر هذه الخطة (النمط القياسي 168–204، §5.2)</div>
+            <div className="micro">مقارنة الساعات عبر أشهر هذه الخطة</div>
             {monthGroups.map((g) => (
               <button
                 key={g.key}

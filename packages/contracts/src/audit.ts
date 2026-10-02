@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { pageQuerySchema } from './pagination.js'
-import { instantString } from './attendance/enums.js'
+import { instantString, RESOLUTION_ACTION_LABEL_AR } from './attendance/enums.js'
 import { dateString, id } from './common.js'
 
 export const overrideAuditListQuerySchema = z.strictObject({
@@ -117,7 +117,8 @@ export const AUDIT_ACTION_LABEL_AR = {
   rebase: 'إعادة بناء',
 } as const satisfies Record<AuditAction, string>
 
-/** The report explorer's seven searchable entity kinds (A-22). */
+/** The report explorer's searchable entity kinds (A-22; `review_queue_item` added 1 Oct
+ *  so a T-7 decision's history opens from its own item). */
 export const AUDIT_EXPLORER_KINDS = [
   'person',
   'employment_contract',
@@ -126,6 +127,7 @@ export const AUDIT_EXPLORER_KINDS = [
   'invoice',
   'user_account',
   'rule_set',
+  'review_queue_item',
 ] as const
 export type AuditExplorerKind = (typeof AUDIT_EXPLORER_KINDS)[number]
 
@@ -182,6 +184,10 @@ export const auditExplorerEventSchema = z.strictObject({
   reason_code_id: id.nullable(),
   /** W3-8: the reason code's Arabic label, resolved by the server, so RP-4 names the act. */
   reason_name_ar: z.string().nullable().optional(),
+  /** What the act WAS when `action` is only the generic word the audit vocabulary admits —
+   *  a T-7 queue action is stored as `update`; this names it «إقرار»/«تأجيل»/«تصعيد»/«إسناد».
+   *  Computed by the server from before/after; null when `action` already says it. */
+  action_detail_ar: z.string().nullable().optional(),
 })
 export type AuditExplorerEvent = z.infer<typeof auditExplorerEventSchema>
 
@@ -311,4 +317,28 @@ export const AUDIT_ENTITY_TYPE_LABEL_AR = {
 /** Runtime entity names are extensible in the audit table; unknown values stay safe. */
 export function auditEntityLabelAr(entityType: string): string {
   return AUDIT_ENTITY_TYPE_LABEL_AR[entityType as AuditEntityType] ?? 'العنصر'
+}
+
+/**
+ * Names a review-queue action from its audit before/after. `audit_event.action`'s CHECK has
+ * no assign/defer/escalate/resolve word, so the queue records each as `update`; the status
+ * and assignee change is what distinguishes them. Null when neither moved.
+ */
+export function queueAuditActionDetailAr(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+): string | null {
+  if (!after) return null
+  const from = before?.['status']
+  const to = after['status']
+  if (to === 'resolved' && from !== 'resolved') {
+    const kind = after['resolution_kind']
+    return typeof kind === 'string' && Object.hasOwn(RESOLUTION_ACTION_LABEL_AR, kind)
+      ? RESOLUTION_ACTION_LABEL_AR[kind as keyof typeof RESOLUTION_ACTION_LABEL_AR]
+      : 'حل البند'
+  }
+  if (to === 'deferred' && from !== 'deferred') return 'تأجيل'
+  if (to === 'escalated' && from !== 'escalated') return 'تصعيد'
+  if (before && after['assigned_to'] !== before['assigned_to'] && after['assigned_to'] != null) return 'إسناد'
+  return null
 }

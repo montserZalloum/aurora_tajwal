@@ -1299,6 +1299,63 @@ describe('the projection is the cycle, not a drawing of one', () => {
   })
 })
 
+describe('the projection shows the generator’s boundary days, not a plain 12 h / rest picture', () => {
+  async function projectFromDate(row: CycleRow, from: string) {
+    serveSeededState()
+    mount()
+    await waitFor(() => cycleEntry('CY-CEM-6X1'))
+    await selectCycle(row)
+    fireEvent.change(fieldControl(/من تاريخ/, cardTitled(/معاينة الدورة على التقويم/)), { target: { value: from } })
+    await waitFor(() => expect(projectionCells()).toHaveLength(28))
+    return projectionCells()
+  }
+
+  it('morning cycle: 6 h entry 12:00–18:00, six 12 h days, 6 h exit 06:00–12:00, six rest days', async () => {
+    // 2026-09-13 is 252 = 18 × 14 days after the anchor: cycle position 0.
+    const cells = await projectFromDate(PHOSPHATE_MORNING, '2026-09-13')
+
+    expect(statesHours(cellHours(cells[0]), 21_600), 'the entry Sunday is not 6 h').toBe(true)
+    expect(cells[0]!.getAttribute('data-boundary-role')).toBe('incoming')
+    expect(cells[0]!.textContent).toContain('12:00–18:00')
+    expect(cells[0]!.textContent).toContain('دخول')
+
+    for (let i = 1; i <= 6; i++) {
+      expect(statesHours(cellHours(cells[i]), 43_200), `day ${i + 1} of the block is not a whole 12 h shift`).toBe(true)
+      expect(cells[i]!.getAttribute('data-boundary-role')).toBeNull()
+    }
+
+    expect(statesHours(cellHours(cells[7]), 21_600), 'the exit Sunday is shown as rest instead of the leaving 6 h').toBe(true)
+    expect(cells[7]!.getAttribute('data-boundary-role')).toBe('outgoing')
+    expect(cells[7]!.textContent).toContain('06:00–12:00')
+    expect(cells[7]!.textContent).toContain('خروج')
+
+    for (let i = 8; i <= 13; i++) {
+      expect(statesHours(cellHours(cells[i]), 21_600) || statesHours(cellHours(cells[i]), 43_200), `day ${i + 1} should rest`).toBe(false)
+      expect(cells[i]!.getAttribute('data-boundary-role')).toBeNull()
+    }
+    // and the cycle repeats: day 15 is the next entry Sunday
+    expect(cells[14]!.getAttribute('data-boundary-role')).toBe('incoming')
+  })
+
+  it('the evening block transfers whole: 12 h nights with no entry/exit half and no exit day', async () => {
+    // Position 14 of the 28-day flipping cycle — the first evening day (18:00 is the window's own edge).
+    const cells = await projectFromDate(PHOSPHATE_FLIPPING, '2026-09-27')
+
+    for (let i = 0; i <= 6; i++) {
+      expect(statesHours(cellHours(cells[i]), 43_200), `evening day ${i + 1} is not a whole 12 h shift`).toBe(true)
+      expect(cells[i]!.getAttribute('data-boundary-role'), 'the evening block must not split').toBeNull()
+    }
+    for (let i = 7; i <= 13; i++) {
+      expect(cells[i]!.getAttribute('data-boundary-role')).toBeNull()
+      expect(statesHours(cellHours(cells[i]), 43_200)).toBe(false)
+      expect(statesHours(cellHours(cells[i]), 21_600)).toBe(false)
+    }
+    expect(cells.some((cell, i) => i < 14 && /دخول|خروج/.test(cell.textContent ?? ''))).toBe(false)
+    // the next morning block (position 0 of the cycle) still opens with its entry half
+    expect(cells[14]!.getAttribute('data-boundary-role')).toBe('incoming')
+  })
+})
+
 // ── writing a cycle (POST/PUT /cycles) ──────────────────────────────────────
 
 describe('a cycle is written through the API, not into local state', () => {

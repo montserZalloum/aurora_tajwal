@@ -85,6 +85,7 @@ export {
   AUDIT_ENTITY_TYPES,
   AUDIT_ENTITY_TYPE_LABEL_AR,
   auditEntityLabelAr,
+  queueAuditActionDetailAr,
 } from './audit.js'
 export type { AuditAction, AuditEntityType } from './audit.js'
 export {

@@ -74,7 +74,11 @@ import {
  */
 export class PgQueueService implements QueueService {
   async list(ctx: ScopeContext, query: QueueQuery): Promise<ReviewQueueListResponse> {
-    const conditions: string[] = []
+    // The queue is the work still to do: a resolved item is off it (its audit row and the
+    // item itself stay readable through `get`). Every reader — T-7, T-11, A-19, P-9 — and
+    // the rail's `open_count` already assume this; without it a resolved row came back
+    // with its action bar after a refresh, and the second click hit the 409 below.
+    const conditions: string[] = [`q.status <> 'resolved'`]
     const values: unknown[] = []
     if (query.kind !== undefined) {
       values.push(query.kind)
@@ -156,7 +160,8 @@ export class PgQueueService implements QueueService {
     const contractCandidates = await activeAttributionContractCandidates(row)
     return {
       ...mapQueueItemRow(row, new Date()),
-      admissible_resolutions: admissibleResolutionKinds(row.kind).filter((kind) =>
+      // A resolved item admits nothing (`assertQueueItemStatusAdmits`) — offer no button.
+      admissible_resolutions: row.status === 'resolved' ? [] : admissibleResolutionKinds(row.kind).filter((kind) =>
         kind !== 'corrected' || row.kind === 'tax_brackets_missing' || hasAttendanceAdjustmentDay(row),
       ),
       resolution_ref_field: RESOLUTION_REF_FIELD,

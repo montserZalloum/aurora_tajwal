@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
-import { useSearchParams } from 'react-router-dom'
 import {
   GitMerge, PlusCircle, Star, Ban, Edit3, ShieldCheck, DollarSign,
-  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers, Coins,
+  CalendarRange, Info, AlertTriangle, CheckCircle2, Layers, GanttChartSquare, Coins,
 } from 'lucide-react'
 import { Page, Control } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -31,19 +31,22 @@ import {
 import { useAllDepartments, useSites } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
-import { messageOf } from '../../lib/api-errors'
+import { useMe } from '../../api/auth'
+import { fieldErrorsOf, messageOf } from '../../lib/api-errors'
 import { dayAfter, todayIso } from '../../lib/iso-date'
-import type { ScreenDef } from '../../nav/screens'
+import { SCREENS, type ScreenDef } from '../../nav/screens'
 import {
   CONTRACT_ALLOWANCE_SCOPE_LABEL_AR, CONTRACT_ALLOWANCE_SCOPE_TYPES,
   contractAmendDateError,
   LUMP_SUM_DEFAULT_RATE_KIND, allowanceIsLive, allowanceScopeLabelAr, emptyAddAllowanceForm,
   emptyAllowanceForm, liveAllowances, monthRange, overlapIndicatorFor, overtimeAllowedFor,
-  payRateKindFor, payRateKindIsLocked, toAddAllowanceBody, toAllowanceAmendChanges,
+  payRateKindFor, payRateKindIsLocked, shapeCorrectionsFor, toAddAllowanceBody, toAllowanceAmendChanges,
   toAllowanceCreateBody, toAmendChanges, toCreateBody,
   type AddForm, type AllowanceAmendForm, type AllowanceEndForm, type AllowanceForm,
 } from './E03/logic'
 import { usePage } from '../../api/query-plumbing'
+
+const R5_PATH = SCREENS.find((entry) => entry.id === 'R-5')?.path ?? '/roster/assignments'
 
 /**
  * E-3 «ربط وإدارة العقود المتعددة» — the reference implementation for FR-EMP-2, wired
@@ -148,6 +151,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const { page, limit, setPage, resetPage } = usePage()
 
   const person = usePerson(personId)
+  const navigate = useNavigate()
+  // R-5 is gated on `rostering.assignment.read` — HR can hold contracts without it, and a
+  // shortcut that lands on a 403 is not a shortcut.
+  const meQuery = useMe()
+  const canReadAssignments = meQuery.data?.permissions.includes('rostering.assignment.read') ?? false
   const contracts = useContracts(personId, asOf, { page, limit })
   const reasonCodes = useReasonCodes()
   const sites = useSites()
@@ -502,6 +510,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             ? <span className="text-slate-300">—</span>
             : <Num value={c.pay_rate} bold />}
           <div className="text-[10px] text-slate-400">أجر لكل {PAY_RATE_KIND_AR[c.pay_rate_kind] ?? '—'}</div>
+          {shapeCorrectionsFor(c).pay_rate_kind && (
+            <div className="text-[10px] text-amber-700">وحدة قديمة — تُصحَّح عند التعديل</div>
+          )}
         </div>
       ),
     },
@@ -551,6 +562,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       key: 'actions', header: 'إجراءات', align: 'center', width: '110px',
       render: (c) => (
         <div className="flex items-center justify-center gap-1">
+          {canReadAssignments && (
+            <IconButton
+              icon={<GanttChartSquare className="w-3.5 h-3.5" />}
+              onClick={() => navigate(`${R5_PATH}?${new URLSearchParams({ person: c.person_id, contract: c.id }).toString()}`)}
+              aria-label="إسنادات هذا العقد على الروستر"
+              title="إسنادات هذا العقد على الروستر"
+            />
+          )}
           <IconButton data-testid={TESTIDS.e3.allowances} data-row-key={c.id} icon={<Coins className="w-3.5 h-3.5" />} onClick={() => openAllowances(c)} aria-label="بدلات العقد المتكررة" title="بدلات العقد المتكررة" />
           <IconButton data-testid={TESTIDS.e3.amend} data-row-key={c.id} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openAmend(c)} aria-label="تعديل العقد بتاريخ سريان" title="تعديل العقد بتاريخ سريان" />
           <IconButton data-testid={TESTIDS.e3.close} data-row-key={c.id} icon={<Ban className="w-3.5 h-3.5" />} onClick={() => openClose(c)} aria-label="إنهاء العقد بتاريخ" title="إنهاء العقد بتاريخ" disabled={c.status !== 'active'} />
@@ -564,9 +583,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<GitMerge className="w-4 h-4" />}
       actions={
-        <Button data-testid={TESTIDS.e3.addContract} variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
-          إضافة عقد جديد
-        </Button>
+        <div className="flex items-center gap-2">
+          {canReadAssignments && personId && (
+            <Button
+              variant="secondary"
+              icon={<GanttChartSquare className="w-3.5 h-3.5" />}
+              onClick={() => navigate(`${R5_PATH}?${new URLSearchParams({ person: personId }).toString()}`)}
+            >
+              إسنادات الروستر
+            </Button>
+          )}
+          <Button data-testid={TESTIDS.e3.addContract} variant="primary" icon={<PlusCircle className="w-3.5 h-3.5" />} shortcut="Ctrl+N" onClick={openAdd}>
+            إضافة عقد جديد
+          </Button>
+        </div>
       }
       toolbar={
         <>
@@ -1001,6 +1031,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {amendContract.isError && amendContract.error.code !== 'PeriodProposed' && (
               <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التعديل">
                 {messageOf(amendContract.error)}
+                {/* The reasons no box below can carry (`changes`, `pay_rate_kind`): without
+                    them the operator reads only the envelope's generic «فشل التحقق». */}
+                {fieldErrorsOf(amendContract.error)
+                  .filter((entry) => !entry.path.endsWith('effective_from'))
+                  .map((entry) => (
+                    <div key={`${entry.path}:${entry.code ?? ''}`}>{entry.message_ar ?? entry.message_en}</div>
+                  ))}
+              </Callout>
+            )}
+
+            {Object.keys(shapeCorrectionsFor(amendForm.contract)).length > 0 && (
+              <Callout tone="amber" icon={<Info className="w-4 h-4" />} title="يُصحَّح العقد مع هذا التعديل">
+                {shapeCorrectionsFor(amendForm.contract).pay_rate_kind && (
+                  <div>
+                    هذا العقد محفوظ بأجر لكل «{PAY_RATE_KIND_AR[amendForm.contract.pay_rate_kind]}»، وعقد
+                    «{amendForm.contract.attendance_type}» أجره لكل
+                    «{PAY_RATE_KIND_AR[shapeCorrectionsFor(amendForm.contract).pay_rate_kind!]}».
+                  </div>
+                )}
+                {shapeCorrectionsFor(amendForm.contract).overtime_eligible === false && (
+                  <div>عقد «{amendForm.contract.attendance_type}» غير مؤهل للعمل الإضافي.</div>
+                )}
+                <div>العقد الجديد يُحفظ صحيحاً، ويكفي ذلك وحده للتعديل ولو بقي الريت كما هو.</div>
               </Callout>
             )}
 

@@ -1954,7 +1954,7 @@ describe('the link into E-3 («إدارة العقود»)', () => {
 
 // ── a contract's tags, granted and ended from its own row (A-16's modal and hooks) ──
 
-describe('tagging a contract from the file', () => {
+describe.each(['basic', 'documents'] as const)('tagging a contract from the file — %s tab', (tab) => {
   const TAG_NIGHT = '01TAG0000000000000000NGHT'
   const TAG_HAZARD = '01TAG0000000000000000HZRD'
   const TAG_PERSON_ONLY = '01TAG0000000000000000PRSN'
@@ -1986,7 +1986,12 @@ describe('tagging a contract from the file', () => {
     })
     mount()
     await waitForPerson()
-    const night = await waitFor(() => contractRow('1.2500'))
+    openTab(tab)
+    const night = await waitFor(() => {
+      const row = screen.getByText('ليلي').closest('tr')
+      if (!row) throw new Error('the tagged contract row is missing')
+      return row
+    })
     fireEvent.click(await within(night).findByRole('button', { name: 'تاغ' }))
 
     const picker = await screen.findByLabelText('التاغ') as HTMLSelectElement
@@ -2028,7 +2033,12 @@ describe('tagging a contract from the file', () => {
     })
     mount()
     await waitForPerson()
-    const night = await waitFor(() => contractRow('1.2500'))
+    openTab(tab)
+    const night = await waitFor(() => {
+      const row = screen.getByText('ليلي').closest('tr')
+      if (!row) throw new Error('the tagged contract row is missing')
+      return row
+    })
     fireEvent.click(await within(night).findByRole('button', { name: 'إنهاء التاغ ليلي' }))
 
     fireEvent.change(await screen.findByLabelText(/السبب/), { target: { value: 'انتهت المناوبة الليلية' } })
@@ -2053,9 +2063,111 @@ describe('tagging a contract from the file', () => {
     serve('GET', TAGS, { body: { rows: catalogue, total_row_count: catalogue.length, totals: {} } })
     mount()
     await waitForPerson()
-    const night = await waitFor(() => contractRow('1.2500'))
+    openTab(tab)
+    const night = await waitFor(() => {
+      const row = screen.getByText('ليلي').closest('tr')
+      if (!row) throw new Error('the tagged contract row is missing')
+      return row
+    })
     await waitFor(() => expect(within(night).getByText('ليلي')).toBeTruthy())
     expect(within(night).queryByRole('button', { name: 'تاغ' })).toBeNull()
     expect(within(night).queryByRole('button', { name: /إنهاء التاغ/ })).toBeNull()
+  })
+})
+
+
+describe('employee-level tags in the documents tab', () => {
+  const tagId = '01TAG0000000000000FIRSTAID'
+  const member = { id: '01MEMBERPERSON00000000001', tag_id: tagId, subject_kind: 'person', subject_ref: ATWIL, valid_from: '2026-01-01', valid_to: null }
+  const membersPath = new RegExp(`^/api/tags/${tagId}/members\\?`)
+  function setup(permissions = ['tags.tag_membership.read', 'tags.tag_membership.create']) {
+    serveAsHr()
+    serve('GET', ME, { body: { ...ME_HR, permissions: [...ME_HR.permissions, ...permissions] } })
+    serve('GET', /^\/api\/tags(\?|$)/, { body: { rows: [
+      { id: tagId, code: 'FIRSTAID', name_ar: 'مدرب إسعافات أولية', applies_to: ['person'], retired_at: null },
+      { id: 'contract-only', code: 'NIGHT', name_ar: 'للعقود فقط', applies_to: ['contract'], retired_at: null },
+      { id: 'retired', code: 'OLD', name_ar: 'تاغ مؤرشف', applies_to: ['person'], retired_at: '2026-01-01' },
+    ], total_row_count: 3, totals: {} } })
+    serve('GET', /^\/api\/tags\/retired\/members\?/, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('GET', membersPath, { body: { rows: [], total_row_count: 0, totals: {} } })
+  }
+
+  it('assigns to the person without contracts and refreshes the displayed memberships', async () => {
+    setup()
+    serve('GET', CONTRACTS, { body: { rows: [], total_row_count: 0, totals: {} } })
+    serve('POST', new RegExp(`^/api/tags/${tagId}/members$`), () => {
+      serve('GET', membersPath, { body: { rows: [member], total_row_count: 1, totals: {} } })
+      return { body: member }
+    })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    const add = await screen.findByRole('button', { name: 'إضافة تاغ للموظف' })
+    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(add)
+    const picker = screen.getByLabelText('تاغ الموظف')
+    expect(within(picker).queryByText('للعقود فقط')).toBeNull()
+    expect(within(picker).queryByText('تاغ مؤرشف')).toBeNull()
+    fireEvent.change(picker, { target: { value: tagId } })
+    const save = screen.getByRole('button', { name: 'حفظ العضوية' })
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('السبب'), { target: { value: 'أكمل التدريب' } })
+    fireEvent.click(save)
+    await screen.findByRole('button', { name: 'إنهاء تاغ الموظف' })
+    expect(JSON.parse(String(callsTo('POST', /\/tags\/[^/]+\/members$/)[0]?.init.body))).toEqual({
+      subject_kind: 'person', subject_ref: ATWIL, valid_from: todayIso(), reason: 'أكمل التدريب',
+    })
+    expect(screen.getByText('مدرب إسعافات أولية')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'إضافة تاغ للموظف' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('ends only the employee membership and refreshes the list', async () => {
+    setup()
+    serve('GET', membersPath, { body: { rows: [member, { ...member, id: 'contract-member', subject_kind: 'contract' }], total_row_count: 2, totals: {} } })
+    serve('PATCH', new RegExp(`^/api/tags/${tagId}/members/${member.id}$`), () => {
+      serve('GET', membersPath, { body: { rows: [], total_row_count: 0, totals: {} } })
+      return { body: { ...member, valid_to: todayIso() } }
+    })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    const end = await screen.findByRole('button', { name: 'إنهاء تاغ الموظف' })
+    fireEvent.click(end)
+    fireEvent.change(screen.getByLabelText('السبب'), { target: { value: 'انتهت صلاحية التدريب' } })
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ العضوية' }))
+    await screen.findByText('لا توجد تاغات سارية لهذا الموظف.')
+    expect(callsTo('GET', membersPath)[0]?.url).toContain(`subject_ref=${ATWIL}`)
+    expect(JSON.parse(String(callsTo('PATCH', /\/tags\//)[0]?.init.body))).toEqual({ valid_to: todayIso(), reason: 'انتهت صلاحية التدريب' })
+  })
+
+  it('shows memberships without write controls to a reader', async () => {
+    setup(['tags.tag_membership.read'])
+    serve('GET', membersPath, { body: { rows: [member], total_row_count: 1, totals: {} } })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await screen.findByText('مدرب إسعافات أولية')
+    expect(screen.queryByRole('button', { name: 'إضافة تاغ للموظف' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'إنهاء تاغ الموظف' })).toBeNull()
+  })
+
+  it('does not request memberships without read permission', async () => {
+    setup([])
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await screen.findByText('لا تملك صلاحية عرض إسنادات التاغات.')
+    expect(callsTo('GET', membersPath)).toHaveLength(0)
+  })
+
+  it('reports a failed membership read instead of claiming there are no tags', async () => {
+    setup()
+    serve('GET', membersPath, { status: 403, body: PERMISSION_DENIED })
+    mount()
+    await waitForPerson()
+    openTab('documents')
+    await screen.findByText('تعذّر تحميل تاغات الموظف')
+    expect(screen.queryByText('لا توجد تاغات سارية لهذا الموظف.')).toBeNull()
+    expect((screen.getByRole('button', { name: 'إضافة تاغ للموظف' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

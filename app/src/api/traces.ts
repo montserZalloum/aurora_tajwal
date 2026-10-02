@@ -5,6 +5,17 @@ import {
   type ResolutionTraceStep,
   type TraceStep,
 } from '@tajwal/contracts'
+import {
+  authorisationExprAr,
+  formulaExprAr,
+  inputExprAr,
+  outputValueAr,
+  scopeChainAr,
+  splitExprAr,
+  splitSourcesAr,
+  stepLabelAr,
+  wholeSeconds,
+} from './classification-trace-text'
 
 /**
  * The frontend trace adapter for classification (phase-4 spec §2.10, §5).
@@ -36,15 +47,45 @@ function numericValue(value: string | undefined): number | undefined {
   return Number.isNaN(parsed) ? undefined : parsed
 }
 
+/**
+ * A step's quantity for display. Converted ONLY on the step's own declared unit:
+ * `'s'` with whole seconds → hours («ساعة»); `'ratio'` → «×». Any other unit, or a
+ * value that is not what its unit claims, is shown exactly as the wire sent it.
+ */
+function displayQuantity(value: string | undefined, unit: string | undefined): Pick<TraceStep, 'value' | 'unit'> {
+  if (unit === 's') {
+    const seconds = wholeSeconds(value)
+    if (seconds !== null) return { value: seconds / 3600, unit: 'ساعة' }
+  }
+  if (unit === 'ratio' && value !== undefined && /^\d+(\.\d+)?$/.test(value)) {
+    return { value: Number(value), unit: '×' }
+  }
+  return { value: numericValue(value), unit }
+}
+
 function baseStep(step: ClassificationTraceStep): TraceStep {
   return {
     layer: CLASSIFICATION_TRACE_LAYER_BY_KIND[step.kind],
-    label: step.label,
+    label: stepLabelAr(step.label),
     detail: step.from,
-    value: numericValue(step.value),
-    unit: step.unit,
-    ruleRef: step.ruleId,
+    ...displayQuantity(step.value, step.unit),
   }
+}
+
+/**
+ * The Arabic detail of an `input`/`formula`/`authorisation`/`output` step; each reader
+ * is strict and returns null on any shape it does not know, which falls back to the
+ * raw `expr ?? from` exactly as before.
+ */
+function otherStepDetail(step: ClassificationTraceStep): string | undefined {
+  const raw = step.expr ?? step.from
+  const readable =
+    step.kind === 'input' && step.expr !== undefined ? inputExprAr(step.expr)
+    : step.kind === 'formula' && step.expr !== undefined ? formulaExprAr(step.expr)
+    : step.kind === 'authorisation' && step.expr !== undefined ? authorisationExprAr(step.expr)
+    : step.kind === 'output' ? outputValueAr(step.value)
+    : null
+  return readable ?? raw
 }
 
 /**
@@ -56,23 +97,22 @@ function baseStep(step: ClassificationTraceStep): TraceStep {
 function ruleStepToDisplay(step: Extract<ClassificationTraceStep, { kind: 'rule' }>): TraceStep[] {
   const targeted: TraceStep = {
     layer: 'استهداف',
-    label: step.label,
-    detail: step.from,
-    value: numericValue(step.value),
-    unit: step.unit,
-    ruleRef: step.ruleId,
+    label: stepLabelAr(step.label),
+    detail: scopeChainAr(step.from) ?? step.from,
+    ...displayQuantity(step.value, step.unit),
   }
   if (step.matched.length <= 1) return [targeted]
-  const winner = step.matched.find((candidate) => candidate.won) ?? step.matched[0]
   return [
     targeted,
     {
       layer: 'أولوية',
       label: 'أولوية المطابقة',
       detail: step.matched
-        .map((candidate) => `${candidate.because} (${candidate.priority})${candidate.won ? ' ✓' : ''}`)
+        .map((candidate) => {
+          const because = scopeChainAr(candidate.because)?.replace(/^المستوى: /, '') ?? candidate.because
+          return `${because} (${candidate.priority})${candidate.won ? ' ✓' : ''}`
+        })
         .join(' > '),
-      ruleRef: winner?.rule_id ?? step.ruleId,
     },
   ]
 }
@@ -83,29 +123,33 @@ function ruleStepToDisplay(step: Extract<ClassificationTraceStep, { kind: 'rule'
  * is an ordinary قالب step. Both halves are preserved in the detail either way.
  */
 function splitStepToDisplay(step: Extract<ClassificationTraceStep, { kind: 'split' }>): TraceStep {
+  const sources = splitSourcesAr(step.defaultSource, step.chosenSource)
+  const buckets = step.expr === undefined ? null : splitExprAr(step.expr)
   return {
     layer: step.chosenSource !== step.defaultSource ? 'تجاوز' : 'قالب',
-    label: step.label,
-    detail: `${step.from} · ${step.defaultSource} → ${step.chosenSource}`,
-    value: numericValue(step.value),
-    unit: step.unit,
-    ruleRef: step.ruleId,
+    label: stepLabelAr(step.label),
+    detail:
+      sources === null
+        ? `${step.from} · ${step.defaultSource} → ${step.chosenSource}`
+        : buckets === null ? sources : `${sources} · ${buckets}`,
+    ...displayQuantity(step.value, step.unit),
   }
 }
 
+/**
+ * The classification trace steps → the Arabic-layered `TraceStep` `<WhyThisNumber>`
+ * draws, with the builder's English labels, seconds and codes read into Arabic and
+ * hours (`./classification-trace-text.ts`; every reading falls back to the raw text).
+ * No step carries a `ruleRef`: the rule's internal id means nothing to the operator —
+ * its Arabic kind name already says which rule it is (owner, 27 Sep 2026).
+ */
 export function classificationTraceToDisplaySteps(
   steps: readonly ClassificationTraceStep[],
 ): TraceStep[] {
   return steps.flatMap((step): TraceStep[] => {
     if (step.kind === 'rule') return ruleStepToDisplay(step)
     if (step.kind === 'split') return [splitStepToDisplay(step)]
-    return [
-      {
-        ...baseStep(step),
-        // `formula` explains itself with its expression; every other kind with its source.
-        detail: step.expr ?? step.from,
-      },
-    ]
+    return [{ ...baseStep(step), detail: otherStepDetail(step) }]
   })
 }
 
@@ -145,6 +189,5 @@ export function payrollTraceToDisplaySteps(steps: readonly ResolutionTraceStep[]
     detail: step.expr ?? step.from,
     value: numericQuantity(step.value, step.unit),
     unit: step.unit,
-    ruleRef: step.ruleId,
   }))
 }

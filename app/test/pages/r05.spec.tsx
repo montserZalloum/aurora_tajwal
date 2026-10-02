@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AssignmentOverlapDetails,
@@ -873,11 +873,11 @@ function serveSeededState() {
   serve('GET', /^\/api\/sites$/, { body: listOf([JPMC]) })
 }
 
-function mount() {
+function mount(entry: string = R5.path) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[R5.path]}>
+      <MemoryRouter initialEntries={[entry]}>
         <R05AssignmentTimeline screen={R5} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -1136,11 +1136,12 @@ describe('the timeline is the segments GET /api/assignments returned', () => {
     // hire among 721 people — drew as «—» with no site. The rows carry both now.
     expect(callsTo('GET', /^\/api\/persons$/), 'R-5 still resolves names from /persons').toHaveLength(0)
 
-    // The row header shows each once; the open segment's panel shows each again.
-    expect(screen.getAllByText('90136')).toHaveLength(1)
+    // The row header no longer shows the job number; the open segment's panel shows it,
+    // and shows the site again.
+    expect(screen.queryAllByText('90136')).toHaveLength(0)
     const sitesBefore = screen.getAllByText(JPMC_NAME).length
     await openSegment(IYAD, JAN_1)
-    expect(screen.getAllByText('90136'), 'the panel does not show the job number').toHaveLength(2)
+    expect(screen.getAllByText('90136'), 'the panel does not show the job number').toHaveLength(1)
     expect(screen.getAllByText(JPMC_NAME), 'the panel does not show the site').toHaveLength(sitesBefore + 1)
     expect(screen.getByText(new RegExp(`مقطع الإسناد — ${IYAD}`))).toBeTruthy()
   })
@@ -1696,6 +1697,49 @@ function servePatternsLikeTheServer() {
   })
 }
 
+describe('?person= — E-3’s «إسنادات الروستر» shortcut opens R-5 on one employee', () => {
+  const lastRead = () => callsTo('GET', /^\/api\/assignments$/).at(-1)!
+
+  it('reads only his segments, names him in a chip, and the chip clears the filter', async () => {
+    serveSeededState()
+    mount(`${R5.path}?person=${PERSON_NADER}`)
+    // Not `timelineLoaded()`: that waits for فراس, whom this filter hides.
+    await waitFor(() => expect(allBars()).toHaveLength(2))
+    expect(lastRead().query.get('person')).toBe(PERSON_NADER)
+    expect(barsOf(NADER)).toHaveLength(2)
+
+    fireEvent.click(await screen.findByRole('button', { name: /عرض كل الموظفين/ }))
+    await waitFor(() => expect(allBars()).toHaveLength(SEEDED_SEGMENTS.length))
+    expect(lastRead().query.get('person')).toBeNull()
+  })
+
+  it('opens «إسناد جديد» with him already picked', async () => {
+    serveSeededState()
+    mount(`${R5.path}?person=${PERSON_NADER}`)
+    await waitFor(() => expect(allBars()).toHaveLength(2))
+    await waitFor(() => expect(callsTo('GET', new RegExp(`^/api/persons/${PERSON_NADER}$`)).length).toBeGreaterThan(0))
+
+    fireEvent.click(await screen.findByRole('button', { name: /إسناد جديد/ }))
+    await waitFor(() =>
+      expect(callsTo('GET', new RegExp(`^/api/persons/${PERSON_NADER}/contracts$`)).length).toBeGreaterThan(0))
+  })
+  it('with &contract= reads only that contract and opens «إسناد جديد» on it', async () => {
+    serveSeededState()
+    // A second, PRIMARY contract for him: without the held id the form would pick this one.
+    const nadersOther = { ...contractOf('01JCONTRACT00000NADER2ND1', PERSON_NADER, DEPT_MAINT, iso(YEAR - 1, 1, 1)), job_title_ar: 'فني' }
+    const nadersHeld = { ...CONTRACT_ROWS.find((row) => row.id === CONTRACT_NADER)!, is_primary: false }
+    serve('GET', new RegExp(`^/api/persons/${PERSON_NADER}/contracts$`), { body: listOf([nadersOther, nadersHeld]) })
+    mount(`${R5.path}?person=${PERSON_NADER}&contract=${CONTRACT_NADER}`)
+    await waitFor(() => expect(allBars()).toHaveLength(2))
+    expect(lastRead().query.get('contract')).toBe(CONTRACT_NADER)
+    expect(lastRead().query.get('person')).toBe(PERSON_NADER)
+
+    fireEvent.click(await screen.findByRole('button', { name: /إسناد جديد/ }))
+    const contractSelect = () => labelledControl(/^العقد/) as HTMLSelectElement
+    await waitFor(() => expect(contractSelect().value).toBe(CONTRACT_NADER))
+  })
+})
+
 describe('«إسناد جديد» opens a first segment through PUT /api/assignments (Q-29)', () => {
   const newButton = () => screen.queryByRole('button', { name: /إسناد جديد/ })
   const createButton = () => screen.getByRole('button', { name: /إنشاء الإسناد/ })
@@ -1958,5 +2002,78 @@ describe('the split panel offers the patterns live on the SPLIT date', () => {
     })
     expect(put?.body?.['roster_pattern_id']).toBe(PATTERN_MS_OCT)
     expect(put?.body?.['department_id']).toBe(DEPT_SAFETY)
+  })
+})
+
+describe('«عرض المطلوب» opens R-7 on what R-5 is showing', () => {
+  const R7_PATH = screenDef('R-7').path
+
+  function WhereAmI() {
+    const location = useLocation()
+    return <div data-testid="r7-landing">{location.pathname}{location.search}</div>
+  }
+
+  function mountWithR7(entry: string) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path={R5.path} element={<R05AssignmentTimeline screen={R5} />} />
+            <Route path={R7_PATH} element={<WhereAmI />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  const landedOn = async () => {
+    const landing = await screen.findByTestId('r7-landing')
+    const url = new URL(landing.textContent ?? '', 'http://tajwal.test')
+    return { path: url.pathname, query: url.searchParams }
+  }
+
+  const serveMatloubReader = () =>
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: { ...ME_SUPERVISOR, permissions: [...ME_SUPERVISOR.permissions, 'rostering.projection.read'] },
+    })
+
+  it('carries the filtered employee and contract from the header, and the zoomed month', async () => {
+    serveSeededState()
+    serveMatloubReader()
+    mountWithR7(`${R5.path}?${new URLSearchParams({ person: PERSON_IYAD, contract: CONTRACT_IYAD }).toString()}`)
+    await waitFor(() => expect(callsTo('GET', /^\/api\/assignments$/).length).toBeGreaterThan(0))
+
+    fireEvent.change(within(screen.getByText('التكبير الشهري').parentElement!).getByRole('combobox'), { target: { value: '3' } })
+    fireEvent.click(await screen.findByRole('button', { name: /عرض المطلوب/ }))
+
+    const { path, query } = await landedOn()
+    expect(path).toBe(R7_PATH)
+    expect(query.get('person')).toBe(PERSON_IYAD)
+    expect(query.get('contract')).toBe(CONTRACT_IYAD)
+    expect(query.get('period'), 'the zoomed month did not travel').toBe(`${YEAR}-03`)
+  })
+
+  it('opens R-7 on a segment’s own employee, contract and first month from its panel', async () => {
+    serveSeededState()
+    serveMatloubReader()
+    mountWithR7(R5.path)
+    await timelineLoaded()
+    await openSegment(IYAD, JAN_1)
+
+    fireEvent.click(screen.getByRole('button', { name: /أثر هذا المقطع على المطلوب/ }))
+
+    const { query } = await landedOn()
+    expect(query.get('person')).toBe(PERSON_IYAD)
+    expect(query.get('contract')).toBe(CONTRACT_IYAD)
+    expect(query.get('period')).toBe(`${YEAR}-01`)
+  })
+
+  it('offers neither link to a role that cannot read R-7', async () => {
+    serveSeededState()
+    mountWithR7(R5.path)
+    await timelineLoaded()
+    await openSegment(IYAD, JAN_1)
+    expect(screen.queryByRole('button', { name: /عرض المطلوب|أثر هذا المقطع على المطلوب/ })).toBeNull()
   })
 })

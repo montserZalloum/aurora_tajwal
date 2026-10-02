@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ContractOverlapRef } from '@tajwal/contracts'
 import {
   LUMP_SUM_DEFAULT_RATE_KIND, emptyAddAllowanceForm, monthRange, overlapIndicatorFor,
-  overtimeAllowedFor, payRateKindFor, payRateKindIsLocked, toAmendChanges, toCreateBody,
+  overtimeAllowedFor, payRateKindFor, payRateKindIsLocked, shapeCorrectionsFor, toAmendChanges, toCreateBody,
   type AddForm,
 } from '../../src/pages/employee/E03/logic'
 
@@ -118,20 +118,56 @@ describe('payRateKindIsLocked and overtimeAllowedFor', () => {
   })
 })
 
+describe('shapeCorrectionsFor', () => {
+  it('names the ruled unit when the stored one breaks the rule', () => {
+    expect(shapeCorrectionsFor(legacyShifts)).toEqual({ pay_rate_kind: 'monthly' })
+  })
+  it('withdraws overtime eligibility from a legacy مقطوع row, and never guesses its unit', () => {
+    expect(shapeCorrectionsFor(legacyLumpSum)).toEqual({ overtime_eligible: false })
+    expect(shapeCorrectionsFor({ ...legacyLumpSum, pay_rate_kind: 'hourly', overtime_eligible: false })).toEqual({})
+  })
+  it('is empty when the row obeys both rules', () => {
+    expect(shapeCorrectionsFor(dailyContract)).toEqual({})
+    expect(shapeCorrectionsFor({ ...legacyShifts, pay_rate_kind: 'monthly' })).toEqual({})
+  })
+})
+
 // ── toAmendChanges — only non-empty rates travel ─────────────────────────────
+
+const dailyContract = { attendance_type: 'يوميات', pay_rate_kind: 'daily' as const, overtime_eligible: true }
+/** E2E-011: written while the rule still said شفتات ⇒ ساعة (superseded 26 Sep). */
+const legacyShifts = { attendance_type: 'شفتات', pay_rate_kind: 'hourly' as const, overtime_eligible: true }
+/** A مقطوع row still overtime-eligible from before the 21 Sep rule. */
+const legacyLumpSum = { attendance_type: 'مقطوع', pay_rate_kind: 'monthly' as const, overtime_eligible: true }
 
 describe('toAmendChanges', () => {
   it('is empty when no rate was typed', () => {
-    expect(toAmendChanges({ pay_rate: '   ' })).toEqual({})
+    expect(toAmendChanges({ pay_rate: '   ', contract: dailyContract })).toEqual({})
   })
   it('carries the pay rate that was typed, trimmed', () => {
-    expect(toAmendChanges({ pay_rate: ' 2.2500 ' })).toEqual({ pay_rate: '2.2500' })
+    expect(toAmendChanges({ pay_rate: ' 2.2500 ', contract: dailyContract })).toEqual({ pay_rate: '2.2500' })
+  })
+  it('corrects a legacy شفتات/hourly unit to monthly alongside a new rate (E2E-011)', () => {
+    // The server checks the MERGED successor; an inherited `hourly` is refused.
+    expect(toAmendChanges({ pay_rate: '800.0000', contract: legacyShifts })).toEqual({
+      pay_rate: '800.0000',
+      pay_rate_kind: 'monthly',
+    })
+  })
+  it('lets the unit correction alone be the amendment (E2E-011)', () => {
+    expect(toAmendChanges({ pay_rate: '', contract: legacyShifts })).toEqual({ pay_rate_kind: 'monthly' })
+  })
+  it('withdraws a legacy مقطوع row\'s overtime eligibility alongside a new rate', () => {
+    expect(toAmendChanges({ pay_rate: '700.0000', contract: legacyLumpSum })).toEqual({
+      pay_rate: '700.0000',
+      overtime_eligible: false,
+    })
   })
   it('never names the sale rate, so an amendment cannot disturb it', () => {
     // `successorFieldsFrom` copies the predecessor's value for every key `changes` does
     // not name. The ABSENCE of `billing_rate` here is therefore what carries the
     // commercial side's number onto the successor row untouched.
-    expect(toAmendChanges({ pay_rate: '2.2500' })).not.toHaveProperty('billing_rate')
+    expect(toAmendChanges({ pay_rate: '2.2500', contract: dailyContract })).not.toHaveProperty('billing_rate')
   })
 })
 

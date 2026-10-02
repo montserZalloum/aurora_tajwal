@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Fingerprint, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { Fingerprint, CalendarDays, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar } from 'lucide-react'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -21,6 +21,7 @@ import { useReasonCatalogue } from './useReasonCatalogue'
 import { useFlash } from '../../lib/use-flash'
 import { usePage } from '../../api/query-plumbing'
 import { useRememberedDay } from '../../lib/remembered-choice'
+import { useMe } from '../../api/auth'
 import { TESTIDS } from '../../testids'
 
 /**
@@ -130,6 +131,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const { message: toast, flash } = useFlash()
   const { page, limit, setPage, resetPage } = usePage()
+  const navigate = useNavigate()
+  // T-4 has its own read permission; without it the handoff would open on a 403.
+  const canOpenEmployeeMonth = useMe().data?.permissions.includes('attendance.attendance_record.read') === true
 
   // ── the wired toolbar catalogues ─────────────────────────────────────────
   const personsQuery = usePersons({ q: search || undefined })
@@ -247,6 +251,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="التاريخ">
             <Input data-testid={TESTIDS.t6.date} type="date" value={date} onChange={(e) => { if (e.target.value) { resetPage(); setDate(e.target.value) } }} className="!border-0 !p-0 focus:!ring-0 bg-transparent num font-bold" />
           </Control>
+          {canOpenEmployeeMonth && effectivePersonId && (
+            <Button
+              variant="secondary"
+              icon={<CalendarDays className="w-3.5 h-3.5" />}
+              onClick={() => navigate(`/attendance/employee-month?${new URLSearchParams({ person: effectivePersonId, period: date.slice(0, 7) }).toString()}`)}
+            >
+              شهر الموظف
+            </Button>
+          )}
           {toast && <div className="mr-auto flex items-center gap-2 animate-fadeIn">
             <Badge tone="emerald" dot><CheckCircle2 className="w-3 h-3" />{toast}</Badge>
             {ambiguousSuccess && <Link data-testid={TESTIDS.t6.ambiguousQueueLink} className="text-[10px] font-semibold text-blue-700 underline" to="/attendance/queues">فتح قائمة التحقق</Link>}

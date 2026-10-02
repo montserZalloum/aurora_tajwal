@@ -662,6 +662,53 @@ describe('P4-FIX-08 · T-1 day detail renders the day read, not the contract-mon
     expect(screen.getByText('تجاوز')).toBeTruthy()
   })
 
+  // Owner report, 27 Sep: «إغلاق» closed the panel and it reopened at once. Closing
+  // unmounted the focused button, focus fell to <body>, and the re-render's fresh cell ref
+  // re-focused the last-focused cell, whose onFocus selected the day again. Real `.focus()`
+  // calls (not synthetic focus events) are what move document.activeElement here.
+  async function openWithRealFocus(): Promise<HTMLElement> {
+    mount()
+    await chooseDepartment(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(), { timeout: 500 })
+    const cell = dayCellEl(row, 1)
+    cell.focus()
+    fireEvent.click(cell)
+    return waitFor(() => dayDetail(), { timeout: 500 })
+  }
+
+  async function expectStaysClosed() {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByText(/تفصيل اليوم — يوم/), 'the day detail reopened after closing').toBeNull()
+  }
+
+  it('«إغلاق» closes the day detail and it stays closed', async () => {
+    const detail = await openWithRealFocus()
+    const close = within(detail).getByRole('button', { name: 'إغلاق' })
+    close.focus()
+    fireEvent.click(close)
+    await expectStaysClosed()
+  })
+
+  it('a press outside the day detail closes it and it stays closed', async () => {
+    await openWithRealFocus()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.pointerDown(document.body)
+    await expectStaysClosed()
+  })
+
+  it('Escape closes the day detail', async () => {
+    await openWithRealFocus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await expectStaysClosed()
+  })
+
+  it('a press inside the day detail keeps it open', async () => {
+    const detail = await openWithRealFocus()
+    fireEvent.pointerDown(detail)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(dayDetail()).toBeTruthy()
+  })
+
   it('preserves the F2 editor: double-clicking a recorded cell still opens it', async () => {
     mount()
     await chooseDepartment(DEPARTMENT_NAME)

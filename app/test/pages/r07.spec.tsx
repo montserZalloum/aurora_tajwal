@@ -708,11 +708,11 @@ function hoursShown(seconds: number): RegExp {
 const occurrences = (text: string, pattern: RegExp) =>
   (text.match(new RegExp(pattern.source, 'g')) ?? []).length
 
-function mount() {
+function mount(entry: string = R7.path) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[R7.path]}>
+      <MemoryRouter initialEntries={[entry]}>
         <R07Matloub screen={R7} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -1550,5 +1550,43 @@ describe('clicking a contract row opens that row’s day breakdown', () => {
     fireEvent.click(screen.getByRole('button', { name: /جدول/ }))
     expect(detail.querySelectorAll('tbody tr')).toHaveLength(rowCount)
     expect(screen.queryAllByTestId(TESTIDS.r7.dayCard)).toHaveLength(0)
+  })
+})
+
+describe('R-5 links here with the employee, month and contract it was looking at', () => {
+  it('opens on the linked month, filtered to the linked person, with that contract’s days open', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    try {
+      serveSeededState()
+      serve('GET', new RegExp(`^/api/persons/${NADIA.personId}$`), {
+        body: { id: NADIA.personId, name_ar: NADIA.name, master_job_number: NADIA.jobNumber },
+      })
+      const query = new URLSearchParams({ person: NADIA.personId, contract: NADIA.contractId, period: JUNE_PERIOD })
+      mount(`${R7.path}?${query.toString()}`)
+
+      const detail = await screen.findByTestId(TESTIDS.r7.dayDetail)
+      await waitFor(() =>
+        expect(normalise(detail.textContent), 'the linked contract’s days are not the ones open').toContain(
+          `تفصيل الأيام — ${NADIA.name}`,
+        ),
+      )
+      // Filtered from the first read: a population read first would fetch the whole month for nothing.
+      const asked = callsTo('GET', REQUIRED_HOURS)
+      expect(asked.length).toBeGreaterThan(0)
+      for (const call of asked) {
+        expect(call.query.get('period'), 'the linked month was not the one asked').toBe(JUNE_PERIOD)
+        expect(call.query.get('person'), 'the linked person did not filter the read').toBe(NADIA.personId)
+      }
+      expect(callsTo('GET', new RegExp(`^/api/persons/${NADIA.personId}$`)), 'the picker has no name for the linked person').toHaveLength(1)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('ignores a malformed month and opens on the business clock’s', async () => {
+    serveSeededState()
+    mount(`${R7.path}?period=2026-6`)
+    await waitFor(() => expect(periodsAsked(REQUIRED_HOURS).length).toBeGreaterThan(0))
+    expect(periodsAsked(REQUIRED_HOURS)).not.toContain('2026-6')
   })
 })

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { RefreshCw, ArrowLeftRight, Wand2, Info, Plus, AlertTriangle, Trash2, Grid3x3 } from 'lucide-react'
-import { createCycleSchema } from '@tajwal/contracts'
+import { boundaryDayWindow, createCycleSchema, expandCycle } from '@tajwal/contracts'
 import type { CycleSegment, TransitionDayRule } from '@tajwal/contracts'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -59,11 +59,7 @@ const PERIOD_KIND_LABELS: Record<PeriodKind, string> = {
   date_range: 'مدى تواريخ',
 }
 
-const DAY_MS = 86_400_000
 const atUTC = (iso: string) => Date.parse(`${iso}T00:00:00Z`)
-/** Whole days from `anchor` to `date` — UTC so a DST change cannot shift the phase. */
-const daysSince = (anchorISO: string, dateISO: string) => Math.round((atUTC(dateISO) - atUTC(anchorISO)) / DAY_MS)
-const mod = (n: number, m: number) => ((n % m) + m) % m
 /** `boundary_day` is an ISO weekday (1=Monday…7=Sunday, PD-59); `DAYS_AR` is indexed the
  *  way `Date#getDay()` is (0=Sunday), and `n % 7` maps one onto the other (7→0). */
 const weekdayArOf = (isoWeekday: number) => DAYS_AR[isoWeekday % 7]
@@ -330,23 +326,44 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     updateCycle.mutate({ id: selected.id, body: parsed.data })
   }
 
-  // ── the 28-day projection — computed from the SEQUENCE and the ANCHOR, never typed in ──
+  // ── the 28-day projection — `expandCycle`, the SAME function the server generator runs ──
+  // (`@tajwal/contracts` `cycle-expansion.ts`), so an entry Sunday shows its 6 h and an exit
+  // Sunday its 6 h exactly as the generated roster will. Only the presentation is local.
   const [projectFrom, setProjectFrom] = useState(todayISO())
   const projection = useMemo(() => {
     if (!selected) return []
     const total = selected.shift_sequence.reduce((s, seg) => s + seg.days, 0) || selected.cycle_length_days
-    return Array.from({ length: 28 }, (_, i) => {
-      const iso = shiftBusinessDate(projectFrom, i)
-      const position = mod(daysSince(selected.anchor_date, iso), total)
-      let cursor = 0
-      let segment: CycleSegment | undefined = selected.shift_sequence[0]
-      for (const seg of selected.shift_sequence) {
-        if (position < cursor + seg.days) { segment = seg; break }
-        cursor += seg.days
+    const to = shiftBusinessDate(projectFrom, 27)
+    let days
+    try {
+      days = expandCycle({
+        anchorDate: selected.anchor_date,
+        cycleLengthDays: total,
+        sequence: selected.shift_sequence,
+        crewOffset: 0,
+        shifts: shiftById,
+        from: projectFrom,
+        to,
+      })
+    } catch {
+      // A shift the sequence names is not in the loaded list (retired, or the list is truncated).
+      return []
+    }
+    return days.map((day, i) => {
+      const shift = day.shift_type_id ? shiftById.get(day.shift_type_id) : undefined
+      const role = day.boundary_role
+      const window = shift && role ? boundaryDayWindow(shift, role) : null
+      return {
+        i,
+        iso: day.date,
+        weekday: DAYS_AR[new Date(atUTC(day.date)).getUTCDay()],
+        name: shift?.name_ar ?? null,
+        code: shift?.code ?? null,
+        hours: day.seconds / 3600,
+        rest: day.day_kind === 'rest',
+        role,
+        window: window ? `${window.start.slice(0, 5)}–${window.end.slice(0, 5)}` : null,
       }
-      const shift = segment?.shift_type_id ? shiftById.get(segment.shift_type_id) : undefined
-      const hours = shift ? shift.nominal_seconds / 3600 : 0
-      return { i, iso, weekday: DAYS_AR[new Date(atUTC(iso)).getUTCDay()], name: shift?.name_ar ?? null, code: shift?.code ?? null, hours, rest: !segment?.shift_type_id }
     })
   }, [selected, projectFrom, shiftById])
 
@@ -634,10 +651,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               }
               className="shrink-0"
             >
-              <p className="text-[11px] text-slate-500 mb-2">ما سيعمله الطاقم في كل يوم من الأيام الـ28 التالية لـ«من تاريخ»، حسب تسلسل الدورة وتاريخ بدايتها.</p>
+              <p className="text-[11px] text-slate-500 mb-2">ما سيعمله الطاقم في كل يوم من الأيام الـ28 التالية لـ«من تاريخ»، حسب تسلسل الدورة وتاريخ بدايتها — بما فيه نصفا يوم التسليم (دخول/خروج) كما يولّدهما المولّد.</p>
               <div dir="ltr" className="grid grid-cols-7 gap-2">
                 {projection.map((d) => (
-                  <div key={d.i} className={cn('rounded border px-1.5 py-2.5 text-center space-y-1', d.rest ? 'bg-slate-100 text-slate-500 border-slate-300' : 'bg-blue-50 text-blue-800 border-blue-200')}>
+                  <div key={d.i} data-testid={TESTIDS.r2.projectionDay} data-boundary-role={d.role ?? undefined} className={cn('rounded border px-1.5 py-2.5 text-center space-y-1', d.rest ? 'bg-slate-100 text-slate-500 border-slate-300' : 'bg-blue-50 text-blue-800 border-blue-200')}>
                     <div className="text-[10px] opacity-70">
                       <span className="font-semibold">{d.weekday}</span>
                       <span className="num mr-1">{d.iso.slice(8, 10)}/{d.iso.slice(5, 7)}</span>
@@ -650,6 +667,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           : '—'}
                     </div>
                     <div className="num text-[10px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>
+                    {d.role && d.role !== 'both' && (
+                      <div className="text-[9px] opacity-80">
+                        <span className="font-semibold">{d.role === 'incoming' ? 'دخول' : 'خروج'}</span>
+                        {d.window && <span className="num mr-1">{d.window}</span>}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -215,7 +215,7 @@ export const TESTIDS = {
   r1: {
     addShiftType: 'r1-add-shift-type', row: 'r1-row', name: 'r1-name', code: 'r1-code', save: 'r1-save',
     edit: 'r1-edit', archive: 'r1-archive', siteFilter: 'r1-site-filter', includeRetired: 'r1-include-retired',
-    retire: 'r1-retire', reinstate: 'r1-reinstate', start: 'r1-start', end: 'r1-end', handover: 'r1-handover',
+    retire: 'r1-retire', reinstate: 'r1-reinstate', start: 'r1-start', end: 'r1-end', handover: 'r1-handover', handoverClear: 'r1-handover-clear',
     scopeSite: 'r1-scope-site', addDialog: 'dialog-add-shift-type', editDialog: 'dialog-edit-shift-type', reinstateDialog: 'dialog-reinstate-shift-type',
     pager: 'r1-pager', error: 'r1-error',
   },
@@ -227,7 +227,7 @@ export const TESTIDS = {
     removeSegment: 'r2-remove-segment', addSegment: 'r2-add-segment', transitionRule: 'r2-transition-rule',
     createDialog: 'dialog-create-cycle', createCode: 'r2-create-code', createName: 'r2-create-name',
     createSite: 'r2-create-site', createScope: 'r2-create-scope', createLength: 'r2-create-length', anchorDate: 'r2-anchor-date',
-    projectFrom: 'r2-project-from', generate: 'r2-generate', generateDialog: 'dialog-generate-cycle',
+    projectFrom: 'r2-project-from', projectionDay: 'r2-projection-day', generate: 'r2-generate', generateDialog: 'dialog-generate-cycle',
     generateFrom: 'r2-generate-from', generateTo: 'r2-generate-to', periodKind: 'r2-period-kind', patternCode: 'r2-pattern-code',
     pager: 'r2-pager', openPatterns: 'r2-open-patterns', closeGenerate: 'r2-close-generate', previewRow: 'r2-row', error: 'r2-error',
     generatedState: 'r2-generated-state', generatedPatterns: 'r2-generated-patterns', generatedRow: 'r2-generated-row',
@@ -314,7 +314,7 @@ export const TESTIDS = {
   },
   t4: {
     personSearch: 't4-person-search', personSearchInput: 't4-person-search-input', personSearchOption: 't4-person-search-option',
-    period: 't4-period', density: 't4-density', row: 't4-row', cell: 't4-cell',
+    period: 't4-period', density: 't4-density', legend: 't4-legend', row: 't4-row', cell: 't4-cell',
     totalActual: 't4-total-actual', totalClassified: 't4-total-classified', totalMissing: 't4-total-missing',
     attendanceTotals: 't4-attendance-totals', stripAttendance: 't4-strip-attendance', stripBuckets: 't4-strip-buckets', error: 't4-error',
     classificationRerun: 't4-classification-rerun', classificationCoverage: 't4-classification-coverage-callouts', classificationAction: 't4-classification-action',

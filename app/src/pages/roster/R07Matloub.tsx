@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { TESTIDS } from '../../testids'
 import { Sigma, ShieldAlert, ListTree, Info, CalendarRange, AlertTriangle, X, Rows3, LayoutGrid } from 'lucide-react'
 import { Page, Control, ControlSelect } from '../../ui/Page'
@@ -19,6 +20,7 @@ import {
   type BreakdownEntry, type DayKind, type TransitionDayRow,
 } from '../../api/rostering'
 import { useClients, useDepartments, useSites } from '../../api/org'
+import { usePerson } from '../../api/identity'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
 import { Button } from '../../ui/Button'
 import type { ScreenDef } from '../../nav/screens'
@@ -223,11 +225,18 @@ type PersonRow = {
   breakdown: readonly BreakdownEntry[]
 }
 
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
-  // Opens on the business clock's month; the picker reaches any year from there.
-  const [period, setPeriod] = useState(currentPeriod)
+  // R-5 links here with `?person=&period=&contract=` — the employee, month and contract
+  // it was looking at. They seed the filters once; the pickers own them from then on.
+  const [searchParams] = useSearchParams()
+  const linkedPeriod = searchParams.get('period')
+  const linkedPersonId = searchParams.get('person')
+  // Opens on the linked month, else the business clock's; the picker reaches any year from there.
+  const [period, setPeriod] = useState(() => (linkedPeriod && PERIOD_RE.test(linkedPeriod) ? linkedPeriod : currentPeriod()))
   const [face, setFace] = useState<'payroll' | 'billing'>('payroll')
-  const [selectedContractId, setSelectedContractId] = useState<string>()
+  const [selectedContractId, setSelectedContractId] = useState<string | undefined>(() => searchParams.get('contract') ?? undefined)
   const [dayView, setDayView] = useState<'table' | 'cards'>('table')
   // The population filters — all server-side (`client`/`site`/`department`/`person` on
   // both projections), so the KPI cards and the table totals always describe exactly the
@@ -236,7 +245,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [clientId, setClientId] = useState('')
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [person, setPerson] = useState<PersonRef | null>(null)
+  // A linked person filters at once by id; the name follows from the person file.
+  const [person, setPerson] = useState<PersonRef | null>(() => (linkedPersonId ? { id: linkedPersonId, name_ar: '', master_job_number: null } : null))
+  const linkedPersonQuery = usePerson(person && !person.name_ar ? person.id : undefined)
+  const personShown: PersonRef | null = person && !person.name_ar && linkedPersonQuery.data
+    ? { id: person.id, name_ar: linkedPersonQuery.data.name_ar, master_job_number: linkedPersonQuery.data.master_job_number }
+    : person
   const { year, month } = periodParts(period)
   const detailRef = useRef<HTMLDivElement>(null)
 
@@ -413,7 +427,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <PersonPicker
             data-testid={TESTIDS.r7.person}
             value={person?.id ?? null}
-            selected={person}
+            selected={personShown}
             onChange={(next) => { setSelectedContractId(undefined); setPerson(next) }}
             className="w-56"
           />
@@ -427,7 +441,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               options={[{ value: 'payroll', label: 'الرواتب' }, { value: 'billing', label: 'الفوترة' }]}
             />
           </Control>
-          <Badge tone="purple" dot>مشتق — غير مخزَّن</Badge>
           {(requiredQuery.isFetching || rosterQuery.isFetching) && (
             <span className="text-[10px] text-slate-400 mr-auto">جارٍ التحميل…</span>
           )}

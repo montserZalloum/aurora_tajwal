@@ -471,7 +471,7 @@ function personRow(overrides: Partial<PersonRow> = {}): PersonRow {
   }
 }
 
-function mount() {
+function mount(entry: string = T4.path) {
   // PD-286: the wired identity lookup, served BEFORE render — `serve` unshifts, so this
   // lands AHEAD of the person-month route a test registered before calling mount().
   // T-4 now picks the person through the shared PersonPicker (`GET /api/persons?q=`).
@@ -484,7 +484,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[T4.path]}>
+      <MemoryRouter initialEntries={[entry]}>
         <T04EmployeeMonth screen={T4} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -630,6 +630,37 @@ describe('T-4 reads GET /api/attendance/person-month — a job number the local 
   })
 })
 
+describe('T-4 opens on a linked person and month (?person=&period=, e.g. from T-6)', () => {
+  it('reads the linked person\'s month without a second lookup, and names the chip from the server', async () => {
+    serve('GET', /^\/api\/attendance\/person-month/, { body: buildResponse() })
+    mount(`${T4.path}?person=${PERSON_ID}&period=2026-07`)
+
+    const [call] = await waitFor(() => {
+      const found = callsTo('GET', /^\/api\/attendance\/person-month/)
+      if (found.length === 0) throw new Error('a linked person sent no GET /api/attendance/person-month')
+      return found
+    })
+    const url = new URL(call.url, 'http://t04.test')
+    expect(url.searchParams.get('person')).toBe(PERSON_ID)
+    expect(url.searchParams.get('period')).toBe('2026-07')
+
+    await waitFor(() => expect(within(screen.getByTestId(TESTIDS.t4.personSearch)).getByText(new RegExp(PERSON_NAME_AR))).toBeTruthy())
+    expect(screen.queryByText('اختر موظفاً')).toBeNull()
+  })
+
+  it('ignores a malformed ?period= and opens on the current month', async () => {
+    vi.setSystemTime(new Date('2026-09-17T12:00:00Z'))
+    serve('GET', /^\/api\/attendance\/person-month/, { body: buildResponse() })
+    mount(`${T4.path}?person=${PERSON_ID}&period=2026-13`)
+    const [call] = await waitFor(() => {
+      const found = callsTo('GET', /^\/api\/attendance\/person-month/)
+      if (found.length === 0) throw new Error('no person-month read')
+      return found
+    })
+    expect(new URL(call.url, 'http://t04.test').searchParams.get('period')).toBe('2026-09')
+  })
+})
+
 // ── INV-7 at the pixel level, on BOTH strips this screen draws ────────────────────────
 
 describe('INV-7 at the pixel level (inv-07.spec.ts owns the invariant and the four predicates; this file owns the rendering)', () => {
@@ -702,7 +733,7 @@ describe('payable_seconds = 0 has three meanings and none may collapse into an i
     // unchanged from `@tajwal/seed-data` and identical in value to `enums.ts:150-166`):
     //
     //   day 5 is the ONLY one of the three with day_kind = 'خارج الروستر' — it alone should
-    //   carry KIND_TINT['خارج الروستر'] ('bg-violet-50', spec §2.10's own "rendered violet-50").
+    //   carry KIND_TINT['خارج الروستر'] ('bg-violet-200' since 27 Sep 2026; spec §2.10's "rendered violet").
     expect(outOfRosterZero.className, 'day 5 (out of roster) must carry the violet out-of-roster tint').toContain(
       KIND_TINT['خارج الروستر'],
     )

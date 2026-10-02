@@ -29,6 +29,7 @@ import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import { saveFile } from '../../lib/save-file'
+import { PersonTags } from './E02/PersonTags'
 import { useTagMembers, useTags, type TagRow } from '../../api/tags'
 import { TagMembershipModal } from '../../ui/TagMembershipModal'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
@@ -1104,12 +1105,45 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Callout>
                   )}
 
-                  <Card title="التاغات الموجهة لقواعد الرواتب" icon={<Tag className="w-3.5 h-3.5" />} refId="PD-10 / §4.1">
+                  <PersonTags
+                    key={loaded.id}
+                    personId={loaded.id}
+                    asOf={asOf}
+                    canRead={meQuery.data?.permissions.includes('tags.tag_membership.read') ?? false}
+                    canWrite={canAddTags}
+                  />
+                  <Card title="تاغات العقود" icon={<Tag className="w-3.5 h-3.5" />} refId="PD-10 / §4.1">
                     <p className="text-[11px] text-slate-600 leading-relaxed">
-                      التاغات تخص <strong>العقد</strong> لا الشخص (PD-10، الاجتماع الثالث §5.4): رجل يحمل عقدين
-                      قد يكون «وردية ليلية» على أحدهما فقط، وقاعدة تسعّر العلاوة تستهدف العقد. تظهر تاغات كل
-                      عقد على صفّه في قسم «البيانات الأساسية».
+                      أضف التاغات أو أنهِ إسنادها من صفّ العقد المطلوب. التاغات تخص <strong>العقد</strong>،
+                      فقد تكون «وردية ليلية» على أحد عقود الموظف فقط. يُحفظ تاريخ السريان والسبب مع كل تغيير.
                     </p>
+                    {contracts.isError ? (
+                      <Callout tone="red" title="تعذّر تحميل عقود الموظف" className="mt-2">
+                        {messageOf(contracts.error)}
+                      </Callout>
+                    ) : (
+                      <div className="mt-2">
+                        <DataTable
+                          cols={contractCols.filter((col) => ['id', 'range', 'tags'].includes(col.key))}
+                          rows={contractRows}
+                          rowKey={(c) => c.id}
+                          totalRowCount={contracts.data?.total_row_count}
+                          empty={contracts.isPending ? 'جارٍ التحميل…' : 'لا يوجد عقد ساري لإسناد التاغات إليه'}
+                        />
+                        <div className="flex items-center justify-between gap-2 mt-2">
+                          <RowCount n={contracts.data?.total_row_count ?? 0} label="عقد" />
+                          <Pager page={contractsPage.page} limit={contractsPage.limit} totalRowCount={contracts.data?.total_row_count ?? 0} onPage={contractsPage.setPage} />
+                        </div>
+                      </div>
+                    )}
+                    {tags.isError && (
+                      <Callout tone="red" title="تعذّر تحميل دليل التاغات" className="mt-2">
+                        {messageOf(tags.error)}
+                      </Callout>
+                    )}
+                    {tags.truncated && (
+                      <p className="mt-2 text-[11px] text-amber-700">قائمة التاغات مقتطعة — راجع دليل التاغات للاطلاع على القائمة الكاملة.</p>
+                    )}
                     <div className="mt-2">
                       <Field label="ملاحظات إدارية">
                         <Textarea data-testid={TESTIDS.e2.adminNotes} rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} />

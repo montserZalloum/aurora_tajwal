@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   Hours,
   QUEUE_KINDS,
+  RESOLUTION_ACTION_LABEL_AR,
   RESOLUTION_REF_FIELD_LABEL_AR,
   type MidnightSplitSource,
 } from '@tajwal/contracts'
@@ -93,23 +94,9 @@ const SEVERITY_TONE: Record<QueueSeverity, Tone> = {
 }
 
 /** One label per resolution the API can admit (PD-116) — the action bar renders nothing
- *  but `admissible_resolutions`, translated here and nowhere else. */
-const RESOLUTION_LABEL_AR: Record<ResolutionKind, string> = {
-  paired: 'اقتران',
-  discarded: 'استبعاد',
-  accepted_foreign: 'قبول ضمن هذا الموقع',
-  returned: 'إعادة للموقع الأصلي',
-  assigned_contract: 'إسناد إلى عقد',
-  mapped_identifier: 'ربط بطاقة',
-  acknowledged: 'إقرار',
-  corrected: 'تصحيح',
-  candidate_chosen: 'اختيار الاحتساب',
-  authorisation_attached: 'إرفاق تفويض',
-  accepted_unauthorised: 'قبول غير مفوَّض',
-  server_version_kept: 'إبقاء نسخة الخادم',
-  offline_version_applied: 'تطبيق النسخة غير المتصلة',
-  override_applied: 'تطبيق قرار صافي سالب',
-}
+ *  but `admissible_resolutions`, translated by the shared verb map (RP-4's audit timeline
+ *  names the same act with the same word). */
+const RESOLUTION_LABEL_AR: Record<ResolutionKind, string> = RESOLUTION_ACTION_LABEL_AR
 
 /** P4-T11 — the two classification kinds own their payload rendering (spec §5). The
  *  map is intentionally PARTIAL: every other queue kind keeps the generic evidence +

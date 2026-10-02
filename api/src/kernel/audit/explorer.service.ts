@@ -3,6 +3,8 @@ import { NotFoundException } from '@nestjs/common'
 import {
   auditEntityLabelAr,
   AUDIT_EXPLORER_KINDS,
+  QUEUE_KIND_LABEL_AR,
+  queueAuditActionDetailAr,
   DOMAIN_ERROR_CODES,
   DomainError,
   type AuditAction,
@@ -91,6 +93,16 @@ function hasLegalEntityWideGrant(ctx: ScopeContext): boolean {
 /** The entity table and searchable instance fields are fixed by A-22. */
 const PERSON_LABEL_SQL = `concat_ws(' · ', p.name_ar, p.master_job_number)`
 
+/** A queue item names its kind in Arabic — the code-side constant as a SQL literal (never
+ *  data), so the picker label and the search both read «يوم شخص يتجاوز 16 ساعة». */
+const QUEUE_KIND_LABEL_SQL = `('${JSON.stringify(QUEUE_KIND_LABEL_AR).replaceAll("'", "''")}'::jsonb ->> q.kind)`
+/** The item's business date as T-7 shows it (DD/MM/YYYY), else its period. */
+const QUEUE_DATE_SQL = `CASE
+      WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      THEN to_char(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date')::date, 'DD/MM/YYYY')
+      ELSE trim(q.period::text)
+    END`
+
 const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
   person: `
     SELECT 'person'::text AS type, p.id,
@@ -151,6 +163,17 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', r.id, r.name, r.version::text,
                                                         r.status)), lower($2)) > 0)
   `,
+  review_queue_item: `
+    SELECT 'review_queue_item'::text AS type, q.id,
+           concat_ws(' · ', ${QUEUE_KIND_LABEL_SQL}, p.name_ar, p.master_job_number, ${QUEUE_DATE_SQL}) AS label_ar
+      FROM review_queue_item q
+      LEFT JOIN person p ON p.id = q.person_id AND p.legal_entity_id = q.legal_entity_id
+     WHERE q.legal_entity_id = $1
+       AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', q.id, q.kind, ${QUEUE_KIND_LABEL_SQL},
+                                                        p.name_ar, p.name_en, p.master_job_number,
+                                                        ${QUEUE_DATE_SQL},
+                                                        q.subject_ref->>'entry_date')), lower($2)) > 0)
+  `,
 }
 
 const ENTITY_ID_COLUMN: Record<AuditExplorerKind, string> = {
@@ -161,6 +184,7 @@ const ENTITY_ID_COLUMN: Record<AuditExplorerKind, string> = {
   invoice: 'i.id',
   user_account: 'u.id',
   rule_set: 'r.id',
+  review_queue_item: 'q.id',
 }
 
 const LEGAL_ENTITY_WIDE_ENTITY_TABLES: Readonly<Record<string, { table: string; alias: string }>> = {
@@ -231,6 +255,15 @@ function scopedPickerQuery(
     if (!columns) return appendWhere(sql, 'FALSE')
     const start = values.length
     const query = scoped({ text: sql, values: [...values] }, ctx, columns)
+    values.push(...query.values.slice(start))
+    return query.text
+  }
+
+  // The same scope the queue's own reads apply (`queue-support.ts` LEGAL_ENTITY_SCOPE):
+  // whoever can open the item on T-7 can open its history here, and nobody else.
+  if (kind === 'review_queue_item') {
+    const start = values.length
+    const query = scoped({ text: sql, values: [...values] }, ctx, { legal_entity: 'q.legal_entity_id' })
     values.push(...query.values.slice(start))
     return query.text
   }
@@ -477,6 +510,9 @@ function mapTimelineRow(row: TimelineDbRow, ctx: ScopeContext): AuditExplorerEve
     reason: row.reason,
     reason_code_id: row.reason_code_id,
     reason_name_ar: row.reason_name_ar,
+    action_detail_ar: entityType === 'review_queue_item' && row.action === 'update'
+      ? queueAuditActionDetailAr(row.before, row.after)
+      : null,
   }
 }
 

@@ -439,6 +439,31 @@ describe('review-queue actions — gate.md:64, corrected by PD-155 and R-34', ()
         expect(audit.entity_id).toBe(item.id)
         expect(audit.actor_id).toBe(actorId)
         expect(audit.action).toBe('update')
+
+        // A resolved item is off the queue: the list no longer returns it (it came back with
+        // its «إقرار» button after a refresh, and the second click hit the 409), and its own
+        // detail offers no resolution.
+        const listed = await agent.get('/api/review-queue?kind=unpaired_punch')
+        expect(listed.status, listed.text).toBe(200)
+        expect((listed.body as { rows: { id: string }[] }).rows.map((row) => row.id)).not.toContain(item.id)
+        const detail = await agent.get(`/api/review-queue/${item.id}`)
+        expect(detail.status, detail.text).toBe(200)
+        expect((detail.body as { admissible_resolutions: string[] }).admissible_resolutions).toEqual([])
+
+        // RP-4: the item is a searchable audit record, and its resolve — stored as `update`,
+        // the only word audit_event.action admits — is named by the operator's verb.
+        const entities = await agent.get(`/api/audit/entities?type=review_queue_item&q=${item.id}`)
+        expect(entities.status, entities.text).toBe(200)
+        const entityRows = (entities.body as { rows: { id: string; type: string; label_ar: string }[] }).rows
+        expect(entityRows.map((row) => row.id)).toEqual([item.id])
+        expect(entityRows[0]?.label_ar).toContain('بصمات غير مقترنة')
+        const timeline = await agent.get(`/api/audit?entity_type=review_queue_item&entity_id=${item.id}`)
+        expect(timeline.status, timeline.text).toBe(200)
+        const events = (timeline.body as { rows: { id: string; action: string; action_detail_ar?: string | null }[] }).rows
+        expect(events.find((event) => event.id === body.audit_event_id)).toMatchObject({
+          action: 'update',
+          action_detail_ar: 'استبعاد',
+        })
       })
 
       it('resolve — a resolution_kind admissible for SOME kind but not for THIS item\'s kind is refused with 422 and the admissible list (PD-112, PD-116)', async () => {

@@ -99,7 +99,7 @@ export function WhyThisNumber({
                       {s.unit && <span className="text-[9px] text-slate-400 mr-0.5">{s.unit}</span>}
                     </span>
                   )}
-                  {s.ruleRef && <span className="num text-[9px] text-slate-400 shrink-0 mt-1">{s.ruleRef}</span>}
+                  {/* `s.ruleRef` (a rule id / spec reference) is never drawn: it means nothing to the operator (owner, 27 Sep 2026). */}
                 </li>
               ))}
             </ol>

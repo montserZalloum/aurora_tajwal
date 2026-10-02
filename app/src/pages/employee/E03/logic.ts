@@ -247,14 +247,42 @@ export function toCreateBody(form: AddForm) {
 }
 
 /**
+ * What a stored contract must be corrected to before an amendment can pass, as `changes`
+ * keys; empty when it already obeys both rules of 21 Sep (`contractShapeIssues`). The
+ * server checks the MERGED successor, so a row written before a rule — a شفتات contract
+ * stored `hourly` while the rule said «ساعة» (E2E-011, superseded 26 Sep), a مقطوع one
+ * still overtime-eligible — refuses every amendment that inherits the breach. The shifts
+ * pricer already reads `pay_rate` as the monthly salary, so the unit relabel re-prices
+ * nothing. مقطوع's unit is unruled and never guessed.
+ */
+export function shapeCorrectionsFor(contract: {
+  attendance_type: string
+  pay_rate_kind: PayRateKind
+  overtime_eligible: boolean
+}): { pay_rate_kind?: PayRateKind; overtime_eligible?: false } {
+  const corrections: { pay_rate_kind?: PayRateKind; overtime_eligible?: false } = {}
+  const required = requiredPayRateKind(contract.attendance_type as AttendanceType)
+  if (required !== undefined && required !== contract.pay_rate_kind) corrections.pay_rate_kind = required
+  if (contract.overtime_eligible && !overtimeAllowedFor(contract.attendance_type)) {
+    corrections.overtime_eligible = false
+  }
+  return corrections
+}
+
+/**
  * An amendment's `changes`: only the pay rate the operator actually typed travels,
  * trimmed — an untouched field is absent from the object, so the successor row keeps
- * the value the closed row carried. The sale rate is not among the fields this screen
- * may name at all (client, 21 Sep), which is why an amendment made here can never
- * disturb it.
+ * the value the closed row carried. The one exception is `shapeCorrectionsFor`: the
+ * successor carries the ruled values, and the correction alone is a change, so a legacy
+ * row can be brought into line without touching its rate. The sale rate is not among the
+ * fields this screen may name at all (client, 21 Sep), which is why an amendment made
+ * here can never disturb it.
  */
-export function toAmendChanges(form: { pay_rate: string }): Record<string, unknown> {
-  const changes: Record<string, unknown> = {}
+export function toAmendChanges(form: {
+  pay_rate: string
+  contract: { attendance_type: string; pay_rate_kind: PayRateKind; overtime_eligible: boolean }
+}): Record<string, unknown> {
+  const changes: Record<string, unknown> = { ...shapeCorrectionsFor(form.contract) }
   if (form.pay_rate.trim()) changes.pay_rate = form.pay_rate.trim()
   return changes
 }
