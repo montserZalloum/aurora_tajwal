@@ -484,6 +484,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const readiness = await p11.readReadiness(payroll, { month: '2026-08', scope: c01Department }, { config })
       if (!readiness.status || !Array.isArray(readiness.approvalBlockers) || readiness.approvalBlockers.length === 0) throw new Error('P-11 readiness lacks approval blocker rows')
       if (readiness.approvalBlockers.some((row) => row.state === 'unknown' || row.workerCount === null)) throw new Error('P-11 approval blocker rows lack parsed state or worker count')
+      if (readiness.approvalBlockers.some((row) => !row.entryDate || !row.clientNameAr || !row.departmentNameAr || !row.structuralReason)) throw new Error('P-11 approval blocker rows lack day, client, department or structural reason')
     } else if (token === 'p2') {
       ensureDerivedOpenPeriod('CL-01', 'CEM-D03', '2026-08')
       const payroll = await pageFor('U-104')

@@ -171,6 +171,7 @@ export const unapprovedDaySchema = z.strictObject({
   status: z.string().min(1),
   department_id: id.nullable().optional(),
   department_name_ar: z.string().nullable().optional(),
+  client_name_ar: z.string().nullable().optional(),
   daily_sheet_id: id.nullable(),
   reason: attendanceApprovalReasonSchema,
   worker_count: z.int().nonnegative().optional(),

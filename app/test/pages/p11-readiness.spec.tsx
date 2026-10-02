@@ -195,6 +195,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
 })
 
 describe('P-11 classification readiness (PD-542 · plan §E)', () => {
@@ -222,17 +223,34 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
           owner_role: 'super_admin',
           owner_role_name_ar: 'مدير النظام',
           owner_permission: 'workflow.approval_chain.update',
-          subject: '1 كشف يومي لم يكتمل اعتماده — بلا سلسلة اعتماد سارية: 1 (عن شهر 2026-09)',
+          subject: '3 كشوف يومية لم يكتمل اعتمادها — بلا سلسلة اعتماد سارية: 3 (عن شهر 2026-09)',
           queue_item_id: `unapproved_days:${DEPARTMENT_ID}:${PERIOD}`,
           halt_reason: null,
-          day_count: 1,
-          reason_counts: { no_chain: 1 },
+          day_count: 3,
+          reason_counts: { no_chain: 3 },
           reason_owners: { no_chain: 'super_admin' },
           reason_permissions: { no_chain: 'workflow.approval_chain.update' },
           days: [{
             attendance_record_id: '01ATTENDANCERECORD00000001', person_name_ar: 'عامل تجريبي', job_no: '9001',
             entry_date: '2026-09-03', status: 'no_chain', department_id: DEPARTMENT_ID,
-            department_name_ar: 'قسم التعبئة', daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain',
+            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain',
+            worker_count: 1, current_station_id: null, current_station_since: null,
+            current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
+            reason_owner_permission: 'workflow.approval_chain.update',
+          }, {
+            attendance_record_id: '01ATTENDANCERECORD00000002', person_name_ar: 'عامل تجريبي', job_no: '9001',
+            entry_date: '2026-09-04', status: 'no_chain', department_id: DEPARTMENT_ID,
+            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            daily_sheet_id: '01DAILYSHEET000000000002', reason: 'no_chain',
+            worker_count: 1, current_station_id: null, current_station_since: null,
+            current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
+            reason_owner_permission: 'workflow.approval_chain.update',
+          }, {
+            attendance_record_id: '01ATTENDANCERECORD00000003', person_name_ar: 'عامل تجريبي', job_no: '9001',
+            entry_date: '2026-09-05', status: 'no_chain', department_id: DEPARTMENT_ID,
+            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            daily_sheet_id: '01DAILYSHEET000000000003', reason: 'no_chain',
             worker_count: 1, current_station_id: null, current_station_since: null,
             current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
             reason_owner_permission: 'workflow.approval_chain.update',
@@ -243,9 +261,80 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
 
     mount()
 
-    await waitFor(() => expect(document.body.textContent).toContain('بلا سلسلة اعتماد سارية'))
+    const days = await waitFor(() => screen.getAllByTestId(TESTIDS.p11.unapprovedDay))
+    expect(days).toHaveLength(3)
+    const day = days[0]!
+    expect(day.textContent).toContain('2026')
+    expect(day.textContent).toContain('عميل تجريبي')
+    expect(day.textContent).toContain('قسم التعبئة')
+    expect(day.textContent).toContain('بلا سلسلة اعتماد سارية')
+    expect(document.body.textContent).toContain('مسؤول سلاسل الاعتماد')
+    expect(document.body.textContent).toContain('قبل اعتماد الكشف أو بدء الرواتب')
+    expect(screen.queryByRole('link', { name: 'إعداد سلسلة الاعتماد' })).toBeNull()
+    const summary = await waitFor(() => screen.getByTestId(TESTIDS.p11.noChainSummary))
+    expect(summary.textContent).toContain('أيام محجوبة: بلا سلسلة اعتماد سارية')
+    expect(summary.textContent).toContain('3 أيام')
+    expect(summary.textContent).toContain('عميل تجريبي / قسم التعبئة')
+    expect(summary.textContent).toContain('03/09/2026')
+    expect(summary.textContent).toContain('04/09/2026')
+    expect(summary.textContent).toContain('على مسؤول سلاسل الاعتماد إعداد المسار قبل اعتماد الكشف أو بدء الرواتب.')
+    expect(summary.querySelector('a')).toBeNull()
+    const periodListTitle = screen.getByText('فترات الإقفال', { exact: true })
+    expect(summary.compareDocumentPosition(periodListTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const details = screen.getByTestId(TESTIDS.p11.unapprovedDays)
+    fireEvent.click(screen.getByRole('button', { name: 'عرض التفاصيل' }))
+    expect(scrollIntoView).toHaveBeenCalled()
+    expect(scrollIntoView.mock.contexts[0]).toBe(details)
     const read = calls.find((call) => call.method === 'GET' && call.url.includes(`/payroll/periods/${PERIOD}/close-blockers`))
     expect(read?.url).toBe(`/api/payroll/periods/${PERIOD}/close-blockers?department_id=${DEPARTMENT_ID}`)
+  })
+
+  it('links chain readers from a no-chain day to A-14', async () => {
+    serveBase({
+      coverage: coverage('complete'),
+      permissions: ['classification.run.execute', 'payroll.period.read', 'workflow.approval_chain.read'],
+    })
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+      body: {
+        items: [{
+          kind: 'unapproved_days',
+          owner_role: 'super_admin',
+          owner_role_name_ar: 'مدير النظام',
+          owner_permission: 'workflow.approval_chain.update',
+          subject: '1 كشف يومي لم يكتمل اعتماده — بلا سلسلة اعتماد سارية: 1 (عن شهر 2026-09)',
+          queue_item_id: `unapproved_days:${DEPARTMENT_ID}:${PERIOD}`,
+          halt_reason: null,
+          day_count: 1,
+          reason_counts: { no_chain: 1 },
+          reason_owners: { no_chain: 'super_admin' },
+          reason_permissions: { no_chain: 'workflow.approval_chain.update' },
+          days: [{
+            attendance_record_id: '01ATTENDANCERECORD00000001', person_name_ar: 'عامل تجريبي', job_no: '9001',
+            entry_date: '2026-09-03', status: 'no_chain', department_id: DEPARTMENT_ID,
+            department_name_ar: 'قسم التعبئة', client_name_ar: 'عميل تجريبي',
+            daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain', worker_count: 1,
+            current_station_id: null, current_station_since: null, current_station_name_ar: null, station_name_ar: null,
+            reason_owner_role: 'super_admin', reason_owner_permission: 'workflow.approval_chain.update',
+          }],
+        }],
+      },
+    })
+
+    mount()
+
+    const summary = await waitFor(() => screen.getByTestId(TESTIDS.p11.noChainSummary))
+    const link = summary.querySelector('a')
+    expect(link?.textContent).toBe('إعداد سلسلة الاعتماد')
+    expect(link?.getAttribute('href')).toBe('/admin/approval-chains')
+  })
+
+  it('does not show the no-chain summary when the selected period has no no-chain days', async () => {
+    serveBase({ coverage: coverage('complete') })
+    mount()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p11.period)).toBeTruthy())
+    expect(screen.queryByTestId(TESTIDS.p11.noChainSummary)).toBeNull()
   })
 
   it('preselects the department × month named by the notification link', async () => {
