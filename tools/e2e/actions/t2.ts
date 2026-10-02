@@ -37,31 +37,32 @@ export async function readDailySheet(page: ActionPage, input: DailySheetScope, o
 }
 
 /**
- * Open the department/day in T-2, then request the server's documented materialising
- * list shape (`department` + `date`). Build 3dcd8d4a's T-2 screen also sends `site`,
- * `page`, and `limit`, which the server deliberately does not treat as a materialising
- * request. This keeps setup on the real T-2 GET path without inserting a row in SQL.
+ * Open the department/day through T-2's normal list request and assert the prepared open
+ * sheet is visible and signable. Legacy-build fallback note: builds predating the T-2 list
+ * materialisation needed a canonical `department` + `date` GET; that workaround masked the
+ * screen defect, so this action intentionally reports it instead of issuing that request.
  */
 export async function materialiseDailySheetFromT2(page: ActionPage, input: DailySheetScope, opts: ActionOptions = {}) {
   return onScreen(page, 'T-2', 'materialiseDailySheetFromT2', opts, async () => {
     await selectDailySheet(page, input)
-    const departmentId = await page.getByTestId('t2-department').inputValue()
-    const result = await page.evaluate(async ({ departmentId, date }) => {
-      const query = new URLSearchParams({ department: departmentId, date })
-      const response = await fetch(`/api/daily-sheets?${query.toString()}`, { credentials: 'include' })
-      let payload: { rows?: Array<{ id?: string; status?: string }> } = {}
-      try { payload = await response.json() as typeof payload } catch { /* status is reported below */ }
-      return { status: response.status, rows: payload.rows ?? [] }
-    }, { departmentId, date: input.date })
-    if (result.status < 200 || result.status >= 300) {
-      throw new ProductError('API_NON_2XX', `The T-2 department/day GET returned HTTP ${result.status}.`, { status: result.status, payload: result })
+    const status = page.getByTestId('t2-status')
+    try {
+      await status.getByText('مفتوح', { exact: true }).waitFor({
+        state: 'visible',
+        timeout: opts.config?.timeoutMs ?? 30_000,
+      })
+    } catch {
+      const rendered = await status.innerText().catch(() => '')
+      throw new ProductError(
+        'UI_FEEDBACK_MISMATCH',
+        `T-2 did not show an open prepared sheet for ${input.department} on ${input.date}; status=${rendered || 'unavailable'}.`,
+      )
     }
-    if (result.rows.length !== 1 || !result.rows[0]?.id) {
-      throw new ProductError('UI_FEEDBACK_MISMATCH', `The T-2 department/day GET returned ${result.rows.length} sheet rows; expected one.`)
+    const signButton = page.getByTestId('t2-sign-off')
+    if (await signButton.isDisabled()) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 showed the ${input.date} sheet but sign/send was disabled for the preparer.`)
     }
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await selectDailySheet(page, input)
-    return { date: input.date, sheetId: result.rows[0].id, status: result.rows[0].status ?? '', rowCount: result.rows.length }
+    return { date: input.date, status: 'open', rowCount: 1, signEnabled: true }
   })
 }
 
