@@ -166,9 +166,9 @@ describe('WS-E5 (d) · R-12 — a LEGAL 24 h coverage day raises neither long-sp
     ).toHaveLength(0)
   })
 
-  it.fails(
-    'PD-673 xfail (flips in WS-?): on a 24-hour roster window `over_16h_person_day` is raised ANYWAY — ' +
-      'the phase-4 authoritative pass re-raises what the write-time check suppressed',
+  it(
+    'PD-673 §16: on a 24-hour roster window `over_16h_person_day` stays closed through the ' +
+      'phase-4 authoritative pass too, not only at write time',
     async () => {
       // §16 item 4 puts `over_16h_person_day` on the SAME answer as `over_20h_span`: «it is
       // EVIDENCE-ONLY, so it is SUPPRESSED when the roster itself explains the span — a 24-hour

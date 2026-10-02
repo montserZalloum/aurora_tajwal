@@ -25,6 +25,7 @@ import {
   queueItemSlaFor,
 } from '../attendance/records/records-support.js'
 import { effectiveSegmentPredicateForDay } from '../attendance/segments/effective-segments.js'
+import { hasFullDayWindowFor } from '../attendance/segments/entry-date.js'
 
 /**
  * P4-T08 — the person-day compliance layer (spec §2.7–§2.8, FR-EMP-16, FR-ATT-9,
@@ -284,7 +285,7 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           kind: 'over_16h_person_day',
           thresholdSeconds: OVER_16H_SECONDS,
           severity: 'normal',
-          shouldBeOpen: group.over16h,
+          shouldBeOpen: await over16hAlertDue(group.over16h, personId, entryDate),
           total: group.total,
           degradedToDaySum: group.degradedToDaySum,
           personId,
@@ -484,7 +485,11 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
               kind: 'over_16h_person_day',
               thresholdSeconds: OVER_16H_SECONDS,
               severity: 'normal',
-              shouldBeOpen: entry.computation.over16h,
+              shouldBeOpen: await over16hAlertDue(
+                entry.computation.over16h,
+                entry.group.personId,
+                entry.group.entryDate,
+              ),
             },
             {
               kind: 'over_24h_person_day',
@@ -1414,4 +1419,18 @@ function assertPositiveSafeInteger(value: number, label: string): number {
     throw new Error(`person-day: ${label} must be a positive safe integer, got ${value}`)
   }
   return value
+}
+
+/**
+ * PD-673 §16 item 4: `over_16h_person_day` is evidence-only and is SUPPRESSED when the roster
+ * itself explains the span (a 24-hour window: a 24 h shift type or an approved R-12 coverage
+ * exception) — the same rule `attendance/records/alerts.service.ts` applies at record-write
+ * time. This pass is the authoritative re-evaluation, so without the same gate it re-opened
+ * what the write path had correctly left closed. The stored `over_16h` column stays the raw
+ * fact (total > 16 h); only the queue item is gated. `over_24h_person_day` is never gated.
+ */
+async function over16hAlertDue(over16h: boolean, personId: string, entryDate: string): Promise<boolean> {
+  if (!over16h) return false
+  const window = await hasFullDayWindowFor(personId, entryDate)
+  return !(window !== null && window.hours >= 24)
 }
