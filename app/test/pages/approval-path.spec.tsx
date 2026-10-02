@@ -88,6 +88,15 @@ describe('ApprovalPath', () => {
     expect(within(component).queryByRole('button')).toBeNull()
   })
 
+  it('marks the final station complete when the completed instance has no current station', () => {
+    render(<ApprovalPath path={path} stations={stations} currentStationId={null} currentStationSince={null} completed testId="approval-path-completed" />)
+    const component = screen.getByTestId('approval-path-completed')
+    const finalStation = within(component).getByText('الاعتماد النهائي').closest('li')!
+
+    expect(within(finalStation).getByText('مكتمل')).toBeTruthy()
+    expect(within(finalStation).queryByText('سابق')).toBeNull()
+  })
+
   it('uses the plural carried-station label for three stations and omits actions in read-only mode', () => {
     const triplePath = [
       step(ids.prep, 0, ids.prepGroup),

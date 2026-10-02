@@ -26,6 +26,7 @@ export function ApprovalPath({
   currentStationId,
   currentStationSince,
   history = [],
+  completed = false,
   readOnly = true,
   actions,
   changes,
@@ -36,6 +37,8 @@ export function ApprovalPath({
   currentStationId: string | null
   currentStationSince: string | null
   history?: readonly ApprovalActionHistoryRow[]
+  /** Completed treatment is opt-in so existing embeddings keep their current appearance. */
+  completed?: boolean
   /** Read-only is the intended embedding mode; the component never mutates approval state. */
   readOnly?: boolean
   /** Optional controls for an interactive embedding. Read-only embeds never show them. */
@@ -85,6 +88,8 @@ export function ApprovalPath({
 
   const activeSla = currentStationId ? stations.find((station) => station.station_id === currentStationId)?.turnaround_sla_hours ?? null : null
   const isLate = activeSla !== null && currentStationSince !== null && Date.now() - new Date(currentStationSince).getTime() > activeSla * 3_600_000
+  const isCompleted = completed && currentStationId === null
+  const lastStationIndex = items.reduce((last, item, index) => item.kind === 'station' ? index : last, -1)
   void changes
 
   return (
@@ -101,6 +106,7 @@ export function ApprovalPath({
           const step = item.steps.at(-1)!
           const isCurrent = item.steps.some((entry) => entry.station_id === currentStationId && entry.popped_at === null)
           const isPopped = item.steps.every((entry) => entry.popped_at !== null)
+          const isCompletedLastStation = isCompleted && index === lastStationIndex
           const action = history.find((entry) => item.steps.some((member) => member.action_ids.includes(entry.id)))
           const carried = item.steps.length > 1
           const labels = item.steps.map((member) => {
@@ -120,11 +126,13 @@ export function ApprovalPath({
               <span className={cn(
                 'inline-flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold',
                 isCurrent && 'border-blue-300 bg-blue-50 text-blue-900',
-                isPopped && 'border-slate-200 bg-slate-100 text-slate-500',
-                !isCurrent && !isPopped && 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                isCompletedLastStation && 'border-emerald-300 bg-emerald-50 text-emerald-900',
+                isPopped && !isCompletedLastStation && 'border-slate-200 bg-slate-100 text-slate-500',
+                !isCurrent && !isPopped && !isCompletedLastStation && 'border-emerald-200 bg-emerald-50 text-emerald-800',
               )}>
                 <span>{title}</span>
-                {isPopped && <Badge tone="slate">سابق</Badge>}
+                {isCompletedLastStation && <Badge tone="emerald">مكتمل</Badge>}
+                {isPopped && !isCompletedLastStation && <Badge tone="slate">سابق</Badge>}
                 {isCurrent && <Badge tone={isLate ? 'red' : 'amber'}>{currentStationSince ? waitingLabel(currentStationSince) : 'بانتظار'}</Badge>}
                 {action?.actor_display_name && <span className="font-normal text-slate-500">— {action.actor_display_name}</span>}
                 {delegated && <span className="w-full text-[11px] font-normal">{delegated}</span>}
@@ -135,7 +143,7 @@ export function ApprovalPath({
       </ol>
       {!readOnly && actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
       {isLate && <p className="mt-2 text-xs font-semibold text-red-700">تجاوزت المحطة مدتها المحددة</p>}
-      {items.length === 0 && <p className="text-sm text-slate-500">لم يبدأ مسار الاعتماد</p>}
+      {items.length === 0 && <p className="text-sm text-slate-500">{isCompleted ? 'اكتمل مسار الاعتماد' : 'لم يبدأ مسار الاعتماد'}</p>}
     </section>
   )
 }

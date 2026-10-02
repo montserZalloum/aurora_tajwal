@@ -275,7 +275,7 @@ export const TESTIDS = {
     editDialog: 'dialog-edit-attendance', editHours: 't2-edit-hours', editReason: 't2-edit-reason', editNote: 't2-edit-note',
     manualReason: 't2-manual-reason', manualNote: 't2-manual-note',
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
-    approvalPath: 't2-approval-path', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
+    approvalPath: 't2-approval-path', completedApproval: 't2-completed-approval', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
     routeDestination: 't2-route-destination-1', routeDestinationNext: 't2-route-destination-2',
   },
   t16: {

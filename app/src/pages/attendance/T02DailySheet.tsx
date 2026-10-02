@@ -649,9 +649,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to="/admin/approval-chains">إعداد سلسلة الاعتماد</Link>}
         </Callout>
       )}
-      {sheetLocked && !returnedToPreparer && (
+      {sheetLocked && !returnedToPreparer && approval?.state === 'completed' && (
+        <Callout tone="emerald" title="اكتمل اعتماد الكشف" className="shrink-0" data-testid={TESTIDS.t2.completedApproval}>
+          اعتُمد الكشف من جميع محطات المسار. أي تصحيح الآن يتم عبر شاشة التعديل ويبدأ دورة اعتماد جديدة من المُعِدّ.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'at_station' && (
         <Callout tone="slate" title="الكشف في مسار الاعتماد" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
           أُرسل الكشف إلى محطة الاعتماد؛ يمكن متابعة حالته من مساره أدناه.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'returned' && (
+        <Callout tone="amber" title="أُعيد الكشف إلى محطة سابقة" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          أعادته محطة اعتماد إلى محطة سابقة لاستكمال المراجعة. يمكن متابعة موقعه الحالي من المسار أدناه.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'no_chain' && approval.chain_status !== 'missing' && (
+        <Callout tone="slate" title="لا يوجد مسار اعتماد نشط لهذا الكشف" className="shrink-0">
+          لا يوجد طلب اعتماد جارٍ لهذا الكشف. تظهر تفاصيل التغيير في سجل التغييرات أدناه.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && (!approval || approval.state === 'unsigned') && (
+        <Callout tone="slate" title="الكشف مقفل" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
+          لا يمكن تعديل الكشف من هذه الشاشة.
         </Callout>
       )}
       {approval && approval.chain_stations.length > 0 && (
@@ -660,6 +680,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           stations={approval.chain_stations}
           currentStationId={approval.current_station_id}
           currentStationSince={approval.current_station_since}
+          completed={approval.state === 'completed'}
           readOnly
           testId={TESTIDS.t2.approvalPath}
         />

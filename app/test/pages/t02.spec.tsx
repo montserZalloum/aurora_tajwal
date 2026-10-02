@@ -356,6 +356,31 @@ const returnedApprovalFixture: DailySheetApprovalResponse = {
   latest_rejection: { reason_code_id: '01REASONCODE000000T2RET', reason_ar: 'استكمال ساعات العامل', note: 'يرجى مراجعة ساعات يوم العمل', at: '2026-08-18T05:00:00.000Z' },
 }
 
+const inPathApprovalFixture: DailySheetApprovalResponse = {
+  ...returnedApprovalFixture,
+  state: 'at_station',
+  action_station_id: NEXT_STATION_ID,
+  can_edit_returned: false,
+  latest_rejection: null,
+}
+
+const returnedToStationApprovalFixture: DailySheetApprovalResponse = {
+  ...returnedApprovalFixture,
+  action_station_id: NEXT_STATION_ID,
+  can_edit_returned: false,
+}
+
+const completedApprovalFixture: DailySheetApprovalResponse = {
+  ...returnedApprovalFixture,
+  state: 'completed',
+  current_station_id: null,
+  action_station_id: null,
+  current_station_since: null,
+  can_edit_returned: false,
+  path: returnedApprovalFixture.path.map((entry) => ({ ...entry, popped_at: '2026-08-18T07:00:00.000Z' })),
+  latest_rejection: null,
+}
+
 function completedChangeEvent() {
   const snapshot = (payableSeconds: number) => ({
     attendance_record_id: '01RECORD000000000000T2DIFF1', person_id: '01PERSON000000000000T2DIFF1', person_name_ar: 'العامل سامر',
@@ -603,7 +628,9 @@ function mount() {
   })
   serve('GET', /^\/api\/daily-sheets(\?|$)/, {
     body: {
-      rows: [approvalReply === returnedApprovalFixture ? { ...DAILY_SHEET_ROW, status: 'supervisor_signed' } : DAILY_SHEET_ROW],
+      rows: [approvalReply.sheet_status === 'open'
+        ? DAILY_SHEET_ROW
+        : { ...DAILY_SHEET_ROW, status: approvalReply.sheet_status }],
       total_row_count: 1,
       totals: {
         by_status: { open: 1, supervisor_signed: 0, client_signed: 0, locked: 0 },
@@ -983,6 +1010,45 @@ describe('T-2 signs through the server, not a local flag', () => {
     mount()
     await screen.findByText('لا توجد سلسلة اعتماد سارية لهذا العميل')
     expect(screen.queryByRole('link', { name: 'إعداد سلسلة الاعتماد' })).toBeNull()
+  })
+
+  it('shows the in-path callout while an approval waits at a station', async () => {
+    approvalReply = inPathApprovalFixture
+    mount()
+
+    expect(await screen.findByText('الكشف في مسار الاعتماد')).toBeTruthy()
+    expect(screen.getByText('أُرسل الكشف إلى محطة الاعتماد؛ يمكن متابعة حالته من مساره أدناه.')).toBeTruthy()
+    expect(screen.queryByTestId(TESTIDS.t2.completedApproval)).toBeNull()
+  })
+
+  it('identifies a returned sheet at an earlier approval station', async () => {
+    approvalReply = returnedToStationApprovalFixture
+    mount()
+
+    expect(await screen.findByText('أُعيد الكشف إلى محطة سابقة')).toBeTruthy()
+    expect(screen.getByText('أعادته محطة اعتماد إلى محطة سابقة لاستكمال المراجعة. يمكن متابعة موقعه الحالي من المسار أدناه.')).toBeTruthy()
+    expect(screen.queryByText('الكشف في مسار الاعتماد')).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t2.completedApproval)).toBeNull()
+  })
+
+  it('shows a completed approval as completed and keeps the sheet locked', async () => {
+    approvalReply = completedApprovalFixture
+    mount()
+
+    const completedCallout = await screen.findByTestId(TESTIDS.t2.completedApproval)
+    expect(completedCallout.textContent).toContain('اكتمل اعتماد الكشف')
+    expect(completedCallout.textContent).toContain('اعتُمد الكشف من جميع محطات المسار. أي تصحيح الآن يتم عبر شاشة التعديل ويبدأ دورة اعتماد جديدة من المُعِدّ.')
+    expect(completedCallout.className).toContain('bg-emerald-50')
+    expect(screen.queryByText('الكشف في مسار الاعتماد')).toBeNull()
+    expect(screen.getByTestId(TESTIDS.t2.status).textContent).toBe('مقفل')
+  })
+
+  it('does not describe a locked sheet without an active approval instance as in path', async () => {
+    approvalReply = { ...completedApprovalFixture, state: 'no_chain', chain_status: 'available' }
+    mount()
+
+    expect(await screen.findByText('لا يوجد مسار اعتماد نشط لهذا الكشف')).toBeTruthy()
+    expect(screen.queryByText('الكشف في مسار الاعتماد')).toBeNull()
   })
 
   it('unlocks an editable returned preparer group by action_station_id, pins its reason, and resubmits through that station', async () => {

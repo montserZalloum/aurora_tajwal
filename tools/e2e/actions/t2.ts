@@ -184,10 +184,12 @@ export async function readApprovalStrip(page: ActionPage, input: DailySheetScope
   return onScreen(page, 'T-2', 'readApprovalStrip', opts, async () => {
     await selectDailySheet(page, input)
     const path = page.getByTestId('t2-approval-path')
+    const completed = page.getByTestId('t2-completed-approval')
     const changes = page.getByTestId('t2-changes')
     return {
       status: (await page.getByTestId('t2-status').innerText().catch(() => '')).trim(),
       path: await path.innerText().catch(() => ''),
+      completed: await completed.innerText().catch(() => ''),
       changes: await changes.innerText().catch(() => ''),
     }
   })
