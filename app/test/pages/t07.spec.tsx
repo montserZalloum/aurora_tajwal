@@ -7,7 +7,12 @@ import {
   PHASE_3_QUEUE_KINDS,
   RESOLUTION_REF_FIELD,
   admissibleResolutionKinds,
+  assignQueueItemSchema,
+  deferQueueItemSchema,
+  escalateQueueItemSchema,
   isPhase3QueueKind,
+  queueQuerySchema,
+  resolveQueueItemSchema,
 } from '@tajwal/contracts'
 import type {
   ResolutionKind,
@@ -290,11 +295,29 @@ let calls: Array<{ method: string; url: string }> = []
 let detailOverrides = new Map<string, Partial<ReviewQueueItemDetail>>()
 let postedBodies: Array<{ id: string; action: string; body: Record<string, unknown> }> = []
 
+/**
+ * The session the screen reads its cross-screen links from. It defaults to a caller who can
+ * open BOTH T-1 and T-6, so every test that existed before the permission gate keeps the link
+ * it was asserting; the gate itself overrides this per case.
+ */
+let meResponse: unknown = {
+  user: { id: 'USER-QUEUE-SUPERVISOR', login: 'sup@tajwal.jo', display_name: 'مشرف الموقع' },
+  realm: 'staff',
+  roles: ['site_supervisor'],
+  permissions: ['attendance.queue.manage', 'attendance.punch.manage', 'attendance.attendance_record.manage'],
+  scopes: [],
+  field_visibility: {},
+}
+
 const SHIPPED_NON_PHASE3_QUEUE_KINDS = new Set<string>([
   'midnight_ph_choice', 'unauthorised_overtime', 'classification_missing',
   'negative_net', 'tax_brackets_missing', 'cycle_window_breach', 'advance_reconciliation_gap',
   'advance_recovery', 'negative_rest_gap', 'cross_statement_duplicate',
   'cross_contract_overlap',
+  // PD-673 R8 — WS-A's arrival path INSERTS these rows with `severity: 'critical'` and
+  // `blocks_close` (`api/src/operations/attendance/segments/segment-arrival.ts:388-400`),
+  // so the detector ships and its rail button is NOT greyed.
+  'segment_conflict',
 ])
 
 function isDetectorShipped(kind: (typeof QUEUE_KINDS_CONTRACT)[number]): boolean {
@@ -310,7 +333,7 @@ function railEntry(kind: (typeof QUEUE_KINDS_CONTRACT)[number], unresolved: read
     escalates_to_role_id: ROLE_ENG,
     escalates_to_role_name_ar: Q1.escalatesTo,
     // queue.ts:50-56 — exactly two of the twenty kinds ever block an accounting close.
-    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap' || kind === 'cross_contract_overlap',
+    blocks_close: kind === 'unauthorised_overtime' || kind === 'negative_rest_gap' || kind === 'cross_contract_overlap' || kind === 'segment_conflict',
     queue_sla_rule_id: SLA_RULE_ID,
     detector_shipped: isDetectorShipped(kind),
   }
@@ -380,11 +403,45 @@ function notFound(messageEn: string): Response {
   return jsonResponse({ code: 'NotFound', message_ar: 'البند غير موجود', message_en: messageEn }, 404)
 }
 
+/**
+ * Every body and every query this stub answers goes through the CONTRACTS schema first, and a
+ * refusal is a real 422 (brief: «the spec's fetch stub VALIDATES every mutating body (and list
+ * queries) with the contracts Zod schema and answers 422 otherwise»). A hand-rolled check would
+ * accept a shape the server refuses, which is exactly the drift these specs exist to catch.
+ */
+function refusal(schema: { safeParse: (value: unknown) => { success: boolean; error?: unknown } }, value: unknown, what: string): Response | null {
+  const parsed = schema.safeParse(value)
+  if (parsed.success) return null
+  const raw = parsed.error as { issues?: Array<{ path?: unknown[]; message?: string }> } | undefined
+  const issues = (raw?.issues ?? [])
+    .map((issue) => `${(issue.path ?? []).map(String).join('.')}: ${issue.message ?? ''}`)
+    .join('; ')
+  return jsonResponse(
+    { code: 'ValidationFailed', message_ar: 'الجسم غير صالح', message_en: `${what} is not the contract's shape — ${issues || 'unknown issue'}` },
+    422,
+  )
+}
+
+/** `URLSearchParams` → the plain object `queueQuerySchema` parses (it is a strictObject). */
+function listQueryOf(url: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [key, value] of new URL(url, 'http://localhost').searchParams) out[key] = value
+  return out
+}
+
 beforeEach(() => {
   rows = fixtureRows()
   calls = []
   detailOverrides = new Map()
   postedBodies = []
+  meResponse = {
+    user: { id: 'USER-QUEUE-SUPERVISOR', login: 'sup@tajwal.jo', display_name: 'مشرف الموقع' },
+    realm: 'staff',
+    roles: ['site_supervisor'],
+    permissions: ['attendance.queue.manage', 'attendance.punch.manage', 'attendance.attendance_record.manage'],
+    scopes: [],
+    field_visibility: {},
+  }
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init: RequestInit = {}) => {
@@ -394,6 +451,8 @@ beforeEach(() => {
 
       // The two reads (P3-T26's routes; the contract shapes answered here are final).
       if (method === 'GET' && /^\/api\/review-queue(\?|$)/.test(url)) {
+        const invalidQuery = refusal(queueQuerySchema, listQueryOf(url), `GET ${url.split('?')[1]}`)
+        if (invalidQuery) return Promise.resolve(invalidQuery)
         return Promise.resolve(jsonResponse(listResponse(url)))
       }
       const detailMatch = /^\/api\/review-queue\/([^/?]+)$/.exec(url)
@@ -410,19 +469,22 @@ beforeEach(() => {
         if (!row) return Promise.resolve(notFound(`no review-queue item ${id}`))
         const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
         postedBodies.push({ id, action, body })
+        // The contracts decide what a body may be — this stub refuses (422) anything they refuse.
+        const schemaFor = action === 'assign'
+          ? assignQueueItemSchema
+          : action === 'defer'
+            ? deferQueueItemSchema
+            : action === 'escalate'
+              ? escalateQueueItemSchema
+              : resolveQueueItemSchema
+        const invalid = refusal(schemaFor, body, `${action} body`)
+        if (invalid) return Promise.resolve(invalid)
         if (action === 'assign') {
           const assignee = String(body.assignee ?? '')
           row.assigned_to = assignee
           row.assigned_to_name_ar = USER_ROWS.find((u) => u.id === assignee)?.display_name ?? assignee
           row.assigned_at = '2026-09-07T12:00:00+03:00'
         } else if (action === 'defer') {
-          // `deferQueueItemSchema` is a strictObject: `until` must be an instant and
-          // `reason_code_id` an id, or the server answers 422 — so does this stub.
-          const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/
-          const keys = Object.keys(body).sort().join(',')
-          if (keys !== 'reason_code_id,until' || !instant.test(String(body.until)) || typeof body.reason_code_id !== 'string' || body.reason_code_id === '') {
-            return Promise.resolve(jsonResponse({ code: 'ValidationFailed', message_ar: 'جسم التأجيل غير صالح', message_en: `defer body ${JSON.stringify(body)} is not {until: instant, reason_code_id: id}` }, 422))
-          }
           // PD-155: `status`/`deferred_until`/`defer_reason_code_id` change; `due_at`
           // and `overdue` are deliberately UNTOUCHED — a deferral never moves the clock.
           row.status = 'deferred'
@@ -432,15 +494,12 @@ beforeEach(() => {
           row.status = 'escalated'
           row.escalated_at = '2026-09-07T12:00:00+03:00'
         } else {
-          // resolve — PD-116: the kind must be one the detail advertised, and a judgement
-          // resolution carries `resolution_ref: null`; anything else is the server's 422
-          // (`InadmissibleResolutionDetails`), and the row STAYS in the list.
+          // resolve — PD-116: the kind must be one the detail advertised; anything else is the
+          // server's 422 (`InadmissibleResolutionDetails`), and the row STAYS in the list.
+          // (`resolveQueueItemSchema` has already refused a body whose `resolution_ref` does not
+          // name this resolution's own key, so the ref check below is the per-ITEM admissibility.)
           const admissible = admissibleFor(row)
-          const repairRefIsValid =
-            body.resolution_kind === 'assigned_contract'
-              ? typeof (body.resolution_ref as { employment_contract_id?: unknown } | null)?.employment_contract_id === 'string'
-              : body.resolution_ref === null
-          if (!admissible.includes(body.resolution_kind as ResolutionKind) || !repairRefIsValid) {
+          if (!admissible.includes(body.resolution_kind as ResolutionKind)) {
             return Promise.resolve(jsonResponse({ code: 'InadmissibleResolution', message_ar: 'نوع الحل غير مقبول لهذا الطابور', message_en: `resolve body ${JSON.stringify(body)}`, details: { queue_item_id: id, kind: row.kind, resolution_kind: body.resolution_kind, admissible } }, 422))
           }
           // the next list answer omits the row (`status <> 'resolved'`).
@@ -455,6 +514,9 @@ beforeEach(() => {
       }
 
       // The catalogues the wired screen's pickers read (PD-286's pattern).
+      if (method === 'GET' && /^\/api\/auth\/me(\?|$)/.test(url)) {
+        return Promise.resolve(jsonResponse(meResponse))
+      }
       if (method === 'GET' && /^\/api\/users(\?|$)/.test(url)) {
         return Promise.resolve(jsonResponse({ rows: USER_ROWS, total_row_count: USER_ROWS.length, totals: {} }))
       }
@@ -583,8 +645,9 @@ describe('the kind rail draws one button per kind the CONTRACT declares — twen
     // silently comparing 17 against some other wrong number.
     // Twenty through phase 4; phase 5 (P5-T02, spec §3) appended six payroll kinds; phase 7
     // (T04s, spec §2.2 step 5 / §2.7) appended the billing run's two; PD-542 adds the
-    // department-month classification blocker; PD-661 adds the repair-only overlap blocker.
-    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off thirty').toBe(30)
+    // department-month classification blocker; PD-661 adds the repair-only overlap blocker;
+    // PD-673 R8 (WS-A) adds the segment conflict the arrival path raises.
+    expect(QUEUE_KINDS_CONTRACT.length, 'enums.ts QUEUE_KINDS moved off thirty-one').toBe(31)
 
     expect(
       railKindButtons().length,
@@ -604,7 +667,8 @@ describe('only kinds without a shipped detector are greyed (gate.md §3a row 7)'
     // stay fifteen (enums.ts:232-248) so "5" below is not a number this file invented.
     expect(PHASE_3_QUEUE_KINDS.length, 'enums.ts:232-248\'s PHASE_3_QUEUE_KINDS moved off fifteen').toBe(15)
     // Phase-5 payroll kinds with run/queue writers and the phase-3/4 detectors are shipped;
-    // only roster_exceeds_nominal, ss_pot_divergence, and the two billing kinds lack one.
+    // only roster_exceeds_nominal, ss_pot_divergence, and the two billing kinds lack one —
+    // and PD-673's segment conflict does NOT join them (WS-A writes those rows).
     expect(expectedDisabledCount).toBe(4)
 
     // Not WHICH kinds — see the header boundary on why no per-kind mapping is
@@ -922,7 +986,10 @@ describe('cross-contract overlap explains the attendance repair and rechecks liv
     fireEvent.click(rowAt(0))
 
     const callout = await screen.findByTestId(TESTIDS.t7.overlapRepair)
-    expect(callout.textContent).toContain('من-إلى')
+    // PD-673 R8: the repair routes are named in end-user Arabic — the hours «from → to»
+    // wording is gone with T-8's hours form, so the callout names the two SCREENS instead.
+    expect(callout.textContent).toContain('شبكة الدوام')
+    expect(callout.textContent).not.toContain('من-إلى')
     expect(screen.getByTestId(TESTIDS.t7.overlapRepairT1).getAttribute('href')).toBe('/attendance/monthly-grid')
     expect(screen.getByTestId(TESTIDS.t7.overlapRepairT6).getAttribute('href')).toBe('/attendance/punch-inspector')
     const recheck = await screen.findByRole('button', { name: 'تحقق من التصحيح' })
@@ -1018,7 +1085,7 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
     }))
     mount(`/attendance/queues?item=${itemId}`)
 
-    expect(await screen.findByText('التصحيح يُسجّل من شاشة الدوام')).toBeTruthy()
+    expect(await screen.findByText('صحّح حضور اليوم من فاحص البصمات')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'تحقق من التصحيح' }))
     await waitFor(() => expect(postedBodies.some((entry) => entry.id === itemId)).toBe(true))
     expect(postedBodies.find((entry) => entry.id === itemId)?.body).toEqual({
@@ -1043,7 +1110,7 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
 
     await screen.findByText('الإجراءات')
     expect(screen.queryByRole('button', { name: 'تحقق من التصحيح' })).toBeNull()
-    expect(screen.queryByText('التصحيح يُسجّل من شاشة الدوام')).toBeNull()
+    expect(screen.queryByText('صحّح حضور اليوم من فاحص البصمات')).toBeNull()
   })
 
   it('offers acknowledgement only for advance recovery, which is fixed at its source', async () => {
@@ -1060,7 +1127,7 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
 
     await screen.findByText('الإجراءات')
     expect(screen.queryByRole('button', { name: 'تحقق من التصحيح' })).toBeNull()
-    expect(screen.queryByText('التصحيح يُسجّل من شاشة الدوام')).toBeNull()
+    expect(screen.queryByText('صحّح حضور اليوم من فاحص البصمات')).toBeNull()
     expect(screen.getByRole('button', { name: 'حل' })).toBeTruthy()
   })
 
@@ -1141,5 +1208,112 @@ describe('phase-3 attribution resolutions repair attendance from a named contrac
       resolution_kind: 'corrected',
       resolution_ref: null,
     })
+  })
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PD-673 R8 / study §15.3 — the segment conflict, and the «corrected» route
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** A conflict row exactly as WS-A's arrival path writes it: critical, close-blocking, and
+ *  about a HELD `punch_pair` (`segment-arrival.ts:388-400`, enums.ts:353). */
+function segmentConflictRow(overrides: Partial<ReviewQueueItemRow> & { id: string }): ReviewQueueItemRow {
+  return queueRow({
+    kind: 'segment_conflict',
+    severity: 'critical',
+    blocks_close: true,
+    overdue: false,
+    due_at: '2099-01-01T06:10:00+02:00',
+    person_id: 'PERSON-SEGMENT-CONFLICT',
+    person_name_ar: 'سعاد المنصوري',
+    subject_ref: {
+      punch_pair_id: 'PAIR-HELD-1',
+      person_id: 'PERSON-SEGMENT-CONFLICT',
+      entry_date: '2026-08-19',
+    },
+    evidence: {
+      punch_pair_id: 'PAIR-HELD-1',
+      person_id: 'PERSON-SEGMENT-CONFLICT',
+      entry_date: '2026-08-19',
+      attendance_record_id: 'ATR-SEGMENT-CONFLICT',
+    },
+    ...overrides,
+  })
+}
+
+describe('a segment conflict is T-6\'s to settle, not a button here (PD-673 R8)', () => {
+  it('names the conflict in end-user Arabic and links the conflict panel on T-6', async () => {
+    const itemId = 'RQ-SEGMENT-CONFLICT-1'
+    rows.push(segmentConflictRow({ id: itemId }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const callout = await screen.findByTestId(TESTIDS.t7.segmentConflict)
+    // The label is the contracts' own («تعارض بين الحضور المعتمد وبصمة الجهاز»,
+    // enums.ts:353) — the same words T-6's panel shows, so the two screens cannot disagree.
+    expect(callout.textContent).toContain('تعارض بين الحضور المعتمد وبصمة الجهاز')
+    const railButton = screen.getAllByTestId(TESTIDS.t7.kind)
+      .find((button) => button.getAttribute('data-row-key') === 'segment_conflict')
+    expect(railButton?.textContent, 'the rail entry carries the same Arabic label').toContain('تعارض بين الحضور المعتمد وبصمة الجهاز')
+    const route = screen.getByTestId(TESTIDS.t7.segmentConflictT6) as HTMLAnchorElement
+    expect(route.getAttribute('href')).toBe('/attendance/punch-inspector')
+    expect(postedBodies).toHaveLength(0)
+  })
+
+  it('offers none of the three conflict acts, because each would demand an internal pair id', async () => {
+    const itemId = 'RQ-SEGMENT-CONFLICT-NO-REF'
+    rows.push(segmentConflictRow({ id: itemId }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    await screen.findByTestId(TESTIDS.t7.segmentConflict)
+    // `admissible_resolutions` IS `['adopt_device','keep_approved','edited']`
+    // (enums.ts:550) — the detail advertises all three, and this screen must still post none:
+    // each names a `punch_pair_id` (queue.ts:526-532), so a button here means an id input.
+    expect(
+      screen.queryByRole('button', { name: 'اعتماد بصمة الجهاز' }),
+      'the conflict panel on T-6 owns «اعتماد بصمة الجهاز» — a button here asks for a pair id',
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'الإبقاء على الحضور المعتمد' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'تعديل المقطع' })).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t7.resolutionRef)).toBeNull()
+    expect(postedBodies).toHaveLength(0)
+  })
+
+  it('hides the T-6 link from a caller who cannot open the punch inspector', async () => {
+    meResponse = {
+      user: { id: 'USER-QUEUE-ONLY', login: 'q@tajwal.jo', display_name: 'مراجع الطابور' },
+      realm: 'staff',
+      roles: ['auditor'],
+      // T-7's own permission only: T-6 is `attendance.punch.manage` (`screens.ts:132`).
+      permissions: ['attendance.queue.manage'],
+      scopes: [],
+      field_visibility: {},
+    }
+    const itemId = 'RQ-SEGMENT-CONFLICT-NO-PERM'
+    rows.push(segmentConflictRow({ id: itemId }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    // The callout still explains the conflict — the ITEM is the reader's job either way —
+    // but it offers no link into a screen this caller would be gated out of.
+    expect(await screen.findByTestId(TESTIDS.t7.segmentConflict)).toBeTruthy()
+    expect(screen.queryByTestId(TESTIDS.t7.segmentConflictT6)).toBeNull()
+  })
+
+  it('routes the «corrected» verification to the segment editor, never to the hours screen', async () => {
+    const itemId = 'RQ-OVER-20H-SEGMENT-ROUTE'
+    rows.push(queueRow({
+      id: itemId,
+      kind: 'over_20h_span',
+      overdue: false,
+      due_at: '2099-01-01T06:10:00+02:00',
+      subject_ref: { attendance_record_id: 'ATR-OVER-20H-SEGMENT' },
+    }))
+    mount(`/attendance/queues?item=${itemId}`)
+
+    const correction = await screen.findByTestId(TESTIDS.t7.segmentCorrectionT6) as HTMLAnchorElement
+    expect(correction.getAttribute('href'), 'a segment-shaped correction is a segment change (R8)').toBe('/attendance/punch-inspector')
+    // The hours screen is NOT where this is settled: T-8 is adjustments (raise / cut), and a
+    // `corrected` resolution for these kinds asks for no adjustment row at all.
+    expect(document.body.textContent).not.toContain('/attendance/adjustments')
+    expect(screen.queryByText('شاشة إدخال التعديلات والتجاوزات')).toBeNull()
   })
 })

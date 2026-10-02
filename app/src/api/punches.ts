@@ -9,6 +9,10 @@ import type {
   ManualPairInput,
   ManualPairResult,
   PunchListResponse,
+  ReplacePunchPairInput,
+  ResolveSegmentConflictInput,
+  SegmentOrigin,
+  SourceFlag,
   UnresolvedPunchesQuery,
   UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
@@ -30,9 +34,35 @@ export type {
   PunchEventRow,
   PunchListResponse,
   PunchPairRow,
+  ReplacePunchPairInput,
+  ResolveSegmentConflictInput,
   UnresolvedPunchListResponse,
   UnresolvedPunchesQuery,
 } from '@tajwal/contracts'
+
+/**
+ * PD-673 §15.3's and §14's RESULT shapes. They are server-side TypeScript types
+ * (`segments/conflict-resolution.service.ts:460-470` and `:835-839`), not contract
+ * types — the wire schema is only on the REQUEST, so these are declared here to keep
+ * the screen's reads typed rather than `any`.
+ */
+export type SegmentConflictResolutionResult = {
+  resolution: 'adopt_device' | 'keep_approved' | 'edited'
+  queue_item_id: string
+  segment: { punch_pair_id: string; in_at: string; out_at: string; origin: SegmentOrigin }
+  superseded_pair_id: string | null
+  record: { id: string; source_flag: SourceFlag; device_seconds: number; payable_seconds: number }
+  /** The hour delta the act moved the day by — the number §15.2 promised the reviewer. */
+  hour_delta_seconds: number
+  /** Whether R8's ceiling re-check ran (it does when the base moved). */
+  rechecked: boolean
+}
+
+export type ReplacePunchPairResult = {
+  replaced: { punch_pair_id: string; in_at: string; out_at: string; origin: SegmentOrigin }
+  replacement: { punch_pair_id: string; in_at: string; out_at: string; origin: SegmentOrigin }
+  record: { id: string; source_flag: SourceFlag; device_seconds: number; payable_seconds: number }
+}
 
 // ── query keys ───────────────────────────────────────────────────────────────
 
@@ -122,6 +152,72 @@ export function useManualPair(): UseMutationResult<ManualPairResult, ApiError, M
   return useMutation(
     {
       mutationFn: (body: ManualPairInput) => api.post<ManualPairResult>('/punches/pair', body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+        void client.invalidateQueries({ queryKey: ['attendance'] })
+        void client.invalidateQueries({ queryKey: ['review-queue'] })
+      },
+    },
+    client,
+  )
+}
+
+// ── PD-673: the conflict panel's one audited act (§15.3) ─────────────────────
+
+/**
+ * `POST /punches/conflicts/{item_id}/resolve` — `resolveSegmentConflictSchema`, the
+ * discriminated union on `resolution` (`segment.ts:320-338`). The three choices are
+ * three DIFFERENT structural outcomes, not three labels on one write, which is why
+ * `segments` belongs to `edited` alone: the body cannot express a request whose two
+ * halves disagree.
+ *
+ * The item id is the PATH segment, never a body field, and the queue item the
+ * resolution closes is why `['review-queue']` is invalidated alongside the punches —
+ * the act settles a ticket the inspector did not open.
+ */
+export function useResolveSegmentConflict(): UseMutationResult<
+  SegmentConflictResolutionResult,
+  ApiError,
+  { itemId: string; body: ResolveSegmentConflictInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ itemId, body }: { itemId: string; body: ResolveSegmentConflictInput }) =>
+        api.post<SegmentConflictResolutionResult>(`/punches/conflicts/${itemId}/resolve`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.all() })
+        void client.invalidateQueries({ queryKey: ['attendance'] })
+        void client.invalidateQueries({ queryKey: ['review-queue'] })
+      },
+    },
+    client,
+  )
+}
+
+// ── PD-673 §14: superseding a wrong AUTOMATIC pair (a T-6 act only) ─────────
+
+/**
+ * `POST /punches/pairs/{id}/replace` — `replacePunchPairSchema` (`segment.ts:270-275`).
+ *
+ * R7 amended PD-256/618/619, so T-1's from-to may NO LONGER supersede device evidence:
+ * this route is the one place a supervisor corrects what pairing produced, which is why
+ * it lives here and not on the grid.
+ *
+ * The body is CLOCKS (`segments`), never event ids — a kept punch is kept by INSTANT, so
+ * the server decides `device_repaired` vs `supervisor_typed` and a replacement that keeps
+ * no real punch and carries no reason is refused before it is written.
+ */
+export function useReplacePunchPair(): UseMutationResult<
+  ReplacePunchPairResult,
+  ApiError,
+  { pairId: string; body: ReplacePunchPairInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ pairId, body }: { pairId: string; body: ReplacePunchPairInput }) =>
+        api.post<ReplacePunchPairResult>(`/punches/pairs/${pairId}/replace`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
         void client.invalidateQueries({ queryKey: ['attendance'] })

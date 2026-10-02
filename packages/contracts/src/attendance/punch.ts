@@ -817,6 +817,17 @@ export type PunchPairRow = {
    */
   duration_seconds: number | null
   /**
+   * PD-673 §14: `POST /punches/pairs/{id}/replace` demands `expected_version`
+   * (`segment.ts:274`), and the service REFUSES a body whose version is not the row's
+   * current one (`conflict-resolution.service.ts:889-898`) — a pair carries a real
+   * `version` column that a replace bumps.
+   *
+   * It is here because a screen cannot invent a concurrency token: without it, T-6's
+   * «استبدال الزوج» would have to send a constant, which is last-writer-wins on
+   * money-bearing data (PD-288, the same rule that refuses to default a record version).
+   */
+  version: number
+  /**
    * GENERATED in the database so that "renders once, on its entry day" (§2.12) is a
    * property of the data rather than of whichever renderer is asking.
    *

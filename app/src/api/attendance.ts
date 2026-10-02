@@ -20,6 +20,7 @@ import type {
   PasteDiffPreview,
   PasteInput,
   PersonMonthResponse,
+  PostAdjustmentInput,
   RosterVsActualResponse,
   SuggestResponse,
 } from '@tajwal/contracts'
@@ -84,6 +85,7 @@ export type {
   PersonMonthDayCell,
   PersonMonthResponse,
   PersonMonthTotals,
+  PostAdjustmentInput,
   RosterVsActualDay,
   RosterVsActualResponse,
   RosterVsActualRow,
@@ -348,6 +350,66 @@ export function useAdjust(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: AdjustRecordInput }) =>
         api.put<AttendanceWriteResult>(`/attendance/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * The 200 of `POST /attendance/{id}/adjustments` — the applied adjustment row and the
+ * record's new device/payable seconds.
+ *
+ * DECLARED HERE, NOT RE-EXPORTED, because it is not a contracts type: the API package
+ * exports it as `PostAdjustmentResult`
+ * (`api/src/operations/attendance/segments/conflict-resolution.service.ts:1081`) and
+ * `@tajwal/contracts` has neither a type nor a Zod schema for this response — only
+ * `postAdjustmentSchema` for the REQUEST (`record.ts:656-687`). That is also why this
+ * hook does not `.parse` the response while `useAttendanceRecordDetail` (line 192) does:
+ * there is no schema to parse with, and inventing one here would assert a shape the
+ * contracts package has not agreed to. Flagged for whoever adds the contract.
+ */
+export type PostAdjustmentResult = {
+  adjustment: {
+    id: string
+    attendance_record_id: string
+    kind: string
+    from_seconds: number
+    to_seconds: number
+    reason_code_id: string | null
+    note: string | null
+    /** The row's own instant — the audit trail's anchor, and what T-8 shows beside the row. */
+    at: string
+  }
+  record: { id: string; device_seconds: number; payable_seconds: number }
+}
+
+/**
+ * `POST /attendance/{id}/adjustments` — the ONLY write T-8 performs, and the two acts
+ * it performs are the two `postAdjustmentSchema.kind` values that mean something to a
+ * person: `discretion` (raise, inside the BR-16 ceiling) and `approved_reduction`
+ * (lower, with a reason). The hours-only `correction` kind belongs to
+ * `PUT /attendance/{id}` (`useAdjust`), which T-1/T-2/T-3/T-16 still use and which T-8
+ * no longer touches.
+ *
+ * The server refuses the whole call with 409 `SegmentConflictOpen` while a
+ * `segment_conflict` item is open on the day (R8's first rule,
+ * `conflict-resolution.service.ts:1116`), because the raise is computed on a base the
+ * conflict is about to change — so a 200 means the day had no open conflict and the
+ * grid invalidates and refetches.
+ */
+export function usePostAdjustment(): UseMutationResult<
+  PostAdjustmentResult,
+  ApiError,
+  { id: string; body: PostAdjustmentInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PostAdjustmentInput }) =>
+        api.post<PostAdjustmentResult>(`/attendance/${id}/adjustments`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
       },

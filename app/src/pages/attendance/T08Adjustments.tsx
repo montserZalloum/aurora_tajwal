@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { PenLine, AlertTriangle, CheckCircle2, ListChecks } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Page, Control, ControlSelect } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
@@ -10,21 +11,25 @@ import { Field, Input, Select, Textarea, ReadOnly } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
 import {
   ADJUSTMENT_KINDS,
+  DOMAIN_ERROR_CODES,
   Hours,
   type AttendanceRecordDetailResponse,
   type GridContractRow,
   type GridPersonGroup,
+  type PostAdjustmentInput,
   type SecondsObject,
+  type SegmentOrigin,
 } from '@tajwal/contracts'
 import {
-  useAdjust,
   useAttendanceRecordDetail,
   useGrid,
+  usePostAdjustment,
   ADJUSTMENT_KIND_AR,
-  ADJUSTMENT_WRITE_KINDS,
-  type AdjustmentWriteKind,
 } from '../../api/attendance'
+import type { ApiError } from '../../api/client'
+import { useMe } from '../../api/auth'
 import { fmtDateTime } from '../../lib/format'
+import { BUSINESS_TIMEZONE } from '../../lib/business-date'
 import { useRememberedPeriod } from '../../lib/remembered-choice'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -33,30 +38,39 @@ import { TESTIDS } from '../../testids'
 import { manualWriteErrorMessage } from './manual-write-messages'
 
 /**
- * T-8 — إدخال التعديلات والتجاوزات (`docs/screens.md:106`: «From → to, reason code,
- * note, ceiling check, actor»). WIRED (P3-T15 lane B).
+ * T-8 — التعديلات (PD-673 R8, study §14/§20). It is NOT the hours «from → to» correction
+ * form any more: it is the ADJUSTMENTS screen, and it performs exactly TWO acts over
+ * `POST /attendance/{id}/adjustments` (`postAdjustmentSchema`, record.ts:656-687) —
  *
- * A standalone adjustment form over `PUT /attendance/{id}` (`adjustRecordSchema`,
- * record.ts:422-519). The screen has no grid of its own — the record it adjusts, and
- * the `expected_version` §2.15 demands, come from the DEPARTMENT GRID for the current
- * month (`useGrid`): picking an employee and a day reads `GridCell.record_id` /
- * `GridCell.version` off that day's cell. A day with no record cannot be adjusted
- * here — the button is disabled and says why («لا سجل لهذا اليوم — أدخله من
- * T-1/T-2»); a cell whose `version` is null REFUSES the commit rather than
- * defaulting it (PD-288 — a defaulted concurrency token is last-writer-wins on
- * money-bearing data).
+ *   **discretion ↑**  a raise, inside BR-16's ceiling, with a reason code AND a note;
+ *   **approved_reduction ↓** a cut, with a reason code and the approving person.
  *
- * THE CEILING IS THE SERVER'S 422, never a client constant (record.ts:414-421):
- * BR-16's `discretion_ceiling_hours` is resolved per scope from `grace_policy` and
- * compared against `to_seconds − device_seconds`, a number this form never holds. The
- * prototype's `WARN_CEILING`/`BLOCK_CEILING` client arithmetic is deleted; a 422 comes
- * back as `DiscretionCeilingExceededDetails` and its `messageAr` renders under the
- * form.
+ * The hours-only `correction` kind is NOT here. A correction of *what happened* is a SEGMENT
+ * change and it happens on T-6 (R8); `PUT /attendance/{id}` (`useAdjust`) still exists for
+ * T-1/T-2/T-3/T-16's cells, but this screen never calls it.
  *
- * The log reads GET /attendance/{id} (PD-145) for the selected grid cell. Its
- * adjustment rows are persisted evidence in (at, seq) order, including changes
- * made before this browser session or by another operator. A successful write
- * refetches that record's ledger.
+ * The screen has no grid of its own — the record it adjusts, and the `expected_version` §2.15
+ * demands, come from the DEPARTMENT GRID for the current month (`useGrid`): picking an
+ * employee and a day reads `GridCell.record_id` / `GridCell.version` / `GridCell.segments`
+ * off that day's cell. A day with no record cannot be adjusted here — the button is disabled
+ * and says why («لا سجل لهذا اليوم»); a cell whose `version` is null REFUSES the commit
+ * rather than defaulting it (PD-288).
+ *
+ * THE CEILING IS THE SERVER'S, NEVER A CLIENT CONSTANT. `postAdjustmentSchema` carries no
+ * ceiling and this file holds none: BR-16's `grace_policy` ceiling arrives in the 422
+ * `details` (`ceiling_seconds` / `discretion_ceiling_hours`, record.ts:694-709) and is shown
+ * from THERE, so the number on screen is the one the server is enforcing.
+ *
+ * 409 `SegmentConflictOpen` is R8's FIRST RULE (conflict-resolution.service.ts:1116): no
+ * adjustment on a day whose device segment is held by an open conflict, because the raise is
+ * measured against a base the conflict is about to change. The refusal is explained in Arabic
+ * and LINKS TO T-6, where the conflict is settled — never to this screen.
+ *
+ * The log reads GET /attendance/{id} (PD-145) for the selected grid cell. Its adjustment
+ * rows are persisted evidence in (at, seq) order, including rows written before this browser
+ * session or by another operator — including `correction` rows from the other screens, which
+ * is why every kind in `ADJUSTMENT_KINDS` stays labelled here even though only two of them
+ * can be POSTED. A successful write refetches that record's ledger.
  */
 
 /** The trace can carry a rule-driven `grace` step — label it too. */
@@ -69,12 +83,78 @@ const STEP_KIND_LABEL: Record<(typeof ADJUSTMENT_KINDS)[number], string> = {
 const ADJUST_REASON_DOMAIN = 'attendance_correction'
 
 /**
+ * The TWO acts, and only the two (`postAdjustmentSchema.kind` is the enum
+ * `['discretion', 'approved_reduction']`, record.ts:658). A kind is not a label the server
+ * trusts — it CHECKS it against the numbers — so the Arabic has to say which one it is:
+ * «رفع» for the raise, «خفض» for the cut.
+ */
+const ACTS: readonly PostAdjustmentInput['kind'][] = ['discretion', 'approved_reduction']
+const ACT_AR: Record<PostAdjustmentInput['kind'], string> = {
+  discretion: 'رفع الساعات (تقدير)',
+  approved_reduction: 'خفض الساعات (تخفيض معتمد)',
+}
+
+/**
+ * Where a segment's time CAME FROM, in end-user Arabic — the same four words T-6's panel
+ * uses (`T06PunchInspector.tsx:103-108`), because the two screens must not disagree about a
+ * segment. Segments here are CONTEXT for a raise or a cut; they are never edited here.
+ */
+const ORIGIN_AR: Record<SegmentOrigin, string> = {
+  device: 'من الجهاز',
+  device_repaired: 'مصلح',
+  supervisor_typed: 'يدوي',
+  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
+}
+function originLabel(origin: string): string {
+  return ORIGIN_AR[origin as SegmentOrigin] ?? 'مصدر آخر'
+}
+
+/** `HH:mm` from an ISO instant — formatting only (CONVENTIONS §3: Asia/Amman, always). */
+const BUSINESS_HM = new Intl.DateTimeFormat('en-GB', {
+  timeZone: BUSINESS_TIMEZONE, hour: '2-digit', minute: '2-digit', hour12: false,
+})
+function clock(iso: string): string {
+  return BUSINESS_HM.format(new Date(iso))
+}
+
+/**
  * `{ seconds }` → the display string, through the contracts' own decimal walk
  * (`Hours.fromSeconds` → `toDecimalHours` → one decimal place) — never
  * `seconds / 3600` float arithmetic (INV-5; `pnpm lint:money` enforces).
  */
 function hoursDisplay(s: SecondsObject): string {
   return Hours.fromSeconds(s.seconds).toDecimalHours().toDecimalPlaces(1).toString()
+}
+
+/** The 409 R8 throws when the day is held by an open conflict (`OpenSegmentConflictDetails`). */
+function isOpenConflict(err: ApiError): boolean {
+  return err.status === 409 && err.code === DOMAIN_ERROR_CODES.SegmentConflictOpen
+}
+
+/**
+ * The refusals, CHOSEN BY ERROR CODE, never by `messageEn` (brief: «Arabic messages chosen by
+ * error CODE, never messageEn»). `manualWriteErrorMessage` keeps owning the codes the
+ * manual-entry surfaces already speak for (overlap, 24h, period closed, contract); the codes
+ * below are this endpoint's own and are decided here.
+ */
+function adjustmentErrorMessage(err: ApiError, ceilingHours: string | null): string {
+  if (isOpenConflict(err)) {
+    return 'يوجد تعارض بين الحضور المعتمد وبصمة الجهاز على هذا اليوم. سِدّه من فاحص البصمات أولاً، ثم عد إلى هنا.'
+  }
+  switch (err.code) {
+    case DOMAIN_ERROR_CODES.DiscretionCeilingExceeded:
+      return ceilingHours === null
+        ? 'الرفع أكبر من السقف المسموح للسماح. انظر السقف المعروض تحت الحقل.'
+        : `الرفع أكبر من السقف المسموح للسماح وهو ${ceilingHours} ساعة. انظر السقف المعروض تحت الحقل وراجع سبب الرفع.`
+    case DOMAIN_ERROR_CODES.DiscretionCeilingExceededOnResolution:
+      return 'الرفع المسجَّل على هذا اليوم صار أعلى من السقف بعد تصحيح البصمة. راجعه من فاحص البصمات.'
+    case DOMAIN_ERROR_CODES.SegmentExceedsEvidence:
+      return 'الوقت المطلوب أكبر من دليل البصمة المتاح لهذا اليوم. راجع البصمة في فاحص البصمات.'
+    case DOMAIN_ERROR_CODES.AttendanceRecordVersionConflict:
+      return 'تغيّر هذا السجل أثناء الحفظ. أعد تحميل الشبكة وتأكد من ساعات اليوم قبل الحفظ مرة أخرى.'
+    default:
+      return manualWriteErrorMessage(err, 'تعذّر حفظ التعديل')
+  }
 }
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
@@ -88,10 +168,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [day, setDay] = useState(1)
   const [toValue, setToValue] = useState('')
   const [reasonCode, setReasonCode] = useState('')
-  const [kind, setKind] = useState<AdjustmentWriteKind>('correction')
+  const [kind, setKind] = useState<PostAdjustmentInput['kind']>('discretion')
   const [note, setNote] = useState('')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [confirmed, setConfirmed] = useState(false)
+  /** BR-16's ceiling, in the `grace_policy` decimal string the SERVER sent — never a constant here. */
+  const [ceilingHours, setCeilingHours] = useState<string | null>(null)
+  const [conflictOpen, setConflictOpen] = useState(false)
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
   const {
@@ -103,6 +186,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     catalogueError,
   } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
+  const me = useMe()
+  const permissions = me.data?.permissions ?? []
+  /** The screen itself is gated on this permission (`screens.ts`); the form is gated too, so a
+   *  revoked permission never renders a control that would answer 403. */
+  const canAdjust = permissions.includes('attendance.adjustment.create')
+  /** T-6's screen permission: the refusal link is hidden rather than offered to someone who
+   *  would land on a screen gate. */
+  const canOpenPunchInspector = permissions.includes('attendance.punch.manage')
+  /** The approving person of a reduction is the ACTOR the server stamps
+   *  (`conflict-resolution.service.ts:1290-1300`), so it is read from the session, not typed. */
+  const approverName = me.data?.user.display_name ?? null
 
   const gridQuery = useGrid({ department: deferredDepartmentId || undefined, period, exceptionsOnly: false })
   const grid = gridQuery.data ?? null
@@ -114,32 +208,38 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     return out
   }, [grid])
+
   const daysInMonth = grid?.days_in_month ?? 0
 
   const selectedEntry = flatRows.find((e) => e.row.employment_contract_id === contractId) ?? null
   const cell = selectedEntry?.row.cells[day - 1] ?? null
-  /** «من» is the cell's own payable string, display only — never re-derived here. */
-  const fromText = cell?.hours ?? null
+  /** The day's approved hours, display only — never re-derived here, and never an input. */
+  const hoursNow = cell?.hours ?? null
+  /** PD-673 R1: the EFFECTIVE segments of the selected day, read-only context. */
+  const segments = cell?.segments ?? []
 
-  const adjust = useAdjust()
+  const post = usePostAdjustment()
   const detail = useAttendanceRecordDetail(cell?.record_id ?? undefined)
 
   const noteTrimmed = note.trim()
-  /** `discretion` carries a note by CHECK (record.ts:510-518); a `requires_note`
-   *  reason asks for one too. The refusal is the schema's — the form just shows it. */
+  /** BR-16: a `discretion` carries a note BY CHECK (postAdjustmentSchema's superRefine); a
+   *  `requires_note` reason asks for one too. The refusal is the schema's — the form just shows it. */
   const noteMandatory =
     kind === 'discretion' || reasonRows.find((r) => r.id === reasonCode)?.requires_note === true
   const canSubmit =
-    !!contractId && !!cell?.record_id && !!reasonCode && !adjust.isPending && (!noteMandatory || noteTrimmed !== '')
+    !!contractId && !!cell?.record_id && !!reasonCode && !post.isPending && (!noteMandatory || noteTrimmed !== '')
 
   function resetForm() {
     setContractId('')
     setDay(1)
     setToValue('')
     setReasonCode('')
-    setKind('correction')
+    setKind('discretion')
     setNote('')
     setSaveError(null)
+    setConfirmed(false)
+    setCeilingHours(null)
+    setConflictOpen(false)
   }
 
   function onEmployeeChange(nextContractId: string) {
@@ -149,12 +249,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setDay(1)
     setToValue(entry?.row.cells[0]?.hours ?? '')
     setSaveError(null)
+    setCeilingHours(null)
+    setConflictOpen(false)
   }
   function onDayChange(nextDay: number) {
     setConfirmed(false)
     setDay(nextDay)
     setToValue(selectedEntry?.row.cells[nextDay - 1]?.hours ?? '')
     setSaveError(null)
+    setCeilingHours(null)
+    setConflictOpen(false)
   }
 
   function handleSubmit() {
@@ -175,7 +279,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       return
     }
     setSaveError(null)
-    adjust.mutate(
+    setConflictOpen(false)
+    post.mutate(
       {
         id: cell.record_id,
         body: {
@@ -191,12 +296,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onSuccess: () => {
           void detail.refetch()
           setConfirmed(true)
+          setCeilingHours(null)
         },
-        // BR-16's ceiling is the server's 422 (`DiscretionCeilingExceededDetails`) —
-        // whatever the refusal, its Arabic message renders under the form.
+        // The refusals are the server's arithmetic; the Arabic is ours, chosen by code, and the
+        // BR-16 ceiling is whatever `details` carried — never a constant in this file.
         onError: (err) => {
           setConfirmed(false)
-          setSaveError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
+          const details = err.details as { discretion_ceiling_hours?: unknown } | undefined
+          const ceiling = typeof details?.discretion_ceiling_hours === 'string' ? details.discretion_ceiling_hours : null
+          setCeilingHours(ceiling)
+          setConflictOpen(isOpenConflict(err))
+          setSaveError(adjustmentErrorMessage(err, ceiling))
         },
       },
     )
@@ -207,7 +317,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   type HistoryStep = AttendanceRecordDetailResponse['adjustments'][number]
   const logCols: Col<HistoryStep>[] = [
     { key: 'ordinal', header: '#', width: '36px', align: 'center', render: (s) => <Num kind="int" value={s.ordinal} tone="muted" /> },
-    { key: 'kind', header: 'النوع', width: '96px', render: (s) => <Badge tone={s.kind === 'grace' ? 'slate' : s.kind === 'discretion' ? 'purple' : 'blue'}>{STEP_KIND_LABEL[s.kind]}</Badge> },
+    { key: 'kind', header: 'النوع', width: '96px', render: (s) => <Badge tone={s.kind === 'grace' ? 'slate' : s.kind === 'discretion' ? 'purple' : s.kind === 'approved_reduction' ? 'amber' : 'blue'}>{STEP_KIND_LABEL[s.kind]}</Badge> },
     {
       key: 'fromto', header: 'من ← إلى', numeric: true, render: (s) => (
         <span className="flex items-center justify-end gap-1">
@@ -264,7 +374,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-3 flex-1 min-h-0">
-        <Card title="تسجيل تعديل مسبَّب" icon={<PenLine className="w-3.5 h-3.5" />} refId="FR-ATT-11" className="lg:overflow-y-auto">
+        <Card title="رفع أو خفض ساعات يوم" icon={<PenLine className="w-3.5 h-3.5" />} refId="FR-ATT-11" className="lg:overflow-y-auto">
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <Field label="الموظف" required>
@@ -296,21 +406,51 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2 items-start">
-              <ReadOnly
-                label="من (الحالي)"
-                value={fromText !== null ? <span className="num font-bold">{fromText} h</span> : <span className="text-slate-400 text-[11px]">بلا سجل</span>}
+            {/* PD-673 R1 — the day's effective segments, READ ONLY. They are the context a
+                supervisor needs before raising or cutting hours; correcting what happened is a
+                segment change and happens on T-6, never here. */}
+            {contractId && cell && segments.length > 0 && (
+              <div data-testid={TESTIDS.t8.segments} className="border border-slate-200 rounded divide-y divide-slate-100">
+                <div className="px-2 py-1 text-[10px] font-bold text-slate-500 bg-slate-50">أوقات الحضور المعتمدة لهذا اليوم</div>
+                {segments.map((segment) => (
+                  <div
+                    key={segment.pair_id}
+                    data-testid={TESTIDS.t8.segment(segment.pair_id)}
+                    data-row-key={segment.pair_id}
+                    className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-slate-700"
+                  >
+                    <span dir="ltr" className="num">
+                      {clock(segment.in_at)} ← {clock(segment.out_at)}
+                      {segment.crosses_midnight && <span className="num text-slate-400"> (حتى اليوم التالي)</span>}
+                    </span>
+                    <span className="text-slate-500">{originLabel(segment.origin)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <ReadOnly
+              label="الساعات المعتمدة الآن"
+              value={hoursNow !== null ? <span className="num font-bold">{hoursNow} ساعة</span> : <span className="text-slate-400 text-[11px]">بلا سجل</span>}
+            />
+            <Field label="الساعات بعد التعديل" required>
+              <Input
+                data-testid={TESTIDS.t8.to} type="number" step="0.25" numeric disabled={!contractId}
+                className="min-h-[44px] text-sm" value={toValue} onChange={(e) => setToValue(e.target.value)}
               />
-              <Field label="إلى (الجديد)" required>
-                <Input type="number" step="0.25" numeric disabled={!contractId} className="min-h-[44px] text-sm" value={toValue} onChange={(e) => setToValue(e.target.value)} />
-              </Field>
-            </div>
+            </Field>
 
             {contractId && cell && cell.record_id === null && (
               <Callout tone="amber" title="لا سجل لهذا اليوم" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-                لا سجل لهذا اليوم — أدخله من T-1/T-2. التعديل يعمل على سجل موجود فقط.
+                لا سجل لهذا اليوم — أدخله من شاشة الشبكة أو الكشف اليومي. التعديل يعمل على سجل موجود فقط.
               </Callout>
             )}
+
+            <Field label="نوع التعديل" required hint="رفع أو خفض فقط. تصحيح ما حدث في حضور اليوم يبقى في فاحص البصمات.">
+              <Select data-testid={TESTIDS.t8.kind} className="min-h-[44px] text-sm" value={kind} disabled={!contractId} onChange={(e) => setKind(e.target.value as PostAdjustmentInput['kind'])}>
+                {ACTS.map((act) => <option key={act} value={act}>{ACT_AR[act]}</option>)}
+              </Select>
+            </Field>
 
             <Field label="رمز السبب" required refId="REASON_CODES">
               <Select data-testid={TESTIDS.t8.reason} className="min-h-[44px] text-sm" value={reasonCode} disabled={!contractId} onChange={(e) => setReasonCode(e.target.value)}>
@@ -319,38 +459,64 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Select>
             </Field>
 
-            <Field label="نوع التعديل" required hint="السماح (grace) آلي تحسبه القاعدة — لا يُدخل يدوياً (FR-ATT-14)">
-              <Select data-testid={TESTIDS.t8.kind} className="min-h-[44px] text-sm" value={kind} disabled={!contractId} onChange={(e) => setKind(e.target.value as AdjustmentWriteKind)}>
-                {ADJUSTMENT_WRITE_KINDS.map((k) => <option key={k} value={k}>{ADJUSTMENT_KIND_AR[k]}</option>)}
-              </Select>
-            </Field>
+            {/* The approving person of a reduction is the person saving it — the server stamps the
+                actor (`conflict-resolution.service.ts:1290-1300`) — so it is SHOWN, never asked. */}
+            {kind === 'approved_reduction' && (
+              <ReadOnly
+                label="المعتمد للخفض"
+                value={
+                  <span data-testid={TESTIDS.t8.approver}>
+                    {approverName ?? <span className="text-slate-400 text-[11px">أنت</span>}
+                  </span>
+                }
+              />
+            )}
 
             <Field
               label="ملاحظة حرة"
-              hint={noteMandatory ? 'إلزامية لهذا النوع/السبب (BR-16)' : 'اختياري — تفاصيل إضافية للمدقق'}
+              hint={noteMandatory ? 'إلزامية لهذا النوع/السبب' : 'اختياري — تفاصيل إضافية للمدقق'}
               error={noteMandatory && noteTrimmed === '' ? 'هذا التعديل يتطلب ملاحظة موثّقة قبل الحفظ.' : undefined}
             >
               <Textarea data-testid={TESTIDS.t8.note} className="min-h-[64px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: تأكيد شفهي من مهندس القسم بعد اطلاع على السجل الورقي" />
             </Field>
 
-            <div className="flex items-center gap-2 pt-1">
-              <Button
-                variant="primary" touch icon={<CheckCircle2 className="w-4 h-4" />}
-                disabled={!canSubmit}
-                title={contractId && cell && cell.record_id === null ? 'لا سجل لهذا اليوم — أدخله من T-1/T-2' : undefined}
-                onClick={handleSubmit}
-              >
-                {adjust.isPending ? 'جارٍ الحفظ…' : 'حفظ التعديل المسبَّب'}
-              </Button>
-              <Button variant="ghost" touch onClick={resetForm}>مسح</Button>
-            </div>
+            {canAdjust ? (
+              <div className="flex items-center gap-2 pt-1">
+                <Button
+                  data-testid={TESTIDS.t8.save}
+                  variant="primary" touch icon={<CheckCircle2 className="w-4 h-4" />}
+                  disabled={!canSubmit}
+                  title={contractId && cell && cell.record_id === null ? 'لا سجل لهذا اليوم — أدخله من شاشة الشبكة' : undefined}
+                  onClick={handleSubmit}
+                >
+                  {post.isPending ? 'جارٍ الحفظ…' : 'حفظ التعديل'}
+                </Button>
+                <Button data-testid={TESTIDS.t8.clear} variant="ghost" touch onClick={resetForm}>مسح</Button>
+              </div>
+            ) : (
+              <Callout tone="amber" title="لا تملك صلاحية التعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+                رفع أو خفض ساعات الحضور يحتاج صلاحية تعديل الدوام. يمكنك قراءة سجل التعديلات على اليسار.
+              </Callout>
+            )}
+
+            {ceilingHours !== null && (
+              <Callout data-testid={TESTIDS.t8.ceiling} tone="amber" title="سقف السماح" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+                سقف الرفع المسموح على هذا اليوم <span className="num font-bold">{ceilingHours}</span> ساعة. الرفع يُحسب على ساعات البصمة المعتمدة لهذا اليوم.
+              </Callout>
+            )}
+
             {saveError && (
               <Callout data-testid={TESTIDS.t8.error} tone="red" title="تعذّر حفظ التعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-                {saveError}
+                <span>{saveError}</span>
+                {conflictOpen && canOpenPunchInspector && (
+                  <Link data-testid={TESTIDS.t8.conflictLink} to="/attendance/punch-inspector" className="block mt-1 underline text-xs">
+                    افتح فاحص البصمات لهذه المشكلة
+                  </Link>
+                )}
               </Callout>
             )}
             {confirmed && !saveError && (
-              <Callout tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
+              <Callout data-testid={TESTIDS.t8.confirmed} tone="emerald" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
                 تم حفظ التعديل وربطه بسجل التدقيق — سجل التعديلات في الجدول.
               </Callout>
             )}

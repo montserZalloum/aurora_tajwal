@@ -178,6 +178,8 @@ const PUNCH_PAIR_KEYS: readonly (keyof PunchPairRow)[] = [
   'created_by',
   'created_by_name_ar',
   'created_at',
+  // PD-673 WS-E2: the pair's own version, so T-6's replace sends a real expected_version.
+  'version',
 ]
 
 const ZERO_TOTALS: PunchListResponse['totals'] = {
