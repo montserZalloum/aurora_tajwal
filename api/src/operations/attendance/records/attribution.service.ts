@@ -290,6 +290,19 @@ async function attribute(
     // explicit, rather than an optional field an editor can forget to set.
     actorId: null,
   })
+  // WS-C3: the chain answered whose day this is, and the answer was then REFUSED as
+  // attendance — the exempt overlap left the pair unattributed. This is NOT `ambiguous`
+  // (the chain did answer) and NOT a frozen-period refusal (the period is open): the pair
+  // stays exactly as `resolveBatch` left it, readable as evidence on T-4/T-6 and outside
+  // every reader, and the import commits. The caller counts it as evidence, not attendance.
+  if (recordId === null) {
+    return {
+      outcome: 'left_unattributed',
+      punch_pair_id: pairId,
+      employment_contract_id: contract.id,
+      entry_date: pair.entryDate,
+    }
+  }
   // PD-619: both payable rows follow their pair sums in this same transaction. The
   // import/manual callers schedule classification for both returned record ids.
   const payable = createPayableService()

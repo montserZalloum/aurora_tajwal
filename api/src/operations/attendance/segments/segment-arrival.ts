@@ -60,6 +60,13 @@ export type SegmentArrivalDecision = {
   held: boolean
   /** The item that holds it, or `null` when the pair is effective. */
   conflictItemId: string | null
+  /**
+   * WS-C3: the pair must stay UNATTRIBUTED evidence — `employment_contract_id` keeps its
+   * `NULL`, no `attendance_record` is written and no queue item is raised. This is the
+   * exempt overlap's whole shape; see `decideHeldOrEffective` for why the other two answers
+   * are both wrong here.
+   */
+  leaveUnattributed?: boolean
 }
 
 /**
@@ -122,11 +129,20 @@ export async function decideHeldOrEffective(
   // `segment_conflict`, no halt and no hold from its stray punches, because R9 says its
   // punches are evidence that never decide pay. `conflictExemptForPerson` is the §12.0
   // predicate (wired at the WS-C1/WS-X1 merge).
-  // TODO(WS-C3): an exempt pair that OVERLAPS an effective segment must not become effective
-  // here — 1151's exclusion constraint would abort the import (23P01). C3 decides its shape.
-  if (await conflictExemptForPerson(tx, arriving.personId, arriving.contractId, arriving.entryDate)) {
-    return { held: false, conflictItemId: null }
-  }
+  //
+  // IT CANNOT BE AN EARLY RETURN ANY MORE — THAT WAS THE WS-C3 DEFECT. Exempt and effective
+  // sounds safe until the exemption runs on a day that ALSO has a real, non-exempt segment:
+  // the exempt pair then overlaps it, 1151's exclusion constraint is `DEFERRABLE INITIALLY
+  // DEFERRED`, and the violation surfaces at COMMIT as 23P01 — the import dies with the
+  // evidence already written (R2 forbids dropping it) and the file is lost. So the exemption
+  // is read here but DECIDED after the overlap test, which is the test that knows whether
+  // there is a collision at all.
+  const exempt = await conflictExemptForPerson(
+    tx,
+    arriving.personId,
+    arriving.contractId,
+    arriving.entryDate,
+  )
 
   const { rows: existingRows } = await tx.query<ExistingEffectiveSegment>(
     // THE OVERLAP TEST IS THE CONSTRAINT'S OWN OPERATOR, `[)` half-open on both sides, so
@@ -150,8 +166,49 @@ export async function decideHeldOrEffective(
   )
   const existing = existingRows[0]
   if (existing) {
+    // THE EXEMPT OVERLAP — R7's carve-out and R9's evidence-only rule, in one branch.
+    //
+    // R7 says a fixed-pay exempt contract NEVER gets a `segment_conflict`; R9 says its
+    // punches are kept as evidence and never priced. So `held` is out (a held pair is an
+    // ATTRIBUTED pair carrying `held_by_item_id`, and the `held` answer is what opens the
+    // item) and `effective` is out (the constraint refuses it at COMMIT, killing the import).
+    //
+    // The answer is a THIRD one: leave the pair UNATTRIBUTED. `employment_contract_id` keeps
+    // its `NULL`, which is exactly the population 1151's predicate exempts («unattributed
+    // evidence pairs … never trip it»), and exactly the population every reader already
+    // treats as evidence with no contract — so nothing is counted, nothing is doubled, no
+    // record appears, and the day keeps the ONE segment that is real.
+    //
+    // WHY NOT JUST ATTRIBUTE IT AND TRIM IT: trimming would edit the arriving evidence's
+    // instants, and R2 makes `in_at`/`out_at` immutable. WHY NOT SUPERSEDE THE OTHER SEGMENT:
+    // R7 is explicit that a device segment never supersedes automatically, and here the other
+    // segment may be TYPED or ACCEPTED — a supervisor decision that a stray punch may not
+    // silently erase (L-1). Both pairs stay readable on T-4/T-6, which is what R9 promises.
+    //
+    // NO ATTRIBUTION-REPAIR LOOP (checked before choosing this shape, per the lane brief):
+    // `AttributionService.attribute` is entered ONCE per pair from the ingestion pipeline and
+    // is never re-entered on its own — nothing scans for unattributed pairs. Its only
+    // re-entry is `assignAttributionContracts` (`queue.service.ts:585`), and that runs only
+    // inside the resolution of an already-open `attribution_ambiguous` item. This branch
+    // raises NO item, so nothing re-drives it, and if a person does have an unrelated
+    // `attribution_ambiguous` item for the same day, re-resolving it re-enters here and gets
+    // the SAME answer — idempotent, one pass, no new ticket, no escalation.
+    if (exempt) {
+      return { held: false, conflictItemId: null, leaveUnattributed: true }
+    }
     const itemId = await raiseSegmentConflict(tx, arriving, row, existing)
     return { held: true, conflictItemId: itemId }
+  }
+
+  // NO COLLISION — the exemption no longer changes the answer, and for a reason that is
+  // worth stating: an exempt pair that overlaps nothing is a legal effective segment. R9
+  // exempts the CONTRACT from a segment REQUIREMENT and forbids pricing its punches; it does
+  // not say the evidence may not be attributed, and §12.1 keeps «an exempt person's real
+  // punches may still pair into device segments (evidence)» and shows them on T-4/T-6. The
+  // later approval-total test is skipped for the same reason the exempt row used to be: a
+  // clock-less approved total is a pre-cut-over shape this writer must not adjudicate.
+  if (exempt) {
+    return { held: false, conflictItemId: null }
   }
 
   // A SECOND EXISTENCE TEST, AND IT IS NOT A FALLBACK — IT IS THE PRE-CUT-OVER SHAPE OF THE
@@ -339,8 +396,8 @@ async function insertSegmentConflictItem(
   await tx.query(
     `INSERT INTO review_queue_item
        (id, legal_entity_id, kind, subject_ref, evidence, person_id, site_id, department_id,
-        severity, blocks_close)
-     VALUES ($1, $2, 'segment_conflict', $3::jsonb, $4::jsonb, $5, $6, $7, 'critical', true)
+        severity, blocks_close, period)
+     VALUES ($1, $2, 'segment_conflict', $3::jsonb, $4::jsonb, $5, $6, $7, 'critical', true, $8)
      ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <> 'resolved' DO NOTHING`,
     [
       itemId,
@@ -350,6 +407,13 @@ async function insertSegmentConflictItem(
       arriving.personId,
       arriving.siteId,
       arriving.departmentId,
+      // WS-C3: `period` is what the CLOSE reads. `collectBlockers` scopes its open-item query by
+      // `rqi.period = $3` (the department's `year_month`), so a conflict raised without this
+      // column would be invisible to the very close block §15.4 makes it responsible for — the
+      // item would sit at the top of T-7, halt the person's slip, and still let the month close
+      // over a contested day. Derived from `entry_date` rather than from a period lookup, because
+      // the conflict is about ONE day and the day already names its month exactly.
+      arriving.entryDate.slice(0, 7),
     ],
   )
   // `DO NOTHING` can lose the race to a concurrent writer that inserted the same subject

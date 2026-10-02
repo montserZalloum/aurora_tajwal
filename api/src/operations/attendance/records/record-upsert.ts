@@ -34,7 +34,10 @@ export type RecordUpsertInput = {
 }
 
 export type RecordUpsertResult = {
-  recordId: string
+  /** `null` when the arrival was left UNATTRIBUTED evidence (WS-C3's exempt overlap) — see
+   * `decideHeldOrEffective`. A caller that assumed a row exists would otherwise read `null`
+   * as a write failure. */
+  recordId: string | null
   deviceSeconds: number
   previousRecordId: string | null
 }
@@ -93,6 +96,41 @@ export async function upsertAttributedRecord(
     departmentId: input.departmentId,
     siteId: input.siteId,
   })
+
+  // WS-C3 · THE EXEMPT OVERLAP — this function's third ending. The pair stays evidence with
+  // no contract, so there is nothing to sum, no record to upsert and no item to open. The
+  // UPDATE below MUST NOT run: setting `employment_contract_id` is precisely what puts the
+  // pair inside 1151's exclusion predicate, and the arrival would die at COMMIT.
+  //
+  // Clearing an already-set contract is the rare half (a badge reprocess moving a pair ONTO
+  // an exempt contract that now collides). It reuses PD-619's shell semantics verbatim: the
+  // record the pair leaves behind is recomputed to its new Σ and flagged
+  // `voided_by_reattribution`, which is exactly its state once its last segment moves away.
+  if (decision.leaveUnattributed === true) {
+    let previousRecordId: string | null = null
+    if (previousContractId !== null) {
+      await tx.query(
+        'UPDATE punch_pair SET employment_contract_id = NULL WHERE id = $1 AND employment_contract_id = $2',
+        [pairId, previousContractId],
+      )
+      const { rows: previousRows } = await tx.query<{ id: string }>(
+        `UPDATE attendance_record ar
+            SET device_seconds = (
+              SELECT COALESCE(SUM(pp.duration_seconds), 0)
+                FROM punch_pair pp
+               WHERE pp.person_id = $1 AND pp.entry_date = $3::date
+                 AND ${effectiveSegmentPredicate('pp', 2)}
+                 AND ${effectiveSegmentPredicateForDay('pp')}
+            ),
+            voided_by_reattribution = true
+          WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date
+          RETURNING ar.id`,
+        [input.personId, previousContractId, input.entryDate],
+      )
+      previousRecordId = previousRows[0]?.id ?? null
+    }
+    return { recordId: null, deviceSeconds: 0, previousRecordId }
+  }
 
   const { rows: beforeRecords } = await tx.query<{
     id: string

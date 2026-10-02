@@ -386,6 +386,23 @@ export type AttributionOutcome =
       step: AttributionStep
     }
   | { outcome: 'ambiguous'; queue_item_id: string; candidate_contract_ids: readonly string[] }
+  /**
+   * WS-C3 · the EXEMPT OVERLAP. The four-step chain answered whose day this is and the
+   * answer was then refused as attendance: the pair overlaps an effective segment of a
+   * fixed-pay exempt contract, which R7 exempts from `segment_conflict` and R9 exempts from
+   * pricing. The pair is left UNATTRIBUTED evidence — kept, outside every reader, no record,
+   * no item — so 1151's exclusion constraint never sees it and the import commits.
+   *
+   * It is its own outcome and NOT `ambiguous` because nothing is waiting on a supervisor:
+   * no ticket is raised, so no one will ever be prompted, and reporting it as pending work
+   * would be a lie. It is NOT a frozen-period refusal because the month is open.
+   */
+  | {
+      outcome: 'left_unattributed'
+      punch_pair_id: string
+      employment_contract_id: string
+      entry_date: string
+    }
   | {
       outcome: 'period_closed'
       employment_contract_id: string
