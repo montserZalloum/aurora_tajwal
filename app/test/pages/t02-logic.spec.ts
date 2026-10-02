@@ -21,6 +21,7 @@ function gridCell(overrides: Partial<GridCell> = {}): GridCell {
     segments: [],
     segment_count: 0,
     has_open_evidence: false,
+  contract_exempt: false,
     day: 18,
     date: '2026-08-18',
     hours: null,

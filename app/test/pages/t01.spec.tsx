@@ -247,6 +247,7 @@ const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
   segments: [],
   segment_count: 0,
   has_open_evidence: false,
+  contract_exempt: false,
   hours: null,
   kind: 'عمل',
   adjusted: false,
@@ -876,11 +877,11 @@ describe('exceptions_only narrows the rows server-side, not the client\'s own me
 // ── committing an edit writes through the server ────────────────────────────────────
 
 describe('a committed edit writes through the server, never client state alone (spec §2.11; grid.ts:26-31 — "a write INVALIDATES AND REFETCHES")', () => {
-  it('PUTs the adjustment to /api/attendance/{record_id} carrying the version the cell held', async () => {
+  it('PUTs the segments to /api/attendance/{record_id}/segments carrying the version the cell held', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     let putBody: Record<string, unknown> | null = null
     let putInit: RequestInit | null = null
-    serve('PUT', /^\/api\/attendance\/RECORD-DAY-12$/, (_match, init) => {
+    serve('PUT', /^\/api\/attendance\/RECORD-DAY-12\/segments$/, (_match, init) => {
       putBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
       putInit = init
       return { body: buildGridResponse() }
@@ -890,57 +891,42 @@ describe('a committed edit writes through the server, never client state alone (
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
-    const hoursInput = await waitFor(() => screen.getByRole('spinbutton'), { timeout: 500 })
+    const rows = await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentIn), { timeout: 500 })
     expect(screen.getByTestId(TESTIDS.t1.editSource).textContent).toContain('آلي')
-    fireEvent.change(hoursInput, { target: { value: '9' } })
+    // PD-673 R1: a TIME change is `PUT /attendance/{id}/segments`. The day already holds a
+    // record, so the create endpoint is not the one — and the deprecated
+    // `PUT /attendance/{id}` `to_seconds` arm is not called at all.
+    fireEvent.change(rows[0]!, { target: { value: '09:00' } })
+    fireEvent.change(screen.getAllByTestId(TESTIDS.t1.segmentOut)[0]!, { target: { value: '17:00' } })
     fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
-    fireEvent.keyDown(hoursInput, { key: 'Enter' })
+    fireEvent.keyDown(rows[0]!, { key: 'Enter' })
 
     await waitFor(
       () => {
         if (!putBody) {
           throw new Error(
-            'committing the F2 editor made no PUT /api/attendance/{id} — the edit only reached ' +
-              'client state (setOverrides, T01MonthlyGrid.tsx:386-390)',
+            'committing the F2 editor made no PUT /api/attendance/{id}/segments — the edit only ' +
+              'reached client state instead of the server',
           )
         }
       },
       { timeout: 500 },
     )
-    // adjustRecordSchema.expected_version (record.ts:449) is REQUIRED, not optional — the
-    // caller must send back the version GridCell.version carried it in on (grid.ts:202-214).
-    expect(putBody!.expected_version, 'expected_version must equal the cell\'s own version').toBe(4)
+    // `putRecordSegmentsSchema.expected_version` is REQUIRED — the caller sends back the
+    // version `GridCell.version` carried it in on.
+    expect(putBody!.expected_version, "expected_version must equal the cell's own version").toBe(4)
     expect(headerOf(putInit, 'Idempotency-Key'), 'CONVENTIONS §4:73 — every mutating endpoint takes one').toBeTruthy()
-
-    // `adjustRecordSchema` is a `strictObject` (record.ts:410-450): a body carrying only
-    // `expected_version` — which the two assertions above alone could not tell apart from
-    // one carrying every required field — is refused outright, not merely incomplete. Every
-    // sibling field the schema REQUIRES gets its own assertion here.
-    //
-    // `kind` (record.ts:412, `adjustmentKind.exclude(['grace'])`) — 'grace' is what the
-    // `grace_policy` RULE does, never what a human act like this one does (record.ts:397-400).
-    expect(typeof putBody!.kind, 'adjustRecordSchema.kind is required (record.ts:412)').toBe('string')
-    expect(putBody!.kind, "kind must not be 'grace' — record.ts:412 excludes it").not.toBe('grace')
-    // `reason_code_id` (record.ts:427) is NOT nullable here (unlike `manualEntrySchema`'s),
-    // because all three remaining kinds carry a reason code by CHECK (record.ts:398-400).
-    expect(typeof putBody!.reason_code_id, 'adjustRecordSchema.reason_code_id is required (record.ts:427)').toBe(
-      'string',
-    )
-    expect((putBody!.reason_code_id as string).length, 'the `id` schema is z.string().min(1) (common.ts:72)').toBeGreaterThan(0)
-    // EXACTLY ONE of `to_seconds` / (`in_at`+`out_at`) — the superRefine at record.ts:451-478
-    // 422s on both or on neither. Gate.md:136 calls the F2 editor a FROM-TO editor, but the
-    // LANDED prototype's popover has one bare "الساعات المعتمدة" hours field and no clock
-    // inputs at all (T01MonthlyGrid.tsx:810-811) — record.ts:385 itself notes "the prototype's
-    // F2 editor conflates the two paths" — so the numeric edit this test drives is the
-    // `to_seconds` path (record.ts:390-391), never `in_at`/`out_at`; a real from-to UI is a
-    // gap for P3-T14 to close, not something this test can drive today. `Hours` (never raw
-    // arithmetic, CONVENTIONS's money rule) converts the '9' typed above the same way
-    // `secondsObject` (common.ts:42) requires it shaped: `{ seconds }`.
-    expect(putBody!.to_seconds, 'the hours field commits through to_seconds, record.ts:390/423').toEqual({
-      seconds: Hours.fromDecimalHours('9').seconds,
-    })
-    expect(putBody!.in_at, 'to_seconds and in_at/out_at are mutually exclusive (record.ts:463-471)').toBeUndefined()
-    expect(putBody!.out_at, 'to_seconds and in_at/out_at are mutually exclusive (record.ts:463-471)').toBeUndefined()
+    // THE SEGMENT ARM, and only the segment arm: `putRecordSegmentsSchema` is a
+    // `strictObject`, so a body carrying `seconds` or a bare `in_at`/`out_at` is refused
+    // outright rather than merely misread. The hours the supervisor sees are DERIVED from
+    // these rows by the server; the client never sends a total.
+    expect(putBody!.segments, 'a time change carries `segments`, never `seconds`').toEqual([
+      { in_at: '09:00', out_at: '17:00' },
+    ])
+    expect(putBody!.seconds, 'putRecordSegmentsSchema is a strictObject — no `seconds` arm').toBeUndefined()
+    expect(putBody!.to_seconds, 'putRecordSegmentsSchema is a strictObject — no `to_seconds` arm').toBeUndefined()
+    expect(putBody!.kind, 'R8: the hour kinds live on the adjustments endpoint, not here').toBeUndefined()
+    expect(typeof putBody!.reason_code_id, 'putRecordSegmentsSchema.reason_code_id is required').toBe('string')
 
     // grid.ts:26-31 — a write INVALIDATES AND REFETCHES, never patches a cell in place:
     // after the PUT succeeds the grid is re-asked (the first GET is the initial load).
@@ -955,7 +941,7 @@ describe('a committed edit writes through the server, never client state alone (
     )
   })
 
-  it('requires a reason for a blank-cell create and maps ContractNotEffective to Arabic', async () => {
+  it('requires a reason for a blank-cell segment create and maps ContractNotEffective to Arabic', async () => {
     serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
     let createBody: Record<string, unknown> | null = null
     serve('POST', /^\/api\/attendance\/manual$/, (_match, init) => {
@@ -976,17 +962,24 @@ describe('a committed edit writes through the server, never client state alone (
     const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
 
     fireEvent.keyDown(dayCellEl(row, 5), { key: 'F2' })
-    const hoursInput = await waitFor(() => screen.getByTestId(TESTIDS.t1.editHours), { timeout: 500 })
+    // A blank day opens ONE blank row — the editor has to have something to type into.
+    const inInputs = await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentIn), { timeout: 500 })
+    expect(inInputs, 'a blank day opens exactly one period row, never an empty editor').toHaveLength(1)
     expect(screen.getByTestId(TESTIDS.t1.editSource).textContent).toBe('—')
-    fireEvent.change(hoursInput, { target: { value: '8' } })
-    fireEvent.keyDown(hoursInput, { key: 'Enter' })
+    fireEvent.change(inInputs[0]!, { target: { value: '08:00' } })
+    fireEvent.change(screen.getAllByTestId(TESTIDS.t1.segmentOut)[0]!, { target: { value: '16:00' } })
+    fireEvent.keyDown(inInputs[0]!, { key: 'Enter' })
     expect(await screen.findByText('اختر سبب إدخال الدوام')).toBeTruthy()
     expect(createBody, 'no manual create is sent without a reason').toBeNull()
 
     fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
-    fireEvent.keyDown(hoursInput, { key: 'Enter' })
+    fireEvent.keyDown(inInputs[0]!, { key: 'Enter' })
     await waitFor(() => expect(createBody).not.toBeNull(), { timeout: 500 })
     expect(createBody!.reason_code_id).toBe(REASON_CODE_ID)
+    // A NEW day is a SEGMENT create, not a seconds create — the deprecated totals arm is
+    // the one thing this screen must never send again.
+    expect(createBody!.segments).toEqual([{ in_at: '08:00', out_at: '16:00' }])
+    expect(createBody!.seconds, 'a segment create never carries `seconds` (PD-673 R1)').toBeUndefined()
     expect(await screen.findByText('العقد غير ساري في هذا التاريخ أو معلّق')).toBeTruthy()
   })
 })
@@ -1315,5 +1308,358 @@ describe('the paste dialog carries the BR-16 note (P3-T38; paste.service.ts:552-
     await waitFor(() => expect(applyBodies).toHaveLength(2), { timeout: 500 })
     expect(applyBodies[1]!.note).toBe('اعتماد مدير المشروع')
     await waitFor(() => expect(screen.queryByRole('textbox', { name: /تعليل|ملاحظة/ })).toBeNull(), { timeout: 500 })
+  })
+})
+
+// ── PD-673 §14: the F2 SEGMENT editor, exempt days, and the R8 hour override ──
+
+/**
+ * The days this block needs, in terms the model can state. Day 14 is a SPLIT SHIFT (two
+ * segments, both typed) — a split day is ORDINARY, not an exception. Day 15 is EXEMPT.
+ * Day 16 carries a DEVICE segment, and R7 (amending PD-256/618/619) makes superseding device
+ * evidence a T-6 act only, so the editor there is read-only.
+ */
+const DAY_SPLIT = 14
+const DAY_EXEMPT = 15
+const DAY_DEVICE = 16
+
+/** An Amman WALL CLOCK as the ISO instant the read carries — Amman is UTC+3, never the test's zone. */
+function amman(hour: number, minute = 0): string {
+  return new Date(Date.UTC(2026, 7, 5, hour - 3, minute)).toISOString()
+}
+
+const SEGMENT_DAYS: Readonly<Record<number, Partial<GridCell>>> = {
+  [DAY_SPLIT]: {
+    hours: '8.0',
+    kind: 'عمل',
+    source: 'يدوي',
+    record_id: 'RECORD-DAY-14',
+    version: 2,
+    segments: [
+      { pair_id: 'PAIR-A', in_at: amman(8), out_at: amman(12), origin: 'supervisor_typed', crosses_midnight: false },
+      { pair_id: 'PAIR-B', in_at: amman(14), out_at: amman(18), origin: 'supervisor_typed', crosses_midnight: false },
+    ],
+    segment_count: 2,
+  },
+  [DAY_EXEMPT]: {
+    hours: null,
+    kind: 'عمل',
+    source: null,
+    record_id: null,
+    version: null,
+    contract_exempt: true,
+  },
+  [DAY_DEVICE]: {
+    hours: '9.0',
+    kind: 'عمل',
+    source: 'آلي',
+    record_id: 'RECORD-DAY-16',
+    version: 1,
+    segments: [
+      { pair_id: 'PAIR-C', in_at: amman(7), out_at: amman(16), origin: 'device', crosses_midnight: false },
+    ],
+    segment_count: 1,
+  },
+}
+
+const SEGMENT_CELLS: readonly GridCell[] = Array.from({ length: 31 }, (_, i) => cell(i + 1, SEGMENT_DAYS[i + 1]))
+
+function segmentGridResponse(): GridResponse {
+  return buildGridResponse({ groups: [buildGroup({ rows: [buildRow({ cells: SEGMENT_CELLS })] })] })
+}
+
+describe('PD-673 §14 — the F2 segment editor: 1..n periods, a split day is ordinary', () => {
+  it('a split day opens on BOTH its periods, prefilled with the clocks that are standing', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, DAY_SPLIT), { key: 'F2' })
+    const rows = await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentRow), { timeout: 500 })
+    expect(rows, 'a day holding two segments opens two rows, not one').toHaveLength(2)
+    const ins = screen.getAllByTestId(TESTIDS.t1.segmentIn) as HTMLInputElement[]
+    const outs = screen.getAllByTestId(TESTIDS.t1.segmentOut) as HTMLInputElement[]
+    expect([ins[0]!.value, outs[0]!.value]).toEqual(['08:00', '12:00'])
+    expect([ins[1]!.value, outs[1]!.value]).toEqual(['14:00', '18:00'])
+    // The prefill is the day's EVIDENCE and the editor says who vouched for it (D2).
+    expect(screen.getByTestId(TESTIDS.t1.segmentOrigin).textContent).toBe('يدوي، يدوي')
+  })
+
+  it('a day with no segments opens exactly ONE blank row — never an editor with nothing in it', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, 5), { key: 'F2' })
+    const ins = await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentIn) as HTMLInputElement[], { timeout: 500 })
+    expect(ins).toHaveLength(1)
+    expect(ins[0]!.value, 'the single row starts blank — there is nothing to edit yet').toBe('')
+  })
+
+  it('adds a period, and removes it again — the last row is not removable', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, DAY_SPLIT), { key: 'F2' })
+    await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentRow), { timeout: 500 })
+
+    fireEvent.click(screen.getByTestId(TESTIDS.t1.segmentAdd))
+    expect(screen.getAllByTestId(TESTIDS.t1.segmentRow)).toHaveLength(3)
+    // The new row is BLANK, not a copy of the last: «+» means «a period I have not entered».
+    const ins = screen.getAllByTestId(TESTIDS.t1.segmentIn) as HTMLInputElement[]
+    expect(ins[2]!.value).toBe('')
+
+    const removes = screen.getAllByTestId(TESTIDS.t1.segmentRemove)
+    fireEvent.click(removes[2]!)
+    expect(screen.getAllByTestId(TESTIDS.t1.segmentRow)).toHaveLength(2)
+  })
+
+  it('«ينتهي في اليوم التالي» rides the row it was ticked on, and only that row', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, DAY_SPLIT), { key: 'F2' })
+    await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentRow), { timeout: 500 })
+
+    const flags = screen.getAllByTestId(TESTIDS.t1.segmentNextDay) as HTMLInputElement[]
+    expect(flags[0]!.checked, 'a day shift is not flagged, and no flag is pre-ticked').toBe(false)
+    fireEvent.click(flags[0]!)
+    const after = screen.getAllByTestId(TESTIDS.t1.segmentNextDay) as HTMLInputElement[]
+    expect(after[0]!.checked).toBe(true)
+    expect(after[1]!.checked, 'the flag is per period — the second one is untouched').toBe(false)
+  })
+
+  it('a DEVICE segment makes the editor read-only and points at T-6 (R7)', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, DAY_DEVICE), { key: 'F2' })
+    const readOnly = await waitFor(() => screen.getByTestId(TESTIDS.t1.segmentReadOnly), { timeout: 500 })
+    expect(readOnly.textContent).toContain('شاشة البصمات')
+    // The hour override is ALSO gone: both are ways to rewrite what the machine recorded.
+    expect(screen.queryByTestId(TESTIDS.t1.segmentIn), 'no period control on a device day').toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t1.editHours), 'no hour override on a device day').toBeNull()
+  })
+
+  it('a 409 DeviceSegmentExists is answered in Arabic and keeps the editor open', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    serve('PUT', /^\/api\/attendance\/RECORD-DAY-12\/segments$/, () => ({
+      status: 409,
+      body: {
+        code: 'DeviceSegmentExists',
+        message_ar: 'تفصيل الخادم',
+        message_en: 'device segment exists',
+        details: { attendance_record_id: 'RECORD-DAY-12' },
+        trace_id: '01TRACE0000000000T01STUB09',
+      },
+    }))
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
+    const ins = await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentIn), { timeout: 500 })
+    fireEvent.change(ins[0]!, { target: { value: '09:00' } })
+    fireEvent.change(screen.getAllByTestId(TESTIDS.t1.segmentOut)[0]!, { target: { value: '17:00' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
+    fireEvent.keyDown(ins[0]!, { key: 'Enter' })
+
+    // The CODE chooses the wording; the server's English is never shown.
+    const error = await waitFor(() => screen.getByTestId(TESTIDS.t1.editError), { timeout: 500 })
+    expect(error.textContent).toBe('هذا اليوم فيه فترات سجّلها جهاز البصمة — تصحيحها يتم في شاشة البصمات')
+    expect(error.textContent).not.toContain('device segment')
+    expect(screen.getByTestId(TESTIDS.t1.editPopover), 'a refused write keeps the editor open').toBeTruthy()
+  })
+
+  it('an HOUR-only change posts to the adjustments endpoint and carries no segments (R8)', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: buildGridResponse() })
+    let adjBody: Record<string, unknown> | null = null
+    serve('POST', /^\/api\/attendance\/RECORD-DAY-12\/adjustments$/, (_match, init) => {
+      adjBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      return { body: {} }
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, 12), { key: 'F2' })
+    await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentIn), { timeout: 500 })
+
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editHours), { target: { value: '9' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
+    fireEvent.keyDown(screen.getByTestId(TESTIDS.t1.editHours), { key: 'Enter' })
+
+    await waitFor(() => {
+      if (!adjBody) throw new Error('an hour-only change reached no adjustments endpoint')
+    }, { timeout: 500 })
+    expect(adjBody!.to_seconds, 'postAdjustmentSchema takes the payable target as { seconds }').toEqual({
+      seconds: Hours.fromDecimalHours('9').seconds,
+    })
+    expect(adjBody!.expected_version, '§2.15 — the version is never optional on money').toBe(4)
+    expect(adjBody!.kind, 'R8 sends only the two kinds it defines').toBe('discretion')
+    // AN HOUR CHANGE IS NOT A TIME CHANGE: the periods were not touched, so the payload
+    // must not claim a new time, and must not carry `segments`.
+    expect(adjBody!.segments, 'an hour change is not a segment change').toBeUndefined()
+    expect(adjBody!.in_at).toBeUndefined()
+    expect(adjBody!.out_at).toBeUndefined()
+  })
+
+  it('touches no period at all when the periods are unchanged — the hour override alone is the act', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    let adjBody: Record<string, unknown> | null = null
+    serve('POST', /^\/api\/attendance\/RECORD-DAY-14\/adjustments$/, (_match, init) => {
+      adjBody = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+      return { body: {} }
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+    fireEvent.keyDown(dayCellEl(row, DAY_SPLIT), { key: 'F2' })
+    await waitFor(() => screen.getAllByTestId(TESTIDS.t1.segmentIn), { timeout: 500 })
+
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editHours), { target: { value: '7' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t1.editReason), { target: { value: REASON_CODE_ID } })
+    fireEvent.keyDown(screen.getByTestId(TESTIDS.t1.editHours), { key: 'Enter' })
+    await waitFor(() => expect(adjBody).not.toBeNull(), { timeout: 500 })
+    expect(adjBody!.to_seconds).toEqual({ seconds: Hours.fromDecimalHours('7').seconds })
+  })
+})
+
+describe('PD-673 §14 — an exempt day has nothing to fill', () => {
+  it('renders «معفى من البصمة» instead of hours, and says it in the tooltip too', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    const exempt = within(dayCellEl(row, DAY_EXEMPT)).getByTestId(TESTIDS.t1.cellExempt)
+    expect(exempt.textContent).toBe('معفى من البصمة')
+    // It is NOT a blank day: the grid must not claim there is no record where the system
+    // deliberately made none.
+    expect(dayCellEl(row, DAY_EXEMPT).getAttribute('title')).toContain('معفى من البصمة')
+    expect(dayCellEl(row, DAY_EXEMPT).getAttribute('title')).not.toContain('بلا سجل')
+  })
+
+  it('Ctrl+D skips an exempt day and never writes to it', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    const posted: Record<string, unknown>[] = []
+    serve('POST', /^\/api\/attendance\/manual$/, (_match, init) => {
+      posted.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>)
+      return { body: {} }
+    })
+    serve('POST', /^\/api\/attendance\/suggest/, {
+      body: {
+        department_id: DEPARTMENT_ID,
+        date: cell(DAY_EXEMPT).date,
+        rows: [
+          {
+            employment_contract_id: CONTRACT_ID,
+            person_id: PERSON_ID,
+            name_ar: PERSON_NAME,
+            suggested_seconds: { seconds: 28800 },
+            suggested_hours: '8.0',
+            segments: [{ in_at: amman(8), out_at: amman(16), crosses_midnight: false }],
+            reason: null,
+            kind: 'عمل',
+            pattern_code: null,
+            source: 'segment',
+            record_id: null,
+          },
+        ],
+        total_row_count: 1,
+        totals: { suggested_seconds: { seconds: 28800 }, with_suggestion: 1, without_suggestion: 0 },
+      },
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, DAY_EXEMPT), { key: 'd', ctrlKey: true })
+    await waitFor(() => {
+      expect(screen.getByText(/عُبِّئت|لا يوجد اقتراح/), 'the fill reported what it did').toBeTruthy()
+    }, { timeout: 500 })
+    expect(posted, 'an exempt day is not fingerprinted — there is nothing to fill').toHaveLength(0)
+  })
+})
+
+describe('PD-673 R5 — Ctrl+D accepts the roster’s SEGMENTS, not its hours', () => {
+  it('posts the suggested segments with accepted_suggestion, and never `seconds`', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    const posted: Record<string, unknown>[] = []
+    serve('POST', /^\/api\/attendance\/manual$/, (_match, init) => {
+      posted.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>)
+      return { body: {} }
+    })
+    serve('POST', /^\/api\/attendance\/suggest/, {
+      body: {
+        department_id: DEPARTMENT_ID,
+        date: cell(5).date,
+        rows: [
+          {
+            employment_contract_id: CONTRACT_ID,
+            person_id: PERSON_ID,
+            name_ar: PERSON_NAME,
+            suggested_seconds: { seconds: 28800 },
+            suggested_hours: '8.0',
+            segments: [{ in_at: amman(8), out_at: amman(16), crosses_midnight: false }],
+            reason: null,
+            kind: 'عمل',
+            pattern_code: null,
+            source: 'segment',
+            record_id: null,
+          },
+        ],
+        total_row_count: 1,
+        totals: { suggested_seconds: { seconds: 28800 }, with_suggestion: 1, without_suggestion: 0 },
+      },
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, 5), { key: 'd', ctrlKey: true })
+    await waitFor(() => expect(posted).toHaveLength(1), { timeout: 500 })
+    expect(posted[0]!.segments, 'the fill writes the periods the suggestion named').toEqual([
+      { in_at: '08:00', out_at: '16:00' },
+    ])
+    expect(posted[0]!.accepted_suggestion, '§2.10: accepting the suggestion is the payload').toBe(true)
+    expect(posted[0]!.seconds, 'a fill that wrote seconds would record a day nobody ever saw').toBeUndefined()
+  })
+
+  it('a NULL suggestion says WHY in Arabic rather than a bare «لا يوجد اقتراح»', async () => {
+    serve('GET', /^\/api\/attendance\/grid/, { body: segmentGridResponse() })
+    serve('POST', /^\/api\/attendance\/suggest/, {
+      body: {
+        department_id: DEPARTMENT_ID,
+        date: cell(5).date,
+        rows: [
+          {
+            employment_contract_id: CONTRACT_ID,
+            person_id: PERSON_ID,
+            name_ar: PERSON_NAME,
+            suggested_seconds: null,
+            suggested_hours: null,
+            segments: null,
+            reason: 'rest_day',
+            kind: 'راحة',
+            pattern_code: null,
+            source: 'segment',
+            record_id: null,
+          },
+        ],
+        total_row_count: 1,
+        totals: { suggested_seconds: { seconds: 0 }, with_suggestion: 0, without_suggestion: 1 },
+      },
+    })
+    mount()
+    await chooseOption(DEPARTMENT_NAME)
+    const row = await waitFor(() => contractRowEl(CONTRACT_ID), { timeout: 500 })
+
+    fireEvent.keyDown(dayCellEl(row, 5), { key: 'd', ctrlKey: true })
+    const toast = await waitFor(() => screen.getByText(/لا يوجد اقتراح/), { timeout: 500 })
+    expect(toast.textContent).toBe('لا يوجد اقتراح — يوم راحة في الجدول')
+    expect(toast.textContent, 'the closed-list key is never rendered').not.toContain('rest_day')
   })
 })

@@ -20,6 +20,8 @@ import type {
   PasteDiffPreview,
   PasteInput,
   PersonMonthResponse,
+  PostAdjustmentInput,
+  PutRecordSegmentsInput,
   RosterVsActualResponse,
   SuggestResponse,
 } from '@tajwal/contracts'
@@ -129,6 +131,13 @@ export type MismatchParams = {
   page?: number
   limit?: number
 }
+/**
+ * Re-exported so a screen reaches every wire type through THIS module rather than
+ * importing `@tajwal/contracts` directly for attendance payloads — one boundary, and the
+ * page's import list stays a list of things it actually uses.
+ */
+export type { PostAdjustmentInput, PutRecordSegmentsInput, SegmentInput } from '@tajwal/contracts'
+
 export type RosterVsActualParams = { period: string; department?: string; person?: string; deviationsOnly?: boolean }
 
 const KEYS = {
@@ -136,8 +145,8 @@ const KEYS = {
     ['attendance', 'grid', params.department ?? null, params.period, params.exceptionsOnly] as const,
   gridsAll: () => ['attendance', 'grid'] as const,
   recordDetail: (id: string | undefined) => ['attendance', 'record-detail', id ?? null] as const,
-  personMonth: (person: string | undefined, period: string) =>
-    ['attendance', 'person-month', person ?? null, period] as const,
+  personMonth: (person: string | undefined, period: string, includeSuperseded: boolean) =>
+    ['attendance', 'person-month', person ?? null, period, includeSuperseded] as const,
   mismatch: (params: MismatchParams) =>
     [
       'attendance',
@@ -204,22 +213,30 @@ export function useAttendanceRecordDetail(id: string | undefined): UseQueryResul
 // ── the person's month (T-4) ─────────────────────────────────────────────────
 
 /**
- * `GET /attendance/person-month?person=&period=` — `personMonthQuerySchema`
- * (record.ts:918-921), no other query params. Enabled only once a person id is
- * known; T-4 resolves the typed job number through `usePersonByJobNumber`
- * (`identity.ts`) first and hands this hook the id it answers with.
+ * `GET /attendance/person-month?person=&period=[&include_superseded=true]` —
+ * `personMonthQuerySchema` (record.ts:1187-1194), no other query params. Enabled only
+ * once a person id is known; T-4 resolves the typed job number through
+ * `usePersonByJobNumber` (`identity.ts`) first and hands this hook the id it answers with.
+ *
+ * PD-673 R2's SUPERSEDED EVIDENCE rides `include_superseded`, and it is a parameter of
+ * this call rather than a second endpoint because `PersonMonthDayCell.superseded_segments`
+ * is `[]` — never `null` — unless the caller asked: a client branches on the flag it
+ * SENT, not on the shape that came back. It is in the query key, so switching the flag
+ * refetches instead of showing a month's worth of `[]` as «nothing was superseded».
  */
 export function usePersonMonth(
   person: string | undefined,
   period: string,
+  { includeSuperseded = false }: { includeSuperseded?: boolean } = {},
 ): UseQueryResult<PersonMonthResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()
   if (person) search.set('person', person)
   search.set('period', period)
+  if (includeSuperseded) search.set('include_superseded', 'true')
   return useQuery(
     {
-      queryKey: KEYS.personMonth(person, period),
+      queryKey: KEYS.personMonth(person, period, includeSuperseded),
       queryFn: () => api.get<PersonMonthResponse>(`/attendance/person-month?${search.toString()}`),
       enabled: hasProvider && !!person,
     },
@@ -348,6 +365,89 @@ export function useAdjust(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: AdjustRecordInput }) =>
         api.put<AttendanceWriteResult>(`/attendance/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /attendance/{id}/segments` and `POST /attendance/{id}/adjustments` answer with
+ * shapes the package does not publish (they are `segment-write.service.ts`'s
+ * `PutRecordSegmentsResult` and `conflict-resolution.service.ts`'s `PostAdjustmentResult`).
+ * They are declared HERE, structurally and minimally, rather than invented per call site:
+ * a screen that needs `record.version` after a segment write reads it from the one place
+ * that says what the server sends back. T-1 reads NONE of it — it invalidates the grid
+ * and lets the refetch carry the new truth — so no field is speculatively consumed.
+ */
+export type PutRecordSegmentsResult = {
+  record: { id: string; entry_date: string; device_seconds: number; payable_seconds: number; version: number }
+  segments: { added: string[]; superseded: string[] }
+}
+
+export type PostAdjustmentResult = {
+  adjustment: {
+    id: string
+    attendance_record_id: string
+    kind: string
+    from_seconds: number
+    to_seconds: number
+    reason_code_id: string | null
+    note: string | null
+    at: string
+  }
+  record: { id: string; device_seconds: number; payable_seconds: number }
+}
+
+/**
+ * `PUT /attendance/{id}/segments` (PD-673 R1/§14, WS-D) — THE act that changes WHICH
+ * SEGMENTS an existing day holds. T-1's F2 editor calls it with 1..n IN/OUT rows; a
+ * blank day uses `useManualEntry` with `segments` instead, because the create endpoint
+ * is body-scoped and this one is by id.
+ *
+ * `attendance.adjustment.create` server-side — the same authority as `useAdjust`, and
+ * the reason there is no separate «can edit segments» permission to gate in the UI.
+ */
+export function usePutRecordSegments(): UseMutationResult<
+  PutRecordSegmentsResult,
+  ApiError,
+  { id: string; body: PutRecordSegmentsInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PutRecordSegmentsInput }) =>
+        api.put<PutRecordSegmentsResult>(`/attendance/${id}/segments`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `POST /attendance/{id}/adjustments` (PD-673 R8, §14) — the ONLY way T-1 changes the
+ * HOURS of a day without changing its TIMES. `useAdjust` stays for the deprecated
+ * `PUT /attendance/{id}` arm, which WS-F removes.
+ *
+ * `discretion` is a RAISE and `approved_reduction` is a cut, and THE SERVER CHECKS WHICH
+ * ONE THE NUMBERS ALLOW — a `approved_reduction` above the day's effective segment
+ * seconds is refused rather than folded. `override_id` rides the same request a 422
+ * refuses, or the operator would have no way to answer the refusal.
+ */
+export function usePostAdjustment(): UseMutationResult<
+  PostAdjustmentResult,
+  ApiError,
+  { id: string; body: PostAdjustmentInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PostAdjustmentInput }) =>
+        api.post<PostAdjustmentResult>(`/attendance/${id}/adjustments`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
       },

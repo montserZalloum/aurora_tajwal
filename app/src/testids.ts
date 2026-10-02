@@ -264,6 +264,15 @@ export const TESTIDS = {
     editPopover: 't1-edit-popover', editHours: 't1-edit-hours', editClockIn: 't1-edit-clock-in', editClockOut: 't1-edit-clock-out',
     editMode: 't1-edit-mode', editKind: 't1-edit-kind', editReason: 't1-edit-reason', editNote: 't1-edit-note',
     cancelEdit: 't1-cancel-edit', saveEdit: 't1-save-edit',
+    // PD-673 §14 — the F2 editor is a SEGMENT editor: 1..n IN/OUT rows. The hours mode
+    // (and with it `editMode`/`editHours` as a MODE) is gone; `editHours` survives as the
+    // single hour-override input, because R8's adjustments endpoint is still a separate act.
+    segmentList: 't1-segment-list', segmentRow: 't1-segment-row', segmentIn: 't1-segment-in',
+    segmentOut: 't1-segment-out', segmentNextDay: 't1-segment-next-day', segmentRemove: 't1-segment-remove',
+    segmentAdd: 't1-segment-add', segmentReadOnly: 't1-segment-read-only', segmentOrigin: 't1-segment-origin',
+    editError: 't1-edit-error',
+    cellSegments: 't1-cell-segments', cellExempt: 't1-cell-exempt', cellSplitMarker: 't1-cell-split-marker',
+    cellCrossesMidnight: 't1-cell-crosses-midnight', pasteHelp: 't1-paste-help',
     editSource: 't1-edit-source', pasteReason: 't1-paste-reason', pasteNote: 't1-paste-note',
     pastePreviewRules: 't1-paste-preview-rules', pasteApply: 't1-paste-apply',
   },
@@ -325,6 +334,11 @@ export const TESTIDS = {
     crossDateOverlapSeconds: 't4-cross-date-overlap-seconds',
     correctedBadge: 't4-corrected-badge',
     approvalPath: 't4-approval-path', changes: 't4-changes', changesToggle: 't4-changes-toggle',
+    // PD-673 §14 — the drawer's segment list, its origin, the on-demand superseded
+    // evidence, and the day's state (exempt / incomplete reason / approved-vs-device conflict).
+    daySegments: 't4-day-segments', daySegment: 't4-day-segment', daySegmentOrigin: 't4-day-segment-origin',
+    supersededToggle: 't4-superseded-toggle', supersededSegments: 't4-superseded-segments',
+    dayState: 't4-day-state', dayExempt: 't4-day-exempt', dayConflict: 't4-day-conflict',
   },
   t5: { downloadReport: 't5-download-report' },
   t3: {

@@ -302,6 +302,52 @@ export type GridCell = {
    * not to a contract.
    */
   has_open_evidence: boolean
+  /**
+   * PD-673 R9 / study §12.1 and §14: THIS CONTRACT IS FINGERPRINT-EXEMPT ON THIS DAY, so the
+   * cell reads «معفى من البصمة» with nothing to fill (§12.1: T-1/T-2/T-3/T-10 show exempt rows
+   * that way, and Ctrl+D skips them because «no suggestion» is the answer there, not a nominal
+   * 8 to fill down the column).
+   *
+   * IT IS THE ONE DATED, PER-CONTRACT PREDICATE — `isFixedPayExempt(contract, date)`, read from
+   * `facts/fixed-pay-exempt.ts` and from nowhere else. NOT `person.fingerprint_exempt`, which is
+   * an UNDATED person flag that 16 people in dev carry while their resolved policy still pays
+   * from classified attendance (`packages/contracts/src/rules/templates/fingerprint_exempt_policy.ts`
+   * defaults to `standard`): a grid that read the flag would label five `يوميات` workers exempt
+   * when their pay is attendance-based (§12.0, §12.0b). The pay-kind clause matters just as
+   * much — a flagged person on a `daily` contract is a CONFIGURATION CONFLICT and is attendance-
+   * based until the data is fixed.
+   *
+   * PER CONTRACT, NOT PER PERSON (§12.0), which is why it sits on a CONTRACT row's cell rather
+   * than on the person group: one man holding a `شهري` and a `يوميات` employment sees the flag
+   * on the first row and not on the second, and both rows are his. `has_open_evidence` is the
+   * opposite grain and says so on its own comment — the repair belongs to the man, the
+   * exemption belongs to the engagement.
+   *
+   * PER DAY, NOT PER ROW, because the resolved `fingerprint_exempt_policy` is DATED: a contract
+   * that becomes exempt mid-month, or stops being exempt when a rule is retired, has a row whose
+   * days genuinely disagree with each other, and a row-level flag would have to be either the
+   * first day or the last (the roster-mismatch detector's `exemptAllMonth` is that reduction,
+   * made deliberately, at `roster-mismatch-detector.job.ts:63-64`).
+   *
+   * IT IS NOT DERIVABLE FROM ANYTHING ELSE ON THE CELL, and the combination is the point (R9):
+   * an exempt day carries `contract_exempt: true` TOGETHER WITH `hours: null`, `record_id: null`,
+   * `segments: []` and no suggestion — «nothing is created to compensate for a missing punch»,
+   * so a blank cell on an exempt row is CORRECT rather than missing. A cell that had to infer
+   * the flag from the absence of hours would also call every rest day and every not-yet-worked
+   * day exempt. The reverse is true as well: real punches the exempt person made still arrive as
+   * evidence (§12.1, R2), so `segments` may be non-empty under a `true` flag without contradicting
+   * it — the exemption is about what is REQUIRED and PRICED, never about hiding what happened.
+   *
+   * ADDITIVE, AND THE GRID READ HAS NO RUNTIME SCHEMA TO BREAK. Every Zod schema in this file
+   * sits on a REQUEST (`gridQuerySchema`, `pasteSchema`, `applyPasteSchema`), and the response
+   * types are plain TS — the header paragraph above says exactly that («a plain `string` on a
+   * plain TS response type, which validates nothing»), so there is no `gridCellSchema` entry
+   * here to carry a `.default(false)`, and a payload written before this field simply does not
+   * have the key. Nothing parses a response on the way out, so adding it cannot make an older
+   * body fail to parse; the readers that must tolerate its ABSENCE are the client's, and the
+   * cell never has to guess: the server that builds it always writes the boolean.
+   */
+  contract_exempt: boolean
 }
 
 /** The BR-5a division of one crossing shift between the two days it touches (phase 4). */
