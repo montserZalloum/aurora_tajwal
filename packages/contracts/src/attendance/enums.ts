@@ -161,6 +161,75 @@ export const SOURCE_FLAGS = ['آلي', 'يدوي', 'مقترح', 'مرحّل', '
 export type SourceFlag = (typeof SOURCE_FLAGS)[number]
 
 /**
+ * PD-673 R1 and study §10: WHO VOUCHES for a segment, which is a different question from
+ * `pairing_method` — that one is the HOW («which pairing rule produced this row») and it
+ * names the same answer for a machine pairing and for a roster-window rescue.
+ *
+ * `pairing_method` stays the *how* and keeps all nine of its values (0300:326-329 widened
+ * by 0750:27-29). `origin` is the *who*, and it is what the sheet, T-4 and the approval
+ * payload show beside the hours, because «the machine said so» and «a supervisor typed
+ * this» are different facts about a person's day and a client asking «من أين来了 الساعات؟»
+ * deserves an answer that is not a pairing rule's internal vocabulary.
+ *
+ * The mapping from `pairing_method` to `origin` lives in ONE function —
+ * `api/src/operations/attendance/segments/origin.ts` — until WS-B adds the `origin`
+ * column. It is derived, never written, so a re-import cannot disagree with itself.
+ */
+export const SEGMENT_ORIGINS = [
+  /** A device pairing with no human act behind it: state machine, roster rescue, FILO. */
+  'device',
+  /** Real device evidence a human completed or re-paired (T-6): «مصلح». */
+  'device_repaired',
+  /** A supervisor typed both clocks: «يدوي». */
+  'supervisor_typed',
+  /** A supervisor accepted what the roster suggested: «مقترح», never a device punch (D2). */
+  'roster_suggestion_accepted',
+] as const
+export type SegmentOrigin = (typeof SEGMENT_ORIGINS)[number]
+
+/**
+ * WHY THE SUGGESTION IS `null`, as a CLOSED list (study §14's `reason_if_null`, spelled out
+ * by the WS-A spike's decision 3).
+ *
+ * A null suggestion is an answer a supervisor has to act on — «اكتب الدخول والخروج» — so
+ * the response has to say WHICH of the ten reasons applies, not merely that it failed. Two
+ * classes carry real weight and the other eight are guards:
+ *
+ *   · `window_length_mismatch` is the one that used to be SILENT. On a boundary half-day
+ *     `rostering_shift_windows()` returns the WHOLE shift window (12 h) for a 6 h
+ *     `roster_seconds`, so a derivation that only asked «did a window resolve?» would
+ *     confidently suggest twelve hours on a six-hour day — measured on 74/74 boundary work
+ *     days in 2026-09. A wrong suggestion is worse than no suggestion, so a length
+ *     disagreement is a refusal (spike §3.5 finding 1).
+ *   · `rest_day` / `public_holiday` are gated on `day_kind`, never on window presence:
+ *     all 277 public-holiday contract-days in 2026-09 return a window (spike §3.5
+ *     finding 3), so gating on the window would suggest segments on 277 public holidays.
+ */
+export const SUGGESTED_SEGMENT_NULL_REASONS = [
+  /** `rostering_day().day_kind = 'rest'`. */
+  'rest_day',
+  /** `day_kind = 'public_holiday'`. */
+  'public_holiday',
+  /** The day exists and is worked, but no assignment segment covered it. */
+  'not_rostered',
+  /** The contract is not effective on the date at all. */
+  'not_employed',
+  /** A `work` day whose `pattern_day.shift_type_id` is null — there are no clocks to suggest. */
+  'work_day_no_shift_type',
+  /** A `double_shift` transition day: eighteen hours that is not one shift. */
+  'double_shift_transition_day',
+  /** A `split_at_handover` transition day, including `boundary_split` halves. */
+  'split_transition_day',
+  /** The person's live contracts resolve DIFFERENT windows for the same date. */
+  'windows_disagree',
+  /** A window resolved, but its length is not `roster_seconds` (spike §3.5 finding 1). */
+  'window_length_mismatch',
+  /** A `work` day and no window resolved for any other reason. */
+  'no_window_resolved',
+] as const
+export type SuggestedSegmentNullReason = (typeof SUGGESTED_SEGMENT_NULL_REASONS)[number]
+
+/**
  * The tint a grid cell carries. Owned by phase 4's `day_classification` from the
  * moment it lands; phase 3 derives it from the roster day and the record's own
  * `out_of_roster`, and returns it on the cell so the client never re-derives.
@@ -603,6 +672,8 @@ export const devicePullStatus = z.enum(DEVICE_PULL_STATUSES)
 export const deviceAlertKind = z.enum(DEVICE_ALERT_KINDS)
 export const travelMatrixSource = z.enum(TRAVEL_MATRIX_SOURCES)
 export const dailySheetStatus = z.enum(DAILY_SHEET_STATUSES)
+export const segmentOrigin = z.enum(SEGMENT_ORIGINS)
+export const suggestedSegmentNullReason = z.enum(SUGGESTED_SEGMENT_NULL_REASONS)
 export const syncCommandKind = z.enum(SYNC_COMMAND_KINDS)
 export const syncResult = z.enum(SYNC_RESULTS)
 export const pasteRowStatus = z.enum(PASTE_ROW_STATUSES)

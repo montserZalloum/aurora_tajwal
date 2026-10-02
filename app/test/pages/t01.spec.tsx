@@ -244,6 +244,9 @@ const PENDING_CLASSIFICATION = {
 /** `GridCell` (`grid.ts:119-239`), every field given a harmless default so each day's
  *  fixture below only states what makes that day the day it is. */
 const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
+  segments: [],
+  segment_count: 0,
+  has_open_evidence: false,
   hours: null,
   kind: 'عمل',
   adjusted: false,

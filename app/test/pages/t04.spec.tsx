@@ -192,6 +192,8 @@ const SIXTEEN_HOURS = Hours.fromDecimalHours('16').seconds // 57_600 — same ru
 // unless the cells around them carry something else to tell them apart.
 
 const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
+  segments: [],
+  superseded_segments: [],
   attendance_record_id: null,
   payable_seconds: null,
   hours: null,

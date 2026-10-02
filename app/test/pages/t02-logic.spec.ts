@@ -18,6 +18,9 @@ const CONTRACT_ID = 'CON-1021'
 /** A `GridCell` (grid.ts:122-243) for day 18 of آب 2026 — blank and unlocked by default. */
 function gridCell(overrides: Partial<GridCell> = {}): GridCell {
   return {
+    segments: [],
+    segment_count: 0,
+    has_open_evidence: false,
     day: 18,
     date: '2026-08-18',
     hours: null,
@@ -42,6 +45,8 @@ function gridCell(overrides: Partial<GridCell> = {}): GridCell {
 /** A `SuggestedFillRow` (grid.ts:629-660) — 10.75 h on a شفت-أ segment day. */
 function suggestion(overrides: Partial<SuggestedFillRow> = {}): SuggestedFillRow {
   return {
+    segments: null,
+    reason: null,
     employment_contract_id: CONTRACT_ID,
     person_id: 'PERSON-1021',
     name_ar: 'أحمد الرياحي',

@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import type { AttendanceSegment } from '@tajwal/contracts'
 import type {
   AttendanceDayFact,
   AttendanceType,
@@ -18,6 +19,10 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
+import {
+  loadEffectiveSegments,
+  loadSupersededSegments,
+} from '../segments/effective-segments.js'
 import { attendanceDayFacts, summariseAttendanceDays, sumAttendanceSummaries } from '../facts/day-facts.js'
 import {
   deriveDayKind,
@@ -87,7 +92,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     ...new Set(contractRows.map((row) => row.department_id).filter((id): id is string => id !== null)),
   ]
 
-  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage, lockedDays] = await Promise.all([
+  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage, lockedDays, segmentsByKey, supersededByKey] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentIds, start, lastDay),
@@ -98,6 +103,14 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     attendanceDayFacts(ctx, { employmentContractIds: contractIds, from: start, to: lastDay }),
     readAttendanceClassificationCoverage({ ctx, contractIds, from: start, to: lastDay }),
     closedMonthDays(departmentIds, query.period, daysInMonth),
+    // PD-673 R1/R2: ONE statement each for the whole month, and the superseded one only when
+    // the caller asked. A person-month is 31 × contracts cells, so a per-cell read is the
+    // same N+1 the grid avoids; and the superseded evidence is empty on almost every cell of
+    // almost every month, which is why it is opt-in rather than always shipped.
+    loadEffectiveSegments(ctx, contractIds, start, lastDay),
+    query.include_superseded
+      ? loadSupersededSegments(ctx, contractIds, start, lastDay)
+      : Promise.resolve(new Map<string, AttendanceSegment[]>()),
   ])
   const recordIds = records.map((record) => record.id)
   const adjusted = await fetchAdjustedRecordIds(pool, recordIds)
@@ -126,6 +139,8 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
       contractBuckets.get(contract.employment_contract_id),
       factsByContract.get(contract.employment_contract_id) ?? new Map(),
       coverage,
+      segmentsByKey,
+      supersededByKey,
     )
     rows.push(strip)
     rowTotalsList.push(totals)
@@ -672,6 +687,10 @@ function buildStrip(
   buckets: ContractBuckets | undefined,
   factsByDate: Map<string, AttendanceDayFact>,
   classificationCoverage: ClassificationCoverage,
+  /** PD-673 R1: the month's effective segments, keyed `${contract}|${date}`. */
+  segmentsByKey: Map<string, AttendanceSegment[]>,
+  /** PD-673 R2: the superseded evidence, read only when `include_superseded=true`. */
+  supersededByKey: Map<string, AttendanceSegment[]>,
 ): { strip: PersonMonthContractStrip; totals: PersonMonthTotals } {
   const cells: PersonMonthDayCell[] = []
   let deviceSeconds = 0
@@ -694,6 +713,13 @@ function buildStrip(
     const outAt = record ? (record.manual_out_at ?? record.pair_out_at) : null
     const crossesMidnight = record !== undefined && outAt !== null && toBusinessDate(outAt) !== record.entry_date
 
+    // PD-673 R1/R2, both map lookups off the month's two batched reads — never a query per
+    // cell. `supersededByKey` is an EMPTY map on every default call, which is why
+    // `superseded_segments` is `[]` and not `null`: a client branches on the flag it sent.
+    const cellKey = `${contract.employment_contract_id}|${date}`
+    const segments = segmentsByKey.get(cellKey) ?? []
+    const superseded = supersededByKey.get(cellKey) ?? []
+
     cells.push({
       day,
       date,
@@ -711,6 +737,8 @@ function buildStrip(
       locked: isLockedStatus(sheetsByDate.get(date)),
       suggested_seconds: record?.suggested_seconds != null ? { seconds: record.suggested_seconds } : null,
       attendance: factsByDate.get(date) ?? unjudgedDay(contract.employment_contract_id, date),
+      segments,
+      superseded_segments: superseded,
     })
 
     if (record) {

@@ -5,6 +5,7 @@ import { dateString, id, periodString, reasonText, secondsObject, timeString } f
 import type { RoundingParameters } from '../rules/templates/rounding.js'
 import type { AttendanceDayFact, AttendanceMonthSummary } from './day-facts.js'
 import { adjustmentKind } from './enums.js'
+import type { AttendanceSegment } from './segment.js'
 import type {
   AdjustmentKind,
   AttendanceDayKind,
@@ -884,6 +885,27 @@ export type PersonMonthDayCell = {
   suggested_seconds: SecondsObject | null
   /** The day's attendance fact — status and lateness as the policies in effect judged them. */
   attendance: AttendanceDayFact
+  /**
+   * PD-673 R1: the day's EFFECTIVE segments, same shape and same filter as T-1's
+   * `GridCell.segments` — attributed to this contract, this `entry_date`, not superseded.
+   * `[]` rather than `null` for the reason given on `GridCell.segments`: a legacy
+   * totals-only day has a record and no clocks, and this field is how T-4's drawer tells
+   * that apart from a day nobody recorded.
+   */
+  segments: readonly AttendanceSegment[]
+  /**
+   * The SUPERSEDED segments for the same day, present only when the caller asked with
+   * `include_superseded=true` — and `[]` otherwise, never `null`, so a client branches on
+   * the query flag it sent and not on the shape that came back.
+   *
+   * R2 makes these permanently readable evidence: «a correction of what happened supersedes
+   * a segment (`superseded_by_pair_id`); the superseded segment and its events stay
+   * readable as evidence». T-4 is where a supervisor looks when a day «looks wrong» and the
+   * answer is that the machine's first pairing was wrong and a human re-paired it — so this
+   * is on demand rather than always, because on an ordinary month it is empty for every one
+   * of the 31 × N cells and shipping it would triple the payload to carry nothing.
+   */
+  superseded_segments: readonly AttendanceSegment[]
 }
 
 /**
@@ -970,6 +992,17 @@ export type PersonDayTotal = {
 export const personMonthQuerySchema = z.object({
   person: id,
   period: periodString,
+  /**
+   * PD-673 R2: the superseded segments, which exist forever as evidence, are OFF by
+   * default. The preprocess spelling is `gridQuerySchema.exceptions_only`'s verbatim
+   * (`grid.ts:103-106`, cited by every sibling `include_*` flag in this package) because
+   * these arrive as query strings and `"false"` is a TRUTHY STRING — without it a client
+   * that sends `?include_superseded=false` would receive the evidence it asked not for.
+   */
+  include_superseded: z.preprocess(
+    (v) => (v === undefined ? undefined : v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().default(false),
+  ),
 })
 export type PersonMonthQuery = z.infer<typeof personMonthQuerySchema>
 

@@ -96,6 +96,8 @@ const NO_ATTENDANCE: AttendanceMonthSummary = {
 
 function monthResponse(value: ClassificationCoverage, monthTotals: PersonMonthTotals = totals()): PersonMonthResponse {
   const cells = Array.from({ length: DAYS }, (_, index) => ({
+    segments: [],
+    superseded_segments: [],
     day: index + 1,
     date: `${PERIOD}-${String(index + 1).padStart(2, '0')}`,
     attendance_record_id: null,

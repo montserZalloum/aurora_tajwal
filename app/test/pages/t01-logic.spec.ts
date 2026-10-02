@@ -32,6 +32,9 @@ const TOTALS: GridTotals = {
 
 /** `GridCell` (grid.ts:119-239), every field given a harmless default. */
 const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
+  segments: [],
+  segment_count: 0,
+  has_open_evidence: false,
   hours: null,
   kind: 'عمل',
   adjusted: false,
@@ -87,6 +90,8 @@ function entry(contractId: string, day: number, overrides: Partial<GridCell> = {
 
 function suggestion(contractId: string, seconds: { seconds: number } | null): SuggestedFillRow {
   return {
+    segments: null,
+    reason: null,
     employment_contract_id: contractId,
     person_id: GROUP.person_id,
     name_ar: GROUP.name_ar,

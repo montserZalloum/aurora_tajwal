@@ -287,7 +287,23 @@ export type SliceContract = {
  * on a `راحة` or `عطلة رسمية` day. Offline it is even more load-bearing than in the grid:
  * T-10 pre-loads the fill, and a null quietly read as 0 pre-loads an absence.
  */
-export type SliceRosterDay = SuggestedFillRow & {
+/**
+ * `Omit<…, 'segments' | 'reason'>` IS A DELIBERATE REDUCTION, and WS-A put it here.
+ *
+ * `SuggestedFillRow` gained the two PD-673 R5 fields for `POST /attendance/suggest`, and the
+ * sync slice would otherwise inherit them by intersection — which would be a WRITE to the
+ * offline surface this workstream must not make: the whole slice is covered by
+ * PD-306/PD-308's `roster_version_hash`, so adding a column to it changes the hash of every
+ * already-queued command and makes an unplugged tablet reject work it performed correctly.
+ * WS-D owns that decision, deliberately, with a version bump and a migration plan for
+ * devices that are already in the field; until then the type says NO on this surface rather
+ * than the object happening to be short two keys.
+ *
+ * The omission is also the right product answer, not only the safe one: the slice answers
+ * «what should this cell say», which `suggested_seconds` has always answered, and a
+ * suggested SEGMENT is a proposal about clocks the offline client has no editor for.
+ */
+export type SliceRosterDay = Omit<SuggestedFillRow, 'segments' | 'reason'> & {
   date: string
   /**
    * `attendance_record.version` for the `record_id` `SuggestedFillRow` already carries —

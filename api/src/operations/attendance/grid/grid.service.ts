@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import type { AttendanceSegment } from '@tajwal/contracts'
 import {
   type AcceptOutOfRosterInput,
   type AdjustRecordInput,
@@ -38,6 +39,11 @@ import {
 import { readAttendanceClassificationCoverage } from './classification-coverage-reader.js'
 import { closedMonthDays } from './closed-month-days.js'
 import { fetchPersonDayAlertsForPeople, personMonth } from './person-month.service.js'
+import {
+  loadEffectiveSegments,
+  loadOpenEvidence,
+  segmentKey,
+} from '../segments/effective-segments.js'
 
 /**
  * `PgGridService` — §2.12 and §4's `GET /attendance/grid` (P3-T11a). `personMonth` is
@@ -195,10 +201,21 @@ async function loadBuiltGridRows(
   // moved to another department mid-period would otherwise draw hours in TWO departments'
   // footers at once (F5). `records` below is that one population, read once and reused for
   // both the cells and the totals that must never disagree with them.
-  const [roster, records, sheetsByDate] = await Promise.all([
+  const [roster, records, sheetsByDate, segments, openEvidence] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentId, start, lastDay),
+    // PD-673 R1, one statement each for the WHOLE grid. The grid is 14,136 cells
+    // (`grid.ts:82`), so a per-cell read would be 14,136 round trips on one screen; both
+    // ride the `Promise.all` the grid already had, so the cost is one round trip on
+    // threads it already has rather than two sequential ones.
+    loadEffectiveSegments(ctx, contractIds, start, lastDay),
+    loadOpenEvidence(
+      ctx,
+      [...new Set(contractRows.map((row) => row.person_id))],
+      start,
+      lastDay,
+    ),
   ])
   const recordIds = records.map((record) => record.id)
   const adjustments = await fetchAdjustments(pool, recordIds)
@@ -217,6 +234,8 @@ async function loadBuiltGridRows(
       recordsByContract,
       adjustments,
       sheetsByDate,
+      segments,
+      openEvidence,
     ),
   )
 
@@ -563,6 +582,10 @@ function buildRow(
   recordsByContract: Map<string, Map<string, RecordDbRow>>,
   adjustments: Map<string, AdjustmentInfo>,
   sheetsByDate: Map<string, DailySheetStatus>,
+  /** PD-673 R1: the whole grid's effective segments, keyed `${contract}|${date}`. */
+  segmentsByKey: Map<string, AttendanceSegment[]>,
+  /** PD-673 R1: person-days with an open `unpaired_punch`/`orphan_out`, keyed `${person}|${date}`. */
+  openEvidence: Set<string>,
 ): BuiltRow {
   const rosterByDate = rosterByContract.get(contract.employment_contract_id)
   const recordsByDate = recordsByContract.get(contract.employment_contract_id)
@@ -586,6 +609,13 @@ function buildRow(
     const outAt = record ? (record.manual_out_at ?? record.pair_out_at) : null
     const crossesMidnight = record !== undefined && outAt !== null && toBusinessDate(outAt) !== record.entry_date
 
+    // PD-673 R1: the day's EFFECTIVE segments and whether evidence is open. Both keyed by a
+    // MAP LOOKUP, never a query — the population was read once for the whole grid above.
+    // `segments` is `[]` on a blank day and on a legacy totals-only day alike; `record_id`
+    // and `hours` already say which of those two it is (see `grid.ts:196-215`).
+    const segments = segmentsByKey.get(segmentKey(contract.employment_contract_id, date)) ?? []
+    const hasOpenEvidence = openEvidence.has(`${contract.person_id}|${date}`)
+
     cells.push({
       day,
       date,
@@ -606,6 +636,9 @@ function buildRow(
       times_unknown: record?.times_unknown ?? false,
       midnight_split: record ? projectMidnightSplit(record) : null,
       note: adjustment?.note ?? null,
+      segments,
+      segment_count: segments.length,
+      has_open_evidence: hasOpenEvidence,
     })
 
     if (outOfRoster || adjusted) hasException = true

@@ -4,6 +4,7 @@ import { appPool } from '../../../platform/db/pool.js'
 import { rosterDays, suggestedSecondsFor } from '../../rostering/index.js'
 import type { SuggestService } from '../index.js'
 import { deriveDayKind, hoursOf, scopedByLegalEntity } from './grid-support.js'
+import { suggestedSegmentsForDate } from './suggested-segments.js'
 
 /**
  * `POST /attendance/suggest?department=&date=` (§2.10; P3-T11c). A thin wrapper over
@@ -113,16 +114,27 @@ async function suggest(ctx: ScopeContext, query: SuggestQuery): Promise<SuggestR
   // `suggestedSecondsFor` — already exported by `operations/rostering` — for the SECONDS
   // value itself, rather than re-deriving "day_kind === 'work' → roster_seconds" inline here,
   // which is that same function's own body restated a second time.
-  const [roster, suggestedByContract, recordIds] = await Promise.all([
+  const [roster, suggestedByContract, recordIds, suggestedSegments] = await Promise.all([
     rosterDays(contractIds, query.date, query.date, 'payroll'),
     suggestedSecondsFor(contractIds, query.date),
     loadRecordIds(ctx, contractIds, query.date),
+    // PD-673 R5, batched across the whole column. The two roster reads and this one ride the
+    // same `Promise.all` the endpoint already had, so a Ctrl+D fill over a department still
+    // costs one round trip on threads it already has.
+    suggestedSegmentsForDate(contracts, query.date),
   ])
   const rosterByContract = new Map(roster.map((day) => [day.employment_contract_id, day]))
 
   const rows: SuggestedFillRow[] = contracts.map((contract) => {
     const day = rosterByContract.get(contract.employment_contract_id) ?? null
     const suggestedSeconds = suggestedByContract.get(contract.employment_contract_id) ?? null
+    // The segments and the seconds are INDEPENDENT answers and are reported as such: a
+    // boundary half-day has six suggested hours and a `window_length_mismatch` with no
+    // segments, which is honest — «the roster thinks you worked six hours» and «the roster
+    // can name you a start and an end» are different questions. Neither field is derived from
+    // the other, so the endpoint cannot accidentally offer a segment set that disagrees with
+    // the number beside it without the reason saying so.
+    const segments = suggestedSegments.get(contract.employment_contract_id) ?? { segments: null, reason: 'not_rostered' as const }
     return {
       employment_contract_id: contract.employment_contract_id,
       person_id: contract.person_id,
@@ -137,6 +149,8 @@ async function suggest(ctx: ScopeContext, query: SuggestQuery): Promise<SuggestR
       pattern_name_ar: day?.pattern_name_ar ?? null,
       source: day?.source ?? 'none',
       record_id: recordIds.get(contract.employment_contract_id) ?? null,
+      segments: segments.segments,
+      reason: segments.reason,
     }
   })
 

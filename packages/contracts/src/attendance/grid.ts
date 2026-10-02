@@ -4,6 +4,8 @@ import type { AttendanceType, SecondsObject } from '../common.js'
 import type { ClassificationCoverage } from '../classification/coverage.js'
 import { pageQuerySchema } from '../pagination.js'
 import type { RosterDaySource } from '../rostering/projection.js'
+import type { AttendanceSegment, SuggestedSegment } from './segment.js'
+import type { SuggestedSegmentNullReason } from './enums.js'
 import type {
   AttendanceDayKind,
   PasteRowStatus,
@@ -245,6 +247,61 @@ export type GridCell = {
   midnight_split: GridMidnightSplit | null
   /** The adjustment's or the manual entry's note, for the tooltip. */
   note: string | null
+  /**
+   * PD-673 R1, study §14: the day's EFFECTIVE segments, in the order they happened
+   * (`in_at` ascending, then `pair_id`, so a split shift is stable across reads).
+   *
+   * EFFECTIVE, AND ONLY EFFECTIVE: attributed to THIS contract on THIS `entry_date`, not
+   * superseded, and (from WS-B) not held by a `segment_conflict`. A superseded pair and a
+   * held device segment are EVIDENCE (R2: «no path deletes a `punch_pair`… the superseded
+   * segment and its events stay readable as evidence») and they are deliberately NOT on the
+   * cell — a cell that listed them beside the effective ones would show a supervisor two
+   * shifts and one set of hours, and the hours would be the sum of one of them. The
+   * superseded ones are on T-4 behind `include_superseded=true` (study §14: «plus the
+   * superseded evidence on demand»), which is the drawer, not the grid.
+   *
+   * `[]` ON A BLANK CELL, NOT `null`. It is an empty LIST rather than a null because the
+   * question «does this day have segments?» and the question «does this day have a
+   * record?» are different, and `record_id` already answers the second: INV-7 lives in
+   * `hours` (`null` = no record, `"0.0"` = a recorded zero) and this field must not
+   * blur it. A legacy totals-only day has a record, a `hours` string and NO segments —
+   * an empty list there is the truth, and it is exactly what tells the F2 editor it is on
+   * a `times_unknown` cell with no clocks to edit (PD-126's totals-only sites).
+   */
+  segments: readonly AttendanceSegment[]
+  /**
+   * `segments.length`, and it is a FIELD rather than a convenience because the grid is
+   * DENSE: 14,136 cells carry a `segments` array, and a client that has to call `.length`
+   * on a possibly-absent array to decide whether to draw the `08:00–12:00 · 14:00–18:00`
+   * row is a client that will eventually draw an empty row on a blank day (§16: a day can
+   * hold several complete segments, and a split day is ORDINARY, not an exception). It is
+   * denormalised on purpose: one integer beside one array costs nothing and removes a
+   * branch from the render path of every cell on the screen.
+   */
+  segment_count: number
+  /**
+   * PD-673 R1 / study §14: THE PERSON-DAY HAS AN OPEN `unpaired_punch` OR `orphan_out` for
+   * this date — evidence that is not a segment and not paid (R6).
+   *
+   * IT IS TRUE ON A CELL WITH NO SEGMENTS, which is the whole point: a lone IN at 06:00 is
+   * the day a supervisor has to open T-6 for, and a grid that renders it as an ordinary
+   * blank has hidden the one day on the row that cannot close itself. It is also true when
+   * effective segments DO exist, because the two can coexist (§15: a device segment held by
+   * an open `segment_conflict` leaves the approved segments and payable unchanged) — so
+   * this is NOT derivable from `segments.length` and is not the negation of anything on the
+   * cell.
+   *
+   * GRANULARITY IS THE PERSON-DAY, and honestly so. `review_queue_item.subject_ref` for
+   * these two kinds carries ONLY `{ punch_event_id }` (`queue.ts:95-98`, written by
+   * `pairing.service.ts:384, :400`); the item names no contract, and `punch_event` itself
+   * has no contract column. So the predicate joins the item to its punch and matches
+   * `person_id` + `entry_date_provisional` — the same two-branch `UNION` `day-facts.ts`'s
+   * `loadHoldingItems` already uses (`day-facts.ts:224-237`), so T-1 and T-4 can never
+   * disagree about whether a person-day is held. A man with two contracts on a date sees
+   * the flag on both rows; that is the true answer, because the repair belongs to him and
+   * not to a contract.
+   */
+  has_open_evidence: boolean
 }
 
 /** The BR-5a division of one crossing shift between the two days it touches (phase 4). */
@@ -674,6 +731,37 @@ export type SuggestedFillRow = {
   source: RosterDaySource
   /** A cell already holding a record — the fill skips it, and the toast says how many it skipped. */
   record_id: string | null
+  /**
+   * PD-673 R5: the segments the roster SUGGESTS for this contract-day, or `null` when it
+   * will not offer one. Added BESIDE the unchanged `suggested_seconds` — that field keeps
+   * its value and its type, because Ctrl+D fills seconds today and WS-D owns replacing it.
+   *
+   * THE TWO CAN DISAGREE, and today they do not have to: `suggested_seconds` comes from
+   * `rostering_suggested_seconds()` (0299:103-109, `day_kind = 'work'` only), while these
+   * segments additionally require a WINDOW whose length equals `roster_seconds`. A boundary
+   * half-day is the measured case — 74/74 in 2026-09 return a 12 h window for a 6 h day
+   * (spike §3.5) — so it is a work day with a suggestion of six hours and a `null` segment
+   * set. That is not an inconsistency to fix in this workstream; it is the honest
+   * difference between «the roster has an opinion about how many hours» and «the roster can
+   * name two clocks», and a client that fills seconds from the first and draws a from-to
+   * editor from the second is showing the user both.
+   *
+   * A 24 h coverage window is ONE segment whose `out_at` is the next day at the same clock
+   * (R1), which `crosses_midnight` marks so a client does not render it as zero hours.
+   */
+  segments: readonly SuggestedSegment[] | null
+  /**
+   * WHY `segments` IS `null`, from the closed list in `./enums.js`. `null` exactly when
+   * `segments` is `null`, and a screen can branch on it instead of showing a bare
+   * «لا يوجد اقتراح» for a work day whose clocks simply are not expressible.
+   *
+   * NOT WRITTEN ON THE SYNC SLICE. `SliceRosterDay` extends `SuggestedFillRow`
+   * (`sync.ts:290`) and the offline slice is covered by PD-306/PD-308's `roster_version_hash`
+   * — adding a field here changes the shape every offline client hashes. That is WS-D's
+   * deliberate change to make, and doing it here would invalidate a stored hash for every
+   * queued command.
+   */
+  reason: SuggestedSegmentNullReason | null
 }
 
 /**
