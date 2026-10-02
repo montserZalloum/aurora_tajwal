@@ -4,11 +4,13 @@ import {
   adjustRecordSchema,
   manualEntrySchema,
   postAdjustmentSchema,
+  putRecordSegmentsSchema,
   type AcceptOutOfRosterInput,
   type AdjustRecordInput,
   type AttendanceWriteResult,
   type ManualEntryInput,
   type PostAdjustmentInput,
+  type PutRecordSegmentsInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
@@ -20,6 +22,10 @@ import {
   postAdjustment,
   type PostAdjustmentResult,
 } from '../segments/conflict-resolution.service.js'
+import {
+  putRecordSegments,
+  type PutRecordSegmentsResult,
+} from '../segments/segment-write.service.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
 
 /**
@@ -72,6 +78,32 @@ export class ManualEntryController {
     @Req() request: HttpRequest,
   ): Promise<AttendanceWriteResult> {
     return await notFoundOn404(() => createGridService().adjust(id, body, writeContext(request)))
+  }
+
+  /**
+   * `PUT /attendance/{id}/segments` (WS-D) — the act that changes WHICH SEGMENTS an existing
+   * day holds. A split shift discovered after the fact, or a typed morning beside a device
+   * afternoon, both land here; the create endpoint cannot express either, because the
+   * one-record-per-contract-day key answers its second call with 409.
+   *
+   * `attendance.adjustment.create` rather than `manage`, for the same reason `POST /{id}/
+   * adjustments` carries it: R8 moved the RULE but not the authority, and correcting the
+   * hours of a day a supervisor already wrote is the same act as adjusting them.
+   *
+   * `@HttpCode(200)` is explicit — a retry must replay 200, not Nest's 201 default
+   * (`idempotency.interceptor.ts:30-40`).
+   */
+  @RequirePermission('attendance.adjustment.create', 'workflow.approval.act')
+  @HttpCode(200)
+  @Put(':id/segments')
+  async putSegments(
+    @Param('id') id: string,
+    @Body(zodBody(putRecordSegmentsSchema)) body: PutRecordSegmentsInput,
+    @Req() request: HttpRequest,
+  ): Promise<PutRecordSegmentsResult> {
+    return await notFoundOn404(() =>
+      putRecordSegments(id, body, writeContext(request), requestScope(request).principal.legalEntityId),
+    )
   }
 
   /**

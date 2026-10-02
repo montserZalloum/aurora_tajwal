@@ -33,6 +33,7 @@ import {
   seedPersonFixture,
 } from '../p1/index.js'
 import { seedRosterCoverFixture } from '../p2/index.js'
+import { ownerPool } from '../../setup.js'
 import {
   buildCsvUploadFixture,
   ensureDeviceFixture,
@@ -87,6 +88,14 @@ export type SeedInoutWorldOptions = {
   payRateKind?: 'monthly' | 'daily' | 'hourly'
   /** Rostered cover hours per day. The default 12 h admits an 8 h and a 16 h day. */
   hours?: 8 | 12 | 16
+  /**
+   * The EXACT roster window, for the witnesses whose claim is about WHICH shift rather than
+   * how long it is. `hours: 12` resolves to the 06:00–18:00 day, so a night-split witness
+   * cannot be written against it: §16's rule 1 only groups a small-hours check-in onto the
+   * previous roster day when a window CROSSING MIDNIGHT covers it, and rule 2 deliberately
+   * refuses to ratchet a day backwards from a same-day exit.
+   */
+  shiftTypeKey?: 'officeId' | 'guardId' | 'dailyId' | 'eveningId' | 'tenOClockId'
   n?: number
 }
 
@@ -132,7 +141,12 @@ export async function seedInoutWorld(options: SeedInoutWorldOptions): Promise<In
     scopeSiteId: org.siteId,
     scopeDeviceSerial: null,
   })
-  await seedRosterCoverFixture({ contractIds: [contract.id], period, hours: options.hours ?? 12 })
+  await seedRosterCoverFixture({
+    contractIds: [contract.id],
+    period,
+    hours: options.hours ?? 12,
+    ...(options.shiftTypeKey === undefined ? {} : { shiftTypeKey: options.shiftTypeKey }),
+  })
   const device = await ensureDeviceFixture(INOUT_DEVICE_SERIAL, { siteId: org.siteId })
   return {
     personId: person.id,
@@ -250,6 +264,87 @@ export async function postManualSegment(
   return { status: response.status, text: response.text, body: response.body as ManualPostResult['body'] }
 }
 
+export type PostManualSegmentsOptions = {
+  world: InoutWorld
+  agent: Agent
+  entryDate: string
+  /** `n` segments on ONE contract-day — a split shift, or a 24 h coverage capture. */
+  segments: ReadonlyArray<{
+    in_at: string
+    out_at: string
+    ends_next_day?: boolean
+    starts_next_day?: boolean
+  }>
+  reasonCodeId: string
+  acceptedSuggestion?: boolean
+  note?: string
+}
+
+/**
+ * `POST /api/attendance/manual` with the SEGMENT arm (WS-D, §14/§16) — `n` segments on one
+ * contract-day, the server composing every Amman instant through the one composer.
+ *
+ * The sibling `postManualSegment` above is the DEPRECATED single-pair shape and stays for the
+ * witnesses that are about that arm. A split shift and a 24 h capture have to go through this
+ * one, because neither is expressible as one `in_at`/`out_at` pair: the second half of a night
+ * shift needs `starts_next_day`, and 06:00 → 06:00 needs `ends_next_day` (R1).
+ */
+export async function postManualSegments(
+  options: PostManualSegmentsOptions,
+): Promise<ManualPostResult> {
+  const response = await options.agent.post('/api/attendance/manual').send({
+    contract_id: options.world.contractId,
+    entry_date: options.entryDate,
+    segments: options.segments,
+    reason_code_id: options.reasonCodeId,
+    accepted_suggestion: options.acceptedSuggestion === true,
+    note: options.note ?? null,
+  })
+  return { status: response.status, text: response.text, body: response.body as ManualPostResult['body'] }
+}
+
+export type PutRecordSegmentsOptions = {
+  agent: Agent
+  recordId: string
+  segments: ReadonlyArray<{
+    in_at: string
+    out_at: string
+    ends_next_day?: boolean
+    starts_next_day?: boolean
+  }>
+  reasonCodeId: string
+  /** §2.15 — NOT optional on the wire. Defaults to the record's own current version. */
+  expectedVersion?: number
+  note?: string
+}
+
+/**
+ * `PUT /api/attendance/{id}/segments` (WS-D) — replace the record's TYPED segment set.
+ *
+ * `expected_version` is looked up from the record rather than passed in, because a spec that
+ * hand-writes a version number is a spec that keeps passing after the optimistic-concurrency
+ * check stops working. Pass it explicitly only in the witness that is ABOUT the check.
+ */
+export async function putRecordSegments(
+  options: PutRecordSegmentsOptions,
+): Promise<ManualPostResult> {
+  let version = options.expectedVersion
+  if (version === undefined) {
+    const { rows } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1',
+      [options.recordId],
+    )
+    version = rows[0]?.version ?? 1
+  }
+  const response = await options.agent.put(`/api/attendance/${options.recordId}/segments`).send({
+    segments: options.segments,
+    reason_code_id: options.reasonCodeId,
+    expected_version: version,
+    note: options.note ?? null,
+  })
+  return { status: response.status, text: response.text, body: response.body as ManualPostResult['body'] }
+}
+
 /**
  * The «accepted» arm of §15's arrival matrix, which is a DIFFERENT write path from the from-to
  * one above and is not interchangeable with it.
@@ -333,6 +428,14 @@ export async function readSegments(
   personId: string,
   contractId: string,
   entryDate: string,
+  /**
+   * R2's EVIDENCE view rather than the attendance view. The default keeps the predicate
+   * `superseded_by_pair_id IS NULL`, so a witness about what COUNTS gets the effective set and
+   * does not have to know that superseded rows still exist. A witness about the correction
+   * CHAIN — R2's «a superseded segment stays readable forever» — has to ask for them by name,
+   * because the fact that the old row is still there is the whole claim.
+   */
+  includeSuperseded = false,
 ): Promise<SegmentRow[]> {
   const { rows } = await pool.query<SegmentRow>(
     `SELECT id, in_at::text AS in_at, out_at::text AS out_at, entry_date::text AS entry_date,
@@ -341,9 +444,9 @@ export async function readSegments(
             held_by_item_id::text AS held_by_item_id
        FROM punch_pair
       WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
-        AND superseded_by_pair_id IS NULL
+        AND ($4::boolean OR superseded_by_pair_id IS NULL)
       ORDER BY in_at`,
-    [personId, contractId, entryDate],
+    [personId, contractId, entryDate, includeSuperseded],
   )
   return rows
 }

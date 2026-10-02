@@ -4,6 +4,7 @@ import {
   HOUR,
   dayOf,
   postManualSegment,
+  postManualSegments,
   readRecord,
   readSegments,
   seedAttendanceRuleLayer,
@@ -62,24 +63,28 @@ describe('PD-673 · 24-hour coverage capture 06:00 → 06:00 (flips in WS-D)', (
     reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'WSAWIT' })
   })
 
-  it.fails('PD-673 xfail (flips in WS-D): a 24 h coverage capture 06:00→06:00 is not refused — it is stored as 86 400 s on ONE entry_date (the in_at date); today the equal-clock interval is refused', async () => {
+  it('PD-673 §13 (R12) / WS-D: a 24 h coverage capture 06:00→06:00 is stored as 86 400 s on ONE entry_date (the in_at date) — `ends_next_day` is the only spelling of a full day', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
 
-    // The clock pair that a coverage day ACTUALLY looks like. `out_at 06:00` is the same
-    // wall clock as `in_at 06:00`, so this is the case the existing shape cannot represent —
-    // the same shape WS-D's `ends_next_day` exists to fix.
-    const coverage = await postManualSegment({
-      world, agent, entryDate: ENTRY_DATE, inClock: '06:00', outClock: '06:00', reasonCodeId,
+    // The clock pair that a coverage day ACTUALLY looks like. `out_at 06:00` is the same wall
+    // clock as `in_at 06:00`, so this is the case the pre-WS-D shape could not represent — and
+    // R1's point is that the flag is REQUIRED rather than inferred: without it the same clocks
+    // are a zero-length claim, and the server refuses to guess which one was meant.
+    const coverage = await postManualSegments({
+      world,
+      agent,
+      entryDate: ENTRY_DATE,
+      segments: [{ in_at: '06:00', out_at: '06:00', ends_next_day: true }],
+      reasonCodeId,
     })
 
-    // WS-D target: accepted, and the day holds the full 24 h. This is the assertion that
-    // flips; today it fails because the POST is refused before any row exists.
+    // The assertion that flipped: before WS-D the equal-clock interval was refused outright
+    // (a 0 s pair, DBP-522) and no row was written at all.
     expect(
       coverage.status,
       'PD-673 §13 / R12 — a 06:00→06:00 COVERAGE capture is a full day, not an empty one. ' +
-        'WS-D adds `ends_next_day` so the span is expressible; today the equal-clock ' +
-        'interval is refused outright',
+        `WS-D adds ends_next_day so the span is expressible (${coverage.text})`,
     ).toBe(201)
 
     const record = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
@@ -101,6 +106,42 @@ describe('PD-673 · 24-hour coverage capture 06:00 → 06:00 (flips in WS-D)', (
       leaked,
       'PD-673 §13 — the day_key is the in_at date, so the 00:00→06:00 half must NOT spill ' +
         'into a second record on the next date',
+    ).toBeUndefined()
+
+    // And the segment itself is a 24 h pair on that one day, not a zero-length row.
+    const segments = await readSegments(ownerPool(), world.personId, world.contractId, ENTRY_DATE)
+    expect(segments, 'the 24 h capture is one effective segment').toHaveLength(1)
+    expect(
+      segments[0]?.duration_seconds,
+      'R1 — equal clocks plus `ends_next_day` composes to 86 400 s exactly',
+    ).toBe(24 * HOUR)
+  })
+
+  it('R1: equal clocks WITHOUT `ends_next_day` are still refused — the server does not guess between a zero-length claim and a full day', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD })
+
+    // The same 06:00/06:00 body with the flag withheld. This is the ambiguity the flag exists
+    // to end: `out <= in` composes to the next day, so equal clocks would silently become 24 h
+    // — a day of pay nobody asked for — if the server inferred it.
+    const ambiguous = await postManualSegments({
+      world,
+      agent,
+      entryDate: ENTRY_DATE,
+      segments: [{ in_at: '06:00', out_at: '06:00' }],
+      reasonCodeId,
+    })
+
+    expect(
+      ambiguous.status,
+      'R1 — a 24 h segment is equal clocks PLUS ends_next_day. Without the flag the request ' +
+        'is a zero-length claim and is refused, not silently read as a full day',
+    ).toBe(422)
+
+    const record = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
+    expect(
+      record,
+      'a refused ambiguous pair must leave no attendance_record behind',
     ).toBeUndefined()
   })
 

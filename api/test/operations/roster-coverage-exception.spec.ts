@@ -32,6 +32,7 @@ import {
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../fixtures/p3/index.js'
 import { completeDepartmentDaysFixture } from '../fixtures/approval/complete-sheets.js'
 import { seedAccountingPeriodFixture } from '../fixtures/p5/index.js'
+import { seedReasonCode } from '../fixtures/p0/index.js'
 import { ownerPool } from '../setup.js'
 import { createTestApp, type TestApp } from '../support/app.js'
 
@@ -1019,5 +1020,106 @@ describe('on a cycle-backed assignment (0735 cache)', () => {
     expect(cover?.proposed.seconds).toBe((cover?.baseline.seconds ?? 0) + 12 * HOUR)
     expect(rest?.proposed).toMatchObject({ day_kind: 'rest', seconds: 0 })
     expect(preview.balanced).toBe(true)
+  })
+})
+
+/**
+ * WS-D / PD-673 §13 (R-12): the 24-HOUR COVERAGE DAY, end to end.
+ *
+ * ## Why this file and not the inout gate
+ * The claim is not «a 24 h capture can be typed» — `gates/inout/twenty-four-hour.spec.ts`
+ * proves that on a plain world. The claim is that the long-span checks STAND DOWN on a day the
+ * roster itself says is a full day, and the only thing that says so is an APPROVED coverage
+ * exception with its own 06:00 → 06:00 window. That is why this world — which already builds,
+ * requests and approves the real exception — is the fixture the witness has to stand on.
+ *
+ * ## The suppression
+ * `over_20h_span` and `over_16h_person_day` are raised against a 24 h day unless the roster
+ * window covering it is itself 24 h (`hasFullDayWindowFor`). A full-day cover IS that case, so
+ * the honest assertion is on the thing those checks READ: the effective roster on the cover day
+ * is a 24 h window sourced from the exception. Asserting «no queue item appeared» without
+ * running the worker that raises queue items would be asserting that nothing happened, which is
+ * not the same claim.
+ */
+describe('WS-D · R-12 — a 24 h coverage day captures as 24 h, and the long-span checks stand down', () => {
+  it('an approved 24 h coverage exception gives the day a 06:00→06:00 window, and a 24 h capture is accepted on it', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'WSR12CAP' })
+    await seedAttendanceRuleLayer()
+
+    const approved = await requestAndApprove(world, coverDraft(world))
+    expect(approved.status, 'the cover is approved — this is what gives the day its 24 h window').toBe('approved')
+
+    // THE PRECONDITION OF EVERY LONG-SPAN SUPPRESSION, asserted on the roster itself rather
+    // than on the absence of a queue item.
+    const days = await roster(world.contractA, COVER, COVER)
+    expect(
+      days.get(COVER),
+      'the cover day reads as a 24 h work day sourced from the exception — this window is ' +
+        'exactly what `hasFullDayWindowFor` looks for when it stands `over_20h_span` down',
+    ).toMatchObject({ source: 'coverage_exception', day_kind: 'work', required_seconds: 24 * HOUR })
+
+    // The capture. 06:00 → 06:00 is equal clocks, so R1 requires the flag: the server must not
+    // guess between a zero-length claim and a full day of pay.
+    const capture = await world.requester.agent.post('/api/attendance/manual').send({
+      contract_id: world.contractA,
+      entry_date: COVER,
+      segments: [{ in_at: '06:00', out_at: '06:00', ends_next_day: true }],
+      reason_code_id: reasonCodeId,
+      note: 'تغطية يوم كامل',
+    })
+    expect(
+      capture.status,
+      `PD-673 §13 / R-12 — a 06:00→06:00 coverage day is a full day of attendance, and it is ` +
+        `expressible (${capture.text})`,
+    ).toBe(201)
+
+    const { rows } = await ownerPool().query<{ device_seconds: number; payable_seconds: number }>(
+      `SELECT device_seconds, payable_seconds FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [world.contractA, COVER],
+    )
+    expect(
+      rows[0]?.device_seconds,
+      'PD-673 §13 — the day holds the full 24 h (86 400 s) on the day that opened it',
+    ).toBe(24 * HOUR)
+
+    // ONE entry_date: the half after midnight belongs to the same coverage day, so nothing
+    // spills onto 2026-05-10. This is the claim a 24 h shift is most often got wrong.
+    const { rows: leaked } = await ownerPool().query<{ entry_date: string }>(
+      `SELECT entry_date::text AS entry_date FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [world.contractA, REST],
+    )
+    expect(
+      leaked,
+      'PD-673 §13 — day_key is the in_at date, so the 00:00→06:00 half must NOT become a ' +
+        'second record on the next date',
+    ).toHaveLength(0)
+  })
+
+  it('R1: the same 06:00/06:00 without `ends_next_day` is refused — the server does not guess a day of pay', async () => {
+    const world = await seedWorld()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'WSR12NEG' })
+    await requestAndApprove(world, coverDraft(world))
+
+    const ambiguous = await world.requester.agent.post('/api/attendance/manual').send({
+      contract_id: world.contractA,
+      entry_date: COVER,
+      segments: [{ in_at: '06:00', out_at: '06:00' }],
+      reason_code_id: reasonCodeId,
+    })
+    expect(
+      ambiguous.status,
+      'R1 — equal clocks with no `ends_next_day` is a zero-length claim. Twenty-four hours of ' +
+        'pay is not something the server infers from two clocks that happen to match',
+    ).toBe(422)
+
+    const { rows } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [world.contractA, COVER],
+    )
+    expect(rows[0]?.count, 'a refused pair writes nothing').toBe(0)
   })
 })

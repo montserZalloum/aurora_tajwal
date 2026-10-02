@@ -6,6 +6,7 @@ import type { RoundingParameters } from '../rules/templates/rounding.js'
 import type { AttendanceDayFact, AttendanceMonthSummary } from './day-facts.js'
 import { adjustmentKind } from './enums.js'
 import type { AttendanceSegment } from './segment.js'
+import { segmentInputsSchema } from './segment.js'
 import type {
   AdjustmentKind,
   AttendanceDayKind,
@@ -324,6 +325,19 @@ const manualEntryShapeSchema = z
     in_at: timeString.optional(),
     out_at: timeString.optional(),
     /**
+     * WS-D §16, R1: the ONLY spelling of a 24 h segment — equal clocks plus this flag. A
+     * deprecated single-pair arm that never gets it is refused as a zero-length claim, which
+     * is the behaviour that stood before 24 h shifts could be typed at all.
+     */
+    ends_next_day: z.boolean().optional(),
+    /**
+     * The segment arm, `n` segments on ONE contract-day (D7) — one record, a split shift.
+     * The `in_at`/`out_at` and `seconds` arms above stay accepted and deprecated (WS-F
+     * removes them); this is the one that can express a second half of a night shift, since
+     * the single-pair arm has nowhere to put `starts_next_day`.
+     */
+    segments: segmentInputsSchema.optional(),
+    /**
      * The totals path, as `{ seconds }` — the same shape as `adjustRecordSchema.to_seconds`
      * and as every other duration in this module, for the same reason: a bare integer is the
      * one shape a caller holding an `Hours` cannot send, and what it reaches for instead is
@@ -355,6 +369,7 @@ const manualEntryShapeSchema = z
     const hasTotal = entry.seconds !== undefined
     const hasIn = entry.in_at !== undefined
     const hasOut = entry.out_at !== undefined
+    const hasSegments = entry.segments !== undefined
 
     if (hasIn !== hasOut) {
       ctx.addIssue({
@@ -372,11 +387,35 @@ const manualEntryShapeSchema = z
         path: ['seconds'],
       })
     }
-    if (!hasTotal && !hasIn && !hasOut) {
+    // The segment arm is a THIRD statement of one day, so it is exclusive with the other two
+    // for the same reason: the server must not choose between two statements the caller sent.
+    // A caller that sends one segment in the array and one in `in_at`/`out_at` has written the
+    // shift down twice, and silently honouring one of them loses the other.
+    if (hasSegments && (hasTotal || hasIn || hasOut)) {
       ctx.addIssue({
         code: 'custom',
-        message: 'nothing to record: send in_at and out_at, or seconds',
+        message:
+          'send segments, or the deprecated in_at/out_at or seconds arm — never together. ' +
+          'Three statements of one day let the server choose which one the supervisor meant.',
+        path: ['segments'],
+      })
+    }
+    if (!hasTotal && !hasIn && !hasOut && !hasSegments) {
+      // Named on BOTH arms. The segment arm is the one WS-D wants a client pointed at, but the
+      // from-to and `seconds` arms are still accepted (deprecated, removed in WS-F) and a
+      // caller holding either of them must not be told the only field in the schema is
+      // `segments`. One issue per absent arm, so a client is told what it may send rather than
+      // which of its two spellings the server happened to prefer.
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'nothing to record: send segments, or the deprecated in_at and out_at, or seconds',
         path: ['in_at'],
+      })
+      ctx.addIssue({
+        code: 'custom',
+        message: 'nothing to record: send segments, or the deprecated in_at/out_at or seconds',
+        path: ['segments'],
       })
     }
     if (entry.seconds !== undefined) {
@@ -391,13 +430,23 @@ const manualEntryShapeSchema = z
         })
       }
     }
-    if (hasIn && hasOut && entry.out_at === entry.in_at) {
+    if (hasIn && hasOut && entry.out_at === entry.in_at && entry.ends_next_day !== true) {
       ctx.addIssue({
         code: 'custom',
         message:
-          'out_at must differ from in_at — an earlier out_at is a shift that crossed midnight, ' +
-          'an equal one is neither a zero-length shift nor a 24-hour one',
+          'out_at must differ from in_at, or carry ends_next_day — an earlier out_at is a shift ' +
+          'that crossed midnight, an equal one is a 24-hour shift only when the flag says so',
         path: ['out_at'],
+      })
+    }
+    // R1 on the deprecated single-pair arm too: the flag is only meaningful on equal clocks.
+    if (entry.ends_next_day === true && entry.in_at !== undefined && entry.in_at !== entry.out_at) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'ends_next_day is only for a 24 h segment — equal clocks plus the flag. A different ' +
+          'out_at already means the next day when it reads earlier.',
+        path: ['ends_next_day'],
       })
     }
   })
@@ -480,6 +529,11 @@ export const adjustRecordSchema = z
     /** Clock times, same reading as `manualEntrySchema`; `out_at < in_at` still means midnight. */
     in_at: timeString.optional(),
     out_at: timeString.optional(),
+    /**
+     * WS-D, same 24 h spelling as the create arm: equal clocks PLUS this flag is a
+     * twenty-four-hour shift (86,400 s), and equal clocks without it is a zero-length claim.
+     */
+    ends_next_day: z.boolean().optional(),
     reason_code_id: id,
     /**
      * Mandatory for submitted or server-derived `discretion` (the CHECK, the refinement
@@ -545,11 +599,26 @@ export const adjustRecordSchema = z
         })
       }
     }
-    if (hasIn && hasOut && adjustment.in_at === adjustment.out_at) {
+    if (hasIn && hasOut && adjustment.in_at === adjustment.out_at && adjustment.ends_next_day !== true) {
       ctx.addIssue({
         code: 'custom',
-        message: 'out_at must differ from in_at — an earlier out_at means the shift crossed midnight',
+        message:
+          'out_at must differ from in_at, or carry ends_next_day — an earlier out_at means the ' +
+          'shift crossed midnight, an equal one is a 24-hour shift only when the flag says so',
         path: ['out_at'],
+      })
+    }
+    if (
+      adjustment.ends_next_day === true &&
+      adjustment.in_at !== undefined &&
+      adjustment.in_at !== adjustment.out_at
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'ends_next_day is only for a 24 h segment — equal clocks plus the flag. A different ' +
+          'out_at already means the next day when it reads earlier.',
+        path: ['ends_next_day'],
       })
     }
     if (adjustment.kind === 'discretion' && adjustment.note === null) {

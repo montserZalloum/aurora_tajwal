@@ -4,6 +4,7 @@ import {
   dayOf,
   hoursBetween,
   postManualSegment,
+  postManualSegments,
   readRecord,
   readSegments,
   seedAttendanceRuleLayer,
@@ -61,33 +62,32 @@ describe('PD-673 · a split shift is segments on one record, not a second record
     reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'WSAWIT' })
   })
 
-  it.fails('PD-673 xfail (flips in WS-C/WS-D): a daytime split 08:00–12:00 + 14:00–18:00 is two segments on ONE record totalling 8 h; today the second from-to is refused 409 on the (person, contract, entry_date) key', async () => {
+  it('PD-673 §6.2 (WS-D): a daytime split 08:00–12:00 + 14:00–18:00 is two segments on ONE record totalling 8 h — the day key stays, the day is no longer single-segment', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
 
-    // Segment one.
-    const morning = await postManualSegment({
-      world, agent, entryDate: FIRST_DAY, inClock: '08:00', outClock: '12:00', reasonCodeId,
+    // ONE call, TWO segments. The daytime split is the plain case: both halves are inside the
+    // same calendar day, so neither carries a day offset and the server composes both against
+    // the requested `entry_date`.
+    const split = await postManualSegments({
+      world,
+      agent,
+      entryDate: FIRST_DAY,
+      segments: [
+        { in_at: '08:00', out_at: '12:00' },
+        { in_at: '14:00', out_at: '18:00' },
+      ],
+      reasonCodeId,
     })
-    expect(
-      morning.status,
-      `the first segment must be accepted — got ${morning.status} (${morning.text})`,
-    ).toBe(201)
 
-    // Segment two, same contract-day, no adjustment in between.
-    const afternoon = await postManualSegment({
-      world, agent, entryDate: FIRST_DAY, inClock: '14:00', outClock: '18:00', reasonCodeId,
-    })
-
-    // PD-673 §6.2 — a second SEGMENT on a day that already has segments is legal, and the day
-    // becomes their rollup. Today the unique key answers 409 and the supervisor must convert
-    // the split into one adjusted number by hand.
+    // PD-673 §6.2 — a split shift is TWO segments on one record, written together. This is the
+    // assertion that flipped when WS-D gave `POST /attendance/manual` a segment arm: before it,
+    // the only way to try was a second from-to on a day that already had a record, and the
+    // (person, contract, entry_date) key answered 409.
     expect(
-      afternoon.status,
-      'PD-673 §6.2 — a split shift is TWO segments on one record. The ' +
-        '(person_id, employment_contract_id, entry_date) key is what makes the day unique; it ' +
-        'is not what makes the day SINGLE-SEGMENT. Today the second from-to collides with the ' +
-        'first and is refused',
+      split.status,
+      'PD-673 §6.2 — a split shift is TWO segments on ONE record, posted together. Before ' +
+        `WS-D the second from-to collided with the first and was refused (${split.text})`,
     ).toBe(201)
 
     const record = await readRecord(ownerPool(), world.contractId, FIRST_DAY)
@@ -117,29 +117,35 @@ describe('PD-673 · a split shift is segments on one record, not a second record
     expect(records, 'a split shift is ONE record, not two').toHaveLength(1)
   })
 
-  it.fails('PD-673 xfail (flips in WS-C/WS-D): the night split 22:00–02:00 + 03:00–06:00 lands on ONE entry_date — the 22:00 date; today the two halves cannot coexist on one day at all', async () => {
+  it('PD-673 §13 (WS-D): the night split 22:00–02:00 + 03:00–06:00 lands on ONE entry_date — the 22:00 date; `starts_next_day` is what says the second half is after midnight', async () => {
     const { agent } = await app.asStaff()
-    const world = await seedInoutWorld({ period: PERIOD })
+    // A NIGHT world: the roster cover is the 18:00 → 06:00 shift, so a small-hours check-in
+    // is inside a window that crosses midnight. That window is what §16's rule 1 uses to put
+    // the second half on the day that OPENED — rule 2 cannot do it, by design, because it
+    // refuses to ratchet a roster day backwards from an exit that landed on the check-in's own
+    // date. A night split is a claim about a night ROSTER, so the witness has to stand on one.
+    const world = await seedInoutWorld({ period: PERIOD, shiftTypeKey: 'eveningId' })
 
-    // 22:00 → 02:00, the classic night segment. Its entry_date is the 22:00 date by §13's
-    // day_key rule, and the 00:00–02:00 half belongs to the SAME day, not to the next one.
-    const firstHalf = await postManualSegment({
-      world, agent, entryDate: FIRST_DAY, inClock: '22:00', outClock: '02:00', reasonCodeId,
+    // ONE call, TWO segments, and the SECOND one carries `starts_next_day`. Its clocks
+    // (03:00 → 06:00) read earlier than the first half's, so without the flag the server would
+    // compose it as a SAME-DAY pair on the 22:00 date — eleven hours BEFORE the segment it
+    // follows. The flag is the only thing that says «this half is after midnight, and it still
+    // belongs to the night that opened».
+    const night = await postManualSegments({
+      world,
+      agent,
+      entryDate: FIRST_DAY,
+      segments: [
+        { in_at: '22:00', out_at: '02:00' },
+        { in_at: '03:00', out_at: '06:00', starts_next_day: true },
+      ],
+      reasonCodeId,
     })
-    expect(
-      firstHalf.status,
-      `the 22:00→02:00 segment must be accepted first — got ${firstHalf.status} (${firstHalf.text})`,
-    ).toBe(201)
 
-    // 03:00 → 06:00 is the rest of the same night shift. It is a separate segment on the same
-    // contract-day, and PD-673 §13 keeps it there — «the coverage day is the in_at date».
-    const secondHalf = await postManualSegment({
-      world, agent, entryDate: FIRST_DAY, inClock: '03:00', outClock: '06:00', reasonCodeId,
-    })
     expect(
-      secondHalf.status,
-      'PD-673 §13 — the second half of a night shift is a second SEGMENT on the 22:00 ' +
-        'entry_date, not a write against the next day and not a refused write',
+      night.status,
+      'PD-673 §13 — both halves of a night shift are segments on the 22:00 entry_date, posted ' +
+        `as one call (${night.text})`,
     ).toBe(201)
 
     const record = await readRecord(ownerPool(), world.contractId, FIRST_DAY)
@@ -164,6 +170,93 @@ describe('PD-673 · a split shift is segments on one record, not a second record
       segments.map((segment) => segment.entry_date),
       'every segment of a night shift carries the date it STARTED on',
     ).toEqual([FIRST_DAY, FIRST_DAY])
+  })
+
+  it('WS-D: a day roster holds a night segment and a morning one in EITHER order — the record keeps the day’s extent, not the dialog’s', async () => {
+    const { agent } = await app.asStaff()
+    // The DAY world (06:00 → 18:00). A `22:00 → 02:00` night segment and a `09:00 → 12:00`
+    // morning one both group to this same contract-day, and they are posted in the order a
+    // supervisor most often types them — night first.
+    const world = await seedInoutWorld({ period: PERIOD })
+
+    const split = await postManualSegments({
+      world,
+      agent,
+      entryDate: FIRST_DAY,
+      segments: [
+        { in_at: '22:00', out_at: '02:00' },
+        { in_at: '09:00', out_at: '12:00' },
+      ],
+      reasonCodeId,
+    })
+
+    // THE BUG THIS WITNESS WAS WRITTEN FOR. Writing the record's `manual_in_at` from the FIRST
+    // segment and `manual_out_at` from the LAST makes this pair 22:00 → 12:00, which is an OUT
+    // before its IN and trips `attendance_record_manual_pair` as a bare 500. The record must
+    // carry the day's EXTENT — earliest IN, latest OUT — which is a containment of the day's
+    // work rather than a transcript of the order the dialog happened to be filled in.
+    expect(
+      split.status,
+      'WS-D — the segments of a day may be posted in any order; the record carries the ' +
+        `day's extent (${split.text})`,
+    ).toBe(201)
+
+    const record = await readRecord(ownerPool(), world.contractId, FIRST_DAY)
+    expect(
+      record?.device_seconds,
+      'the rollup is the sum of both segments whatever order they were typed in',
+    ).toBe(hoursBetween('22:00', '02:00', true) + hoursBetween('09:00', '12:00'))
+    expect(
+      (record?.manual_in_at ?? '') < (record?.manual_out_at ?? ''),
+      'the record’s manual_in_at/manual_out_at pair is a valid interval (out strictly after in)',
+    ).toBe(true)
+
+    const segments = await readSegments(ownerPool(), world.personId, world.contractId, FIRST_DAY)
+    expect(segments, 'both segments stand as their own effective rows').toHaveLength(2)
+  })
+
+  it('WS-D: a segment the grouping rule places on ANOTHER contract-day is refused with the segment named — one call is one day', async () => {
+    const { agent } = await app.asStaff()
+    // The DAY world again (06:00 → 18:00). The second segment asks for the SAME clock pair on
+    // the NEXT day. The roster cover runs the whole month, so the 07-09 window claims that
+    // morning and the segment groups to 07-09 — not the requested 07-08. The call is refused
+    // rather than silently splitting one shift across two records (§13's prohibition).
+    //
+    // The clocks are the same and the FLAG is what moves it, which is the point: `starts_next_day`
+    // is not a decoration on a night shift, it is the only way to say which day a clock pair
+    // belongs to.
+    const world = await seedInoutWorld({ period: PERIOD })
+
+    const split = await postManualSegments({
+      world,
+      agent,
+      entryDate: FIRST_DAY,
+      segments: [
+        { in_at: '09:00', out_at: '12:00' },
+        { in_at: '09:00', out_at: '12:00', starts_next_day: true },
+      ],
+      reasonCodeId,
+    })
+
+    expect(
+      split.status,
+      '§16 — a segment the grouping rule places on another contract-day must be refused, ' +
+        `naming it, not written to a second record (${split.text})`,
+    ).toBe(422)
+
+    // The refusal NAMES the segment, so the operator knows which of the two to correct.
+    const body = split.body as { code?: string; details?: { segment_index?: number } }
+    expect(
+      body.details?.segment_index,
+      'the 422 names the offending segment by index — a refusal the supervisor cannot act on ' +
+        `is the difference between a correctable message and a mystery (${JSON.stringify(split.body)})`,
+    ).toBe(1)
+
+    // And refused means refused: the FIRST segment must not be left behind as a half-written day.
+    expect(
+      await readRecord(ownerPool(), world.contractId, FIRST_DAY),
+      'a refused multi-segment call must not leave a half-written record behind',
+    ).toBeUndefined()
   })
 
   it('PD-673 guard: a SECOND from-to on the same day is refused 409 today — the key is real, and WS-C must relax the second SEGMENT, not the day key', async () => {

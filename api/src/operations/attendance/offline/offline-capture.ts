@@ -1,5 +1,11 @@
 import { ulid } from 'ulid'
-import { type AdjustRecordInput, type ManualEntryInput, type SourceFlag } from '@tajwal/contracts'
+import {
+  DOMAIN_ERROR_CODES,
+  DomainError,
+  type AdjustRecordInput,
+  type ManualEntryInput,
+  type SourceFlag,
+} from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
@@ -9,6 +15,7 @@ import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../recor
 import { createPayableService } from '../records.factories.js'
 import { segmentOrigin, originToSourceFlag } from '../segments/origin.js'
 import { entryDateForSegment } from '../segments/entry-date.js'
+import { composeSegmentInput, type ComposedSegment } from '../segments/segment-compose.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -335,7 +342,99 @@ export async function applyOfflineManualEntry(
     // `!staleReference` half is not optional.
     const acceptedSuggestion = !staleReference && input.accepted_suggestion === true
 
-    if (input.in_at !== undefined && input.out_at !== undefined) {
+    if (input.segments !== undefined) {
+      // WS-D §16 / D7: the SEGMENT arm. `n` segments on ONE contract-day = ONE record, and
+      // each is its own `punch_pair` — which is what makes a split shift two rows of evidence
+      // rather than one number a supervisor folded by hand.
+      //
+      // EVERY SEGMENT IS ASKED THE GROUPING QUESTION, and a disagreement is refused WITH THE
+      // SEGMENT NAMED. A 24 h coverage capture and a night shift's second half both compose to
+      // an IN that lands on the NEXT calendar date, and the roster window is what pulls them
+      // back to the day that opened. A segment no window claims would land on its own IN date,
+      // so a caller who typed a half that belongs to the NEXT day would silently get two
+      // records — the exact split §13 forbids. Naming the index is what makes that a
+      // correctable answer rather than a mystery.
+      // THE SEGMENTS ARE WRITTEN IN THE ORDER THEY WERE TYPED, each one asking the grouping
+      // question AFTER the one before it is on the stream. That order is load-bearing rather
+      // than incidental: `entryDateForSegment` reads `currentTx()`, so rule 2 — «a check-in
+      // close enough behind the previous segment's exit joins THAT segment's day» — sees the
+      // `22:00 → 02:00` half already written when the `03:00⁺¹ → 06:00` half is asked. Compose
+      // them all first and rule 2 would have nothing to join to, and the second half of every
+      // night shift would land on its own IN date and be refused as belonging to the next day.
+      //
+      // The origin is DECIDED ONCE for the whole set (D2): a supervisor who accepted the
+      // roster's proposal accepted it for the day, so a split shift accepted as a whole is
+      // `roster_suggestion_accepted` on both halves, and a typed one is `supervisor_typed` on
+      // both. What the roster PROPOSED rides on each row so the audit trail can compare the
+      // accepted day against it after the fact (1150's acceptance columns).
+      const pairIds: string[] = []
+      const composedSegments: ComposedSegment[] = []
+      for (let i = 0; i < input.segments.length; i += 1) {
+        const segment = input.segments[i]!
+        const composed = composeSegmentInput(input.entry_date, segment)
+        const grouping = await entryDateForSegment({ inAt: composed.inAt, personId: contract.personId })
+        if (grouping.entryDate && grouping.entryDate !== input.entry_date) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 422,
+            messageAr: `القطعة ${i + 1} تنتمي إلى تاريخ ${grouping.entryDate} لا إلى ${input.entry_date}`,
+            messageEn:
+              `segment ${i} composes to ${grouping.entryDate}, not the requested entry_date ` +
+              `${input.entry_date} — every segment of one call belongs to the requested contract-day`,
+            details: {
+              segment_index: i,
+              segment,
+              segment_entry_date: grouping.entryDate,
+              entry_date: input.entry_date,
+              grouping_basis: grouping.basis,
+            },
+          })
+        }
+        composedSegments.push(composed)
+
+        const pairId = ulid()
+        pairIds.push(pairId)
+        await tx.query(
+          `INSERT INTO punch_pair
+             (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+              origin, confidence, person_id, employment_contract_id, created_by,
+              accepted_by, accepted_at, suggested_in_at, suggested_out_at)
+           VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', $10,
+                   'manual', $7, $8, $9, $9, now(), $11, $12)`,
+          [
+            pairId,
+            offline.legalEntityId,
+            composed.inAt,
+            composed.outAt,
+            input.entry_date,
+            composed.deviceSeconds,
+            contract.personId,
+            contract.id,
+            ctx.actorId,
+            segmentOrigin('manual', acceptedSuggestion ? 'مقترح' : 'يدوي'),
+            acceptedSuggestion ? composed.inAt : null,
+            acceptedSuggestion ? composed.outAt : null,
+          ],
+        )
+      }
+
+      // The record is the ROLLUP (D7): the sum of its segments, never a separately-typed
+      // total that could disagree with them. `punch_pair_id` points at the FIRST pair — the day
+      // has many segments and that column can only name one.
+      deviceSeconds = composedSegments.reduce((sum, s) => sum + s.deviceSeconds, 0)
+      punchPairId = pairIds[0] ?? null
+      // THE DAY'S EXTENT, NOT THE REQUEST'S ORDER. `manual_in_at`/`manual_out_at` are a
+      // two-column stand-in for a day that may now hold many segments, and the readers that
+      // still read them ask «when was this person present?» — so they get the EARLIEST IN and
+      // the LATEST OUT. Taking the first segment's IN and the last segment's OUT would be the
+      // same answer only when the caller happened to type the day in clock order, and a day
+      // roster legitimately holds a night segment and a morning one in either order:
+      // `22:00 → 02:00` then `09:00 → 12:00` would write an OUT BEFORE its IN and trip
+      // `attendance_record_manual_pair` (`out_at > in_at`) as a bare 500. Min/max is what makes
+      // the pair a containment of the day's work rather than a transcript of the dialog.
+      manualInAt = composedSegments.reduce((min, s) => (s.inAt < min ? s.inAt : min), composedSegments[0]!.inAt)
+      manualOutAt = composedSegments.reduce((max, s) => (s.outAt > max ? s.outAt : max), composedSegments[0]!.outAt)
+    } else if (input.in_at !== undefined && input.out_at !== undefined) {
       let composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
       // §16 (item 8): the typed segment's DAY is the grouping rule's answer, not the day the
       // supervisor happened to open the dialog on. A `22:00` IN whose typed OUT is `06:00`
@@ -393,8 +492,10 @@ export async function applyOfflineManualEntry(
     } else if (input.seconds !== undefined) {
       deviceSeconds = input.seconds.seconds
     } else {
-      // manualEntrySchema's superRefine guarantees exactly one of the two shapes.
-      throw new Error('applyOfflineManualEntry: manualEntrySchema guarantees seconds xor in_at/out_at')
+      // manualEntrySchema's superRefine guarantees exactly one of the three shapes.
+      throw new Error(
+        'applyOfflineManualEntry: manualEntrySchema guarantees segments xor in_at/out_at xor seconds',
+      )
     }
 
     const sourceFlag: SourceFlag = acceptedSuggestion ? 'مقترح' : 'يدوي'

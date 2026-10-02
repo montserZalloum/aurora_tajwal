@@ -138,6 +138,20 @@ export const segmentInputSchema = z.strictObject({
    * spellings can be combined.
    */
   ends_next_day: z.boolean().optional(),
+  /**
+   * §16, WS-D: the SECOND segment of a night shift. `22:00 → 02:00` followed by
+   * `03:00 → 06:00` is one shift on one `entry_date`, and the second pair's clocks are
+   * smaller than the first's, so without this flag `03:00 → 06:00` would compose as a
+   * SAME-DAY pair on the 22:00 date — eleven hours before the segment it follows, which the
+   * shift-grouping rule then answers by refusing the request as out of order. The flag is
+   * what lets a supervisor type the second half in the order they think of it (after
+   * midnight) while the segment still belongs to the roster day that opened.
+   *
+   * IT IS ABOUT THE IN, NOT THE OUT. A flag is refused when `out_at <= in_at` is also true,
+   * because that pair already crosses midnight by the ordering rule, and a client sending
+   * both is asking for the next day twice.
+   */
+  starts_next_day: z.boolean().optional(),
 })
 
 export type SegmentInput = z.infer<typeof segmentInputSchema>
@@ -154,13 +168,19 @@ export type SegmentInput = z.infer<typeof segmentInputSchema>
  * would refuse the ordinary two-shift day the model exists to support.
  */
 /**
- * The half-open `[)` day a segment occupies, in minutes from its own IN.
+ * The half-open `[)` day a segment occupies, in minutes from the FIRST segment's IN.
  *
  * Module-scope, not a closure inside the `superRefine`: it captures nothing, and building it
  * once per request on a body a QA screen sends on every keystroke is waste. `ends_next_day` is
  * 24 h by definition (R1); otherwise `out <= in` is the next day, which is the rule
  * `composeFromTo` applies and the one this check must agree with — two modules disagreeing
  * about midnight is the exact failure CONVENTIONS §3 exists to prevent.
+ *
+ * `starts_next_day` shifts BOTH ends by a day, because the flag is about where the IN lands
+ * and the OUT follows it. A day-offset is the honest way to say that: the second half of a
+ * night shift is measured against the same origin as the first, just one day later, which is
+ * what makes `22:00 → 02:00` then `03:00⁺¹ → 06:00` a legal 8 h shift instead of a
+ * self-overlap that would be refused with a message nobody can act on.
  */
 function segmentDaySpan(segment: SegmentInput): [number, number] {
   const [inH, inM] = segment.in_at.split(':').map(Number) as [number, number]
@@ -172,7 +192,8 @@ function segmentDaySpan(segment: SegmentInput): [number, number] {
     : rawEnd <= start
       ? rawEnd + 24 * 60
       : rawEnd
-  return [start, end]
+  const shift = segment.starts_next_day === true ? 24 * 60 : 0
+  return [start + shift, end + shift]
 }
 
 export const segmentInputsSchema = z
@@ -181,6 +202,19 @@ export const segmentInputsSchema = z
   .superRefine((segments, ctx) => {
     for (let i = 0; i < segments.length; i += 1) {
       const segment = segments[i]!
+      // R1, the other half: equal clocks WITHOUT the flag is a zero-length claim, and must be
+      // refused here rather than left to a writer to notice. `composeFromTo` reads `out <= in`
+      // as the next day, so `06:00`/`06:00` would otherwise compose to a silent 86 400 s — a
+      // day of pay nobody asked for. The flag is what makes the client say which one it meant.
+      if (segment.in_at === segment.out_at && segment.ends_next_day !== true) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'equal clocks with no ends_next_day is a zero-length segment. To write a 24-hour ' +
+            'shift, send ends_next_day: true; to write a zero-length one there is nothing to record.',
+          path: [i, 'ends_next_day'],
+        })
+      }
       if (segment.ends_next_day === true && segment.in_at !== segment.out_at) {
         ctx.addIssue({
           code: 'custom',
@@ -188,6 +222,19 @@ export const segmentInputsSchema = z
             'ends_next_day is only for a 24 h segment — equal clocks plus the flag. ' +
             'A different out_at already means the next day when it reads earlier.',
           path: [i, 'ends_next_day'],
+        })
+      }
+      // The flag and the ordering rule cannot both apply: `out_at <= in_at` already crosses
+      // midnight, so a `starts_next_day` on such a pair is the next day twice, and the segment
+      // would land 48 h from the day that opened it. Refused with the fix named, because the
+      // client that sends both has a mental model this endpoint cannot adopt.
+      if (segment.starts_next_day === true && segment.out_at <= segment.in_at) {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'starts_next_day is for the second half of a night shift, so out_at must read later ' +
+            'than in_at — an earlier out_at already means the next day on its own.',
+          path: [i, 'starts_next_day'],
         })
       }
       const [startI, endI] = segmentDaySpan(segment)
@@ -227,6 +274,31 @@ export const replacePunchPairSchema = z.strictObject({
   expected_version: z.int().min(1),
 })
 export type ReplacePunchPairInput = z.infer<typeof replacePunchPairSchema>
+
+/**
+ * `PUT /attendance/{id}/segments` (§14, WS-D) — how a day that already has a record GAINS or
+ * LOSES segments without becoming a second record.
+ *
+ * THE SAME BODY AS `POST /punches/pairs/{id}/replace`, AND THE DIFFERENCE IS THE SUBJECT, not
+ * the payload. That endpoint supersedes one automatic PAIR; this one supersedes the RECORD's
+ * typed segment SET, which is what lets a supervisor turn one 08:00–18:00 into a split shift
+ * after the fact, or add the morning half beside a device afternoon the day already has.
+ *
+ * `expected_version` is the RECORD's version, on the same §2.15 rule as every other write here,
+ * and it is not optional: the record carries many segments, so two supervisors editing the same
+ * day is the ordinary collision rather than an exotic one.
+ *
+ * `segments` replaces rather than appends — the caller sends the whole set it wants standing.
+ * That is the honest shape for «the day now has these two halves», because an append protocol
+ * cannot express a segment being corrected, and a correction is the common case.
+ */
+export const putRecordSegmentsSchema = z.strictObject({
+  segments: segmentInputsSchema,
+  reason_code_id: id,
+  note: reasonText.nullable().default(null),
+  expected_version: z.int().min(1),
+})
+export type PutRecordSegmentsInput = z.infer<typeof putRecordSegmentsSchema>
 
 /**
  * `POST /punches/conflicts/{item_id}/resolve` — the three audited acts of §15.3, one per
