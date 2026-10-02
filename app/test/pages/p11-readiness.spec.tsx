@@ -198,6 +198,56 @@ afterEach(() => {
 })
 
 describe('P-11 classification readiness (PD-542 · plan §E)', () => {
+  it('reads approval blockers by department-month while the period matrix has no accounting period id', async () => {
+    serveBase({ coverage: coverage('complete') })
+    serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
+      body: {
+        rows: [{
+          accounting_period_id: null,
+          department_id: DEPARTMENT_ID,
+          year_month: PERIOD,
+          status: 'open',
+          blocking: [],
+          target_day: 5,
+          days_late: 0,
+          alert: false,
+        }],
+        total_row_count: 1,
+      },
+    })
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD}/close-blockers\\?department_id=${DEPARTMENT_ID}$`), {
+      body: {
+        items: [{
+          kind: 'unapproved_days',
+          owner_role: 'super_admin',
+          owner_role_name_ar: 'مدير النظام',
+          owner_permission: 'workflow.approval_chain.update',
+          subject: '1 كشف يومي لم يكتمل اعتماده — بلا سلسلة اعتماد سارية: 1 (عن شهر 2026-09)',
+          queue_item_id: `unapproved_days:${DEPARTMENT_ID}:${PERIOD}`,
+          halt_reason: null,
+          day_count: 1,
+          reason_counts: { no_chain: 1 },
+          reason_owners: { no_chain: 'super_admin' },
+          reason_permissions: { no_chain: 'workflow.approval_chain.update' },
+          days: [{
+            attendance_record_id: '01ATTENDANCERECORD00000001', person_name_ar: 'عامل تجريبي', job_no: '9001',
+            entry_date: '2026-09-03', status: 'no_chain', department_id: DEPARTMENT_ID,
+            department_name_ar: 'قسم التعبئة', daily_sheet_id: '01DAILYSHEET000000000001', reason: 'no_chain',
+            worker_count: 1, current_station_id: null, current_station_since: null,
+            current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'super_admin',
+            reason_owner_permission: 'workflow.approval_chain.update',
+          }],
+        }],
+      },
+    })
+
+    mount()
+
+    await waitFor(() => expect(document.body.textContent).toContain('بلا سلسلة اعتماد سارية'))
+    const read = calls.find((call) => call.method === 'GET' && call.url.includes(`/payroll/periods/${PERIOD}/close-blockers`))
+    expect(read?.url).toBe(`/api/payroll/periods/${PERIOD}/close-blockers?department_id=${DEPARTMENT_ID}`)
+  })
+
   it('preselects the department × month named by the notification link', async () => {
     serveBase({ coverage: coverage('complete') })
     // The notification can point outside P-11's default recent-month picker window.
@@ -327,7 +377,7 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     expect(rerun?.getAttribute('href')).toBe('/payroll/run')
   })
 
-  it('PD-624: names pending person-days «أيام بانتظار الاعتماد», lists them, and offers no override', async () => {
+  it('PD-656/657: lists per-sheet reasons and stations, tolerates a missing worker count, and offers no override', async () => {
     serveBase({ coverage: coverage('complete') })
     servePeriod('halted')
     serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
@@ -335,24 +385,49 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
         items: [{
           kind: 'unapproved_days',
           owner_role: 'payroll_accountant',
+          owner_permission: null,
           owner_role_name_ar: 'محاسب الرواتب',
-          subject: '2 يوم عمل بانتظار الاعتماد عن شهر 2026-09 — 1 موظف',
+          subject: '2 كشف يومي لم يكتمل اعتماده — غير موقّع: 1، في سلسلة الاعتماد: 1 (عن شهر 2026-09)',
           queue_item_id: `unapproved_days:DEPT:2026-09`,
           halt_reason: null,
           day_count: 2,
+          reason_counts: { unsigned: 1, in_chain: 1 },
+          reason_owners: { unsigned: 'payroll_accountant', in_chain: 'payroll_accountant' },
+          reason_permissions: {},
           days: [
-            { attendance_record_id: 'ATR1', person_name_ar: 'سامي الموظف', job_no: '9001', entry_date: '2026-09-03', status: 'captured', station_name_ar: null },
-            { attendance_record_id: 'ATR2', person_name_ar: 'سامي الموظف', job_no: '9001', entry_date: '2026-09-04', status: 'in_chain', station_name_ar: 'مشرف الموقع' },
+            {
+              attendance_record_id: 'ATR1', person_name_ar: 'سامي الموظف', job_no: '9001',
+              entry_date: '2026-09-03', status: 'unsigned', department_id: 'DEPT',
+              department_name_ar: 'قسم التعبئة', daily_sheet_id: null, reason: 'unsigned',
+              worker_count: 1, current_station_id: null, current_station_since: null,
+              current_station_name_ar: null, station_name_ar: null, reason_owner_role: 'payroll_accountant',
+            },
+            {
+              attendance_record_id: 'ATR2', person_name_ar: 'سامي الموظف', job_no: '9001',
+              entry_date: '2026-09-04', status: 'in_chain', department_id: 'DEPT',
+              department_name_ar: 'قسم التعبئة', daily_sheet_id: 'SHEET2', reason: 'in_chain',
+              current_station_id: 'STATION2', current_station_since: '2026-09-04T09:00:00.000Z',
+              current_station_name_ar: 'مشرف الموقع', station_name_ar: 'مشرف الموقع',
+              reason_owner_role: 'payroll_accountant',
+            },
           ],
         }],
       },
     })
     mount()
-    await waitFor(() => expect(document.body.textContent).toContain('أيام بانتظار الاعتماد'))
+    await waitFor(() => expect(document.body.textContent).toContain('كشوف يومية بانتظار الاعتماد'))
     const list = screen.getByTestId(TESTIDS.p11.unapprovedDays)
     expect(screen.getAllByTestId(TESTIDS.p11.unapprovedDay)).toHaveLength(2)
-    expect(list.textContent).toContain('لم تُرسَل للاعتماد')
+    expect(list.textContent).toContain('كشف غير موقّع: 1')
+    expect(list.textContent).toContain('بانتظار المحطة: 1')
+    expect(list.textContent).toContain('1 عامل')
+    const workerCountLabels = Array.from(list.querySelectorAll('li span'))
+      .map((node) => node.textContent?.trim() ?? '')
+      .filter((text) => text.includes('عامل'))
+    expect(workerCountLabels).toEqual(['1 عامل'])
+    expect(list.textContent).toContain('قسم التعبئة')
     expect(list.textContent).toContain('عند مشرف الموقع')
+    expect(list.textContent).not.toContain('undefined عامل')
     expect(screen.queryAllByTestId(TESTIDS.p11.override)).toHaveLength(0)
     const grid = Array.from(document.querySelectorAll('a')).find((link) => link.textContent?.includes('افتح شبكة الدوام'))
     expect(grid?.getAttribute('href')).toBe('/attendance/monthly-grid')

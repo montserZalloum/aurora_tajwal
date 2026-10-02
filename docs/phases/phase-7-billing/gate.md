@@ -80,5 +80,5 @@ Hand this to the owner with the phase; every item is a parameter or a definition
 | 10 | Non-labor kinds and whether cost rates exist for profitability | `non_labor_kind` lookup, `cost_rate` | the third-meeting list; cost optional |
 | 11 | Cost basis for profitability: gross, or gross plus the employer SS share | `cost_basis` | gross plus employer SS |
 | 12 | Unauthorised overtime on the invoice: held until resolved (the plan's choice) | `held_overtime_seconds` | held |
-| 13 | Client approval before invoice issue where a chain exists, and who may override (`FR-WFL-4`) | `billing.invoice.issue_without_client_approval` | commercial owner |
+| 13 | Client approval before invoice issue where a chain exists, and who may override (`FR-WFL-4`) — **retired by PD-657 (30 Sep 2026)**; full-chain completion gates billing, with no override | `billing.invoice.issue_without_client_approval` (retired by PD-657) | commercial owner |
 | 14 | The generic billing sheet (B-5) replacing the AMCO-named screen, and the quotations screen (B-7) — layout acceptance | screens | as wired |

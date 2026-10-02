@@ -7,7 +7,9 @@ import {
   type FlipHoursDelta,
   type FlipPayImpact,
   type FlipPreviewReport,
+  type FlipReopenSource,
   type FlipScopeKind,
+  type StationKind,
   type TargetingSubject,
   type TransitionDayPreview,
   type TransitionDayRule,
@@ -420,8 +422,13 @@ export type FlipPreviewComputation = {
   transition_days: TransitionDayPreview[]
   hours_deltas: FlipHoursDelta[]
   pay_impact: FlipPayImpact[]
-  reopen_days: Array<{ employment_contract_id: string; date: string; station: string }>
-  reopen_source: string
+  reopen_days: Array<{
+    employment_contract_id: string
+    date: string
+    station: StationKind
+    approval_state: 'completed' | 'in_chain'
+  }>
+  reopen_source: FlipReopenSource
 }
 
 /** Sha256 over everything a "the world moved" check must be sensitive to — never the pay
@@ -601,7 +608,12 @@ export async function computeFlipPreview(
       payImpact.push(...impact)
     }
 
-    const reopenDays: Array<{ employment_contract_id: string; date: string; station: string }> = []
+    const reopenDays: Array<{
+      employment_contract_id: string
+      date: string
+      station: StationKind
+      approval_state: 'completed' | 'in_chain'
+    }> = []
     for (const contract of touched) {
       const contractDays = await deps.approvals.touchedApprovedDays(contract.contractId, input.effective_from)
       reopenDays.push(...contractDays)

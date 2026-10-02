@@ -20,10 +20,15 @@ const PHASE_6_WORKFLOW_REASON_CODES: ReadonlyArray<{
   nameAr: string
   requiresNote: boolean
 }> = [
+  // RC-W1 already covers «ساعات غير صحيحة» and RC-W4 already covers «أخرى»;
+  // keep those stable codes rather than creating duplicate choices for the same reasons.
   { code: 'RC-W1', nameAr: 'الساعات لا تطابق كشف الموقع', requiresNote: false },
   { code: 'RC-W2', nameAr: 'العامل لم يحضر في هذا اليوم', requiresNote: false },
   { code: 'RC-W3', nameAr: 'تصنيف الاستثناء أو الإضافي غير صحيح', requiresNote: false },
   { code: 'RC-W4', nameAr: 'سبب آخر — يلزم بيان', requiresNote: true },
+  { code: 'RC-W5', nameAr: 'عمال غير صحيحين', requiresNote: false },
+  { code: 'RC-W6', nameAr: 'موقع/قسم غير صحيح', requiresNote: false },
+  { code: 'RC-W7', nameAr: 'بيانات ناقصة', requiresNote: false },
 ]
 
 export async function loadWorkflowReasonCodes(): Promise<void> {

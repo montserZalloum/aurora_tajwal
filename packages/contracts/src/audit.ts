@@ -15,6 +15,30 @@ export const reasonCodeListQuerySchema = z.strictObject({
 })
 export type ReasonCodeListQuery = z.infer<typeof reasonCodeListQuerySchema>
 
+export const reasonCodeResponseRowSchema = z.strictObject({
+  id,
+  domain: z.string().min(1),
+  code: z.string().min(1),
+  name_ar: z.string().min(1),
+  name_en: z.string().nullable(),
+  requires_note: z.boolean(),
+  requires_approval: z.boolean(),
+  created_at: instantString,
+  retired_at: instantString.nullable(),
+})
+export const reasonCodeListResponseSchema = z.strictObject({
+  rows: z.array(reasonCodeResponseRowSchema),
+  total_row_count: z.int().nonnegative(),
+  totals: z.record(z.string(), z.unknown()),
+})
+export type ReasonCodeListResponse = z.infer<typeof reasonCodeListResponseSchema>
+
+/** Minimal picker projection for attendance correction editors. */
+export const attendanceCorrectionReasonsResponseSchema = z.strictObject({
+  rows: z.array(z.strictObject({ id, name_ar: z.string().min(1), requires_note: z.boolean() })),
+})
+export type AttendanceCorrectionReasonsResponse = z.infer<typeof attendanceCorrectionReasonsResponseSchema>
+
 /** Actions that can be persisted in `audit_event.action`. */
 export const AUDIT_ACTIONS = [
   'create',

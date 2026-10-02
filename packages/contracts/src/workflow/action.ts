@@ -3,8 +3,7 @@ import { dateString, id } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
 import { approvalStationRowSchema } from './chain.js'
-import { clientApprovalRowSchema } from './client-approval.js'
-import { approvalDecision, approvalSubjectKind, clientApprovalState, subjectFlag } from './enums.js'
+import { approvalDecision, approvalSubjectKind, subjectFlag } from './enums.js'
 
 /**
  * The station queue and the one-subject act/reject path (spec §2.2, §2.4, §2.8; C-1's
@@ -34,6 +33,9 @@ export const approvalActionRowSchema = z.strictObject({
   note: z.string().nullable(),
   at: instantString,
   batch_id: id.nullable(),
+  instance_id: id.nullable(),
+  group_id: id.nullable(),
+  carried: z.boolean(),
   from_station_id: id.nullable(),
   to_station_id: id.nullable(),
   /** `payable_seconds` frozen at the moment of the action (FR-WFL-3: "the number
@@ -49,6 +51,8 @@ export const approvalActionHistoryRowSchema = z.strictObject({
   ...approvalActionRowSchema.shape,
   actor_display_name: z.string().min(1),
   acting_for_display_name: z.string().min(1).nullable(),
+  /** Arabic reason label is snapshotted by the history read, not re-looked up in a picker. */
+  reason_ar: z.string().min(1).nullable(),
 })
 export type ApprovalActionHistoryRow = z.infer<typeof approvalActionHistoryRowSchema>
 
@@ -65,57 +69,19 @@ export const historyQuerySchema = z.strictObject({
 })
 export type HistoryQuery = z.infer<typeof historyQuerySchema>
 
-/**
- * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic for
- * آلي/مقترح)"). The creator's own submission of one or more `attendance_record` rows
- * into their department's chain — `captured`/`reopened` → `in_chain` @ the first
- * station, the SAME transition the daily-sheet SIGN path fires without a route of its
- * own (`ApprovalService.submit`, called both here and from `sync`'s
- * `dailySheetSignedHooks`). `subject_kind` is a literal, not `approvalSubjectKind`:
- * spec §2.2's submit is an `attendance_record`-only transition — an
- * `accounting_period`/`leave_request`/`advance` object has its own propose/submit path
- * (§2.3, §2.7), never this route.
- */
-export const submitSchema = z.strictObject({
-  subject_kind: z.literal('attendance_record'),
-  subject_refs: z.array(id).min(1),
-})
-export type SubmitInput = z.infer<typeof submitSchema>
-
-const submitSkipReason = z.enum(['not_captured', 'no_chain'])
-
-/**
- * The `.submit` response. A subject NOT `captured`/`reopened` (already `in_chain`,
- * `approved`, or unknown to the caller's own entity — tenancy is a 404 before this
- * schema is ever reached) skips with `not_captured`; a `captured`/`reopened` subject
- * whose department (or its site/client/legal-entity ancestor, §2.1) names no
- * `approval_chain` skips with `no_chain` — `submit` never throws `ChainNotResolved`
- * for this (that code stays `ChainService.resolve`'s own, a route the caller can act
- * on directly; a bulk submission must not roll back every OTHER subject's move over
- * one subject's missing chain configuration).
- */
-export const submitResponseSchema = z.strictObject({
-  submitted: nonNegativeInt,
-  skipped: z.array(
-    z.strictObject({
-      attendance_record_id: id,
-      reason: submitSkipReason,
-    }),
-  ),
-})
-export type SubmitResponse = z.infer<typeof submitResponseSchema>
-
 /** `POST /approvals/{station}/act` (spec §4). One subject; dual/rotating completion is
  *  resolved server-side (§2.2). `decision` is pinned to the literal `'approve'` — the
  *  single-subject refusal path is `rejectSchema` below, a DIFFERENT route with a
  *  MANDATORY reason (FR-WFL-3), never a value of this one. */
 export const actSchema = z.strictObject({
-  subject_kind: approvalSubjectKind,
+  subject_kind: z.literal('daily_sheet'),
   subject_ref: id,
   decision: z.literal('approve'),
+  /** PD-652/PD-655: ordered destinations chosen in the approval dialog. */
+  route: z.array(id).default([]),
   note: z.string().max(1000).nullable().default(null),
 })
-export type ActInput = z.infer<typeof actSchema>
+export type ActInput = z.input<typeof actSchema>
 
 /**
  * The `.act` response. `subject.status` is deliberately a plain non-empty string, not
@@ -126,13 +92,12 @@ export type ActInput = z.infer<typeof actSchema>
  */
 export const actResponseSchema = z.strictObject({
   subject: z.strictObject({
-    kind: approvalSubjectKind,
+    kind: z.literal('daily_sheet'),
     ref: id,
     status: z.string().min(1),
     current_station_id: id.nullable(),
   }),
   moved_to_station: approvalStationRowSchema.nullable(),
-  client_approval: clientApprovalRowSchema.nullable(),
   dual_progress: z.strictObject({ required: nonNegativeInt, received: nonNegativeInt }).nullable(),
 })
 export type ActResponse = z.infer<typeof actResponseSchema>
@@ -147,68 +112,292 @@ export const rejectSchema = z.strictObject({
 })
 export type RejectInput = z.infer<typeof rejectSchema>
 
-/** The `.reject` response. `moved_to_station` is null when the subject stepped back to
- *  `captured` (no station before the first one, §2.2); `client_approval_state` is null
- *  when the chain has no client station or the rejection did not touch it (§2.4). */
+/** The `.reject` response. `moved_to_station` is null when the sheet stepped back before its first station. */
 export const rejectResponseSchema = z.strictObject({
   moved_to_station: approvalStationRowSchema.nullable(),
-  client_approval_state: clientApprovalState.nullable(),
 })
 export type RejectResponse = z.infer<typeof rejectResponseSchema>
 
-/** One flag on a queue row, with its own Arabic reason (spec §2.5). */
+/** One flag on a daily-sheet worker row, with its Arabic reason (spec §2.5). */
 const queueFlagSchema = z.strictObject({
   flag: subjectFlag,
   reason_ar: z.string().min(1),
 })
 
-/** `GET /approvals/{station}/queue?...` (spec §4). `page`/`limit` are URL strings —
- *  coerced the way `queue.ts`'s `age`/`overdue` and `sync.ts`'s `limit` already are
- *  (PD-294/PD-300): `zodBody` does no coercion of its own. */
-export const approvalQueueQuerySchema = z.strictObject({
+/** One station in the actual path, including steps later popped by a rejection. */
+export const approvalPathStepSchema = z.strictObject({
+  ordinal: nonNegativeInt,
+  station_id: id,
+  station_kind: approvalStationRowSchema.shape.station_kind,
+  role_id: id,
+  group_id: id,
+  required: z.boolean(),
+  entered_at: instantString,
+  popped_at: instantString.nullable(),
+  carried: z.boolean(),
+  /** Exact action rows for this station visit; used to attribute delegated approvals. */
+  action_ids: z.array(id),
+})
+export type ApprovalPathStep = z.infer<typeof approvalPathStepSchema>
+
+/** Display-safe projection of the configured chain used to explain skipped stations. */
+export const approvalPathStationSchema = z.strictObject({
+  station_id: id,
+  role_id: id,
+  role_name_ar: z.string().min(1),
+  station_kind: approvalStationRowSchema.shape.station_kind,
+  required: z.boolean(),
+  allows_dual: z.boolean(),
+  sequence: z.int().min(1),
+  turnaround_sla_hours: z.int().positive().nullable(),
+})
+export type ApprovalPathStation = z.infer<typeof approvalPathStationSchema>
+
+/** One hop's destinations and whether this actor may carry the sheet through each. */
+export const approvalRouteOptionSchema = z.strictObject({
+  from_station_id: id,
+  destinations: z.array(z.strictObject({
+    station_id: id,
+    eligible_for_carry_through: z.boolean(),
+  })),
+})
+export type ApprovalRouteOption = z.infer<typeof approvalRouteOptionSchema>
+
+export const dailySheetWorkerApprovalRowSchema = z.strictObject({
+  attendance_record_id: id,
+  person_id: id,
+  person_name_ar: z.string().min(1),
+  employment_contract_id: id,
+  payable_seconds: nonNegativeInt,
+  manual_in_at: instantString.nullable(),
+  manual_out_at: instantString.nullable(),
+  first_in_at: instantString.nullable(),
+  last_out_at: instantString.nullable(),
+  times_unknown: z.boolean(),
+  out_of_roster: z.boolean(),
+  out_of_roster_accepted: z.boolean(),
+  day_kind: z.string().nullable(),
+  basic_seconds: nonNegativeInt.nullable(),
+  overtime_seconds: nonNegativeInt.nullable(),
+  rest_day_seconds: nonNegativeInt.nullable(),
+  holiday_seconds: nonNegativeInt.nullable(),
+  authorised_overtime_seconds: nonNegativeInt.nullable(),
+  unauthorised_overtime_seconds: nonNegativeInt.nullable(),
+  source_flag: z.string().min(1),
+  version: nonNegativeInt,
+})
+export type DailySheetWorkerApprovalRow = z.infer<typeof dailySheetWorkerApprovalRowSchema>
+
+export const dailySheetChangeSnapshotSchema = z.strictObject({
+  attendance_record_id: id,
+  person_id: id,
+  person_name_ar: z.string().min(1),
+  employment_contract_id: id,
+  payable_seconds: nonNegativeInt,
+  actual_seconds: nonNegativeInt.nullable(),
+  manual_in_at: instantString.nullable(),
+  manual_out_at: instantString.nullable(),
+  first_in_at: instantString.nullable(),
+  last_out_at: instantString.nullable(),
+  times_unknown: z.boolean(),
+  out_of_roster: z.boolean(),
+  out_of_roster_accepted_by: id.nullable(),
+  out_of_roster_accepted_at: instantString.nullable(),
+  day_kind: z.string().nullable(),
+  classification_source: z.string().nullable(),
+  roster_seconds: nonNegativeInt.nullable(),
+  ph_allowance_seconds: nonNegativeInt.nullable(),
+  standard_day_applied: z.boolean().nullable(),
+  qualifies_as_worked_day: z.boolean().nullable(),
+  basic_seconds: nonNegativeInt.nullable(),
+  overtime_seconds: nonNegativeInt.nullable(),
+  rest_day_seconds: nonNegativeInt.nullable(),
+  holiday_seconds: nonNegativeInt.nullable(),
+  authorised_overtime_seconds: nonNegativeInt.nullable(),
+  unauthorised_overtime_seconds: nonNegativeInt.nullable(),
+  midnight_split_applied: z.boolean().nullable(),
+  midnight_split_source: z.string().nullable(),
+  source_flag: z.string().min(1),
+})
+export type DailySheetChangeSnapshot = z.infer<typeof dailySheetChangeSnapshotSchema>
+
+export const dailySheetChangeRowSchema = z.strictObject({
+  attendance_record_id: id,
+  person_name_ar: z.string().min(1),
+  before: dailySheetChangeSnapshotSchema.nullable(),
+  after: dailySheetChangeSnapshotSchema.nullable(),
+})
+
+export const dailySheetChangeEventSchema = z.strictObject({
+  event_type: z.enum(['changed_after_submit', 'returned_holder_edit', 'change_reconciled', 'approval_invalidated']),
+  at: instantString,
+  actor_id: id.nullable(),
+  actor_display_name: z.string().min(1),
+  source: z.enum(['user', 'job']),
+  reason_code_id: id.nullable(),
+  reason_ar: z.string().nullable(),
+  before_fingerprint: z.string().nullable(),
+  after_fingerprint: z.string().nullable(),
+  rows: z.array(dailySheetChangeRowSchema),
+})
+export type DailySheetChangeEvent = z.infer<typeof dailySheetChangeEventSchema>
+
+export const dailySheetApprovalResponseSchema = z.strictObject({
+  daily_sheet_id: id,
+  legal_entity_id: id,
+  client_id: id,
+  client_name_ar: z.string().min(1),
+  site_id: id,
+  site_name_ar: z.string().min(1),
+  department_id: id,
+  department_name_ar: z.string().min(1),
+  sheet_date: dateString,
+  sheet_status: z.string().min(1),
+  instance_id: id.nullable(),
+  cycle: nonNegativeInt.nullable(),
+  state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
+  chain_status: z.enum(['available', 'missing']),
+  chain_id: id.nullable(),
+  chain_stations: z.array(approvalPathStationSchema),
+  current_station_id: id.nullable(),
+  /** Station in the active head group at which this caller is eligible to act. */
+  action_station_id: id.nullable(),
+  current_station_since: instantString.nullable(),
+  can_edit_returned: z.boolean(),
+  submitted_by: id.nullable(),
+  submitted_by_name_ar: z.string().min(1).nullable(),
+  path: z.array(approvalPathStepSchema),
+  allowed_next: z.array(approvalStationRowSchema),
+  route_options: z.array(approvalRouteOptionSchema),
+  dual_progress: z.strictObject({ required: nonNegativeInt, received: nonNegativeInt }).nullable(),
+  latest_rejection: z.strictObject({ reason_code_id: id, reason_ar: z.string().min(1), note: z.string().nullable(), at: instantString }).nullable(),
+  worker_count: nonNegativeInt,
+  payable_seconds: nonNegativeInt,
+  change_events: z.array(dailySheetChangeEventSchema),
+  workers: z.array(dailySheetWorkerApprovalRowSchema),
+})
+export type DailySheetApprovalResponse = z.infer<typeof dailySheetApprovalResponseSchema>
+
+export const approvalInboxQuerySchema = z.strictObject({
+  client_id: id.optional(),
+  site_id: id.optional(),
   department_id: id.optional(),
   date_from: dateString.optional(),
   date_to: dateString.optional(),
+  station_id: id.optional(),
   flagged: z.preprocess(
     (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
-  /** Writes a `station_view_receipt` for this actor/scope (spec §4, §2.5's bulk rule). */
+  changed: z.preprocess(
+    (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
+    z.boolean().optional(),
+  ),
+  /** Writes the batch exception-list receipt for this station and exact scope. */
   with_receipt: z.preprocess(
     (v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v),
     z.boolean().optional(),
   ),
   ...pageQuerySchema.shape,
 })
-export type ApprovalQueueQuery = z.infer<typeof approvalQueueQuerySchema>
+export type ApprovalInboxQuery = z.infer<typeof approvalInboxQuerySchema>
 
-/** One row of the station queue (spec §2.5's flag rail, C-1/A-14's grid). */
-export const approvalQueueRowSchema = z.strictObject({
-  attendance_record_id: id,
-  person_id: id,
-  person_display_name: z.string().min(1),
-  entry_date: dateString,
-  payable_seconds: z.int().nonnegative(),
-  device_seconds: z.int().nonnegative(),
-  status: z.string().min(1),
-  current_station_since: instantString.nullable(),
+const approvalInboxWorkerRowSchema = dailySheetWorkerApprovalRowSchema.extend({
   flags: z.array(queueFlagSchema),
-  client_approval: z
-    .strictObject({
-      state: clientApprovalState,
-      required_approvals: z.int().min(1).max(2),
-      received: nonNegativeInt,
-    })
-    .nullable(),
 })
-export type ApprovalQueueRow = z.infer<typeof approvalQueueRowSchema>
 
-export const approvalQueueResponseSchema = z.strictObject({
-  rows: z.array(approvalQueueRowSchema),
+export const approvalInboxRowSchema = z.strictObject({
+  daily_sheet_id: id,
+  instance_id: id,
+  cycle: nonNegativeInt,
+  state: z.enum(['at_station', 'returned']),
+  client_id: id,
+  client_name_ar: z.string().min(1),
+  site_id: id,
+  site_name_ar: z.string().min(1),
+  department_id: id,
+  department_name_ar: z.string().min(1),
+  sheet_date: dateString,
+  submitted_by: id,
+  submitted_by_name_ar: z.string().min(1),
+  current_station_id: id,
+  current_station_kind: approvalStationRowSchema.shape.station_kind,
+  current_station_since: instantString,
+  /** The group station where this caller may act; can differ from current_station_id on a return. */
+  action_station_id: id,
+  acting_for_user_id: id.nullable(),
+  acting_for_display_name: z.string().min(1).nullable(),
+  latest_rejection: z.strictObject({
+    reason_code_id: id,
+    note: z.string().nullable(),
+    at: instantString,
+    reason_ar: z.string().min(1),
+  }).nullable(),
+  worker_count: nonNegativeInt,
+  payable_seconds: nonNegativeInt,
+  flagged_count: nonNegativeInt,
+  has_changes: z.boolean(),
+  path: z.array(approvalPathStepSchema),
+  workers: z.array(approvalInboxWorkerRowSchema),
+})
+export type ApprovalInboxRow = z.infer<typeof approvalInboxRowSchema>
+
+export const approvalInboxResponseSchema = z.strictObject({
+  rows: z.array(approvalInboxRowSchema),
   total_row_count: nonNegativeInt,
   flagged_count: nonNegativeInt,
-  /** Set only when `?with_receipt=true` wrote one this call (spec §4). */
+  /** Server count for the exact station/department/date batch population, when requested. */
+  batch_expected_count: nonNegativeInt.nullable(),
   view_receipt_id: id.nullable(),
   totals: z.strictObject({}),
 })
-export type ApprovalQueueResponse = z.infer<typeof approvalQueueResponseSchema>
+export type ApprovalInboxResponse = z.infer<typeof approvalInboxResponseSchema>
+
+/** T-4's day drawer asks only for the dated sheet's path and change summary. */
+export const approvalDayPathQuerySchema = z.strictObject({
+  department_id: id,
+  date: dateString,
+})
+export type ApprovalDayPathQuery = z.infer<typeof approvalDayPathQuerySchema>
+
+export const approvalDayPathResponseSchema = z.strictObject({
+  sheet: z.strictObject({
+    daily_sheet_id: id,
+    instance_id: id.nullable(),
+    cycle: nonNegativeInt.nullable(),
+    state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
+    current_station_id: id.nullable(),
+    current_station_since: instantString.nullable(),
+    chain_stations: z.array(approvalPathStationSchema),
+    path: z.array(approvalPathStepSchema),
+    change_events: z.array(dailySheetChangeEventSchema),
+  }).nullable(),
+})
+export type ApprovalDayPathResponse = z.infer<typeof approvalDayPathResponseSchema>
+
+/** Filters for the inbox, narrowed by the caller's active data scopes. */
+export const approvalInboxFilterOptionsSchema = z.strictObject({
+  clients: z.array(z.strictObject({ id, name_ar: z.string().min(1) })),
+  sites: z.array(z.strictObject({ id, name_ar: z.string().min(1), client_id: id })),
+  departments: z.array(z.strictObject({ id, name_ar: z.string().min(1), site_id: id })),
+  stations: z.array(z.strictObject({
+    id,
+    name_ar: z.string().min(1),
+    station_kind: approvalStationRowSchema.shape.station_kind,
+    turnaround_sla_hours: z.int().positive().nullable(),
+  })),
+})
+export type ApprovalInboxFilterOptions = z.infer<typeof approvalInboxFilterOptionsSchema>
+
+export const workflowReasonCodesResponseSchema = z.strictObject({
+  rows: z.array(z.strictObject({ id, name_ar: z.string().min(1), requires_note: z.boolean() })),
+})
+export type WorkflowReasonCodesResponse = z.infer<typeof workflowReasonCodesResponseSchema>
+
+/** The station queue is now a filtered view of sheet instances, never record rows. */
+export const approvalQueueQuerySchema = approvalInboxQuerySchema
+export const approvalQueueRowSchema = approvalInboxRowSchema
+export const approvalQueueResponseSchema = approvalInboxResponseSchema
+export type ApprovalQueueQuery = ApprovalInboxQuery
+export type ApprovalQueueRow = ApprovalInboxRow
+export type ApprovalQueueResponse = ApprovalInboxResponse

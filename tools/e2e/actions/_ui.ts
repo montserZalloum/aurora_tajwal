@@ -54,6 +54,14 @@ export async function choose(control: Locator, value: string): Promise<void> {
     await control.locator('select').first().selectOption({ label: value })
     return
   }
+  const combobox = control.locator('input[role="combobox"]').first()
+  if (await combobox.count()) {
+    await combobox.click()
+    const option = control.getByRole('option', { name: value, exact: true }).first()
+    await option.waitFor({ state: 'visible' })
+    await option.click()
+    return
+  }
   const tag = await control.evaluate((node) => node.tagName.toLowerCase())
   if (tag === 'select') {
     await control.selectOption({ label: value }).catch(async () => control.selectOption(value))
@@ -62,6 +70,75 @@ export async function choose(control: Locator, value: string): Promise<void> {
   await control.click()
   const option = control.page().getByRole('option', { name: value, exact: true }).or(control.page().getByText(value, { exact: true })).last()
   await option.click()
+}
+
+/** Choose a workflow rejection code through the reason select. The current API sends
+ *  `id` and `name_ar`, so builds without a code-bearing option use the supplied visible
+ *  label fallback while the input still records the stable business code. */
+export async function chooseWorkflowReason(
+  control: Locator,
+  reason: { code: string; label: string },
+  optionTestId: string,
+): Promise<void> {
+  const escapedCode = reason.code.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+  const codeOption = control.locator(`option[data-testid="${optionTestId}"][data-row-key="${escapedCode}"]`)
+  if (await codeOption.count()) {
+    const value = await codeOption.getAttribute('value')
+    if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `Workflow reason ${reason.code} has no selectable value.`)
+    await control.selectOption(value)
+    return
+  }
+  await choose(control, reason.label)
+}
+
+/**
+ * Choose a route through the approval picker using the station labels a QA case knows.
+ * `final` follows the first available required hop until the final station is selectable.
+ * Each picker is the app's real SearchSelect; this helper only drives its visible UI.
+ */
+export async function chooseApprovalRoute(page: Page, pickerTestId: string, route: readonly string[] | 'final'): Promise<void> {
+  const maxHops = 12
+  for (let index = 0; index < maxHops; index += 1) {
+    const field = page.getByTestId(`${pickerTestId}-destination-${index + 1}`)
+    if (!await field.count()) {
+      if (route !== 'final' && index < route.length) {
+        throw new HarnessError('SELECTOR_NOT_FOUND', `Approval route ended before destination ${index + 1}.`)
+      }
+      return
+    }
+    await field.waitFor({ state: 'visible' })
+    const input = field.locator('input[role="combobox"]')
+    if (route !== 'final' && index >= route.length) {
+      throw new HarnessError('CONFIGURATION', `Approval route is missing carry-through destination ${index + 1}.`)
+    }
+    await input.click()
+    const wanted = route === 'final' ? null : route[index]
+    if (wanted) await input.fill(wanted)
+    const options = field.getByRole('option')
+    const finalOption = options.filter({ hasText: 'المحطة النهائية' }).first()
+    const option = route === 'final'
+      ? (await finalOption.count()) ? finalOption : options.first()
+      : options.filter({ hasText: wanted! }).first()
+    if (!await option.count()) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `Approval destination ${wanted ?? 'final'} is not available.`)
+    }
+    await option.waitFor({ state: 'visible' })
+    await option.click()
+
+    const next = page.getByTestId(`${pickerTestId}-destination-${index + 2}`)
+    if (route !== 'final' && index + 1 < route.length) {
+      await next.waitFor({ state: 'visible' })
+      continue
+    }
+    if (route !== 'final') {
+      if (await next.isVisible().catch(() => false)) {
+        throw new HarnessError('CONFIGURATION', `Approval route has an unselected carry-through destination ${index + 2}.`)
+      }
+      return
+    }
+    if (!await next.isVisible().catch(() => false)) return
+  }
+  throw new HarnessError('CONFIGURATION', 'Approval route exceeded the supported station count.')
 }
 
 export async function choosePerson(page: Page, key: string, inputId = 'person-picker-input', optionId = 'person-picker-option'): Promise<void> {

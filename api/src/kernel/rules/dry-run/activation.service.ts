@@ -434,7 +434,7 @@ export function createPgActivationService(): ActivationService {
         // sets untouched, so nothing above this line may write.
         if (by === set.createdBy) {
           const { rows: staffRows } = await tx.query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM user_account WHERE realm = 'staff'`,
+            `SELECT count(*)::int AS n FROM user_account WHERE realm = 'staff' AND is_system = false`,
           )
           if ((staffRows[0]?.n ?? 0) > 1) {
             throw new DomainError({

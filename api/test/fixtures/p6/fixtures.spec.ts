@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
-import { seedChainFixture, seedSubjectAtStation } from './chains.js'
+import { seedChainFixture } from './chains.js'
 import { seedChainWorld } from './subjects.js'
+import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
 
 /**
+ * Re-pinned by PD-650/PD-653: a client station holds the approval subject.
+ * This smoke spec covers legacy helpers used by phase-2/3 regression cases;
+ * engine cases use the daily-sheet fixture.
+ *
  * The P6-T02a fixture smoke spec — the proof that the phase-6 shared fixtures
  * compose with the landed migrations (0601–0607, `a1d4345`) before any wave-1
  * lane depends on them.
@@ -12,16 +17,14 @@ import { seedChainWorld } from './subjects.js'
  * ## §2.5 A checks
  * - **Reaches the writer.** `seedChainWorld`'s records are read back from
  *   `attendance_record` by `seedAttendanceRecordFixture` itself (not
- *   asserted-and-trusted here); `status = 'captured'` and the payable/device
+ *   asserted-and-trusted here); attendance source fields and the payable/device
  *   seconds are read back from the database, never assumed from the options
  *   object passed in.
  * - **Golden not from the SUT.** The station order, kinds and derived flags
  *   are spec §2.1/§1.1's own text and PD-457, not a value the (nonexistent)
  *   `ChainService` produced.
- * - **Negative control is reachable.** `seedSubjectAtStation` is exercised
- *   against a record that starts `captured`/`current_station_id IS NULL`, so
- *   the CHECK `attendance_record_station_matches_status` (0602) is proven to
- *   hold on the AFTER state, not merely assumed never to have been violated.
+ * - **Approval fixtures use the engine.** The shared helper signs and completes a daily
+ *   sheet, leaving a real approved fingerprint on the latest instance.
  */
 
 let app: TestApp
@@ -46,18 +49,16 @@ describe('p6 fixtures · seedChainWorld composes with the landed 06xx migrations
     expect(world.actors.clientRep).toBeUndefined()
 
     const { rows } = await ownerPool().query<{
-      status: string
       payable_seconds: number
       device_seconds: number
       department_id: string
     }>(
-      `SELECT status, payable_seconds, device_seconds, department_id
+      `SELECT payable_seconds, device_seconds, department_id
          FROM attendance_record WHERE id = ANY($1::text[]) ORDER BY entry_date`,
       [world.records.map((r) => r.id)],
     )
     expect(rows).toHaveLength(3)
     for (const row of rows) {
-      expect(row.status).toBe('captured')
       expect(Number(row.payable_seconds)).toBe(8 * 3600)
       expect(Number(row.device_seconds)).toBe(8 * 3600)
       expect(row.department_id).toBe(world.org.openDepartmentId)
@@ -71,7 +72,7 @@ describe('p6 fixtures · seedChainWorld composes with the landed 06xx migrations
   })
 })
 
-describe('p6 fixtures · seedChainFixture derives the flags spec §1.1/§2.4 name', () => {
+describe('p6 fixtures · PD-650/PD-653: every attendance station holds the daily sheet', () => {
   it('client approval OFF: supervisor → hr → payroll_intake, in order, holding the subject throughout', async () => {
     const chain = await seedChainFixture({
       n: 901,
@@ -87,7 +88,7 @@ describe('p6 fixtures · seedChainFixture derives the flags spec §1.1/§2.4 nam
     }
   })
 
-  it('client approval ON: the client_rep station never holds the subject and gates the invoice only', async () => {
+  it('client station: external client_rep holds the sheet and gates payroll and invoice', async () => {
     const chain = await seedChainFixture({
       n: 902,
       scopeRef: 'DEPT-FLAGS-ON',
@@ -100,9 +101,9 @@ describe('p6 fixtures · seedChainFixture derives the flags spec §1.1/§2.4 nam
       'payroll_intake',
     ])
     const clientRep = chain.stations[1]!
-    expect(clientRep.holdsSubject).toBe(false)
+    expect(clientRep.holdsSubject).toBe(true)
     expect(clientRep.isExternal).toBe(true)
-    expect(clientRep.gates).toEqual(['invoice'])
+    expect(clientRep.gates).toEqual(['payroll', 'invoice'])
     const others = [chain.stations[0]!, chain.stations[2]!, chain.stations[3]!]
     for (const station of others) {
       expect(station.holdsSubject).toBe(true)
@@ -151,40 +152,20 @@ describe("p6 fixtures · the actors' sessions answer GET /api/auth/me with the r
   })
 })
 
-describe('p6 fixtures · seedSubjectAtStation places a subject without going through the (nonexistent) engine', () => {
-  it('sets status = in_chain and current_station_id together, satisfying the 0602 CHECK', async () => {
+describe('p6 fixtures · the shared attendance approval fixture uses the engine', () => {
+  it('signs and completes the sheet with a real approved fingerprint', async () => {
     const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 1 })
     const record = world.records[0]!
-    const station = world.chain.stations[0]!
-
-    const before = await ownerPool().query<{ status: string; current_station_id: string | null }>(
-      'SELECT status, current_station_id FROM attendance_record WHERE id = $1',
-      [record.id],
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: record.entryDate.slice(0, 7) })
+    const { rows } = await ownerPool().query<{ state: string; approved_fingerprint: string | null }>(
+      `SELECT ai.state, ai.approved_fingerprint
+         FROM approval_instance ai
+         JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
+        WHERE ds.department_id = $1 AND ds.sheet_date = $2::date AND ai.state <> 'superseded'
+        ORDER BY ai.cycle DESC LIMIT 1`,
+      [world.org.openDepartmentId, record.entryDate],
     )
-    expect(before.rows[0]?.status).toBe('captured')
-    expect(before.rows[0]?.current_station_id).toBeNull()
-
-    const placed = await seedSubjectAtStation({ recordId: record.id, stationId: station.id })
-    expect(placed.recordId).toBe(record.id)
-
-    const after = await ownerPool().query<{
-      status: string
-      current_station_id: string | null
-      current_station_since: string | null
-    }>(
-      'SELECT status, current_station_id, current_station_since FROM attendance_record WHERE id = $1',
-      [record.id],
-    )
-    expect(after.rows[0]?.status).toBe('in_chain')
-    expect(after.rows[0]?.current_station_id).toBe(station.id)
-    expect(after.rows[0]?.current_station_since).not.toBeNull()
-  })
-
-  it('a record naming an unknown id throws a fixture error rather than silently matching zero rows', async () => {
-    const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 1 })
-    const station = world.chain.stations[0]!
-    await expect(
-      seedSubjectAtStation({ recordId: 'NO-SUCH-RECORD', stationId: station.id }),
-    ).rejects.toThrow(/UPDATE matched 0 rows/)
+    expect(rows[0]).toMatchObject({ state: 'completed' })
+    expect(rows[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
   })
 })

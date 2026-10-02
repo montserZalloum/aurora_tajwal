@@ -1,8 +1,10 @@
 import type { ErrorEnvelope } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { createPayrollOverrideService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedPayrollMonthFixture, seedAccountingPeriodFixture, seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
+import { reapproveCompletedSheetFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -81,6 +83,21 @@ describe('p5 gate · an applied override with no matching rerun line halts the p
       `UPDATE holiday SET archived_at = now()
         WHERE date = '2026-05-25' AND archived_at IS NULL`,
     )
+
+    // Reclassify after the roster/calendar edits, then refresh the completed approval with
+    // the canonical TypeScript fingerprint. The P2 engine has no resubmit operation for a
+    // completed sheet; this keeps this override-unmatched spec on its intended invariant.
+    await createClassificationRunner().run(
+      { scope: 'contract', ref: month.contract.id, period: P5_PERIOD_MAY },
+      CTX,
+    )
+    const { rows: sheetRows } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+      [month.department.id, '2026-05-25'],
+    )
+    const sheetId = sheetRows[0]?.id
+    if (!sheetId) throw new Error('override-unmatched fixture has no daily sheet')
+    await reapproveCompletedSheetFixture(sheetId)
 
     const rerun = await runs.start(
       { accounting_period_id: period.id, version_kind: 'payment' },

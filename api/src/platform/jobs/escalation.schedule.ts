@@ -11,10 +11,8 @@ import { withTransaction } from '../db/tx.js'
  * this repository does yet (`external-lifecycle.schedule.ts`'s own header says the same of
  * itself). Whoever wires the boot sequence calls this once, after the instance has started.
  *
- * `runStationEscalation` THEN `runClientAging`, each inside its OWN `withTransaction` (the
- * brief's own words) — not one transaction for both: the two sweep different tables for
- * different reasons, and a failure in the client-aging half must not roll back a station
- * sweep that already committed its notifications.
+ * Attendance SLA escalation reads the pinned instance clock. Per-record client aging was
+ * retired with the old attendance `client_approval` track (PD-657).
  */
 
 export const ESCALATION_SWEEP_QUEUE = 'workflow-escalation-sweep'
@@ -31,12 +29,7 @@ export async function registerEscalationJobs(boss: PgBoss, deps: { clock: Escala
     const asOf = deps.clock.now().toISOString()
     const job = createEscalationJob()
     const stationCount = await withTransaction((tx) => job.runStationEscalation(tx, asOf))
-    const clientCount = await withTransaction((tx) => job.runClientAging(tx, asOf))
-    // Operations reads this line, the same idiom `external-lifecycle.schedule.ts` uses for
-    // its own two jobs: a healthy tick says so by name, not by its absence.
-    console.log(
-      `workflow-escalation-sweep ${asOf}: ${stationCount} station breach(es), ${clientCount} client item(s) aged`,
-    )
-    return { stationCount, clientCount }
+    console.log(`workflow-escalation-sweep ${asOf}: ${stationCount} instance station breach(es)`)
+    return { stationCount }
   })
 }

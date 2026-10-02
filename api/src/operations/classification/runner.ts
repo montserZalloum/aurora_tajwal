@@ -33,6 +33,7 @@ import {
 import { ulid } from 'ulid'
 import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
 import { recordSubject, recordSubjects } from '../../kernel/identity/index.js'
+import { publishAttendanceSheetChange } from '../attendance/index.js'
 import { createTraceStore } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { Repository } from '../../platform/db/repository.js'
@@ -238,7 +239,6 @@ type AttendanceRow = {
   entry_date_label: string
   payable_seconds: number
   source_flag: string
-  status: string
   out_of_roster: boolean
   times_unknown: boolean
   manual_in_at: Date | null
@@ -809,6 +809,13 @@ export function buildClassificationRunner(
         },
         { ...ctx, legalEntityId },
       )
+      await publishAttendanceSheetChange({
+        tx,
+        legalEntityId,
+        attendanceRecordIds: [plan.persisted.attendance_record_id],
+        actorId: ctx.actorId,
+        source: ctx.actorId === null ? 'job' : 'user',
+      })
       return { unchanged: false, row: plan.row, traceId: plan.traceId as string, opened, closed }
     }
     return { unchanged: true, row: plan.row, traceId: plan.traceId, opened, closed }
@@ -973,6 +980,19 @@ export function buildClassificationRunner(
     })
     await personDay.classifyMany(personDayInputs, { ...ctx, legalEntityId })
 
+    const changedRecordIds = plans
+      .filter((plan) => !plan.unchanged)
+      .map((plan) => plan.persisted.attendance_record_id)
+    if (changedRecordIds.length > 0) {
+      await publishAttendanceSheetChange({
+        tx,
+        legalEntityId,
+        attendanceRecordIds: changedRecordIds,
+        actorId: ctx.actorId,
+        source: ctx.actorId === null ? 'job' : 'user',
+      })
+    }
+
     return { counters, halts }
   }
 
@@ -1121,7 +1141,6 @@ export function buildClassificationRunner(
       entryDate: record.entry_date,
       actualSeconds: dayInput.actualSeconds,
       sourceFlag: record.source_flag,
-      status: record.status,
       outOfRoster: record.out_of_roster,
       inAt: instantString(dayInput.inAt),
       outAt: instantString(dayInput.outAt),
@@ -1802,7 +1821,7 @@ const RECORD_COLUMNS = `
   ar.id, ar.person_id, ar.employment_contract_id, ar.site_id, ar.department_id,
   to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date, ar.payable_seconds, ar.source_flag,
   to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
-  ar.status, ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
+  ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,
   person.name_ar AS person_name_ar, department.name_ar AS department_name_ar,

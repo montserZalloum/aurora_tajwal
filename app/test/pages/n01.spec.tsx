@@ -91,6 +91,13 @@ const ROW_DEEP_LINK = notification({
   link: '/employee/field-onboarding?draft=D1',
   title_ar: 'مسودة بانتظار الاعتماد',
 })
+const ROW_APPROVAL_CHANGED = notification({
+  kind: 'approval_changed',
+  entity_type: 'daily_sheet',
+  entity_id: '01SHEET00000000000N01TGT1',
+  link: '/attendance/approval-inbox?sheet_id=01SHEET00000000000N01TGT1',
+  title_ar: 'تغيّر كشف بعد إرساله',
+})
 
 const LIST_RESPONSE: NotificationsResponse = {
   rows: [ROW_UNREAD, ROW_READ, ROW_ESCALATION],
@@ -388,5 +395,19 @@ describe('N-1 navigates in-app links through the router', () => {
         'the in-app link did not navigate the router to the exact draft location',
       ).toBe(ROW_DEEP_LINK.link),
     )
+  })
+
+  it('routes approval_changed to the T-16 sheet named by the producer', async () => {
+    serveN1({ rows: [ROW_APPROVAL_CHANGED], total_row_count: 1, totals: { unread_count: 1 } })
+    mount()
+    await awaitListRead()
+    await waitFor(() => {
+      const row = screen.queryAllByText(ROW_APPROVAL_CHANGED.title_ar).find((el) => el.closest('button'))
+      if (!row) throw new Error('the changed-approval notification did not render')
+      fireEvent.click(row.closest('button') ?? row)
+    })
+    const link = await screen.findByText('الانتقال إلى المرجع')
+    fireEvent.click(link)
+    await waitFor(() => expect(lastLocation).toBe(ROW_APPROVAL_CHANGED.link))
   })
 })

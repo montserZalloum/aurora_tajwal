@@ -4,45 +4,54 @@ import {
   actSchema,
   batchSchema,
   chainsQuerySchema,
-  clientPendingQuerySchema,
+  clientChainCoverageQuerySchema,
   historyQuerySchema,
   createApprovalChainSchema,
   resolveChainQuerySchema,
   rejectSchema,
-  submitSchema,
   updateApprovalChainSchema,
   updateStationSchema,
-  approvalQueueQuerySchema,
+  approvalInboxQuerySchema,
+  approvalDayPathQuerySchema,
+  approvalInboxFilterOptionsSchema,
   type ActInput,
   type ActResponse,
   type ApprovalChainWithStations,
-  type ApprovalQueueQuery,
-  type ApprovalQueueResponse,
+  approvalChainPreviewSchema,
+  type ApprovalChainPreviewInput,
+  type ApprovalChainPreviewResponse,
+  type ApprovalInboxQuery,
+  type ApprovalInboxResponse,
+  type ApprovalInboxFilterOptions,
+  type ApprovalDayPathQuery,
+  type ApprovalDayPathResponse,
+  type ApprovalChainEditorOptions,
+  type WorkflowReasonCodesResponse,
   type ApprovalStationRow,
   type ApprovalSubjectKind,
   type BatchInput,
   type BatchResponse,
   type ChainsQuery,
-  type ClientPendingQuery,
-  type ClientPendingResponse,
+  type ClientChainCoverageQuery,
+  type ClientChainCoverageResponse,
   type CreateApprovalChainInput,
   type HistoryResponse,
   type HistoryQuery,
   type RejectInput,
   type RejectResponse,
   type ResolveChainQuery,
-  type SubmitInput,
-  type SubmitResponse,
   type UpdateApprovalChainInput,
   type UpdateStationInput,
+  type DailySheetApprovalResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
-import { clientPendingRead, subjectLegalEntityId } from './approval.service.js'
+import { subjectLegalEntityId } from './approval.service.js'
 import { loadDepartmentSubjectContext } from './chain.service.js'
 import { createApprovalService, createBatchService, createChainService, type ActorContext } from './index.js'
+import { readApprovalChainEditorOptions, readApprovalInboxFilterOptions, readWorkflowReasonCodes } from './approval-routing-read.service.js'
 
 /**
  * `ApprovalController` — the chain CRUD/resolve routes and the single-subject
@@ -89,6 +98,7 @@ function writeContextFrom(req: HttpRequest, reason?: string) {
     actorRole: scope.principal.roles[0] ?? '',
     realm: scope.principal.realm,
     requestId: req.requestId,
+    legalEntityId: scope.principal.legalEntityId,
     reason,
     ip: req.ip,
   }
@@ -109,6 +119,7 @@ function actorContextFrom(req: HttpRequest): ActorContext {
     delegationId: null,
     realm: scope.principal.realm,
     legalEntityId: scope.principal.legalEntityId,
+    permissions: scope.principal.permissions,
   }
 }
 
@@ -135,6 +146,84 @@ export class ApprovalController {
     return createChainService().list(query, requestScope(req).principal.legalEntityId)
   }
 
+  @RequirePermission('workflow.approval_chain.read')
+  @Get('approval-chains/editor-options')
+  async editorOptions(@Req() req: HttpRequest): Promise<ApprovalChainEditorOptions> {
+    return readApprovalChainEditorOptions(requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval_chain.read')
+  @Post('approval-chains/preview')
+  async previewChain(
+    @Body(zodBody(approvalChainPreviewSchema)) body: ApprovalChainPreviewInput,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainPreviewResponse> {
+    const preview = await createChainService().preview(body, requestScope(req).principal.legalEntityId)
+    if (!preview) throw new NotFoundException(`client ${body.client_id} does not exist`)
+    return preview
+  }
+
+  @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage')
+  @Get('approvals/workflow-reasons')
+  async workflowReasons(@Req() req: HttpRequest): Promise<WorkflowReasonCodesResponse> {
+    return readWorkflowReasonCodes(requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval_chain.read')
+  @Get('approval-chains/coverage')
+  async clientCoverage(
+    @Query(zodBody(clientChainCoverageQuerySchema)) query: ClientChainCoverageQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ClientChainCoverageResponse> {
+    return createChainService().clientCoverage(query, requestScope(req).principal.legalEntityId)
+  }
+
+  @RequirePermission('workflow.approval.read', 'portals.client.view')
+  @Get('approvals/inbox')
+  async inbox(
+    @Query(zodBody(approvalInboxQuerySchema)) query: ApprovalInboxQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalInboxResponse> {
+    return createApprovalService().inbox(query, actorContextFrom(req))
+  }
+
+  @RequirePermission('workflow.approval.read')
+  @Get('approvals/inbox/filter-options')
+  async inboxFilterOptions(@Req() req: HttpRequest): Promise<ApprovalInboxFilterOptions> {
+    const { principal } = requestScope(req)
+    return approvalInboxFilterOptionsSchema.parse(
+      await readApprovalInboxFilterOptions(principal.userAccountId, principal.legalEntityId),
+    )
+  }
+
+  @RequirePermission('workflow.approval.read')
+  @Get('approvals/day-path')
+  async dayPath(
+    @Query(zodBody(approvalDayPathQuerySchema)) query: ApprovalDayPathQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalDayPathResponse> {
+    return notFoundOn404(() => createApprovalService().dayPath(query, actorContextFrom(req)))
+  }
+
+  @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage')
+  @Get('approvals/:station/queue')
+  async stationQueue(
+    @Param('station') stationId: string,
+    @Query(zodBody(approvalInboxQuerySchema)) query: ApprovalInboxQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalInboxResponse> {
+    return createApprovalService().inbox({ ...query, station_id: stationId }, actorContextFrom(req))
+  }
+
+  @RequirePermission('workflow.approval.read', 'attendance.attendance_record.manage', 'portals.client.view')
+  @Get('daily-sheets/:id/approval')
+  async dailySheetApproval(
+    @Param('id') id: string,
+    @Req() req: HttpRequest,
+  ): Promise<DailySheetApprovalResponse> {
+    return notFoundOn404(() => createApprovalService().dailySheetApproval(id, actorContextFrom(req)))
+  }
+
   @RequirePermission('workflow.approval_chain.update')
   @Post('approval-chains')
   async create(
@@ -146,18 +235,22 @@ export class ApprovalController {
 
   @RequirePermission('workflow.approval_chain.read')
   @Get('approval-chains/resolve')
-  async resolve(@Query(zodBody(resolveChainQuerySchema)) query: ResolveChainQuery): Promise<ApprovalChainWithStations> {
+  async resolve(
+    @Query(zodBody(resolveChainQuerySchema)) query: ResolveChainQuery,
+    @Req() req: HttpRequest,
+  ): Promise<ApprovalChainWithStations> {
     const context = await loadDepartmentSubjectContext(query.department_id)
     if (!context) throw new NotFoundException(`department ${query.department_id} does not exist`)
-    const { chain, stations } = await createChainService().resolve({
+    assertOwnEntity({ legal_entity_id: context.legalEntityId }, req, 'department')
+    const { chain } = await createChainService().resolve({
       legalEntityId: context.legalEntityId,
       departmentId: query.department_id,
       siteId: context.siteId,
       clientId: context.clientId,
       workPackageId: null,
       entryDate: query.date,
-    })
-    return { ...chain, stations }
+    }, undefined, true)
+    return createChainService().get(chain.id)
   }
 
   @RequirePermission('workflow.approval_chain.read')
@@ -193,75 +286,6 @@ export class ApprovalController {
   }
 
   // ------------------------------------------------------------- approvals
-
-  /**
-   * `GET /approvals/client/pending` (spec §2.6, §4, M2 case 5/6). Declared
-   * BEFORE `:station/queue` (static path first is the house convention, even
-   * though the two never actually collide — `queue`'s third segment is a
-   * fixed literal 'queue', which 'pending' can never match). `ClientApproval
-   * Service.pending` (`index.ts`) is P6-T04's and still throws `owedBy(...)`;
-   * this route calls `approval.service.ts`'s own `clientPendingRead` directly
-   * — the brief's own words: "the aging/escalation half is T09's, this is the
-   * read."
-   */
-  @RequirePermission('workflow.approval.read', 'portals.client.view')
-  @Get('approvals/client/pending')
-  async clientPending(
-    @Query(zodBody(clientPendingQuerySchema)) query: ClientPendingQuery,
-    @Req() req: HttpRequest,
-  ): Promise<ClientPendingResponse> {
-    return clientPendingRead(query, requestScope(req))
-  }
-
-  /**
-   * `POST /approvals/submit` (P6-FIX-03; spec §2.2: "submit (creator, or automatic
-   * for آلي/مقترح)"). The OTHER production producer of spec §2.2's `captured → submit
-   * → in_chain @ first station` — the daily-sheet SIGN path is the first
-   * (`sync`'s `dailySheetSignedHooks`, `subscriptions/sign.ts`). Declared as a
-   * STATIC path, same convention `clientPending` above documents (never collides
-   * with `:station/...` — `submit` names no station segment).
-   *
-   * TENANCY (CONVENTIONS §5): `ApprovalService.submit` carries no `ActorContext`/
-   * `ScopeContext` of its own (`index.ts`'s signature — it is also called from
-   * INTERNAL producers that have already resolved their own subjects), so this
-   * route checks every named `subject_ref` against the caller's own
-   * `legal_entity_id` BEFORE calling it — `subjectLegalEntityId`, the SAME
-   * per-subject tenancy read `history()` below already reuses for its own
-   * id-addressed check ("the actor's own scope must cover the records'
-   * department" collapses to this: `ActorContext` carries only
-   * `legalEntityId`, the one scope fact `queue()` above checks for a staff
-   * actor too). A foreign or unknown subject reads as 404, never 403 — M1
-   * 10a–c's rule, applied here.
-   *
-   * Idempotent like every other write (`IdempotencyInterceptor` is global,
-   * `batch()`'s own comment above) — no per-route wiring needed.
-   */
-  @RequirePermission('workflow.approval.act')
-  @HttpCode(200)
-  @Post('approvals/submit')
-  async submit(
-    @Body(zodBody(submitSchema)) body: SubmitInput,
-    @Req() req: HttpRequest,
-  ): Promise<SubmitResponse> {
-    const actor = actorContextFrom(req)
-    for (const subjectRef of body.subject_refs) {
-      const legalEntityId = await subjectLegalEntityId(body.subject_kind, subjectRef)
-      if (legalEntityId === undefined || legalEntityId !== actor.legalEntityId) {
-        throw new NotFoundException(`${body.subject_kind} ${subjectRef} does not exist`)
-      }
-    }
-    return createApprovalService().submit(body.subject_refs, writeContextFrom(req))
-  }
-
-  @RequirePermission('workflow.approval.read', 'portals.client.view')
-  @Get('approvals/:station/queue')
-  async queue(
-    @Param('station') station: string,
-    @Query(zodBody(approvalQueueQuerySchema)) query: ApprovalQueueQuery,
-    @Req() req: HttpRequest,
-  ): Promise<ApprovalQueueResponse> {
-    return notFoundOn404(() => createApprovalService().queue(station, query, actorContextFrom(req)))
-  }
 
   /**
    * `POST /approvals/{station}/batch` (spec §2.5, §4; PD-454). Separate permission
@@ -311,11 +335,13 @@ export class ApprovalController {
     @Query(zodBody(historyQuerySchema)) query: HistoryQuery,
     @Req() req: HttpRequest,
   ): Promise<HistoryResponse> {
-    const { principal } = requestScope(req)
-    const legalEntityId = await subjectLegalEntityId(subjectKind, subjectRef)
-    if (legalEntityId === undefined || legalEntityId !== principal.legalEntityId) {
-      throw new NotFoundException(`${subjectKind} ${subjectRef} does not exist`)
-    }
-    return createApprovalService().history(subjectKind, subjectRef, query)
+    return notFoundOn404(async () => {
+      const { principal } = requestScope(req)
+      const legalEntityId = await subjectLegalEntityId(subjectKind, subjectRef)
+      if (legalEntityId === undefined || legalEntityId !== principal.legalEntityId) {
+        throw new Error(`${subjectKind} ${subjectRef} does not exist`)
+      }
+      return createApprovalService().history(subjectKind, subjectRef, query, actorContextFrom(req))
+    })
   }
 }

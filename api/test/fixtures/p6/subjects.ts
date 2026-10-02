@@ -7,6 +7,9 @@ import type { ClientRepActorFixture, EmployeeActorFixture, StationActorFixture }
 import { seedChainFixture, type ChainFixture } from './chains.js'
 
 /**
+ * Legacy worker-day fixture for phase-2/3 payroll/billing regression cases.
+ * P1 attendance approval routing uses `workflow/approval-routing/fixtures.ts`.
+ *
  * `seedChainWorld` — the one call every M spec starts from (`tasks.md`'s wave-1
  * "extra names below … are cases inside those files" note). Composes an org, a
  * person with one live contract, `records` `captured` attendance records in
@@ -99,7 +102,6 @@ export async function seedChainWorld(app: TestApp, options: SeedChainWorldOption
       entryDate,
       payableSeconds,
       deviceSeconds,
-      status: 'captured',
     })
     records.push({
       id: record.id,

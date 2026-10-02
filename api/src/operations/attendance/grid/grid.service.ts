@@ -8,6 +8,7 @@ import {
   type GridColumnTotal,
   type GridContractRow,
   type GridMidnightSplit,
+  type GridPersonAlert,
   type GridPersonGroup,
   type GridQuery,
   type GridResponse,
@@ -292,10 +293,36 @@ async function buildGridResponse(ctx: ScopeContext, query: GridQuery): Promise<G
     start,
     lastDay,
   )
-  const groupsWithPersonDayAlerts = groups.map((group) => ({
-    ...group,
-    alerts: alertsByPerson.get(group.person_id) ?? [],
-  }))
+  const groupsWithPersonDayAlerts = groups.map((group) => {
+    const byKind = new Map<GridPersonAlert['kind'], {
+      kind: GridPersonAlert['kind']
+      severity: GridPersonAlert['severity']
+      days: Set<number>
+      review_queue_item_ids: Set<string>
+    }>()
+    for (const alert of alertsByPerson.get(group.person_id) ?? []) {
+      const entry = byKind.get(alert.kind) ?? {
+        kind: alert.kind,
+        severity: alert.severity,
+        days: new Set<number>(),
+        review_queue_item_ids: new Set<string>(),
+      }
+      entry.days.add(Number(alert.entry_date.slice(-2)))
+      if (alert.review_queue_item_id) entry.review_queue_item_ids.add(alert.review_queue_item_id)
+      byKind.set(alert.kind, entry)
+    }
+    return {
+      ...group,
+      alerts: [...byKind.values()]
+        .map((alert) => ({
+          kind: alert.kind,
+          severity: alert.severity,
+          days: [...alert.days].sort((a, b) => a - b),
+          review_queue_item_ids: [...alert.review_queue_item_ids],
+        }))
+        .sort((a, b) => a.kind.localeCompare(b.kind)),
+    }
+  })
 
   let rootTotalSeconds = 0
   const columnAgg = new Map<string, { total: number; people: Set<string> }>()

@@ -55,6 +55,13 @@ export const TESTIDS = {
     changeProfile: 'a2-change-profile', profileDialog: 'dialog-site-profile', profileSelect: 'a2-profile-select',
     profileReason: 'a2-profile-reason', confirmProfile: 'a2-confirm-profile', cancelProfile: 'a2-cancel-profile',
   },
+  a1: {
+    row: 'a1-row', clientSearch: 'a1-client-search', addClient: 'a1-add-client', clientDialog: 'dialog-a1-client',
+    clientCode: 'a1-client-code', clientNameAr: 'a1-client-name-ar', clientNameEn: 'a1-client-name-en',
+    saveClient: 'a1-save-client', createContract: 'a1-create-contract', contractDialog: 'dialog-a1-contract',
+    contractCode: 'a1-contract-code', contractValidFrom: 'a1-contract-valid-from',
+    contractValidTo: 'a1-contract-valid-to', contractPriceList: 'a1-contract-price-list', saveContract: 'a1-save-contract',
+  },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
     row: 'a8-row', holidayRow: 'a8-row', publicHolidayDay: (date: string) => `a8-public-holiday-day-${date}`,
@@ -118,6 +125,8 @@ export const TESTIDS = {
     fieldsReason: 'a13-fields-reason', saveFields: 'a13-save-fields', resendInvite: 'a13-resend-invite', error: 'a13-error',
     deactivateDialog: 'dialog-deactivate-user', reactivateDialog: 'dialog-reactivate-user', inviteDialog: 'dialog-invite-user', inviteError: 'a13-invite-error', linkPersonError: 'a13-link-person-error',
     pager: 'a13-pager', cancelDeactivate: 'a13-cancel-deactivate', cancelReactivate: 'a13-cancel-reactivate', cancelInviteButton: 'a13-cancel-invite',
+    grantsDialog: 'dialog-a13-grants', grantRole: 'a13-grant-role', scopeKind: 'a13-scope-kind', scopeRef: 'a13-scope-ref',
+    grantValidFrom: 'a13-grant-valid-from', grantValidTo: 'a13-grant-valid-to', grantReason: 'a13-grant-reason', saveGrants: 'a13-save-grants',
   },
   a17: {
     row: 'a17-row',
@@ -266,6 +275,42 @@ export const TESTIDS = {
     editDialog: 'dialog-edit-attendance', editHours: 't2-edit-hours', editReason: 't2-edit-reason', editNote: 't2-edit-note',
     manualReason: 't2-manual-reason', manualNote: 't2-manual-note',
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
+    approvalPath: 't2-approval-path', completedApproval: 't2-completed-approval', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
+    routeDestination: 't2-route-destination-1', routeDestinationNext: 't2-route-destination-2',
+  },
+  t16: {
+    client: 't16-client', site: 't16-site', department: 't16-department', dateFrom: 't16-date-from', dateTo: 't16-date-to',
+    station: 't16-station', changedOnly: 't16-changed-only', returnedTable: 't16-returned', waitingTable: 't16-waiting', row: 't16-row', open: 't16-open',
+    sheetDialog: 'dialog-t16-sheet', workerRow: 't16-worker', approvalPath: 't16-approval-path', approveOpen: 't16-approve-open',
+    changes: 't16-changes', changesToggle: 't16-changes-toggle',
+    rejectOpen: 't16-reject-open', rejectReason: 't16-reject-reason', rejectNote: 't16-reject-note', route: 't16-route',
+    routeDestinationNext: 't16-route-destination-2-input',
+    history: 't16-history', historyRow: 't16-history-row', historyPrevious: 't16-history-previous', historyNext: 't16-history-next', batch: 't16-batch', batchRoute: 't16-batch-route',
+    batchReason: 't16-batch-reason', batchDialog: 'dialog-t16-batch', approveDialog: 'dialog-t16-approve',
+    rejectDialog: 'dialog-t16-reject', editWorker: 't16-edit-worker', editDialog: 'dialog-t16-edit',
+    editHours: 't16-edit-hours', editReason: 't16-edit-reason', editNote: 't16-edit-note', previous: 't16-previous', next: 't16-next',
+  },
+  c1: {
+    date: 'c1-date', department: 'c1-department', batch: 'c1-batch', sheet: 'c1-sheet', row: 'c1-row', path: 'c1-approval-path',
+    changes: 'c1-changes', changesToggle: 'c1-changes-toggle', approveOpen: 'c1-approve-open', rejectOpen: 'c1-reject-open', historyOpen: 'c1-history-open', workerTable: 'c1-worker-table', workerRow: 'c1-worker-row',
+    approveDialog: 'dialog-c1-approve', route: 'c1-route', rejectDialog: 'dialog-c1-reject', rejectReason: 'c1-reject-reason', rejectNote: 'c1-reject-note',
+    batchDialog: 'dialog-c1-batch', batchStation: 'c1-batch-station', batchRoute: 'c1-batch-route', batchReason: 'c1-batch-reason',
+    history: 'c1-history', historyRow: 'c1-history-row',
+  },
+  c2: {
+    date: 'c2-period', department: 'c2-department', batch: 'c2-batch', sheet: 'c2-sheet', row: 'c2-row', path: 'c2-approval-path',
+    changes: 'c2-changes', changesToggle: 'c2-changes-toggle', approveOpen: 'c2-approve-open', rejectOpen: 'c2-reject-open', historyOpen: 'c2-history-open', workerTable: 'c2-worker-table', workerRow: 'c2-worker-row',
+    approveDialog: 'dialog-c2-approve', route: 'c2-route', rejectDialog: 'dialog-c2-reject', rejectReason: 'c2-reject-reason', rejectNote: 'c2-reject-note',
+    batchDialog: 'dialog-c2-batch', batchStation: 'c2-batch-station', batchRoute: 'c2-batch-route', batchReason: 'c2-batch-reason',
+    history: 'c2-history', historyRow: 'c2-history-row',
+  },
+  a14: {
+    client: 'a14-client', create: 'a14-create', createForClient: 'a14-create-for-client', versions: 'a14-versions',
+    version: 'a14-version', detail: 'a14-detail', fork: 'a14-fork', editLive: 'a14-edit-live', dialog: 'dialog-a14-chain', save: 'a14-save', saveStation: 'a14-save-station',
+    name: 'a14-name', validFrom: 'a14-valid-from', stations: 'a14-stations', station: 'a14-station',
+    moveUp: 'a14-move-up', moveDown: 'a14-move-down', remove: 'a14-remove', kind: 'a14-kind', role: 'a14-role',
+    required: 'a14-required', mode: 'a14-mode', sla: 'a14-sla', escalation: 'a14-escalation', preview: 'a14-preview',
+    add: 'a14-add', coverageRow: 'a14-coverage-row',
   },
   t4: {
     personSearch: 't4-person-search', personSearchInput: 't4-person-search-input', personSearchOption: 't4-person-search-option',
@@ -279,16 +324,17 @@ export const TESTIDS = {
     overlapDates: 't4-overlap-dates', sameDateOverlapSeconds: 't4-same-date-overlap-seconds',
     crossDateOverlapSeconds: 't4-cross-date-overlap-seconds',
     correctedBadge: 't4-corrected-badge',
+    approvalPath: 't4-approval-path', changes: 't4-changes', changesToggle: 't4-changes-toggle',
   },
   t5: { downloadReport: 't5-download-report' },
   t3: {
     reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
   },
   t8: {
-    reason: 't8-reason', note: 't8-note', error: 't8-error',
+    reason: 't8-reason', kind: 't8-kind', note: 't8-note', error: 't8-error',
   },
   t10: {
-    manualReason: 't10-manual-reason', manualNote: 't10-manual-note', signError: 't10-sign-error',
+    manualReason: 't10-manual-reason', manualNote: 't10-manual-note', signError: 't10-sign-error', rejectionReceipt: 't10-rejection-receipt',
   },
   t6: {
     screen: 'screen-t6', pairExisting: 't6-pair-existing', completeOut: 't6-complete-out', completeIn: 't6-complete-in',
@@ -422,6 +468,7 @@ export const TESTIDS = {
   },
   b1: {
     billingClassificationRefusal: 'b1-billing-classification-refusal',
+    billingApprovalIncomplete: 'b1-billing-approval-incomplete',
     overlapRefusal: 'b1-overlap-refusal',
   },
   r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail', month: 'r7-month', person: 'r7-person', row: 'r7-row' },

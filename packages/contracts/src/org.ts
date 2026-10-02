@@ -208,8 +208,6 @@ export const createCommercialContractSchema = z
     invoice_template_id: id.nullable().default(null),
     special_month_billing_face: z.enum(SPECIAL_MONTH_BILLING_FACES).default('value'),
     billable_default: z.boolean().default(true),
-    /** A-1 shows it; phase 6 reads it as the gate on the client-approval station. */
-    client_approval_enabled: z.boolean().default(false),
     /**
      * §5.8 "per contract": a client with a two-week shutdown crew and one with a five-year
      * contract do not need the same re-verification cadence. Copied onto the external user
@@ -247,7 +245,6 @@ export const commercialContractSuccessorSchema = z
     invoice_template_id: id.nullable().optional(),
     special_month_billing_face: z.enum(SPECIAL_MONTH_BILLING_FACES).optional(),
     billable_default: z.boolean().optional(),
-    client_approval_enabled: z.boolean().optional(),
     external_reverify_days: z.int().min(1).max(3650).optional(),
     correction_policy: z.enum(CORRECTION_POLICIES).nullable().optional(),
     status: z.enum(CLIENT_STATUSES).optional(),
@@ -291,7 +288,6 @@ export type CommercialContractRow = {
   holiday_recognition_policy_id: string | null
   special_month_billing_face: SpecialMonthBillingFace
   billable_default: boolean
-  client_approval_enabled: boolean
   external_reverify_days: number
   /** The predecessor this row replaced — `null` on the first version of a code. */
   supersedes_commercial_contract_id: string | null

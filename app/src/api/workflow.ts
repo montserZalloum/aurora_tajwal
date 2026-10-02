@@ -5,6 +5,7 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
+import { approvalStationRowSchema, approvalStatsResponseSchema } from '@tajwal/contracts'
 import type {
   ApprovalChainWithStations,
   ApprovalStationRow,
@@ -40,13 +41,8 @@ import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type ListResponse } fro
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
- * Three rulings this module is built against (pinned by `app/test/pages/a14.spec.tsx` /
- * `a19.spec.tsx`):
- *
- *   `PUT /approval-chains/{id}` never edits `client_approval_enabled` in place — it
- *   FORKS a new dated chain (`updateApprovalChainSchema` — EXACTLY
- *   `{client_approval_enabled, valid_from}`, never a PATCH, chain.ts:104-116). A-14's
- *   client-approval toggle is `useForkChain`, not a field on some other mutation.
+ * The chain contract carries a complete station list plus validity date for version forks;
+ * A-14 no longer exposes the retired client-approval toggle.
  *
  *   `PUT /approval-chains/{id}/stations/{sid}` (`updateStationSchema` — EXACTLY
  *   `{role_id, allows_dual, rotating, turnaround_sla_hours, escalates_to_role_id}`,
@@ -86,6 +82,7 @@ export type ChainsListParams = Omit<ChainsQuery, 'page' | 'limit'> & { page?: nu
 /** Approval-station kind → Arabic label — A-14/A-19's one shared map (tones and icons
  *  stay page-local). */
 export const STATION_KIND_AR: Record<StationKind, string> = {
+  preparer: 'مُعِدّ',
   supervisor: 'مشرف',
   client_rep: 'ممثل العميل',
   hr: 'موارد بشرية',
@@ -182,9 +179,8 @@ export function useCreateChain(): UseMutationResult<
 
 /**
  * `PUT /approval-chains/{id}` — FORKS a new dated chain, never an in-place edit
- * (`updateApprovalChainSchema`, EXACTLY `{client_approval_enabled, valid_from}`).
- * A-14's client-approval toggle is this mutation; a 409 `ChainOverlap` surfaces on
- * `.error` for the page to show verbatim.
+ * (`updateApprovalChainSchema`, complete station list plus `valid_from`). Overlap
+ * validation returns 422 `ValidationFailed` with field errors.
  */
 export function useForkChain(): UseMutationResult<
   ApprovalChainWithStations,
@@ -218,8 +214,8 @@ export function useUpdateStation(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ chainId, stationId, body }: { chainId: string; stationId: string; body: UpdateStationInput }) =>
-        api.put<ApprovalStationRow>(`/approval-chains/${chainId}/stations/${stationId}`, body),
+      mutationFn: async ({ chainId, stationId, body }: { chainId: string; stationId: string; body: UpdateStationInput }) =>
+        approvalStationRowSchema.parse(await api.put<unknown>(`/approval-chains/${chainId}/stations/${stationId}`, body)),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },
@@ -253,7 +249,7 @@ export function useApprovalStats(
   return useQuery(
     {
       queryKey: KEYS.stats(departmentId),
-      queryFn: () => api.get<ApprovalStatsResponse>(qs ? `/approvals/stats?${qs}` : '/approvals/stats'),
+      queryFn: async () => approvalStatsResponseSchema.parse(await api.get<unknown>(qs ? `/approvals/stats?${qs}` : '/approvals/stats')),
       enabled: hasProvider && (options?.enabled ?? true),
     },
     client,

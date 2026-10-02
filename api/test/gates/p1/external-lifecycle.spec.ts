@@ -301,7 +301,8 @@ describe('A-18 · invite: external REQUIRES a client, staff REFUSES one', () => 
         'admin',
       ),
     ).rejects.toThrow(/client_id/)
-    expect(await countOf('SELECT count(*)::text AS count FROM user_account')).toBe(0)
+    // The reserved job actor is a real FK target; this assertion is about human accounts.
+    expect(await countOf('SELECT count(*)::text AS count FROM user_account WHERE is_system = false')).toBe(0)
   })
 
   it('creates the invited account, its link and a hashed 72-hour token', async () => {
@@ -665,9 +666,9 @@ describe('A-18 · commercial-contract expiry suspends its reps in ONE transactio
     await ownerPool().query(
       `INSERT INTO commercial_contract
          (id, legal_entity_id, client_id, code, valid_from, valid_to,
-          special_month_billing_face, billable_default, client_approval_enabled,
+          special_month_billing_face, billable_default,
           external_reverify_days, status, created_by)
-       VALUES ($1, $2, $3, $4, DATE '2026-01-01', NULL, 'value', true, false, 90,
+       VALUES ($1, $2, $3, $4, DATE '2026-01-01', NULL, 'value', true, 90,
                'active', 'gate')`,
       [secondContractId, org.legalEntityId, org.clientId, 'CMC-01-SECOND'],
     )

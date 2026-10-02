@@ -122,10 +122,8 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  *   structurally different answers, and a screen that renders the second as the first tells
  *   somebody a flip is free.
  *
- *   The re-open list states `reopen_source` verbatim — `NoApprovals` — beside a note that
- *   approvals arrive in «المرحلة الثالثة» and «المرحلة السادسة». An empty list alone reads
- *   as "nothing will re-open"; beside its source it reads as "nothing can be known yet",
- *   which is the true statement (`approval-reopen-source.ts` says so in its own words).
+ *   The touched-sheet list comes from current approval instances. Completed sheets say
+ *   they may restart if content changes; in-flight sheets say they receive a change marker.
  *
  *   An `over_16h` transition day carries «يتجاوز 16 ساعة» (FR-ATT-9's alert, which phase 3
  *   raises and which must not block — the flip is a decision somebody with the authority
@@ -343,7 +341,7 @@ function previewReport(over: Partial<FlipPreviewReport> = {}): FlipPreviewReport
     hours_deltas: [HOURS_DELTA],
     pay_impact: [PAY_INDICATIVE],
     reopen_days: [],
-    reopen_source: 'NoApprovals',
+    reopen_source: 'ApprovalStations',
     inputs_hash: INPUTS_HASH,
     expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     ...over,
@@ -1461,31 +1459,18 @@ describe('the pay delta is indicative, and «not computed» is not a zero', () =
 
 // ── the re-open list ────────────────────────────────────────────────────────
 
-describe('the empty re-open list is shown beside the source that produced it', () => {
-  it('names `NoApprovals` and the phases that will fill it', async () => {
+describe('the flip preview describes touched approval instances', () => {
+  it('does not promise re-opening when no current approval instance is found', async () => {
     serveSeededState()
     mount()
     await requestPreview()
 
-    // PRD §5.2.2: «every touched approved day re-enters approval at its first station».
-    // Approvals exist from phases 3 and 6; phase 2 ships the interface and the honest no-op.
-    // An empty list ON ITS OWN reads as «nothing will re-open» — a promise. Beside its source
-    // it reads as «nothing can be known yet», which is the true statement and the one the
-    // person confirming the flip needs, because the flip is irreversible and the days it
-    // touches are somebody's approved month.
     await waitFor(() =>
-      expect(
-        bodyText(),
-        'the re-open list does not name `reopen_source` — an empty list without it is a promise ' +
-          'the system cannot keep until phases 3 and 6',
-      ).toContain('لا توجد محطات اعتماد'),
+      expect(bodyText(), 'the preview must render its server-provided empty state').toContain(
+        'لا توجد كشوف مرتبطة بعقود العاملين المتأثرين',
+      ),
     )
-    expect(bodyText(), 'the note does not say which phase brings approval stations').toMatch(
-      /المرحلة (الثالثة|3)/,
-    )
-    expect(bodyText(), 'the note does not say which phase brings site sign-off').toMatch(
-      /المرحلة (السادسة|6)/,
-    )
+    expect(bodyText(), 'the old phased-rollout explanation remains visible').not.toMatch(/المرحلة الثالثة|المرحلة السادسة/)
 
     // The prototype states a REASON for the emptiness that no endpoint ever computed — it
     // derives one from a hard-coded «آخر يوم مُقفَل» of 2026-08-25. That sentence is a claim
@@ -1496,7 +1481,7 @@ describe('the empty re-open list is shown beside the source that produced it', (
     ).not.toContain('الشهر المتأثر يقع بالكامل بعد آخر يوم مُقفَل')
   })
 
-  it('renders the days a real source names, and drops NoApprovals when it is not the source', async () => {
+  it('distinguishes completed sheets from sheets still in the chain', async () => {
     serveSeededState()
     const firstDay = `${PERIOD}-02`
     const secondDay = `${PERIOD}-03`
@@ -1504,28 +1489,22 @@ describe('the empty re-open list is shown beside the source that produced it', (
       previewReport({
         reopen_source: 'ApprovalStations',
         reopen_days: [
-          { employment_contract_id: CONTRACT_ID, date: firstDay, station: 'مهندس القسم' },
-          { employment_contract_id: CONTRACT_ID, date: secondDay, station: 'مشرف الموقع' },
+          { employment_contract_id: CONTRACT_ID, date: firstDay, station: 'supervisor', approval_state: 'completed' },
+          { employment_contract_id: CONTRACT_ID, date: secondDay, station: 'supervisor', approval_state: 'in_chain' },
         ],
       }),
     ]
     mount()
     await requestPreview()
 
-    // THE POSITIVE CONTROL for the case above: a screen with the empty state and the words
-    // «NoApprovals» hard-coded into it passes that one and fails this one. Phase 2's server
-    // always answers `NoApprovals` — `createApprovalReopenSource()` returns the no-op — so
-    // what this proves is not that approvals exist, but that the screen is READING the field
-    // instead of describing it.
     await waitFor(() =>
       expect(bodyText(), 'the re-open days the server listed are not on screen').toContain(
         displayed(firstDay),
       ),
     )
     expect(bodyText(), 'the second re-open day is missing').toContain(displayed(secondDay))
-    expect(bodyText(), 'the station that approved the day is not named').toContain('مهندس القسم')
-    expect(bodyText(), 'the source is still reported as the phase-2 no-op').not.toContain('لا توجد محطات اعتماد')
-    expect(bodyText(), 'the source that produced this list is not named').toContain('محطات الاعتماد')
+    expect(bodyText(), 'a completed sheet must be described as a possible restart').toContain('قد تُعاد إلى المُعِدّ إذا تغيّر محتوى الكشف')
+    expect(bodyText(), 'an in-flight sheet must be described as receiving a change marker').toContain('سيظهر مؤشر التغيير عند مشرف')
   })
 })
 

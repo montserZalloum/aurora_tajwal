@@ -200,7 +200,6 @@ async function readVersion(id: string): Promise<number> {
 type RecordSnapshot = {
   version: number
   payable_seconds: number
-  status: string
   device_seconds: number
 }
 
@@ -209,7 +208,7 @@ type RecordSnapshot = {
  *  `record_id`), so the before/after image can only come from here. */
 async function readRecordSnapshot(id: string): Promise<RecordSnapshot | undefined> {
   const { rows } = await ownerPool().query<RecordSnapshot>(
-    'SELECT version, payable_seconds, status, device_seconds FROM attendance_record WHERE id = $1',
+    'SELECT version, payable_seconds, device_seconds FROM attendance_record WHERE id = $1',
     [id],
   )
   return rows[0]
@@ -234,8 +233,8 @@ describe(
     'HTTP and no fixture write (GREEN today: the trigger already ships in 0301)',
   () => {
     it(
-      'bumps version by exactly one on an UPDATE to each of device_seconds, entry_date, ' +
-        'employment_contract_id, manual_in_at, manual_out_at, source_flag and status — and ' +
+        'bumps version by exactly one on an UPDATE to each of device_seconds, entry_date, ' +
+        'employment_contract_id, manual_in_at, manual_out_at and source_flag — and ' +
         'INSERT itself starts at 1 (0301:91)',
       async () => {
         const contract1 = await seedContractFixture({ n: 1 })
@@ -255,7 +254,6 @@ describe(
           deviceSeconds: 28_800,
           payableSeconds: 0,
           sourceFlag: 'آلي',
-          status: 'captured',
         })
         expect(record.version, 'INSERT starts at 1 (0301:91)').toBe(1)
 
@@ -285,15 +283,10 @@ describe(
           "UPDATE attendance_record SET source_flag = 'يدوي' WHERE id = $1",
           [record.id],
         )
-        await bumpAndCheck(
-          'status',
-          "UPDATE attendance_record SET status = 'approved' WHERE id = $1",
-          [record.id],
-        )
         // manual_in_at and manual_out_at travel TOGETHER (attendance_record_manual_pair,
         // 0301:101-103) — both NULL to both non-NULL in one statement is the only legal move
         // from where this row started. This combined move alone would leave manual_in_at's
-        // membership in the seven UNPINNED: deleting its clause from attendance_record_touch()
+        // membership in the six source columns UNPINNED: deleting its clause from attendance_record_touch()
         // would still bump version here, because manual_out_at's own clause fires on the same
         // statement. The solo manual_out_at step right after it, and the solo manual_in_at step
         // further below, are what make each column's membership independently checkable.
@@ -330,12 +323,13 @@ describe(
           [record.id, contract2.id],
         )
 
-        // EIGHT statements for SEVEN columns, on purpose: device_seconds, source_flag, status,
+        // SEVEN statements for SIX source columns, on purpose: device_seconds and source_flag,
         // the combined manual_in_at + manual_out_at move, manual_out_at alone, manual_in_at
         // alone, entry_date and employment_contract_id — manual_in_at and manual_out_at each
         // get their own solo step so neither column's membership rides on the other's clause
-        // in attendance_record_touch().
-        expect(expectedVersion, 'all seven columns exercised, each independently checkable').toBe(9)
+        // in attendance_record_touch(). Workflow status moved to daily_sheet/approval_instance
+        // and is no longer an attendance_record source column.
+        expect(expectedVersion, 'all six source columns exercised, each independently checkable').toBe(8)
       },
     )
 
@@ -448,7 +442,6 @@ describe(
               deviceSeconds: 28_800,
               payableSeconds: 28_800,
               sourceFlag: 'آلي',
-              status: 'captured',
             })
             expect(record.version, 'INSERT starts at 1 (0301:91)').toBe(1)
 
@@ -464,19 +457,11 @@ describe(
               coversTo: dateOf(JULY, 31),
             })
 
-            // THE CENTRAL EDIT. `status` is one of the seven named columns (0301:320-326) —
-            // chosen deliberately over the field THIS SCENARIO'S OWN command corrects
-            // (payable_seconds, via to_seconds): PD-156/R-43's whole point is that the
-            // (PD-452, 0602: `approved` stands in for the central status change — the six
-            // phase-3 status values were never written and are gone from the CHECK.)
-            // natural central edit is not merely outside the seven, it is STRUCTURALLY
-            // outside it, so the correction below could never serve double duty as its own
-            // precondition. `PUT /attendance/{id}` (P3-T11's) does not exist yet, so a raw
-            // UPDATE is the only way to construct "somebody in the office edited this record
-            // centrally" today — standing in for a real central action (a supervisor's own
-            // sign-off, an HR correction) that has no service to drive it yet.
+            // A central source-field edit is deliberately distinct from the tablet's
+            // payable correction. The status display projection was retired by PD-657;
+            // source_flag remains an input and still advances the optimistic version.
             await ownerPool().query(
-              "UPDATE attendance_record SET status = 'approved' WHERE id = $1",
+              "UPDATE attendance_record SET source_flag = 'مصلح' WHERE id = $1",
               [record.id],
             )
             const versionAfterCentralEdit = await readVersion(record.id)
@@ -486,7 +471,7 @@ describe(
             // whether the conflict fired for the right reason or did not fire at all.
             expect(
               versionAfterCentralEdit,
-              'a status UPDATE must bump version by one (0301:320-326)',
+              'a central source-field edit must bump version by one (0301:320-326)',
             ).toBe(2)
 
             // THE TABLET'S COMMAND — captured BEFORE the central edit, carrying the STALE
@@ -580,7 +565,8 @@ describe(
               afterReply.version,
               'a conflict does not touch the record at all — still exactly the central edit\'s version, never a third',
             ).toBe(2)
-            expect(afterReply.status).toBe('approved')
+            // Approval no longer projects onto attendance_record; the day-level approval
+            // predicate is covered by the workflow/payroll/billing gate specs.
 
             const { rows: adjustmentRows } = await ownerPool().query<{ n: string }>(
               'SELECT count(*)::text AS n FROM attendance_adjustment WHERE attendance_record_id = $1',

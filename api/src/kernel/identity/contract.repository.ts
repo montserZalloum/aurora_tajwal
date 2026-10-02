@@ -7,6 +7,7 @@ import type {
   PayRateKind,
 } from '@tajwal/contracts'
 import type { Tx } from '../../platform/db/tx.js'
+import { contractDaysMovedHooks } from './contract-days-moved-hooks.js'
 import { scoped, type ScopeContext } from '../iam/index.js'
 
 /**
@@ -626,6 +627,18 @@ export async function moveDaysToSuccessor(
   },
 ): Promise<void> {
   const { predecessorId, successorId, from } = input
+  const { rows: daysBeforeMove } = await tx.query<{
+    id: string
+    legal_entity_id: string
+    department_id: string | null
+    entry_date: string
+  }>(
+    `SELECT id, legal_entity_id, department_id, entry_date::text AS entry_date
+       FROM attendance_record
+      WHERE employment_contract_id = $1 AND entry_date >= $2::date
+      ORDER BY id FOR UPDATE`,
+    [predecessorId, from],
+  )
   for (const table of [
     'attendance_record',
     'punch_pair',
@@ -672,6 +685,30 @@ export async function moveDaysToSuccessor(
         AND (valid_to IS NULL OR valid_to > $2::date)`,
     [predecessorId, from],
   )
+  if (daysBeforeMove.length > 0) {
+    const legalEntityId = daysBeforeMove[0]!.legal_entity_id
+    const sheetKeys = new Map<string, { departmentId: string; sheetDate: string }>()
+    for (const day of daysBeforeMove) {
+      if (day.department_id !== null) {
+        sheetKeys.set(`${day.department_id}|${day.entry_date}`, {
+          departmentId: day.department_id,
+          sheetDate: day.entry_date,
+        })
+      }
+      if (input.successorDepartmentId !== null) {
+        sheetKeys.set(`${input.successorDepartmentId}|${day.entry_date}`, {
+          departmentId: input.successorDepartmentId,
+          sheetDate: day.entry_date,
+        })
+      }
+    }
+    await contractDaysMovedHooks.run({
+      tx,
+      legalEntityId,
+      attendanceRecordIds: daysBeforeMove.map((day) => day.id),
+      sheetKeys: [...sheetKeys.values()],
+    })
+  }
 }
 
 /**

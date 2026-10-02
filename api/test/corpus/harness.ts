@@ -34,9 +34,11 @@ import {
   type PayrollMonthFixture,
   type PayrollRuleLayer,
 } from '../fixtures/p5/index.js'
+import { loadPayrollReasonCodes } from '../../db/seed/p5/reason-codes.js'
 import { ownerPool } from '../setup.js'
 import { legalCoverHoursFor } from './cover-hours.js'
 import { columnLineTypes, columnMeasure, corpusProfileFor, leaveColumnKindOf } from './profiles.js'
+import { completeDepartmentDaysFixture } from '../fixtures/approval/complete-sheets.js'
 
 type DecValue = InstanceType<typeof Dec>
 
@@ -802,9 +804,13 @@ export async function loadInputs(unit: CorpusUnit, entity: CorpusEntity): Promis
         // 05/shutdown has one department across two months; let the caller classify that
         // complete department-month once after all 456 people are seeded instead of making
         // one nearly identical classification run for every person and half-month.
-        const month = await seedPayrollMonthFixture(
-          unit.ref === '05/shutdown' ? { ...options, classify: false } : options,
-        )
+        const month = await seedPayrollMonthFixture({
+          ...options,
+          ...(unit.ref === '05/shutdown' ? { classify: false } : {}),
+          // Corpus employees share department-day sheets. Complete them once after every
+          // row and the profile's classification are final, through the approval engine.
+          approvalState: 'unsigned',
+        })
         org = month.org
         departmentId = departmentId ?? month.department.id
         if (employee.pay_allowance && isPositiveMoney(employee.pay_allowance)) {
@@ -1274,6 +1280,8 @@ export type CorpusRun = {
   lines: CorpusRunLine[]
   /** Per-person notes the report reads (`no slip`, settle failures, unseeded persons). */
   notes: string[]
+  /** PD-578 decisions the harness made before starting the final payment version. */
+  negativeNetCarryForwards?: Array<{ personKey: string; amount: string }>
   /** Set when `start` itself threw (an ENGINE failure): kept across the override re-collection. */
   failure?: string
 }
@@ -1581,23 +1589,29 @@ export async function collectRunLines(
 }
 
 /**
- * PD-401 item 4: the payment version for the unit's period — named by
- * `{department_id, year_month}` (PD-400) or by the cycle (05/shutdown) — then assemble
- * and settle every person, then collect the lines. A per-person settle failure is a
- * note, never a throw: the harness must reach the diff.
+ * PD-401 item 4: create and compute the payment version for the unit's period — named by
+ * `{department_id, year_month}` (PD-400) or by the cycle (05/shutdown). `loadExceptions`
+ * applies the unit's declared workbook inputs while that run is completed but unfrozen,
+ * then freezes it and assembles/settles every person from that frozen payment version.
  */
 export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<CorpusRun> {
   const runService = createPayrollRunService()
-  const settlementService = createSettlementService()
   const ctx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: context.entity.id }
+  const startInput = context.cycleId
+    ? { pay_cycle_id: context.cycleId, version_kind: 'payment' as const }
+    : { department_id: context.departmentId, year_month: context.period, version_kind: 'payment' as const }
+  const cycleInput = unit.inputs.cycle as { halves?: Array<{ year_month: string }> } | null
+  const approvalPeriods = context.cycleId && cycleInput?.halves?.length
+    ? [...new Set(cycleInput.halves.map((half) => half.year_month))]
+    : [context.period]
+  const classifier = createClassificationRunner()
+  for (const period of approvalPeriods) {
+    await classifier.run({ scope: 'department', ref: context.departmentId, period }, ctx)
+    await completeDepartmentDaysFixture({ departmentId: context.departmentId, yearMonth: period })
+  }
   let started: { run_id: string }
   try {
-    started = await runService.start(
-      context.cycleId
-        ? { pay_cycle_id: context.cycleId, version_kind: 'payment' }
-        : { department_id: context.departmentId, year_month: context.period, version_kind: 'payment' },
-      ctx,
-    )
+    started = await runService.start(startInput, ctx)
   } catch (error) {
     // An ENGINE failure (not a seeding one) must still produce a report: the failed run is
     // named, every expected cell reads '0', and the diff shows the missing money. The defect
@@ -1615,27 +1629,130 @@ export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<
       failure: `RUN FAILED at start: ${String(error)}`,
     }
   }
-  const notes: string[] = []
-  for (const [personKey, month] of Object.entries(context.months)) {
-    try {
-      const assembled = await settlementService.assemble(
-        context.cycleId
-          ? { pay_cycle_id: context.cycleId, person_id: month.person.id }
-          : { period: context.period, person_id: month.person.id },
-        ctx,
-      )
-      await settlementService.settle(assembled.settlement.id, ctx)
-    } catch (error) {
-      notes.push(`settle failed · ${personKey}: ${String(error)}`)
-    }
+  const negativeNetCarryForwards = await applyCorpusNegativeNetCarryForwards(
+    unit,
+    context,
+    started.run_id,
+    ctx,
+  )
+  if (negativeNetCarryForwards.length > 0) {
+    // BR-9e applies a decision on a fresh payment version. The halted source run stays in
+    // history; the new sequence consumes the applied RC-P08 decision and can be frozen.
+    started = await runService.start(startInput, ctx)
   }
   const collected = await collectRunLines(unit, context, started.run_id)
+  const notes = [...collected.notes]
+  for (const decision of negativeNetCarryForwards) {
+    notes.push(
+      `negative net decision · ${decision.personKey}: applied RC-P08 carry-forward of ${decision.amount}; ` +
+      'the workbook records a negative net payable, PD-578 carries the exact debt to the next open month, ' +
+      'and PD-440/INV-12 keep this month’s payable at zero',
+    )
+  }
   return {
     runId: started.run_id,
     period: unit.profile.period,
     lines: collected.lines,
-    notes: [...notes, ...collected.notes],
+    notes,
+    ...(negativeNetCarryForwards.length === 0 ? {} : { negativeNetCarryForwards }),
   }
+}
+
+/**
+ * A negative workbook `net_payable` records an amount owed by the employee, not money the
+ * product may pay out. In phosphate BQ is −59.62 against the exact −59.6250 slip net; the
+ * BR-9e outcome that preserves that customer treatment is RC-P08 carry-forward. PD-578
+ * posts +X now (net 0) and an active −X obligation in the next open month. The residual
+ * negative BQ is reported as (c) under PD-440/INV-12; the harness never clears the halt by
+ * writing payroll rows directly.
+ */
+async function applyCorpusNegativeNetCarryForwards(
+  unit: CorpusUnit,
+  context: LoadedInputs,
+  runId: string,
+  proposer: HarnessWriteContext,
+): Promise<Array<{ personKey: string; amount: string }>> {
+  const { rows: halted } = await ownerPool().query<{
+    person_id: string
+    period_ref: string
+    net: string
+  }>(
+    `SELECT p.person_id, trim(p.period_ref::text) AS period_ref, SUM(p.net)::text AS net
+       FROM payslip p
+      WHERE p.payroll_run_id = $1 AND p.halt_reason = 'negative_net'
+      GROUP BY p.person_id, p.period_ref
+     HAVING SUM(p.net) < 0
+      ORDER BY p.person_id, p.period_ref`,
+    [runId],
+  )
+  if (halted.length === 0) return []
+
+  const netPayableColumn = Object.entries(unit.profile.column_map)
+    .find(([, mapped]) => mapped === 'net_payable')?.[0]
+  if (!netPayableColumn) {
+    throw new Error(`${unit.ref}: negative-net decision needs a mapped workbook net_payable column`)
+  }
+  const personKeyById = new Map(
+    Object.entries(context.months).map(([personKey, month]) => [month.person.id, personKey]),
+  )
+  await loadPayrollReasonCodes()
+  const { rows: reasonRows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM reason_code
+      WHERE legal_entity_id = $1 AND domain = 'payroll' AND code = 'RC-P08'`,
+    [context.entity.id],
+  )
+  const reason = reasonRows[0]
+  if (!reason) throw new Error(`${unit.ref}: seeded payroll reason RC-P08 is missing`)
+
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+     VALUES ($1, 'staff', $1, $1, 'active', 'corpus-harness')
+     ON CONFLICT (id) DO NOTHING`,
+    [HARNESS_APPROVER_CTX.actorId],
+  )
+  const approver: HarnessWriteContext = { ...HARNESS_APPROVER_CTX, legalEntityId: context.entity.id }
+  const overrides = createPayrollOverrideService()
+  const carryForwards: Array<{ personKey: string; amount: string }> = []
+
+  for (const row of halted) {
+    const personKey = personKeyById.get(row.person_id)
+    if (!personKey) throw new Error(`${unit.ref}: negative-net person ${row.person_id} is outside the corpus fixture`)
+    const fileNetText = unit.expected.cells[`${personKey}:${netPayableColumn}`]
+    if (fileNetText === undefined) {
+      throw new Error(`${unit.ref}: ${personKey} has no expected ${netPayableColumn} net-payable cell`)
+    }
+    const fileNet = new Dec(fileNetText)
+    const sourceNet = new Dec(row.net)
+    const amount = sourceNet.abs()
+    // BQ is a two-decimal bank figure; the engine's source net and carry obligation remain
+    // exact at four decimals. A one-cent ceiling admits that workbook rounding only.
+    if (
+      !fileNet.isNegative() ||
+      !sourceNet.isNegative() ||
+      !fileNet.abs().sub(amount).abs().lte('0.01')
+    ) {
+      throw new Error(
+        `${unit.ref}: no PD-578 carry-forward matches ${personKey}'s file net ${fileNetText} ` +
+        `and engine negative net ${row.net}; review the workbook treatment instead of clearing the halt`,
+      )
+    }
+
+    const proposal = await overrides.propose(
+      {
+        subject: { person_id: row.person_id, period_ref: row.period_ref },
+        applied_value: amount.toString(),
+        reason_code_id: reason.id,
+        note:
+          `Corpus ${unit.ref}: the workbook's negative net payable is a recoverable employee balance; ` +
+          'carry the exact amount to the next open month (PD-578), not as a negative bank payment (PD-440).',
+      },
+      proposer,
+    )
+    await overrides.approve(proposal.id, approver)
+    await overrides.apply(proposal.id, proposer)
+    carryForwards.push({ personKey, amount: amount.toString() })
+  }
+  return carryForwards
 }
 
 /**
@@ -1652,7 +1769,10 @@ export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<
  *   · a `خاصة`/declared-region hour cell with no line (an unproduced leave column) stays
  *     `accepted` — no money line can be invented for an hours column.
  *
- * The lines are RE-COLLECTED here so the diff reads the POST-override amounts.
+ * The payment run remains completed but unfrozen while these inputs are applied. After the
+ * override pass, this function freezes that run, assembles/settles every person from the
+ * frozen payment version, and re-collects lines so the diff reads post-override amounts and
+ * the corresponding settled net_payable.
  */
 export async function loadExceptions(
   unit: CorpusUnit,
@@ -1846,27 +1966,35 @@ export async function loadExceptions(
     }
   }
 
-  // Ruling 3 (T27-C4): an APPLIED override is part of the corpus input, so the
-  // settlement it moves must be re-assembled from the overridden lines. `runUnit`
-  // settles BEFORE any override exists, and `assemble` returns a live settlement as-is,
-  // so a stale `net_payable` otherwise survives every override — the `BU`/`BO`/`BQ`
-  // total then reads (d) with no component able to explain it. Supersede the live
-  // settlement (0518's partial UNIQUE index is over LIVE rows only) and re-assemble +
-  // settle the person from the post-override slips.
-  const touchedPeople = new Set<string>()
-  for (const entry of loaded) {
-    if (entry.outcome !== 'applied') continue
-    const month = context.months[entry.exception.person_key]
-    if (month) touchedPeople.add(month.person.id)
-  }
-  if (touchedPeople.size > 0) {
+  // PD-656: apply all corpus inputs before freezing; settlement selectors now accept only
+  // frozen payment versions. No settlement exists yet, so assemble every person once from
+  // the final post-override slips instead of trying to reopen one after it was settled.
+  if (run.failure === undefined) {
     const settlementService = createSettlementService()
+    const runService = createPayrollRunService()
     const settleCtx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: entity.id }
-    for (const personId of touchedPeople) {
-      try {
-        await settleAfterOverride(settlementService, settleCtx, context, personId, run.runId)
-      } catch (error) {
-        run.notes.push(`re-settle after override failed · ${personId}: ${String(error)}`)
+    let frozen = false
+    try {
+      await runService.freeze(run.runId, settleCtx)
+      frozen = true
+    } catch (error) {
+      const { rows: statusRows } = await ownerPool().query<{
+        status: string
+        halt_reasons: unknown
+      }>('SELECT status, halt_reasons FROM payroll_run WHERE id = $1', [run.runId])
+      const status = statusRows[0]
+      run.notes.push(
+        `freeze failed after corpus overrides (${status?.status ?? 'missing'}; ` +
+        `halt_reasons=${JSON.stringify(status?.halt_reasons ?? null)}): ${String(error)}`,
+      )
+    }
+    if (frozen) {
+      for (const [personKey, month] of Object.entries(context.months)) {
+        try {
+          await settleAfterOverride(settlementService, settleCtx, context, month.person.id, run.runId)
+        } catch (error) {
+          run.notes.push(`settle failed · ${personKey}: ${String(error)}`)
+        }
       }
     }
   }
@@ -1881,13 +2009,9 @@ export async function loadExceptions(
 }
 
 /**
- * PD-417 (T27-C4): a re-assembled settlement for a person whose line an override moved.
- *
- * The override service SUPERSEDES the person's settlement when it applies and — since
- * P5-FIX-09 — returns the superseded settlement's slips to `computed` (status only,
- * PD-374), so the month re-assembles on the post-override lines exactly as spec §2.17's
- * reopen path does. The harness only re-assembles and settles; it never touches a slip's
- * status itself.
+ * PD-656: assemble a person's settlement after the corpus overrides have been applied and
+ * the payment run has frozen. `assemble` then reads the run's final slips through the
+ * frozen-payment selector; the harness never changes slip status directly.
  */
 async function settleAfterOverride(
   service: ReturnType<typeof createSettlementService>,
@@ -2355,7 +2479,10 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
   // PD-434: a one-cent `net_payable` residual is display precision when the person's
   // `gross`/`net` rows carry no (d).
   applyNetPayablePrecision(differences)
-  applyNegativeNetHalt(differences)
+  applyNegativeNetHalt(
+    differences,
+    new Map(run.negativeNetCarryForwards?.map(({ personKey, amount }) => [personKey, amount])),
+  )
   return { unit: unit.ref, run_id: run.runId, differences }
 }
 
@@ -2366,20 +2493,35 @@ export function diffUnit(unit: CorpusUnit, run: CorpusRun): DiffResult {
  * other difference of the person is already bucketed (a)/(b)/(c); an unexplained component
  * keeps the row (d).
  */
-function applyNegativeNetHalt(differences: CellDifference[]): void {
+function applyNegativeNetHalt(
+  differences: CellDifference[],
+  carryForwardByPerson: ReadonlyMap<string, string> = new Map(),
+): void {
+  const totalTypes = new Set(['gross', 'net', 'net_payable'])
   for (const difference of differences) {
-    if (difference.bucket !== 'd' || difference.line_type !== 'net_payable') continue
-    if (difference.halt_reason !== 'negative_net') continue
+    const carryAmount = carryForwardByPerson.get(difference.person_key)
+    const carryForwardTotal = carryAmount !== undefined && totalTypes.has(difference.line_type)
+    if (
+      difference.bucket !== 'd' ||
+      (difference.line_type !== 'net_payable' && !carryForwardTotal)
+    ) continue
+    if (difference.halt_reason !== 'negative_net' && carryAmount === undefined) continue
     const unexplained = differences.some(
       (other) =>
-        other.person_key === difference.person_key && other !== difference && other.bucket === 'd',
+        other.person_key === difference.person_key &&
+        other !== difference &&
+        other.bucket === 'd' &&
+        !(carryAmount !== undefined && totalTypes.has(other.line_type)),
     )
     if (unexplained) continue
     difference.bucket = 'c'
-    difference.reason =
-      `negative net: the file paid ${difference.file} where the system's net is negative once the ` +
-      'deductions the file skipped are posted — the person halts into review_queue(negative_net) ' +
-      '(INV-12 / BR-9d) and the settlement carries no net_payable (PD-440)'
+    difference.reason = carryAmount === undefined
+      ? `negative net: the file paid ${difference.file} where the system's net is negative once the ` +
+        'deductions the file skipped are posted — the person halts into review_queue(negative_net) ' +
+        '(INV-12 / BR-9d) and the settlement carries no net_payable (PD-440)'
+      : `negative net carry-forward: the file records ${difference.file}; RC-P08 adds ${carryAmount} ` +
+        'to this run so the exact balance carries to the next open month while this month’s payable is zero ' +
+        '(PD-578 / PD-440 / INV-12)'
   }
 }
 

@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { TESTIDS } from '../../testids'
 import {
   CalendarCheck, ChevronRight, ChevronLeft, CheckCheck, Edit3, Lock, CheckCircle2,
-  AlertTriangle, Check, FileSignature, Sliders, Wifi, MoonStar,
+  AlertTriangle, FileSignature, Sliders, Wifi, MoonStar,
 } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
-import { Field, Input, Select, Textarea, Stat } from '../../ui/Field'
+import { Field, Input, Select, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
+import { AttendanceAdjustmentDialog } from '../../ui/AttendanceAdjustmentDialog'
 import type { ScreenDef } from '../../nav/screens'
 import type { SourceFlag } from '@tajwal/contracts'
 import {
@@ -24,10 +25,13 @@ import {
   type GridPersonGroup,
   type SuggestedFillRow,
 } from '../../api/attendance'
-import { useDailySheets, useSignSheet } from '../../api/sheets'
-import { ApiError } from '../../api/client'
+import { useApprovalDailySheets, useDailySheetApproval, useRouteSignSheet, useApprovalAct, useUnsignedSheetDays, useAttendanceCorrectionReasons } from '../../api/approval-routing'
+import { Link } from 'react-router-dom'
+import { ApprovalPath } from '../../ui/ApprovalPath'
+import { ApprovalChanges } from '../../ui/ApprovalChanges'
+import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
+import type { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
-import { useReasonCatalogue } from './useReasonCatalogue'
 import { parseHoursDraft } from './hours-draft'
 import { decideCommit, isDayChange, prefillDrafts } from './T02/logic'
 import { cn } from '../../lib/utils'
@@ -38,6 +42,7 @@ import { useSiteDepartmentScope } from './site-department-scope'
 import { useFlash } from '../../lib/use-flash'
 import { usePatternNames } from '../../api/name-resolvers'
 import { manualWriteErrorMessage } from './manual-write-messages'
+import { useMe } from '../../api/auth'
 
 /**
  * T-2 — كشف الدوام اليومي للقسم (`docs/screens.md:100`): one department, one day, on a
@@ -95,7 +100,6 @@ const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emeral
 }
 
 /** The cell editor's reason-code domain (PD-286 — `api/db/seed/catalog.ts:38`). */
-const ADJUST_REASON_DOMAIN = 'attendance_correction'
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 
@@ -113,7 +117,18 @@ type EditingCell = {
   hours: string | null
 }
 
+function unsignedDaysText(count: number): string {
+  const number = new Intl.NumberFormat('ar-JO').format(count)
+  if (count === 0) return 'لا توجد أيام بلا كشف موقَّع'
+  if (count === 1) return 'يوم واحد بلا كشف موقَّع'
+  if (count === 2) return 'يومان بلا كشف موقَّع'
+  if (count <= 10) return `${number} أيام بلا كشف موقَّع`
+  return `${number} يوماً بلا كشف موقَّع`
+}
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const me = useMe()
+  const canReadApprovalChains = me.data?.permissions.includes('workflow.approval_chain.read') === true
   const [siteId, setSiteId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [date, setDate] = useRememberedDay('tajwal.t2.date') // G-12: last day chosen, else today
@@ -139,6 +154,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** DS-59 — set ONLY in the sign mutation's onSuccess, never on the click. */
   const [justSigned, setJustSigned] = useState(false)
   const [signError, setSignError] = useState<string | null>(null)
+  const [missingChainError, setMissingChainError] = useState(false)
+  const [signRoute, setSignRoute] = useState<string[]>([])
   /** Confirm tapped while the sheet list was still landing — see the header note. */
 
   // ── the wired toolbar catalogues (PD-286): first site / first department ──
@@ -150,7 +167,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     deferredDepartmentId,
     catalogueError,
   } = useSiteDepartmentScope({ siteId, departmentId })
-  const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
+  const correctionReasonsQuery = useAttendanceCorrectionReasons(Boolean(deferredDepartmentId))
+  const reasonRows = correctionReasonsQuery.data?.rows ?? []
+  const reasonCodesError = correctionReasonsQuery.isError
+    ? `تعذّر تحميل رموز السبب — ${correctionReasonsQuery.error.messageAr || 'خطأ غير متوقع'}`
+    : correctionReasonsQuery.isSuccess && reasonRows.length === 0
+      ? 'تعذّر تحميل رموز السبب — لا توجد أسباب للتعديل'
+      : null
 
   const period = ym(date)
   const day = dayOfMonth(date)
@@ -163,9 +186,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ONE DEPARTMENT'S sheet, never «every department's for the day»: the list is not asked
   // until the department id is known (a foreign department's signed sheet would otherwise
   // lock this screen, and be the id a sign would post to).
-  const sheetsQuery = useDailySheets({ department: deferredDepartmentId || undefined, date: deferredDepartmentId ? date : undefined })
+  const sheetsQuery = useApprovalDailySheets(deferredDepartmentId || undefined, effectiveSiteId || undefined, date)
   const sheet = sheetsQuery.data?.rows[0] ?? null
-  const sheetLocked = justSigned || (sheet !== null && sheet.status !== 'open')
+  const approvalQuery = useDailySheetApproval(sheet?.id, !!deferredDepartmentId)
+  const approval = approvalQuery.data ?? null
+  const signStartStationId = approval?.action_station_id ?? approval?.chain_stations.find((station) => station.station_kind === 'preparer')?.station_id ?? null
+  const signRouteStatus = approvalRouteStatus(approval?.chain_stations ?? [], approval?.route_options ?? [], signStartStationId, signRoute)
+  const returnedToPreparer = approval?.state === 'returned' && approval.action_station_id !== null &&
+    approval.chain_stations.find((station) => station.station_id === approval.action_station_id)?.station_kind === 'preparer' &&
+    approval.can_edit_returned
+  const sheetLocked = justSigned || (sheet !== null && sheet.status !== 'open' && !returnedToPreparer)
+  const unsignedDaysQuery = useUnsignedSheetDays(deferredDepartmentId || undefined, date, !!deferredDepartmentId)
 
   const flatRows = useMemo<RowEntry[]>(() => {
     const out: RowEntry[] = []
@@ -193,7 +224,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const adjust = useAdjust()
   const acceptOutOfRoster = useAcceptOutOfRoster()
   const suggest = useSuggest()
-  const signSheet = useSignSheet()
+  const signSheet = useRouteSignSheet()
+  const approvalAct = useApprovalAct()
+  const signPending = signSheet.isPending || approvalAct.isPending
   const writePending = manualEntry.isPending || adjust.isPending || acceptOutOfRoster.isPending
 
   // A new (department, day) discards every day-scoped local fact: the suggestion
@@ -209,6 +242,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setDrafts({})
     setJustSigned(false)
     setSignError(null)
+    setMissingChainError(false)
+    setSignRoute([])
     setEditing(null)
   }, [deferredDepartmentId, date])
 
@@ -303,7 +338,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           delete next[entry.row.employment_contract_id]
           return next
         })
-        flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق (BR-16).')
+          flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق.')
       },
       onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّرت كتابة السجل')),
     })
@@ -336,7 +371,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const text = editHours.trim()
     if (text === (ed.hours ?? '')) { setEditing(null); return } // unchanged — no request
     if (ed.recordId !== null && text === '') {
-      setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
+      setEditError('لا يمكن حذف سجل موجود من هذا الحقل؛ اترك الساعات كما هي أو أدخل صفراً.')
       return
     }
     const parsed = parseHoursDraft(text)
@@ -352,7 +387,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         delete next[ed.contractId]
         return next
       })
-      flash('تم تثبيت التعديل وربطه بسجل التدقيق (BR-16).')
+      flash('تم تثبيت التعديل وربطه بسجل التدقيق.')
     }
     if (ed.recordId !== null) {
       // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
@@ -409,20 +444,27 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the sign-off (DS-59 — the lock comes from the server, never from the click) ──
   function confirmSignOff() {
-    if (signSheet.isPending) return
+    if (signPending) return
     setSignError(null)
+    setMissingChainError(false)
     if (sheet) {
-      signSheet.mutate(
-        { id: sheet.id, body: { signed_by: null, note: null } },
-        {
-          onSuccess: () => {
-            setJustSigned(true) // the ONLY place this flag moves — the server answered
-            setSignOffOpen(false)
-            flash('تم اعتماد الكشف وتوقيعه — أُقفل عن التعديل المباشر (DS-59).')
-          },
-          onError: (err) => setSignError(err.messageAr || err.messageEn || 'تعذّر توقيع الكشف'),
-        },
-      )
+      const onSuccess = () => {
+        setJustSigned(true)
+        setSignOffOpen(false)
+        flash(returnedToPreparer ? 'تمت إعادة إرسال الكشف إلى محطته التالية.' : 'تم إرسال الكشف إلى محطة الاعتماد.')
+      }
+      const onError = (err: ApiError) => {
+        setSignError(err.messageAr || 'تعذّر إرسال الكشف')
+        setMissingChainError(err.code === 'ApprovalChainMissing')
+      }
+      if (returnedToPreparer && approval?.action_station_id) {
+        approvalAct.mutate({
+          stationId: approval.action_station_id,
+          body: { subject_kind: 'daily_sheet', subject_ref: sheet.id, decision: 'approve', route: signRoute, note: null },
+        }, { onSuccess, onError })
+      } else {
+        signSheet.mutate({ id: sheet.id, body: { signed_by: null, note: null, route: signRoute } }, { onSuccess, onError })
+      }
     } else {
       // Unreachable from the UI (the buttons are disabled until `sheet` is known) — kept as
       // the belt-and-braces refusal so a stale closure can never post to an unknown id.
@@ -432,7 +474,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** PD-291: the sign action is offered only once the day's sheet row is known. */
   const sheetReady = sheet !== null
   const sheetHint = sheetsQuery.isError
-    ? (sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر تحميل كشف اليوم')
+    ? (sheetsQuery.error.messageAr || 'تعذّر تحميل كشف اليوم')
     : !deferredDepartmentId || sheetsQuery.isPending
       ? 'جارٍ تحميل كشف اليوم…'
       : !sheet
@@ -480,14 +522,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <Badge tone="slate" dot><Lock className="w-3 h-3" />مقفل</Badge>
       ) : (
         <span className="flex items-center gap-2">
-          <Button
-            data-testid={TESTIDS.t2.signOff}
-            variant="primary" touch icon={<CheckCheck className="w-4 h-4" />}
-            onClick={() => { setSignError(null); setSignOffOpen(true) }}
-            disabled={!sheetReady || signSheet.isPending}
+        <Button
+          data-testid={TESTIDS.t2.signOff}
+          variant="primary" touch icon={<CheckCheck className="w-4 h-4" />}
+            onClick={() => { setSignError(null); setMissingChainError(false); setSignRoute([]); setSignOffOpen(true) }}
+            disabled={!sheetReady || signPending}
             title={sheetHint ?? undefined}
           >
-            اعتماد وتوقيع الكشف اليومي
+            {returnedToPreparer ? 'إعادة الإرسال' : 'إرسال الكشف إلى الاعتماد'}
           </Button>
           {sheetHint && (
             <span className="text-[11px] text-slate-500 font-semibold">{sheetHint}</span>
@@ -554,8 +596,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* A failed catalogue read is a visible error, not an empty picker (as T-1/T-3). */}
       {catalogueError && (
         <Callout tone="red" title="تعذّر تحميل دليل المواقع/الأقسام" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
-          {catalogueError.messageAr || catalogueError.messageEn || 'تعذّر الاتصال بالخادم'}
-          {catalogueError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {catalogueError.traceId}</span>}
+          {catalogueError.messageAr || 'تعذّر الاتصال بالخادم'}
         </Callout>
       )}
       {reasonCodesError && (
@@ -582,30 +623,85 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           a callout here, never a crash. */}
       {sheetsQuery.isError && (
         <Callout tone="amber" title="تعذّر تحميل كشف اليوم" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
-          {sheetsQuery.error.messageAr || sheetsQuery.error.messageEn || 'تعذّر الاتصال بالخادم'}
-          {sheetsQuery.error.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {sheetsQuery.error.traceId}</span>}
+          {sheetsQuery.error.messageAr || 'تعذّر الاتصال بالخادم'}
+        </Callout>
+      )}
+      {approvalQuery.isError && (
+        <Callout tone="amber" title="تعذّر تحميل مسار الاعتماد" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          {approvalQuery.error.messageAr || 'تعذّر الاتصال بالخادم'}
         </Callout>
       )}
       {suggest.isError && (
         <Callout tone="amber" title="تعذّر حساب المقترح التلقائي" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
-          {suggest.error.messageAr || suggest.error.messageEn || 'تعذّر الاتصال بالخادم'}
+          {suggest.error.messageAr || 'تعذّر الاتصال بالخادم'}
         </Callout>
       )}
-      {sheetLocked && (
-        <Callout tone="slate" title="الكشف موقَّع" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
-          هذا اليوم اعتُمد وخُتم — التعديل المباشر يتم عبر طلب استرجاع رسمي، وكل تغيير لاحق هو تعديل موثَّق (BR-16).
+      {returnedToPreparer && approval?.latest_rejection && (
+        <Callout tone="amber" title="أُعيد الكشف إليك للتعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          <strong>{approval.latest_rejection.reason_ar}</strong>
+          {approval.latest_rejection.note && <p className="mt-1">{approval.latest_rejection.note}</p>}
+          <p className="mt-2">ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.</p>
+        </Callout>
+      )}
+      {approval?.chain_status === 'missing' && (
+        <Callout tone="amber" title="لا توجد سلسلة اعتماد سارية لهذا العميل" className="shrink-0">
+          أعدّ مسؤول السلاسل المسار قبل إرسال الكشف.
+          {canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to="/admin/approval-chains">إعداد سلسلة الاعتماد</Link>}
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'completed' && (
+        <Callout tone="emerald" title="اكتمل اعتماد الكشف" className="shrink-0" data-testid={TESTIDS.t2.completedApproval}>
+          اعتُمد الكشف من جميع محطات المسار. أي تصحيح الآن يتم عبر شاشة التعديل ويبدأ دورة اعتماد جديدة من المُعِدّ.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'at_station' && (
+        <Callout tone="slate" title="الكشف في مسار الاعتماد" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
+          أُرسل الكشف إلى محطة الاعتماد؛ يمكن متابعة حالته من مساره أدناه.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'returned' && (
+        <Callout tone="amber" title="أُعيد الكشف إلى محطة سابقة" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
+          أعادته محطة اعتماد إلى محطة سابقة لاستكمال المراجعة. يمكن متابعة موقعه الحالي من المسار أدناه.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && approval?.state === 'no_chain' && approval.chain_status !== 'missing' && (
+        <Callout tone="slate" title="لا يوجد مسار اعتماد نشط لهذا الكشف" className="shrink-0">
+          لا يوجد طلب اعتماد جارٍ لهذا الكشف. تظهر تفاصيل التغيير في سجل التغييرات أدناه.
+        </Callout>
+      )}
+      {sheetLocked && !returnedToPreparer && (!approval || approval.state === 'unsigned') && (
+        <Callout tone="slate" title="الكشف مقفل" icon={<Lock className="w-3.5 h-3.5" />} className="shrink-0">
+          لا يمكن تعديل الكشف من هذه الشاشة.
+        </Callout>
+      )}
+      {approval && approval.chain_stations.length > 0 && (
+        <ApprovalPath
+          path={approval.path}
+          stations={approval.chain_stations}
+          currentStationId={approval.current_station_id}
+          currentStationSince={approval.current_station_since}
+          completed={approval.state === 'completed'}
+          readOnly
+          testId={TESTIDS.t2.approvalPath}
+        />
+      )}
+      {approval && approval.change_events.length > 0 && (
+        <ApprovalChanges events={approval.change_events} cycle={approval.cycle} testId={TESTIDS.t2.changes} toggleTestId={TESTIDS.t2.changesToggle} />
+      )}
+      {unsignedDaysQuery.data && (
+        <Callout tone={unsignedDaysQuery.data.count > 0 ? 'amber' : 'emerald'} title="أيام بلا كشف موقَّع" className="shrink-0" data-testid={TESTIDS.t2.unsignedDays}>
+          آخر ٧ أيام: {unsignedDaysText(unsignedDaysQuery.data.count)}.
         </Callout>
       )}
 
       <Card
         title={<span className="flex items-center gap-2">{`جدول الحضور — ${departmentName} — `}<span className="num">{fmtDate(date)}</span>{sheetLocked && <Badge tone="slate">مقفل</Badge>}</span>}
         icon={<CalendarCheck className="w-3.5 h-3.5" />}
-        refId="FR-ATT-11"
         bodyClass="p-0"
         className="flex-1 min-h-0"
         footer={(
           <span className="text-slate-500">
-            الساعات المعروضة هي صافي المدفوع كما احتسبه الخادم — خلية فارغة تعني «لا سجل»، لا صفراً (PRD-INV-7).
+            الساعات المعروضة هي صافي المدفوع كما احتسبه الخادم — الخلية الفارغة تعني عدم وجود سجل.
           </span>
         )}
       >
@@ -615,8 +711,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         ) : gridError ? (
           <Callout tone="red" title="تعذّر تحميل شبكة الدوام" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="m-3">
-            {gridError.messageAr || gridError.messageEn || 'تعذّر الاتصال بالخادم'}
-            {gridError.traceId && <span className="block num text-[10px] mt-1 opacity-70">trace: {gridError.traceId}</span>}
+            {gridError.messageAr || 'تعذّر الاتصال بالخادم'}
           </Callout>
         ) : grid && flatRows.length === 0 ? (
           <EmptyState title="لا توجد صفوف" hint="لا عقود مطابقة في هذا القسم لهذا الشهر." />
@@ -730,7 +825,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                                 data-testid={TESTIDS.t2.acceptOutOfRoster}
                                 variant="secondary" touch className="!px-2.5 text-[11px]"
                                 disabled={cellLocked || cell.record_id === null || acceptOutOfRoster.isPending}
-                                title={cell.record_id === null ? 'لا سجل بعد' : 'قبول دوام خارج الروستر — قرار إيجابي (FR-ATT-6)'}
+                                title={cell.record_id === null ? 'لا سجل بعد' : 'قبول دوام خارج الجدول'}
                                 onClick={() => acceptRow(entry)}
                               >
                                 قبول خارج الروستر
@@ -753,86 +848,75 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         ) : null}
       </Card>
 
-      <Modal
-        data-testid={TESTIDS.t2.editDialog}
+      <AttendanceAdjustmentDialog
+        testId={TESTIDS.t2.editDialog}
         open={!!editing}
-        onClose={() => { if (!writePending) setEditing(null) }}
-        icon={<Sliders className="w-4 h-4 text-blue-400" />}
+        onClose={() => setEditing(null)}
+        pending={writePending}
         title="توثيق وتعديل دوام الموظف"
-        refId="BR-16"
-        width="max-w-lg"
-        footer={(
-          <>
-            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setEditing(null)} disabled={writePending}>إلغاء</Button>
-            <Button data-testid={TESTIDS.t2.save} variant="primary" touch icon={<Check className="w-4 h-4" />} onClick={saveEditor} disabled={writePending}>
-              {writePending ? 'جارٍ الحفظ…' : 'تثبيت التعديل'}
-            </Button>
-          </>
-        )}
-      >
-        {editing && (
-          <>
-            <div className="p-2 bg-blue-50 border border-blue-200 rounded flex items-center justify-between">
-              <div>
-                <div className="font-bold text-blue-950">{editing.name}</div>
-                <div className="text-[10px] text-blue-700">{editing.jobTitle}</div>
-              </div>
-              <Badge tone="blue" mono>{dayOfWeekAr(editing.date)} {fmtDate(editing.date)}</Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="الساعات المعتمدة الجديدة" required>
-                <Input data-testid={TESTIDS.t2.editHours} numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
-              </Field>
-              <Field label="رمز سبب التعديل" required>
-                <Select data-testid={TESTIDS.t2.editReason} value={editReason} onChange={(e) => setEditReason(e.target.value)}>
-                  <option value="">اختر السبب</option>
-                  {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
-                </Select>
-              </Field>
-            </div>
-            <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)">
-              <Textarea data-testid={TESTIDS.t2.editNote} rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
-            </Field>
-            {editError && (
-              <Callout tone="red" title="تعذّر الحفظ" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-                {editError}
-              </Callout>
-            )}
-          </>
-        )}
-      </Modal>
+        icon={<Sliders className="w-4 h-4 text-blue-400" />}
+        personName={editing?.name ?? ''}
+        subtitle={editing?.jobTitle}
+        date={editing?.date}
+        hours={editHours}
+        onHoursChange={setEditHours}
+        hoursTestId={TESTIDS.t2.editHours}
+        reasonId={editReason}
+        onReasonChange={setEditReason}
+        reasons={reasonRows}
+        reasonTestId={TESTIDS.t2.editReason}
+        note={editNote}
+        onNoteChange={setEditNote}
+        noteTestId={TESTIDS.t2.editNote}
+        error={editError}
+        onSave={saveEditor}
+        saveTestId={TESTIDS.t2.save}
+        saveLabel="تثبيت التعديل"
+        touch
+      />
 
       <Modal
         data-testid={TESTIDS.t2.signOffDialog}
         open={signOffOpen}
-        onClose={() => { if (!signSheet.isPending) setSignOffOpen(false) }}
+        onClose={() => { if (!signPending) setSignOffOpen(false) }}
         icon={<FileSignature className="w-4 h-4 text-emerald-400" />}
-        title="اعتماد وتوقيع كشف الدوام اليومي"
-        refId="FR-ATT-7"
-        width="max-w-md"
+        title={returnedToPreparer ? 'إعادة إرسال كشف الدوام' : 'إرسال الكشف إلى الاعتماد'}
+        width="max-w-xl"
         footer={(
           <>
-            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signSheet.isPending}>تراجع</Button>
-            <Button data-testid={TESTIDS.t2.confirmSignOff} variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signSheet.isPending || !sheetReady}>
-              {signSheet.isPending ? 'جارٍ الإرسال…' : 'تأكيد وتوقيع الكشف'}
+            <Button data-testid={TESTIDS.dialog.cancel} variant="secondary" touch onClick={() => setSignOffOpen(false)} disabled={signPending}>تراجع</Button>
+            <Button data-testid={TESTIDS.t2.confirmSignOff} variant="success" touch icon={<CheckCircle2 className="w-4 h-4" />} onClick={confirmSignOff} disabled={signPending || !sheetReady || approvalQuery.isPending || !approval || (!signRouteStatus.complete && approval.chain_status !== 'missing')}>
+              {signPending ? 'جارٍ الإرسال…' : returnedToPreparer ? 'إعادة الإرسال' : 'إرسال الكشف'}
             </Button>
           </>
         )}
       >
+        <p className="mb-3 text-sm text-slate-600">
+          ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.
+        </p>
         <Callout tone="emerald" title="ملخص الكشف الجاهز للاعتماد">
           <div className="grid grid-cols-2 gap-1 num text-[11px] pt-1">
             <span>القسم: <strong>{departmentName}</strong></span>
             <span>اليوم: <strong>{fmtDate(date)}</strong></span>
-            <span>عدد العاملين: <strong>{grid ? grid.total_person_count : '—'}</strong></span>
-            <span>إجمالي الشهر: <strong>{grid ? grid.totals.actual : '—'}</strong></span>
+            <span>عدد العاملين: <strong>{approval ? new Intl.NumberFormat('ar-JO').format(approval.worker_count) : '—'}</strong></span>
+            <span>إجمالي ساعات الكشف: <strong>{approval ? <Num value={approval.payable_seconds / 3600} kind="hours" /> : '—'}</strong></span>
           </div>
         </Callout>
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          بالضغط على «تأكيد وتوقيع»، يُرسَل التوقيع إلى الخادم ويُقفل الكشف عن التعديل المباشر فور تأكيده (DS-59) — إلا بطلب استرجاع رسمي.
-        </p>
+        {approval && (
+          <ApprovalRoutePicker
+            stations={approval.chain_stations}
+            routeOptions={approval.route_options}
+            startStationId={signStartStationId}
+            value={signRoute}
+            onChange={setSignRoute}
+            testId={TESTIDS.t2.route}
+            touch
+          />
+        )}
         {signError && (
           <Callout tone="red" title="تعذّر التوقيع" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
             {signError}
+              {missingChainError && canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to="/admin/approval-chains">إعداد سلسلة الاعتماد</Link>}
           </Callout>
         )}
       </Modal>

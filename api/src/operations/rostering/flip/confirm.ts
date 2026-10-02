@@ -417,10 +417,8 @@ export async function confirmFlip(
     for (const contractId of report.affected_contract_ids) {
       await deps.approvals.reopen(contractId, report.effective_from, flipEventId)
 
-      // P6-T04 ADDITIVE: `ApprovalReopenSource` above stays `NoApprovals` (a landed
-      // phase-2 gate pins `preview.reopen_source` to it — `flip/reopen-hooks.ts`'s own
-      // header) — this is a SEPARATE registry, fired in the SAME transaction, that
-      // actually re-opens the touched approved days' client items and internal chain
+      // P6-T04 ADDITIVE: the confirmation hook is a SEPARATE registry, fired in the SAME
+      // transaction, that re-opens the touched approved days' client items and internal chain
       // position (FR-ROS-6). `contractDepartment` is re-read here (not carried from the
       // `transition_days` loop above) because `affected_contract_ids` is its own list.
       const identity = await contractDepartment(tx, contractId)

@@ -7,7 +7,6 @@ import {
   type QueueSlasResponse,
   type StationKind,
 } from '@tajwal/contracts'
-import { commercialOwnersOf } from '../../kernel/iam/index.js'
 import { collectBlockers, QueueSlaResolver, type PeriodRow } from '../../money/payroll/index.js'
 import {
   escalateOverdueQueueItemsReturning,
@@ -17,22 +16,24 @@ import {
 import { CLASSIFICATION_MISSING_DEFAULTS } from '../../operations/classification/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
-import { toBusinessDate } from '../../platform/time.js'
+import { humanDate } from '../../platform/time.js'
 import { recipientsForRoleWithinScope } from './approval.service.js'
 import type { EscalationJob } from './index.js'
 import { createNotificationRouter } from './notifications.factories.js'
+import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { resolveActiveRoleHoldersInScope } from './notifications/router.js'
+import { reconcileLiveApprovalSheets } from './sheet-recheck.js'
 
 /**
- * `PgEscalationJob` — station SLAs, queue-kind SLAs, client-side aging, `closeBlockers` and
- * `/approvals/stats` (spec §2.6, PD-450, PD-456, PD-465).
+ * `PgEscalationJob` — sheet-instance station SLAs, queue-kind SLAs, `closeBlockers` and
+ * `/approvals/stats` (spec §2.6, PD-656/659).
  *
  * `runStationEscalation` is the WHOLE 15-minute sweep (PD-465): part (a) below is the
  * station-SLA half this task owns outright; part (b) calls phase 3's OWN
  * `escalateOverdueQueueItems` (via its `…Returning` sibling, added additively in
  * `operations/attendance/queues/escalation.job.ts` — see that file's header for why a
  * sibling rather than a changed return type) for the queue-kind half, and adds only the
- * notification phase 3 never wrote. `runClientAging` is the separate client-side sweep.
+ * notification phase 3 never wrote.
  * Both are idempotent on their own `escalated_at IS NULL` guard — a re-run after a partial
  * failure re-escalates nothing already stamped.
  *
@@ -46,127 +47,90 @@ import { resolveActiveRoleHoldersInScope } from './notifications/router.js'
  * implementations.
  */
 
-// ------------------------------------------------------------------- station SLA sweep
+// ------------------------------------------------------------------- sheet-instance SLA sweep
 
-type StationEscalationRow = {
-  record_id: string
-  department_id: string | null
+type DailySheetEscalationRow = {
+  instance_id: string
+  cycle: number
+  daily_sheet_id: string
+  sheet_date: string
+  department_id: string
+  department_name_ar: string
   site_id: string
   client_id: string
   legal_entity_id: string
   escalates_to_role_id: string | null
+  station_kind: StationKind
 }
 
-type RecordSubjectRow = {
-  id: string
-  person_name_ar: string
-  entry_date_label: string
-  department_name_ar: string | null
-}
-
-async function loadRecordSubjects(tx: Tx, recordIds: readonly string[]): Promise<Map<string, RecordSubjectRow>> {
-  if (recordIds.length === 0) return new Map()
-  const { rows } = await tx.query<RecordSubjectRow>(
-    `SELECT ar.id, person.name_ar AS person_name_ar,
-            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
-            department.name_ar AS department_name_ar
-       FROM attendance_record ar
-       JOIN person ON person.id = ar.person_id
-       LEFT JOIN department ON department.id = ar.department_id
-      WHERE ar.id = ANY($1::text[])`,
-    [[...recordIds]],
-  )
-  return new Map(rows.map((row) => [row.id, row]))
-}
-
-/**
- * (a) records `in_chain` whose station has `turnaround_sla_hours` and
- * `asOf − current_station_since > turnaround_sla_hours` (calendar hours, spec §2.6) and
- * `escalated_at IS NULL` — ONE `UPDATE … RETURNING` over the whole set. A station with no
- * `escalates_to_role_id` (the terminal `payroll_intake` station, `seedChainFixture`'s own
- * default) still counts as a breach — `escalated_at` is set and the row is in the returned
- * count — there is simply nobody to notify, so that row's group is skipped below.
- */
-async function sweepStationBreaches(tx: Tx, asOf: string, day: string): Promise<number> {
-  const { rows } = await tx.query<StationEscalationRow>(
-    `UPDATE attendance_record ar
+/** PD-659: the sheet instance owns SLA entry time and idempotency for attendance. */
+async function sweepDailySheetInstanceBreaches(tx: Tx, asOf: string, day: string): Promise<number> {
+  const { rows } = await tx.query<DailySheetEscalationRow>(
+    `UPDATE approval_instance ai
         SET escalated_at = $1::timestamptz
-       FROM approval_station st, site s
-      WHERE ar.current_station_id = st.id
-        AND s.id = ar.site_id
-        AND ar.status = 'in_chain'
-        AND ar.escalated_at IS NULL
+       FROM daily_sheet ds, site s, department d, approval_station st
+      WHERE ai.daily_sheet_id = ds.id
+        AND ds.site_id = s.id AND ds.department_id = d.id
+        AND ai.current_station_id = st.id
+        AND ai.state IN ('at_station', 'returned')
+        AND ai.escalated_at IS NULL
         AND st.turnaround_sla_hours IS NOT NULL
-        AND $1::timestamptz - ar.current_station_since > make_interval(hours => st.turnaround_sla_hours)
-      RETURNING ar.id AS record_id, ar.department_id, ar.site_id, s.client_id, ar.legal_entity_id,
-                st.escalates_to_role_id`,
+        AND $1::timestamptz - ai.current_station_since > make_interval(hours => st.turnaround_sla_hours)
+      RETURNING ai.id AS instance_id, ai.cycle, ds.id AS daily_sheet_id,
+                ds.sheet_date::text AS sheet_date, ds.department_id,
+                d.name_ar AS department_name_ar, ds.site_id, s.client_id,
+                ai.legal_entity_id, st.escalates_to_role_id, st.station_kind`,
     [asOf],
   )
   if (rows.length === 0) return 0
-  const subjects = await loadRecordSubjects(tx, rows.map((row) => row.record_id))
 
-  type Group = {
-    roleId: string
-    departmentId: string | null
-    siteId: string
-    clientId: string
-    legalEntityId: string
-    recordIds: string[]
+  type Group = Omit<DailySheetEscalationRow, 'instance_id' | 'cycle' | 'daily_sheet_id' | 'sheet_date' | 'department_name_ar'> & {
+    sheets: DailySheetEscalationRow[]
   }
   const groups = new Map<string, Group>()
   for (const row of rows) {
-    // A terminal station (no escalation target) still breached — counted above, nobody to tell.
     if (!row.escalates_to_role_id) continue
-    const key = `${row.escalates_to_role_id}|${row.department_id ?? ''}|${row.site_id}|${row.client_id}`
+    const key = `${row.escalates_to_role_id}|${row.department_id}|${row.site_id}|${row.client_id}|${row.legal_entity_id}`
     let group = groups.get(key)
     if (!group) {
-      group = {
-        roleId: row.escalates_to_role_id,
-        departmentId: row.department_id,
-        siteId: row.site_id,
-        clientId: row.client_id,
-        legalEntityId: row.legal_entity_id,
-        recordIds: [],
-      }
+      group = { ...row, sheets: [] }
       groups.set(key, group)
     }
-    group.recordIds.push(row.record_id)
+    group.sheets.push(row)
   }
 
   const router = createNotificationRouter()
   for (const group of groups.values()) {
-    // ONE recipient-resolution query per (department, role) GROUP, never per record — the
-    // same helper `approval.service.ts`'s own reject/reopen notifications already use
-    // (`recipientsForRoleWithinScope`, the covering-scope rule spelled out there).
-    const recipients = await recipientsForRoleWithinScope(tx, group.roleId, {
-      departmentId: group.departmentId,
-      siteId: group.siteId,
-      clientId: group.clientId,
-      legalEntityId: group.legalEntityId,
-    })
-    if (recipients.length === 0) continue
-    for (const recordId of group.recordIds) {
-      // dedupeKey shape: `sla_breach:<record_id>:<day>` — the router (PD-456,
-      // `notifications/router.ts`'s own `dedupeKeyForRecipient`) appends `:<recipient>` per
-      // matched holder, so the stored key ends up `sla_breach:<record_id>:<day>:<recipient>`.
-      // Every one of {kind, entity, day, recipient} is still present and the key is still
-      // unique per (subject, recipient, day) — the router's own append convention decided
-      // the SEGMENT ORDER, not this file.
-      await router.notify(
-        {
-          kind: 'sla_breach',
-          severity: 'warning',
-          entity: { type: 'attendance_record', id: recordId },
-          recipients: { userIds: recipients },
-          titleAr: 'تجاوز مهلة المحطة',
-          bodyAr: `تجاوز السجل ${queueItemSubject(subjects.get(recordId))} المهلة الزمنية المحددة لهذه المحطة`,
-          dedupeKey: `sla_breach:${recordId}:${day}`,
-        },
-        tx,
-      )
+    for (const realm of ['external', 'staff'] as const) {
+      const recipients = await recipientsForRoleWithinScope(tx, group.escalates_to_role_id!, {
+        departmentId: group.department_id,
+        siteId: group.site_id,
+        clientId: group.client_id,
+        legalEntityId: group.legal_entity_id,
+      }, realm)
+      if (recipients.length === 0) continue
+      for (const row of group.sheets) {
+        await router.notify(
+          {
+            kind: 'sla_breach',
+            severity: 'warning',
+            entity: { type: 'daily_sheet', id: row.daily_sheet_id },
+            recipients: { userIds: recipients },
+            titleAr: 'تجاوز كشف الاعتماد المهلة الزمنية',
+            bodyAr: `تجاوز كشف ${row.department_name_ar} بتاريخ ${humanDate(row.sheet_date)} مهلة المحطة المحددة`,
+            link: dailySheetApprovalNotificationLink({
+              id: row.daily_sheet_id,
+              department_id: row.department_id,
+              sheet_date: row.sheet_date,
+            }, realm),
+            dedupeKey: `daily-sheet-sla:${row.instance_id}:${row.cycle}:${day}`,
+            sourceRef: { instance_id: row.instance_id, cycle: row.cycle, daily_sheet_id: row.daily_sheet_id },
+          },
+          tx,
+        )
+      }
     }
   }
-
   return rows.length
 }
 
@@ -325,84 +289,6 @@ async function sweepQueueKindBreaches(tx: Tx, asOf: string, day: string): Promis
   }
 }
 
-// ---------------------------------------------------------------------- client-side aging
-
-type ClientAgingRow = { item_id: string; client_id: string }
-
-/**
- * `client_approval` in `pending`/`reopened` (spec §2.4's two live states — an `approved` or
- * `rejected` item is not aging) with `escalated_at IS NULL` and
- * `asOf − opened_at > the client station's turnaround_sla_hours` → `escalated_at`, and a
- * `client_approval_pending` notification to every ACTIVE `project_manager` scoped to the
- * item's client (`commercialOwnersOf`, `kernel/iam/external.service.ts` — "the commercial
- * owner" the matrix's own comment names, re-exported for this file rather than a second
- * query, PD-450). ONE `UPDATE … RETURNING`, grouped by client — never per item.
- */
-async function sweepClientAging(tx: Tx, asOf: string, day: string): Promise<number> {
-  const { rows } = await tx.query<ClientAgingRow>(
-    `UPDATE client_approval ca
-        SET escalated_at = $1::timestamptz
-       FROM approval_station st, attendance_record ar, site s
-      WHERE ca.station_id = st.id
-        AND ca.attendance_record_id = ar.id
-        AND s.id = ar.site_id
-        AND ca.state IN ('pending', 'reopened')
-        AND ca.escalated_at IS NULL
-        AND st.turnaround_sla_hours IS NOT NULL
-        AND $1::timestamptz - ca.opened_at > make_interval(hours => st.turnaround_sla_hours)
-      RETURNING ca.id AS item_id, s.client_id`,
-    [asOf],
-  )
-  if (rows.length === 0) return 0
-  const { rows: subjectRows } = await tx.query<{
-    id: string
-    person_name_ar: string
-    entry_date_label: string
-    department_name_ar: string | null
-  }>(
-    `SELECT ca.id, person.name_ar AS person_name_ar,
-            to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
-            department.name_ar AS department_name_ar
-       FROM client_approval ca
-       JOIN attendance_record ar ON ar.id = ca.attendance_record_id
-       JOIN person ON person.id = ar.person_id
-       LEFT JOIN department ON department.id = ar.department_id
-      WHERE ca.id = ANY($1::text[])`,
-    [rows.map((row) => row.item_id)],
-  )
-  const clientApprovalSubjects = new Map(subjectRows.map((row) => [row.id, queueItemSubject(row)]))
-
-  const byClient = new Map<string, string[]>()
-  for (const row of rows) {
-    const list = byClient.get(row.client_id) ?? []
-    list.push(row.item_id)
-    byClient.set(row.client_id, list)
-  }
-
-  const router = createNotificationRouter()
-  const businessDate = toBusinessDate(new Date(asOf))
-  for (const [clientId, itemIds] of byClient) {
-    const owners = await commercialOwnersOf(tx, clientId, businessDate)
-    if (owners.length === 0) continue
-    for (const itemId of itemIds) {
-      await router.notify(
-        {
-          kind: 'client_approval_pending',
-          severity: 'warning',
-          entity: { type: 'client_approval', id: itemId },
-          recipients: { userIds: owners },
-          titleAr: 'تأخر موافقة العميل',
-          bodyAr: `تجاوز بند موافقة العميل ${clientApprovalSubjects.get(itemId) ?? 'موافقة العميل'} المهلة الزمنية المحددة`,
-          dedupeKey: `client_approval_pending:${itemId}:${day}`,
-        },
-        tx,
-      )
-    }
-  }
-
-  return rows.length
-}
-
 // ------------------------------------------------------------------------------ close
 
 const PERIOD_COLUMNS = `id, legal_entity_id, department_id, year_month, status, proposed_by,
@@ -448,37 +334,54 @@ type DepartmentStatRow = { department_id: string; sla_breaches: string; blocking
  * expects THIS route, called with no month of its own, to count it on whatever real day the
  * suite runs. Bounding by `date_trunc('month', escalated_at) = date_trunc('month', now())`
  * would pass only in May of whatever year the suite happens to run in and fail every other
- * month — including today. `sla_breaches` therefore counts every `escalated_at IS NOT NULL`
- * row for the department, unbounded by month, so M9 case 4 is green on every date it runs.
+ * month — including today. `sla_breaches` therefore counts every live (`at_station` or
+ * `returned`) row with `escalated_at IS NOT NULL` for the department, unbounded by month,
+ * without counting completed or superseded history.
  */
-async function stats(query: { department_id?: string }): Promise<ApprovalStatsResponse> {
+async function stats(query: { department_id?: string }, legalEntityId: string): Promise<ApprovalStatsResponse> {
   const departmentId = query.department_id ?? null
 
   const { rows: stationRows } = await appPool().query<StationStatRow>(
     `SELECT st.id AS station_id, st.station_kind, st.chain_id,
-            count(ar.id) AS in_flight,
-            count(ar.id) FILTER (
+            count(ai.id) AS in_flight,
+            count(ai.id) FILTER (
               WHERE st.turnaround_sla_hours IS NOT NULL
-                AND now() - ar.current_station_since > make_interval(hours => st.turnaround_sla_hours)
+                AND now() - ai.current_station_since > make_interval(hours => st.turnaround_sla_hours)
             ) AS past_sla
        FROM approval_station st
        JOIN approval_chain ch ON ch.id = st.chain_id
-       LEFT JOIN attendance_record ar ON ar.current_station_id = st.id AND ar.status = 'in_chain'
-      WHERE ($1::text IS NULL OR (ch.scope_kind = 'department' AND ch.scope_ref = $1))
+       LEFT JOIN approval_instance ai ON ai.current_station_id = st.id
+         AND ai.state IN ('at_station', 'returned') AND ai.legal_entity_id = ch.legal_entity_id
+         AND ($1::text IS NULL OR EXISTS (
+           SELECT 1 FROM daily_sheet scoped_sheet
+            WHERE scoped_sheet.id = ai.daily_sheet_id AND scoped_sheet.department_id = $1
+         ))
+      WHERE ch.legal_entity_id = $2
+        AND ch.valid_from <= CURRENT_DATE
         AND (ch.valid_to IS NULL OR ch.valid_to > CURRENT_DATE)
+        AND ($1::text IS NULL OR EXISTS (
+          SELECT 1 FROM department scoped_department
+          JOIN site scoped_site ON scoped_site.id = scoped_department.site_id
+          WHERE scoped_department.id = $1 AND scoped_department.legal_entity_id = $2
+            AND ch.scope_kind = 'client' AND ch.scope_ref = scoped_site.client_id
+        ))
       GROUP BY st.id, st.station_kind, st.chain_id`,
-    [departmentId],
+    [departmentId, legalEntityId],
   )
 
   const { rows: departmentRows } = await appPool().query<DepartmentStatRow>(
     `SELECT d.id AS department_id,
-            (SELECT count(*) FROM attendance_record ar2
-              WHERE ar2.department_id = d.id AND ar2.escalated_at IS NOT NULL) AS sla_breaches,
+            (SELECT count(*) FROM approval_instance ai
+              JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
+              WHERE ds.department_id = d.id AND ai.legal_entity_id = d.legal_entity_id
+                AND ai.state IN ('at_station', 'returned')
+                AND ai.escalated_at IS NOT NULL) AS sla_breaches,
             (SELECT count(*) FROM review_queue_item qi
-              WHERE qi.department_id = d.id AND qi.status <> 'resolved' AND qi.blocks_close) AS blocking_queue_items
+              WHERE qi.legal_entity_id = d.legal_entity_id AND qi.department_id = d.id
+                AND qi.status <> 'resolved' AND qi.blocks_close) AS blocking_queue_items
        FROM department d
-      WHERE $1::text IS NULL OR d.id = $1`,
-    [departmentId],
+      WHERE d.legal_entity_id = $2 AND ($1::text IS NULL OR d.id = $1)`,
+    [departmentId, legalEntityId],
   )
 
   return {
@@ -511,10 +414,8 @@ type QueueSlaStationRow = {
 }
 
 /**
- * `GET /queue-slas` (spec §4, A-19). NOT part of `EscalationJob` (`index.ts` fixes that
- * interface at four methods; adding a fifth is not this lane's to do) — a free function the
- * controller calls directly, the same shape `approval.service.ts`'s own `clientPendingRead`
- * already establishes for a read with no seam on the module's public interface.
+ * `GET /queue-slas` (spec §4, A-19). This read stays a free function called by its
+ * controller; it does not add a method to the escalation job interface.
  */
 export async function queueSlasRead(legalEntityId: string): Promise<QueueSlasResponse> {
   const { rows: entityRows } = await appPool().query<{ code: string }>('SELECT code FROM legal_entity WHERE id = $1', [
@@ -551,15 +452,12 @@ export function createPgEscalationJob(): EscalationJob {
   return {
     async runStationEscalation(tx: Tx, asOf: string): Promise<number> {
       const day = asOf.slice(0, 10)
-      const count = await sweepStationBreaches(tx, asOf, day)
+      await reconcileLiveApprovalSheets(tx, 250)
+      const count = await sweepDailySheetInstanceBreaches(tx, asOf, day)
       await sweepQueueKindBreaches(tx, asOf, day)
       return count
     },
 
-    async runClientAging(tx: Tx, asOf: string): Promise<number> {
-      const day = asOf.slice(0, 10)
-      return sweepClientAging(tx, asOf, day)
-    },
 
     async closeBlockers(periodId: string, tx?: Tx): Promise<CloseBlockersResponse> {
       const run = async (t: Tx): Promise<CloseBlockersResponse> => {

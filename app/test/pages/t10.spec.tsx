@@ -11,7 +11,7 @@ import type {
 } from '@tajwal/contracts'
 import T10OfflineCapture from '../../src/pages/attendance/T10OfflineCapture'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
-import { listOutbox } from '../../src/pwa/outbox'
+import { applyReceipts, enqueueCommands, listOutbox } from '../../src/pwa/outbox'
 import { TESTIDS } from '../../src/testids'
 
 /**
@@ -628,6 +628,8 @@ describe('capture always works, even when the network is genuinely refusing (PRD
     await waitFor(() => expect(outboxDepth()).toBeGreaterThan(before))
     const entries = await listOutbox()
     const manual = entries.find((entry) => entry.command.kind === 'manual_entry')
+    const sheetSign = entries.find((entry) => entry.command.kind === 'sheet_sign')
+    expect(sheetSign?.command.kind === 'sheet_sign' ? sheetSign.command.payload.route : null).toEqual([])
     expect(manual?.command.kind).toBe('manual_entry')
     if (manual?.command.kind === 'manual_entry') {
       expect(manual.command.payload.reason_code_id).toBe(MANUAL_REASON_ID)
@@ -645,6 +647,25 @@ describe('capture always works, even when the network is genuinely refusing (PRD
       'the demo-only "محاكاة الاتصال — للعرض فقط" toggle (T10OfflineCapture.tsx:136-139) is ' +
         'still on screen',
     ).toHaveLength(0)
+  })
+
+  it('shows the server rejection receipt text for a refused offline sheet signature', async () => {
+    const idempotencyKey = 'p5a-t10-sheet-sign-rejected'
+    const rejectionText = 'لا توجد سلسلة اعتماد سارية لهذا العميل'
+    await enqueueCommands([{
+      idempotency_key: idempotencyKey,
+      kind: 'sheet_sign',
+      captured_at: '2026-08-26T08:00:00.000Z',
+      reference_slice_id: '01SLICE000000000000P5AT10',
+      department_id: '01DEPARTMENT00000000P5AT10',
+      sheet_date: TODAY,
+      payload: { signed_by: null, note: null, route: [] },
+    }])
+    await applyReceipts([{ idempotency_key: idempotencyKey, result: 'rejected', rejection_reason: rejectionText }], '2026-08-26T08:15:00.000Z')
+    mount()
+
+    const receipt = await screen.findByTestId(TESTIDS.t10.rejectionReceipt)
+    expect(within(receipt).getByText(rejectionText)).toBeTruthy()
   })
 })
 

@@ -67,7 +67,7 @@ export class PasteController {
     return await createSuggestService().suggest(requestScope(request), query)
   }
 
-  @RequirePermission('attendance.attendance_record.manage')
+  @RequirePermission('attendance.attendance_record.manage', 'workflow.approval.act')
   @HttpCode(200)
   @Post('paste')
   async paste(
@@ -78,7 +78,11 @@ export class PasteController {
     return await notFoundOn404(() => createPasteService().preview(body, writeContext(request, scope), scope))
   }
 
-  @RequirePermission('attendance.attendance_record.manage', 'attendance.adjustment.create')
+  @RequirePermission(
+    'attendance.attendance_record.manage',
+    'attendance.adjustment.create',
+    'workflow.approval.act',
+  )
   @HttpCode(200)
   @Post('paste/:diff_id/apply')
   async apply(
@@ -88,7 +92,7 @@ export class PasteController {
   ): Promise<PasteApplyResult> {
     const scope = requestScope(request)
     const needs = pasteDiffPermissionNeeds(diffId, scope.principal.legalEntityId)
-    if (needs) {
+    if (needs && !createAuthService().can(scope.principal, 'workflow.approval.act')) {
       if (needs.needsAdjust) requirePermission(scope, 'attendance.adjustment.create')
       if (needs.needsManage) requirePermission(scope, 'attendance.attendance_record.manage')
     }

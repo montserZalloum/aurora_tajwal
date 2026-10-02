@@ -1,11 +1,13 @@
 import { SCOPE_LEVELS } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import {
   createPayrollComputeJobHandler,
   createPayrollRunService,
 } from '../../../src/money/payroll/index.js'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { seedPayCycleFixture, seedPayrollMonthFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import type { RuleSpec } from '../../fixtures/p0/index.js'
 import { payModelTemplateId } from '../../../db/seed/templates.js'
@@ -58,6 +60,8 @@ async function seedCycleWorld(): Promise<{ cycleId: string; personId: string; de
     contractFrom: '2026-04-13',
     contractTo: '2026-04-30',
     primary: true,
+    classify: false,
+    approvalState: 'unsigned',
   })
   await seedPayrollMonthFixture({
     period: '2026-05',
@@ -71,7 +75,20 @@ async function seedCycleWorld(): Promise<{ cycleId: string; personId: string; de
     secondsByDay: { 1: 8 * HOUR },
     org: a.org,
     contractTo: '2026-05-17',
+    classify: false,
+    approvalState: 'unsigned',
   })
+  const classifier = createClassificationRunner()
+  for (const period of ['2026-04', '2026-05']) {
+    await classifier.run({ scope: 'contract', ref: a.contract.id, period }, CTX)
+    await completeDepartmentDaysFixture({ departmentId: a.department.id, yearMonth: period })
+  }
+  // Approval updates the attendance display projection, which classification fingerprints.
+  // Refresh that projection while both periods are still open so the PD-629 case isolates
+  // the cycle's END-month booking lock when April is later closed.
+  for (const period of ['2026-04', '2026-05']) {
+    await classifier.run({ scope: 'contract', ref: a.contract.id, period }, CTX)
+  }
   const cycle = await seedPayCycleFixture({
     kind: 'free_date',
     periodStart: '2026-04-13',
@@ -125,6 +142,8 @@ async function startAndCompute(cycleId: string): Promise<void> {
     realm: 'staff',
     request_id: CTX.requestId,
   })
+  // PD-656: settlement may assemble slips only from a frozen payment-version run.
+  await createPayrollRunService().freeze(started.run_id, CTX)
 }
 
 describe('PD-629 · payment start and settle refuse a proposed/closed settlement-booking month', () => {

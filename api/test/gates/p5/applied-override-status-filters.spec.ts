@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createPayrollOverrideService, createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { createLocalVolumeObjectStore } from '../../../src/platform/object-store/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { seedPayrollMonthFixture, seedAccountingPeriodFixture, seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -32,6 +33,7 @@ describe('p5 gate · only applied overrides enter a rerun snapshot', () => {
       payRateKind: 'monthly',
       payRate: '600.0000',
       ssEnrolled: false,
+      approvalState: 'unsigned',
     })
     const voidedMonth = await seedPayrollMonthFixture({
       org: approvedMonth.org,
@@ -40,7 +42,9 @@ describe('p5 gate · only applied overrides enter a rerun snapshot', () => {
       payRateKind: 'monthly',
       payRate: '600.0000',
       ssEnrolled: false,
+      approvalState: 'unsigned',
     })
+    await completeDepartmentDaysFixture({ departmentId: approvedMonth.department.id, yearMonth: P5_PERIOD_MAY })
     const period = await seedAccountingPeriodFixture({
       departmentId: approvedMonth.department.id,
       yearMonth: P5_PERIOD_MAY,

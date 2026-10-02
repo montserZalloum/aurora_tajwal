@@ -1,4 +1,4 @@
-import { clickAndWaitForApi } from '../index.js'
+import { clickAndWaitForApi } from '../act.js'
 import { HarnessError } from '../errors.js'
 import { businessRow, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'

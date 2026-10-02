@@ -109,7 +109,6 @@ const INVOICE = {
   superseded_by_invoice_id: null,
   supersedes_invoice_id: null,
   issued_snapshot: null,
-  client_approval_ref: null,
   line_row_count: 3,
   created_by: null,
   created_at: AT,

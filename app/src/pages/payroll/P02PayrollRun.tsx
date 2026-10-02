@@ -703,6 +703,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               rowKey={(day) => `${day.queue_item_id}-${day.entry_date}`}
               countLabel="يوم متداخل"
             />
+            {overlapDetails.additional_blockers && overlapDetails.additional_blockers.length > 0 ? (
+              <div className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-950">
+                <div className="font-semibold">بوابات أخرى تمنع تشغيل الرواتب</div>
+                <ul className="mt-1 list-inside list-disc">
+                  {overlapDetails.additional_blockers.map((blocker, index) => {
+                    const labels: Record<string, string> = {
+                      ApprovalChainIncomplete: 'اعتماد الكشوف غير مكتمل',
+                      BillingApprovalBasisChanged: 'تغيّر أساس اعتماد السطر منذ تشغيل الفوترة',
+                      HeldLines: 'سطور فوترة محتجزة',
+                      OpenQueueItems: 'عناصر مراجعة مفتوحة',
+                      BlockingItems: 'أيام بانتظار الاعتماد',
+                    }
+                    const count = blocker.details.count
+                    return (
+                      <li key={`${blocker.code}-${index}`}>
+                        {labels[blocker.code] ?? blocker.code}
+                        {typeof count === 'number' ? ` (${count})` : ''}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </Callout>
       ) : (

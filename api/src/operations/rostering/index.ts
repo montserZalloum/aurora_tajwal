@@ -14,6 +14,7 @@ import type {
   FlipEventRow,
   FlipPreviewInput,
   FlipPreviewReport,
+  FlipReopenSource,
   GenerateInput,
   GenerateSummary,
   GeneratedCyclePattern,
@@ -52,6 +53,7 @@ import type {
   VarianceQuery,
   VarianceRow,
 } from '@tajwal/contracts'
+import type { StationKind } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { Tx } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -78,10 +80,9 @@ import type { RowIdSource } from './row-ids.js'
  *
  * Three interfaces here are not stubs and never will be. `AbsenceSource`,
  * `ApprovalReopenSource` and `PayImpactEvaluator` are the seams to phases 3, 6 and 5, and
- * their phase-2 implementations are HONEST NO-OPS: they return nothing and they SAY SO, by
- * name, in every response that carries them. An empty re-open list reads as «nothing will
- * re-open»; an empty list beside `source: 'NoApprovals'` reads as «nothing can be known
- * yet», which is the true statement and the one R-6 shows the person confirming the flip.
+ * their phase-2 implementations were explicit no-ops. R-6 now reads the current attendance
+ * approval instances for touched sheets; an empty list means this range has no current
+ * approval instance to display.
  */
 
 // ------------------------------------------------------------------ the seams
@@ -99,18 +100,21 @@ export interface AbsenceSource {
 }
 
 /**
- * PRD §5.2.2 — «every touched approved day re-enters approval at its first station».
- *
- * The flip preview lists the days that will re-open; the confirm re-opens them. Approvals
- * exist from phases 3 and 6. Phase 2 ships the interface, calls it with the real contract
- * and range, and reports what it returned.
+ * R-6 lists touched daily sheets with a current approval instance. Completed instances may
+ * restart if the flip changes their submitted fingerprint; in-flight instances show a
+ * change marker. The workflow handoff performs any restart during confirmation.
  */
 export interface ApprovalReopenSource {
-  readonly name: string
+  readonly name: FlipReopenSource
   touchedApprovedDays(
     employmentContractId: string,
     from: string,
-  ): Promise<ReadonlyArray<{ employment_contract_id: string; date: string; station: string }>>
+  ): Promise<ReadonlyArray<{
+    employment_contract_id: string
+    date: string
+    station: StationKind
+    approval_state: 'completed' | 'in_chain'
+  }>>
   reopen(employmentContractId: string, from: string, flipEventId: string): Promise<number>
 }
 
@@ -153,7 +157,7 @@ export const NoAbsences: AbsenceSource = {
   },
 }
 
-/** Phase 2's approval source: nothing to re-open, and the name is part of the answer. */
+/** Kept as the explicit empty source for deployments without attendance approval instances. */
 export const NoApprovals: ApprovalReopenSource = {
   name: 'NoApprovals',
   async touchedApprovedDays() {
@@ -403,8 +407,7 @@ export type { HolidayRecognitionEvent } from './holiday-hooks.js'
 
 /**
  * P6-T04 ADDITIVE — the flip's own re-open trigger (FR-ROS-6, spec §2.2's last bullet).
- * NOT `ApprovalReopenSource` above, which a landed phase-2 gate pins to `NoApprovals` —
- * see `flip/reopen-hooks.ts`'s own header for why this is a separate registry. Re-exported
+ * NOT `ApprovalReopenSource` above. Re-exported
  * here for the same reason `holidayRecognitionHooks` is: a module that wants to subscribe
  * goes through this barrel (CONVENTIONS §1).
  */

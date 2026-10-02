@@ -326,12 +326,12 @@ async function loadCycleRow(payCycleId: string): Promise<CycleRow> {
  * (run, contract, period_ref) since 0517, so the two halves are two slips of one run, and
  * the run's person-level pass groups by (person, month).
  */
-function cycleEffectiveEnd(cycle: CycleRow): string {
-  return cycle.period_end ?? lastDayOfMonth(monthOf(cycle.period_start))
+export function cycleEffectiveEnd(periodStart: string, periodEnd: string | null): string {
+  return periodEnd ?? lastDayOfMonth(monthOf(periodStart))
 }
 
 function cycleWindows(cycle: CycleRow): PeriodWindow[] {
-  const effectiveEnd = cycleEffectiveEnd(cycle)
+  const effectiveEnd = cycleEffectiveEnd(cycle.period_start, cycle.period_end)
   const windows: PeriodWindow[] = []
   let cursor = monthOf(cycle.period_start)
   const last = monthOf(effectiveEnd)
@@ -397,7 +397,7 @@ async function loadPeriodWindow(run: RunRow): Promise<PeriodWindow> {
   // A cycle's window; the HALVES the run prices are `cycleWindows` (BR-19). This base
   // window is the union used to scope the participants' contracts.
   const cycle = await loadCycleRow(run.pay_cycle_id!)
-  const periodEnd = cycleEffectiveEnd(cycle)
+  const periodEnd = cycleEffectiveEnd(cycle.period_start, cycle.period_end)
   return {
     periodRef: monthOf(periodEnd),
     periodStart: cycle.period_start,
@@ -1338,7 +1338,7 @@ export async function readPayrollClassificationScope(runId: string): Promise<{
   const baseWindow = await loadPeriodWindow(run)
   const cycle = run.pay_cycle_id ? await loadCycleRow(run.pay_cycle_id) : null
   const contractWindow = cycle
-    ? { ...baseWindow, periodEnd: cycleEffectiveEnd(cycle) }
+    ? { ...baseWindow, periodEnd: cycleEffectiveEnd(cycle.period_start, cycle.period_end) }
     : baseWindow
   const contracts = await loadContracts(contractWindow.legalEntityId, contractWindow, run)
   const contractIds = contracts.map((contract) => contract.id)
@@ -1375,7 +1375,7 @@ export async function readPayrollInputs(
   // BR-19 (spec §2.14): a cycle run prices ONE INPUT PER PARTICIPATION PER CALENDAR-MONTH
   // HALF inside the declared window. An accounting-period run prices its department once.
   const contractWindow = cycle
-    ? { ...baseWindow, periodEnd: cycleEffectiveEnd(cycle) }
+    ? { ...baseWindow, periodEnd: cycleEffectiveEnd(cycle.period_start, cycle.period_end) }
     : baseWindow
   const contracts = await loadContracts(contractWindow.legalEntityId, contractWindow, run)
   const windows = cycle ? cycleWindows(cycle) : [baseWindow]

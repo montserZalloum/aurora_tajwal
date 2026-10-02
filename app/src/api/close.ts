@@ -154,12 +154,15 @@ export function useUpdateClosePolicy(): UseMutationResult<
  */
 export function useCloseBlockers(
   periodId: string | null | undefined,
+  departmentId?: string,
 ): UseQueryResult<CloseBlockersResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
+  const periodIsYearMonth = !!periodId && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodId)
+  const query = qs({ department_id: periodIsYearMonth ? departmentId : undefined })
   return useQuery(
     {
-      queryKey: KEYS.blockers(periodId),
-      queryFn: () => api.get<CloseBlockersResponse>(`/payroll/periods/${periodId}/close-blockers`),
+      queryKey: [...KEYS.blockers(periodId), periodIsYearMonth ? departmentId ?? null : null],
+      queryFn: () => api.get<CloseBlockersResponse>(`/payroll/periods/${periodId}/close-blockers${query}`),
       enabled: hasProvider && !!periodId,
     },
     client,

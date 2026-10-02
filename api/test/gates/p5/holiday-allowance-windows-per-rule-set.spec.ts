@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { type RuleSpec } from '../../fixtures/p0/index.js'
 import { supersedeActiveSystemRuleSetFixture } from '../../fixtures/p3/index.js'
 import {
@@ -142,6 +143,7 @@ describe('PD-562 follow-up · holiday_allowance prices each PH day under the rul
       hoursPerDay: 8,
       publicHolidays: EID_2026,
       classify: false,
+      approvalState: 'unsigned',
     })
 
     const late = await supersedeWithOverride({
@@ -164,6 +166,7 @@ describe('PD-562 follow-up · holiday_allowance prices each PH day under the rul
       { scope: 'department', ref: month.department.id, period: PERIOD },
       CTX,
     )
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
 
     const { rows: phDays } = await ownerPool().query<{ entry_date: string; rule_set_id: string }>(
       `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, rule_set_id

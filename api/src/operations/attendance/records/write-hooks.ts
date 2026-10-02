@@ -1,6 +1,7 @@
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import { createHookRegistry } from '../../../platform/hooks.js'
+import type { WorkflowEditAudit } from './sheet-change-hooks.js'
 
 /**
  * The attendance side of P4-FIX-12a (spec §2.9): every attendance record WRITE and
@@ -35,12 +36,14 @@ export type AttendanceRecordWriteEvent = {
    * record's `payable_seconds`/`device_seconds`/`manual_*`/`source_flag`, distinct from a
    * create (`manualEntry`, `POST /attendance/manual`) or an out-of-roster acceptance
    * (`acceptOutOfRoster`), neither of which touches those columns. Carries the
-   * adjustment's reason code so a downstream subscriber (`surfaces/workflow/
-   * subscriptions/edits.ts`) can attribute a client-item reopen to it
-   * (`client_approval.last_reason_code_id`) and record it on the `approval_action` row.
-   * `undefined` for every other writer.
+   * adjustment's reason code for the phase-4 sheet-level change reconciliation seam
+   * (`PD-658`). P1 keeps this event metadata without changing approval state or writing
+   * workflow approval instances. `undefined` for every other writer.
    */
   adjustment?: { reasonCodeId: string | null }
+  reasonCodeId?: string | null
+  /** Present when the edit used PD-654's returned-holder authority. */
+  workflowEdit?: WorkflowEditAudit | null
 }
 
 export const attendanceRecordWriteHooks = createHookRegistry<AttendanceRecordWriteEvent>(

@@ -15,6 +15,7 @@ import {
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -157,6 +158,7 @@ describe('E2E-R02-021 · an amendment carries the recurring allowances (and date
   it('the boundary month pays each allowance ONCE across the two slips, split by the days each contract covers', async () => {
     const { month, successorId } = await seedAmended()
     const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
     const started = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
     const linesOf = async (contractId: string) => {
       const { rows } = await ownerPool().query<{ id: string }>(

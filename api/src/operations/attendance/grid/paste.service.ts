@@ -19,7 +19,14 @@ import {
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
-import { checkManualWrite, composeFromTo, createGridService, orderedGridContracts, type PasteService } from '../index.js'
+import {
+  checkManualWrite,
+  composeFromTo,
+  createGridService,
+  orderedGridContracts,
+  withAttendanceSheetChangeBatch,
+  type PasteService,
+} from '../index.js'
 import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity, type DailySheetStatus } from './grid-support.js'
 import { manualWriteRefusalError } from './manual-write-rules.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
@@ -277,15 +284,37 @@ function classifyCell(
  *  committed after it (`apply`'s D4 re-verification, PD-273). */
 type Runner = Pick<Tx, 'query'>
 
+type SheetWriteState = { status: DailySheetStatus; returnedInternal: boolean }
+
+function isCellLockedForPaste(sheet: SheetWriteState | undefined): boolean {
+  if (!sheet) return false
+  // A returned internal approval station has temporary edit authority even while the
+  // legacy daily_sheet projection still says signed. A month lock remains absolute.
+  if (sheet.status === 'locked') return true
+  return isLockedStatus(sheet.status) && !sheet.returnedInternal
+}
+
 async function readRecordsAndSheets(
   runner: Runner,
   scope: ScopeContext,
   departmentId: string,
   contractIds: readonly string[],
   dates: readonly string[],
-): Promise<{ recordByKey: Map<string, RecordRow>; sheetByDate: Map<string, DailySheetStatus> }> {
+): Promise<{ recordByKey: Map<string, RecordRow>; sheetByDate: Map<string, SheetWriteState> }> {
   if (contractIds.length === 0 || dates.length === 0) {
     return { recordByKey: new Map(), sheetByDate: new Map() }
+  }
+
+  // The legal entity on the request principal is authoritative even when a station
+  // holder's explicit data scopes contain only the department grant. Contract rows are
+  // selected from the scoped grid for preview and individually re-authorized by
+  // checkManualWrite before apply reaches this reader.
+  const entityReadScope: ScopeContext = {
+    ...scope,
+    scopes: [
+      ...scope.scopes.filter((candidate) => candidate.kind !== 'legal_entity'),
+      { kind: 'legal_entity', ref: scope.principal.legalEntityId },
+    ],
   }
 
   const recordsQuery = scopedByLegalEntity(
@@ -298,26 +327,42 @@ async function readRecordsAndSheets(
       `,
       values: [contractIds, dates],
     },
-    scope,
+    entityReadScope,
     'legal_entity_id',
   )
   const sheetQuery = scopedByLegalEntity(
     {
-      text: `SELECT sheet_date::text AS date, status FROM daily_sheet
-              WHERE department_id = $1 AND sheet_date = ANY($2::date[])`,
+      text: `SELECT ds.sheet_date::text AS date, ds.status,
+                    EXISTS (
+                      SELECT 1
+                        FROM approval_instance ai
+                        JOIN approval_station station
+                          ON station.id = ai.current_station_id
+                         AND station.legal_entity_id = ai.legal_entity_id
+                       WHERE ai.daily_sheet_id = ds.id
+                         AND ai.legal_entity_id = ds.legal_entity_id
+                         AND ai.state = 'returned'
+                         AND station.station_kind <> 'client_rep'
+                         AND station.is_external = false
+                    ) AS returned_internal
+               FROM daily_sheet ds
+              WHERE ds.department_id = $1 AND ds.sheet_date = ANY($2::date[])`,
       values: [departmentId, dates],
     },
-    scope,
-    'legal_entity_id',
+    entityReadScope,
+    'ds.legal_entity_id',
   )
 
   const [{ rows: recordRows }, { rows: sheetRows }] = await Promise.all([
     runner.query<RecordRow>(recordsQuery.text, recordsQuery.values),
-    runner.query<{ date: string; status: DailySheetStatus }>(sheetQuery.text, sheetQuery.values),
+    runner.query<{ date: string; status: DailySheetStatus; returned_internal: boolean }>(sheetQuery.text, sheetQuery.values),
   ])
 
   const recordByKey = new Map(recordRows.map((row) => [`${row.employment_contract_id}|${row.entry_date}`, row]))
-  const sheetByDate = new Map(sheetRows.map((row) => [row.date, row.status]))
+  const sheetByDate = new Map(sheetRows.map((row) => [row.date, {
+    status: row.status,
+    returnedInternal: row.returned_internal,
+  }]))
   return { recordByKey, sheetByDate }
 }
 
@@ -379,7 +424,7 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
       const record = recordByKey.get(`${cell.contract.employment_contract_id}|${cell.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
       const deviceSeconds = record?.device_seconds ?? null
-      const locked = isLockedStatus(sheetByDate.get(cell.date))
+      const locked = isCellLockedForPaste(sheetByDate.get(cell.date))
       const classified = classifyCell(
         cell.raw,
         cell.date,
@@ -545,7 +590,15 @@ async function apply(
   // afterward join it, so a later row's refusal (a version conflict, a 409 on a race) rolls
   // back every row this same apply already wrote, rather than leaving a half-applied paste on
   // the table.
-  const result = await inTransaction(async (tx) => {
+  const result = await inTransaction((tx) => withAttendanceSheetChangeBatch(
+    tx,
+    {
+      legalEntityId: ctx.legalEntityId,
+      actorId: ctx.actorId,
+      source: 'user',
+      reasonCodeId: input.reason_code_id,
+    },
+    async () => {
     // Scope must be decided before the scoped read can turn a foreign row into apparent
     // drift (`PreviewStale`). Reuse the shared checker, whose first verdict is the same 404
     // as a missing contract; other cell verdicts remain per-cell and are reclassified below.
@@ -578,7 +631,7 @@ async function apply(
       const record = recordByKey.get(`${row.employmentContractId}|${row.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
       const deviceSeconds = record?.device_seconds ?? null
-      const locked = isLockedStatus(sheetByDate.get(row.date))
+      const locked = isCellLockedForPaste(sheetByDate.get(row.date))
       const classified = classifyCell(
         row.raw,
         row.date,
@@ -768,7 +821,8 @@ async function apply(
       out_of_range_cell_count: diff.outOfRangeCellCount,
       trace_id: ctx.requestId,
     }
-  })
+    },
+  ))
 
   // A diff is SPENT on a successful apply (PD-277) — deleted AFTER `inTransaction` resolves,
   // never inside it, so a rolled-back apply (the 409/422 above, or a write that fails deeper)

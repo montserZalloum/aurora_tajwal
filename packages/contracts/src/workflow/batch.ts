@@ -54,6 +54,8 @@ export const batchSchema = z.strictObject({
   }),
   expected_count: nonNegativeInt,
   reason: reasonText,
+  /** One shared destination and carry-through route for daily-sheet batches (PD-652). */
+  route: z.array(id).optional(),
   /** Satisfies `ExceptionsNotViewed` when the batch is over `batch_view_threshold`
    *  (spec §2.5 step 5) — the receipt `queueQuerySchema`'s `with_receipt=true` wrote. */
   view_receipt_id: id.optional(),

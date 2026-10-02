@@ -130,13 +130,14 @@ export async function signDailySheetRow(
     })
   }
 
-  let signedBy = input.signed_by
+  let signedBy: string | null = input.signed_by ?? null
   if (signedBy === null) {
     signedBy = audit.actorId
   } else {
     const { rows } = await tx.query<{ id: string }>(
       `SELECT id FROM user_account
-        WHERE id = $1 AND legal_entity_id = $2 AND realm = 'staff' AND status = 'active'`,
+        WHERE id = $1 AND legal_entity_id = $2 AND realm = 'staff' AND status = 'active'
+          AND is_system = false`,
       [signedBy, entityId],
     )
     if (rows.length === 0) throw new UnknownSignerRefusal(signedBy)
@@ -180,19 +181,12 @@ export async function signDailySheetRow(
 
 /* ---------------------------------------------------------------------------------- list */
 
-/** PD-323 a's exact shape — `?department=&date=`, nothing else — the ONLY shape that may
- *  materialise a row. Checked on the PARSED query: `listDailySheetsQuerySchema` gives none
- *  of its optional fields a default, so an absent filter is `undefined` here exactly as it
- *  was absent on the wire. FAILS CLOSED on the field COUNT rather than naming the schema's
- *  other keys one by one — a filter added to the schema later is a THIRD defined key here
- *  by construction, and this stops being "that exact shape" without this function's own
- *  edit lagging the schema's. */
-function isCreatingShape(query: ListDailySheetsQuery): query is ListDailySheetsQuery & { department: string; date: string } {
-  if (query.department === undefined || query.date === undefined) return false
-  const definedKeys = (Object.keys(query) as (keyof ListDailySheetsQuery)[]).filter(
-    (key) => key !== 'page' && key !== 'limit' && query[key] !== undefined,
-  )
-  return definedKeys.length === 2
+/** PD-323 a: any addressed department-day may materialise its reusable sheet row.
+ * Extra list filters (including T-2's site/page/limit) affect the read, not the address. */
+function addressesDepartmentDay(
+  query: ListDailySheetsQuery,
+): query is ListDailySheetsQuery & { department: string; date: string } {
+  return query.department !== undefined && query.date !== undefined
 }
 
 async function loadDepartmentForSheet(
@@ -403,8 +397,10 @@ async function loadPrintSheet(id: string, ctx: ScopeContext): Promise<PrintSheet
         SELECT ${DAILY_SHEET_COLUMNS_QUALIFIED},
                s.name_ar AS site_name_ar, d.name_ar AS department_name_ar,
                c.id AS client_id, c.name_ar AS client_name_ar,
-               ds.supervisor_signed_title_ar, ua.display_name AS supervisor_signed_by_name_ar,
-               ds.client_signed_title_ar, uac.display_name AS client_signed_by_name_ar
+               ds.supervisor_signed_title_ar,
+               CASE WHEN ua.is_system THEN 'النظام' ELSE ua.display_name END AS supervisor_signed_by_name_ar,
+               ds.client_signed_title_ar,
+               CASE WHEN uac.is_system THEN 'النظام' ELSE uac.display_name END AS client_signed_by_name_ar
           FROM daily_sheet ds
           JOIN site s ON s.id = ds.site_id
           JOIN department d ON d.id = ds.department_id
@@ -663,11 +659,11 @@ async function buildPrintView(sheet: PrintSheetDbRow, ctx: ScopeContext): Promis
 
 export class PgDailySheetService implements DailySheetService {
   async list(ctx: ScopeContext, query: ListDailySheetsQuery): Promise<ListDailySheetsResponse> {
-    // PD-323 a: the ONE shape that may materialise a row, and only for a session that holds
+    // PD-323 a: a department + date address may materialise a row, and only for a session that holds
     // `attendance.attendance_record.manage` — checked the same way `permissionPreScan` does
     // (`createAuthService().can(...)`), because the route's own guard is an OR and a
     // `signed_sheet.read`-only reader must never mint a sheet.
-    if (isCreatingShape(query) && createAuthService().can(ctx.principal, 'attendance.attendance_record.manage')) {
+    if (addressesDepartmentDay(query) && createAuthService().can(ctx.principal, 'attendance.attendance_record.manage')) {
       await materialiseDailySheet(query.department, query.date, ctx)
     }
     return await queryDailySheetList(ctx, query)
@@ -722,6 +718,7 @@ export class PgDailySheetService implements DailySheetService {
           departmentId: after.department_id,
           entryDate: after.sheet_date,
           attendanceRecordIds: sheetRecordRows.map((row) => row.id),
+          route: input.route ?? [],
           actor: ctx,
           tx,
         })

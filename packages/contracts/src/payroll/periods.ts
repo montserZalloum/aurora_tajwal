@@ -4,6 +4,9 @@ import { payrollPeriodListTotalsSchema } from '../list-totals.js'
 import { pageQuerySchema } from '../pagination.js'
 import { queueKind } from '../attendance/enums.js'
 import { accountingPeriodStatus, payrollRunStatus, payslipHaltReason } from './enums.js'
+import { attendanceApprovalReasonSchema } from '../workflow/attendance-approval.js'
+
+export { attendanceApprovalReasonSchema, type AttendanceApprovalReason } from '../workflow/attendance-approval.js'
 
 /**
  * `GET /payroll/periods` and the propose/approve/reopen close path (spec §4, §2.17).
@@ -117,26 +120,68 @@ export const closePeriodResponseSchema = z.strictObject({
 export type ClosePeriodResponse = z.infer<typeof closePeriodResponseSchema>
 
 /**
- * PD-624 (answers Q-P6-1): person-days of the period whose `attendance_record.payroll_eligible`
- * is false — the holding approval stations up to payroll intake have not all approved (the
- * client is never one of them, FR-WFL-4). The run still computes them; the close and the
- * payment run's freeze refuse while any remain. Not a queue kind: no queue item, no SLA row,
- * and no override — the days are approved, not waved through.
+ * PD-656 (F-1): department-days whose workflow-owned approval predicate is false. A
+ * payment run still computes every classified day; payment start/freeze and close refuse
+ * while any sheet remains incomplete. Not a queue kind and never overridable.
  */
 export const UNAPPROVED_DAYS_BLOCKER = 'unapproved_days' as const
 export const closeBlockerKind = z.union([queueKind, z.literal(UNAPPROVED_DAYS_BLOCKER)])
 export type CloseBlockerKind = z.infer<typeof closeBlockerKind>
 
-/** PD-624: one pending person-day, so the blocker says WHICH days to chase. */
+const unapprovedReasonCountsSchema = z.strictObject({
+  unsigned: z.int().nonnegative().optional(),
+  no_sheet: z.int().nonnegative().optional(),
+  in_chain: z.int().nonnegative().optional(),
+  returned: z.int().nonnegative().optional(),
+  no_chain: z.int().nonnegative().optional(),
+  no_department: z.int().nonnegative().optional(),
+  changed_after_approval: z.int().nonnegative().optional(),
+  changed_since_run_start: z.int().nonnegative().optional(),
+})
+
+const unapprovedReasonOwnersSchema = z.strictObject({
+  unsigned: z.string().min(1).optional(),
+  no_sheet: z.string().min(1).optional(),
+  in_chain: z.string().min(1).optional(),
+  returned: z.string().min(1).optional(),
+  no_chain: z.string().min(1).optional(),
+  no_department: z.string().min(1).optional(),
+  changed_after_approval: z.string().min(1).optional(),
+  changed_since_run_start: z.string().min(1).optional(),
+})
+
+const unapprovedReasonPermissionsSchema = z.strictObject({
+  unsigned: z.string().min(1).optional(),
+  no_sheet: z.string().min(1).optional(),
+  in_chain: z.string().min(1).optional(),
+  returned: z.string().min(1).optional(),
+  no_chain: z.string().min(1).optional(),
+  no_department: z.string().min(1).optional(),
+  changed_after_approval: z.string().min(1).optional(),
+  changed_since_run_start: z.string().min(1).optional(),
+})
+
+/** One blocked department-day sheet, retaining legacy person fields for wire compatibility. */
 export const unapprovedDaySchema = z.strictObject({
   attendance_record_id: id,
   person_name_ar: z.string().nullable(),
   job_no: z.string().nullable(),
   entry_date: dateString,
-  /** `captured` (never submitted into a chain) · `in_chain` · `reopened`. */
+  /** Legacy display alias now carries the canonical approval reason. */
   status: z.string().min(1),
-  /** The role name of the station holding the day when it is `in_chain`; null otherwise. */
+  department_id: id.nullable().optional(),
+  department_name_ar: z.string().nullable().optional(),
+  daily_sheet_id: id.nullable(),
+  reason: attendanceApprovalReasonSchema,
+  worker_count: z.int().nonnegative().optional(),
+  current_station_id: id.nullable(),
+  current_station_since: z.string().nullable(),
+  current_station_name_ar: z.string().nullable(),
+  /** Legacy alias kept for clients already displaying the holding station. */
   station_name_ar: z.string().nullable(),
+  /** The per-reason owner; no-chain days belong to workflow.approval_chain.update. */
+  reason_owner_role: z.string().min(1),
+  reason_owner_permission: z.string().min(1).nullable().optional(),
 })
 export type UnapprovedDay = z.infer<typeof unapprovedDaySchema>
 
@@ -146,6 +191,7 @@ export const blockingItemsSchema = z.strictObject({
     z.strictObject({
       kind: closeBlockerKind,
       owner_role: z.string().min(1),
+      owner_permission: z.string().min(1).nullable().optional(),
       owner_role_name_ar: z.string().min(1).nullable().optional(),
       subject: z.string().min(1).nullable().optional(),
       queue_item_id: id,
@@ -155,9 +201,13 @@ export const blockingItemsSchema = z.strictObject({
        * the reason has a queue kind of its own (e.g. `ss_pot_missing` has none).
        */
       halt_reason: payslipHaltReason.nullable().optional(),
-      /** PD-624: on the `unapproved_days` entry — how many person-days are pending. */
+      /** PD-656: on the `unapproved_days` entry — how many department-day sheets are pending. */
       day_count: z.int().nonnegative().optional(),
-      /** PD-624: the pending days themselves (the first 50, oldest first). */
+      /** PD-656: counts by approval reason and each reason's owning role. */
+      reason_counts: unapprovedReasonCountsSchema.optional(),
+      reason_owners: unapprovedReasonOwnersSchema.optional(),
+      reason_permissions: unapprovedReasonPermissionsSchema.optional(),
+      /** PD-656: the first 50 blocked sheets, oldest first. */
       days: z.array(unapprovedDaySchema).optional(),
     }),
   ),

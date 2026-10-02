@@ -12,8 +12,10 @@ import {
   RATE_SOURCE_LABEL_AR,
   SOURCE_KIND_LABEL_AR,
   UOM_LABEL_AR,
+  billingRunResponseSchema,
 } from '@tajwal/contracts'
 import type {
+  AttendanceApprovalReason,
   BillingLineListRow,
   BillingLineRow,
   BillingLineStatus,
@@ -92,6 +94,17 @@ function billingTraceSteps(line: BillingLineRow, trace: BillingTraceStep[]): Tra
     unit: line.amount === null ? undefined : 'د.أ',
   })
   return steps
+}
+
+const APPROVAL_REASON_LABEL_AR: Record<Exclude<AttendanceApprovalReason, 'approved'>, string> = {
+  unsigned: 'كشف غير موقّع',
+  no_sheet: 'لم يُفتح الكشف',
+  in_chain: 'بانتظار المحطة',
+  returned: 'أُعيد إلى المحطة',
+  no_chain: 'بلا سلسلة اعتماد سارية',
+  no_department: 'سجل بلا قسم — لا كشف يومي له',
+  changed_after_approval: 'تغيّر بعد اكتمال الاعتماد',
+  changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
@@ -284,13 +297,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
   ]
 
-  const runStatusLabel = runQuery.data ? BILLING_RUN_STATUS_LABEL_AR[runQuery.data.status] : null
+  const run = runQuery.data ? billingRunResponseSchema.parse(runQuery.data) : null
+  const runStatusLabel = run ? BILLING_RUN_STATUS_LABEL_AR[run.status] : null
   return (
     <Page
       screen={screen}
       icon={<ListOrdered className="w-4 h-4" />}
       actions={canStartRun ? (
         <Button
+          data-testid="b1-run"
           variant="primary"
           icon={<Play className="w-3.5 h-3.5" />}
           disabled={!selectedContractId || !period || startRunMutation.isPending}
@@ -302,13 +317,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={(
         <>
           <Control label="العقد">
-            <ControlSelect value={controlContractId} onChange={(event) => { setContractChoice(event.target.value); resetPage() }}>
+            <ControlSelect data-testid="b1-contract" value={controlContractId} onChange={(event) => { setContractChoice(event.target.value); resetPage() }}>
               <option value="">كل العقود</option>
               {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الفترة">
             <input
+              data-testid="b1-period"
               aria-label="الفترة"
               className="text-xs font-bold bg-transparent border-0 focus:ring-0 focus:outline-none text-slate-800 p-0"
               type="month"
@@ -338,9 +354,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </>
       )}
     >
-      {runStatusLabel && runQuery.data && (
-        <Callout tone={runQuery.data.status === 'failed' ? 'red' : 'blue'} title={runStatusLabel}>
-          سجلات: <Num value={runQuery.data.counts.records} kind="int" /> · محتجزة: <Num value={runQuery.data.counts.held} kind="int" /> · بلا سعر: <Num value={runQuery.data.counts.no_rate} kind="int" />
+      {runStatusLabel && run && (
+        <Callout data-testid="b1-run-status" tone={run.status === 'failed' || run.counts.approval_incomplete > 0 ? 'red' : 'blue'} title={runStatusLabel}>
+          <div>
+            سجلات: <Num value={run.counts.records} kind="int" /> · محتجزة: <Num value={run.counts.held} kind="int" /> · بلا سعر: <Num value={run.counts.no_rate} kind="int" />
+          </div>
+          {run.counts.approval_incomplete > 0 && (
+            <div data-testid={TESTIDS.b1.billingApprovalIncomplete} className="mt-1 font-semibold">
+              اعتماد الكشوف اليومية غير مكتمل: <Num value={run.counts.approval_incomplete} kind="int" />
+              {' · '}
+              {Object.entries(run.counts.approval_incomplete_by_reason)
+                .filter(([, count]) => count > 0)
+                .map(([reason, count]) => `${APPROVAL_REASON_LABEL_AR[reason as Exclude<AttendanceApprovalReason, 'approved'>]}: ${count}`)
+                .join(' · ')}
+            </div>
+          )}
         </Callout>
       )}
       {linesQuery.error && <Callout tone="red" title="تعذّر تحميل سطور الفوترة">{linesQuery.error.messageAr || 'حاول تحديث الصفحة.'}</Callout>}
@@ -416,6 +444,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               rowKey={(day) => `${day.queue_item_id}-${day.entry_date}`}
               countLabel="يوم متداخل"
             />
+            {overlapRefusal.additional_blockers && overlapRefusal.additional_blockers.length > 0 ? (
+              <div className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-950">
+                <div className="font-semibold">موانع أخرى في سجلات نطاق الفوترة</div>
+                <ul className="mt-1 list-inside list-disc">
+                  {overlapRefusal.additional_blockers.map((blocker, index) => {
+                    const labels: Record<string, string> = {
+                      ApprovalChainIncomplete: 'اعتماد الكشوف غير مكتمل',
+                      BillingApprovalBasisChanged: 'تغيّر أساس اعتماد السطر منذ تشغيل الفوترة',
+                      HeldLines: 'سطور فوترة محتجزة',
+                      OpenQueueItems: 'عناصر مراجعة مفتوحة',
+                      BlockingItems: 'أيام بانتظار الاعتماد',
+                    }
+                    const count = blocker.details.count
+                    return (
+                      <li key={`${blocker.code}-${index}`}>
+                        {labels[blocker.code] ?? blocker.code}
+                        {typeof count === 'number' ? ` (${count})` : ''}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </Callout>
       )}

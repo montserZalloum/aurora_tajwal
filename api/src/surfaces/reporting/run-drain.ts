@@ -305,7 +305,7 @@ async function notifyReady(
   const templateName = templates[0]?.name_ar ?? 'التقرير'
 
   const userQuery = scoped({
-    text: `SELECT u.display_name FROM user_account u
+    text: `SELECT CASE WHEN u.is_system THEN 'النظام' ELSE u.display_name END AS display_name FROM user_account u
             WHERE u.id = $1 AND u.legal_entity_id = $2`,
     values: [run.requested_by, run.legal_entity_id],
   }, tenantContext(ctx), { legal_entity: 'u.legal_entity_id' })

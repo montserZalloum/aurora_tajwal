@@ -22,8 +22,8 @@
  */
 
 export * from './enums.js'
+export * from './attendance-approval.js'
 export * from './chain.js'
-export * from './client-approval.js'
 export * from './action.js'
 export * from './batch.js'
 export * from './notification.js'

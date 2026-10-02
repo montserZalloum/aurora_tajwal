@@ -561,16 +561,16 @@ export const DOMAIN_ERROR_CODES = {
    * own role, not the route's permission, is what refuses here.
    */
   StationRoleMismatch: 'StationRoleMismatch',
-  /**
-   * `POST /approval-chains` for a scope already covered by a live chain at the SAME
-   * specificity, on an overlapping date range. 409, `details.standing_chain_id` names
-   * the chain already there (PD-461). Postgres raises `23P01` on
-   * `approval_chain_no_overlap` (0601's EXCLUDE); the chain service catches the
-   * SQLSTATE and answers this domain code instead of the 500 a raw constraint error
-   * renders everywhere else (spec §2.1: "configuration error at save time"). Added by
-   * P6-T02a (M11) — the one lane this wave allowed to touch this file.
-   */
-  ChainOverlap: 'ChainOverlap',
+  /** T-2 refuses to sign a daily sheet when its client's dated chain is absent or invalid. 409 (PD-651). */
+  ApprovalChainMissing: 'ApprovalChainMissing',
+  /** A chosen destination is not in allowedNext for the current station. 422 (PD-652). */
+  InvalidNextStation: 'InvalidNextStation',
+  /** Carry-through route claims an ineligible hop or stops while the actor can continue. 422 (PD-655). */
+  InvalidRoute: 'InvalidRoute',
+  /** The preparer origin corrects and sends again; it cannot reject the sheet. 409 (PD-653). */
+  OriginCannotReject: 'OriginCannotReject',
+  /** A daily sheet outside the caller's tenant or client scope is indistinguishable from a missing sheet. 404 (PD-651). */
+  ApprovalSubjectNotFound: 'ApprovalSubjectNotFound',
 
   // ---------------------------------------------------------------- A-8 confirmation
   /**
@@ -610,12 +610,10 @@ export const DOMAIN_ERROR_CODES = {
    * binds to the approver field (§6.6 B-6).
    */
   SecondApproverRequired: 'SecondApproverRequired',
-  /**
-   * `POST /invoices/{id}/issue` when the contract's approval chain has a client station
-   * that has not passed and the caller lacks `billing.invoice.issue_without_client_approval`
-   * (FR-WFL-4). 409 — the delay hits the invoice, never payroll.
-   */
-  ClientApprovalOutstanding: 'ClientApprovalOutstanding',
+  /** `POST /invoices/{id}/issue` while any source attendance day lacks a completed valid approval. 409. */
+  ApprovalChainIncomplete: 'ApprovalChainIncomplete',
+  /** `POST /invoices/{id}/issue` after its billing line approval basis has changed. 409. */
+  BillingApprovalBasisChanged: 'BillingApprovalBasisChanged',
   /**
    * `POST /invoices/{id}/issue` with one or more source lines still `held` (INV-21). 409,
    * `details.count` names how many. A held line is never aggregated into an invoice.
@@ -819,6 +817,11 @@ export type CrossContractOverlapPersonDay = {
 export type CrossContractOverlapDetails = {
   operation: string
   person_days: CrossContractOverlapPersonDay[]
+  /** Other gate refusals evaluated before this overlap refusal. */
+  additional_blockers?: Array<{
+    code: string
+    details: Record<string, unknown>
+  }>
 }
 
 /** PD-661's non-overridable refusal for money, close, and decision-only queue resolution. */
@@ -917,6 +920,7 @@ export class BlockingItems extends DomainError {
       /** PD-624: `unapproved_days` is the one blocker kind that is not a queue kind. */
       kind: QueueKind | 'unapproved_days'
       owner_role: string
+      owner_permission?: string | null
       owner_role_name_ar?: string | null
       subject?: string | null
       queue_item_id: string
@@ -1113,19 +1117,34 @@ export class SecondApproverRequired extends DomainError {
   }
 }
 
-/** The contract's client-approval station has not passed and the caller cannot override (FR-WFL-4). 409. */
-export class ClientApprovalOutstanding extends DomainError {
-  constructor(args: { commercialContractId: string; invoiceId?: string }) {
+/** One or more source attendance days lack a completed, current full-chain approval (PD-657). 409. */
+export class ApprovalChainIncomplete extends DomainError {
+  constructor(args: { count: number; reasonCounts: Readonly<Record<string, number>>; invoiceId?: string }) {
     super({
-      code: DOMAIN_ERROR_CODES.ClientApprovalOutstanding,
+      code: DOMAIN_ERROR_CODES.ApprovalChainIncomplete,
       status: 409,
-      messageAr:
-        'محطة موافقة العميل لم تُعتمد بعد — لا تُصدر الفاتورة دون صلاحية تجاوز الموافقة',
-      messageEn:
-        'the contract\'s client-approval station has not passed; the invoice cannot issue ' +
-        'without billing.invoice.issue_without_client_approval (FR-WFL-4)',
+      messageAr: `اعتماد الكشوف اليومية لم يكتمل لكل السجلات المصدرية (${args.count})`,
+      messageEn: `${args.count} source attendance day(s) do not have current completed approval`,
       details: {
-        commercial_contract_id: args.commercialContractId,
+        count: args.count,
+        reason_counts: args.reasonCounts,
+        ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
+      },
+    })
+  }
+}
+
+/** A billing line was priced under an approval cycle older than the current completed cycle. 409. */
+export class BillingApprovalBasisChanged extends DomainError {
+  constructor(args: { count: number; invoiceId?: string }) {
+    super({
+      code: DOMAIN_ERROR_CODES.BillingApprovalBasisChanged,
+      status: 409,
+      messageAr: 'تغيّر الكشف بعد تشغيل الفوترة — أعِد تشغيل الفوترة',
+      messageEn: 'the attendance sheet changed after the billing run; run billing again',
+      details: {
+        count: args.count,
+        reason: 'changed_since_billing_run',
         ...(args.invoiceId ? { invoice_id: args.invoiceId } : {}),
       },
     })

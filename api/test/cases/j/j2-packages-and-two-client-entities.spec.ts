@@ -144,6 +144,7 @@ describe('J2 · nine work packages across two client entities ride one settlemen
       realm: 'staff',
       request_id: CTX.requestId,
     })
+    await createPayrollRunService().freeze(started.run_id, CTX)
 
     const settlements = createSettlementService()
     const response = await settlements.assemble(

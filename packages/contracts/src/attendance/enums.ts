@@ -185,21 +185,6 @@ export type AttendanceDayKind = (typeof ATTENDANCE_DAY_KINDS)[number]
 export const ADJUSTMENT_KINDS = ['grace', 'discretion', 'correction', 'repair'] as const
 export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number]
 
-/**
- * Phase-6 spec §2.2, PD-452. Four values, replacing 0301's original six
- * (`supervisor_signed`/`client_approved`/`hr_approved`/`payroll_intake`/`rejected`):
- * none of the five removed values was ever WRITTEN by any phase — every writer wrote
- * `captured` (PD-452's grep), and the signed states this list used to carry actually
- * belong to `daily_sheet.status` (`DAILY_SHEET_STATUSES` below, its own CHECK,
- * unaffected). A rejected record has no status of its own: `status` stays `in_chain`
- * at the previous station, or steps back to `captured` when that station was the
- * first — the CHAIN POSITION lives on `current_station_id`, not on a status value per
- * station, because a status-per-station would put the shape of a configurable chain
- * into a closed enum.
- */
-export const ATTENDANCE_STATUSES = ['captured', 'in_chain', 'approved', 'reopened'] as const
-export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number]
-
 // ──────────────────────────────────────────────────────── review queue
 
 /**
@@ -585,7 +570,6 @@ export const pairConfidence = z.enum(PAIR_CONFIDENCES)
 export const sourceFlag = z.enum(SOURCE_FLAGS)
 export const attendanceDayKind = z.enum(ATTENDANCE_DAY_KINDS)
 export const adjustmentKind = z.enum(ADJUSTMENT_KINDS)
-export const attendanceStatus = z.enum(ATTENDANCE_STATUSES)
 export const queueKind = z.enum(QUEUE_KINDS)
 export const queueStatus = z.enum(QUEUE_STATUSES)
 export const queueSeverity = z.enum(QUEUE_SEVERITIES)

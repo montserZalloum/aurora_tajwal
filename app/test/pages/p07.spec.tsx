@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import P07Settlements from '../../src/pages/payroll/P07Settlements'
+import { currentPeriod } from '../../src/lib/business-date'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 
 /**
@@ -49,7 +50,7 @@ function screenDef(id: string): ScreenDef {
 const P7 = screenDef('P-7')
 
 const COMPONENT_ID = '01SETTLE00000000000000001'
-const TARGET_PERIOD = '2026-09'
+const TARGET_PERIOD = currentPeriod()
 const REASON = 'تصحيح شهر سابق — فرق ساعات مرصود في كشف أغسطس'
 
 /** Distinctive A-6 names, so a screen still rendering its local `CATEGORIES` cannot pass. */

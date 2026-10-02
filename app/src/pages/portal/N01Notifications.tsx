@@ -34,7 +34,7 @@ import { usePage } from '../../api/query-plumbing'
  * `total_row_count`/`totals.unread_count` are always the served, WHOLE-set numbers
  * (INV-9), never `rows.length`. Mark read / read all post to the server; the
  * drawer deep-links to the row's own `link`. The demo `NTF-####` fixture and its
- * seven Arabic-string kinds are gone — the sixteen real `NOTIFICATION_KINDS`
+ * seven Arabic-string kinds are gone — the eighteen real `NOTIFICATION_KINDS`
  * codes drive the kind filter and every row's badge.
  */
 
@@ -53,11 +53,13 @@ const KIND_META: Record<NotificationKind, { icon: React.ReactNode; tone: Tone; l
   delegation_ended: { icon: <CalendarX className="w-4 h-4" />, tone: 'slate', label: 'انتهاء تفويض' },
   client_approval_pending: { icon: <Wallet className="w-4 h-4" />, tone: 'cyan', label: 'بانتظار اعتماد العميل' },
   batch_completed: { icon: <PackageCheck className="w-4 h-4" />, tone: 'emerald', label: 'اكتمال دفعة اعتماد' },
+  approval_changed: { icon: <FileWarning className="w-4 h-4" />, tone: 'amber', label: 'تغيّر كشف بعد إرساله' },
   close_target_alert: { icon: <CalendarClock className="w-4 h-4" />, tone: 'amber', label: 'تنبيه يوم إقفال مستهدف' },
   invitation: { icon: <Mail className="w-4 h-4" />, tone: 'blue', label: 'دعوة' },
   contract_expired: { icon: <FileWarning className="w-4 h-4" />, tone: 'red', label: 'انتهاء عقد تجاري' },
   classification_missing: { icon: <FileWarning className="w-4 h-4" />, tone: 'amber', label: 'تصنيف الشهر غير مكتمل' },
   report_ready: { icon: <FileWarning className="w-4 h-4" />, tone: 'blue', label: 'اكتمل تشغيل التقرير' },
+  approval_arrived: { icon: <Inbox className="w-4 h-4" />, tone: 'blue', label: 'وصول كشف للاعتماد' },
 }
 
 /**

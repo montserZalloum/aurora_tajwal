@@ -33,9 +33,9 @@ import { ownerPool } from '../../setup.js'
  * ## What it pins
  *
  * A run over 2 contracts × 31 days = 62 records issues FEWER statements than it has records,
- * and doubling the records adds at most a handful of statements. Today the run issues
- * ~6 × 62 + the fixed reads, so both cases are red until the persist phase writes its rows,
- * traces and audit events in per-run (or per-chunk) statements. The counter is
+ * and doubling the records adds at most a handful of statements. The run keeps its reads,
+ * person-day overlap reconciliation, sheet re-check and persisted rows/traces/audit events
+ * set-oriented; this counter catches a future per-record round trip in any of those paths. The counter is
  * `pg.Client.prototype.query` — every statement the pool and every transaction issue goes
  * through it (`platform/db/tx.ts` wraps a pool client; `appPool()` is a `pg.Pool`), so the
  * count is the wire's, not a service's self-report. Nothing here asserts a time.
@@ -154,7 +154,7 @@ async function assertSpineIntact(world: World, runId: string): Promise<void> {
 /** Shared between the two sequential cases below; the harness truncates between them. */
 const measured: { statements: number; records: number }[] = []
 
-describe('run-statement-count · the persist phase is set-oriented (P4-FIX-15)', () => {
+describe('run-statement-count · the classification run is set-oriented (P4-FIX-15)', () => {
   it('a 1 × 31 department-month run keeps the audit spine (control for the scaling case)', async () => {
     const world = await seedWorld(1)
     expect(world.recordCount, '1 contract × 31 days').toBe(DAYS)
@@ -173,7 +173,7 @@ describe('run-statement-count · the persist phase is set-oriented (P4-FIX-15)',
 
     expect(
       statements,
-      `the run issued ${statements} statements for ${world.recordCount} records — the persist phase still writes one row, one trace and one audit event per record with a round trip each`,
+      `the run issued ${statements} statements for ${world.recordCount} records — a classification, person-day, workflow or persistence path still has per-record round trips`,
     ).toBeLessThan(world.recordCount)
   }, 120_000)
 
@@ -184,7 +184,7 @@ describe('run-statement-count · the persist phase is set-oriented (P4-FIX-15)',
     const added = large!.statements - small!.statements
     expect(
       added,
-      `${large!.records - small!.records} more records cost ${added} more statements (${small!.statements} → ${large!.statements}) — per-record round trips remain`,
+      `${large!.records - small!.records} more records cost ${added} more statements (${small!.statements} → ${large!.statements}) — a per-record round trip remains in the run`,
     ).toBeLessThanOrEqual(8)
   })
 })

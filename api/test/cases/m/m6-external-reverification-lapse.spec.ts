@@ -94,7 +94,7 @@ describe('M6 (authored) — the external re-verification lapse, phase 6’s half
 
     const recipients = await withTransaction((tx) => recipientsForRoleWithinScope(tx, due.roleId, {
       departmentId: null,
-      siteId: org.openSiteId,
+      siteId: org.siteId,
       clientId: org.clientId,
       legalEntityId: org.legalEntityId,
     }))
@@ -104,7 +104,7 @@ describe('M6 (authored) — the external re-verification lapse, phase 6’s half
     const staff = await seedCommercialOwner(app, { clientId: org.clientId, login: 'reverify-staff-control' })
     const staffRecipients = await withTransaction((tx) => recipientsForRoleWithinScope(tx, staff.roleId, {
       departmentId: null,
-      siteId: org.openSiteId,
+      siteId: org.siteId,
       clientId: org.clientId,
       legalEntityId: org.legalEntityId,
     }))

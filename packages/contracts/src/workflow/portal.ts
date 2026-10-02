@@ -1,10 +1,14 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
+import { instantString } from '../attendance/enums.js'
+import { approvalPathStationSchema, approvalPathStepSchema, approvalRouteOptionSchema, dailySheetChangeEventSchema } from './action.js'
+import { approvalStationRowSchema } from './chain.js'
 import { pageQuerySchema } from '../pagination.js'
 import { advanceRowSchema, leaveBalanceRowSchema } from '../payroll/rows.js'
 import { createAdvanceSchema } from '../payroll/advance.js'
 import { createLeaveRequestSchema } from '../payroll/leave.js'
-import { clientApprovalState, subjectFlag } from './enums.js'
+import { subjectFlag } from './enums.js'
+import { attendanceApprovalReasonSchema } from './attendance-approval.js'
 
 /**
  * The two portals (spec §2.10, C-1/C-2/S-1). Every read here is SCOPED and AUDITED
@@ -19,6 +23,10 @@ const nonNegativeInt = z.int().nonnegative()
 export const clientSheetDailyQuerySchema = z.strictObject({
   department_id: id,
   date: dateString,
+  with_receipt: z.preprocess(
+    (value) => value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value,
+    z.boolean().optional(),
+  ),
 })
 export type ClientSheetDailyQuery = z.infer<typeof clientSheetDailyQuerySchema>
 
@@ -26,6 +34,10 @@ export type ClientSheetDailyQuery = z.infer<typeof clientSheetDailyQuerySchema>
 export const clientSheetMonthlyQuerySchema = z.strictObject({
   department_id: id,
   period: periodString,
+  with_receipt: z.preprocess(
+    (value) => value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value,
+    z.boolean().optional(),
+  ),
 })
 export type ClientSheetMonthlyQuery = z.infer<typeof clientSheetMonthlyQuerySchema>
 
@@ -40,6 +52,7 @@ export type ClientSheetMonthlyQuery = z.infer<typeof clientSheetMonthlyQuerySche
  * outside the company.
  */
 export const clientSheetRowSchema = z.strictObject({
+  daily_sheet_id: id,
   attendance_record_id: id,
   person_id: id,
   person_display_name: z.string().min(1),
@@ -47,48 +60,70 @@ export const clientSheetRowSchema = z.strictObject({
   payable_seconds: z.int().nonnegative(),
   device_seconds: z.int().nonnegative(),
   flags: z.array(z.strictObject({ flag: subjectFlag, reason_ar: z.string().min(1) })),
-  /** NULL when the record carries no `client_approval` item yet — spec §2.4: the client
-   *  station is a PARALLEL gate opened only once the preceding station approves, so a
-   *  record still short of it (at the supervisor, say) has no item at all, never a
-   *  synthesised `pending` one (this task's own defect (a): the sheet used to render
-   *  every item-less row as `pending` and the primary button counted it). A department
-   *  whose chain has no client_rep station at all (PD-472, `station_id: null` on the
-   *  response) never opens one either, so it renders the same way: null, «لم يصل بعد». */
-  client_approval: z
-    .strictObject({
-      state: clientApprovalState,
-      required_approvals: z.int().min(1).max(2),
-      received: nonNegativeInt,
-    })
-    .nullable(),
-  status: z.string().min(1),
-  current_station_id: id.nullable(),
 })
 export type ClientSheetRow = z.infer<typeof clientSheetRowSchema>
+
+/** One dated sheet visible to C-1/C-2. Actions target this id, never a worker row. */
+export const clientPortalSheetSchema = z.strictObject({
+  daily_sheet_id: id,
+  sheet_date: dateString,
+  instance_id: id.nullable(),
+  cycle: nonNegativeInt.nullable(),
+  state: z.enum(['unsigned', 'no_chain', 'at_station', 'returned', 'completed']),
+  current_station_id: id.nullable(),
+  current_station_since: instantString.nullable(),
+  /** Station in the active head group where this client user is eligible to act. */
+  action_station_id: id.nullable(),
+  client_station_id: id.nullable(),
+  at_client_station: z.boolean(),
+  worker_count: nonNegativeInt,
+  payable_seconds: nonNegativeInt,
+  chain_stations: z.array(approvalPathStationSchema),
+  path: z.array(approvalPathStepSchema),
+  change_events: z.array(dailySheetChangeEventSchema),
+  allowed_next: z.array(approvalStationRowSchema),
+  route_options: z.array(approvalRouteOptionSchema),
+  dual_progress: z.strictObject({ required: nonNegativeInt, received: nonNegativeInt }).nullable(),
+  latest_rejection: z.strictObject({
+    reason_code_id: id,
+    reason_ar: z.string().min(1),
+    note: z.string().nullable(),
+    at: instantString,
+  }).nullable(),
+})
+export type ClientPortalSheet = z.infer<typeof clientPortalSheetSchema>
 
 /** Both sheet responses share this shape (spec §2.10). `station_id` is the CLIENT
  *  station this rep/admin acts at within the resolved chain — the id `.act`/`.batch`
  *  target, so C-1/C-2 never have to resolve it client-side. */
 export const clientSheetResponseSchema = z.strictObject({
+  sheets: z.array(clientPortalSheetSchema),
   rows: z.array(clientSheetRowSchema),
-  /** Every row of the day/period, whether or not it carries a client item yet — unchanged
-   *  by this task. */
+  /** Every worker row of the selected day/period. */
   total_row_count: nonNegativeInt,
-  /** Rows whose item is `pending`/`reopened` at the sheet's client station — the button's
-   *  own subject set (spec §2.5's "the button's number must be true", restated at the
-   *  portal: it is the SAME set `POST /approvals/{clientStation}/batch` acts on). A row
-   *  with no item yet (`client_approval: null`) is never counted here. */
+  /** Sheets currently at a client_rep station in this date range. */
   pending_count: nonNegativeInt,
-  /** Flagged AMONG `pending_count`'s own rows — never among every row of the day (this
-   *  task's own defect (a) again: a record still at the supervisor cannot be "flagged at
-   *  the client station" when it never reached one). */
+  /** Flagged sheets among pending_count. */
   flagged_count: nonNegativeInt,
-  /** NULL when the department's chain has no client_rep station (client approval off):
-   *  the sheet is read-only — there is no station to act at (PD-472). */
+  batch_options: z.array(z.strictObject({
+    station_id: id,
+    pending_count: nonNegativeInt,
+    flagged_count: nonNegativeInt,
+    expected_count: nonNegativeInt,
+    view_receipt_id: id.nullable(),
+  })),
+  /** Convenience station for the current client-station queue; sheet.current_station_id
+   *  is authoritative when a period spans chain versions. */
   station_id: id.nullable(),
   view_receipt_id: id.nullable(),
 })
 export type ClientSheetResponse = z.infer<typeof clientSheetResponseSchema>
+
+/** Fixed workflow reason catalogue read for external approvers. */
+export const clientWorkflowReasonsResponseSchema = z.strictObject({
+  rows: z.array(z.strictObject({ id, name_ar: z.string().min(1), requires_note: z.boolean() })),
+})
+export type ClientWorkflowReasonsResponse = z.infer<typeof clientWorkflowReasonsResponseSchema>
 
 /**
  * `GET /portal/client/departments` (PD-473): the departments the SESSION may open a
@@ -101,7 +136,7 @@ export const clientDepartmentRowSchema = z.strictObject({
   name_ar: z.string().min(1),
   site_id: id,
   site_name_ar: z.string().min(1),
-  /** The chain's client_rep station for this department, or null when client approval is off (read-only). */
+  /** Whether a served department has a client_rep station in its effective chain. */
   client_approval_enabled: z.boolean(),
 })
 export type ClientDepartmentRow = z.infer<typeof clientDepartmentRowSchema>
@@ -157,7 +192,7 @@ const myAttendanceRowSchema = z.strictObject({
   attendance_record_id: id,
   entry_date: dateString,
   payable_seconds: z.int().nonnegative(),
-  status: z.string().min(1),
+  approval_reason: attendanceApprovalReasonSchema,
 })
 
 export const myAttendanceResponseSchema = z.strictObject({

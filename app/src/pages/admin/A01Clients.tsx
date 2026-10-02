@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   Briefcase, Plus, CalendarRange, CalendarDays, History, Percent,
-  ShieldCheck, FileText, FilePlus, Search, Archive, ArchiveRestore, GitBranch, Pencil, AlertTriangle, Lock,
+  FileText, FilePlus, Search, Archive, ArchiveRestore, GitBranch, Pencil, AlertTriangle, Lock,
 } from 'lucide-react'
 import {
   commercialContractSuccessorSchema,
@@ -41,6 +41,7 @@ import { usePage } from '../../api/query-plumbing'
 import type { ApiError } from '../../api/client'
 import type { ClientRow, CommercialContractRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-1 «العملاء والعقود التجارية» (spec §4 · §5, gate.md §3 check 8).
@@ -109,7 +110,6 @@ type ContractForm = {
   invoiceTemplateId: string
   face: SpecialMonthBillingFace
   billable: boolean
-  approval: boolean
   reverifyDays: string
   correction: string
   status: ClientStatus
@@ -123,7 +123,6 @@ function formOf(row: CommercialContractRow): ContractForm {
     invoiceTemplateId: row.invoice_template_id ?? '',
     face: row.special_month_billing_face,
     billable: row.billable_default,
-    approval: row.client_approval_enabled,
     reverifyDays: String(row.external_reverify_days),
     correction: row.correction_policy ?? '',
     status: row.status,
@@ -143,7 +142,6 @@ const FIRST_CONTRACT_FORM: ContractForm = {
   invoiceTemplateId: '',
   face: 'value',
   billable: true,
-  approval: false,
   reverifyDays: '90',
   correction: '',
   status: 'active',
@@ -231,7 +229,7 @@ function ContractTermsFields({
   return (
     <>
       <Field label="حتى تاريخ" hint="اتركها فارغة لعقد مفتوح">
-        <Input type="date" numeric value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
+        <Input data-testid={TESTIDS.a1.contractValidTo} type="date" numeric value={form.validTo} onChange={(e) => setForm({ ...form, validTo: e.target.value })} />
       </Field>
       <Field
         label="قائمة الأسعار"
@@ -239,6 +237,7 @@ function ContractTermsFields({
         error={priceLists.error ? (priceLists.error.messageAr || priceLists.error.messageEn) : undefined}
       >
         <SearchSelect
+          data-testid={TESTIDS.a1.contractPriceList}
           aria-label="قائمة الأسعار"
           value={form.priceListId}
           onChange={(value) => setForm({ ...form, priceListId: value })}
@@ -277,12 +276,10 @@ function ContractTermsFields({
           onChange={(e) => setForm({ ...form, billable: e.target.checked })}
           label="فوترة افتراضية للساعات"
         />
-        <Checkbox
-          checked={form.approval}
-          onChange={(e) => setForm({ ...form, approval: e.target.checked })}
-          label="يتطلب اعتماد العميل على الكشوف"
-        />
       </div>
+      <Callout tone="slate" title="اعتماد العميل" className="col-span-2">
+        مشاركة العميل تُحدد بمحطة «ممثل العميل» في سلسلة الاعتماد، وليس بخيار مستقل في العقد.
+      </Callout>
     </>
   )
 }
@@ -487,7 +484,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       invoice_template_id: createForm.invoiceTemplateId === '' ? null : createForm.invoiceTemplateId,
       special_month_billing_face: createForm.face,
       billable_default: createForm.billable,
-      client_approval_enabled: createForm.approval,
       external_reverify_days: parseIntegerInput(createForm.reverifyDays),
       correction_policy: createForm.correction === '' ? null : createForm.correction,
       status: createForm.status,
@@ -522,7 +518,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       invoice_template_id: editForm.invoiceTemplateId === '' ? null : editForm.invoiceTemplateId,
       special_month_billing_face: editForm.face,
       billable_default: editForm.billable,
-      client_approval_enabled: editForm.approval,
       external_reverify_days: parseIntegerInput(editForm.reverifyDays),
       correction_policy: editForm.correction === '' ? null : editForm.correction,
       status: editForm.status,
@@ -567,9 +562,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       changed.special_month_billing_face = successorForm.face
     }
     if (successorForm.billable !== current.billable_default) changed.billable_default = successorForm.billable
-    if (successorForm.approval !== current.client_approval_enabled) {
-      changed.client_approval_enabled = successorForm.approval
-    }
     const nextDays = parseIntegerInput(successorForm.reverifyDays)
     if (Number.isFinite(nextDays) && nextDays !== current.external_reverify_days) {
       changed.external_reverify_days = nextDays
@@ -626,13 +618,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       screen={screen}
       icon={<Briefcase className="w-4 h-4" />}
       actions={
-        <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewClient}>عميل جديد</Button>
+        <Button data-testid={TESTIDS.a1.addClient} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewClient}>عميل جديد</Button>
       }
       toolbar={
         <>
           <Control label="بحث">
             <Search className="w-3 h-3 text-slate-400" />
             <input
+              data-testid={TESTIDS.a1.clientSearch}
               value={query} onChange={(e) => { setQuery(e.target.value); resetPage() }}
               placeholder="اسم العميل، رقم العقد…"
               className="text-xs bg-transparent border-0 focus:ring-0 focus:outline-none w-44"
@@ -685,6 +678,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <DataTable
               cols={clientCols} rows={clients} rowKey={(c) => c.id}
+              rowTestId={TESTIDS.a1.row}
               onRowClick={(c) => setSelectedId(c.id)} selectedKey={selected?.id}
               totals={clientsQuery.data?.totals}
               totalRowCount={clientsQuery.data?.total_row_count}
@@ -703,6 +697,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {started && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
                 {needsFirstContract && (
                   <Button
+                    data-testid={TESTIDS.a1.createContract}
                     variant="primary" icon={<FilePlus className="w-3.5 h-3.5" />}
                     onClick={openCreate}
                   >
@@ -773,20 +768,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <Stat label="عدد المواقع" value={<Num value={sitesQuery.data?.total_row_count ?? 0} kind="int" />} />
                   <Stat label="إعادة تحقق ممثلي العميل (يوم)" value={<Num value={current.external_reverify_days} kind="int" />} />
                 </div>
-                <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+                <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
                   <ReadOnly
                     label="فوترة افتراضية للساعات"
                     refId="FR-BIL-4"
                     value={current.billable_default ? 'مفعّلة' : 'معطّلة'}
-                  />
-                  <ReadOnly
-                    label="يتطلب اعتماد العميل على الكشوف"
-                    value={
-                      <span className="flex items-center gap-1.5">
-                        <ShieldCheck className="w-3 h-3 text-slate-400" />
-                        {current.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
-                      </span>
-                    }
                   />
                   <ReadOnly
                     label="سياسة التصحيح"
@@ -818,7 +804,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <span>
                       {version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
                       {' · '}وجه الشهر الخاص: {SPECIAL_MONTH_BILLING_FACE_LABEL_AR[version.special_month_billing_face]}
-                      {' · '}اعتماد العميل: {version.client_approval_enabled ? 'مطلوب' : 'غير مطلوب'}
                     </span>
                   ),
                   tone: (version.id === current?.id ? 'blue' : 'slate') as 'blue' | 'slate',
@@ -915,12 +900,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── new client ───────────────────────────────────────────────────── */}
       <Modal
+        data-testid={TESTIDS.a1.clientDialog}
         open={newClientOpen} onClose={() => setNewClientOpen(false)}
         title="عميل جديد" icon={<Plus className="w-4 h-4" />}
         footer={
           <>
             <Button variant="ghost" onClick={() => setNewClientOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitNewClient} disabled={createClient.isPending}>حفظ العميل</Button>
+            <Button data-testid={TESTIDS.a1.saveClient} variant="primary" onClick={submitNewClient} disabled={createClient.isPending}>حفظ العميل</Button>
           </>
         }
       >
@@ -931,13 +917,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label="الرمز" required error={newClientError}>
-            <Input value={nCode} onChange={(e) => setNCode(e.target.value)} />
+            <Input data-testid={TESTIDS.a1.clientCode} value={nCode} onChange={(e) => setNCode(e.target.value)} />
           </Field>
           <Field label="الاسم بالعربية" required>
-            <Input value={nNameAr} onChange={(e) => setNNameAr(e.target.value)} />
+            <Input data-testid={TESTIDS.a1.clientNameAr} value={nNameAr} onChange={(e) => setNNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية">
-            <Input value={nNameEn} onChange={(e) => setNNameEn(e.target.value)} />
+            <Input data-testid={TESTIDS.a1.clientNameEn} value={nNameEn} onChange={(e) => setNNameEn(e.target.value)} />
           </Field>
           <Field label="حالة التعاقد">
             <Select value={nStatus} onChange={(e) => setNStatus(e.target.value as ClientStatus)}>
@@ -1018,13 +1004,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── first contract: the chain is empty (POST /commercial-contracts) ── */}
       <Modal
+        data-testid={TESTIDS.a1.contractDialog}
         open={createOpen} onClose={() => setCreateOpen(false)}
         title={`إنشاء عقد — ${selected?.name_ar ?? ''}`} icon={<FilePlus className="w-4 h-4" />}
         refId={selected?.code} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitCreate} disabled={createContract.isPending}>حفظ العقد</Button>
+            <Button data-testid={TESTIDS.a1.saveContract} variant="primary" onClick={submitCreate} disabled={createContract.isPending}>حفظ العقد</Button>
           </>
         }
       >
@@ -1038,14 +1025,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </Callout>
         <div className="grid grid-cols-2 gap-3">
           <Field label="رقم العقد" required error={createError?.path === 'code' ? createError.message : undefined}>
-            <Input value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="CNT-2026-052" />
+            <Input data-testid={TESTIDS.a1.contractCode} value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="CNT-2026-052" />
           </Field>
           <Field
             label="ساري من تاريخ"
             required
             error={createError?.path === 'valid_from' ? createError.message : undefined}
           >
-            <Input type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
+            <Input data-testid={TESTIDS.a1.contractValidFrom} type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
           </Field>
           {createError && createError.path !== 'code' && createError.path !== 'valid_from' && (
             <div className="col-span-2 text-[11px] text-red-600">{createError.message}</div>

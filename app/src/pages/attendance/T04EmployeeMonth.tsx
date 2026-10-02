@@ -25,7 +25,11 @@ import {
 } from '@tajwal/contracts'
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
+import { useApprovalDayPath } from '../../api/approval-routing'
+import { useMe } from '../../api/auth'
 import { PersonPicker, type PersonRef } from '../../ui/PersonPicker'
+import { ApprovalPath } from '../../ui/ApprovalPath'
+import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { currentPeriod, toBusinessDateTimeLocal } from '../../lib/business-date'
 import { cn } from '../../lib/utils'
@@ -63,6 +67,20 @@ const DENSITY_OPTIONS = [
   { value: 'desktop' as const, label: 'سطح مكتب' },
   { value: 'touch' as const, label: 'لمس' },
 ]
+
+function DailySheetPathForDepartment({ departmentId, date, label }: { departmentId: string; date: string; label: string }) {
+  const query = useApprovalDayPath(departmentId, date, true)
+  const sheet = query.data?.sheet
+  if (query.isPending) return <p className="text-sm text-slate-500">جارٍ تحميل مسار اعتماد الكشف…</p>
+  if (query.isError) return <Callout tone="amber" title="تعذّر تحميل مسار الاعتماد">{query.error.messageAr || 'تعذّر الاتصال بالخادم'}</Callout>
+  if (!sheet) return null
+  return (
+    <Card data-testid={TESTIDS.t4.approvalPath} data-row-key={departmentId} title={`مسار اعتماد الكشف · ${label}`} dense bodyClass="space-y-2">
+      <ApprovalChanges events={sheet.change_events} cycle={sheet.cycle} testId={TESTIDS.t4.changes} toggleTestId={TESTIDS.t4.changesToggle} />
+      <ApprovalPath path={sheet.path} stations={sheet.chain_stations} currentStationId={sheet.current_station_id} currentStationSince={sheet.current_station_since} readOnly testId={`${TESTIDS.t4.approvalPath}-timeline`} />
+    </Card>
+  )
+}
 
 /** DS-53 — attendance-type badge tones (T-1's own local map, `T01MonthlyGrid.tsx:160-162`). */
 const ATT_TYPE_TONE: Record<AttendanceType, Tone> = {
@@ -195,6 +213,8 @@ function isZeroHours(hours: string): boolean {
 }
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
+  const me = useMe()
+  const canReadApproval = me.data?.permissions.includes('workflow.approval.read') === true
   const [selectedPerson, setSelectedPerson] = useState<PersonRef | null>(null)
   // Opens on the business clock's month (Asia/Amman); the picker reaches any year from there.
   const [period, setPeriod] = useState(currentPeriod)
@@ -602,6 +622,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<CalendarDays className="w-4 h-4" />}
       >
         {drawerDay !== null && monthData && (
+          <>
           <Card title="التصنيف والتعديل لكل عقد" dense bodyClass="p-2.5 space-y-2">
             {monthData.locked_days.includes(drawerDay) && (
               <Callout tone="slate" title="عمود مقفل" icon={<Lock className="w-3.5 h-3.5" />}>
@@ -663,6 +684,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )
             })}
           </Card>
+          {canReadApproval && [...new Map(monthData.rows.flatMap((row) => row.department_id ? [[row.department_id, row] as const] : [])).values()].map((row) => (
+            <DailySheetPathForDepartment
+              key={`${row.department_id}-${drawerDay}`}
+              departmentId={row.department_id!}
+              date={dateOf(drawerDay)}
+              label={row.department_name_ar ?? row.job_title_ar}
+            />
+          ))}
+          </>
         )}
       </Drawer>
     </Page>

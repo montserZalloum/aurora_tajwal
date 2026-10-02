@@ -140,31 +140,71 @@ function blockerLabel(item: { kind: CloseBlockerKind; halt_reason?: PayslipHaltR
 }
 
 /**
- * PD-624: person-days not yet approved up to payroll intake (`payroll_eligible = false`).
- * The run still computes them; the close and the payment run's freeze wait for them. The
+ * PD-656: department-days without a current completed approval.
+ * The run still computes them; close, payment start and freeze wait for them. The
  * blocker is approved through the chain, never overridden, so it has no «تجاوز».
  */
-const UNAPPROVED_DAYS_LABEL_AR = 'أيام بانتظار الاعتماد'
+const UNAPPROVED_DAYS_LABEL_AR = 'كشوف يومية بانتظار الاعتماد'
 const UNAPPROVED_DAY_STATUS_AR: Record<string, string> = {
-  captured: 'لم تُرسَل للاعتماد',
-  in_chain: 'في سلسلة الاعتماد',
-  reopened: 'أُعيد فتحها',
+  unsigned: 'كشف غير موقّع',
+  no_sheet: 'لم يُفتح الكشف',
+  in_chain: 'بانتظار المحطة',
+  returned: 'أُعيد إلى المحطة',
+  no_chain: 'بلا سلسلة اعتماد سارية',
+  no_department: 'سجل بلا قسم — لا كشف يومي له',
+  changed_after_approval: 'تغيّر بعد اكتمال الاعتماد',
+  changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',
 }
 
-function UnapprovedDaysList({ count, days }: { count: number; days: UnapprovedDay[] }) {
+function approvalOwnerLabel(role: string | undefined, permission?: string): string | null {
+  if (permission === 'workflow.approval_chain.update') return 'مسؤول سلاسل الاعتماد'
+  if (!role) return null
+  return role === 'super_admin' ? 'مدير النظام' : 'محاسب الرواتب'
+}
+
+function UnapprovedDaysList({
+  count,
+  days,
+  reasonCounts,
+  reasonOwners,
+  reasonPermissions,
+}: {
+  count: number
+  days: UnapprovedDay[]
+  reasonCounts?: Record<string, number>
+  reasonOwners?: Record<string, string>
+  reasonPermissions?: Record<string, string>
+}) {
   return (
     <div data-testid={TESTIDS.p11.unapprovedDays} className="px-2.5 pb-2.5 text-[10px] text-slate-600">
       <div className="mb-1">
-        <Num value={count} kind="int" bold tone="bad" /> يوم عمل لم يكتمل اعتماده — تُعتمد عبر سلسلة الاعتماد ثم يُعاد الاقتراح.
-        {count > days.length && <span> (أول <Num value={days.length} kind="int" /> يوماً معروضة)</span>}
+        <Num value={count} kind="int" bold tone="bad" /> كشف يومي لم يكتمل اعتماده — يُعتمد عبر السلسلة ثم يُعاد الاقتراح.
+        {count > days.length && <span> (أول <Num value={days.length} kind="int" /> كشوف معروضة)</span>}
       </div>
+      {reasonCounts && Object.entries(reasonCounts).length > 0 && (
+        <div className="mb-1 flex flex-wrap gap-x-3 gap-y-0.5">
+          {Object.entries(reasonCounts).map(([reason, reasonCount]) => (
+            <span key={reason}>
+              {UNAPPROVED_DAY_STATUS_AR[reason] ?? reason}: <Num value={reasonCount} kind="int" />
+              {approvalOwnerLabel(reasonOwners?.[reason], reasonPermissions?.[reason]) && ` — المالك: ${approvalOwnerLabel(reasonOwners?.[reason], reasonPermissions?.[reason])}`}
+            </span>
+          ))}
+        </div>
+      )}
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5">
         {days.map((day) => (
           <li key={day.attendance_record_id} data-testid={TESTIDS.p11.unapprovedDay} data-row-key={day.attendance_record_id} className="flex items-center gap-2">
-            <span className="font-bold text-slate-800">{day.person_name_ar ?? '—'}</span>
-            {day.job_no && <span className="text-slate-500">({day.job_no})</span>}
+            {typeof day.worker_count === 'number' && <span className="font-bold text-slate-800">{day.worker_count} عامل</span>}
+            <span className="font-semibold text-slate-700">{day.department_name_ar ?? 'بلا قسم'}</span>
             <span>{fmtDate(day.entry_date)}</span>
-            <span className="text-slate-500">— {day.station_name_ar ? `عند ${day.station_name_ar}` : (UNAPPROVED_DAY_STATUS_AR[day.status] ?? day.status)}</span>
+            <span className="text-slate-500">— {UNAPPROVED_DAY_STATUS_AR[day.reason] ?? day.reason}</span>
+            {day.current_station_name_ar && (
+              <span className="text-slate-500">
+                عند {day.current_station_name_ar}
+                {day.current_station_since && ` منذ ${fmtDateTime(day.current_station_since)}`}
+              </span>
+            )}
+            {day.reason_owner_permission === 'workflow.approval_chain.update' && <span className="text-slate-500">المالك: مسؤول سلاسل الاعتماد</span>}
           </li>
         ))}
       </ul>
@@ -257,7 +297,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const meQuery = useSessionMe()
   const rolesQuery = useRoles()
   const policiesQuery = useClosePolicies(departmentId, { enabled: !!departmentId })
-  const blockersQuery = useCloseBlockers(periodId)
+  const blockersQuery = useCloseBlockers(periodId, departmentId)
   const overrideBlocker = useOverrideBlocker(periodId)
 
   const me = meQuery.data
@@ -794,7 +834,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </span>
                   </div>
                   {item.kind === 'unapproved_days' && (
-                    <UnapprovedDaysList count={item.day_count ?? item.days?.length ?? 0} days={item.days ?? []} />
+                    <UnapprovedDaysList
+                      count={item.day_count ?? item.days?.length ?? 0}
+                      days={item.days ?? []}
+                      reasonCounts={item.reason_counts}
+                      reasonOwners={item.reason_owners}
+                      reasonPermissions={item.reason_permissions}
+                    />
                   )}
                   </div>
                 ))}

@@ -13,6 +13,12 @@ import { appPool } from '../../../platform/db/pool.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { today } from '../../../platform/time.js'
+import { cycleEffectiveEnd } from '../run/inputs.js'
+import {
+  readAttendanceDayApprovalPredicate,
+  type AttendanceApprovalScope,
+  type AttendanceApprovalReason,
+} from '../../../kernel/approval/index.js'
 import { resolveQueueSlaForEntity } from '../../../operations/attendance/index.js'
 import {
   CLASSIFICATION_MISSING_DEFAULTS,
@@ -66,16 +72,20 @@ export type PeriodRow = {
 }
 
 export type BlockingItem = {
-  /** PD-624: `unapproved_days` is the one blocker kind that is not a queue kind. */
+  /** PD-656: `unapproved_days` is the one blocker kind that is not a queue kind. */
   kind: QueueKind | typeof UNAPPROVED_DAYS_BLOCKER
   owner_role: string
+  owner_permission?: string | null
   owner_role_name_ar: string | null
   subject: string | null
   queue_item_id: string
   /** E2E-008: a halted slip's own reason; null for a queue item or the classification gate. */
   halt_reason: PayslipHaltReason | null
-  /** PD-624: set on the `unapproved_days` entry only. */
+  /** PD-656: set on the `unapproved_days` entry only. */
   day_count?: number
+  reason_counts?: Partial<Record<Exclude<AttendanceApprovalReason, 'approved'>, number>>
+  reason_owners?: Partial<Record<Exclude<AttendanceApprovalReason, 'approved'>, string>>
+  reason_permissions?: Partial<Record<Exclude<AttendanceApprovalReason, 'approved'>, string>>
   days?: UnapprovedDay[]
 }
 
@@ -183,90 +193,383 @@ async function overriddenQueueItemIds(tx: Tx, periodId: string): Promise<Set<str
   return new Set(rows.map((row) => row.queue_item_id).filter((id): id is string => id !== null))
 }
 
-/** PD-624: how many pending days the blocker lists by name (the count is always whole). */
+/** PD-656: how many pending department-day sheets the blocker lists (the count is whole). */
 const UNAPPROVED_DAYS_LISTED = 50
+const NO_CHAIN_OWNER_ROLE = 'super_admin'
+const NO_CHAIN_OWNER_PERMISSION = 'workflow.approval_chain.update'
+type UnapprovedReason = Exclude<AttendanceApprovalReason, 'approved'>
 
-/**
- * PD-624 (answers Q-P6-1) — THE predicate for «a person-day of this department-month is not
- * yet approved for payroll»: `attendance_record.payroll_eligible = false`, i.e. the holding
- * stations up to payroll intake have not all approved (0602 generates the column from
- * `status` alone — never the client, FR-WFL-4). The population is the run's: records on the
- * department's contracts (the same `employment_contract.department_id` the coverage read
- * below uses), dated inside the month. The run itself still computes every classified day;
- * this read only gates the close and the payment run's freeze. `collectBlockers` and
- * `run/service.ts`'s `freeze()` both call it — one predicate, not two.
- */
-export async function readUnapprovedDays(
-  tx: Pick<Tx, 'query'>,
-  args: { legalEntityId: string; departmentId: string; yearMonth: string },
-): Promise<{ count: number; days: UnapprovedDay[] }> {
-  const [year, month] = args.yearMonth.split('-').map(Number)
-  const from = `${args.yearMonth}-01`
-  const to = new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
-  const params = [args.legalEntityId, args.departmentId, from, to]
-  const where = `FROM attendance_record ar
-       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
-      WHERE ar.legal_entity_id = $1 AND ec.department_id = $2
-        AND ar.entry_date BETWEEN $3::date AND $4::date
-        AND NOT ar.payroll_eligible`
-  const { rows: counted } = await tx.query<{ n: number }>(
-    `SELECT count(*)::int AS n ${where}`,
-    params,
-  )
-  const count = counted[0]?.n ?? 0
-  if (count === 0) return { count, days: [] }
-  const { rows } = await tx.query<UnapprovedDay>(
-    `SELECT ar.id AS attendance_record_id,
-            p.name_ar AS person_name_ar,
-            p.master_job_number AS job_no,
-            to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date,
-            ar.status,
-            st_role.name_ar AS station_name_ar
-       ${where.replace('WHERE', `LEFT JOIN person p ON p.id = ar.person_id
-       LEFT JOIN approval_station st ON st.id = ar.current_station_id
-       LEFT JOIN role st_role ON st_role.id = st.role_id
-      WHERE`)}
-      ORDER BY ar.entry_date, p.name_ar, ar.id
-      LIMIT ${UNAPPROVED_DAYS_LISTED}`,
-    params,
-  )
-  return { count, days: rows }
+const UNAPPROVED_REASON_LABEL_AR: Record<Exclude<AttendanceApprovalReason, 'approved'>, string> = {
+  unsigned: 'غير موقّع',
+  no_sheet: 'لا يوجد كشف',
+  in_chain: 'في سلسلة الاعتماد',
+  returned: 'مُعاد',
+  no_chain: 'بلا سلسلة اعتماد سارية',
+  no_department: 'سجل بلا قسم — لا كشف يومي له',
+  changed_after_approval: 'تغيّر بعد الاعتماد',
+  changed_since_run_start: 'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',
+}
+
+type UnapprovedApprovalDay = {
+  attendance_record_id: string
+  person_id: string
+  person_name_ar: string | null
+  job_no: string | null
+  entry_date: string
+  department_id: string | null
+  department_name_ar: string | null
+  daily_sheet_id: string | null
+  current_station_id: string | null
+  current_station_since: string | null
+  current_station_name_ar: string | null
+  reason: UnapprovedReason
+}
+
+type UnapprovedDaysResult = {
+  count: number
+  days: UnapprovedDay[]
+  reasonCounts: Partial<Record<UnapprovedReason, number>>
+  reasonOwners: Partial<Record<UnapprovedReason, string>>
+  reasonPermissions: Partial<Record<UnapprovedReason, string>>
+  /** Internal only: inserted as immutable run evidence after a clean payment start gate. */
+  approvalBasis: Array<{
+    daily_sheet_id: string
+    approval_instance_id: string
+    approved_fingerprint: string
+  }>
+}
+
+function periodEnd(yearMonth: string): string {
+  const [year, month] = yearMonth.split('-').map(Number)
+  return new Date(Date.UTC(year!, month!, 0)).toISOString().slice(0, 10)
 }
 
 /**
- * PD-624: the `unapproved_days` blocker entry for a department-month, or null when every
- * person-day is payroll-eligible. The owner is the payroll accountant who chases the chain
- * (the same default role classification's blocker uses). Shared by `collectBlockers` and the
- * payment run's `freeze()` so the close and the freeze refuse on the same entry.
+ * PD-656: every department-day with attendance, including a day no one opened in T-2. The
+ * predicate resolves the record's own department/date and checks current fingerprints in one
+ * batched TypeScript pass.
  */
+export async function readUnapprovedDaysForScope(
+  tx: Pick<Tx, 'query'>,
+  scope: AttendanceApprovalScope,
+): Promise<UnapprovedDaysResult> {
+  const approvals = await readAttendanceDayApprovalPredicate(tx, scope)
+  return unapprovedDaysFromApprovals(approvals)
+}
+
+function unapprovedDaysFromApprovals(
+  approvals: Awaited<ReturnType<typeof readAttendanceDayApprovalPredicate>>,
+  changedSinceRunStart = new Set<string>(),
+): UnapprovedDaysResult {
+  const byDepartmentDay = new Map<string, UnapprovedApprovalDay[]>()
+  for (const approval of approvals) {
+    const approvalReason: AttendanceApprovalReason = approval.daily_sheet_id && changedSinceRunStart.has(approval.daily_sheet_id)
+      ? 'changed_since_run_start'
+      : approval.reason
+    if (approvalReason === 'approved') continue
+    const reason = approvalReason as UnapprovedReason
+    const day: UnapprovedApprovalDay = {
+      attendance_record_id: approval.attendance_record_id,
+      person_id: approval.person_id,
+      person_name_ar: approval.person_name_ar,
+      job_no: approval.job_no,
+      entry_date: approval.entry_date,
+      department_id: approval.department_id,
+      department_name_ar: approval.department_name_ar,
+      daily_sheet_id: approval.daily_sheet_id,
+      current_station_id: approval.current_station_id,
+      current_station_since: approval.current_station_since,
+      current_station_name_ar: approval.current_station_name_ar,
+      reason,
+    }
+    const key = `${approval.department_id ?? '__no_department__'}:${approval.entry_date}`
+    const rows = byDepartmentDay.get(key) ?? []
+    rows.push(day)
+    byDepartmentDay.set(key, rows)
+  }
+
+  const sheetDays = [...byDepartmentDay.values()].map((rows) => ({
+    rows,
+    first: rows[0]!,
+    workerCount: new Set(rows.map((row) => row.person_id)).size,
+  })).sort((left, right) =>
+    left.first.entry_date.localeCompare(right.first.entry_date) ||
+    (left.first.department_id ?? '').localeCompare(right.first.department_id ?? ''),
+  )
+
+  const reasonCounts: UnapprovedDaysResult['reasonCounts'] = {}
+  for (const { first } of sheetDays) reasonCounts[first.reason] = (reasonCounts[first.reason] ?? 0) + 1
+  const reasonOwners: UnapprovedDaysResult['reasonOwners'] = {}
+  const reasonPermissions: UnapprovedDaysResult['reasonPermissions'] = {}
+  for (const reason of Object.keys(reasonCounts) as Array<keyof typeof reasonCounts>) {
+    reasonOwners[reason] = reason === 'no_chain' ? NO_CHAIN_OWNER_ROLE : CLASSIFICATION_MISSING_DEFAULTS.ownerRole
+    if (reason === 'no_chain') reasonPermissions[reason] = NO_CHAIN_OWNER_PERMISSION
+  }
+
+  const approvalBasis = new Map<string, UnapprovedDaysResult['approvalBasis'][number]>()
+  for (const approval of approvals) {
+    if (
+      approval.approved && approval.daily_sheet_id && approval.approval_instance_id &&
+      approval.approved_fingerprint
+    ) {
+      approvalBasis.set(approval.daily_sheet_id, {
+        daily_sheet_id: approval.daily_sheet_id,
+        approval_instance_id: approval.approval_instance_id,
+        approved_fingerprint: approval.approved_fingerprint,
+      })
+    }
+  }
+
+  return {
+    count: sheetDays.length,
+    reasonCounts,
+    reasonOwners,
+    reasonPermissions,
+    approvalBasis: [...approvalBasis.values()],
+    days: sheetDays.slice(0, UNAPPROVED_DAYS_LISTED).map(({ first, workerCount }) => ({
+      attendance_record_id: first.attendance_record_id,
+      person_name_ar: first.person_name_ar,
+      job_no: first.job_no,
+      entry_date: first.entry_date,
+      status: first.reason,
+      department_id: first.department_id,
+      department_name_ar: first.department_name_ar,
+      daily_sheet_id: first.daily_sheet_id,
+      reason: first.reason,
+      worker_count: workerCount,
+      current_station_id: first.current_station_id,
+      current_station_since: first.current_station_since,
+      current_station_name_ar: first.current_station_name_ar,
+      station_name_ar: first.current_station_name_ar,
+      reason_owner_role: reasonOwners[first.reason]!,
+      reason_owner_permission: reasonPermissions[first.reason] ?? null,
+    })),
+  }
+}
+
+export async function readUnapprovedDays(
+  tx: Pick<Tx, 'query'>,
+  args: { legalEntityId: string; departmentId: string; yearMonth: string },
+): Promise<UnapprovedDaysResult> {
+  return readUnapprovedDaysForScope(tx, {
+    legalEntityId: args.legalEntityId,
+    departmentId: args.departmentId,
+    fromDate: `${args.yearMonth}-01`,
+    toDate: periodEnd(args.yearMonth),
+  })
+}
+
+async function makeUnapprovedDaysBlocker(
+  tx: Pick<Tx, 'query'>,
+  result: UnapprovedDaysResult,
+  args: { queueItemId: string; periodLabel: string },
+): Promise<BlockingItem | null> {
+  if (result.count === 0) return null
+  const hasMissingChain = (result.reasonCounts.no_chain ?? 0) > 0
+  const ownerRole = hasMissingChain ? NO_CHAIN_OWNER_ROLE : CLASSIFICATION_MISSING_DEFAULTS.ownerRole
+  const roleName = (await tx.query<{ name_ar: string }>(
+    'SELECT name_ar FROM role WHERE code = $1',
+    [ownerRole],
+  )).rows[0]?.name_ar ?? null
+  const breakdown = (Object.entries(result.reasonCounts) as Array<[keyof typeof UNAPPROVED_REASON_LABEL_AR, number]>)
+    .map(([reason, count]) => `${UNAPPROVED_REASON_LABEL_AR[reason]}: ${count}`)
+    .join('، ')
+  return {
+    kind: UNAPPROVED_DAYS_BLOCKER,
+    owner_role: ownerRole,
+    owner_role_name_ar: roleName,
+    owner_permission: hasMissingChain ? NO_CHAIN_OWNER_PERMISSION : null,
+    subject: `${result.count} كشف يومي لم يكتمل اعتماده${breakdown ? ` — ${breakdown}` : ''} (${args.periodLabel})`,
+    queue_item_id: args.queueItemId,
+    halt_reason: null,
+    day_count: result.count,
+    reason_counts: result.reasonCounts,
+    reason_owners: result.reasonOwners,
+    reason_permissions: result.reasonPermissions,
+    days: result.days,
+  }
+}
+
+type ApprovalBasisMode = 'capture' | 'compare'
+
+async function mismatchedRunApprovalSheets(
+  tx: Pick<Tx, 'query'>,
+  runId: string,
+  legalEntityId: string,
+  approvals: Awaited<ReturnType<typeof readAttendanceDayApprovalPredicate>>,
+): Promise<Set<string>> {
+  const { rows: basis } = await tx.query<{
+    daily_sheet_id: string
+    approval_instance_id: string
+    approved_fingerprint: string
+  }>(
+    `SELECT daily_sheet_id, approval_instance_id, approved_fingerprint
+       FROM payroll_run_approval_basis
+      WHERE payroll_run_id = $1 AND legal_entity_id = $2`,
+    [runId, legalEntityId],
+  )
+  const basisBySheet = new Map(basis.map((row) => [row.daily_sheet_id, row]))
+  const currentBySheet = new Map<string, (typeof approvals)[number]>()
+  for (const approval of approvals) {
+    if (approval.daily_sheet_id) currentBySheet.set(approval.daily_sheet_id, approval)
+  }
+
+  const mismatched = new Set<string>()
+  for (const [sheetId, current] of currentBySheet) {
+    const captured = basisBySheet.get(sheetId)
+    if (current.approved && (
+      !captured || current.approval_instance_id !== captured.approval_instance_id ||
+      current.approved_fingerprint !== captured.approved_fingerprint
+    )) mismatched.add(sheetId)
+  }
+  for (const sheetId of basisBySheet.keys()) {
+    if (!currentBySheet.has(sheetId)) mismatched.add(sheetId)
+  }
+  return mismatched
+}
+
+async function persistRunApprovalBasis(
+  tx: Pick<Tx, 'query'>,
+  runId: string,
+  legalEntityId: string,
+  basis: UnapprovedDaysResult['approvalBasis'],
+): Promise<void> {
+  if (basis.length === 0) return
+  await tx.query(
+    `INSERT INTO payroll_run_approval_basis
+       (legal_entity_id, payroll_run_id, daily_sheet_id, approval_instance_id, approved_fingerprint)
+     SELECT $1, $2, source.daily_sheet_id, source.approval_instance_id, source.approved_fingerprint
+       FROM unnest($3::text[], $4::text[], $5::text[])
+            AS source(daily_sheet_id, approval_instance_id, approved_fingerprint)`,
+    [
+      legalEntityId,
+      runId,
+      basis.map((row) => row.daily_sheet_id),
+      basis.map((row) => row.approval_instance_id),
+      basis.map((row) => row.approved_fingerprint),
+    ],
+  )
+}
+
+async function approvalBlockerForScope(
+  tx: Pick<Tx, 'query'>,
+  args: {
+    scope: AttendanceApprovalScope
+    queueItemId: string
+    periodLabel: string
+    runId?: string
+    basisMode?: ApprovalBasisMode
+  },
+): Promise<BlockingItem | null> {
+  const approvals = await readAttendanceDayApprovalPredicate(tx, args.scope)
+  const changedSheets = args.basisMode === 'compare' && args.runId
+    ? await mismatchedRunApprovalSheets(tx, args.runId, args.scope.legalEntityId, approvals)
+    : new Set<string>()
+  const result = unapprovedDaysFromApprovals(approvals, changedSheets)
+  const blocker = await makeUnapprovedDaysBlocker(tx, result, args)
+  if (!blocker && args.basisMode === 'capture' && args.runId) {
+    await persistRunApprovalBasis(tx, args.runId, args.scope.legalEntityId, result.approvalBasis)
+  }
+  return blocker
+}
+
+/** One department-month close blocker (PD-656); shared by close, payment start and freeze. */
 export async function unapprovedDaysBlocker(
   tx: Pick<Tx, 'query'>,
   period: Pick<PeriodRow, 'legal_entity_id' | 'department_id' | 'year_month'>,
 ): Promise<BlockingItem | null> {
-  const unapproved = await readUnapprovedDays(tx, {
-    legalEntityId: period.legal_entity_id,
-    departmentId: period.department_id,
-    yearMonth: period.year_month,
-  })
-  if (unapproved.count === 0) return null
-  const ownerRole = CLASSIFICATION_MISSING_DEFAULTS.ownerRole
-  const { rows: roles } = await tx.query<{ name_ar: string }>(
-    'SELECT name_ar FROM role WHERE code = $1',
-    [ownerRole],
+  const fromDate = `${period.year_month}-01`
+  const toDate = periodEnd(period.year_month)
+  const { rows: contracts } = await tx.query<{ id: string }>(
+    `SELECT id FROM employment_contract
+      WHERE legal_entity_id = $1 AND department_id = $2
+        AND effective_from <= $3::date
+        AND (effective_to IS NULL OR effective_to > $4::date)`,
+    [period.legal_entity_id, period.department_id, toDate, fromDate],
   )
-  const people = new Set(unapproved.days.map((day) => day.person_name_ar ?? day.attendance_record_id))
-  return {
-    kind: UNAPPROVED_DAYS_BLOCKER,
-    owner_role: ownerRole,
-    owner_role_name_ar: roles[0]?.name_ar ?? null,
-    subject: `${unapproved.count} يوم عمل بانتظار الاعتماد عن شهر ${period.year_month}${
-      unapproved.count <= UNAPPROVED_DAYS_LISTED ? ` — ${people.size} موظف` : ''
-    }`,
-    queue_item_id: `${UNAPPROVED_DAYS_BLOCKER}:${period.department_id}:${period.year_month}`,
-    halt_reason: null,
-    day_count: unapproved.count,
-    days: unapproved.days,
-  }
+  return approvalBlockerForScope(tx, {
+    scope: {
+      legalEntityId: period.legal_entity_id,
+      departmentId: period.department_id,
+      fromDate,
+      toDate,
+      employmentContractIds: contracts.map((row) => row.id),
+    },
+    queueItemId: `${UNAPPROVED_DAYS_BLOCKER}:${period.department_id}:${period.year_month}`,
+    periodLabel: `عن شهر ${period.year_month}`,
+  })
+}
+
+/** Payment run gate over the union the run would price, capturing or checking its sheet basis. */
+export async function unapprovedDaysBlockerForPeriodRun(
+  tx: Pick<Tx, 'query'>,
+  args: {
+    legalEntityId: string
+    departmentId: string
+    yearMonth: string
+    employmentContractIds?: readonly string[]
+    runId: string
+    basisMode: ApprovalBasisMode
+  },
+): Promise<BlockingItem | null> {
+  const fromDate = `${args.yearMonth}-01`
+  const toDate = periodEnd(args.yearMonth)
+  const contractIds = args.employmentContractIds ?? (await tx.query<{ id: string }>(
+    `SELECT id FROM employment_contract
+      WHERE legal_entity_id = $1 AND department_id = $2
+        AND effective_from <= $3::date
+        AND (effective_to IS NULL OR effective_to > $4::date)`,
+    [args.legalEntityId, args.departmentId, toDate, fromDate],
+  )).rows.map((row) => row.id)
+  return approvalBlockerForScope(tx, {
+    scope: {
+      legalEntityId: args.legalEntityId,
+      departmentId: args.departmentId,
+      fromDate,
+      toDate,
+      employmentContractIds: contractIds,
+    },
+    queueItemId: `${UNAPPROVED_DAYS_BLOCKER}:${args.departmentId}:${args.yearMonth}`,
+    periodLabel: `عن شهر ${args.yearMonth}`,
+    runId: args.runId,
+    basisMode: args.basisMode,
+  })
+}
+
+/** One cycle blocker over attendance rows for every participating contract and cycle date. */
+export async function unapprovedDaysBlockerForCycle(
+  tx: Pick<Tx, 'query'>,
+  args: {
+    legalEntityId: string
+    payCycleId: string
+    employmentContractIds?: readonly string[]
+    runId?: string
+    basisMode?: ApprovalBasisMode
+  },
+): Promise<BlockingItem | null> {
+  const { rows: cycles } = await tx.query<{ period_start: string; period_end: string | null }>(
+    'SELECT period_start::text, period_end::text FROM pay_cycle WHERE id = $1 AND legal_entity_id = $2',
+    [args.payCycleId, args.legalEntityId],
+  )
+  const cycle = cycles[0]
+  if (!cycle) throw new Error(`unapprovedDaysBlockerForCycle: no pay_cycle ${args.payCycleId}`)
+  const participantIds = args.employmentContractIds ?? (await tx.query<{ employment_contract_id: string }>(
+    'SELECT employment_contract_id FROM pay_cycle_participation WHERE pay_cycle_id = $1 AND legal_entity_id = $2',
+    [args.payCycleId, args.legalEntityId],
+  )).rows.map((row) => row.employment_contract_id)
+  const cycleToDate = cycleEffectiveEnd(cycle.period_start, cycle.period_end)
+  return approvalBlockerForScope(tx, {
+    scope: {
+      legalEntityId: args.legalEntityId,
+      fromDate: cycle.period_start,
+      toDate: cycleToDate,
+      employmentContractIds: participantIds,
+    },
+    queueItemId: `${UNAPPROVED_DAYS_BLOCKER}:cycle:${args.payCycleId}`,
+    periodLabel: `عن دورة ${args.payCycleId}`,
+    runId: args.runId,
+    basisMode: args.basisMode,
+  })
 }
 
 /**
@@ -280,8 +583,8 @@ export async function unapprovedDaysBlocker(
  *      one exists; `roster_exceeds_nominal` is the halt that raises no queue item, so its
  *      entry is named from the slip itself. Deduplicated by `queue_item_id` against (a).
  *
- *  (c) PD-624: one `unapproved_days` entry when person-days of the month are not yet
- *      `payroll_eligible` (never overridable).
+ *  (c) PD-656: one `unapproved_days` entry when a department-day lacks a current,
+ *      fingerprint-matching completed approval (never overridable).
  *
  * P6-T11 / PD-460: an item in `overriddenQueueItemIds` (an approved/applied `override`
  * row naming it) is skipped in BOTH lists — `POST .../override-blocker` waves a single
@@ -289,11 +592,11 @@ export async function unapprovedDaysBlocker(
  */
 export async function collectBlockers(
   tx: Tx,
-  period: PeriodRow,
+  period: Pick<PeriodRow, 'legal_entity_id' | 'department_id' | 'year_month'> & { id: string | null },
 ): Promise<BlockingItem[]> {
   const code = await legalEntityCode(tx, period.legal_entity_id)
   const sla = new QueueSlaResolver(code)
-  const overridden = await overriddenQueueItemIds(tx, period.id)
+  const overridden = period.id ? await overriddenQueueItemIds(tx, period.id) : new Set<string>()
   const items: BlockingItem[] = []
   const seen = new Set<string>()
 
@@ -431,12 +734,14 @@ export async function collectBlockers(
     }
   }
 
-  const { rows: runs } = await tx.query<{ id: string; halt_reasons: unknown }>(
-    `SELECT id, halt_reasons FROM payroll_run
-      WHERE accounting_period_id = $1
-      ORDER BY sequence DESC, started_at DESC LIMIT 1`,
-    [period.id],
-  )
+  const { rows: runs } = period.id
+    ? await tx.query<{ id: string; halt_reasons: unknown }>(
+        `SELECT id, halt_reasons FROM payroll_run
+          WHERE accounting_period_id = $1
+          ORDER BY sequence DESC, started_at DESC LIMIT 1`,
+        [period.id],
+      )
+    : { rows: [] as Array<{ id: string; halt_reasons: unknown }> }
   const latest = runs[0]
   if (latest) {
     const { rows: halted } = await tx.query<{
@@ -486,8 +791,8 @@ export async function collectBlockers(
     }
   }
 
-  // PD-624: person-days not yet approved up to payroll intake. Never overridable — the
-  // override set is not consulted: the days are approved, not waved through.
+  // PD-656: department-day sheets not yet approved through the full client chain. Never
+  // overridable — the override set is not consulted: sheets are approved, not waved through.
   const unapproved = await unapprovedDaysBlocker(tx, period)
   if (unapproved) items.push(unapproved)
 
@@ -510,9 +815,9 @@ export async function collectBlockers(
 export async function latestPaymentRun(
   tx: Tx,
   accountingPeriodId: string,
-): Promise<{ id: string } | null> {
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT id FROM payroll_run
+): Promise<{ id: string; status: string } | null> {
+  const { rows } = await tx.query<{ id: string; status: string }>(
+    `SELECT id, status FROM payroll_run
       WHERE accounting_period_id = $1 AND version_kind = 'payment'
         AND status IN ('completed', 'frozen')
       ORDER BY sequence DESC LIMIT 1`,

@@ -7,13 +7,9 @@ import { ownerPool, truncateAll } from '../../setup.js'
  * the same name, over the phase-6 tables: `pnpm db:seed` twice must add, delete and
  * duplicate nothing.
  *
- * `seedThrough('p6', { walk: false })`, not `seedAll`/`{ walk: true }`: PD-418's rule,
- * carried from phase 5 into phase 6 by `p6/walk.ts`'s own header — the WALK layer
- * DRIVES real workflow services (`ApprovalService.submit/act/reject`), and every one of
- * those writes `approval_action.at`/`client_approval.opened_at` from the SERVER clock at
- * call time, not from a seeded literal. This gate is about the DERIVED seed; the walk's
- * own re-runnability (idempotent, never re-submits a record already `in_chain`) is
- * `seed-witnesses.spec.ts`'s.
+ * `seedThrough('p6', { walk: false })` isolates the deterministic seed. PD-650/653
+ * additionally require the seed to reset all attendance approval state, so this gate
+ * checks that no old-model client items/actions or new instances survive a re-seed.
  *
  * Two floors, for two different reasons:
  *
@@ -81,6 +77,32 @@ async function keyFingerprint(tables: readonly string[]): Promise<Record<string,
   return fingerprint
 }
 
+async function attendanceApprovalState(): Promise<Record<string, number>> {
+  const { rows } = await ownerPool().query<{
+    attendance_actions: number
+    sheet_actions: number
+    instances: number
+    steps: number
+    snapshots: number
+    events: number
+    signed_sheets: number
+  }>(
+    `SELECT
+       (SELECT count(*)::int FROM approval_action WHERE subject_kind = 'attendance_record') AS attendance_actions,
+       (SELECT count(*)::int FROM approval_action WHERE subject_kind = 'daily_sheet') AS sheet_actions,
+       (SELECT count(*)::int FROM approval_instance) AS instances,
+       (SELECT count(*)::int FROM approval_instance_step) AS steps,
+       (SELECT count(*)::int FROM approval_sheet_snapshot) AS snapshots,
+       (SELECT count(*)::int FROM approval_instance_event) AS events,
+       (SELECT count(*)::int FROM daily_sheet WHERE status <> 'open' OR supervisor_signed_at IS NOT NULL OR client_signed_at IS NOT NULL) AS signed_sheets`,
+  )
+  return rows[0] ?? {}
+}
+
+function expectAttendanceApprovalReset(state: Record<string, number>): void {
+  expect(Object.values(state).every((count) => count === 0), 'seeded attendance approval state must be reset').toBe(true)
+}
+
 function expectPopulated(counts: Record<string, number>): void {
   expect(
     Object.entries(counts)
@@ -110,6 +132,10 @@ describe('P6 · the phase-6 seed is idempotent', () => {
 
   it('every phase-6 table holds rows — the seed is not vacuously idempotent', () => {
     expectPopulated(firstCounts)
+  })
+
+  it('resets records, sheets, instances, snapshots, events, actions, and legacy client items', async () => {
+    expectAttendanceApprovalReset(await attendanceApprovalState())
   })
 
   it('re-seeding an already-seeded database changes no count and no id', async () => {

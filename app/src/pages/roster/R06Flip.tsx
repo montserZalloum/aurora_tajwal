@@ -7,7 +7,7 @@ import {
   Repeat, Building2, Users, User, CalendarClock, RefreshCw, AlertTriangle,
   CheckCircle2, ArrowRight, History, Info,
 } from 'lucide-react'
-import { FLIP_REOPEN_SOURCE_LABEL_AR, FLIP_SCOPE_KIND_LABEL_AR } from '@tajwal/contracts'
+import { FLIP_SCOPE_KIND_LABEL_AR } from '@tajwal/contracts'
 import { Page } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, type Col, RowCount } from '../../ui/DataTable'
@@ -201,8 +201,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return Array.from(ids)
   }, [flipsQuery.data, report])
   const patternNames = usePatternNames(patternIds)
-  // The reopen source may already carry the station's display name; map only the
-  // station-kind values that are part of the workflow vocabulary.
+  // The response carries a station kind; render only its Arabic label.
   const stationLabel = (station: string) => {
     const stationKindLabel = STATION_KIND_AR[station as keyof typeof STATION_KIND_AR]
     return stationKindLabel !== undefined ? stationKindLabel : station || '—'
@@ -404,12 +403,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </div>
             </Card>
 
-            <Card title="الأيام المعتمدة التي ستُعاد فتحها" icon={<History className="w-4 h-4" />} refId="§5.2.2" dense footer={<RowCount n={report.reopen_days.length} label="يوم معتمد" />}>
+            <Card title="الكشوف التي قد تتأثر بتغيير الوردية" icon={<History className="w-4 h-4" />} dense footer={<RowCount n={report.reopen_days.length} label="كشف" />}>
               {report.reopen_days.length === 0 ? (
                 <div className="p-4 text-[11px] text-slate-500 leading-relaxed">
-                  لا توجد أيام ستُعاد فتحها بحسب مصدر إعادة الفتح الحالي: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? '—'}</span>.
-                  محطات الاعتماد تُفعَّل في <b>المرحلة الثالثة</b> (مهندس القسم/مشرف الموقع) وفي <b>المرحلة السادسة</b> (اعتماد العميل) —
-                  حتى ذلك الحين فقائمة فارغة من هذا المصدر تعني «لا يمكن معرفة ما سيُعاد فتحه بعد» لا «لن يُعاد فتح شيء».
+                  لا توجد كشوف مرتبطة بعقود العاملين المتأثرين ضمن الفترة، أو لا توجد لها دورة اعتماد حالية.
                 </div>
               ) : (
                 <ul className="divide-y divide-slate-100">
@@ -417,8 +414,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <li key={`${d.employment_contract_id}-${d.date}-${i}`} className="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px]">
                       <span className="font-bold text-slate-800">{nameOfContract(d.employment_contract_id)}</span>
                       <Code>{fmtDate(d.date)}</Code>
-                      <Badge tone="emerald" dot>{stationLabel(d.station)}</Badge>
-                      <span className="text-slate-400">مصدر: <span className="font-bold">{FLIP_REOPEN_SOURCE_LABEL_AR[report.reopen_source as keyof typeof FLIP_REOPEN_SOURCE_LABEL_AR] ?? '—'}</span></span>
+                      {d.approval_state === 'completed' ? (
+                        <Badge tone="amber" dot>قد تُعاد إلى المُعِدّ إذا تغيّر محتوى الكشف</Badge>
+                      ) : (
+                        <Badge tone="blue" dot>سيظهر مؤشر التغيير عند {stationLabel(d.station)}</Badge>
+                      )}
                     </li>
                   ))}
                 </ul>

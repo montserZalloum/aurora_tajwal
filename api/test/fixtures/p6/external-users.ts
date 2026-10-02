@@ -183,7 +183,7 @@ export type SeedCommercialOwnerOptions = {
 
 /**
  * "The commercial owner" (spec §2.6, §2.9; the matrix's own comment on `iam.external.*`
- * and `client_approval_pending`): a STAFF `project_manager` scoped to ONE client — the
+ * and legacy client pending notices): a STAFF `project_manager` scoped to ONE client — the
  * role M6/M7's lapse/cascade notifications and M5's realm-first probe address. A thin
  * wrapper over `fixtures/p6/actors.ts`'s `seedStationActor` (landed 255426d) with
  * `roleCode: 'project_manager'` and a `client` scope rather than the department scope

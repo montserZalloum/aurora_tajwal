@@ -42,6 +42,12 @@ const config = loadConfig()
 if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIGURATION', 'Action smoke requires a guarded tajwal_qa_* database.')
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
+const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
+if (only && approvalRoutingTokens.has(only)) {
+  const { runApprovalRoutingSmoke } = await import('./smoke-approval-routing.js')
+  await runApprovalRoutingSmoke(only as 'a1' | 'a2' | 'a13' | 'a14' | 'n1' | 't2' | 't2-manual' | 't2-u4-refusal' | 't2-route-probe' | 't16' | 'c1' | 'p11' | 'p2' | 'b1' | 'b2' | 't8')
+  process.exit(0)
+}
 
 const needsLegacyFixture = !only || !['a1', 'a2', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard'].includes(only)
 const aliasSql = `WITH alias_src AS (

@@ -35,14 +35,9 @@ import {
  * so the multi-contract person gets one instruction and `TRUNC(net, 2)` has a single place to
  * land. gross/deductions/net are Money.sum at 4 dp: SUMS, never truncations.
  *
- * WHICH RUN'S SLIPS (spec §2.17). For a monthly period the slips are those of the period's
- * PAYMENT version; when a period has no payment version yet, its LATEST completed run's slips
- * stand in, so an audit/post-audit run can be assembled before the close freezes the payment
- * version. For a cycle the same rule applies per participating accounting period — the cycle's
- * runs are selected payment-first, latest sequence, and the halves are whatever periods those
- * runs name. A HALTED run is a finished run whose halt is per person (spec §2.1: `halt(person,
- * reason)`, the run's status is the roll-up) — its computed slips settle like a completed
- * run's, and the halted person's own slips are excluded by the slip-status filter (P5-FIX-05 d).
+ * WHICH RUN'S SLIPS (PD-656 / F-1). Settlement reads only frozen payment-version runs. There
+ * is no completed, halted, audit or post-audit fallback: payment freeze is the approval gate,
+ * so settlement inherits the full-chain requirement from that immutable version.
  *
  * `settle` is INV-6's SECOND and LAST truncation site — the ONLY `truncate` call in this
  * module. It runs in ONE transaction that sets `tajwal.settle_write = 'on'` transaction-locally
@@ -117,9 +112,9 @@ export function createSettlementService(): SettlementService {
         const existing = await findExisting(tx, input.pay_cycle_id ?? null, input.person_id, periodRef, scope)
         const live = existing.find((row) => row['status'] !== 'superseded')
         if (live) {
-          // E2E-R02-014: `slips` above already read the CURRENT target run (payment-kind
-          // preferred, latest sequence — the same `periodSlips`/`cycleSlips` `target_runs`
-          // logic). A newer completed run replaces `live`'s slips with a different set;
+          // E2E-R02-014: `slips` above already read the CURRENT frozen payment run (latest
+          // sequence — the same `periodSlips`/`cycleSlips` `target_runs` logic). A newer frozen
+          // payment run replaces `live`'s slips with a different set;
           // refresh it in place rather than returning the stale row unexamined.
           const refreshed = await refreshIfStale(tx, live, slips, writeCtx)
           return { settlement: mapSettlementRow(refreshed) }
@@ -176,6 +171,34 @@ export function createSettlementService(): SettlementService {
       return run(async (tx) => {
         const row = await lockSettlement(tx, settlementId, scope)
         const current = mapSettlementRow(row)
+
+        // Legacy/dev settlements may have been assembled before PD-656 restricted the
+        // source. Recheck every referenced slip here, including the idempotent settled path.
+        const { rows: invalidSlips } = await tx.query<{ payslip_id: string }>(
+          `WITH requested AS (
+             SELECT unnest($1::text[]) AS payslip_id
+           )
+           SELECT requested.payslip_id
+             FROM requested
+             LEFT JOIN payslip p ON p.id = requested.payslip_id
+             LEFT JOIN payroll_run r
+               ON r.id = p.payroll_run_id AND r.legal_entity_id = p.legal_entity_id
+            WHERE p.id IS NULL
+               OR p.legal_entity_id IS DISTINCT FROM $2
+               OR r.id IS NULL
+               OR r.version_kind IS DISTINCT FROM 'payment'
+               OR r.status IS DISTINCT FROM 'frozen'`,
+          [current.payslip_ids, String(row['legal_entity_id'])],
+        )
+        if (invalidSlips.length > 0) {
+          throw new DomainError({
+            code: DOMAIN_ERROR_CODES.ValidationFailed,
+            status: 409,
+            messageAr: 'لا يمكن الصرف إلا من قسائم نسخة دفع مجمّدة',
+            messageEn: 'settlement payslips must all belong to frozen payment-version runs',
+            details: { settlement_id: settlementId, invalid_payslip_count: invalidSlips.length },
+          })
+        }
 
         if (current.status === 'settled') {
           const { rows } = await tx.query<{ id: string }>(
@@ -338,10 +361,7 @@ async function lockSettlement(
   return row
 }
 
-/**
- * The chosen run per participating period: the PAYMENT version when it exists, otherwise the
- * latest completed/frozen run (spec §2.17's audit → post_audit → payment sequence).
- */
+/** The latest frozen payment-version run per participating period is the only source. */
 async function periodSlips(
   tx: Tx,
   period: string,
@@ -356,9 +376,9 @@ async function periodSlips(
                  JOIN accounting_period ap ON ap.id = r.accounting_period_id
                 WHERE ap.year_month = $1
                   AND r.pay_cycle_id IS NULL
-                  AND r.status IN ('completed', 'halted', 'frozen')
+                  AND r.version_kind = 'payment'
+                  AND r.status = 'frozen'
                 ORDER BY r.accounting_period_id,
-                         CASE WHEN r.version_kind = 'payment' THEN 0 ELSE 1 END,
                          r.sequence DESC
              )
              SELECT p.* FROM payslip p
@@ -385,9 +405,9 @@ async function cycleSlips(
                SELECT DISTINCT ON (COALESCE(r.accounting_period_id, r.id)) r.id
                  FROM payroll_run r
                 WHERE r.pay_cycle_id = $1
-                  AND r.status IN ('completed', 'halted', 'frozen')
+                  AND r.version_kind = 'payment'
+                  AND r.status = 'frozen'
                 ORDER BY COALESCE(r.accounting_period_id, r.id),
-                         CASE WHEN r.version_kind = 'payment' THEN 0 ELSE 1 END,
                          r.sequence DESC
              )
              SELECT p.* FROM payslip p
@@ -538,7 +558,7 @@ async function refreshIfStale(
 
 /**
  * E2E-R02-014 — called from `surfaces/workflow`'s subscriber on `runFinishedHooks`
- * (`money/payroll/run/run-hooks.ts`) when a run reaches `completed`/`halted`: every LIVE
+ * (`money/payroll/run/run-hooks.ts`) when a run reaches `completed`/`halted`/`frozen`: every LIVE
  * settlement of the run's own month/cycle is refreshed from the CURRENT target run's slips
  * (never a closed month's — PD-374/PD-406, a frozen run's payment is final).
  */

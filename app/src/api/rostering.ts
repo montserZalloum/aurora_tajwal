@@ -15,6 +15,7 @@ import {
   PERIOD_KINDS,
   patternDaysResponseSchema,
   patternRowSchema,
+  flipPreviewReportSchema,
   SPECIAL_PERIOD_SCOPE_KINDS,
   TRANSITION_DAY_RULES,
   type AdjustKind,
@@ -929,7 +930,8 @@ export function usePreviewFlip(): UseMutationResult<FlipPreviewReport, ApiError,
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: FlipPreviewInput) => api.post<FlipPreviewReport>('/flips?preview=true', body),
+      mutationFn: async (body: FlipPreviewInput) =>
+        flipPreviewReportSchema.parse(await api.post<unknown>('/flips?preview=true', body)),
     },
     client,
   )

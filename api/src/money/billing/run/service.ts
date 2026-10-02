@@ -16,6 +16,7 @@ import {
   billingRunResponseSchema,
   type BillingRunCounts,
   type BillingRunStatus,
+  type AttendanceApprovalReasonCounts,
 } from "@tajwal/contracts";
 import {
   createQueueService,
@@ -25,8 +26,7 @@ import {
   type QueueItemWrite,
 } from "../../../operations/attendance/index.js";
 import {
-  billingRunClientApprovalHooks,
-  type BillingRunClientApprovalEvent,
+  readAttendanceApprovals,
   createBillingClassificationWriter,
   createCorrectionDetector,
   createLinePricer,
@@ -69,7 +69,6 @@ export type AttendanceCandidate = {
   id: string;
   legal_entity_id: string;
   entry_date: string;
-  status: string;
   version: number;
   source: string | null;
   manual_reason: string | null;
@@ -297,7 +296,6 @@ async function loadAttendance(
       SELECT ar.id,
              ar.legal_entity_id,
              ar.entry_date::text AS entry_date,
-             ar.status,
              ar.version,
              ar.source_flag AS source,
              NULL::text AS manual_reason,
@@ -337,7 +335,6 @@ async function loadAttendance(
       WHERE ar.legal_entity_id = $1
         AND ar.entry_date >= $2::date
         AND ar.entry_date < ($3::date + INTERVAL '1 month')
-        AND ar.status = 'approved'
         AND ${scopePredicate(request.scope)}
         AND cc.valid_from <= ar.entry_date
         AND (cc.valid_to IS NULL OR ar.entry_date < cc.valid_to)
@@ -434,7 +431,7 @@ async function loadSnapshotInputs(
   request: BillingRunCreateRequest,
   candidates: AttendanceCandidate[],
   overrides: ExistingOverride[],
-  blockedIds: string[],
+  approvals: readonly import('../../../kernel/approval/index.js').AttendanceDayApproval[],
   payrollRead: CurrentPayrollPeriodRead,
 ): Promise<Record<string, unknown>> {
   const scopedContractIds = await loadContractIdsForScope(tx, entityId, request.scope, request.period);
@@ -715,7 +712,6 @@ async function loadSnapshotInputs(
     attendance: candidates.toSorted((left, right) => left.id.localeCompare(right.id)).map((candidate) => ({
       id: candidate.id,
       entry_date: candidate.entry_date,
-      status: candidate.status,
       source: candidate.source,
       manual_reason: candidate.manual_reason,
       manual_in_at: candidate.manual_in_at,
@@ -747,7 +743,16 @@ async function loadSnapshotInputs(
     resolved_rule_sets: resolvedRuleSets,
     title_and_billable_overrides: overrides,
     open_midnight_ph_choices: openMidnightChoices,
-    client_approval: { blocked: [...blockedIds].toSorted() },
+    attendance_approval: approvals
+      .map((row) => ({
+        attendance_record_id: row.attendance_record_id,
+        approved: row.approved,
+        reason: row.reason,
+        approval_instance_id: row.approval_instance_id,
+        approved_fingerprint: row.approved_fingerprint,
+        current_fingerprint: row.current_fingerprint,
+      }))
+      .toSorted((left, right) => left.attendance_record_id.localeCompare(right.attendance_record_id)),
     // These are intentionally excluded: employee names, client labels, and other
     // presentation fields cannot change a billing line.
     excluded: ["display_names", "audit_rows", "workflow_history"],
@@ -1021,6 +1026,8 @@ type BillingLineInsert = {
   titleOverrideReason: string | null;
   nonLaborUsageId: string | null;
   costChargedToDepartmentId: string | null | undefined;
+  approvalInstanceId?: string | null;
+  approvedFingerprint?: string | null;
 };
 
 const BILLING_LINE_INSERT_COLUMNS = [
@@ -1031,10 +1038,11 @@ const BILLING_LINE_INSERT_COLUMNS = [
   "price_list_item_id", "non_labor_usage_id", "exact_amount", "amount", "billable",
   "cost_charged_to_department_id", "billing_title_override_reason", "hold_reason",
   "invoice_id", "adjusts_billing_line_id", "credit_note_id", "status", "trace_id", "run_id",
+  "approval_instance_id", "approved_fingerprint",
 ].join(", ");
 
 const BILLING_LINE_INSERT_BATCH_SIZE = 1000;
-const BILLING_LINE_INSERT_PARAMETER_COUNT = 32;
+const BILLING_LINE_INSERT_PARAMETER_COUNT = 34;
 
 function billingLineInsertValues(input: BillingLineInsert): unknown[] {
   const { candidate, draft } = input;
@@ -1073,6 +1081,8 @@ function billingLineInsertValues(input: BillingLineInsert): unknown[] {
     draft.status,
     input.traceId,
     input.runId,
+    input.approvalInstanceId ?? null,
+    input.approvedFingerprint ?? null,
   ];
 }
 
@@ -1082,7 +1092,7 @@ function billingLineValuesSql(rowIndex: number): string {
     { length: 29 },
     (_, index) => `$${firstParameter + index + 1}`,
   );
-  return `(${firstValues.join(",")},NULL,NULL,NULL,$${firstParameter + 30},$${firstParameter + 31},$${firstParameter + 32})`;
+  return `(${firstValues.join(",")},NULL,NULL,NULL,$${firstParameter + 30},$${firstParameter + 31},$${firstParameter + 32},$${firstParameter + 33},$${firstParameter + 34})`;
 }
 
 async function insertBillingLines(
@@ -1242,6 +1252,7 @@ async function createAttendanceLines(
   candidates: AttendanceCandidate[],
   classifications: Classification[],
   overrides: ExistingOverride[],
+  approvalByRecordId: ReadonlyMap<string, { approval_instance_id: string | null; approved_fingerprint: string | null }>,
   midnightChoiceIds: ReadonlySet<string>,
   payrollRead: CurrentPayrollPeriodRead,
 ): Promise<{ lineIds: string[]; noRate: number; held: number }> {
@@ -1320,6 +1331,10 @@ async function createAttendanceLines(
   for (const candidate of candidates) {
     const classification = classificationById.get(candidate.id);
     if (!classification) continue;
+    const approvalBasis = approvalByRecordId.get(candidate.id);
+    if (!approvalBasis?.approval_instance_id || !approvalBasis.approved_fingerprint) {
+      throw new Error(`billing candidate ${candidate.id} has no completed approval basis`);
+    }
     const override = overrideById.get(candidate.id);
     if ((override?.titleId ?? candidate.billing_title_id) === null) {
       // A 0703 billing line must carry a real title.  A missing contract/job
@@ -1381,6 +1396,8 @@ async function createAttendanceLines(
           titleOverrideReason: override?.titleId
             ? `${override.evidenceKey}: ${override.note}`
             : null,
+          approvalInstanceId: approvalBasis.approval_instance_id,
+          approvedFingerprint: approvalBasis.approved_fingerprint,
           nonLaborUsageId: null,
           costChargedToDepartmentId: billableOverride?.costChargedToDepartmentId,
         },
@@ -2010,7 +2027,14 @@ async function createAdditionalLines(
   };
 }
 
-async function loadCounts(tx: DbClient, entityId: string, runId: string, recordCount: number): Promise<BillingRunCounts> {
+async function loadCounts(
+  tx: DbClient,
+  entityId: string,
+  runId: string,
+  recordCount: number,
+  approvalIncomplete: number,
+  approvalReasonCounts: AttendanceApprovalReasonCounts,
+): Promise<BillingRunCounts> {
   const { rows } = await tx.query<{
     hour_class: string;
     line_count: string;
@@ -2031,7 +2055,14 @@ async function loadCounts(tx: DbClient, entityId: string, runId: string, recordC
   const linesByClass = Object.fromEntries(rows.map((row) => [row.hour_class, Number(row.line_count)]));
   const held = rows.reduce((sum, row) => sum + Number(row.held_count), 0);
   const noRate = rows.reduce((sum, row) => sum + Number(row.no_rate_count), 0);
-  return billingRunCountsSchema.parse({ records: recordCount, lines_by_hour_class: linesByClass, held, no_rate: noRate });
+  return billingRunCountsSchema.parse({
+    records: recordCount,
+    lines_by_hour_class: linesByClass,
+    held,
+    no_rate: noRate,
+    approval_incomplete: approvalIncomplete,
+    approval_incomplete_by_reason: approvalReasonCounts,
+  });
 }
 
 async function markOldRunsVoid(
@@ -2076,15 +2107,39 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
     // decision and one-price writes one ordered critical section (delta item 18).
     const scopeContractIds = await lockScopeContracts(tx, entityId, request.scope, request.period);
     const candidates = await loadAttendance(tx, entityId, request);
+    const approvalRows = await readAttendanceApprovals({
+      tx,
+      legalEntityId: entityId,
+      attendanceRecordIds: candidates.map((candidate) => candidate.id),
+    });
+    const approvalByRecordId = new Map(approvalRows.map((row) => [row.attendance_record_id, row]));
+    const blockedRows = approvalRows.filter((row) => !row.approved);
+    const blockedIds = new Set(blockedRows.map((row) => row.attendance_record_id));
+    const approvalReasonCounts: AttendanceApprovalReasonCounts = {};
+    for (const row of blockedRows) {
+      if (row.reason === 'approved') continue;
+      approvalReasonCounts[row.reason] = (approvalReasonCounts[row.reason] ?? 0) + 1;
+    }
+    const approvedCandidates = candidates.filter((candidate) => !blockedIds.has(candidate.id));
     const overlapDays = await readCrossContractOverlapBlocksForRecords(
       tx,
       entityId,
       candidates.map((candidate) => candidate.id),
     );
     if (overlapDays.length > 0) {
+      const additionalBlockers = blockedRows.length > 0
+        ? [{
+            code: 'ApprovalChainIncomplete',
+            details: {
+              count: blockedRows.length,
+              reason_counts: approvalReasonCounts,
+            },
+          }]
+        : undefined;
       const details: CrossContractOverlapDetails = {
         operation: 'billing_run',
         person_days: overlapDays,
+        ...(additionalBlockers ? { additional_blockers: additionalBlockers } : {}),
       };
       throw new CrossContractOverlapUnresolved(details);
     }
@@ -2095,25 +2150,11 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       entityId,
       request.scope,
       request.period,
-      candidates,
+      approvedCandidates,
     );
     if (classificationRefusal) throw billingClassificationIncomplete(classificationRefusal);
     const candidateIds = candidates.map((candidate) => candidate.id);
     const existingOverrides = await loadOverrides(tx, entityId, candidateIds);
-    const approvalEvent: BillingRunClientApprovalEvent = {
-      tx,
-      records: candidates.map((candidate) => ({
-        legalEntityId: entityId,
-        departmentId: candidate.department_id ?? "",
-        siteId: candidate.site_id ?? "",
-        clientId: candidate.client_id ?? "",
-        workPackageId: candidate.work_package_id,
-        entryDate: candidate.entry_date,
-        attendanceRecordId: candidate.id,
-      })),
-    };
-    const approvalResults = await billingRunClientApprovalHooks.run(approvalEvent);
-    const blockedIds = new Set(approvalResults.flatMap((result) => result.outstandingAttendanceRecordIds));
     const payrollRead = createCurrentPayrollPeriodRead(tx);
     const snapshotInput = await loadSnapshotInputs(
       tx,
@@ -2121,7 +2162,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       request,
       candidates,
       existingOverrides,
-      [...blockedIds],
+      approvalRows,
       payrollRead,
     );
     const inputSnapshot = snapshotHash(snapshotInput);
@@ -2226,8 +2267,8 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       await markOldRunsVoid(tx, entityId, oldRunIds, runId, request.scope, request.period);
 
       const classifiedIds = await loadClassifiedAttendanceIds(tx, entityId, candidateIds);
-      const classifyIds = candidates
-        .filter((candidate) => !blockedIds.has(candidate.id) && classifiedIds.has(candidate.id))
+      const classifyIds = approvedCandidates
+        .filter((candidate) => classifiedIds.has(candidate.id))
         .map((candidate) => candidate.id);
       if (classifyIds.length > 0) {
         // R-27: an invoiced original is excluded from PRICING, not from the T06
@@ -2236,9 +2277,8 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
         const writerContext = { ...context, legalEntityId: entityId } as WriteContext;
         await writer.writeFor(classifyIds, writerContext);
       }
-      const priceCandidates = candidates.filter((candidate) =>
-        !blockedIds.has(candidate.id)
-        && !invoiced.has(candidate.id)
+      const priceCandidates = approvedCandidates.filter((candidate) =>
+        !invoiced.has(candidate.id)
         && classifiedIds.has(candidate.id));
       const priceIds = priceCandidates.map((candidate) => candidate.id);
       if (priceIds.length > 0) {
@@ -2255,6 +2295,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
           priceCandidates,
           currentClassifications,
           existingOverrides,
+          approvalByRecordId,
           openMidnightChoiceIds,
           payrollRead,
         );
@@ -2269,23 +2310,31 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
         payrollRead,
       );
 
-      const counts = await loadCounts(tx, entityId, runId, runRecordCount);
-      const unclassifiedCount = candidates.filter((candidate) => !classifiedIds.has(candidate.id)).length;
+      const counts = await loadCounts(
+        tx,
+        entityId,
+        runId,
+        runRecordCount,
+        blockedRows.length,
+        approvalReasonCounts,
+      );
+      const unclassifiedCount = approvedCandidates.filter((candidate) => !classifiedIds.has(candidate.id)).length;
       const titleOverridesByRecord = new Map(existingOverrides.map((override) => [override.attendanceRecordId, override]));
-      const noBillingTitleCount = candidates.filter((candidate) =>
+      const noBillingTitleCount = approvedCandidates.filter((candidate) =>
         (titleOverridesByRecord.get(candidate.id)?.titleId ?? candidate.billing_title_id) === null,
       ).length;
       const producedValue = {
         records: runRecordCount,
-        client_station_blocked: blockedIds.size,
+        approval_incomplete: blockedRows.length,
+        approval_incomplete_by_reason: approvalReasonCounts,
         invoiced_originals: allInvoiced.size,
         unclassified: unclassifiedCount,
         no_billing_title: noBillingTitleCount,
         holiday_unmatched_seconds: additional.unmatchedHolidaySeconds,
       };
       const traceSteps: ResolutionTraceStep[] = [
-        { kind: 'formula', label: 'billing run selected records', from: 'attendance_record.status=approved', value: String(candidates.length), unit: 'records' },
-        { kind: 'parameter', label: 'client station blocked', from: 'client approval hook', value: String(blockedIds.size), unit: 'records' },
+        { kind: 'formula', label: 'billing run candidate records', from: 'attendance_record source scope', value: String(candidates.length), unit: 'records' },
+        { kind: 'parameter', label: 'approval incomplete', from: 'attendance approval predicate', value: JSON.stringify({ count: blockedRows.length, reasons: approvalReasonCounts }), unit: 'records' },
         { kind: 'parameter', label: 'invoiced original excluded', from: 'R-27', value: String(allInvoiced.size), unit: 'records' },
         { kind: 'parameter', label: 'missing day classification excluded', from: 'day_classification', value: String(unclassifiedCount), unit: 'records' },
       ];
@@ -2471,11 +2520,17 @@ export function createBillingRunService(): BillingRunService {
       const result = await appPool().query<RunRow>(query.text, query.values);
       const row = result.rows[0];
       if (!row) throw new NotFoundException("billing run not found");
-      const counts = billingRunCountsSchema.parse(row.counts ?? {
+      const storedCounts = row.counts && typeof row.counts === 'object'
+        ? row.counts as Record<string, unknown>
+        : {}
+      const counts = billingRunCountsSchema.parse({
         records: 0,
         lines_by_hour_class: {},
         held: 0,
         no_rate: 0,
+        approval_incomplete: 0,
+        approval_incomplete_by_reason: {},
+        ...storedCounts,
       });
       return billingRunResponseSchema.parse({
         run_id: row.id,

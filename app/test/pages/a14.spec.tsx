@@ -1,389 +1,331 @@
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ApprovalChainWithStations, ApprovalStatsResponse, RoleRow } from '@tajwal/contracts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  approvalChainEditorOptionsSchema,
+  approvalChainPreviewSchema,
+  approvalChainPreviewResponseSchema,
+  approvalChainsResponseSchema,
+  approvalStatsResponseSchema,
+  clientChainCoverageQuerySchema,
+  clientChainCoverageResponseSchema,
+  chainsQuerySchema,
+  createApprovalChainSchema,
+  updateApprovalChainSchema,
+  updateStationSchema,
+  type ApprovalChainWithStations,
+  type CreateApprovalChainInput,
+  type ApprovalStationRow,
+} from '@tajwal/contracts'
 import A14ApprovalChains from '../../src/pages/admin/A14ApprovalChains'
-import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { SCREENS } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
+import { fmtDate } from '../../src/lib/format'
 
-/**
- * P6-T12s (lane A) — A-14 «سلاسل الاعتماد» against the phase-6 workflow surface.
- * TESTS ONLY (brief P6-T12s.md). RED against today's prototype: `A14ApprovalChains.tsx`
- * reads the module-level `CHAINS`/`INFLIGHT` constants (deterministic fake data built
- * from `../../data`'s `SITES`/`CLIENTS`) and every KPI, station and mode is computed
- * from them locally. No request leaves the browser today.
- *
- * PINS.
- *   Routes (spec.md §4 line ~261-262; `api/src/surfaces/workflow/approval.controller.ts`
- *   `list`/`fork`/`updateStation`, `escalation.controller.ts` `stats`):
- *     `GET /approval-chains?scope_kind=&scope_ref=` (unfiltered admitted, spec §4)
- *     `GET /approvals/stats?department_id=` — `{stations:[{station_id, station_kind,
- *       chain_id, in_flight, past_sla}], departments:[{department_id, sla_breaches,
- *       blocking_queue_items}]}` (`packages/contracts/src/workflow/chain.ts:169-193`)
- *     `PUT /approval-chains/{id}` FORKS — body is EXACTLY `{client_approval_enabled,
- *       valid_from}` (`chain.ts:104-116`), never a PATCH and never any other key.
- *     `PUT /approval-chains/{id}/stations/{sid}` — body is EXACTLY `{role_id,
- *       allows_dual, rotating, turnaround_sla_hours, escalates_to_role_id}`
- *       (`chain.ts:122-138`).
- *   `ChainOverlap` 409 — `packages/contracts/src/errors.ts:453-461`, shown verbatim
- *   (`message_ar`, `app/src/api/client.ts`'s `ApiError.messageAr`).
- *   Dual/rotating mode literals «فرد / مزدوج / دوّار» are the prototype's own
- *   `ApproverMode` vocabulary (`A14ApprovalChains.tsx:22`) — pinned by the brief
- *   verbatim, computed from the served `allows_dual`/`rotating` booleans, never a
- *   server-sent `mode` string (no such field exists on `approvalStationRowSchema`).
- *   `approval_station.role_id` carries no display name on the wire
- *   (`chain.ts:29-46`) — a station's role name must resolve through `GET /roles`
- *   (`roleRowSchema`, `users.ts:477-488`), never through the prototype's local
- *   `SUPERVISOR_POOL`/`ENGINEER_POOL`/… approver-name pools.
- *
- * `fetch` is stubbed with `vi.stubGlobal`, not msw (PD-164) — the `p11.spec.tsx` /
- * `a13.spec.tsx` convention.
- */
+const A14 = SCREENS.find((entry) => entry.id === 'A-14')!
+const ENTITY_ID = '01ENTITY000000000000P5A14'
+const CLIENT_ID = '01CLIENT000000000000P5A14'
+const MISSING_CLIENT_ID = '01CLIENT000000000000P5A15'
+const PREPARER_ROLE = '01ROLE0000000000000P5A14'
+const SUPERVISOR_ROLE = '01ROLE0000000000000P5A15'
+const CLIENT_ROLE = '01ROLE0000000000000P5A16'
+const CHAIN_ID_1 = '01CHAIN0000000000000P5A14'
+const CHAIN_ID_2 = '01CHAIN0000000000000P5A15'
+const NEW_CHAIN_ID = '01CHAIN0000000000000P5A16'
 
-function screenDef(id: string): ScreenDef {
-  const found = SCREENS.find((entry) => entry.id === id)
-  if (!found) throw new Error(`${id} is missing from the screen registry`)
-  return found
-}
-
-const A14 = screenDef('A-14')
-
-const LEDGER = '2026-08-01T07:00:00+03:00'
-const DEPT_ID = '01DEPT00000000000A14TEST1'
-const CHAIN_ID = '01CHAIN0000000000A14CHAIN1'
-const ROLE_SUP_ID = '01ROLE0000000000000SUP001'
-const ROLE_ENG_ID = '01ROLE0000000000000ENG001'
-const ROLE_REP_ID = '01ROLE0000000000000REP001'
-const ROLE_SUP_NAME = 'مشرف امتحان A14'
-const ROLE_ENG_NAME = 'مهندس امتحان A14'
-const ROLE_REP_NAME = 'ممثل امتحان A14'
-
-// The prototype's OWN fake approver-name pools (`A14ApprovalChains.tsx:35-47`) — none of
-// these strings has any business appearing once the page reads `GET /approval-chains`.
-const FAKE_APPROVER_NAMES = ['سامي العبادي', 'م. خلدون المجالي', 'أحمد الرياحي', 'رنا الحوامدة', 'وائل قطيشات']
-
-const STATIONS: ApprovalChainWithStations['stations'] = [
-  {
-    id: 'ST-1', legal_entity_id: 'TAJWAL', chain_id: CHAIN_ID, sequence: 1, role_id: ROLE_SUP_ID,
-    is_external: false, allows_dual: false, rotating: true, turnaround_sla_hours: 16,
-    escalates_to_role_id: ROLE_ENG_ID, station_kind: 'supervisor', holds_subject: true, gates: ['payroll'],
-  },
-  {
-    id: 'ST-2', legal_entity_id: 'TAJWAL', chain_id: CHAIN_ID, sequence: 2, role_id: ROLE_ENG_ID,
-    is_external: false, allows_dual: true, rotating: false, turnaround_sla_hours: 20,
-    escalates_to_role_id: null, station_kind: 'custom', holds_subject: true, gates: ['payroll'],
-  },
-  {
-    id: 'ST-3', legal_entity_id: 'TAJWAL', chain_id: CHAIN_ID, sequence: 3, role_id: ROLE_REP_ID,
-    is_external: true, allows_dual: false, rotating: false, turnaround_sla_hours: 24,
-    escalates_to_role_id: null, station_kind: 'client_rep', holds_subject: false, gates: ['invoice'],
-  },
+const roleRows = [
+  { id: PREPARER_ROLE, name_ar: 'المُعِدّ', realm: 'staff' as const },
+  { id: SUPERVISOR_ROLE, name_ar: 'المشرف', realm: 'staff' as const },
+  { id: CLIENT_ROLE, name_ar: 'ممثل العميل', realm: 'external' as const },
 ]
 
-const CHAIN: ApprovalChainWithStations = {
-  id: CHAIN_ID, legal_entity_id: 'TAJWAL', scope_kind: 'department', scope_ref: DEPT_ID,
-  name_ar: 'سلسلة اختبار A14', client_approval_enabled: true, valid_from: '2026-01-01',
-  valid_to: null, created_by: null, created_at: LEDGER, stations: STATIONS,
+function stationRow(id: string, chainId: string, sequence: number, roleId: string, kind: ApprovalStationRow['station_kind'], patch: Partial<ApprovalStationRow> = {}): ApprovalStationRow {
+  return {
+    id,
+    legal_entity_id: ENTITY_ID,
+    chain_id: chainId,
+    sequence,
+    role_id: roleId,
+    is_external: kind === 'client_rep',
+    allows_dual: false,
+    rotating: false,
+    turnaround_sla_hours: sequence === 1 ? null : 24,
+    escalates_to_role_id: null,
+    station_kind: kind,
+    required: true,
+    holds_subject: true,
+    gates: [],
+    ...patch,
+  }
 }
 
-// Distinctly larger than the 3 fixture stations / 1 fixture chain — proves the KPI is
-// the served aggregate, never `INFLIGHT.length` / a client-side count.
-const STATS: ApprovalStatsResponse = {
-  stations: [{ station_id: 'ST-1', station_kind: 'supervisor', chain_id: CHAIN_ID, in_flight: 137, past_sla: 29 }],
-  departments: [{ department_id: DEPT_ID, sla_breaches: 41, blocking_queue_items: 58 }],
+function chain(id: string, validFrom: string, roles: string[], warnings: ApprovalChainWithStations['warnings'] = []): ApprovalChainWithStations {
+  const kinds: ApprovalStationRow['station_kind'][] = ['preparer', 'supervisor', 'client_rep']
+  return {
+    id,
+    legal_entity_id: ENTITY_ID,
+    scope_kind: 'client',
+    scope_ref: CLIENT_ID,
+    name_ar: 'سلسلة اعتماد العميل',
+    valid_from: validFrom,
+    valid_to: null,
+    created_by: '01USER00000000000000P5A14',
+    created_at: `${validFrom}T08:00:00.000Z`,
+    warnings,
+    stations: roles.map((roleId, index) => stationRow(
+      `01STATION0000000000P5${String(index + 1)}A14`, id, index + 1, roleId, kinds[index]!,
+      id === CHAIN_ID_2 && index === 1 ? { allows_dual: true } : id === CHAIN_ID_2 && index === 2 ? { rotating: true } : {},
+    )),
+  }
 }
 
-const ROLES: { rows: RoleRow[]; total_row_count: number; totals: Record<string, unknown> } = {
-  rows: [
-    { id: ROLE_SUP_ID, code: 'site_supervisor', name_ar: ROLE_SUP_NAME, name_en: null, realm: 'staff', is_system: true, description: null, user_count: 2 },
-    { id: ROLE_ENG_ID, code: 'department_engineer', name_ar: ROLE_ENG_NAME, name_en: null, realm: 'staff', is_system: true, description: null, user_count: 2 },
-    { id: ROLE_REP_ID, code: 'external_client_rep', name_ar: ROLE_REP_NAME, name_en: null, realm: 'external', is_system: true, description: null, user_count: 1 },
-  ],
-  total_row_count: 3,
-  totals: {},
+const CHAIN_VERSIONS = [chain(CHAIN_ID_1, '2025-01-01', [PREPARER_ROLE, SUPERVISOR_ROLE]), chain(CHAIN_ID_2, '2026-01-01', [PREPARER_ROLE, SUPERVISOR_ROLE, CLIENT_ROLE], ['single_person_chain'])]
+
+function withStations(input: CreateApprovalChainInput, id: string): ApprovalChainWithStations {
+  return {
+    id, legal_entity_id: ENTITY_ID, scope_kind: 'client', scope_ref: input.scope_ref,
+    name_ar: input.name_ar, valid_from: input.valid_from, valid_to: null,
+    created_by: '01USER00000000000000P5A14', created_at: `${input.valid_from}T08:00:00.000Z`, warnings: [],
+    stations: input.stations.map((station, index) => ({
+      ...stationRow(`01STATION0000000000P5${String(index + 1)}A16`, id, station.sequence, station.role_id, station.station_kind),
+      required: station.required,
+      allows_dual: station.allows_dual,
+      rotating: station.rotating,
+      turnaround_sla_hours: station.turnaround_sla_hours,
+      escalates_to_role_id: station.escalates_to_role_id,
+    })),
+  }
 }
 
-const CHAIN_OVERLAP = {
-  code: 'ChainOverlap',
-  message_ar: 'يوجد سلسلة نشطة بنفس النطاق تتقاطع تاريخياً — لا يمكن الحفظ',
-  message_en: 'a standing chain already covers this scope in an overlapping date range',
-  details: { standing_chain_id: CHAIN_ID },
-  trace_id: '01TRACE00000000000000A14X',
+const me = {
+  user: { id: '01USER00000000000000P5A14', login: 'admin', display_name: 'مسؤول السلاسل' },
+  realm: 'staff' as const,
+  roles: ['approval_chain_manager'],
+  permissions: ['workflow.approval_chain.read', 'workflow.approval_chain.update', 'workflow.approval.read'],
+  scopes: [{ kind: 'legal_entity' as const, ref: ENTITY_ID }],
+  field_visibility: {},
 }
 
-// ── the fetch stub (PD-164, mirrors p11.spec.tsx / a13.spec.tsx) ────────────
+type Call = { method: string; url: string; path: string; body?: unknown }
 
-type Reply = { status?: number; body: unknown }
-type Route = { method: string; path: RegExp; reply: Reply }
-let routes: Route[] = []
-let calls: Array<{ method: string; url: string; init: RequestInit }> = []
-let fetchMock: ReturnType<typeof vi.fn>
-
-function serve(method: string, path: RegExp, reply: Reply) {
-  routes.unshift({ method, path, reply })
-}
-
-beforeEach(() => {
-  routes = []
-  calls = []
-  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+function installMock(permissions = me.permissions, fieldErrors = false) {
+  const calls: Call[] = []
+  const validationFailures: Call[] = []
+  let created: ApprovalChainWithStations | null = null
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
-    calls.push({ method, url, init })
-    for (const route of routes) {
-      if (route.method !== method || !route.path.test(url)) continue
-      return Promise.resolve(
-        new Response(JSON.stringify(route.reply.body), {
-          status: route.reply.status ?? 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      )
+    const parsedUrl = new URL(url, 'http://a14.test')
+    const path = parsedUrl.pathname + parsedUrl.search
+    let body: unknown
+    if (init.body) {
+      try { body = JSON.parse(String(init.body)) } catch { body = init.body }
     }
-    return Promise.resolve(
-      new Response(
-        JSON.stringify({
-          code: 'NoRouteInSpec',
-          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
-          message_en: `a14.spec.tsx has no route for ${method} ${url}`,
-        }),
-        { status: 501, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-  })
-  vi.stubGlobal('fetch', fetchMock)
-})
+    const call = { method, url, path, body }
+    calls.push(call)
+    const query = Object.fromEntries(parsedUrl.searchParams.entries())
+    let valid = true
+    if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains') valid = chainsQuerySchema.safeParse(query).success
+    if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/coverage') valid = clientChainCoverageQuerySchema.safeParse(query).success
+    if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains') valid = createApprovalChainSchema.safeParse(body).success
+    if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains/preview') valid = approvalChainPreviewSchema.safeParse(body).success
+    if (method === 'PUT' && /^\/api\/approval-chains\/[^/]+$/.test(parsedUrl.pathname)) valid = updateApprovalChainSchema.safeParse(body).success
+    if (method === 'PUT' && /^\/api\/approval-chains\/[^/]+\/stations\/[^/]+$/.test(parsedUrl.pathname)) valid = updateStationSchema.safeParse(body).success
+    if (!valid) {
+      validationFailures.push(call)
+      return new Response(JSON.stringify({ code: 'ContractValidationFailed', message_ar: 'صيغة الطلب غير صالحة', message_en: 'contract validation failed' }), { status: 422, headers: { 'content-type': 'application/json' } })
+    }
+
+    let response: unknown
+    let status = 200
+    if (method === 'GET' && parsedUrl.pathname === '/api/auth/me') response = { ...me, permissions }
+    else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/editor-options') response = approvalChainEditorOptionsSchema.parse({
+      clients: [{ id: CLIENT_ID, name_ar: 'عميل لديه إصدارات' }, { id: MISSING_CLIENT_ID, name_ar: 'عميل بلا سلسلة' }], roles: roleRows,
+    })
+    else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains/coverage') response = clientChainCoverageResponseSchema.parse({ rows: [{ client_id: MISSING_CLIENT_ID, client_name_ar: 'عميل بلا سلسلة', reason: 'missing', chain_id: null, valid_to: null }] })
+    else if (method === 'GET' && parsedUrl.pathname === '/api/approvals/stats') response = approvalStatsResponseSchema.parse({ stations: [], departments: [] })
+    else if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains/preview') response = approvalChainPreviewResponseSchema.parse({ warnings: ['single_person_chain'] })
+    else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains') {
+      const result = parsedUrl.searchParams.get('scope_ref') === CLIENT_ID ? [...CHAIN_VERSIONS, ...(created ? [created] : [])] : created ? [created] : []
+      response = approvalChainsResponseSchema.parse({ rows: result, total_row_count: result.length, totals: {} })
+    } else if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains' && fieldErrors) {
+      status = 422
+      response = { code: 'ValidationFailed', message_ar: 'راجع الحقول المطلوبة', message_en: 'invalid fields', details: { fields: [{ path: 'name_ar', message_ar: 'أدخل اسماً عربياً' }] } }
+    } else if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains') {
+      const input = createApprovalChainSchema.parse(body)
+      created = withStations(input, NEW_CHAIN_ID)
+      response = created
+    } else if (method === 'PUT' && parsedUrl.pathname === `/api/approval-chains/${CHAIN_ID_2}/stations/01STATION0000000000P52A14`) {
+      const update = updateStationSchema.parse(body)
+      response = stationRow('01STATION0000000000P52A14', CHAIN_ID_2, 2, update.role_id, 'supervisor', update)
+    } else if (method === 'PUT' && parsedUrl.pathname === `/api/approval-chains/${CHAIN_ID_2}` && fieldErrors) {
+      status = 422
+      response = { code: 'ValidationFailed', message_ar: 'راجع الحقول المطلوبة', message_en: 'invalid fields', details: { fields: [{ path: 'stations.1.station_kind', message_ar: 'اختر نوع المحطة' }] } }
+    } else if (method === 'PUT' && parsedUrl.pathname === `/api/approval-chains/${CHAIN_ID_2}`) {
+      const update = updateApprovalChainSchema.parse(body)
+      const source = CHAIN_VERSIONS[1]!
+      const input = { scope_kind: 'client' as const, scope_ref: source.scope_ref, name_ar: source.name_ar, valid_from: update.valid_from, stations: update.stations }
+      created = withStations(input, NEW_CHAIN_ID)
+      response = created
+    } else response = { code: 'NoRouteInSpec', message_ar: 'لا يوجد ردّ لهذا الطلب في الاختبار', message_en: 'missing route' }
+
+    return new Response(JSON.stringify(response), { status: status !== 200 ? status : response && typeof response === 'object' && 'code' in response ? 404 : 200, headers: { 'content-type': 'application/json' } })
+  }))
+  return { calls, validationFailures }
+}
+
+function mount() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[A14.path]}><A14ApprovalChains screen={A14} /></MemoryRouter></QueryClientProvider>)
+}
+
+async function chooseClient(name: string) {
+  const input = screen.getByRole('combobox', { name: 'العميل' })
+  fireEvent.click(input)
+  fireEvent.change(input, { target: { value: name } })
+  fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name }))
+}
+
+async function chooseRole(index: number, name: string) {
+  const input = screen.getAllByTestId(`${TESTIDS.a14.role}-input`)[index]!
+  fireEvent.click(input)
+  fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name }))
+}
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  vi.restoreAllMocks()
 })
 
-function callsTo(method: string, pattern: RegExp) {
-  return calls.filter((call) => call.method === method && pattern.test(call.url))
-}
-
-function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown> {
-  return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
-}
-
-function serveBase() {
-  serve('GET', /^\/api\/approval-chains(\?.*)?$/, { body: { rows: [CHAIN], total_row_count: 1 } })
-  serve('GET', /^\/api\/approvals\/stats(\?.*)?$/, { body: STATS })
-  serve('GET', /^\/api\/roles(\?.*)?$/, { body: ROLES })
-}
-
-function mount() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[A14.path]}>
-        <A14ApprovalChains screen={A14} />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
-
-async function settle(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 30))
-}
-
-function clickIf(regex: RegExp, root: ParentNode = document): boolean {
-  const button = Array.from(root.querySelectorAll('button')).find((b) => regex.test(b.textContent ?? ''))
-  if (!button) return false
-  fireEvent.click(button)
-  return true
-}
-
-// ── the read (spec §4, §5 «A-14») ───────────────────────────────────────────
-
-describe('A-14 reads GET /api/approval-chains and renders the served stations in sequence order', () => {
-  it('never renders the prototype\'s CHAINS/INFLIGHT fake approver names', async () => {
-    serveBase()
+describe('A-14 client chain editor', () => {
+  it('shows missing-chain clients and opens a valid new chain from that row', async () => {
+    const mock = installMock()
     mount()
-    await settle()
-    await waitFor(() => {
-      if (callsTo('GET', /^\/api\/approval-chains(\?.*)?$/).length === 0) {
-        throw new Error('A-14 never called GET /approval-chains — it still reads the module-level CHAINS constant')
-      }
+
+    await screen.findByText('عميل بلا سلسلة')
+    expect(mock.calls.some((call) => call.method === 'GET' && call.path.startsWith('/api/approval-chains?'))).toBe(false)
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.createForClient))
+    expect(screen.getByTestId(TESTIDS.a14.dialog)).toBeTruthy()
+    expect((screen.getByTestId(TESTIDS.a14.save) as HTMLButtonElement).disabled).toBe(true)
+    await chooseRole(0, 'المُعِدّ')
+    await chooseRole(1, 'المشرف')
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.save))
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path === '/api/approval-chains')).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'POST' && entry.path === '/api/approval-chains')!
+    const body = createApprovalChainSchema.parse(call.body)
+    expect(body).toMatchObject({ scope_kind: 'client', scope_ref: MISSING_CLIENT_ID, stations: [{ sequence: 1, role_id: PREPARER_ROLE, station_kind: 'preparer', required: true }, { sequence: 2, role_id: SUPERVISOR_ROLE, station_kind: 'custom', required: true }] })
+    expect(mock.validationFailures).toHaveLength(0)
+  })
+
+  it('lists a client’s versions and shows the served route preview and single-person warning', async () => {
+    const mock = installMock()
+    mount()
+    await screen.findByText('عميل بلا سلسلة')
+    await chooseClient('عميل لديه إصدارات')
+
+    await waitFor(() => expect(screen.getAllByTestId(TESTIDS.a14.version)).toHaveLength(2))
+    expect(screen.getByText(/من المُعِدّ: المشرف/)).toBeTruthy()
+    expect(screen.getByText('تنبيه: شخص واحد مؤهل للمسار كله')).toBeTruthy()
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.editLive))
+    const editor = screen.getByTestId(TESTIDS.a14.dialog)
+    await within(editor).findByText('تنبيه: شخص واحد مؤهل للمسار كله')
+    expect(mock.calls.some((call) => call.method === 'POST' && call.path === '/api/approval-chains/preview')).toBe(true)
+    const modeOptions = screen.getAllByTestId(TESTIDS.a14.mode).flatMap((select) => Array.from((select as HTMLSelectElement).options, (option) => option.textContent))
+    expect(modeOptions).toContain('اعتماد واحد')
+    expect(modeOptions).toContain('موافقتان مستقلتان')
+    expect(modeOptions).toContain('اعتماد بالتناوب')
+    expect(screen.getByTestId(TESTIDS.a14.versions).textContent).toContain(fmtDate('2026-01-01'))
+    expect(screen.getByTestId(TESTIDS.a14.versions).textContent).not.toContain('2026-01-01')
+    expect(mock.calls.some((call) => call.method === 'GET' && call.path.startsWith('/api/approvals/stats'))).toBe(true)
+    expect(mock.calls.some((call) => call.method === 'GET' && call.path.includes(`scope_ref=${CLIENT_ID}`))).toBe(true)
+    expect(mock.validationFailures).toHaveLength(0)
+  })
+
+  it('forks a version with a reordered station list through the update contract', async () => {
+    const mock = installMock()
+    mount()
+    await screen.findByText('عميل بلا سلسلة')
+    await chooseClient('عميل لديه إصدارات')
+    await screen.findByText('تنبيه: شخص واحد مؤهل للمسار كله')
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.fork))
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path === '/api/approval-chains/preview')).toBe(true))
+    expect((screen.getAllByTestId(`${TESTIDS.a14.role}-input`)[1] as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getAllByTestId(TESTIDS.a14.mode)[1] as HTMLSelectElement).disabled).toBe(true)
+    expect((screen.getAllByTestId(TESTIDS.a14.required)[1] as HTMLSelectElement).disabled).toBe(false)
+    fireEvent.change(screen.getByTestId(TESTIDS.a14.validFrom), { target: { value: '2026-10-02' } })
+    expect(screen.getByTestId(TESTIDS.a14.save).textContent).toContain(`حفظ كنسخة جديدة من تاريخ ${fmtDate('2026-10-02')}`)
+    const moveUpButtons = screen.getAllByTestId(TESTIDS.a14.moveUp)
+    fireEvent.click(moveUpButtons[2]!)
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.save))
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/approval-chains/${CHAIN_ID_2}`)).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'PUT')!
+    const body = updateApprovalChainSchema.parse(call.body)
+    expect(body.valid_from).toBe('2026-10-02')
+    expect(body.stations.map((station) => station.station_kind)).toEqual(['preparer', 'client_rep', 'supervisor'])
+    expect(body.stations.map((station) => station.sequence)).toEqual([1, 2, 3])
+    expect(mock.validationFailures).toHaveLength(0)
+  })
+
+  it('updates live station fields in place with exactly the supported PUT fields', async () => {
+    const mock = installMock()
+    mount()
+    await screen.findByText('عميل بلا سلسلة')
+    await chooseClient('عميل لديه إصدارات')
+    await waitFor(() => expect(screen.getAllByTestId(TESTIDS.a14.version)).toHaveLength(2))
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.editLive))
+    expect(screen.getAllByTestId(TESTIDS.a14.saveStation)[1]?.textContent).toBe('حفظ')
+    const roles = screen.getAllByTestId(`${TESTIDS.a14.role}-input`)
+    fireEvent.click(roles[1]!)
+    fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name: 'المُعِدّ' }))
+    fireEvent.change(screen.getAllByTestId(TESTIDS.a14.mode)[1]!, { target: { value: 'rotating' } })
+    fireEvent.change(screen.getAllByTestId(TESTIDS.a14.sla)[1]!, { target: { value: '48' } })
+    const escalation = screen.getAllByTestId(`${TESTIDS.a14.escalation}-input`)[1]!
+    fireEvent.click(escalation)
+    fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name: 'المشرف' }))
+    fireEvent.click(screen.getAllByTestId(TESTIDS.a14.saveStation)[1]!)
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path.includes('/stations/'))).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path.includes('/stations/'))!
+    expect(updateStationSchema.parse(call.body)).toStrictEqual({
+      role_id: PREPARER_ROLE,
+      allows_dual: false,
+      rotating: true,
+      turnaround_sla_hours: 48,
+      escalates_to_role_id: SUPERVISOR_ROLE,
     })
-    for (const name of FAKE_APPROVER_NAMES) {
-      expect(document.body.textContent ?? '', `the prototype's fake approver «${name}» still renders`).not.toContain(name)
-    }
+    expect(mock.calls.some((entry) => entry.method === 'PUT' && entry.path === `/api/approval-chains/${CHAIN_ID_2}`)).toBe(false)
+    expect(mock.validationFailures).toHaveLength(0)
   })
 
-  it('resolves each station\'s role_id through GET /roles (the wire carries no display name)', async () => {
-    serveBase()
+  it('renders field-level Arabic errors returned for name_ar and station_kind', async () => {
+    const mock = installMock(me.permissions, true)
     mount()
-    await settle()
-    await waitFor(() =>
-      expect(document.body.textContent ?? '', 'the served role name_ar for a station never renders').toContain(ROLE_SUP_NAME),
-    )
+    await screen.findByText('عميل بلا سلسلة')
+    await chooseClient('عميل لديه إصدارات')
+    await waitFor(() => expect(screen.getAllByTestId(TESTIDS.a14.version)).toHaveLength(2))
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.create))
+    await chooseRole(0, 'المُعِدّ')
+    await chooseRole(1, 'المشرف')
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.save))
+    await screen.findByText('أدخل اسماً عربياً')
+
+    fireEvent.click(within(screen.getByTestId(TESTIDS.a14.dialog)).getByRole('button', { name: 'إلغاء' }))
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.fork))
+    fireEvent.change(screen.getAllByTestId(TESTIDS.a14.required)[1]!, { target: { value: 'skippable' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.a14.save))
+    await screen.findByText('اختر نوع المحطة')
+    expect(mock.validationFailures).toHaveLength(0)
   })
 
-  it('derives the dual/rotating mode («فرد/مزدوج/دوّار») from the served booleans, not a fake mode field', async () => {
-    serveBase()
+  it('hides chain writes from a read-only caller', async () => {
+    const mock = installMock(['workflow.approval_chain.read'])
     mount()
-    await settle()
-    const text = document.body.textContent ?? ''
-
-    // Windowed around each SERVED role name (unique to this fixture, resolved through
-    // GET /roles) rather than a bare `.toContain()` on the whole page: the prototype's
-    // OWN fake CHAINS array already renders this same three-word vocabulary
-    // ('فرد'|'مزدوج'|'دوّار' is literally `A14ApprovalChains.tsx`'s `ApproverMode` type),
-    // so a page-wide `.toContain()` would pass today by coincidence — caught by running
-    // this file before tying the check to a marker only the SERVED chain can produce.
-    function windowNear(anchor: string, radius = 260): string {
-      const i = text.indexOf(anchor)
-      if (i < 0) return ''
-      return text.slice(Math.max(0, i - radius), i + anchor.length + radius)
-    }
-
-    // Station 1 (role_id=ROLE_SUP_ID): rotating=true, allows_dual=false → دوّار.
-    // Station 2 (role_id=ROLE_ENG_ID): allows_dual=true, rotating=false → مزدوج.
-    // Station 3 (role_id=ROLE_REP_ID): neither → فرد.
-    expect(windowNear(ROLE_SUP_NAME), 'the rotating station never shows «دوّار» near its own served role name').toContain('دوّار')
-    expect(windowNear(ROLE_ENG_NAME), 'the dual station never shows «مزدوج» near its own served role name').toContain('مزدوج')
-    expect(windowNear(ROLE_REP_NAME), 'the single station never shows «فرد» near its own served role name').toContain('فرد')
-  })
-
-  it('draws stations in the served `sequence` order, not the prototype\'s local array order', async () => {
-    serveBase()
-    mount()
-    await settle()
-    await waitFor(() =>
-      expect(callsTo('GET', /^\/api\/approval-chains(\?.*)?$/).length, 'A-14 never called GET /approval-chains').toBeGreaterThan(0),
-    )
-    const text = document.body.textContent ?? ''
-    const iSup = text.indexOf(ROLE_SUP_NAME)
-    const iEng = text.indexOf(ROLE_ENG_NAME)
-    const iRep = text.indexOf(ROLE_REP_NAME)
-    expect(iSup, 'sequence 1 station (role name) never rendered').toBeGreaterThanOrEqual(0)
-    expect(iEng, 'sequence 2 station (role name) never rendered').toBeGreaterThanOrEqual(0)
-    expect(iRep, 'sequence 3 station (role name) never rendered').toBeGreaterThanOrEqual(0)
-    expect(iSup < iEng && iEng < iRep, 'stations are not drawn in served `sequence` order (1,2,3)').toBe(true)
-  })
-})
-
-// ── the KPIs (spec §4, §5 — GET /approvals/stats) ───────────────────────────
-
-describe('A-14 in-flight KPIs come from GET /api/approvals/stats?department_id=, never counted from rows', () => {
-  it('shows the served in_flight/past_sla/sla_breaches numbers, not INFLIGHT.length or stations.length', async () => {
-    serveBase()
-    mount()
-    await settle()
-    await waitFor(() => {
-      const reads = callsTo('GET', /^\/api\/approvals\/stats(\?.*)?$/)
-      if (reads.length === 0) throw new Error('A-14 never called GET /approvals/stats — the KPI row still counts local INFLIGHT/CHAINS arrays')
-      const url = new URL(reads[0].url, 'http://a14.test')
-      expect(url.searchParams.has('department_id'), 'the stats read carries no department_id filter').toBe(true)
-    })
-    const text = document.body.textContent ?? ''
-    expect(text, 'the served in_flight (137) never renders').toContain('137')
-    expect(text, 'the served sla_breaches/blocking_queue_items aggregate never renders').toMatch(/41|58/)
-  })
-})
-
-// ── the client-approval toggle forks a DATED chain (spec §4, §5, tasks.md T12) ──
-
-describe('A-14 toggling client approval explains and forks a dated chain — never an in-place PATCH', () => {
-  function findToggle(): Element | null {
-    const label = Array.from(document.querySelectorAll('label')).find((l) => /اعتماد العميل/.test(l.textContent ?? ''))
-    if (!label) return null
-    return label.querySelector('span') ?? label
-  }
-
-  it('explains the fork («سلسلة جديدة مؤرَّخة») and PUTs {client_approval_enabled, valid_from} — never PATCH', async () => {
-    serveBase()
-    serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { body: { ...CHAIN, client_approval_enabled: false } })
-    mount()
-    await settle()
-
-    const toggle = findToggle()
-    if (!toggle) throw new Error('A-14 offers no client-approval toggle bound to the served chain')
-    fireEvent.click(toggle)
-    await settle()
-
-    expect(
-      document.body.textContent ?? '',
-      'toggling client approval never explains that a DATED successor chain is forked (expected «سلسلة جديدة مؤرَّخة»)',
-    ).toContain('سلسلة جديدة مؤرَّخة')
-
-    // A confirm step may exist; try one, then require the PUT either way.
-    clickIf(/تأكيد|حفظ|متابعة/)
-    await waitFor(() => {
-      if (callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/).length === 0) {
-        throw new Error('the client-approval toggle never reached PUT /approval-chains/{id} — it still writes local `clientApprovalOn` state')
-      }
-    })
-    expect(callsTo('PATCH', /^\/api\/approval-chains\//).length, 'client approval must FORK via PUT, never PATCH in place').toBe(0)
-    const body = bodyOf(callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/)[0])
-    expect(Object.keys(body).sort(), 'the fork body is not updateApprovalChainSchema {client_approval_enabled, valid_from}').toEqual(
-      ['client_approval_enabled', 'valid_from'],
-    )
-  })
-
-  it('shows a 409 ChainOverlap verbatim (message_ar) instead of a generic failure', async () => {
-    serveBase()
-    serve('PUT', /^\/api\/approval-chains\/[^/]+$/, { status: 409, body: CHAIN_OVERLAP })
-    mount()
-    await settle()
-
-    const toggle = findToggle()
-    if (!toggle) throw new Error('A-14 offers no client-approval toggle')
-    fireEvent.click(toggle)
-    await settle()
-    clickIf(/تأكيد|حفظ|متابعة/)
-    await waitFor(() => {
-      if (callsTo('PUT', /^\/api\/approval-chains\/[^/]+$/).length === 0) throw new Error('no PUT reached the server')
-    })
-    await waitFor(() =>
-      expect(document.body.textContent ?? '', 'the 409 ChainOverlap message_ar was swallowed').toContain(CHAIN_OVERLAP.message_ar),
-    )
-  })
-})
-
-// ── editing a station (spec §4) ──────────────────────────────────────────────
-
-describe('A-14 editing a station posts PUT /approval-chains/{id}/stations/{sid}', () => {
-  it('sends exactly {role_id, allows_dual, rotating, turnaround_sla_hours, escalates_to_role_id}', async () => {
-    serveBase()
-    serve('PUT', /^\/api\/approval-chains\/[^/]+\/stations\/[^/]+$/, { body: STATIONS[0] })
-    mount()
-    await settle()
-
-    if (!clickIf(/تحرير السلسلة/)) throw new Error('A-14 offers no edit-mode control for the chain')
-    await settle()
-
-    const numberInputs = Array.from(document.querySelectorAll('input[type="number"]')) as HTMLInputElement[]
-    if (numberInputs.length === 0) {
-      throw new Error('edit mode exposes no turnaround_sla_hours input on a station card — station SLA editing does not exist yet')
-    }
-    fireEvent.change(numberInputs[0], { target: { value: '18' } })
-    if (!clickIf(/حفظ التعديلات|حفظ/)) throw new Error('A-14 offers no save control after editing a station')
-
-    await waitFor(() => {
-      if (callsTo('PUT', /^\/api\/approval-chains\/[^/]+\/stations\/[^/]+$/).length === 0) {
-        throw new Error('the station edit never reached PUT /approval-chains/{id}/stations/{sid} — edit mode only reorders/removes locally')
-      }
-    })
-    const body = bodyOf(callsTo('PUT', /^\/api\/approval-chains\/[^/]+\/stations\/[^/]+$/)[0])
-    expect(Object.keys(body).sort(), 'the station body is not updateStationSchema').toEqual(
-      ['allows_dual', 'escalates_to_role_id', 'role_id', 'rotating', 'turnaround_sla_hours'],
-    )
-  })
-})
-
-// ── the source (CONVENTIONS §6 — fake-data fallback DELETED, not hidden) ────
-
-describe('A-14 the CHAINS/INFLIGHT prototype constants are gone from the source', () => {
-  it('no longer declares a module-level chains array or imports fake seed data for chains', () => {
-    const here = dirname(fileURLToPath(import.meta.url))
-    const source = readFileSync(resolve(here, '../../src/pages/admin/A14ApprovalChains.tsx'), 'utf8')
-    expect(source, 'A14ApprovalChains.tsx still declares `const CHAINS`').not.toMatch(/const\s+CHAINS\s*:/)
-    expect(source, 'A14ApprovalChains.tsx still declares `const INFLIGHT`').not.toMatch(/const\s+INFLIGHT\s*:/)
+    await screen.findByText('عميل بلا سلسلة')
+    expect(screen.queryByTestId(TESTIDS.a14.create)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.a14.createForClient)).toBeNull()
+    expect(mock.calls.some((call) => call.method === 'POST' || call.method === 'PUT')).toBe(false)
   })
 })

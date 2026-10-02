@@ -166,9 +166,10 @@ export class PayrollPeriodController {
   @Get('payroll/periods/:periodId/close-blockers')
   async closeBlockers(
     @Param('periodId') periodId: string,
+    @Query('department_id') departmentId: string | undefined,
     @Req() request: HttpRequest,
   ): Promise<CloseBlockersResponse> {
-    return notFound(() => closeBlockersService(periodId, writeContextFor(request)))
+    return notFound(() => closeBlockersService(periodId, writeContextFor(request), departmentId))
   }
 
   /** `POST /payroll/periods/{id}/override-blocker` (PD-460, spec §2.6) — sensitive. */

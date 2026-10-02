@@ -1,6 +1,7 @@
 import { DOMAIN_ERROR_CODES, DomainError, PeriodClosed, PeriodProposed } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
+import { readAttendanceDayApprovalPredicate } from '../../kernel/approval/index.js'
 import { rosterDaysChangedHooks } from './coverage-exception/hooks.js'
 
 /**
@@ -211,26 +212,32 @@ export async function assertAssignmentChangeAllowed(tx: Tx, range: ChangedRange)
 
 /** Refusal-free half 4: reopen the approved attendance days the edit touched. */
 export async function reopenTouchedDays(tx: Tx, range: ChangedRange, ctx: WriteContext): Promise<void> {
-  const { rows } = await tx.query<{ date: string; legal_entity_id: string; person_id: string }>(
-    `SELECT DISTINCT ar.entry_date::text AS date, ec.legal_entity_id, ec.person_id
+  const { rows } = await tx.query<{ id: string; date: string; legal_entity_id: string; person_id: string }>(
+    `SELECT ar.id, ar.entry_date::text AS date, ar.legal_entity_id, ec.person_id
        FROM attendance_record ar
        JOIN employment_contract ec ON ec.id = ar.employment_contract_id
       WHERE ar.employment_contract_id = $1
-        AND ar.status = 'approved'
         AND ar.entry_date >= $2::date
         AND ($3::date IS NULL OR ar.entry_date < $3::date)
-      ORDER BY 1`,
+      ORDER BY ar.entry_date, ar.id`,
     [range.contractId, range.from, range.to],
   )
   const first = rows[0]
   if (!first) return
+  const approvals = await readAttendanceDayApprovalPredicate(tx, {
+    legalEntityId: first.legal_entity_id,
+    attendanceRecordIds: rows.map((row) => row.id),
+  })
+  const approvedIds = new Set(approvals.filter((row) => row.approved).map((row) => row.attendance_record_id))
+  const approvedDates = [...new Set(rows.filter((row) => approvedIds.has(row.id)).map((row) => row.date))]
+  if (approvedDates.length === 0) return
   await rosterDaysChangedHooks.run({
     tx,
     legalEntityId: first.legal_entity_id,
     contractId: range.contractId,
     personId: first.person_id,
     actorId: ctx.actorId,
-    dates: rows.map((r) => r.date),
+    dates: approvedDates,
     reason: 'assignment_edit',
   })
 }

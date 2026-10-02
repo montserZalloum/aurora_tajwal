@@ -13,6 +13,7 @@ import { createSettlementService } from '../../../src/money/disbursement/index.j
 import { createLocalVolumeObjectStore } from '../../../src/platform/object-store/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -113,6 +114,7 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
       ssEnrolled: false,
       hoursPerDay: 8,
       restWeekdays: [5],
+      approvalState: 'unsigned',
     })
     const sibling = await seedPayrollMonthFixture({
       org: month.org,
@@ -124,11 +126,13 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
       payRate: '600.0000',
       hoursPerDay: 8,
       restWeekdays: [5],
+      approvalState: 'unsigned',
     })
     const period = await seedAccountingPeriodFixture({
       departmentId: month.department.id,
       yearMonth: P5_PERIOD_MAY,
     })
+    await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
     const ctx = {
       actorId: 'p5-diff',
       actorRole: 'payroll_accountant',
@@ -139,11 +143,6 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     // Run A prices the month; the ONE override lands on its basic line (208 h ⇒ 210 h).
     const runA = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
     const settlements = createSettlementService()
-    const oldSettlement = await settlements.assemble(
-      { period: P5_PERIOD_MAY, person_id: month.person.id },
-      ctx,
-    )
-    await settlements.settle(oldSettlement.settlement.id, ctx)
     const { rows: lines } = await ownerPool().query<{ id: string }>(
       `SELECT l.id FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
         WHERE p.payroll_run_id = $1 AND p.employment_contract_id = $2 AND l.line_type = 'basic'`,
@@ -158,6 +157,14 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     expect(proposed.id).toBeTruthy()
     await overrides.approve(proposed.id, { ...ctx, actorId: 'p5-diff-approver' })
     await overrides.apply(proposed.id, ctx)
+    // Corrections happen while the payment run is open. Settlement can read it only after
+    // the explicit freeze transition (PD-656).
+    await createPayrollRunService().freeze(runA.run_id, ctx)
+    const oldSettlement = await settlements.assemble(
+      { period: P5_PERIOD_MAY, person_id: month.person.id },
+      ctx,
+    )
+    await settlements.settle(oldSettlement.settlement.id, ctx)
 
     const { rows: afterApply } = await ownerPool().query<{ net: string }>(
       `SELECT net::text AS net FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2`,
@@ -165,14 +172,9 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     )
     const postApplyNet = afterApply[0]?.net
     expect(postApplyNet, 'apply re-derives the slip total before the next version').toBeTruthy()
-    const { rows: priorSettlement } = await ownerPool().query<{ status: string }>(
-      `SELECT status FROM settlement WHERE id = $1`,
-      [oldSettlement.settlement.id],
-    )
-    expect(priorSettlement[0]?.status, 'apply supersedes the prior settled aggregate (PD-419)').toBe('superseded')
-
     // Run B re-prices from the snapshot and re-applies the applied line override.
     const runB = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
+    await createPayrollRunService().freeze(runB.run_id, ctx)
     const { rows: rerunLines } = await ownerPool().query<{
       amount: string
       is_override: boolean
@@ -235,6 +237,7 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
         ctx,
       )
       latestRunId = next.run_id
+      await createPayrollRunService().freeze(latestRunId, ctx)
       const { rows: reapplied } = await ownerPool().query<{ is_override: boolean; override_id: string | null }>(
         `SELECT l.is_override, l.override_id FROM payslip_line l
            JOIN payslip p ON p.id = l.payslip_id
@@ -252,17 +255,20 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     )
     expect(ledgerEntries[0]?.count, 'one decision writes one applied ledger row after three reruns').toBe('1')
 
-    const refreshedSettlement = await settlements.assemble(
-      { period: P5_PERIOD_MAY, person_id: month.person.id },
-      ctx,
+    // Freezing the latest payment version triggers the settlement-refresh subscriber;
+    // read that existing row after the hook has consumed the fresh slips.
+    const { rows: refreshedSettlement } = await ownerPool().query<{ id: string; status: string; net: string }>(
+      `SELECT id, status, net::text AS net FROM settlement WHERE id = $1`,
+      [oldSettlement.settlement.id],
     )
-    expect(refreshedSettlement.settlement.id).not.toBe(oldSettlement.settlement.id)
+    expect(refreshedSettlement[0]?.id, 'a newer frozen run refreshes the existing settled row in place').toBe(oldSettlement.settlement.id)
+    expect(refreshedSettlement[0]?.status).toBe('settled')
     const { rows: latestNet } = await ownerPool().query<{ net: string }>(
       `SELECT COALESCE(sum(net), 0)::text AS net FROM payslip
         WHERE payroll_run_id = $1 AND person_id = $2`,
       [latestRunId, month.person.id],
     )
-    expect(refreshedSettlement.settlement.net, 'settlement reads the latest re-applied lines').toBe(latestNet[0]?.net)
+    expect(refreshedSettlement[0]?.net, 'settlement reads the latest re-applied lines').toBe(latestNet[0]?.net)
 
     const { agent } = await app.asStaff()
     const response = await agent.get(`/api/payroll/runs/${runA.run_id}/diff/${latestRunId}`)

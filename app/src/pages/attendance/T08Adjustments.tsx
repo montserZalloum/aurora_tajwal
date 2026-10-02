@@ -320,7 +320,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Field>
 
             <Field label="نوع التعديل" required hint="السماح (grace) آلي تحسبه القاعدة — لا يُدخل يدوياً (FR-ATT-14)">
-              <Select className="min-h-[44px] text-sm" value={kind} disabled={!contractId} onChange={(e) => setKind(e.target.value as AdjustmentWriteKind)}>
+              <Select data-testid={TESTIDS.t8.kind} className="min-h-[44px] text-sm" value={kind} disabled={!contractId} onChange={(e) => setKind(e.target.value as AdjustmentWriteKind)}>
                 {ADJUSTMENT_WRITE_KINDS.map((k) => <option key={k} value={k}>{ADJUSTMENT_KIND_AR[k]}</option>)}
               </Select>
             </Field>

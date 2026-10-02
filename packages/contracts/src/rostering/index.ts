@@ -98,6 +98,8 @@ export {
   FLIP_SCOPE_KINDS,
   confirmFlipSchema,
   cutoverMomentSchema,
+  flipPreviewReportSchema,
+  flipTouchedSheetSchema,
   flipPreviewSchema,
   listFlipsQuerySchema,
   listTransitionDaysQuerySchema,

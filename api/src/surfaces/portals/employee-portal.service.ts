@@ -13,7 +13,9 @@ import type {
   SubmitLeaveRequestInput,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
+import { readAttendanceDayApprovalPredicate } from '../../kernel/approval/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { withTransaction } from '../../platform/db/tx.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { today } from '../../platform/time.js'
 import {
@@ -214,21 +216,32 @@ export function createPgEmployeePortalService(): EmployeePortalService {
       const personId = await employeePersonOf(actor.actorId, appPool())
       const from = `${period}-01`
       const to = monthEnd(period)
-      const { rows } = await appPool().query<{
-        attendance_record_id: string
-        entry_date: string
-        payable_seconds: number
-        status: string
-      }>(
-        `SELECT id AS attendance_record_id, entry_date::text AS entry_date, payable_seconds, status
-           FROM attendance_record
-          WHERE person_id = $1
-            AND legal_entity_id = $2
-            AND entry_date >= $3::date
-            AND entry_date <= $4::date
-          ORDER BY entry_date, id`,
-        [personId, actor.legalEntityId, from, to],
-      )
+      const rows = await withTransaction(async (tx) => {
+        const records = await tx.query<{
+          attendance_record_id: string
+          entry_date: string
+          payable_seconds: number
+        }>(
+          `SELECT id AS attendance_record_id, entry_date::text AS entry_date, payable_seconds
+             FROM attendance_record
+            WHERE person_id = $1
+              AND legal_entity_id = $2
+              AND entry_date >= $3::date
+              AND entry_date <= $4::date
+            ORDER BY entry_date, id`,
+          [personId, actor.legalEntityId, from, to],
+        )
+        const approvals = await readAttendanceDayApprovalPredicate(tx, {
+          legalEntityId: actor.legalEntityId,
+          attendanceRecordIds: records.rows.map((row) => row.attendance_record_id),
+        })
+        const reasonById = new Map(approvals.map((row) => [row.attendance_record_id, row.reason]))
+        return records.rows.map((row) => {
+          const approvalReason = reasonById.get(row.attendance_record_id)
+          if (!approvalReason) throw new Error(`approval predicate omitted attendance_record ${row.attendance_record_id}`)
+          return { ...row, approval_reason: approvalReason }
+        })
+      })
       return { rows, total_row_count: rows.length }
     },
 

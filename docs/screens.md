@@ -51,7 +51,7 @@ Three cross-cutting constraints apply to all of them:
 | A-11 | Site profiles | Desktop | P0 | Four shipped profiles; clone-and-adjust (§4.4 guardrail 4) |
 | A-12 | Configuration completeness | Desktop | P0 | Gaps, ambiguities, missing defaults, premium-inversion failures — each linked to its editor; **blocking** (§4.6) |
 | A-13 | Users, roles, scopes, field visibility | Desktop | P1 | Role matrix, data scope, per-field visibility (§4.9) |
-| A-14 | Approval chains | Desktop | P6 | Stations per client/department, client-approval on/off, dual/rotating approvers (`FR-WFL-1/2`) |
+| A-14 | Approval chains | Desktop | P6 | One ordered, dated chain per client shared by its departments; required/skippable stations, preparer/final validation, approver pools and station SLAs; coverage panel «عملاء بلا سلسلة سارية» |
 | A-15 | Devices & enrollment | Desktop | P3 | Device registry, serial → site binding, badge assignment source (`FR-ATT-10`) |
 | A-16 | Tags | Desktop | P0 | Tag catalog, what each applies to, current membership (§4.1) |
 | A-17 | Overtime authorisations | Desktop | P3 | Scope (person-day / person-period / contract / department / package), period, hours ceiling, **attached document**, reason, authoriser; outstanding-unauthorised list (`FR-ATT-6`, §5.3.8) |
@@ -98,9 +98,10 @@ The heart of the product.
 | # | Screen | Device | Key content |
 |---|---|---|---|
 | **T-1** | **Monthly attendance grid (employee × day)** | **Dual** | **The most-used screen in the system.** Sticky header, frozen name column, `font-mono` compact cells; semantic tints; manual-adjustment corner mark; source flag per cell; **F2 = enter attendance** (`DS-56`, `DS-57`, `DS-55`). Full spec below |
-| T-2 | Daily department sheet | **Touch** | One department, one day; suggested fill pre-loaded; edit exceptions only; sign-off |
+| T-2 | Daily department sheet | **Touch** | One department/day sheet; edit/return handling; sign refuses when the client has no valid chain; sender picks one allowed destination with «أرسِل إلى»; actual path, current station, returned edit authority and change diff |
+| T-16 | Approval inbox | Desktop | Sheet-level queue with «أُعيدت إليك» first, station/date/scope filters, actual route and history; approve to one allowed destination or «إرجاع مع سبب» (mandatory); temporary returned-holder edits, changed-sheet diff, dual/carry-through and common-route batch across valid sheets |
 | T-3 | Weekly department sheet | **Touch** | Same, one week |
-| T-4 | Per-employee month | **Dual** | One person across all contracts; per-contract split visible |
+| T-4 | Per-employee month | **Dual** | One person across all contracts; per-contract split visible; selecting a day opens a drawer with that department/day sheet’s approval path and station status («مسار اعتماد الكشف») |
 | T-5 | Import console | Desktop | Batch list, source, window, row counts, quarantined, **cleaning report**, re-run |
 | T-6 | Punch inspector | Desktop | Raw punches for a person/day, pairing decisions, exact seconds, the repair applied and by whom |
 | T-7 | Review queues | **Dual** | Unpaired · orphan · >20 h span · >16 h and >24 h person-day · attribution ambiguous · unknown badge · foreign candidate · department-string mismatch · roster mismatch · midnight/PH choice (both computations **priced**) · punch-state breach · cross-statement duplicate · unauthorised overtime · geographic implausibility · negative rest gap · advance recovery. Aged with **due dates and escalation** (`A-19`), assignable, each with the candidate computations where a choice is required |
@@ -137,7 +138,7 @@ Every other screen here can stay a table row for now. T-1 cannot — it is where
 | P-8 | SS assessment | Desktop | Aggregated days across statements, coverage basis, pot vs actual wage warning, overrides |
 | P-9 | Free-date cycle | Desktop | Declare start/end mode, population, work packages + POs, pay model, advance batch, per-month halves, single settlement |
 | P-10 | Disbursement | Desktop | Payment instructions by channel; **held («موقف») list with suspense balances**; per-channel required-field validation; payment file export |
-| P-11 | Close | Desktop | Propose → approve, department × month, snapshot, reopen with reason; **blocking queue items listed by kind with their owners** (`A-19`) |
+| P-11 | Close | Desktop | Propose → approve, department × month, snapshot, reopen with reason; blockers list owner and «أيام بانتظار الاعتماد» person-day count/details derived from unsigned, in-flight, returned, missing-chain or invalidated daily sheets, including person, date and current station/status (`A-19`) |
 | P-12 | Settlement assembly | Desktop | A person's slips — free-date per-month halves and concurrent-contract siblings — assembled into one settlement; `TRUNC` applied once; one payment instruction (§5.5.8). Distinct from P-7 |
 | P-13 | Internal transfers | Desktop | «نقل» and «على راتبه» as explicit move transactions: source, target, hours or amount, decided by, reason (`IR-8`, `BR-18`) |
 
@@ -156,8 +157,8 @@ Every other screen here can stay a table row for now. T-1 cannot — it is where
 
 | # | Screen | Device | Phase | Key content |
 |---|---|---|---|---|
-| C-1 | Client portal — daily sheet | **Touch** | P6 | Scoped, approve/reject with reason, history; **approve-all-except-flagged** with the count stated on the action (§5.6) |
-| C-2 | Client portal — monthly sheet | **Touch** | P6 | Same, monthly |
+| C-1 | Client portal — daily sheet (`/portal/client-daily`) | **Touch** | P6 | Client-scoped read-only sheet view and route/history; approve or return with mandatory reason only when the path reaches that client station; no attendance edits; optional common-route batch preserves per-sheet actions |
+| C-2 | Client portal — monthly sheet | **Touch** | P6 | Monthly grouping of the client’s daily sheets and their individual routes/actions; approve or return each eligible sheet with reason; no separate monthly approval state and no attendance edits |
 | S-1 | Employee portal | **Touch** | P6 | Own data, attendance, slip, advance balance, leave request |
 | N-1 | Notification centre | Desktop | P6 | In-system notifications are the **only** channel (§4.11 rules out email dependency): assignments, escalations, rejections, close-state changes, device-silent alerts |
 | RP-1 | Report designer | Desktop | P8 | Semantic fields, filters (Layer-1 idiom), grouping, totals with row counts — the Crystal Reports replacement |

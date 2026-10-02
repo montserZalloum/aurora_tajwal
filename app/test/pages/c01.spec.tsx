@@ -1,793 +1,179 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type {
-  ActResponse,
-  ApprovalActionHistoryRow,
-  BatchResponse,
-  ClientDepartmentRow,
-  ClientDepartmentsResponse,
-  ClientSheetResponse,
-  ClientSheetRow,
-  HistoryResponse,
-  RejectResponse,
-} from '@tajwal/contracts'
-import type { ReasonCodeRow } from '../../src/api/identity'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { actSchema, batchSchema, rejectSchema } from '@tajwal/contracts'
 import C01ClientDaily from '../../src/pages/portal/C01ClientDaily'
-import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { SCREENS } from '../../src/nav/screens'
+import { installPortalMock, PORTAL_IDS } from './portal-approval-fixtures'
 
-/**
- * C-1 «بوابة العميل — الكشف اليومي» — RED against today's prototype (`C01ClientDaily.tsx`).
- *
- * Delta (PD-473, orchestrator review): `GET /portal/client/departments` landed —
- * `clientDepartmentsResponseSchema` (`packages/contracts/src/workflow/portal.ts:74-92`)
- * `{rows: [{id, name_ar, site_id, site_name_ar, client_approval_enabled}],
- * total_row_count}` — the session's own scoped departments, decided server-side
- * (`client-portal.controller.ts`'s `departments` handler). The page no longer infers
- * scope from `GET /auth/me` + `GET /sites/{id}/departments`; CONVENTIONS §6 forbids a
- * hard-coded site the way the earlier draft of this file (and of `C01ClientDaily.tsx`)
- * used one. `client_approval_enabled: false` on a served department means its chain has
- * no client station — the sheet the page then reads carries `station_id: null` (PD-472)
- * and is read-only, already covered below by the act/reject/batch tests all depending
- * on a non-null `station_id`.
- *
- * Task P6-T13s. Sources:
- *   · spec.md §2.10 (243–247): scoped reads, 403 out-of-scope + audit, flags/client
- *     item state, `/approvals/{station}/act|batch|reject`, history = `approval_action`.
- *   · spec.md §5 (282–293): "department picker limited to the scope; the primary
- *     button reads «اعتماد N يوم-شخص؛ M مؤشَّرة تبقى للمراجعة» with both numbers from
- *     the server; reject modal with reason code + note; row status from
- *     `approval_action`/`client_approval`; dual-approver progress («1 من 2»); history
- *     drawer; out-of-scope departments never rendered (the prototype's *out-of-scope*
- *     section becomes a 403 test, not UI)."
- *   · gate.md §2 Frontend row: "C-1/C-2/S-1 assert ≥ 44 px targets and `text-sm` base
- *     (DS-54) and that the batch button's two numbers are the server's, not the
- *     rendered rows' length."
- *   · gate.md §3 item 4: editing the URL to an out-of-scope department → 403 page;
- *     the audit endpoint shows the attempt (audit itself is api/src's, not asserted
- *     here — PD-459 pins the read's own 403 shape).
- *   · DECISIONS.md PD-459: a denied sheet is 403 `PermissionDenied`, `message_ar` shown.
- *   · packages/contracts/src/workflow/portal.ts:17-69 — `clientSheetDailyQuerySchema
- *     {department_id, date}`, `clientSheetRowSchema` (flags[], client_approval — NULLABLE,
- *     {state,required_approvals,received} or null when the record has no item yet
- *     (P6-FIX-02) — status, current_station_id), `clientSheetResponseSchema
- *     {rows, total_row_count, pending_count, flagged_count, station_id, view_receipt_id}`
- *     — `pending_count` (P6-FIX-02) is rows whose item is pending/reopened; `flagged_count`
- *     is flagged AMONG those, never among every row of the day.
- *   · packages/contracts/src/workflow/batch.ts:42-81 — `batchSchema {scope{department_id,
- *     date_from,date_to}, filter{exclude_flagged:true}, expected_count, reason,
- *     view_receipt_id}`; `batchResponseSchema`.
- *   · packages/contracts/src/workflow/action.ts:64-109 — `actSchema {subject_kind,
- *     subject_ref, decision:'approve', note}`; `rejectSchema {station_id, reason_code_id,
- *     note}`; `historyResponseSchema`, `approvalActionHistoryRowSchema` (+
- *     `acting_for_display_name`).
- *   · packages/contracts/src/workflow/enums.ts:132-139 — `SUBJECT_FLAG_REASON_AR`.
- *   · api/src/surfaces/portals/client-portal.controller.ts:39-61 (landed, T10 in
- *     flight) — `@Controller('portal/client/sheets')`, `GET daily`/`GET monthly`,
- *     `portals.client.view`. Routes match spec §4 exactly.
- *   · app/src/api/identity.ts:142-151, 487-496 — `GET /reason-codes?domain=`,
- *     `ReasonCodeRow`. `api/test/cases/m/m1-rejection-one-station.spec.ts:213` and
- *     `api/test/fixtures/p6/shutdown-batch.ts:438` pin `domain: 'workflow'` for a
- *     rejection reason code.
- *   · app/src/lib/format.ts:1-7 — `fmtHours(n) = fmtNum(n,1)`, minimum/maximum 1
- *     fraction digit; app/src/pages/attendance/T01MonthlyGrid.tsx:440 — the landed
- *     convention is `<Num kind="hours" value={seconds / 3600} />`.
- *   · app/test/pages/t02.spec.tsx:784-796 — `declaredTargetHeight` (DS-54 idiom);
- *     app/src/ui/Button.tsx:14-35, `IconButton` — `touch` → `min-h-[44px]`/`w-11 h-11`.
- *   · app/src/api/client.ts:38-66 — `ApiError.messageAr`/`.code`.
- *
- * The department picker's server source is `GET /portal/client/departments` (PD-473) —
- * the rows it serves ARE the session's scope, already narrowed; the page never calls
- * `GET /sites/{id}/departments` and never hard-codes a site (CONVENTIONS §6).
- *
- * Today's prototype reads `SCOPED_DEPTS`/`OUT_OF_SCOPE_DEPTS` (module consts) and
- * `buildGridRows` from `../../data` — no `fetch` leaves the browser. Every case below
- * fails on ITS OWN assertion.
- */
+const C1 = SCREENS.find((entry) => entry.id === 'C-1')!
 
-function screenDef(id: string): ScreenDef {
-  const found = SCREENS.find((entry) => entry.id === id)
-  if (!found) throw new Error(`${id} is missing from the screen registry`)
-  return found
+function mount(entry = C1.path) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } })
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><C01ClientDaily screen={C1} /></MemoryRouter></QueryClientProvider>)
 }
-
-const C1 = screenDef('C-1')
-
-// ── the fixture ─────────────────────────────────────────────────────────────
-
-const SITE_ID = '01SITE00000000000000C01ST'
-const DEPT_A = '01DEPT000000000000000C01A'
-const DEPT_B = '01DEPT000000000000000C01B'
-const DEPT_C = '01DEPT000000000000000C01C'
-const DEPT_OOS = '01DEPT0000000000000C01OOS'
-const DEPT_A_NAME = 'التعدين — اختبار A'
-const DEPT_B_NAME = 'التعدين — اختبار B'
-const DEPT_C_NAME = 'الصيانة — اختبار'
-const DEPT_OOS_NAME = 'قسم خارج النطاق — لا يظهر'
-const DATE = '2026-08-24'
-const STATION_ID = '01STATION0000000000C01ST1'
-const VIEW_RECEIPT_ID = '01RECEIPT000000000C01RC1'
-
-const ROW1_ID = '01AREC00000000000C01ROW01'
-const ROW2_ID = '01AREC00000000000C01ROW02'
-const ROW3_ID = '01AREC00000000000C01ROW03'
-const ROW4_ID = '01AREC00000000000C01ROW04'
-const PERSON1 = '01PERSON000000000C01PER01'
-const PERSON2 = '01PERSON000000000C01PER02'
-const PERSON3 = '01PERSON000000000C01PER03'
-const PERSON4 = '01PERSON000000000C01PER04'
-
-/** `GET /portal/client/departments` (PD-473) — the session's own scope, ALREADY
- *  narrowed server-side; the out-of-scope department is simply never one of these rows. */
-function clientDepartmentRow(id: string, name: string, siteId = SITE_ID): ClientDepartmentRow {
-  return {
-    id,
-    name_ar: name,
-    site_id: siteId,
-    site_name_ar: 'موقع اختبار',
-    client_approval_enabled: true,
-  }
-}
-
-const CLIENT_DEPARTMENTS_RESPONSE: ClientDepartmentsResponse = {
-  rows: [
-    clientDepartmentRow(DEPT_A, DEPT_A_NAME),
-    clientDepartmentRow(DEPT_B, DEPT_B_NAME),
-    clientDepartmentRow(DEPT_C, DEPT_C_NAME),
-  ],
-  total_row_count: 3,
-  totals: {},
-}
-
-function sheetRow(over: Partial<ClientSheetRow> = {}): ClientSheetRow {
-  return {
-    attendance_record_id: ROW1_ID,
-    person_id: PERSON1,
-    person_display_name: 'عامل اختبار واحد',
-    entry_date: DATE,
-    payable_seconds: 28800, // 8h → fmtHours(8) = "8.0"
-    device_seconds: 28800,
-    flags: [],
-    client_approval: { state: 'pending', required_approvals: 1, received: 0 },
-    status: 'in_chain',
-    current_station_id: STATION_ID,
-    ...over,
-  }
-}
-
-const ROW_PLAIN = sheetRow()
-const ROW_FLAGGED = sheetRow({
-  attendance_record_id: ROW2_ID,
-  person_id: PERSON2,
-  person_display_name: 'عامل اختبار اثنان',
-  payable_seconds: 39600, // 11h → "11.0"
-  flags: [{ flag: 'unauthorised_overtime', reason_ar: 'عمل إضافي غير مصرَّح' }],
-})
-const ROW_DUAL_PENDING = sheetRow({
-  attendance_record_id: ROW3_ID,
-  person_id: PERSON3,
-  person_display_name: 'عامل اختبار ثلاثة',
-  client_approval: { state: 'pending', required_approvals: 2, received: 1 },
-})
-/** This task's own defect (a): a record not yet at the client (still at the supervisor,
- *  say) carries NO client_approval item — `client_approval: null`, never a synthesised
- *  `pending`. It renders «لم يصل بعد» and no act/reject buttons at all. */
-const ROW_NOT_YET_ARRIVED = sheetRow({
-  attendance_record_id: ROW4_ID,
-  person_id: PERSON4,
-  person_display_name: 'عامل اختبار أربعة',
-  client_approval: null,
-})
-
-const SHEET_RESPONSE: ClientSheetResponse = {
-  rows: [ROW_PLAIN, ROW_FLAGGED, ROW_DUAL_PENDING, ROW_NOT_YET_ARRIVED],
-  total_row_count: 456,
-  // Distinct from total_row_count on purpose — the button must read PENDING_COUNT, not
-  // every row of the day (this task's own defect (a)). 452 also never appears as a
-  // substring of 427 (unlike the old 456/431 pair), so the two numbers stay
-  // independently checkable in the rendered button text.
-  pending_count: 452,
-  flagged_count: 25,
-  station_id: STATION_ID,
-  view_receipt_id: VIEW_RECEIPT_ID,
-}
-const EXPECTED_APPROVE_COUNT = SHEET_RESPONSE.pending_count - SHEET_RESPONSE.flagged_count // 427
-
-const REASON_CODE_ROW: ReasonCodeRow = {
-  id: '01REASON00000000000C01RC1',
-  domain: 'workflow',
-  code: 'C01_TEST_REJECT',
-  name_ar: 'سبب رفض اختباري',
-  name_en: 'test reject reason',
-  requires_note: false,
-  requires_approval: false,
-  created_at: '2026-08-01T00:00:00Z',
-  retired_at: null,
-}
-
-const REASON_CODE_REQUIRES_NOTE: ReasonCodeRow = {
-  ...REASON_CODE_ROW,
-  id: '01REASON00000000000C01RC2',
-  code: 'C01_TEST_REJECT_NOTE',
-  name_ar: 'سبب رفض يتطلب بياناً',
-  requires_note: true,
-}
-
-const BATCH_RESPONSE: BatchResponse = {
-  batch_id: '01BATCH00000000000C01BATC',
-  approved_count: EXPECTED_APPROVE_COUNT,
-  excluded: [],
-  duration_ms: 850,
-}
-
-const COUNT_MISMATCH_409 = {
-  code: 'CountMismatch',
-  message_ar: 'تغيّر عدد الأيام القابلة للاعتماد — أعيدت قراءة الكشف',
-  message_en: 'the approvable count changed — the sheet was re-read',
-  details: { current_count: EXPECTED_APPROVE_COUNT, flagged_count: SHEET_RESPONSE.flagged_count },
-  trace_id: '01TRACE000000000000C01T01',
-}
-
-const ACT_RESPONSE: ActResponse = {
-  subject: { kind: 'attendance_record', ref: ROW1_ID, status: 'in_chain', current_station_id: STATION_ID },
-  moved_to_station: null,
-  client_approval: null,
-  dual_progress: null,
-}
-
-const REJECT_RESPONSE: RejectResponse = {
-  moved_to_station: null,
-  client_approval_state: null,
-}
-
-const HISTORY_ROW: ApprovalActionHistoryRow = {
-  id: '01ACTION0000000000C01ACT1',
-  legal_entity_id: 'TAJWAL',
-  subject_kind: 'attendance_record',
-  subject_ref: ROW1_ID,
-  station_id: STATION_ID,
-  actor_id: 'U-DELEGATE',
-  acting_for_user_id: 'U-C01-REP',
-  delegation_id: '01DELEGATION00000C01DLG1',
-  decision: 'approve',
-  reason_code_id: null,
-  note: null,
-  at: '2026-08-23T14:20:00Z',
-  batch_id: null,
-  from_station_id: null,
-  to_station_id: null,
-  subject_hours_snapshot: 28800,
-  actor_display_name: 'ريم الشوابكة',
-  acting_for_display_name: 'م. زياد حدادين',
-}
-const HISTORY_RESPONSE: HistoryResponse = { rows: [HISTORY_ROW], total_row_count: 1, totals: {} }
-
-const OUT_OF_SCOPE_403 = {
-  code: 'PermissionDenied',
-  message_ar: 'هذا القسم خارج نطاقك المصرَّح به',
-  message_en: 'this department is outside your granted scope',
-  details: { department_id: DEPT_OOS },
-  trace_id: '01TRACE000000000000C01T02',
-}
-
-// ── the fetch stub (house idiom, p04/t05/t01) ────────────────────────────────
-
-type Reply = { status?: number; body: unknown }
-type Route = { method: string; path: RegExp; reply: Reply }
-
-let routes: Route[] = []
-let calls: Array<{ method: string; url: string; init: RequestInit }> = []
-
-function serve(method: string, path: RegExp, reply: Reply) {
-  routes.unshift({ method, path, reply })
-}
-
-function bodyOf(call: { init: RequestInit } | undefined): unknown {
-  return call?.init.body ? JSON.parse(String(call.init.body)) : undefined
-}
-
-function callsTo(method: string, pattern: RegExp) {
-  return calls.filter((call) => call.method === method && pattern.test(call.url))
-}
-
-let fetchMock: ReturnType<typeof vi.fn>
-
-beforeEach(() => {
-  routes = []
-  calls = []
-  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
-    const url = String(input)
-    const method = (init.method ?? 'GET').toUpperCase()
-    calls.push({ method, url, init })
-    for (const route of routes) {
-      if (route.method !== method || !route.path.test(url)) continue
-      return Promise.resolve(
-        new Response(JSON.stringify(route.reply.body), {
-          status: route.reply.status ?? 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      )
-    }
-    return Promise.resolve(
-      new Response(
-        JSON.stringify({
-          code: 'NoRouteInSpec',
-          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
-          message_en: `c01.spec.tsx has no route for ${method} ${url}`,
-        }),
-        { status: 501, headers: { 'content-type': 'application/json' } },
-      ),
-    )
-  })
-  vi.stubGlobal('fetch', fetchMock)
-})
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
-function serveC1(sheet: ClientSheetResponse = SHEET_RESPONSE) {
-  serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
-  serve('GET', /^\/api\/portal\/client\/sheets\/daily(\?.*)?$/, { body: sheet })
-  serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
-    body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} },
-  })
-  serve('GET', new RegExp(`^/api/approvals/attendance_record/${ROW1_ID}/history(\\?.*)?$`), {
-    body: HISTORY_RESPONSE,
-  })
-  serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { body: BATCH_RESPONSE })
-  serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/act$`), { body: ACT_RESPONSE })
-  serve('POST', new RegExp(`^/api/approvals/attendance_record/${ROW1_ID}/reject$`), { body: REJECT_RESPONSE })
-}
+describe('C-1 client approval by sheet', () => {
+  it('shows the served sheet path and renders actions per sheet rather than per worker', async () => {
+    const mock = installPortalMock('daily')
+    mount()
 
-function mount(initialPath: string = C1.path) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+    await screen.findAllByText('عامل اختبار')
+    expect(screen.getByTestId('screen-c1')).toBeTruthy()
+    expect(screen.getAllByTestId('c1-sheet')).toHaveLength(4)
+    expect(screen.getAllByTestId('c1-approve-open')).toHaveLength(2)
+    expect(screen.getAllByTestId('c1-reject-open')).toHaveLength(2)
+    expect(screen.getAllByTestId('c1-approval-path').length).toBe(4)
+    const changed = screen.getByTestId('c1-changes')
+    expect(changed.textContent).toContain('تغيّر بعد إرساله إليك')
+    expect(changed.textContent).toContain('عامل اختبار: ٨٫٠ ← ٧٫٠ ساعة')
+    expect(screen.getByText(/لم يصل بعد/)).toBeTruthy()
+    expect(screen.getByText(/بانتظار محطة أخرى/)).toBeTruthy()
+    expect(screen.getByText('١ من ٢')).toBeTruthy()
+    expect(screen.getByText('عمل إضافي غير مصرَّح')).toBeTruthy()
+    const departmentPicker = screen.getByTestId('c1-department')
+    expect(Array.from(departmentPicker.querySelectorAll('button')).map((button) => button.textContent?.trim())).toEqual(['قسم الاختبار'])
+    expect(screen.getByTestId('c1-batch').textContent).toContain('المؤشّرة: 1')
+    fireEvent.click(within(screen.getAllByTestId('c1-sheet')[0]!).getByText(/صفوف العاملين/))
+    const workerRow = within(screen.getAllByTestId('c1-sheet')[0]!).getAllByTestId('c1-worker-row')[0]!
+    expect(within(workerRow).getByText('8.0')).toBeTruthy()
+    expect(screen.getByTestId('screen-c1').querySelector('main')?.className).toContain('text-sm')
+    expect((screen.getAllByTestId('c1-approve-open')[0] as HTMLButtonElement).className).toContain('min-h-[44px]')
+    expect(mock.calls.some((call) => new URL(call.url, 'http://portal.test').pathname.startsWith('/api/sites/'))).toBe(false)
+    expect(mock.validationFailures).toHaveLength(0)
   })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <C01ClientDaily screen={C1} />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
 
-/** Best-effort prelude — the prototype sends no request at all, so each case fails on
- *  its OWN assertion, never on an unhandled rejection. */
-async function awaitSheetRead() {
-  try {
-    await waitFor(() => expect(callsTo('GET', /\/portal\/client\/sheets\/daily/).length).toBeGreaterThan(0), {
-      timeout: 1200,
+  it('restores daily deep-link filters and requests only the selected server department', async () => {
+    const mock = installPortalMock('daily')
+    mount(`${C1.path}?department_id=${PORTAL_IDS.department}&date=2026-09-30`)
+    await screen.findAllByText('عامل اختبار')
+    const request = mock.calls.find((call) => call.method === 'GET' && call.path.includes('/sheets/daily'))!
+    const query = new URL(request.url, 'http://portal.test').searchParams
+    expect(query.get('department_id')).toBe(PORTAL_IDS.department)
+    expect(query.get('date')).toBe('2026-09-30')
+    expect(mock.calls.some((call) => new URL(call.url, 'http://portal.test').pathname.startsWith('/api/sites/'))).toBe(false)
+  })
+
+  it('shows the served 403 for a department deep link and renders no empty-table state', async () => {
+    const outOfScope = '01DEPT00000000000000P5A9'
+    const mock = installPortalMock('daily', undefined, { outOfScopeDepartmentId: outOfScope })
+    mount(`${C1.path}?department_id=${outOfScope}&date=2026-09-30`)
+    await screen.findByText('ليست لديك صلاحية لهذا القسم')
+    expect(screen.queryByTestId('c1-sheet')).toBeNull()
+    expect(screen.queryByText('لا توجد كشوف في هذه الفترة.')).toBeNull()
+    expect(mock.calls.some((call) => new URL(call.url, 'http://portal.test').searchParams.get('department_id') === outOfScope)).toBe(true)
+  })
+
+  it('posts a schema-valid per-sheet approval with the selected destination route', async () => {
+    const mock = installPortalMock('daily')
+    mount()
+
+    await screen.findAllByText('عامل اختبار')
+    fireEvent.click(screen.getAllByTestId('c1-approve-open')[0]!)
+    const confirm = await screen.findByTestId('dialog-confirm')
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.getByRole('combobox', { name: 'الوجهة التالية' }).getAttribute('data-value')).toBe(PORTAL_IDS.finalStation)
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path.endsWith('/act'))).toBe(true))
+    const call = mock.calls.find((item) => item.method === 'POST' && item.path.endsWith('/act'))!
+    const body = actSchema.parse(call.body)
+    expect(body).toMatchObject({ subject_kind: 'daily_sheet', subject_ref: PORTAL_IDS.sheet, decision: 'approve', route: [PORTAL_IDS.finalStation] })
+    expect(mock.validationFailures).toHaveLength(0)
+  })
+
+  it('requires a reason and required note, then posts a schema-valid rejection', async () => {
+    const mock = installPortalMock('daily')
+    mount()
+
+    await screen.findAllByText('عامل اختبار')
+    fireEvent.click(screen.getAllByTestId('c1-reject-open')[0]!)
+    const reason = await screen.findByTestId('c1-reject-reason')
+    fireEvent.change(reason, { target: { value: PORTAL_IDS.reason } })
+    const note = screen.getByTestId('c1-reject-note')
+    const confirm = screen.getByTestId('dialog-confirm') as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(note, { target: { value: ' أ ' } })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(note, { target: { value: 'لا' } })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(note, { target: { value: 'أ ب' } })
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path.endsWith('/reject'))).toBe(true))
+    const call = mock.calls.find((item) => item.method === 'POST' && item.path.endsWith('/reject'))!
+    expect(rejectSchema.parse(call.body)).toMatchObject({ station_id: PORTAL_IDS.clientStation, reason_code_id: PORTAL_IDS.reason, note: 'أ ب' })
+    expect(mock.validationFailures).toHaveLength(0)
+  })
+
+  it('obtains a view receipt before batching and sends the server count, route and receipt', async () => {
+    const mock = installPortalMock('daily')
+    mount()
+
+    await screen.findAllByText('عامل اختبار')
+    fireEvent.click(screen.getByTestId('c1-batch'))
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'GET' && call.path.includes('with_receipt=true'))).toBe(true))
+    fireEvent.change(await screen.findByTestId('c1-batch-reason'), { target: { value: 'اعتماد الدفعة بعد المراجعة' } })
+    const confirm = await screen.findByTestId('dialog-confirm')
+    await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'POST' && call.path.endsWith('/batch'))).toBe(true))
+    const call = mock.calls.find((item) => item.method === 'POST' && item.path.endsWith('/batch'))!
+    expect(batchSchema.parse(call.body)).toMatchObject({
+      scope: { department_id: PORTAL_IDS.department },
+      expected_count: 1,
+      filter: { exclude_flagged: true },
+      reason: 'اعتماد الدفعة بعد المراجعة',
+      route: [PORTAL_IDS.finalStation],
+      view_receipt_id: PORTAL_IDS.receipt,
     })
-  } catch {
-    // the case's own assertion is the red
-  }
-}
+    expect(mock.validationFailures).toHaveLength(0)
+  })
 
-/** `t02.spec.tsx:784-796` — same helper, same reasoning: jsdom has no layout engine, so
- *  DS-54 is read off the class the `touch` prop puts there. */
-function declaredTargetHeight(element: Element): number | null {
-  const classes = element.getAttribute('class') ?? ''
-  const arbitrary = /(?:^|\s)(?:min-)?[wh]-\[(\d+)px\]/.exec(classes)
-  if (arbitrary?.[1]) return Number(arbitrary[1])
-  const scale = /(?:^|\s)(?:min-)?[wh]-(\d+)(?:\s|$)/.exec(classes)
-  if (scale?.[1]) return Number(scale[1]) * 4
-  return null
-}
-const TOUCH_MIN_PX = 44
-
-// ── the department picker (spec §5; PD-459) ──────────────────────────────────
-
-describe('C-1 department picker is the served scope, not the prototype constant', () => {
-  it('offers only the served scoped departments and never the out-of-scope one', async () => {
-    serveC1()
+  it('shows delegated history and hides approval controls without act permission', async () => {
+    const mock = installPortalMock('daily', ['portals.client.view'])
     mount()
-    await awaitSheetRead()
 
-    await waitFor(() =>
-      expect(
-        screen.queryAllByText(DEPT_OOS_NAME).length,
-        'the out-of-scope department is rendered — the prototype OUT_OF_SCOPE_DEPTS section must not exist any more (spec §5, PD-459)',
-      ).toBe(0),
-    )
+    await screen.findAllByText('عامل اختبار')
+    expect(screen.queryByTestId('c1-approve-open')).toBeNull()
+    expect(screen.queryByTestId('c1-reject-open')).toBeNull()
+    expect(mock.calls.some((call) => call.path.endsWith('/workflow-reasons'))).toBe(false)
 
-    for (const name of [DEPT_A_NAME, DEPT_B_NAME, DEPT_C_NAME]) {
-      expect(
-        screen.queryAllByText(name).length,
-        `the scoped department "${name}" is not offered — the picker is still reading the prototype's SCOPED_DEPTS constant`,
-      ).toBeGreaterThan(0)
-    }
-
-    expect(
-      callsTo('GET', /\/sites\/[^/]+\/departments/).length,
-      'the picker still reads GET /sites/{id}/departments — PD-473: it must read the server-narrowed GET /portal/client/departments only',
-    ).toBe(0)
+    expect(screen.getAllByTestId('c1-history-open').length).toBeGreaterThan(0)
+    expect(mock.calls.some((call) => call.path.endsWith('/history'))).toBe(false)
   })
 })
 
-// ── the sheet read and its rendering (spec §2.10) ────────────────────────────
-
-describe('C-1 reads the daily sheet and renders the served rows', () => {
-  it('calls GET /portal/client/sheets/daily?department_id=&date= with both params', async () => {
-    serveC1()
+describe('C-1 history', () => {
+  it('renders the served delegate name from the history response', async () => {
+    installPortalMock('daily')
     mount()
-    await awaitSheetRead()
-
-    await waitFor(() =>
-      expect(
-        callsTo('GET', /\/portal\/client\/sheets\/daily/).length,
-        'no GET to /api/portal/client/sheets/daily — the page still reads buildGridRows() from ../../data',
-      ).toBeGreaterThan(0),
-    )
-    const [request] = callsTo('GET', /\/portal\/client\/sheets\/daily/)
-    const url = new URL(request.url, 'http://c1.test')
-    expect(url.searchParams.get('department_id'), 'no department_id on the sheet read').toBeTruthy()
-    expect(url.searchParams.get('date'), 'no date on the sheet read').toBeTruthy()
+    await screen.findAllByText('عامل اختبار')
+    fireEvent.click(screen.getAllByTestId('c1-history-open')[0]!)
+    const history = await screen.findByTestId('c1-history')
+    expect(within(history).getAllByTestId('c1-history-row')).toHaveLength(1)
+    await screen.findByText(/نيابةً عن م\. زياد حدادين/)
+    expect(within(history).getByText('مراجعة ساعات العمل')).toBeTruthy()
   })
 
-  it('renders payable_seconds as hours through the house formatter, flag reason_ar, client item state and dual progress', async () => {
-    serveC1()
+  it('shows the Arabic count-mismatch response verbatim and re-reads the sheet scope', async () => {
+    const mock = installPortalMock('daily', undefined, { batchStatus: 409 })
     mount()
-    await awaitSheetRead()
-
-    // fmtHours(28800/3600) = fmtHours(8) = "8.0"; fmtHours(39600/3600) = fmtHours(11) = "11.0"
-    await waitFor(() =>
-      expect(
-        screen.queryAllByText('8.0').length,
-        'row 1\'s payable_seconds (28800s) is not rendered as "8.0" (fmtHours = fmtNum(n,1))',
-      ).toBeGreaterThan(0),
-    )
-    expect(
-      screen.queryAllByText('11.0').length,
-      'the flagged row\'s payable_seconds (39600s) is not rendered as "11.0"',
-    ).toBeGreaterThan(0)
-
-    expect(
-      screen.queryAllByText('عمل إضافي غير مصرَّح').length,
-      'the flagged row\'s served reason_ar (SUBJECT_FLAG_REASON_AR.unauthorised_overtime) is not shown',
-    ).toBeGreaterThan(0)
-
-    expect(
-      screen.queryAllByText('معلّق').length,
-      'client_approval.state = "pending" does not render as «معلّق»',
-    ).toBeGreaterThan(0)
-
-    expect(
-      screen.queryAllByText(/1\s*من\s*2/).length,
-      'the dual-approver progress (received=1, required=2) does not render as «1 من 2»',
-    ).toBeGreaterThan(0)
-  })
-
-  it('a row with client_approval: null renders «لم يصل بعد» and no act/reject buttons (this task\'s own defect (a))', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    await waitFor(() =>
-      expect(
-        screen.queryAllByText('عامل اختبار أربعة').length,
-        'the not-yet-arrived row (client_approval: null) is not on screen',
-      ).toBeGreaterThan(0),
-    )
-    expect(
-      screen.queryAllByText('لم يصل بعد').length,
-      'client_approval: null does not render «لم يصل بعد» — it must never be shown as a synthesised «معلّق»/«غير مطلوب»',
-    ).toBeGreaterThan(0)
-
-    // Four rows are served, one of them (ROW_NOT_YET_ARRIVED) carries no item — only the
-    // other three may offer an act/reject control.
-    expect(
-      screen.queryAllByTitle('اعتماد الصف').length,
-      'the not-yet-arrived row renders an "اعتماد الصف" control it must not have',
-    ).toBe(3)
-    expect(
-      screen.queryAllByTitle('رفض — يتطلب سبباً').length,
-      'the not-yet-arrived row renders a "رفض" control it must not have',
-    ).toBe(3)
-  })
-})
-
-// ── the batch button's two server numbers (gate.md §2 Frontend row) ──────────
-
-describe('C-1 primary button states the SERVER\'S two numbers, not the rendered rows\' length', () => {
-  it('reads «اعتماد 427 يوم-شخص؛ 25 مؤشَّرة تبقى للمراجعة» from pending_count=452, flagged_count=25 while only 4 rows are on screen (one of them not yet arrived)', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    const button = await waitFor(() => {
-      const found = screen.queryAllByRole('button').find((el) => /اعتماد/.test(el.textContent ?? '') && /يوم-شخص/.test(el.textContent ?? ''))
-      if (!found) {
-        throw new Error(
-          'no primary button reads «اعتماد … يوم-شخص؛ … مؤشَّرة تبقى للمراجعة» (spec §5) — the prototype still says «اعتماد {N} صفاً»',
-        )
-      }
-      return found
-    })
-
-    expect(button.textContent, 'the button does not state 427 (= pending_count 452 − flagged_count 25)').toMatch(/427/)
-    expect(button.textContent, 'the button does not state 25 (flagged_count), the served exclusion count').toMatch(/25/)
-    // This task's own defect (a): the OLD (wrong) formula, total_row_count(456) −
-    // flagged_count(25) = 431, must never appear — that counted the not-yet-arrived row too.
-    expect(button.textContent, 'the button appears to be using total_row_count, not pending_count').not.toMatch(/431/)
-    // The four served rows must never leak into the count the button states.
-    expect(button.textContent, 'the button appears to be counting the 4 RENDERED rows, not the server total').not.toMatch(/\b4\b/)
-  })
-})
-
-// ── the batch post (spec §2.5, §4) ────────────────────────────────────────────
-
-describe('C-1 batch approval posts the server-verified count and the view receipt', () => {
-  it('posts POST /api/approvals/{station}/batch with expected_count, exclude_flagged, view_receipt_id and a reason', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    try {
-      const button = screen.queryAllByRole('button').find((el) => /اعتماد/.test(el.textContent ?? '') && /يوم-شخص/.test(el.textContent ?? ''))
-      if (button) fireEvent.click(button)
-      // A reason modal is expected (spec §2.5's `reason` field is mandatory, `reasonText`
-      // min 3 chars) — best-effort: fill any visible textarea/input then confirm.
-      const textarea = document.querySelector('textarea')
-      if (textarea) fireEvent.change(textarea, { target: { value: 'دفعة اختبار — سبب لا يقل عن ثلاثة أحرف' } })
-      const confirm = screen.queryAllByRole('button').find((el) => /تأكيد|اعتماد الدفعة|تنفيذ/.test(el.textContent ?? '') && el !== button)
-      if (confirm) fireEvent.click(confirm)
-    } catch {
-      // the assertion below is the red
-    }
-
-    await waitFor(() =>
-      expect(
-        callsTo('POST', new RegExp(`/approvals/${STATION_ID}/batch$`)).length,
-        'no POST /api/approvals/{station}/batch — the primary button still mutates local useState (bulkApprove)',
-      ).toBeGreaterThan(0),
-    )
-    const body = bodyOf(callsTo('POST', new RegExp(`/approvals/${STATION_ID}/batch$`))[0]) as Record<string, unknown>
-    expect(body.expected_count, 'expected_count is not the server-verified 427').toBe(EXPECTED_APPROVE_COUNT)
-    expect((body.filter as Record<string, unknown> | undefined)?.exclude_flagged, 'filter.exclude_flagged is not true').toBe(true)
-    expect(body.view_receipt_id, 'the served view_receipt_id was not carried on the batch request').toBe(VIEW_RECEIPT_ID)
-    expect(typeof body.reason, 'no reason string on the batch request (batchSchema.reason is mandatory)').toBe('string')
-  })
-
-  it('shows the 409 CountMismatch message_ar verbatim and re-reads the sheet', async () => {
-    serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
-    serve('GET', /^\/api\/portal\/client\/sheets\/daily(\?.*)?$/, { body: SHEET_RESPONSE })
-    serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
-    serve('POST', new RegExp(`^/api/approvals/${STATION_ID}/batch$`), { status: 409, body: COUNT_MISMATCH_409 })
-    mount()
-    await awaitSheetRead()
-
-    try {
-      const button = screen.queryAllByRole('button').find((el) => /اعتماد/.test(el.textContent ?? '') && /يوم-شخص/.test(el.textContent ?? ''))
-      if (button) fireEvent.click(button)
-      const textarea = document.querySelector('textarea')
-      if (textarea) fireEvent.change(textarea, { target: { value: 'دفعة اختبار — سبب لا يقل عن ثلاثة أحرف' } })
-      const confirm = screen.queryAllByRole('button').find((el) => /تأكيد|اعتماد الدفعة|تنفيذ/.test(el.textContent ?? '') && el !== button)
-      if (confirm) fireEvent.click(confirm)
-    } catch {
-      // the assertion below is the red
-    }
-
-    await waitFor(() =>
-      expect(
-        screen.queryAllByText(COUNT_MISMATCH_409.message_ar).length,
-        'the served CountMismatch message_ar is not shown verbatim',
-      ).toBeGreaterThan(0),
-    )
-    await waitFor(() =>
-      expect(
-        callsTo('GET', /\/portal\/client\/sheets\/daily/).length,
-        'a 409 CountMismatch must re-read the sheet (a stale screen cannot approve something nobody looked at)',
-      ).toBeGreaterThan(1),
-    )
-  })
-})
-
-// ── single act (spec §4) ──────────────────────────────────────────────────────
-
-describe('C-1 approves one row through POST /api/approvals/{station}/act', () => {
-  it('posts subject_kind=attendance_record, subject_ref=the row id, decision=approve', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    try {
-      const approveBtn = screen.getAllByTitle('اعتماد الصف')[0]
-      fireEvent.click(approveBtn)
-    } catch {
-      // the assertion below is the red
-    }
-
-    await waitFor(() =>
-      expect(
-        callsTo('POST', new RegExp(`/approvals/${STATION_ID}/act$`)).length,
-        'no POST /api/approvals/{station}/act — the row action still mutates local useState (approveRow)',
-      ).toBeGreaterThan(0),
-    )
-    const body = bodyOf(callsTo('POST', new RegExp(`/approvals/${STATION_ID}/act$`))[0]) as Record<string, unknown>
-    expect(body.subject_kind).toBe('attendance_record')
-    expect(body.decision).toBe('approve')
-    expect(body.subject_ref, 'subject_ref is not the row\'s attendance_record_id').toBeTruthy()
-  })
-})
-
-// ── reject modal: reason CODE (not free text) + note (spec §2.2, §4) ─────────
-
-describe('C-1 reject modal reads GET /api/reason-codes?domain=workflow, not the prototype\'s local list', () => {
-  it('posts POST /api/approvals/attendance_record/{id}/reject with station_id, reason_code_id, note', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    try {
-      const rejectBtn = screen.getAllByTitle('رفض — يتطلب سبباً')[0]
-      fireEvent.click(rejectBtn)
-    } catch {
-      // the assertions below are the red
-    }
-
-    await waitFor(() =>
-      expect(
-        callsTo('GET', /\/reason-codes\?.*domain=workflow/).length,
-        'the reject modal never read GET /api/reason-codes?domain=workflow — it is still the local REJECT_REASONS array',
-      ).toBeGreaterThan(0),
-    )
-
-    try {
-      const select = document.querySelector('select')
-      if (select) fireEvent.change(select, { target: { value: REASON_CODE_ROW.id } })
-      const textarea = document.querySelector('textarea')
-      if (textarea) fireEvent.change(textarea, { target: { value: 'ملاحظة اختبار للرفض' } })
-      const confirmBtn = screen.queryAllByRole('button').find((el) => /تأكيد الرفض/.test(el.textContent ?? ''))
-      if (confirmBtn) fireEvent.click(confirmBtn)
-    } catch {
-      // the assertion below is the red
-    }
-
-    await waitFor(() =>
-      expect(
-        callsTo('POST', new RegExp(`/approvals/attendance_record/${ROW1_ID}/reject$`)).length,
-        'no POST /api/approvals/attendance_record/{id}/reject',
-      ).toBeGreaterThan(0),
-    )
-    const body = bodyOf(callsTo('POST', new RegExp(`/approvals/attendance_record/${ROW1_ID}/reject$`))[0]) as Record<
-      string,
-      unknown
-    >
-    expect(body.station_id, 'no station_id on the reject body').toBe(STATION_ID)
-    expect(body.reason_code_id, 'reason_code_id is not a reason-code id — the modal still posts free text').toBe(
-      REASON_CODE_ROW.id,
-    )
-  })
-
-  it('disables a reject until a code that requires a note has three trimmed characters', async () => {
-    serveC1()
-    serve('GET', /^\/api\/reason-codes(\?.*)?$/, {
-      body: { rows: [REASON_CODE_REQUIRES_NOTE], total_row_count: 1, totals: {} },
-    })
-    mount()
-    await awaitSheetRead()
-
-    fireEvent.click(screen.getAllByTitle('رفض — يتطلب سبباً')[0]!)
-    const reasonSelect = Array.from(document.querySelectorAll('select')).find((select) =>
-      Array.from(select.options).some((option) => option.value === REASON_CODE_REQUIRES_NOTE.id),
-    )
-    if (!reasonSelect) throw new Error('the reject modal has no reason-code select')
-    fireEvent.change(reasonSelect, { target: { value: REASON_CODE_REQUIRES_NOTE.id } })
-
-    const confirm = screen.getByRole('button', { name: 'تأكيد الرفض' })
-    expect((confirm as HTMLButtonElement).disabled).toBe(true)
-    expect(document.body.textContent).toContain('ثلاثة أحرف على الأقل')
-
-    const note = screen.getByPlaceholderText('اكتب توضيحاً…')
-    fireEvent.change(note, { target: { value: 'أ' } })
-    expect((confirm as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.change(note, { target: { value: 'بيان' } })
-    expect((confirm as HTMLButtonElement).disabled).toBe(false)
-  })
-})
-
-// ── history drawer (spec §2.10; C-1's history) ───────────────────────────────
-
-describe('C-1 history drawer reads GET /api/approvals/attendance_record/{id}/history', () => {
-  it('renders «نيابةً عن» and acting_for_display_name for a delegated row', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    try {
-      // Best-effort: a per-row history trigger does not exist on the prototype today
-      // (only a page-level static `HISTORY` timeline) — try a row click first.
-      const rows = document.querySelectorAll('tbody tr')
-      if (rows[0]) fireEvent.click(rows[0])
-      const historyBtn = screen.queryAllByTitle(/سجل|تاريخ/).find(Boolean)
-      if (historyBtn) fireEvent.click(historyBtn)
-    } catch {
-      // the assertion below is the red
-    }
-
-    await waitFor(
-      () =>
-        expect(
-          callsTo('GET', new RegExp(`/approvals/attendance_record/${ROW1_ID}/history`)).length,
-          'no GET /api/approvals/attendance_record/{id}/history — the "history" card is still the static HISTORY array',
-        ).toBeGreaterThan(0),
-      { timeout: 1500 },
-    )
-
-    await waitFor(() =>
-      expect(screen.queryAllByText(/نيابةً عن/).length, '«نيابةً عن» is not rendered for the delegated history row').toBeGreaterThan(0),
-    )
-    expect(
-      screen.queryAllByText(HISTORY_ROW.acting_for_display_name ?? '').length,
-      'acting_for_display_name is not shown on the delegated history row',
-    ).toBeGreaterThan(0)
-  })
-})
-
-// ── DS-54: touch targets and text-sm body ─────────────────────────────────────
-
-describe('C-1 is a touch screen (DS-54)', () => {
-  it('gives every row action and the primary button a ≥44px declared target, and text-sm body', async () => {
-    serveC1()
-    mount()
-    await awaitSheetRead()
-
-    const targets = await waitFor(() => {
-      const found = [
-        ...screen.queryAllByTitle('اعتماد الصف'),
-        ...screen.queryAllByTitle('رفض — يتطلب سبباً'),
-      ]
-      if (found.length === 0) throw new Error('no row action controls found to check for DS-54')
-      return found
-    })
-    for (const el of targets) {
-      expect(
-        declaredTargetHeight(el),
-        `a row action control declares no ≥44px target: ${el.getAttribute('title')}`,
-      ).not.toBeNull()
-      expect(declaredTargetHeight(el) ?? 0).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
-    }
-
-    expect(
-      document.querySelector('main')?.getAttribute('class') ?? '',
-      'the touch screen main content is not text-sm density (DS-54)',
-    ).toMatch(/text-sm/)
-  })
-})
-
-// ── the 403 for an out-of-scope department (PD-459, gate.md §3 item 4) ───────
-
-describe('C-1 refuses an out-of-scope department by URL as a 403, not as UI', () => {
-  it('shows the served message_ar and no rows', async () => {
-    // The server-narrowed department list does not even carry the out-of-scope id — this
-    // is a URL edit that bypasses the picker entirely; the SHEET read is what refuses it.
-    serve('GET', /^\/api\/portal\/client\/departments(\?.*)?$/, { body: CLIENT_DEPARTMENTS_RESPONSE })
-    serve(
-      'GET',
-      new RegExp(`^/api/portal/client/sheets/daily\\?.*department_id=${DEPT_OOS}`),
-      { status: 403, body: OUT_OF_SCOPE_403 },
-    )
-    // A same-scope default must not accidentally serve rows if the page ignores the URL.
-    serve('GET', /^\/api\/portal\/client\/sheets\/daily(\?.*)?$/, { status: 403, body: OUT_OF_SCOPE_403 })
-
-    mount(`${C1.path}?department_id=${DEPT_OOS}&date=${DATE}`)
-
-    await waitFor(
-      () =>
-        expect(
-          screen.queryAllByText(OUT_OF_SCOPE_403.message_ar).length,
-          'the served 403 PermissionDenied message_ar is not shown for an out-of-scope department (PD-459)',
-        ).toBeGreaterThan(0),
-      { timeout: 1500 },
-    )
-    expect(
-      screen.queryAllByText('عامل اختبار واحد').length,
-      'a row rendered despite the 403 — a denied read must show no rows',
-    ).toBe(0)
+    await screen.findAllByText('عامل اختبار')
+    fireEvent.click(screen.getByTestId('c1-batch'))
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'GET' && call.path.includes('with_receipt=true'))).toBe(true))
+    fireEvent.change(await screen.findByTestId('c1-batch-reason'), { target: { value: 'اعتماد الدفعة بعد المراجعة' } })
+    fireEvent.click(await screen.findByTestId('dialog-confirm'))
+    await screen.findByText('تغيّر عدد الكشوف منذ تثبيت العرض')
+    await waitFor(() => expect(mock.calls.filter((call) => call.method === 'GET' && call.path.includes('/sheets/daily')).length).toBeGreaterThan(2))
   })
 })

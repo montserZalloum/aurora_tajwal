@@ -26,6 +26,7 @@ import { queueItemSubject } from '../attendance/queues/subject-label.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { findFrozenPeriods, frozenPeriodError } from '../../platform/periods/frozen-periods.js'
+import { publishAttendanceSheetChange } from '../attendance/index.js'
 
 /**
  * P4-T05 — the midnight/PH decision writer (`POST
@@ -427,6 +428,15 @@ export function buildMidnightPhDecisionService(
         })
 
         const dayAfter = mapDay(requireRow(await selectDayRow(tx, day.id, legalEntityId), day.id))
+
+        await publishAttendanceSheetChange({
+          tx,
+          legalEntityId,
+          attendanceRecordIds: [attendanceRecordId],
+          actorId: ctx.actorId,
+          source: 'user',
+          reasonCodeId: parsed.reason_code_id,
+        })
 
         return {
           decision,

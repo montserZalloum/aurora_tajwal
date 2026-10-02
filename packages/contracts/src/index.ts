@@ -8,8 +8,10 @@ export {
   auditListQuerySchema,
   overrideAuditListQuerySchema,
   reasonCodeListQuerySchema,
+  reasonCodeListResponseSchema,
+  attendanceCorrectionReasonsResponseSchema,
 } from './audit.js'
-export type { AuditListQuery, OverrideAuditListQuery, ReasonCodeListQuery } from './audit.js'
+export type { AuditListQuery, OverrideAuditListQuery, ReasonCodeListQuery, ReasonCodeListResponse, AttendanceCorrectionReasonsResponse } from './audit.js'
 
 export {
   ListResponseSchema,
@@ -96,8 +98,9 @@ export type { IamGrantKind, IamSensitiveAction } from './iam.js'
 export {
   AmbiguousRuleResolution,
   BlockingItems,
+  BillingApprovalBasisChanged,
   ClassificationIncomplete,
-  ClientApprovalOutstanding,
+  ApprovalChainIncomplete,
   ContinuityViolation,
   CrossContractOverlapUnresolved,
   DOMAIN_ERROR_CODES,
@@ -875,7 +878,7 @@ export * from './payroll/index.js'
 //
 // Workflow and portals (phase-6 spec §1, §2 and §4): approval chains and stations, the
 // one-subject act/reject path, bulk approval (approve-all-except-flagged), the
-// parallel client track (`client_approval`, FR-WFL-4), notifications (the only
+// client-station workflow steps are part of the shared daily-sheet chain, notifications (the only
 // channel), close policy (owner/timing, never hard-coded), and the client/employee
 // portal shapes. Row schemas mirror migrations 0601–0607 column for column; the
 // advance/leave shapes the employee portal surfaces are phase 5's, reused unchanged.

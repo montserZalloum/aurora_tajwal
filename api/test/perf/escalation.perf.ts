@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedPerfCohort, type PerfCohort } from '../fixtures/p2/perf-shutdown-456.js'
-import { seedAttendanceMonthFixture } from '../fixtures/p3/index.js'
-import { seedChainFixture, type ChainFixture } from '../fixtures/p6/index.js'
+import { seedAttendanceMonthFixture, seedDailySheetFixture } from '../fixtures/p3/index.js'
+import { seedChainFixture, seedStationActor, type ChainFixture } from '../fixtures/p6/index.js'
 import { createEscalationJob } from '../../src/surfaces/workflow/index.js'
 import { withTransaction } from '../../src/platform/db/tx.js'
 import { ownerPool } from '../setup.js'
@@ -23,11 +23,10 @@ import { createTestApp, type TestApp } from '../support/app.js'
  * every other `*.perf.ts` seeds its own month-scale set). So this file builds its
  * OWN large seeded set at the scale `seedAttendanceMonthFixture`'s own perf idiom
  * already uses (the 456-cohort × one month, 14,136 rows — `classification.perf.ts`,
- * `batch-14136.perf.ts`), placed at ONE supervisor station with
- * `current_station_since` spread so roughly a THIRD sit past the station's 24 h
- * SLA — the volume the job actually sweeps, never a literal three-year row count
- * that no landed harness provides and that a job comparing `current_station_since`
- * has no reason to need.
+ * `batch-14136.perf.ts`), represented by one signed sheet per attendance day and
+ * a single approval instance at a supervisor station. `current_station_since` is
+ * spread so roughly a third sit past the station's 24 h SLA — the volume the job
+ * actually sweeps, never a literal three-year row count that no landed harness needs.
  *
  * RED TODAY, for the right reason: `createEscalationJob()`'s factory throws
  * `owedBy('EscalationJob.runStationEscalation', 'P6-T09')` — every assertion below
@@ -53,36 +52,77 @@ describe(`phase-6 gate §4 · escalation job pass over a 14,136-record seeded se
       period: '2026-08',
       secondsPerDay: 12 * 3600,
     })
+    const { rows: scopeRows } = await ownerPool().query<{ legal_entity_id: string; client_id: string; site_id: string }>(
+      `SELECT d.legal_entity_id, site.client_id, d.site_id
+         FROM department d JOIN site ON site.id = d.site_id
+        WHERE d.id = $1`,
+      [cohort.departmentId],
+    )
+    const scope = scopeRows[0]
+    if (!scope) throw new Error('escalation.perf: cohort department has no site/client scope')
     chain = await seedChainFixture({
       n: 9001,
-      scopeRef: cohort.departmentId,
+      scopeKind: 'client',
+      scopeRef: scope.client_id,
       clientApprovalEnabled: false,
+      validFrom: '2020-01-01',
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+        {
+          sequence: 2,
+          stationKind: 'custom',
+          roleCode: 'department_head',
+          turnaroundSlaHours: 24,
+          escalatesToRoleCode: 'project_manager',
+        },
+      ],
     })
-    stationId = chain.stations[0]!.id
-
-    const { rows: recordRows } = await ownerPool().query<{ id: string }>(
-      `SELECT id FROM attendance_record WHERE employment_contract_id = ANY($1::text[])`,
-      [cohort.contractIds],
+    stationId = chain.stations[1]!.id
+    const signer = await seedStationActor(app, {
+      roleCode: 'site_supervisor',
+      scopes: [
+        { kind: 'legal_entity', ref: scope.legal_entity_id },
+        { kind: 'department', ref: cohort.departmentId },
+      ],
+      permissions: ['attendance.attendance_record.manage'],
+    })
+    const { rows: departmentRows } = await ownerPool().query<{ site_id: string }>(
+      'SELECT site_id FROM department WHERE id = $1', [cohort.departmentId],
+    )
+    const dates = Array.from({ length: 31 }, (_, index) => `2026-08-${String(index + 1).padStart(2, '0')}`)
+    for (const date of dates) {
+      const sheet = await seedDailySheetFixture({
+        departmentId: cohort.departmentId,
+        siteId: departmentRows[0]!.site_id,
+        sheetDate: date,
+      })
+      const signed = await signer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+        signed_by: null,
+        note: null,
+        route: [stationId],
+      })
+      if (signed.status !== 200) throw new Error(`escalation.perf: sign ${date} failed: ${signed.text}`)
+    }
+    const { rows: instanceRows } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM approval_instance WHERE current_station_id = $1 ORDER BY id', [stationId],
     )
     // Roughly a third past the 24 h SLA (36 h ago), a third recent (2 h ago), a third
     // exactly AT the boundary's far side (25 h — strictly past, never the `>=` mutant's
-    // shape) — cycling by index, so the split is deterministic and the SAME every run.
+    // shape) — cycling by sheet index, so the split is deterministic and the SAME every run.
     const hoursBack = [36, 2, 25]
     const idsByOffset: string[][] = [[], [], []]
-    recordRows.forEach((row, index) => idsByOffset[index % 3]!.push(row.id))
+    instanceRows.forEach((row, index) => idsByOffset[index % 3]!.push(row.id))
     for (const [i, hours] of hoursBack.entries()) {
       const since = new Date(ASOF.getTime() - hours * 3_600_000).toISOString()
       await ownerPool().query(
-        `UPDATE attendance_record
-            SET status = 'in_chain', current_station_id = $2, current_station_since = $3::timestamptz
-          WHERE id = ANY($1::text[])`,
-        [idsByOffset[i], stationId, since],
+        'UPDATE approval_instance SET current_station_since = $2::timestamptz WHERE id = ANY($1::text[])',
+        [idsByOffset[i], since],
       )
     }
     pastSlaCount = idsByOffset[0]!.length + idsByOffset[2]!.length // the 36 h and 25 h groups
     // eslint-disable-next-line no-console
     console.log(
-      `escalation.perf fixture: ${recordRows.length} records at the supervisor station, ` +
+      `escalation.perf fixture: ${instanceRows.length} sheet instances over 14,136 attendance rows, ` +
         `${pastSlaCount} past the ${SLA_HOURS} h SLA`,
     )
   }, 900_000)
@@ -91,7 +131,7 @@ describe(`phase-6 gate §4 · escalation job pass over a 14,136-record seeded se
     await app?.close()
   })
 
-  it(`sweeps ${SLA_HOURS} h station SLAs under the budget and is idempotent on a second pass`, async () => {
+  it(`sweeps ${SLA_HOURS} h sheet-instance SLAs under the budget and is idempotent on a second pass`, async () => {
     const started = performance.now()
     const firstCount = await withTransaction((tx) =>
       createEscalationJob().runStationEscalation(tx, ASOF.toISOString()),
@@ -103,7 +143,7 @@ describe(`phase-6 gate §4 · escalation job pass over a 14,136-record seeded se
     // CORRECTNESS FIRST.
     expect(firstCount, `exactly the past-SLA group — pinned to this fixture's own split`).toBe(pastSlaCount)
     const { rows: escalatedRows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM attendance_record
+      `SELECT count(*)::text AS n FROM approval_instance
         WHERE current_station_id = $1 AND escalated_at IS NOT NULL`,
       [stationId],
     )

@@ -205,7 +205,6 @@ async function seedWorld(
       payableSeconds: interval.seconds,
       manualInAt: `${DAY}T${interval.in}:00+03:00`,
       manualOutAt: `${DAY}T${interval.out}:00+03:00`,
-      status: 'approved',
     })
     recordIds.push(record.id)
   }
@@ -232,7 +231,6 @@ async function recordAndClassifications(world: World) {
     payable_seconds: number
     clock_in: string
     clock_out: string
-    status: string
     basic_seconds: number
     overtime_seconds: number
     authorised_overtime_seconds: number
@@ -243,7 +241,7 @@ async function recordAndClassifications(world: World) {
     `SELECT ar.id, ar.employment_contract_id, ar.device_seconds, ar.payable_seconds,
             to_char(ar.manual_in_at AT TIME ZONE 'Asia/Amman', 'HH24:MI') AS clock_in,
             to_char(ar.manual_out_at AT TIME ZONE 'Asia/Amman', 'HH24:MI') AS clock_out,
-            ar.status, dc.basic_seconds, dc.overtime_seconds,
+            dc.basic_seconds, dc.overtime_seconds,
             dc.authorised_overtime_seconds, dc.unauthorised_overtime_seconds,
             dc.rest_day_seconds, dc.holiday_seconds
        FROM attendance_record ar
@@ -317,7 +315,12 @@ async function openOverlapItemsAt(world: World, entryDate: string) {
   return rows
 }
 
-async function expectOverlapRefusal(promise: Promise<unknown>, operation: string, world: World) {
+async function expectOverlapRefusal(
+  promise: Promise<unknown>,
+  operation: string,
+  world: World,
+  additionalBlockerCode?: string,
+) {
   await expect(promise).rejects.toMatchObject({
     code: DOMAIN_ERROR_CODES.CrossContractOverlapUnresolved,
     status: 409,
@@ -328,6 +331,11 @@ async function expectOverlapRefusal(promise: Promise<unknown>, operation: string
         entry_date: DAY,
         employment_contract_ids: [...world.contractIds].toSorted(),
       })],
+      ...(additionalBlockerCode ? {
+        additional_blockers: expect.arrayContaining([
+          expect.objectContaining({ code: additionalBlockerCode }),
+        ]),
+      } : {}),
     },
   })
 }
@@ -779,6 +787,7 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     })
     expect(await openOverlapItems(world)).toHaveLength(0)
 
+    await approveAttendanceDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
     const payroll = await createPayrollRunService().start(
       { accounting_period_id: world.accountingPeriodId, version_kind: 'payment' }, CTX,
     )
@@ -867,7 +876,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       deviceSeconds: HOUR,
       payableSeconds: HOUR,
       timesUnknown: true,
-      status: 'approved',
     })
     await createClassificationRunner().run(
       { scope: 'person', ref: world.personId, period: P5_PERIOD_MAY },
@@ -940,7 +948,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       payableSeconds: 8 * HOUR,
       manualInAt: `${DAY}T08:00:00+03:00`,
       manualOutAt: `${DAY}T16:00:00+03:00`,
-      status: 'approved',
     })
     const mutableRecord = await seedAttendanceRecordFixture({
       employmentContractId: mutableContract.id,
@@ -950,7 +957,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       payableSeconds: 4 * HOUR,
       manualInAt: `${DAY}T16:00:00+03:00`,
       manualOutAt: `${DAY}T20:00:00+03:00`,
-      status: 'approved',
     })
     await createClassificationRunner().run(
       { scope: 'person', ref: person.id, period: P5_PERIOD_MAY },
@@ -1061,7 +1067,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       payableSeconds: 8 * HOUR,
       manualInAt: `${DAY}T12:00:00+03:00`,
       manualOutAt: `${DAY}T20:00:00+03:00`,
-      status: 'approved',
     })
     const beforeReclassification = await withTransaction((tx) =>
       readCrossContractOverlapBlocksForRecords(tx, orgC.legalEntityId, [recordC.id]),
@@ -1195,7 +1200,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       payableSeconds: 4 * HOUR,
       manualInAt: `${DAY}T15:00:00+03:00`,
       manualOutAt: `${DAY}T19:00:00+03:00`,
-      status: 'approved',
     })
     const batch = await seedImportBatchFixture({ siteId: world.org.siteId })
     for (const [start, end] of [['08:00', '12:00'], ['12:00', '16:00']] as const) {
@@ -1265,7 +1269,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       payable_seconds: row.payable_seconds,
       in: row.clock_in,
       out: row.clock_out,
-      status: row.status,
       basic: row.basic_seconds,
       ot: row.overtime_seconds,
       authorised_ot: row.authorised_overtime_seconds,
@@ -1281,7 +1284,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
         payable_seconds: interval.seconds,
         in: interval.in,
         out: interval.out,
-        status: 'approved',
         basic: interval.seconds - contractOt,
         ot: contractOt,
         authorised_ot: 0,
@@ -1338,6 +1340,7 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     expect(alerts).toHaveLength(0)
 
     if (!scenario.hasOverlap) {
+      await approveAttendanceDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
       const payroll = await createPayrollRunService().start(
         { accounting_period_id: world.accountingPeriodId, version_kind: 'payment' }, CTX,
       )
@@ -1368,6 +1371,7 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     const world = await seedWorld(CLEAN_BEFORE_PARTIAL)
     // Keep a draft based on clean adjacent shifts; invoice issue must refuse once B is
     // corrected into A's interval because both records remain invoice source contributions.
+    await approveAttendanceDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
     const initialPayroll = await createPayrollRunService().start(
       { accounting_period_id: world.accountingPeriodId, version_kind: 'payment' }, CTX,
     )
@@ -1411,6 +1415,7 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       createPayrollRunService().start({ accounting_period_id: world.accountingPeriodId, version_kind: 'payment' }, CTX),
       'payroll_run_start',
       world,
+      DOMAIN_ERROR_CODES.BlockingItems,
     )
     await expectOverlapRefusal(
       createBillingRunService().start(
@@ -1418,8 +1423,14 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       ),
       'billing_run',
       world,
+      DOMAIN_ERROR_CODES.ApprovalChainIncomplete,
     )
-    await expectOverlapRefusal(invoiceService.issue(draft.invoice.id, {}, issuerCtx), 'invoice_issue', world)
+    await expectOverlapRefusal(
+      invoiceService.issue(draft.invoice.id, {}, issuerCtx),
+      'invoice_issue',
+      world,
+      DOMAIN_ERROR_CODES.ApprovalChainIncomplete,
+    )
     await expectOverlapRefusal(
       createAccountingPeriodService().proposeClose(
         world.accountingPeriodId,
@@ -1521,6 +1532,7 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       expect(lines.filter((line) => line.line_type === 'overtime')).toHaveLength(0)
       expect(lines.filter((line) => ['rest_entitlement', 'holiday_allowance', 'rest_day_work', 'holiday_work'].includes(String(line.line_type)))).toHaveLength(0)
     }
+    await createPayrollRunService().freeze(payroll.run_id, CTX)
     const settlement = await createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: world.personId }, CTX)
     expect(settlement.settlement.gross).toBe('12.0000')
     expect(settlement.settlement.net).toBe('12.0000')

@@ -12,7 +12,7 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | 03 | Rosters and required hours: from the shift type to المطلوب (R-1…R-11, A-8's roster side) | Documented | [phases/phase-03/index.html](phases/phase-03/index.html) |
 | 04 | Attendance capture: from the punch and the suggested fill to the signed daily sheet (T-1…T-6, T-9…T-14, A-20, A-15 health) | Documented | [phases/phase-04/index.html](phases/phase-04/index.html) |
 | 05 | Resolving what capture raised: review queues (T-7), adjustments to existing records (T-1/T-2 F2, T-8), overtime classification and authorisation (A-17) | Documented | [phases/phase-05/index.html](phases/phase-05/index.html) |
-| 06 | Approval chains, client portal, queue SLAs, notifications | Discovered (next) | — |
+| 06 | Client-scoped approval chains, internal inbox, client portal, payroll and billing gates | Documented | [phases/phase-06/index.html](phases/phase-06/index.html) |
 | 07 | Payroll cycle (leave, advances, run, payslip, SS, settlements, transfers, disbursement) | Discovered | — |
 | 08 | Month close and reopen | Discovered | — |
 | 09 | Shutdown / free-date cycles | Discovered | — |
@@ -81,7 +81,7 @@ Statuses: Not discovered · Discovered · Researching · Documented · Verified 
 | Review | Overtime: how hours split into buckets; the unauthorised-overtime item; authorise / revoke on A-17 | Documented (A-17 dialog lists demo data, outstanding list empty Q-54; rest-day work never needs authorisation Q-58; consumption/expiry Q-59; correction does not close the item Q-63) | 05 | [05](phases/phase-05/05-overtime-authorisations.html) |
 | Review | Review checklist: daily sweep, before signing, weekly, before month close, hand-offs | Documented | 05 | [06](phases/phase-05/06-review-checklist.html) |
 | Review | Payroll-side queue kinds (negative net, tax brackets missing, roster exceeds nominal, negative rest gap, cycle-window breach, advances, SS pot) and billing kinds | Discovered — greyed on T-7 («لم يُشحن الكاشف بعد»); belong to Phases 7–8 | 07 | — |
-| Workflow | Approval chains, stations, client portal approve/reject, queue SLAs, notification centre | Discovered | 06 | — |
+| Workflow | Configure a dated client chain; submit one daily sheet, route and return through the actual path; approve internally or on the client portal; understand payroll and billing gates | Documented (rotation assignment Q-66; signed-before-chain example Q-67) | 06 | [01](phases/phase-06/01-chain-concepts.html), [02](phases/phase-06/02-configure-client-chain.html), [03](phases/phase-06/03-sign-and-send.html), [04](phases/phase-06/04-internal-inbox.html), [05](phases/phase-06/05-client-portal.html), [06](phases/phase-06/06-payroll-billing-gates.html) |
 | Payroll | Cycle dashboard, run/versions, payslip, leave, advances, settlements, SS, transfers, disbursement, held | Discovered | 07 | — |
 | Payroll | Propose/approve close, override blocker, reopen | Discovered | 08 | — |
 | Payroll | Free-date cycle, mobilisation at scale, على راتبه | Discovered | 09 | — |

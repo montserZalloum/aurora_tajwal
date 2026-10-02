@@ -20,6 +20,7 @@ import {
   seedDailySheetFixture,
   seedReferenceSliceFixture,
 } from '../../fixtures/p3/index.js'
+import { seedChainFixture, seedStationActor, type StationActorFixture } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import {
   createTestApp,
@@ -28,9 +29,12 @@ import {
   type TestApp,
 } from '../../support/app.js'
 
+let app: TestApp
+
 /**
  * P3-T27 — THE SUPERVISOR'S SIGNATURE, online and offline (FR-ATT-7; `0305_daily_sheet_sync.sql`;
- * PD-145). The orchestrator's falsifier, written FIRST (PD-179; tasks.md P3-T27: «the
+ * PD-145). Re-pinned by PD-656: a sign without a valid attendance chain is refused with
+ * `ApprovalChainMissing`, and the sheet remains open. The orchestrator's falsifier, written FIRST (PD-179; tasks.md P3-T27: «the
  * orchestrator writes it FIRST»). Two routes, one act:
  *
  *   · `POST /api/daily-sheets/{id}/sign` `{signed_by, note}` (`signSheetSchema`, sync.ts:415-424)
@@ -45,11 +49,9 @@ import {
  * below answers Nest's router-miss 404 (`Cannot POST /api/daily-sheets/…/sign`) in the real
  * envelope today; every assertion states the FUTURE 200/409/422/404/403.
  *
- * OFFLINE: the route exists (P3-T13) but `dispatchCommand` throws `SyncCommandRejected('sheet_sign
- * commands are not implemented yet — P3-T26/T27 …')` (`sync.service.ts:822-833`), so every
- * `sheet_sign` answers a `rejected` receipt TODAY. A case that expects `rejected` for a DOMAIN
- * reason (a signed sheet, a missing department, a foreign department) therefore pins the
- * REASON — never the bare result — so it cannot be green for the wrong reason.
+ * OFFLINE: the route exists (P3-T13). Per PD-658, a domain refusal from the sheet-sign
+ * transaction becomes a durable `rejected` receipt and later commands in the same outbox keep
+ * processing; malformed slice/tenant claims still fail the batch without burning a key.
  *
  * ## What this file guards (the rulings it builds to)
  *
@@ -251,14 +253,25 @@ type World = {
   deviceId: string
   sliceId: string
   reasonCodeId: string
+  route: string[]
+  preparer: StationActorFixture
 }
 
 /** A covered contract in one department (`seedRosterCoverFixture` rosters every day of JULY as
  *  8 h work — PD-137, so case 11's manual entry is in-roster), the tablet, and the slice it was
  *  handed (`outbox-adjustment-permission.spec.ts:163-195`'s shape, minus the record). */
-async function seedWorld(): Promise<World> {
-  const contract = await seedContractFixture()
+async function seedWorld(options: { chain?: boolean } = {}): Promise<World> {
+  const org = await seedOrgFixture()
+  const contract = await seedContractFixture({ siteId: org.siteId, departmentId: org.openDepartmentId })
   const departmentId = requireDepartmentId(contract)
+  const preparer = await seedStationActor(app, {
+    roleCode: 'site_supervisor',
+    scopes: [
+      { kind: 'department', ref: departmentId },
+      { kind: 'legal_entity', ref: org.legalEntityId },
+    ],
+    permissions: ['attendance.attendance_record.manage', 'workflow.approval.act', 'workflow.approval.read'],
+  })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: JULY, hours: 8 })
   const device = await ensureSyncDeviceClientFixture({ siteId: contract.siteId, departmentId })
   const slice = await seedReferenceSliceFixture({
@@ -269,6 +282,18 @@ async function seedWorld(): Promise<World> {
     coversTo: dateOf(JULY, 31),
   })
   const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T27MANUAL' })
+  const chain = options.chain === false
+    ? undefined
+    : await seedChainFixture({
+        scopeKind: 'client',
+        scopeRef: org.clientId,
+        clientApprovalEnabled: false,
+        validFrom: '2026-01-01',
+        stations: [
+          { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+          { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
+        ],
+      })
   return {
     contractId: contract.id,
     personId: contract.personId,
@@ -277,14 +302,16 @@ async function seedWorld(): Promise<World> {
     deviceId: device.id,
     sliceId: slice.id,
     reasonCodeId,
+    route: chain ? [chain.stations[1]!.id] : [],
+    preparer,
   }
 }
 
 function sheetSignCommand(
-  world: Pick<World, 'departmentId' | 'sliceId'>,
+  world: Pick<World, 'departmentId' | 'sliceId'> & Partial<Pick<World, 'route'>>,
   key: string,
   sheetDate: string,
-  payload: { signed_by: string | null; note: string | null } = { signed_by: null, note: null },
+  payload: { signed_by: string | null; route?: string[]; note: string | null } = { signed_by: null, note: null },
 ): SyncCommandInput {
   return {
     idempotency_key: key,
@@ -293,7 +320,7 @@ function sheetSignCommand(
     reference_slice_id: world.sliceId,
     department_id: world.departmentId,
     sheet_date: sheetDate,
-    payload,
+    payload: { ...payload, route: payload.route ?? world.route ?? [] },
   }
 }
 
@@ -328,7 +355,6 @@ function fieldErrors(response: { body: unknown }): FieldError[] {
 }
 
 describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign and the sheet_sign command (PD-322, PD-323 b, PD-326)', () => {
-  let app: TestApp
   let second: SecondLegalEntity
 
   beforeAll(async () => {
@@ -380,11 +406,11 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(before.note).toBeNull()
       expect(await auditEventsFor(sheet.id)).toEqual([])
 
-      const { agent, userAccountId } = await app.asStaff()
+      const { agent, userAccountId } = world.preparer
       const lowerBound = Date.now() - 1_000
       const response = await agent
         .post(`/api/daily-sheets/${sheet.id}/sign`)
-        .send({ signed_by: null, note: 'اعتمدت الكشف بعد المراجعة' })
+        .send({ signed_by: null, note: 'اعتمدت الكشف بعد المراجعة', route: world.route })
       const upperBound = Date.now() + 1_000
       assertSanity(response, [404, 200])
       expect(response.status, `expected 200 — got ${response.status} (${response.text})`).toBe(200)
@@ -443,8 +469,8 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         siteId: world.siteId,
         sheetDate: SHEET_DATE,
       })
-      const { agent, userAccountId } = await app.asStaff()
-      const first = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ signed_by: null, note: null })
+      const { agent, userAccountId } = world.preparer
+      const first = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ signed_by: null, note: null, route: world.route })
       assertSanity(first, [404, 200])
       expect(first.status, `control: expected 200 — got ${first.status} (${first.text})`).toBe(200)
       const imageAfterFirst = await readSheet(sheet.id)
@@ -486,7 +512,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         siteId: world.siteId,
         sheetDate: SHEET_DATE,
       })
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
       const before = await readSheet(sheet.id)
 
       // A foreign-entity account — active, staff, and NOT ours (asStaffOf moves the row's
@@ -526,7 +552,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
 
       // A named, active, staff account in OUR entity is recorded as the signer.
       const signer = await seedUser({ login: 't27-signer-on-site', status: 'active', realm: 'staff' })
-      const named = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ signed_by: signer.id, note: null })
+      const named = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ signed_by: signer.id, note: null, route: world.route })
       assertSanity(named, [404, 200])
       expect(named.status, `named signer: expected 200 — got ${named.status} (${named.text})`).toBe(200)
       expect((named.body as DailySheetRow).supervisor_signed_by).toBe(signer.id)
@@ -541,8 +567,8 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         siteId: world.siteId,
         sheetDate: OFFLINE_DATE,
       })
-      const session = await app.asStaff()
-      const empty = await session.agent.post(`/api/daily-sheets/${other.id}/sign`).send({})
+      const session = world.preparer
+      const empty = await session.agent.post(`/api/daily-sheets/${other.id}/sign`).send({ route: world.route })
       assertSanity(empty, [404, 200])
       expect(empty.status, `empty body: expected 200 — got ${empty.status} (${empty.text})`).toBe(200)
       expect((empty.body as DailySheetRow).supervisor_signed_by).toBe(session.userAccountId)
@@ -561,7 +587,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         siteId: world.siteId,
         sheetDate: OFFLINE_DATE,
       })
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
 
       const missing = await agent.post('/api/daily-sheets/DS-T27-DOES-NOT-EXIST/sign').send({})
       assertSanity(missing, [404])
@@ -569,7 +595,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect((missing.body as ErrorEnvelope).message_en, 'the scoped read\'s own text, not a router miss').toMatch(/does not exist/)
 
       // POSITIVE CONTROL: the same body, an entity-1 session, another sheet — 200.
-      const controlResponse = await agent.post(`/api/daily-sheets/${control.id}/sign`).send({})
+      const controlResponse = await agent.post(`/api/daily-sheets/${control.id}/sign`).send({ route: world.route })
       assertSanity(controlResponse, [404, 200])
       expect(controlResponse.status, `control: expected 200 — got ${controlResponse.status} (${controlResponse.text})`).toBe(200)
 
@@ -582,7 +608,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(await auditEventsFor(probed.id)).toEqual([])
     })
 
-    it('case 5 — guard (PD-322): signed_sheet.read alone is 403; attendance_record.manage alone is 200', async () => {
+    it('case 5 — signing requires both attendance permission and eligibility at the preparer station', async () => {
       const world = await seedWorld()
       const sheet = await seedDailySheetFixture({
         departmentId: world.departmentId,
@@ -597,10 +623,13 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect((await readSheet(sheet.id))?.status).toBe('open')
 
       const manager = await app.asStaffWith([MANAGE])
-      const allowed = await manager.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({})
-      assertSanity(allowed, [404, 200])
-      expect(allowed.status, `manage alone: expected 200 — got ${allowed.status} (${allowed.text})`).toBe(200)
-      expect((allowed.body as DailySheetRow).supervisor_signed_by).toBe(manager.userAccountId)
+      const roleRefused = await manager.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ route: world.route })
+      expect(roleRefused.status, roleRefused.text).toBe(403)
+      expect((roleRefused.body as ErrorEnvelope).code).toBe('StationRoleMismatch')
+      expect((await readSheet(sheet.id))?.status).toBe('open')
+      const allowed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ route: world.route })
+      expect(allowed.status, allowed.text).toBe(200)
+      expect((allowed.body as DailySheetRow).supervisor_signed_by).toBe(world.preparer.userAccountId)
     })
 
     it('case 13 — a note already on the sheet is KEPT when the body carries none (PD-326: «note when given»); a given note replaces it', async () => {
@@ -613,8 +642,8 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       // The SUBJECT: a note written before the signature (the fixture has no option; the
       // column is the sheet's own, 0305:53).
       await ownerPool().query('UPDATE daily_sheet SET note = $2 WHERE id = $1', [sheet.id, 'ملاحظة سابقة'])
-      const { agent } = await app.asStaff()
-      const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({})
+      const { agent } = world.preparer
+      const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ route: world.route })
       assertSanity(response, [404, 200])
       expect(response.status, `expected 200 — got ${response.status} (${response.text})`).toBe(200)
       expect((response.body as DailySheetRow).note, 'a null body note is «none given», not «erase»').toBe('ملاحظة سابقة')
@@ -626,7 +655,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         sheetDate: OFFLINE_DATE,
       })
       await ownerPool().query('UPDATE daily_sheet SET note = $2 WHERE id = $1', [other.id, 'ملاحظة سابقة'])
-      const replaced = await agent.post(`/api/daily-sheets/${other.id}/sign`).send({ signed_by: null, note: 'ملاحظة التوقيع' })
+      const replaced = await agent.post(`/api/daily-sheets/${other.id}/sign`).send({ signed_by: null, note: 'ملاحظة التوقيع', route: world.route })
       assertSanity(replaced, [404, 200])
       expect(replaced.status, replaced.text).toBe(200)
       expect((replaced.body as DailySheetRow).note).toBe('ملاحظة التوقيع')
@@ -640,7 +669,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         sheetDate: SHEET_DATE,
       })
       const before = await readSheet(sheet.id)
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
 
       const external = await seedUser({ login: 't27-external-rep', realm: 'external', status: 'active' })
       const externalAttempt = await agent
@@ -666,7 +695,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
 
     it('case 15 — every non-open status refuses: a client_signed sheet and a locked sheet are 409 DailySheetAlreadySigned, rows unchanged', async () => {
       const world = await seedWorld()
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
       for (const [status, day] of [
         ['client_signed', SHEET_DATE],
         ['locked', OFFLINE_DATE],
@@ -697,8 +726,8 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
         siteId: world.siteId,
         sheetDate: SHEET_DATE,
       })
-      const { agent, userAccountId } = await app.asStaff()
-      const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({})
+      const { agent, userAccountId } = world.preparer
+      const response = await agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({ route: world.route })
       assertSanity(response, [404, 200])
       expect(response.status, response.text).toBe(200)
       const { rows } = await ownerPool().query<{ before: Record<string, unknown> | null; after: Record<string, unknown> | null }>(
@@ -720,7 +749,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(await readSheetByKey(world.departmentId, OFFLINE_DATE), 'the SUBJECT does not exist yet — the writer must create it (PD-323 b)').toBeUndefined()
       const key = 'p3-t27-sheet-sign-creates-key-1'
       const command = sheetSignCommand(world, key, OFFLINE_DATE)
-      const { agent, userAccountId } = await app.asStaff()
+      const { agent, userAccountId } = world.preparer
 
       const response = await agent
         .post('/api/sync/outbox')
@@ -764,7 +793,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       const world = await seedWorld()
       const key = 'p3-t27-sheet-sign-duplicate-key-1'
       const command = sheetSignCommand(world, key, OFFLINE_DATE)
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
       const body: SyncOutboxInput = { device_client_id: world.deviceId, commands: [command] }
 
       const first = await agent.post('/api/sync/outbox').send(body)
@@ -793,7 +822,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       })
       const before = await readSheet(signed.id)
       const key = 'p3-t27-sheet-sign-already-signed-key-1'
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
       const response = await agent
         .post('/api/sync/outbox')
         .send({ device_client_id: world.deviceId, commands: [sheetSignCommand(world, key, OFFLINE_DATE)] })
@@ -813,7 +842,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       const world = await seedWorld()
       const sheetsBefore = await countSheets()
       const key = 'p3-t27-sheet-sign-no-department-key-1'
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
       const response = await agent.post('/api/sync/outbox').send({
         device_client_id: world.deviceId,
         commands: [sheetSignCommand({ departmentId: 'DEPT-T27-DOES-NOT-EXIST', sliceId: world.sliceId }, key, OFFLINE_DATE)],
@@ -842,40 +871,43 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(await readReceipt(key), 'a permission refusal is NEVER a receipted rejected row (PD-283)').toBeUndefined()
       expect(await readSheetByKey(world.departmentId, OFFLINE_DATE)).toBeUndefined()
 
-      // The same command from a manage-only session applies (the AND per command, not a new code).
-      const manager = await app.asStaffWith([MANAGE])
-      const allowed = await manager.agent
+      // The preparer with station eligibility applies the same command.
+      const allowed = await world.preparer.agent
         .post('/api/sync/outbox')
         .send({ device_client_id: world.deviceId, commands: [sheetSignCommand(world, key, OFFLINE_DATE)] })
       expect(allowed.status, allowed.text).toBe(201)
-      expect(rowFor(allowed, key)?.result, `manage alone: expected applied — got ${JSON.stringify(rowFor(allowed, key))}`).toBe('applied')
+      expect(rowFor(allowed, key)?.result, `preparer: expected applied — got ${JSON.stringify(rowFor(allowed, key))}`).toBe('applied')
     })
 
-    it('case 11 — a batch [manual_entry, sheet_sign] on one (department, date), oldest first, applies BOTH: the entry becomes a record and the sign seals the sheet over it', async () => {
-      const world = await seedWorld()
+    it('case 11 — PD-658: a missing-chain sheet_sign gets a rejected receipt while the earlier manual entry stays applied', async () => {
+      const world = await seedWorld({ chain: false })
+      const existing = await seedDailySheetFixture({
+        departmentId: world.departmentId,
+        siteId: world.siteId,
+        sheetDate: BATCH_DATE,
+      })
       const entryKey = 'p3-t27-batch-manual-entry-key-1'
       const signKey = 'p3-t27-batch-sheet-sign-key-1'
-      const { agent, userAccountId } = await app.asStaff()
+      const { agent } = world.preparer
       const response = await agent.post('/api/sync/outbox').send({
         device_client_id: world.deviceId,
         commands: [manualEntryCommand(world, entryKey, BATCH_DATE), sheetSignCommand(world, signKey, BATCH_DATE)],
       })
-      assertSanity(response, [201])
       expect(response.status, response.text).toBe(201)
-      const body = response.body as SyncOutboxReplayResponse
-      expect(body.rows.map((row) => row.idempotency_key), 'applied in the order sent (sync.ts:540-547)').toEqual([entryKey, signKey])
-      const entryRow = rowFor(response, entryKey)
-      expect(entryRow?.result, `manual_entry: ${JSON.stringify(entryRow)}`).toBe('applied')
-      expect(typeof entryRow?.record_id).toBe('string')
-      const signRow = rowFor(response, signKey)
-      expect(signRow?.result, `sheet_sign: ${JSON.stringify(signRow)}`).toBe('applied')
-      expect(typeof signRow?.daily_sheet_id).toBe('string')
-      expect(body.totals).toEqual({ applied: 2, duplicate: 0, conflict_queued: 0, rejected: 0 })
-      expect(body.total_row_count).toBe(2)
+      expect(response.body.rows.map((row: SyncOutboxResult) => row.result)).toEqual(['applied', 'rejected'])
+      expect(rowFor(response, signKey)?.rejection_reason).toContain('ApprovalChainMissing')
+      expect((await readReceipt(entryKey))?.result, 'the earlier command committed before the refused sign').toBe('applied')
+      expect((await readReceipt(signKey))?.result, 'a domain refusal becomes a clean receipt').toBe('rejected')
 
-      const sheet = await readSheetByKey(world.departmentId, BATCH_DATE)
-      expect(sheet?.status).toBe('supervisor_signed')
-      expect(sheet?.supervisor_signed_by).toBe(userAccountId)
+      const sheet = await readSheet(existing.id)
+      expect(sheet?.status).toBe('open')
+      expect(sheet?.supervisor_signed_by).toBeNull()
+      expect(sheet?.supervisor_signed_at).toBeNull()
+      const { rows: instances } = await ownerPool().query<{ id: string }>(
+        'SELECT id FROM approval_instance WHERE daily_sheet_id = $1',
+        [existing.id],
+      )
+      expect(instances, 'the refused sign creates no approval instance').toHaveLength(0)
       const { rows: records } = await ownerPool().query<{ n: string }>(
         'SELECT count(*)::text AS n FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
         [world.contractId, BATCH_DATE],
@@ -951,7 +983,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       // a key its sibling preserves.
       const world = await seedWorld()
       const sheetsBefore = await countSheets()
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
 
       // (a) a slice id that names nothing — today a 500 on sync_outbox_receipt_reference_slice_id_fkey.
       const unknownKey = 'p3-t27-sheet-sign-unknown-slice-key-1'
@@ -999,7 +1031,7 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
 
     it('case 18 — offline signed_by is resolved the same way as online: another active staff account is recorded; an unknown id is a rejected receipt (never a 500) and, its transaction rolled back, no sheet row exists', async () => {
       const world = await seedWorld()
-      const { agent } = await app.asStaff()
+      const { agent } = world.preparer
 
       const signer = await seedUser({ login: 't27-offline-named-signer', status: 'active', realm: 'staff' })
       const namedKey = 'p3-t27-sheet-sign-named-signer-key-1'

@@ -7,6 +7,7 @@ import { scoped, type ScopeContext, type ScopeKind } from '../../../kernel/iam/i
 import { appPool } from '../../../platform/db/pool.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
+import { assertAttendanceApprovalsComplete } from '../invoices/attendance-approval-hooks.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { CorrectionService } from '../index.js'
 import {
@@ -149,6 +150,11 @@ export class PgCorrectionService implements CorrectionService {
       const recordId = subjectRows[0]?.attendance_record_id
       if (!recordId) throw resourceNotFound('billing correction', correctionId)
       await lockAttendanceRecord(tx, recordId)
+      await assertAttendanceApprovalsComplete({
+        tx,
+        legalEntityId,
+        attendanceRecordIds: [recordId],
+      })
       const correction = await loadCorrection(tx, correctionId, legalEntityId, true)
       await assertCorrectionInScope(tx, correctionId, { ...writeCtx, legalEntityId })
       if (correction.status !== 'awaiting_choice') {

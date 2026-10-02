@@ -49,7 +49,7 @@ import type { ManualEntryWriteContext } from './manual-entry.service.js'
  */
 @Controller('attendance')
 export class ManualEntryController {
-  @RequirePermission('attendance.attendance_record.manage')
+  @RequirePermission('attendance.attendance_record.manage', 'workflow.approval.act')
   @Post('manual')
   async manual(
     @Body(zodBody(manualEntrySchema)) body: ManualEntryInput,
@@ -58,7 +58,7 @@ export class ManualEntryController {
     return await notFoundOn404(() => createGridService().manualEntry(body, writeContext(request)))
   }
 
-  @RequirePermission('attendance.adjustment.create')
+  @RequirePermission('attendance.adjustment.create', 'workflow.approval.act')
   @Put(':id')
   async adjust(
     @Param('id') id: string,
@@ -68,7 +68,7 @@ export class ManualEntryController {
     return await notFoundOn404(() => createGridService().adjust(id, body, writeContext(request)))
   }
 
-  @RequirePermission('attendance.attendance_record.manage')
+  @RequirePermission('attendance.attendance_record.manage', 'workflow.approval.act')
   @HttpCode(200)
   @Post(':id/accept-out-of-roster')
   async acceptOutOfRoster(

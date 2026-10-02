@@ -49,6 +49,7 @@ import {
   UnknownSignerRefusal,
   type DailySheetDbRow,
 } from './daily-sheet.service.js'
+import { dailySheetSignedHooks } from './sign-hooks.js'
 import type { SyncService } from './index.js'
 import { deriveDayKind, hoursOf, scopedByLegalEntity, sliceStaleness } from './sync-support.js'
 
@@ -346,7 +347,6 @@ type RecordForConflict = {
   siteId: string
   departmentId: string | null
   updatedAt: string
-  status: string
   payableSeconds: number
   deviceSeconds: number
   entryDate: string
@@ -359,7 +359,6 @@ type ConflictRow = {
   site_id: string
   department_id: string | null
   updated_at: string
-  status: string
   payable_seconds: number
   device_seconds: number
   entry_date: string
@@ -373,7 +372,6 @@ function mapConflictRow(row: ConflictRow): RecordForConflict {
     siteId: row.site_id,
     departmentId: row.department_id,
     updatedAt: row.updated_at,
-    status: row.status,
     payableSeconds: row.payable_seconds,
     deviceSeconds: row.device_seconds,
     entryDate: row.entry_date,
@@ -382,7 +380,7 @@ function mapConflictRow(row: ConflictRow): RecordForConflict {
 
 const CONFLICT_ROW_SELECT =
   `id, version, person_id, site_id, department_id, updated_at::text AS updated_at, ` +
-  `status, payable_seconds, device_seconds, entry_date::text AS entry_date`
+  `payable_seconds, device_seconds, entry_date::text AS entry_date`
 
 /** `adjustment`'s own conflict-check read — the record `payload.attendance_record_id`
  *  names, scoped to the device's OWN legal entity (item 2: a bare `WHERE id = $1` let a
@@ -454,7 +452,6 @@ async function raiseSyncConflictItem(
         server: {
           version: existing.version,
           updated_at: existing.updatedAt,
-          status: existing.status,
           payable_seconds: existing.payableSeconds,
           device_seconds: existing.deviceSeconds,
         },
@@ -849,6 +846,21 @@ async function processSheetSign(
 
     try {
       const after = await signDailySheetRow(tx, sheet, command.payload, command.captured_at, device.legalEntityId, ctx)
+      const { rows: recordRows } = await tx.query<{ id: string }>(
+        `SELECT id FROM attendance_record
+          WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+        [after.legal_entity_id, after.department_id, after.sheet_date],
+      )
+      await dailySheetSignedHooks.run({
+        legalEntityId: after.legal_entity_id,
+        dailySheetId: after.id,
+        departmentId: after.department_id,
+        entryDate: after.sheet_date,
+        attendanceRecordIds: recordRows.map((row) => row.id),
+        route: command.payload.route ?? [],
+        actor: ctx,
+        tx,
+      })
       const receipt = await insertReceipt(tx, {
         idempotencyKey: command.idempotency_key,
         deviceClientId: device.id,
@@ -871,6 +883,12 @@ async function processSheetSign(
         throw new SyncCommandRejected(
           `signed_by ${error.signedBy} does not name an active staff user_account in this legal entity`,
         )
+      }
+      // PD-651: workflow refusals are deterministic command outcomes; roll back the
+      // signature and instance, then write a per-command rejected receipt so later
+      // offline commands in this batch still replay.
+      if (error instanceof DomainError) {
+        throw new SyncCommandRejected(`${error.code}: ${error.messageAr}`)
       }
       throw error
     }

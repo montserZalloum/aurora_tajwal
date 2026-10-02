@@ -410,7 +410,6 @@ describe('P4 movers · person_day_classification combines a same-day collision',
         payableSeconds: EIGHT_HOURS,
         manualInAt: `${MERGED_DAY}T08:00:00+03:00`,
         manualOutAt: `${MERGED_DAY}T16:00:00+03:00`,
-        status: 'approved',
       })
     }
     await seedPayrollRuleLayer()
@@ -527,12 +526,12 @@ describe('P4 movers · person_day_classification combines a same-day collision',
     await seedAttendanceRecordFixture({
       employmentContractId: survivorContract.id, departmentId: org.openDepartmentId,
       entryDate: MERGED_DAY, deviceSeconds: 17 * 3600, payableSeconds: 17 * 3600,
-      manualInAt: `${MERGED_DAY}T13:00:00+03:00`, manualOutAt: `${nextDay}T06:00:00+03:00`, status: 'approved',
+      manualInAt: `${MERGED_DAY}T13:00:00+03:00`, manualOutAt: `${nextDay}T06:00:00+03:00`,
     })
     await seedAttendanceRecordFixture({
       employmentContractId: mergedContract.id, departmentId: org.openDepartmentId,
       entryDate: nextDay, deviceSeconds: 17 * 3600, payableSeconds: 17 * 3600,
-      manualInAt: `${nextDay}T05:00:00+03:00`, manualOutAt: `${nextDay}T22:00:00+03:00`, status: 'approved',
+      manualInAt: `${nextDay}T05:00:00+03:00`, manualOutAt: `${nextDay}T22:00:00+03:00`,
     })
     await seedPayrollRuleLayer()
     const runner = createClassificationRunner()

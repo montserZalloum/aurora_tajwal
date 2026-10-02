@@ -47,7 +47,7 @@ export class EscalationController {
         return { stations: [], departments: [] }
       }
     }
-    return createEscalationJob().stats({ department_id: query.department_id })
+    return createEscalationJob().stats({ department_id: query.department_id }, principal.legalEntityId)
   }
 
   @RequirePermission('workflow.queue_sla.read')

@@ -62,8 +62,9 @@ export interface SyncService {
  * falsifiers (`test/gates/p3/daily-sheet-list`, `daily-sheet-print`, `daily-sheet-sign`) —
  * `createDailySheetService()` returns `PgDailySheetService` (`daily-sheet.service.ts`).
  *
- * `list` MATERIALISES the (department, date) row when asked in T-2's exact shape — one
- * department, one day — and is a pure read in every other shape (PD-323); it therefore
+ * `list` MATERIALISES the (department, date) row when both address fields are present,
+ * including T-2's additional site/page/limit list filters, and is a pure read when either
+ * address field is absent (PD-323); it therefore
  * takes the caller's `AuthService`-answerable scope and nothing else, and the writer is the
  * service, never the controller. `sign` answers the UPDATED `DailySheetRow` — the shape
  * `app/src/api/sheets.ts`'s `useSignSheet` has typed since P3-T15 (PD-326); it was declared

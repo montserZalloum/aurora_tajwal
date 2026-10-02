@@ -106,10 +106,12 @@ describe('H1 · Abu Qdairi — two payouts, two channels, one month, one person'
     const gasRun = await seedPayrollRunFixture({
       versionKind: 'payment',
       accountingPeriodId: gasPeriod.id,
+      status: 'frozen',
     })
     const shutdownRun = await seedPayrollRunFixture({
       versionKind: 'payment',
       accountingPeriodId: shutdownPeriod.id,
+      status: 'frozen',
     })
     await seedPayslipFixture({
       payrollRunId: gasRun.id,

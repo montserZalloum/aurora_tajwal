@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { ensureSyncDeviceClientFixture, seedAttendanceRecordFixture, seedAttendanceRuleLayer, seedReferenceSliceFixture } from '../../fixtures/p3/index.js'
+import { ensureSyncDeviceClientFixture, seedAttendanceRecordFixture, seedAttendanceRuleLayer, seedDailySheetFixture, seedReferenceSliceFixture } from '../../fixtures/p3/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { configureRoutingChain, seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -178,7 +179,6 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 28800,
-      status: 'approved',
     })
     await ownerPool().query(
       `UPDATE accounting_period SET year_month = $2, status = 'proposed', proposed_at = now() WHERE id = $1`,
@@ -275,5 +275,123 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
     expect(corrected.status, corrected.text).toBe(201)
     expect(corrected.body.rows?.[0]?.result).toBe('applied')
     expect(await read()).toMatchObject({ device_seconds: 25200, payable_seconds: 25200, basic_seconds: 25200 })
+  })
+
+  it('replays manual_entry then sheet_sign with one unambiguous destination and creates the sheet instance', async () => {
+    const world = await seedRoutingWorld(app, [], { n: 952 })
+    agent = world.preparer.agent
+    const entryDate = '2026-09-12'
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'RE012SHEETOK' })
+    const device = await ensureSyncDeviceClientFixture({ siteId: world.org.siteId, departmentId: world.org.openDepartmentId })
+    const slice = await seedReferenceSliceFixture({
+      siteId: world.org.siteId,
+      departmentId: world.org.openDepartmentId,
+      issuedTo: device.id,
+      coversFrom: '2026-09-01',
+      coversTo: '2026-09-30',
+    })
+    const manual: SyncCommandInput = {
+      idempotency_key: 're012-sheet-manual-then-sign-1',
+      kind: 'manual_entry',
+      captured_at: ammanInstant(entryDate, '19:00'),
+      reference_slice_id: slice.id,
+      payload: {
+        contract_id: world.contract.id,
+        entry_date: entryDate,
+        seconds: { seconds: 8 * 3600 },
+        accepted_suggestion: false,
+        suggested_seconds: null,
+        reason_code_id: reasonCodeId,
+        note: null,
+      },
+    }
+    const sign: SyncCommandInput = {
+      idempotency_key: 're012-sheet-sign-unambiguous-1',
+      kind: 'sheet_sign',
+      captured_at: ammanInstant(entryDate, '19:01'),
+      reference_slice_id: slice.id,
+      department_id: world.org.openDepartmentId,
+      sheet_date: entryDate,
+      payload: { signed_by: world.preparer.userAccountId, note: null, route: [world.final.id] },
+    }
+    const res = await agent.post('/api/sync/outbox').send({ device_client_id: device.id, commands: [manual, sign] } satisfies SyncOutboxInput)
+    expect(res.status, res.text).toBe(201)
+    expect(res.body.rows.map((row: { result: string }) => row.result)).toEqual(['applied', 'applied'])
+    const instance = await ownerPool().query<{ state: string; current_station_id: string }>(
+      `SELECT ai.state, ai.current_station_id
+         FROM approval_instance ai JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
+        WHERE ds.department_id = $1 AND ds.sheet_date = $2::date AND ai.state <> 'superseded'`,
+      [world.org.openDepartmentId, entryDate],
+    )
+    expect(instance.rows).toEqual([{ state: 'at_station', current_station_id: world.final.id }])
+  })
+
+  it('turns an ambiguous sheet-sign route into a rejected receipt and still replays later commands', async () => {
+    const world = await seedRoutingWorld(app, [], { n: 953 })
+    agent = world.preparer.agent
+    const ambiguousChain = await configureRoutingChain(world, 954, [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor', required: true },
+      { sequence: 2, stationKind: 'supervisor', roleCode: 'site_manager', required: false },
+      { sequence: 3, stationKind: 'custom', roleCode: 'department_head', required: true },
+    ])
+    const firstDate = '2026-09-14'
+    const laterDate = '2026-09-15'
+    await seedDailySheetFixture({
+      departmentId: world.org.openDepartmentId,
+      siteId: world.org.siteId,
+      sheetDate: firstDate,
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'RE012SHEETAMB' })
+    const device = await ensureSyncDeviceClientFixture({ siteId: world.org.siteId, departmentId: world.org.openDepartmentId })
+    const slice = await seedReferenceSliceFixture({
+      siteId: world.org.siteId,
+      departmentId: world.org.openDepartmentId,
+      issuedTo: device.id,
+      coversFrom: '2026-09-01',
+      coversTo: '2026-09-30',
+    })
+    const manual = (date: string, suffix: string): SyncCommandInput => ({
+      idempotency_key: `re012-sheet-amb-manual-${suffix}`,
+      kind: 'manual_entry',
+      captured_at: ammanInstant(date, '19:00'),
+      reference_slice_id: slice.id,
+      payload: {
+        contract_id: world.contract.id,
+        entry_date: date,
+        seconds: { seconds: 8 * 3600 },
+        accepted_suggestion: false,
+        suggested_seconds: null,
+        reason_code_id: reasonCodeId,
+        note: null,
+      },
+    })
+    const sign: SyncCommandInput = {
+      idempotency_key: 're012-sheet-sign-ambiguous-1',
+      kind: 'sheet_sign',
+      captured_at: ammanInstant(firstDate, '19:01'),
+      reference_slice_id: slice.id,
+      department_id: world.org.openDepartmentId,
+      sheet_date: firstDate,
+      payload: { signed_by: world.preparer.userAccountId, note: null, route: [] },
+    }
+    const res = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id,
+      commands: [manual(firstDate, 'before'), sign, manual(laterDate, 'after')],
+    } satisfies SyncOutboxInput)
+    expect(res.status, res.text).toBe(201)
+    expect(res.body.rows.map((row: { result: string }) => row.result)).toEqual(['applied', 'rejected', 'applied'])
+    expect(res.body.rows[1].rejection_reason).toContain('InvalidNextStation')
+    const rows = await ownerPool().query<{ sheet_date: string; status: string }>(
+      `SELECT sheet_date::text AS sheet_date, status FROM daily_sheet
+        WHERE department_id = $1 AND sheet_date IN ($2::date, $3::date) ORDER BY sheet_date`,
+      [world.org.openDepartmentId, firstDate, laterDate],
+    )
+    expect(rows.rows).toEqual([{ sheet_date: firstDate, status: 'open' }])
+    const laterRecord = await ownerPool().query(
+      `SELECT id FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [world.contract.id, laterDate],
+    )
+    expect(laterRecord.rows).toHaveLength(1)
+    expect(ambiguousChain.stations).toHaveLength(3)
   })
 })

@@ -297,7 +297,7 @@ describe('buildCaptureCommands(): the outbox payload PD-140 shaped, and the stal
     expect(last.kind).toBe('sheet_sign')
     if (last.kind !== 'sheet_sign') throw new Error('unreachable')
     expect(last).toMatchObject({ department_id: DEPT, sheet_date: DATE, reference_slice_id: SLICE_ID })
-    expect(last.payload).toEqual({ signed_by: 'USR-SUP-1', note: 'ملاحظة' })
+    expect(last.payload).toEqual({ signed_by: 'USR-SUP-1', note: 'ملاحظة', route: [] })
     expect(commands.filter((c) => c.kind === 'sheet_sign')).toHaveLength(1)
   })
 

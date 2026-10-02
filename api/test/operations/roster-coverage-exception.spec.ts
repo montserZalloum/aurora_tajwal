@@ -30,7 +30,7 @@ import {
   type DaySpec,
 } from '../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../fixtures/p3/index.js'
-import { seedChainWorld } from '../fixtures/p6/index.js'
+import { completeDepartmentDaysFixture } from '../fixtures/approval/complete-sheets.js'
 import { seedAccountingPeriodFixture } from '../fixtures/p5/index.js'
 import { ownerPool } from '../setup.js'
 import { createTestApp, type TestApp } from '../support/app.js'
@@ -819,51 +819,64 @@ describe('the other roster writers cannot move the ground under an exception', (
   })
 })
 
-// ------------------------------------------------------ touched approved days reopen
+// ------------------------------------------------ approved days reopen through the instance engine
 
-describe('approving reopens exactly the touched approved days', () => {
-  it('sends the changed dates back to the first station and leaves every other day approved', async () => {
-    // An 8-hour daily worker with an approval chain; 1–3 May attended and approved.
-    const world = await seedChainWorld(app, { clientApprovalEnabled: false, records: 3 })
-    const firstStation = world.chain.stations.find((station) => station.sequence === 1)
-    if (!firstStation) throw new Error('chain missing its first station')
-    await ownerPool().query(
-      `UPDATE attendance_record SET status = 'approved', current_station_id = NULL, current_station_since = NULL
-        WHERE id = ANY($1::text[])`,
-      [world.records.map((record) => record.id)],
-    )
-    const requester = await app.asStaff()
-    const approver = await app.asStaff()
-    const created = await requester.agent.post('/api/coverage-exceptions').send({
-      employment_contract_id: world.employmentContractId,
-      reason: 'تغطية وردية زميل غائب',
-      days: [
-        { date: '2026-05-01', day_kind: 'work', seconds: 16 * HOUR },
-        { date: '2026-05-02', day_kind: 'rest', seconds: 0 },
-      ],
+describe('roster changes on an approved attendance day (PD-658 / PD-650)', () => {
+  it('supersedes the completed cycle and starts a preparer cycle after the roster exception is approved', async () => {
+    const world = await seedWorld()
+    await seedAttendanceRecordFixture({
+      employmentContractId: world.contractA,
+      departmentId: world.departmentId,
+      entryDate: COVER,
+      payableSeconds: 12 * HOUR,
     })
-    expect(created.status, created.text).toBe(201)
-    const approved = await approver.agent
-      .post(`/api/coverage-exceptions/${(created.body as CoverageExceptionRow).id}/approve`)
-      .send({})
-    expect(approved.status, approved.text).toBe(201)
+    await seedAttendanceRuleLayer()
+    await ownerPool().query(
+      `UPDATE rule_set SET effective_from = '2026-01-01' WHERE kind = 'system' AND status = 'active'`,
+    )
+    await createClassificationRunner().run(
+      { scope: 'department', ref: world.departmentId, period: PERIOD },
+      CTX,
+    )
+    await completeDepartmentDaysFixture({ departmentId: world.departmentId, yearMonth: PERIOD })
 
-    const { rows } = await ownerPool().query<{ entry_date: string; status: string; current_station_id: string | null }>(
-      `SELECT entry_date::text AS entry_date, status, current_station_id FROM attendance_record
-        WHERE id = ANY($1::text[]) ORDER BY entry_date`,
-      [world.records.map((record) => record.id)],
+    const { rows: sheetRows } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+      [world.departmentId, COVER],
     )
-    expect(rows.map((r) => [r.entry_date, r.status, r.current_station_id])).toEqual([
-      ['2026-05-01', 'in_chain', firstStation.id],
-      ['2026-05-02', 'in_chain', firstStation.id],
-      ['2026-05-03', 'approved', null],
-    ])
-    const { rows: actions } = await ownerPool().query<{ n: number }>(
+    const sheetId = sheetRows[0]?.id
+    if (!sheetId) throw new Error('PD-658/PD-650: approved roster-change sheet was not created')
+    const { rows: before } = await ownerPool().query<{ cycle: number; state: string; approved_fingerprint: string | null }>(
+      'SELECT cycle, state, approved_fingerprint FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle',
+      [sheetId],
+    )
+    expect(before).toHaveLength(1)
+    expect(before[0]).toMatchObject({ cycle: 1, state: 'completed' })
+    expect(before[0]?.approved_fingerprint).toMatch(/^[a-f0-9]{64}$/)
+
+    await requestAndApprove(world, coverDraft(world))
+
+    const { rows: after } = await ownerPool().query<{
+      cycle: number
+      state: string
+      current_station_id: string | null
+      approved_fingerprint: string | null
+    }>(
+      'SELECT cycle, state, current_station_id, approved_fingerprint FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle',
+      [sheetId],
+    )
+    expect(after).toHaveLength(2)
+    expect(after[0]).toMatchObject({ cycle: 1, state: 'superseded', current_station_id: null })
+    expect(after[1]).toMatchObject({ cycle: 2, state: 'returned' })
+    expect(after[1]?.current_station_id).not.toBeNull()
+    expect(after[1]?.approved_fingerprint).toBeNull()
+    const { rows: reopenActions } = await ownerPool().query<{ n: number }>(
       `SELECT count(*)::int AS n FROM approval_action
-        WHERE subject_kind = 'attendance_record' AND decision = 'reopen' AND subject_ref = ANY($1::text[])`,
-      [world.records.map((record) => record.id)],
+        WHERE instance_id = (SELECT id FROM approval_instance WHERE daily_sheet_id = $1 AND cycle = 2)
+          AND decision = 'reopen'`,
+      [sheetId],
     )
-    expect(actions[0]?.n, 'each reopen is on the record\'s own timeline').toBe(2)
+    expect(reopenActions[0]?.n, 'approved roster changes reopen via the workflow engine').toBe(1)
   })
 })
 

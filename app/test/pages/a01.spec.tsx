@@ -77,7 +77,7 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * matching wording, the Arabic message it answers a started edit with — «أرشفة» archives
  * a client and «عميل جديد» creates one. Inside the
  * forms: «ساري اعتباراً من» is the successor's `effective_from`, «حتى تاريخ» the
- * `valid_to`, and the two flags keep the labels the approved layout already gives them.
+ * `valid_to`; client participation is configured through a chain station, not the contract.
  * Everything else is queried by text a user would look for.
  *
  * `PUT /api/clients/{id}` is stubbed but not asserted: §5's A-1 bullet and gate.md §3.8
@@ -233,7 +233,6 @@ const CEMENTRA_V1: CommercialContractRow = {
   holiday_recognition_policy_id: null,
   special_month_billing_face: 'value',
   billable_default: true,
-  client_approval_enabled: false,
   external_reverify_days: 90,
   supersedes_commercial_contract_id: null,
   quotation_id: null,
@@ -250,7 +249,6 @@ const CEMENTRA_V2: CommercialContractRow = {
   valid_to: null,
   price_list_id: PL_2026,
   special_month_billing_face: 'ratio',
-  client_approval_enabled: true,
   external_reverify_days: 30,
   supersedes_commercial_contract_id: CEM_V1,
   correction_policy: 'credit_note',
@@ -284,7 +282,6 @@ const POTASH_CONTRACT: CommercialContractRow = {
   price_list_id: null,
   invoice_template_id: null,
   billable_default: true,
-  client_approval_enabled: false,
   status: 'renewing',
   created_at: '2026-08-19T06:20:00.000Z',
 }
@@ -1143,8 +1140,6 @@ describe('a started contract is amended by a successor, never edited', () => {
     // user through a decision the system was never going to accept, and has left the
     // knob showing a value that is not what the contract says.
     pressFlagIfPresent(/فوترة افتراضية/)
-    pressFlagIfPresent(/اعتماد العميل/)
-
     expect(
       mutations().map((call) => `${call.method} ${call.path}`),
       'flipping a flag on a contract that has already started sent a write',
@@ -1282,7 +1277,8 @@ describe('a contract that has not started yet is edited in place', () => {
 
     fireEvent.click(actionButton(/تعديل/, 'a contract whose valid_from is in the future is editable'))
     const form = openDialog()
-    pressFlag(/اعتماد العميل/, form)
+    expect(form.textContent ?? '').toContain('مشاركة العميل تُحدد بمحطة «ممثل العميل» في سلسلة الاعتماد')
+    expect(within(form).queryByRole('checkbox', { name: /اعتماد العميل/ })).toBeNull()
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
     const [put] = await waitFor(() => {
@@ -1291,7 +1287,7 @@ describe('a contract that has not started yet is edited in place', () => {
       return requests
     })
     expect(put?.path).toBe(`/api/commercial-contracts/${POTASH_C1}`)
-    expect(put?.body?.['client_approval_enabled']).toBe(true)
+    expect(put?.body?.['client_approval_enabled']).toBeUndefined()
 
     // `updateCommercialContractSchema` IS `createCommercialContractSchema` — a `PUT` is
     // a FULL REPLACEMENT, not a patch (contracts/org.ts). That is not a stylistic
@@ -1322,7 +1318,6 @@ describe('a contract that has not started yet is edited in place', () => {
 
     fireEvent.click(actionButton(/تعديل/, 'a contract whose valid_from is in the future is editable'))
     const form = openDialog()
-    pressFlag(/اعتماد العميل/, form)
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
     // This is the case the UI cannot pre-empt. The screen knew, when it loaded, that the
@@ -1651,7 +1646,6 @@ describe('a client with no contract is offered «إنشاء عقد», and only t
     const form = openCreateForm()
     fireEvent.change(fieldControl(/رقم العقد/, form), { target: { value: 'CNT-2026-052' } })
     fireEvent.change(fieldControl(/ساري من/, form), { target: { value: NEXT_MONTH_START } })
-    pressFlag(/اعتماد العميل/, form)
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
     const [post] = await waitFor(() => {
@@ -1668,7 +1662,7 @@ describe('a client with no contract is offered «إنشاء عقد», and only t
     expect(post?.body?.['code']).toBe('CNT-2026-052')
     expect(post?.body?.['valid_from']).toBe(NEXT_MONTH_START)
     expect(post?.body?.['valid_to']).toBeNull()
-    expect(post?.body?.['client_approval_enabled'], 'the change the user made did not reach the server').toBe(true)
+    expect(post?.body?.['client_approval_enabled']).toBeUndefined()
     expect(post?.body?.['billable_default']).toBe(true)
     expect(post?.body?.['special_month_billing_face']).toBe('value')
     expect(post?.body?.['external_reverify_days']).toBe(90)
@@ -1923,7 +1917,6 @@ describe('the price list is picked by code from the chain, and posted as its id'
     expect(templateFace(form).textContent ?? '').toContain(TPL_CEM)
     expect(templateFace(form).querySelector('input, select'), 'the template face is still editable').toBeNull()
 
-    pressFlag(/اعتماد العميل/, form)
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
     const [put] = await waitFor(() => {
       const requests = callsTo('PUT', /^\/api\/commercial-contracts\//)
@@ -2105,7 +2098,6 @@ describe('the price list is picked by code from the chain, and posted as its id'
     // save carries it through unchanged.
     await waitFor(() => expect(priceListPicker(form).value).toBe('قائمة أسعار محفوظة'))
     expect(openPriceListOptions(form).some((text) => text.includes(PL_POTASH))).toBe(true)
-    pressFlag(/اعتماد العميل/, form)
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
     const [put] = await waitFor(() => {
       const requests = callsTo('PUT', /^\/api\/commercial-contracts\//)

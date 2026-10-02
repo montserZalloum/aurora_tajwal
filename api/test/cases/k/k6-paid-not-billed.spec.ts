@@ -13,6 +13,7 @@ import {
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { ownerPool } from '../../setup.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 
 /**
  * `docs/phases/phase-7-billing/gate.md:16`
@@ -96,6 +97,7 @@ async function seedPaidNotBilled() {
       ruleSetVersion: 1,
     })),
   )
+  await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
   return { subject, records, benefitingDepartmentId }
 }
 

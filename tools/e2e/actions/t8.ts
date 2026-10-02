@@ -32,7 +32,11 @@ async function onForm(page:ActionPage,input:{alias:string;date:string;siteName:s
   await day.selectOption(String(Number(input.date.slice(-2))))
   const response=await detailResponse
   if(!response.ok())throw new ProductError('API_NON_2XX',`T-8 persisted history HTTP ${response.status()}`)
-  await page.getByText('سجل التعديلات').locator('xpath=ancestor::*[.//table][1]').locator('table tbody').waitFor({state:'visible'})
+  const heading=page.getByText('سجل التعديلات',{exact:true})
+  await heading.waitFor({state:'visible'})
+  const history=heading.locator('xpath=ancestor::*[.//table][1]').locator('table tbody')
+  const empty=page.getByText('لا تعديلات موثّقة لهذا السجل.',{exact:true})
+  await Promise.race([history.waitFor({state:'visible'}),empty.waitFor({state:'visible'})])
 }
 
 export async function createAdjustment(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;toHours:string;reasonText:string;note:string;kind?:'discretion'|'correction'},opts:ActionOptions={}):Promise<{status:number;json:unknown;visibleAudit:string}> {
@@ -43,10 +47,15 @@ export async function createAdjustment(page:ActionPage,input:{alias:string;date:
     const value=await reason.locator('option').evaluateAll((xs,text)=>xs.find(x=>x.textContent?.includes(text as string))?.getAttribute('value')??null,input.reasonText)
     if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-8 reason ${input.reasonText} absent`)
     await reason.selectOption(value)
-    await page.locator('main select').nth(3).selectOption(input.kind??'discretion')
+    const kindSelect=page.getByTestId('t8-kind')
+    if(!(await kindSelect.count()))throw new HarnessError('SELECTOR_NOT_FOUND','T-8 adjustment kind selector is missing')
+    const requestedKind=input.kind??'discretion'
+    await kindSelect.selectOption(requestedKind)
+    const selectedKind=await kindSelect.inputValue()
+    if(selectedKind!==requestedKind)throw new HarnessError('CONFIGURATION',`T-8 selected kind ${selectedKind}; expected ${requestedKind}`)
     await page.getByTestId('t8-note').fill(input.note)
     const result=await clickAndWaitForApi(page.getByRole('button',{name:'حفظ التعديل المسبَّب'}),{page,method:'PUT',urlPattern:/\/api\/attendance\/[^/]+$/})
-    const visibleAudit=await page.getByText('سجل التعديلات').locator('xpath=ancestor::*[.//table][1]').locator('table tbody tr').evaluateAll(rows=>rows.map(row=>{
+    const visibleAudit=await page.getByText('سجل التعديلات',{exact:true}).locator('xpath=ancestor::*[.//table][1]').locator('table tbody tr').evaluateAll(rows=>rows.map(row=>{
       const cells=[...row.querySelectorAll('td')].map(c=>c.textContent?.trim().replace(/\s+/g,' ')??'')
       return [cells[0],cells[1],cells[2],cells[3],cells[4]?'[actor recorded]':'',cells[5],cells[6]].filter(Boolean).join(' | ')
     }).join('\n')).catch(()=>'')
@@ -66,7 +75,7 @@ export async function probeCeilingRefusal(page:ActionPage,input:{alias:string;da
     const reason=page.getByTestId('t8-reason')
     const value=await reason.locator('option').evaluateAll((xs,text)=>xs.find(x=>x.textContent?.includes(text as string))?.getAttribute('value')??null,input.reasonText)
     if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-8 reason absent`)
-    await reason.selectOption(value);await page.locator('main select').nth(3).selectOption('discretion');await page.getByTestId('t8-note').fill(input.note)
+    await reason.selectOption(value);const kindSelect=page.getByTestId('t8-kind');if(await kindSelect.count())await kindSelect.selectOption('discretion');else await page.locator('main select').filter({has:page.locator('option[value="correction"]')}).selectOption('discretion');await page.getByTestId('t8-note').fill(input.note)
     const p=page.waitForResponse(r=>r.request().method()==='PUT'&&/\/api\/attendance\/[^/]+$/.test(new URL(r.url()).pathname),{timeout:30000})
     await page.getByRole('button',{name:'حفظ التعديل المسبَّب'}).click();const r=await p
     const message=await page.getByTestId('t8-error').innerText().catch(()=>'')
@@ -80,7 +89,9 @@ export async function probeCeilingRefusal(page:ActionPage,input:{alias:string;da
 export async function readAdjustments(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string},opts:ActionOptions={}):Promise<{alias:string;date:string;rows:string[];limitationText:string}> {
   const run=async()=>{
     await onForm(page,input,opts)
-    const table=page.getByText('سجل التعديلات').locator('xpath=ancestor::*[.//table][1]').locator('table')
+    const empty=page.getByText('لا تعديلات موثّقة لهذا السجل.',{exact:true})
+    if(await empty.isVisible().catch(()=>false))return{alias:input.alias,date:input.date,rows:[] as string[],limitationText:''}
+    const table=page.getByText('سجل التعديلات',{exact:true}).locator('xpath=ancestor::*[.//table][1]').locator('table')
     const rows=await table.locator('tbody tr').evaluateAll(els=>els.map(row=>{
       const cells=[...row.querySelectorAll('td')].map(c=>c.textContent?.trim().replace(/\s+/g,' ')??'')
       return [cells[0],cells[1],cells[2],cells[3],cells[4]?'[actor recorded]':'',cells[5],cells[6]].filter(Boolean).join(' | ')
@@ -94,7 +105,7 @@ export async function readAdjustments(page:ActionPage,input:{alias:string;date:s
     ? await step(page,{name:'T-8 persisted adjustment history',actor:'U-140',screen:'T-8',action:'read adjustment history',expected:'Persisted adjustment row shows hours, effective date, actor, reason and time.'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
     : await run()
   if(opts.evidence==='shot'){
-    const table=page.getByText('سجل التعديلات').locator('xpath=ancestor::*[.//table][1]').locator('table')
+    const table=page.getByText('سجل التعديلات',{exact:true}).locator('xpath=ancestor::*[.//table][1]').locator('table')
     await table.evaluate(element=>element.querySelectorAll('tbody tr').forEach(row=>{const cell=row.querySelectorAll('td')[4];if(cell)cell.textContent='[actor recorded]'}))
     await table.screenshot({path:path.join((opts.config??loadConfig()).runDir,'screenshots',`${opts.evidenceKey}.png`),animations:'disabled'})
   }

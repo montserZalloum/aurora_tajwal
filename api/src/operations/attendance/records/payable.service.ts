@@ -20,6 +20,7 @@ import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
 import { instantIsLateWithinGrace, shiftWindowFor } from './shift-window.js'
+import { publishAttendanceSheetChange } from './sheet-change-hooks.js'
 
 /**
  * §2.8 — station D, the ONLY writer of `attendance_record.payable_seconds`
@@ -48,11 +49,11 @@ type RecordRow = {
   entryDate: string
   deviceSeconds: number
   payableSeconds: number
-  status: string
   outOfRoster: boolean
   outOfRosterAcceptedBy: string | null
   outOfRosterAcceptedAt: string | null
   inAt: string | null
+  hasLiveApprovalInstance: boolean
 }
 
 /**
@@ -84,17 +85,26 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
     entry_date: string
     device_seconds: number
     payable_seconds: number
-    status: string
     out_of_roster: boolean
     out_of_roster_accepted_by: string | null
     out_of_roster_accepted_at: Date | null
     in_at: Date | null
+    has_live_approval_instance: boolean
   }>(
     `SELECT ar.id, ar.person_id, ar.employment_contract_id, ar.legal_entity_id,
             ec.site_id, ec.department_id, ec.job_title_id, ec.grade_id, ec.contract_type_id,
             ec.attendance_type,
-            ar.entry_date::text AS entry_date, ar.device_seconds, ar.payable_seconds, ar.status,
+            ar.entry_date::text AS entry_date, ar.device_seconds, ar.payable_seconds,
             ar.out_of_roster, ar.out_of_roster_accepted_by, ar.out_of_roster_accepted_at,
+            EXISTS (
+              SELECT 1
+                FROM daily_sheet ds
+                JOIN approval_instance ai
+                  ON ai.daily_sheet_id = ds.id AND ai.state <> 'superseded'
+               WHERE ds.legal_entity_id = ar.legal_entity_id
+                 AND ds.department_id = ar.department_id
+                 AND ds.sheet_date = ar.entry_date
+            ) AS has_live_approval_instance,
             COALESCE(pp.in_at, ar.manual_in_at) AS in_at
        FROM attendance_record ar
        JOIN employment_contract ec ON ec.id = ar.employment_contract_id
@@ -123,11 +133,11 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
     entryDate: row.entry_date,
     deviceSeconds: row.device_seconds,
     payableSeconds: row.payable_seconds,
-    status: row.status,
     outOfRoster: row.out_of_roster,
     outOfRosterAcceptedBy: row.out_of_roster_accepted_by,
     outOfRosterAcceptedAt: row.out_of_roster_accepted_at ? row.out_of_roster_accepted_at.toISOString() : null,
     inAt: row.in_at ? row.in_at.toISOString() : null,
+    hasLiveApprovalInstance: row.has_live_approval_instance,
   }
 }
 
@@ -360,6 +370,13 @@ export function createPayableService(): PayableService {
           recordId,
         ])
         await tx.query(setPayableRecomputeSql(false))
+        await publishAttendanceSheetChange({
+          tx,
+          legalEntityId: record.legalEntityId,
+          attendanceRecordIds: [recordId],
+          actorId: null,
+          source: 'job',
+        })
 
         // S4: the one writer that reaches a payslip and, until now, left no audit_event —
         // every other writer in this module does (`offline-capture.ts`, `queue.service.ts`,
@@ -397,7 +414,11 @@ export function createPayableService(): PayableService {
           },
           payable_seconds: { seconds: payableSeconds },
           rule_set_version_id: roundingResolution?.rule.ruleSetId ?? null,
-          provisional: record.status === 'captured',
+          // Preserve the former `status === 'captured'` meaning without loading and
+          // fingerprinting a whole daily-sheet snapshot for every payable() call.
+          // A captured row has no live approval instance; submitted/in-flight,
+          // returned, and completed sheets all have one.
+          provisional: !record.hasLiveApprovalInstance,
           computed_at: new Date().toISOString(),
           trace_id: ulid(),
         }

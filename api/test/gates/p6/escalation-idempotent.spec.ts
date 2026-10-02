@@ -1,41 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedChainFixture, seedStationActor } from '../../fixtures/p6/index.js'
-import { createApprovalService, createEscalationJob, type ActorContext } from '../../../src/surfaces/workflow/index.js'
+import { seedAttendanceRecordFixture, seedDailySheetFixture } from '../../fixtures/p3/index.js'
+import { seedChainFixture, seedClientRepActor, seedStationActor } from '../../fixtures/p6/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
+import { createEscalationJob } from '../../../src/surfaces/workflow/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import type { RoleCode } from '../../authz/matrix.js'
 
 /**
- * `gates/p6/escalation-idempotent.spec.ts` — P6-T09's own gate (spec §2.6: "sets
- * `escalated_at`", read as "sets it ONCE" — the job does not re-notify the same breach;
- * PD-456's dedupe; PD-465's `runStationEscalation`).
- *
- * M9 (`cases/m/m9-sla-escalation.spec.ts`) proves the escalation job's BASIC behaviour —
- * one breaching record escalates once, a second run at the same `asOf` writes nothing. This
- * file is the one place that proves the harder half the brief asks for by name: a record
- * that STAYS at the same station across two runs on two different days is NOT re-notified
- * (§2.6's "sets `escalated_at`" is a ONE-TIME stamp, not a re-armed clock), and a record
- * that MOVES ON to a new station — through the real `ApprovalService.act`, never a fixture
- * write — and breaches AGAIN there IS notified again, because `escalated_at` resets to NULL
- * on the move (the targeted `approval.service.ts` edit this task's own report names).
- *
- * ## §2.5 A — the checks this file answers
- *
- * - **Reaches the writer.** Every escalation below runs through the REAL
- *   `EscalationJob.runStationEscalation`; the one state transition case 3 depends on (the
- *   move to the next station) runs through the REAL `ApprovalService.act`, never a direct
- *   UPDATE of `current_station_id`/`escalated_at` — that would assert a fixture's own
- *   arithmetic, not the SUT's.
- * - **Golden not from the SUT.** `24` h is `seedChainFixture`'s own seeded default, the same
- *   one M9 reads back off the row rather than re-typing.
- * - **Negative control is reachable.** Case 2's "not re-notified" is checked against a
- *   notification COUNT that a real first run already made non-zero, never against an empty
- *   table a bug could satisfy by doing nothing at all.
- * - **Tenancy:** none of the three methods here address a row by id over HTTP — the same
- *   reasoning M9's own header gives for why no tenancy probe applies to this job.
+ * Re-pinned by PD-652: attendance SLA state belongs to the daily-sheet instance and
+ * its current station. The record-level escalation assertions from the worker-item
+ * model no longer describe attendance approval routing.
  */
 
 let app: TestApp
@@ -48,12 +26,28 @@ afterAll(async () => {
   await app?.close()
 })
 
-async function seedBreachingWorld(n: number): Promise<{
-  orgOpenDepartmentId: string
-  legalEntityId: string
+type EscalationWorld = {
+  sheetId: string
+  clientId: string
+  sheetDate: string
+  departmentId: string
   recordId: string
-}> {
-  const org = await seedOrgFixture()
+  instanceId: string
+  preparer: Awaited<ReturnType<typeof seedStationActor>>
+  firstApprover: Awaited<ReturnType<typeof seedStationActor>>
+  firstStationId: string
+  secondStationId: string
+  firstEscalationTarget:
+    | Awaited<ReturnType<typeof seedStationActor>>
+    | Awaited<ReturnType<typeof seedClientRepActor>>
+  secondEscalationTarget: Awaited<ReturnType<typeof seedStationActor>>
+}
+
+async function seedInstanceAtFirstStation(
+  n: number,
+  firstEscalationRoleCode: RoleCode = 'hr',
+): Promise<EscalationWorld> {
+  const org = await seedOrgFixture({ n })
   const person = await seedPersonFixture({ n })
   const contract = await seedContractFixture({
     n,
@@ -69,208 +63,264 @@ async function seedBreachingWorld(n: number): Promise<{
     payableSeconds: 8 * 3600,
     deviceSeconds: 8 * 3600,
   })
-  return { orgOpenDepartmentId: org.openDepartmentId, legalEntityId: org.legalEntityId, recordId: record.id }
+  const sheet = await seedDailySheetFixture({
+    departmentId: org.openDepartmentId,
+    siteId: org.siteId,
+    sheetDate: '2026-05-05',
+  })
+
+  const preparer = await seedStationActor(app, {
+    roleCode: 'site_supervisor',
+    scopes: [
+      { kind: 'department', ref: org.openDepartmentId },
+      { kind: 'legal_entity', ref: org.legalEntityId },
+    ],
+    permissions: ['attendance.attendance_record.manage', 'workflow.approval.act', 'workflow.approval.read'],
+  })
+  const firstApprover = await seedStationActor(app, {
+    roleCode: 'department_head',
+    scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+    permissions: ['workflow.approval.act', 'workflow.approval.read'],
+  })
+  const firstEscalationTarget = firstEscalationRoleCode === 'external_client_rep'
+    ? await seedClientRepActor(app, { n, clientId: org.clientId })
+    : await seedStationActor(app, {
+        roleCode: firstEscalationRoleCode,
+        scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+      })
+  const secondEscalationTarget = await seedStationActor(app, {
+    roleCode: 'payroll_accountant',
+    scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+  })
+
+  const chain = await seedChainFixture({
+    n,
+    scopeKind: 'client',
+    scopeRef: org.clientId,
+    clientApprovalEnabled: false,
+    validFrom: '2026-01-01',
+    stations: [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+      {
+        sequence: 2,
+        stationKind: 'supervisor',
+        roleCode: 'department_head',
+        turnaroundSlaHours: 24,
+        escalatesToRoleCode: firstEscalationRoleCode,
+      },
+      {
+        sequence: 3,
+        stationKind: 'hr',
+        roleCode: 'hr',
+        turnaroundSlaHours: 24,
+        escalatesToRoleCode: 'payroll_accountant',
+      },
+      { sequence: 4, stationKind: 'payroll_intake', roleCode: 'payroll_accountant' },
+    ],
+  })
+  const firstStation = chain.stations[1]
+  const secondStation = chain.stations[2]
+  if (!firstStation || !secondStation) throw new Error('escalation fixture: expected two approval stations')
+
+  const sign = await preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+    signed_by: null,
+    note: null,
+    route: [firstStation.id],
+  })
+  if (sign.status !== 200) throw new Error(`escalation fixture: sheet sign failed (${sign.status}): ${sign.text}`)
+
+  const { rows: instances } = await ownerPool().query<{ id: string }>(
+    'SELECT id FROM approval_instance WHERE daily_sheet_id = $1 AND state = \'at_station\'',
+    [sheet.id],
+  )
+  const instanceId = instances[0]?.id
+  if (!instanceId) throw new Error('escalation fixture: the signed sheet has no active instance')
+
+  return {
+    sheetId: sheet.id,
+    clientId: org.clientId,
+    sheetDate: '2026-05-05',
+    departmentId: org.openDepartmentId,
+    recordId: record.id,
+    instanceId,
+    preparer,
+    firstApprover,
+    firstStationId: firstStation.id,
+    secondStationId: secondStation.id,
+    firstEscalationTarget,
+    secondEscalationTarget,
+  }
 }
 
-async function placeAtStation(recordId: string, stationId: string, since: string): Promise<void> {
+async function setInstanceStationAge(instanceId: string, since: Date): Promise<void> {
   await ownerPool().query(
-    `UPDATE attendance_record
-        SET status = 'in_chain', current_station_id = $2, current_station_since = $3::timestamptz
-      WHERE id = $1`,
-    [recordId, stationId, since],
+    'UPDATE approval_instance SET current_station_since = $2::timestamptz WHERE id = $1',
+    [instanceId, since.toISOString()],
   )
 }
 
-describe('gates/p6 · escalation-idempotent (spec §2.6, PD-456, PD-465)', () => {
-  it('two runs of runStationEscalation at the SAME asOf escalate and notify exactly once (PD-456 dedupe)', async () => {
-    const world = await seedBreachingWorld(9601)
-    const chain = await seedChainFixture({ n: 9601, scopeRef: world.orgOpenDepartmentId, clientApprovalEnabled: false })
-    const station = chain.stations.find((s) => s.stationKind === 'supervisor')
-    if (!station) throw new Error('escalation-idempotent case 1: no supervisor station')
+async function notificationCount(userAccountId: string): Promise<number> {
+  const { rows } = await ownerPool().query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM notification
+      WHERE kind = 'sla_breach' AND recipient_user_id = $1`,
+    [userAccountId],
+  )
+  return Number(rows[0]?.n ?? '0')
+}
 
+describe('gates/p6 · escalation-idempotent for daily-sheet instances', () => {
+  it('stamps and notifies one station breach once, even when the same sweep is rerun', async () => {
+    const world = await seedInstanceAtFirstStation(9601)
     const asOf = new Date('2026-05-10T12:00:00Z')
-    await placeAtStation(world.recordId, station.id, new Date(asOf.getTime() - 25 * 3_600_000).toISOString())
-    const head = await seedStationActor(app, {
-      roleCode: 'department_head',
-      scopes: [{ kind: 'department', ref: world.orgOpenDepartmentId }],
-    })
+    await setInstanceStationAge(world.instanceId, new Date(asOf.getTime() - 25 * 3_600_000))
 
     const first = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf.toISOString()))
-    expect(first, 'the one breaching record').toBe(1)
-
     const second = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf.toISOString()))
-    expect(second, 'the SAME asOf again — escalated_at IS NULL is already false').toBe(0)
-
-    const { rows } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification WHERE kind = 'sla_breach' AND recipient_user_id = $1`,
-      [head.userAccountId],
+    expect(first).toBe(1)
+    expect(second).toBe(0)
+    expect(await notificationCount(world.firstEscalationTarget.userAccountId)).toBe(1)
+    const { rows: notificationRows } = await ownerPool().query<{ body_ar: string }>(
+      `SELECT body_ar FROM notification
+        WHERE kind = 'sla_breach' AND recipient_user_id = $1 AND entity_id = $2`,
+      [world.firstEscalationTarget.userAccountId, world.sheetId],
     )
-    expect(Number(rows[0]?.n), 'one notification, never a duplicate from the second run').toBe(1)
+    expect(notificationRows[0]?.body_ar).toContain('05/05/2026')
+    expect(notificationRows[0]?.body_ar).not.toContain('2026-05-05')
+
+    const { rows } = await ownerPool().query<{ escalated_at: Date | null; current_station_id: string | null }>(
+      'SELECT escalated_at, current_station_id FROM approval_instance WHERE id = $1',
+      [world.instanceId],
+    )
+    expect(rows[0]?.current_station_id).toBe(world.firstStationId)
+    expect(rows[0]?.escalated_at?.toISOString()).toBe(asOf.toISOString())
   })
 
-  it('a record still stuck at the SAME station the next day is NOT re-notified — escalated_at is set ONCE (spec §2.6)', async () => {
-    const world = await seedBreachingWorld(9602)
-    const chain = await seedChainFixture({ n: 9602, scopeRef: world.orgOpenDepartmentId, clientApprovalEnabled: false })
-    const station = chain.stations.find((s) => s.stationKind === 'supervisor')
-    if (!station) throw new Error('escalation-idempotent case 2: no supervisor station')
+  it('routes an escalation to an external role holder through the client portal', async () => {
+    const world = await seedInstanceAtFirstStation(9610, 'external_client_rep')
+    const asOf = new Date('2026-05-10T12:00:00Z')
+    await setInstanceStationAge(world.instanceId, new Date(asOf.getTime() - 25 * 3_600_000))
 
+    const escalated = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf.toISOString()))
+    expect(escalated).toBe(1)
+    const { rows } = await ownerPool().query<{ link: string | null }>(
+      `SELECT link FROM notification
+        WHERE kind = 'sla_breach' AND recipient_user_id = $1 AND entity_id = $2`,
+      [world.firstEscalationTarget.userAccountId, world.sheetId],
+    )
+    expect(rows).toEqual([{
+      link: `/portal/client-daily?department_id=${world.departmentId}&date=${world.sheetDate}`,
+    }])
+  })
+
+  it('does not re-notify a sheet that remains at the same station on the next day', async () => {
+    const world = await seedInstanceAtFirstStation(9602)
     const day1 = new Date('2026-05-10T12:00:00Z')
-    await placeAtStation(world.recordId, station.id, new Date(day1.getTime() - 25 * 3_600_000).toISOString())
-    const head = await seedStationActor(app, {
-      roleCode: 'department_head',
-      scopes: [{ kind: 'department', ref: world.orgOpenDepartmentId }],
-    })
+    await setInstanceStationAge(world.instanceId, new Date(day1.getTime() - 25 * 3_600_000))
 
-    const firstRun = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, day1.toISOString()))
-    expect(firstRun, 'a REAL first pass that DID escalate something (§2.5 A negative-control reach)').toBe(1)
-    const { rows: afterFirst } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification WHERE kind = 'sla_breach' AND recipient_user_id = $1`,
-      [head.userAccountId],
-    )
-    expect(Number(afterFirst[0]?.n)).toBe(1)
+    expect(await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, day1.toISOString()))).toBe(1)
+    expect(await notificationCount(world.firstEscalationTarget.userAccountId)).toBe(1)
 
-    // current_station_since is UNCHANGED — the record never moved. A day later, still at the
-    // same station, still just as far past the SLA (further, if anything).
     const day2 = new Date(day1.getTime() + 24 * 3_600_000)
-    const nextDayRun = await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, day2.toISOString()))
-    expect(nextDayRun, 'escalated_at already set — nothing left to escalate').toBe(0)
+    expect(await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, day2.toISOString()))).toBe(0)
+    expect(await notificationCount(world.firstEscalationTarget.userAccountId)).toBe(1)
 
-    const { rows: afterSecondDay } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification WHERE kind = 'sla_breach' AND recipient_user_id = $1`,
-      [head.userAccountId],
+    const { rows } = await ownerPool().query<{ escalated_at: Date | null }>(
+      'SELECT escalated_at FROM approval_instance WHERE id = $1',
+      [world.instanceId],
     )
-    expect(Number(afterSecondDay[0]?.n), 'still one — a still-stuck record is not re-notified the next day').toBe(1)
-
-    // A raw Date read + `.toISOString()` in JS — never `timestamptz::text` (session memory
-    // "Instants on the wire": Postgres's own `::text` rendering is space/`+00`, not
-    // ISO-8601's `T`/`Z`, so a cast-to-text read can never equal a `.toISOString()` golden).
-    const { rows: recordRows } = await ownerPool().query<{ escalated_at: Date | null }>(
-      'SELECT escalated_at FROM attendance_record WHERE id = $1',
-      [world.recordId],
-    )
-    expect(
-      recordRows[0]?.escalated_at?.toISOString(),
-      'escalated_at is the FIRST run\'s asOf, never overwritten',
-    ).toBe(day1.toISOString())
+    expect(rows[0]?.escalated_at?.toISOString()).toBe(day1.toISOString())
   })
 
-  it('a record that MOVES ON via ApprovalService.act and breaches AGAIN at the next station IS notified again (escalated_at resets on the move)', async () => {
-    const org = await seedOrgFixture()
-    const person = await seedPersonFixture({ n: 9603 })
-    const contract = await seedContractFixture({
-      n: 9603,
-      personId: person.id,
-      siteId: org.siteId,
-      departmentId: org.openDepartmentId,
-    })
-    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-05', hours: 8, restWeekdays: [] })
-    const record = await seedAttendanceRecordFixture({
-      employmentContractId: contract.id,
-      departmentId: org.openDepartmentId,
-      entryDate: '2026-05-05',
-      payableSeconds: 8 * 3600,
-      deviceSeconds: 8 * 3600,
-    })
-
-    // A two-station chain this case controls fully, rather than reading past
-    // `seedChainFixture`'s default four — station 1 escalates to department_head, station 2
-    // (a DIFFERENT role) to payroll_accountant, so "notified again" cannot be satisfied by
-    // the FIRST notification still sitting in the table.
-    const chain = await seedChainFixture({
-      n: 9603,
-      scopeRef: org.openDepartmentId,
-      clientApprovalEnabled: false,
-      stations: [
-        {
-          sequence: 1,
-          stationKind: 'supervisor',
-          roleCode: 'site_supervisor',
-          turnaroundSlaHours: 24,
-          escalatesToRoleCode: 'department_head',
-        },
-        {
-          sequence: 2,
-          stationKind: 'hr',
-          roleCode: 'hr',
-          turnaroundSlaHours: 24,
-          escalatesToRoleCode: 'payroll_accountant',
-        },
-      ],
-    })
-    const station1 = chain.stations[0]
-    const station2 = chain.stations[1]
-    if (!station1 || !station2) throw new Error('escalation-idempotent case 3: chain missing a station')
-
+  it('re-arms the SLA clock on a real station move, then notifies the new station target', async () => {
+    const world = await seedInstanceAtFirstStation(9603)
     const asOf1 = new Date('2026-05-10T12:00:00Z')
-    await placeAtStation(record.id, station1.id, new Date(asOf1.getTime() - 25 * 3_600_000).toISOString())
+    await setInstanceStationAge(world.instanceId, new Date(asOf1.getTime() - 25 * 3_600_000))
+    expect(await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf1.toISOString()))).toBe(1)
+    expect(await notificationCount(world.firstEscalationTarget.userAccountId)).toBe(1)
 
-    const deptHead = await seedStationActor(app, {
-      roleCode: 'department_head',
-      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
+    const moved = await world.firstApprover.agent.post(`/api/approvals/${world.firstStationId}/act`).send({
+      subject_kind: 'daily_sheet',
+      subject_ref: world.sheetId,
+      decision: 'approve',
+      route: [world.secondStationId],
     })
-    const payrollAccountant = await seedStationActor(app, {
-      roleCode: 'payroll_accountant',
-      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
-    })
-    const supervisor = await seedStationActor(app, {
-      roleCode: 'site_supervisor',
-      scopes: [{ kind: 'department', ref: org.openDepartmentId }],
-    })
+    expect(moved.status, moved.text).toBe(200)
 
-    const firstEscalation = await withTransaction((tx) =>
-      createEscalationJob().runStationEscalation(tx, asOf1.toISOString()),
-    )
-    expect(firstEscalation, 'breaches at station 1').toBe(1)
-    const { rows: headNotified } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification WHERE kind = 'sla_breach' AND recipient_user_id = $1`,
-      [deptHead.userAccountId],
-    )
-    expect(Number(headNotified[0]?.n), 'department_head notified once for the station-1 breach').toBe(1)
-
-    // THE MOVE — through the real SUT, never a fixture write (ORCHESTRATION §2.5 A).
-    const actor: ActorContext = {
-      actorId: supervisor.userAccountId,
-      actingForUserId: null,
-      delegationId: null,
-      realm: 'staff',
-      legalEntityId: org.legalEntityId,
-    }
-    const actResult = await createApprovalService().act(
-      station1.id,
-      { subject_kind: 'attendance_record', subject_ref: record.id, decision: 'approve', note: null },
-      actor,
-    )
-    expect(actResult.moved_to_station?.id, 'lands at station 2').toBe(station2.id)
-
-    const { rows: movedRows } = await ownerPool().query<{
+    const { rows: afterMove } = await ownerPool().query<{
+      state: string
       current_station_id: string | null
+      current_station_since: Date | null
       escalated_at: Date | null
-    }>('SELECT current_station_id, escalated_at FROM attendance_record WHERE id = $1', [record.id])
-    expect(movedRows[0]?.current_station_id).toBe(station2.id)
-    expect(
-      movedRows[0]?.escalated_at,
-      'escalated_at RESET to NULL on the move — station 2 has not had a chance to breach yet',
-    ).toBeNull()
+    }>(
+      'SELECT state, current_station_id, current_station_since, escalated_at FROM approval_instance WHERE id = $1',
+      [world.instanceId],
+    )
+    expect(afterMove[0]?.state).toBe('at_station')
+    expect(afterMove[0]?.current_station_id).toBe(world.secondStationId)
+    expect(afterMove[0]?.current_station_since).not.toBeNull()
+    expect(afterMove[0]?.escalated_at).toBeNull()
 
-    // Fast-forward: station 2 now breaches too, two days later.
     const asOf2 = new Date(asOf1.getTime() + 2 * 24 * 3_600_000)
-    await ownerPool().query(
-      `UPDATE attendance_record SET current_station_since = $2::timestamptz WHERE id = $1`,
-      [record.id, new Date(asOf2.getTime() - 25 * 3_600_000).toISOString()],
-    )
+    await setInstanceStationAge(world.instanceId, new Date(asOf2.getTime() - 25 * 3_600_000))
+    expect(await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, asOf2.toISOString()))).toBe(1)
+    expect(await notificationCount(world.secondEscalationTarget.userAccountId)).toBe(1)
 
-    const secondEscalation = await withTransaction((tx) =>
-      createEscalationJob().runStationEscalation(tx, asOf2.toISOString()),
+    const { rows: actionRows } = await ownerPool().query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM approval_action
+        WHERE subject_kind = 'daily_sheet' AND subject_ref = $1
+          AND decision = 'approve' AND station_id = $2`,
+      [world.sheetId, world.firstStationId],
     )
-    expect(secondEscalation, 'breaches AGAIN at the new station').toBe(1)
+    expect(actionRows[0]?.n).toBe(1)
+  })
 
-    const { rows: acctNotified } = await ownerPool().query<{ n: string }>(
-      `SELECT count(*)::text AS n FROM notification WHERE kind = 'sla_breach' AND recipient_user_id = $1`,
-      [payrollAccountant.userAccountId],
+  it('restarts the receiving station SLA clock after a return', async () => {
+    const world = await seedInstanceAtFirstStation(9604)
+    const reasonCodeId = await seedReasonCode({ domain: 'workflow', code: 'ROUTING_SLA_RETURN' })
+    const hrActor = await seedStationActor(app, {
+      roleCode: 'hr',
+      scopes: [{ kind: 'department', ref: world.departmentId }],
+      permissions: ['workflow.approval.act', 'workflow.approval.reject'],
+    })
+
+    const movedForward = await world.firstApprover.agent.post(`/api/approvals/${world.firstStationId}/act`).send({
+      subject_kind: 'daily_sheet',
+      subject_ref: world.sheetId,
+      decision: 'approve',
+      route: [world.secondStationId],
+    })
+    expect(movedForward.status, movedForward.text).toBe(200)
+    const returned = await hrActor.agent.post(`/api/approvals/daily_sheet/${world.sheetId}/reject`).send({
+      station_id: world.secondStationId,
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(returned.status, returned.text).toBe(200)
+    expect(returned.body.moved_to_station?.id).toBe(world.firstStationId)
+
+    const { rows: position } = await ownerPool().query<{
+      state: string
+      current_station_id: string | null
+      current_station_since: Date | null
+      escalated_at: Date | null
+    }>(
+      'SELECT state, current_station_id, current_station_since, escalated_at FROM approval_instance WHERE id = $1',
+      [world.instanceId],
     )
+    expect(position[0]?.state).toBe('returned')
+    expect(position[0]?.current_station_id).toBe(world.firstStationId)
+    expect(position[0]?.current_station_since).not.toBeNull()
+    expect(position[0]?.escalated_at).toBeNull()
+
+    const since = position[0]!.current_station_since!.getTime()
+    const beforeSla = new Date(since + 23 * 3_600_000)
     expect(
-      Number(acctNotified[0]?.n),
-      'payroll_accountant (station 2\'s escalation target) IS notified — the move did not leave the record silently escalated forever',
+      await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, beforeSla.toISOString())),
+    ).toBe(0)
+    const afterSla = new Date(since + 25 * 3_600_000)
+    expect(
+      await withTransaction((tx) => createEscalationJob().runStationEscalation(tx, afterSla.toISOString())),
     ).toBe(1)
+    expect(await notificationCount(world.firstEscalationTarget.userAccountId)).toBe(1)
   })
 })

@@ -15,6 +15,19 @@ import type {
   RejectInput,
   RejectResponse,
 } from '@tajwal/contracts'
+import {
+  actResponseSchema,
+  actSchema,
+  batchResponseSchema,
+  batchSchema,
+  clientDepartmentsResponseSchema,
+  clientSheetDailyQuerySchema,
+  clientSheetMonthlyQuerySchema,
+  clientSheetResponseSchema,
+  historyResponseSchema,
+  rejectResponseSchema,
+  rejectSchema,
+} from '@tajwal/contracts'
 import { api, type ApiError } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, type PageParams, keepPreviousWithin } from './query-plumbing'
 
@@ -65,13 +78,13 @@ const KEYS = {
  *  server-side (no `/auth/me` scopes, no `GET /sites/{id}/departments`, no hard-coded
  *  site). `client_approval_enabled` on a row tells the picker a read-only sheet ahead
  *  of the sheet read itself. */
-export function useClientDepartments(): UseQueryResult<ClientDepartmentsResponse, ApiError> & { truncated: boolean } {
+export function useClientDepartments(enabled = true): UseQueryResult<ClientDepartmentsResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const query = useQuery<ClientDepartmentsResponse, ApiError>(
     {
       queryKey: KEYS.departments(),
-      queryFn: () => api.get<ClientDepartmentsResponse>(`/portal/client/departments${qs({}, OPTION_PAGE)}`),
-      enabled: hasProvider,
+      queryFn: async () => clientDepartmentsResponseSchema.parse(await api.get<unknown>(`/portal/client/departments${qs({}, OPTION_PAGE)}`)),
+      enabled: hasProvider && enabled,
       staleTime: 60_000,
     },
     client,
@@ -92,22 +105,27 @@ export function useClientSheet(
   kind: ClientSheetKind,
   departmentId: string | undefined,
   dateOrPeriod: string | undefined,
+  enabled = true,
+  withReceipt = false,
 ): UseQueryResult<ClientSheetResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
   const search = new URLSearchParams()
-  if (departmentId) search.set('department_id', departmentId)
-  if (dateOrPeriod) search.set(kind === 'daily' ? 'date' : 'period', dateOrPeriod)
+  const parsed = departmentId && dateOrPeriod
+    ? kind === 'daily'
+      ? { path: 'daily' as const, query: clientSheetDailyQuerySchema.parse({ department_id: departmentId, date: dateOrPeriod, ...(withReceipt ? { with_receipt: true } : {}) }) }
+      : { path: 'monthly' as const, query: clientSheetMonthlyQuerySchema.parse({ department_id: departmentId, period: dateOrPeriod, ...(withReceipt ? { with_receipt: true } : {}) }) }
+    : null
+  if (parsed) Object.entries(parsed.query).forEach(([key, value]) => { if (value !== undefined) search.set(key, String(value)) })
   return useQuery(
     {
-      queryKey: KEYS.sheet(kind, departmentId, dateOrPeriod),
+      queryKey: [...KEYS.sheet(kind, departmentId, dateOrPeriod), withReceipt],
       // The two paths are written out (not `sheets/${kind}`): the route is a static
       // segment, and gates/p1/wired-routes-exist reads an interpolated segment as a
       // path PARAMETER the server would have to serve as `sheets/:x`.
-      queryFn: () =>
-        api.get<ClientSheetResponse>(
-          `${kind === 'daily' ? '/portal/client/sheets/daily' : '/portal/client/sheets/monthly'}?${search.toString()}`,
-        ),
-      enabled: hasProvider && !!departmentId && !!dateOrPeriod,
+      queryFn: async () => clientSheetResponseSchema.parse(await api.get<unknown>(
+        `${parsed!.path === 'daily' ? '/portal/client/sheets/daily' : '/portal/client/sheets/monthly'}?${search.toString()}`,
+      )),
+      enabled: hasProvider && enabled && parsed !== null,
     },
     client,
   )
@@ -117,11 +135,14 @@ export function useClientSheet(
 
 /** `POST /approvals/{station}/act` — one subject, `decision: 'approve'`; dual/rotating
  *  completion is resolved server-side (§2.2). */
-export function useAct(stationId: string | undefined): UseMutationResult<ActResponse, ApiError, ActInput> {
+export function useAct(): UseMutationResult<ActResponse, ApiError, { stationId: string; body: ActInput }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: ActInput) => api.post<ActResponse>(`/approvals/${stationId}/act`, body),
+      mutationFn: async ({ stationId, body }) => {
+        const parsed = actSchema.parse(body)
+        return actResponseSchema.parse(await api.post<unknown>(`/approvals/${stationId}/act`, parsed))
+      },
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },
@@ -137,13 +158,14 @@ export function useAct(stationId: string | undefined): UseMutationResult<ActResp
  * `onSettled`, not `onSuccess`: a 409 `CountMismatch` means the screen was stale, and
  * the sheet must re-read on THAT path too, not only when the batch actually lands.
  */
-export function useBatchApprove(
-  stationId: string | undefined,
-): UseMutationResult<BatchResponse, ApiError, BatchInput> {
+export function useBatchApprove(): UseMutationResult<BatchResponse, ApiError, { stationId: string; body: BatchInput }> {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: BatchInput) => api.post<BatchResponse>(`/approvals/${stationId}/batch`, body),
+      mutationFn: async ({ stationId, body }) => {
+        const parsed = batchSchema.parse(body)
+        return batchResponseSchema.parse(await api.post<unknown>(`/approvals/${stationId}/batch`, parsed))
+      },
       onSettled: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },
@@ -162,8 +184,10 @@ export function useReject(): UseMutationResult<
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: ({ subjectKind, subjectRef, body }: { subjectKind: string; subjectRef: string; body: RejectInput }) =>
-        api.post<RejectResponse>(`/approvals/${subjectKind}/${subjectRef}/reject`, body),
+      mutationFn: async ({ subjectKind, subjectRef, body }: { subjectKind: string; subjectRef: string; body: RejectInput }) => {
+        const parsed = rejectSchema.parse(body)
+        return rejectResponseSchema.parse(await api.post<unknown>(`/approvals/${subjectKind}/${subjectRef}/reject`, parsed))
+      },
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },
@@ -178,13 +202,14 @@ export function useHistory(
   subjectKind: string,
   subjectRef: string | undefined,
   page: PageParams = OPTION_PAGE,
+  enabled = true,
 ): UseQueryResult<HistoryResponse, ApiError> & { truncated: boolean } {
   const { client, hasProvider } = useAmbientClient()
   const result = useQuery<HistoryResponse, ApiError>(
     {
       queryKey: KEYS.history(subjectKind, subjectRef, page),
-      queryFn: () => api.get<HistoryResponse>(`/approvals/${subjectKind}/${subjectRef}/history${qs({}, page)}`),
-      enabled: hasProvider && !!subjectRef,
+      queryFn: async () => historyResponseSchema.parse(await api.get<unknown>(`/approvals/${subjectKind}/${subjectRef}/history${qs({}, page)}`)),
+      enabled: hasProvider && enabled && !!subjectRef,
       ...keepPreviousWithin(subjectKind, subjectRef),
     },
     client,

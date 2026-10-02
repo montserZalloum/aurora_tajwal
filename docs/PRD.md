@@ -107,7 +107,7 @@ Eight base roles (`§4.9`), of which five drive daily load:
 | **Site supervisor / department engineer** (مشرف موقع) | Tablet, at Shidiya (4.5 h drive) or Attarat (2.25 h) — **«ما فيها بث»** | Confirm the day's attendance: accept the suggested fill, edit exceptions only | **Offline-first attendance capture**; touch targets ≥44 px; large type (`DS-54`) |
 | **Payroll accountant** (محاسب رواتب) | Desktop, HQ | Run the month; resolve queues; produce versions 1–3; propose close | Maximum density (`DS-10`, `text-xs`, `font-mono`); F2/F3 shortcuts; the employee×day grid (`DS-56`) is the most-used screen in the product |
 | **Project manager** (مدير مشروع) | Desktop/tablet | Own the roster; authorise flips (`FR-ROS-6a`); grant discretionary hours within a ceiling | Flip authority + reasoned-override UI with visible bounds |
-| **Client representative** (ممثل العميل) | External portal, own site only | Approve/reject daily & monthly sheets | Scoped external identity; rotating and dual approvers; approval never blocks payroll (`FR-WFL-4`) |
+| **Client representative** (ممثل العميل) | External portal, own client only | Approve/return the daily sheet when it reaches the client station; inspect route/history | Scoped external identity; rotating and dual approvers; full-chain completion gates payroll and billing (`FR-WFL-1…4`) |
 | **HR / Super Admin** | Desktop | Employee files, contracts, permissions, configuration, audit | Field-level visibility; every sensitive action gated + logged |
 
 Plus **the employee** (self-service portal: own data, attendance, slip, advance balance — `FR-EMP-12`) and **finance** (close approval, payment files, reconciliation).
@@ -787,6 +787,8 @@ profitability_snapshot(scope_ref, period, revenue, labour_cost, non_labour_cost,
 
 #### 3.2.8 Rules & governance
 
+> **تاريخ القرار:** attendance chain completion gates close/payment progression and billing (PD-650…PD-658); audit/post-audit runs and previews remain available.
+
 ```
 rule_set(id, name, status, effective_from, effective_to, version, created_by,
          superseded_by, activated_at, dry_run_report_id)
@@ -850,21 +852,41 @@ audit_event(id, at, actor_id, actor_role, entity_type, entity_id, action,
             before jsonb, after jsonb, reason, ip, station)
     -- Append-only. No UPDATE, no DELETE grant on this table for the application role.
 
-approval_chain(id, scope_ref, station_sequence jsonb, client_approval_enabled bool)
-approval_station(id, chain_id, sequence, role_id, is_external, allows_dual, rotating,
-                 turnaround_sla_hours, escalates_to_role_id)      -- v1.1
-approval_action(id, subject_ref, station_id, actor_id, decision, reason, at,
-                batch_id NULL)                                     -- v1.1
-    -- FR-WFL-3: rejection is ONE worker, ONE day, reasoned, non-blocking for the sheet,
-    -- and steps the record back WITHOUT modifying the number.
+approval_chain(id, legal_entity_id, client_id, name_ar, valid_from, valid_to NULL,
+               created_by, created_at)
+    -- One ordered, dated chain per client, shared by all its departments. Attendance
+    -- resolves client scope only. Every client needs a valid chain; an internal-only
+    -- chain is valid. A new date range forks configuration; an in-flight instance pins
+    -- its original chain version.
+approval_station(id, chain_id, sequence, role_id, station_kind, is_external,
+                 required, allows_dual, rotating, turnaround_sla_hours,
+                 escalates_to_role_id)
+    -- Includes the preparer station. `required` controls allowed forward skips; the
+    -- sender selects one allowed destination. Every attendance station holds the sheet.
+approval_instance(id, daily_sheet_id, chain_id, cycle, state, current_station_id,
+                   current_station_since, submitted_fingerprint, approved_fingerprint,
+                   started_by, started_at, completed_at)
+    -- One pinned-chain instance per daily sheet and cycle. state ∈ {at_station,
+    -- returned, completed, superseded}.
+approval_instance_step(instance_id, ordinal, station_id, group_id, entered_at,
+                       entered_by_action_id, popped_at NULL, popped_by_action_id NULL)
+    -- Append-only actual path; rejection pops the active group and appends a return
+    -- group. A carried approval records each configured station satisfied in one group.
+approval_action(id, legal_entity_id, subject_kind, subject_ref, instance_id NULL,
+                station_id NULL, group_id NULL, actor_id, acting_for_user_id NULL,
+                delegation_id NULL, decision, reason_code_id NULL, note, at,
+                batch_id NULL, carried bool)
+    -- Daily-sheet actions include approve, reject and submit; every rejection has a
+    -- reason. Other workflow subjects may use this shared ledger without an instance.
+approval_sheet_snapshot(instance_id, action_id, fingerprint, rows, captured_at)
+    -- Immutable content snapshot and fingerprint at each hand-over and completion.
+approval_instance_event(id, instance_id, cycle, event_type, actor_id NULL, source,
+                        reason_code_id NULL, details, created_at)
+    -- Append-only change/reconciliation/invalidation evidence, including per-worker diffs.
 approval_batch(id, station_id, actor_id, at, scope_ref, subject_count,
-               excluded_flagged_count, filter jsonb)
-    -- v1.1 — BULK APPROVAL. v1.0 specified rejection precisely and said NOTHING about
-    -- approval, which does not survive contact with 456 workers × 31 days = 14,136
-    -- person-days per station per shutdown cycle, across five stations. See §5.6.
-    -- One approval_batch row + one approval_action per subject: the audit stays
-    -- per-person-day (it is evidence, AD-3) while the UI and the storage cost are
-    -- one decision, not 14,136 clicks.
+               excluded_flagged_count, filter jsonb, reason, view_receipt_id NULL)
+    -- An optional common-route batch writes per-sheet actions and paths in one
+    -- transaction; it never replaces per-sheet workflow evidence.
 ```
 
 #### 3.2.9 Identity & access (IAM)
@@ -1863,7 +1885,7 @@ compute → version 1 (audit) → version 2 (post-audit) → version 3 (payment)
         → payment file
 ```
 
-The diff function is the direct answer to «أخاف حدا يعدل وما أعرف». Post-close edits require top permission with a mandatory reason and full logging; **close is at department level**, proposed by the payroll accountant and approved by finance/HR — a two-step chain matching their existing three versions. The target day-of-month raises an **alert, not a lock**, because client approval is routinely late and `FR-WFL-4` already decouples payroll from it.
+The diff function is the direct answer to «أخاف حدا يعدل وما أعرف». Post-close edits require top permission with a mandatory reason and full logging; **close is at department level**, proposed by the payroll accountant and approved by finance/HR — a two-step chain matching their existing three versions. The target day-of-month raises an **alert, not a lock**, while a missed target day is an alert, incomplete daily-sheet approval remains a close/payment progression blocker under PD-656.
 
 **Disbursement (`FR-PAY-17`):**
 
@@ -1879,42 +1901,28 @@ The diff function is the direct answer to «أخاف حدا يعدل وما أع
 
 ### 5.6 Approval workflow
 
-**Covers:** `FR-WFL-1` … `FR-WFL-5`, §6.
+**Covers:** `FR-WFL-1` … `FR-WFL-5`, §6. Attendance approval is routed on a signed department/day sheet. **تاريخ القرار:** the earlier per-record subject and parallel client gate were superseded by PD-650…PD-658.
+
+Every client has one valid ordered, dated chain shared across its departments. It may be internal-only, but it is never optional: a missing/invalid chain refuses T-2 signing and is a configuration blocker. The preparer and final station are required; intermediate stations may be skippable. At every hand-off, the sender chooses one allowed forward destination; the active instance pins its chain version and records the actual path. Same-user carry-through counts consecutive eligible stations once while keeping each station in path/history. Dual, rotating, delegated approvers and station SLAs remain supported.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Captured: punch / upload / suggested / manual
-    Captured --> Supervisor
-    Supervisor --> ClientRep: if client approval enabled for this department
-    Supervisor --> HR: if not
-    ClientRep --> HR
-    HR --> PayrollIntake
-    PayrollIntake --> [*]
-
-    Supervisor --> Captured: reject (one worker, one day, reasoned)
-    ClientRep --> Supervisor: reject
-    HR --> ClientRep: reject, one station back (client approval ON)
-    HR --> Supervisor: reject, one station back (client approval OFF)
+    [*] --> at_station: sign daily sheet at preparer
+    at_station --> at_station: approve; choose one allowed forward station
+    at_station --> completed: approve final station
+    at_station --> returned: reject with mandatory reason; pop active path group
+    returned --> at_station: internal holder edits if eligible, then resubmits/routes
+    completed --> superseded: meaningful content change
+    superseded --> returned: new cycle starts at preparer
 ```
 
-- **Minimum chain of five stations**, extendable and shapeable per client and department. The department engineer is **not necessarily** the site manager.
-- **Client portal** (`FR-WFL-2`): an external user scoped to their own site/department; approve/reject; daily and monthly sheets with history. Client approval is selectively enabled per department/project; the approver changes day-to-day; **dual approvers** are supported, and cover is a dated `delegation` (§3.2.9) rather than a shared login.
-- **Rejection** (`FR-WFL-3`) is always **one worker, one day**, with a mandatory reason. It does not block the sheet, and it steps the record back **exactly one station** — *v1.1 correction: v1.0's state diagram sent an HR rejection all the way back to the supervisor, silently discarding the client's approval on a chain where client approval is enabled.* It never modifies the number — editing is the creator's right, or HR's with approval and audit.
-- **Payroll is fully decoupled from client approval** (`FR-WFL-4`): it pays on schedule; a delay hits the *invoice* only. In-system notifications suffice — no email dependency.
-- **Roster edits** re-open only the touched approved days (`FR-ROS-6`).
+A rejection returns the whole sheet to the immediately preceding active group on its actual path; the preparer cannot reject. Returned internal holders receive temporary, additive edit authority until the sheet is sent onward. The grant does not remove ordinary edit rights, and client/external stations never edit. Changes while in flight leave the instance at its current station and show the receiving approver a per-worker before/after diff. A meaningful change after completion supersedes that cycle and starts a new one at the preparer. Each hand-over and completion stores an immutable sheet snapshot and content fingerprint; payroll/billing gates re-check the fingerprint, and a reconciliation sweep repairs changes that bypassed a writer hook.
 
-**Approval at scale — the ergonomics v1.0 left out** *(v1.1)*. The document specified *rejection* precisely and said nothing about *approval*, which does not survive contact with the numbers: a shutdown cycle is **456 workers × 31 days = 14,136 person-days, per station, across five stations**. Approving that one cell at a time is not a workflow, it is a refusal to work.
+Client representatives act on the same daily-sheet station in C-1/C-2. They can approve or return with a reason and inspect the route/history; they cannot edit. The monthly portal groups its daily-sheet decisions. A batch may process multiple sheets only when a common destination is valid for each; actions and route steps remain recorded per sheet. Exceptions do not turn a sheet rejection into a per-worker workflow position.
 
-- **Approve-all-except-flagged is the primary action.** A station sees the sheet with exceptions surfaced (out-of-roster, unauthorised OT, >16 h, queue items, edits since last view) and approves the remainder in one decision. What the approver is agreeing to is stated on the button: *"approve 431 person-days; 25 flagged remain for review."*
-- **The audit stays per person-day** — one `approval_batch` plus one `approval_action` per subject. These records are evidence (`AD-3`); compressing them to one row would save storage and lose the thing that makes them useful in a dispute. The batch id is what keeps the UI and the ledger both honest.
-- **Partial approval is normal, not exceptional.** A sheet is never blocked by its exceptions; approved days move on, flagged days stay at the station with their own aging.
-- **Bulk actions are permissioned separately** from single approval, and a batch above a configurable size requires the actor to have viewed the exceptions list.
+**Payroll and billing gates.** Calculations, audit/post-audit runs and previews may proceed before chain completion. Department close, payment-run start and freeze wait for every in-scope sheet to have a current completed chain. Settlement is allowed only from a frozen payment-version run. Billing-run lines, invoice preview and invoice issue likewise wait for the full chain; `billing.invoice.issue_without_client_approval` is retired and no override bypasses this gate. A changed completed sheet is not eligible again until its new cycle completes.
 
-**Station SLAs and escalation** *(v1.1)*. `review_queue_item` carried `aged_since` and nothing that acts on age; `approval_station` had no turnaround expectation. §1.6 targets a **≤3-working-day close** through a five-station chain across 13 sites, and v1.0 gave that target no mechanism whatsoever. Now: each station carries `turnaround_sla_hours` and `escalates_to_role_id`; each queue kind carries a `queue_sla` rule (`due_after_hours`, `escalates_to`, `blocks_close`). Breaches raise in-system notifications, appear on the P-1 cycle dashboard as the reason a department is late, and — for the two kinds where proceeding would be worse than waiting (`unauthorised_overtime`, `negative_rest_gap`) — block the close until resolved or explicitly overridden with a reason.
-
-**Client-side aging matters too**, for a different reason. Client approval correctly never blocks payroll — but it blocks the *invoice*, so a rep who does not act is a cash-flow event, not a paperwork event. Outstanding client approvals are aged, escalated to the commercial owner, and reported as days-of-revenue-pending on the profitability screen.
-
----
+Station SLAs and escalation remain configured on `approval_station`; queue-kind SLAs remain configured on `queue_sla`. Breaches raise in-system notifications and appear in the relevant work queues. A delayed client station holds the sheet and therefore keeps both payroll progression and invoice issue blocked.
 
 ### 5.7 Billing & profitability
 
@@ -2119,7 +2127,7 @@ Every screen row must eventually carry, in addition to its fields: device class 
 | A-11 | **Site profiles** | four shipped profiles; clone-and-adjust | §4.4 guardrail 4 |
 | A-12 | **Configuration completeness** | gaps, ambiguities, missing defaults, premium-inversion failures — each linked to its editor | §4.6, blocking |
 | A-13 | Users, roles, scopes, field visibility | role matrix, data scope, per-field visibility | `§4.9` |
-| A-14 | Approval chains | stations per client/department, client-approval on/off, dual/rotating approvers | `FR-WFL-1/2` |
+| A-14 | Approval chains | one dated ordered chain per client; required/skippable stations, preparer, approver pools, dual/rotating and SLA settings; missing-chain coverage | `FR-WFL-1/2` |
 | A-15 | Devices & enrollment | device registry, serial → site binding, badge assignment source | `FR-ATT-10` |
 | A-16 | Tags | tag catalog, what each applies to, current membership | §4.1 |
 | **A-17** | **Overtime authorisations** *(v1.1)* | scope (person-day / person-period / contract / department / package), period, hours ceiling, **attached document**, reason, authoriser; outstanding-unauthorised list | `FR-ATT-6`, §5.3.8 |
@@ -2234,8 +2242,8 @@ Site colour (`DS-24`/`DS-53`) belongs to the **row group header**, not the cell 
 
 | # | Screen | Key content |
 |---|---|---|
-| C-1 | Client portal — daily sheet | scoped, approve/reject with reason, history; **approve-all-except-flagged** with the count stated on the action (§5.6) |
-| C-2 | Client portal — monthly sheet | same, monthly |
+| C-1 | Client portal — daily sheet | client-scoped sheet, route/history; approve or return with reason only at the client station; read-only attendance; per-sheet audit (§5.6) |
+| C-2 | Client portal — monthly sheet | monthly grouping of daily sheets and their individual approval paths/actions |
 | S-1 | Employee portal | own data, attendance, slip, advance balance, leave request |
 | RP-1 | Report designer | semantic fields, filters (Layer-1 idiom), grouping, totals with row counts |
 | RP-2 | Report runner & exports | run, schedule, Excel/PDF |
@@ -2453,7 +2461,7 @@ Two coverage caveats to state honestly: **FILO night-split ingestion has no veri
 | **J** Shutdown cycle | J1–J6 | free-date cycle mechanics · package/PO dimension · flat engine **with classification still running** · source-vs-consolidation authority · two price layers · permanent-staff bridging | 5 |
 | **K** Billing & parallel sheets | K1–K6 | sale-rate statements · billed-not-paid persons · the AMCO evidence chain · SV substitution · the billable flag | 7 |
 | **L** Data quality | L1–L10 | headers lying about semantics · filtered totals · shifted-row references · stale template blocks · off-by-one dates · fully manual rows · overrides · broken text dates · unit ambiguity · unexplained anchors | continuous — each is a **negative** test |
-| **M** Workflow & access *(new in v1.1)* | authored, not corpus-derived | rejection steps exactly one station · payroll proceeds with client approval outstanding · bulk approve-except-flagged with per-day audit · delegation and dual approval · **the authorisation matrix: every (role, scope, entity, field) allowed/denied** · external re-verification lapse · contract expiry cascading to portal accounts | 6 |
+| **M** Workflow & access *(new in v1.1)* | authored, not corpus-derived | daily-sheet subject · dated client-only chain · required/skippable routing and actual-path rejection · full-chain payroll/billing gates with fingerprint invalidation · per-sheet batch evidence · delegation and dual approval · **the authorisation matrix: every (role, scope, entity, field) allowed/denied** · external re-verification lapse · contract expiry cascading to portal accounts | 6 |
 
 > **Group M exists because P6 was the only phase in v1.0 with no case bank at all.** Approvals, external identity and the client portal were gated by "rejection semantics exact" and payroll "demonstrably" proceeding — both author-judged. These cases have no corpus behind them, so they are *authored* rather than extracted, and that is stated rather than hidden: an authored case is weaker evidence than a reproduced cell, and the acceptance report says so.
 
@@ -2532,7 +2540,7 @@ gantt
 | **P3 — Attendance** | BioTime importer, **FILO importer + night re-pairing + its new verification unit**, cleaning engine, review queues **with SLA/escalation**, suggested fill, manual entry incl. **the monthly grid (T-1 per §6.4.1)**, source flags, adjustments/overrides, attribution chain, **overtime authorisation (§5.3.8)**, geographic-implausibility check, **offline PWA + T-10/T-11** | Case group **C** green; pairing ≥99% against `Transaction_July`; `INV-7`, `INV-18`, **`INV-21`** green; a week of offline capture **including a stale-reference day** syncs losslessly; **the T-1 performance budget met at 456 × 31** | P2 |
 | **P4 — Classification** | `BR-1` engine, per-contract **and** per-person-day layers, continuity as a DB constraint, **midnight/PH split with `bucket_source` and mandatory choice**, multiplier matrix **incl. `rest_day_multiplier`**, authorised/unauthorised OT split, `BR-20` declared standard day | Case group **D** green; `INV-1` green; عتويل's 496 h produces 0 contract-OT **and** the correct person-day statutory overtime; a PH-crossing night reproduces both `bucket_source` computations and records the choice | P3 |
 | **P5 — Payroll** | All six pay-model templates, `BR-6a` rest entitlement **with employment scoping, gap floor and weighted proration**, holiday allowance **as a template**, leave engine **with conditional tiers**, allowances, advances **+ recovery**, SS **+ allocation**, tax, EOS, settlements **as an entity**, `internal_transfer`, channels + statuses + suspense, versions + diff + close | Case groups **E, F, G, H, I, J** green; `INV-4`, `INV-6`, `INV-11`…`INV-14`, `INV-16`, **`INV-20`** green; **§8.2 parallel-run gate passes on all 12 units with an empty bucket (d)**; the payroll-run performance budget met | P4; **`DD-4`…`DD-7`, `DD-9`, `DD-14`, `DD-15` answered *before* the phase opens, not during it** |
-| **P6 — Workflow, portals & access** | Approval chains **with SLA and escalation**, **bulk approve-except-flagged**, client portal, employee portal, **delegation and external-user lifecycle**, notification centre, two-step close | **Case group M green** *(v1.1 — this phase had no case bank at all)*; rejection steps **exactly one station**; payroll proceeds with client approval outstanding; 14,136 person-days approved in one reasoned batch with per-day audit; the authorisation matrix green at portal scope | P4 (parallel with P5) |
+| **P6 — Workflow, portals & access** | Dated client approval chains with SLA/escalation and required/skippable stations, sheet routing and per-sheet common-route batch, client and employee portals, **delegation and external-user lifecycle**, notification centre, two-step close | **Case group M green** *(v1.1 — this phase had no case bank at all)*; sheet-level routing with actual-path rejection and mandatory reasons; every client has a dated chain; full-chain completion gates close, payment-run start/freeze and billing; audit/post-audit runs and previews remain available; the authorisation matrix green at portal scope | P4 (parallel with P5) |
 | **P7 — Billing** | Dual pricing, invoice aggregation and templates, non-labor lines, billable flag + cost transfer, package/PO dimension, **AMCO `billing_ot` template**, **credit notes / invoice revision**, profitability, roster variance | Case group **K** green; one attendance record priced twice with **zero** double entry; **a corrected day after invoice issuance produces a credit note or a next-period adjustment, and `INV-19` is green**; profitability < 60 s on the seeded dataset | P5 |
 | **P8 — Reporting & migration** | Report generator + semantic layer, fixed reports, **plan-level opening balances + reconciliation**, hire-date capture, override migration, PDF/Excel bidi suite | Reconciliation report matches customer control totals; **EOS returns a figure that a hand calculation confirms** *(v1.1 — "a real figure" passes on a wrong non-zero number)*; bidi suite green on PDF and Excel | P7; **⚠ new report templates from the customer** |
 | **P8b — Hardening** *(v1.1)* | Integration, defect burn-down, performance tuning, penetration test, DR rehearsal, runbooks, training materials and environment | Open defect count below threshold; §8.5 gates green; **runbooks exist for the five failure modes below**; training environment stood up | P8 |
@@ -2696,11 +2704,9 @@ POST   /api/payments/files                        # excludes موقف by constru
 POST   /api/payments/{id}/hold                    POST /api/payments/{id}/release
 
 # Approvals
-POST   /api/approvals/{station}/act               # one subject
-POST   /api/approvals/{station}/batch             # v1.1 — approve-all-except-flagged;
-                                                  #   body states the filter and the count,
-                                                  #   response lists what was excluded
-POST   /api/approvals/{subject}/reject            # one worker, one day, ONE station back
+POST   /api/approvals/{station}/act                     # daily_sheet approve; one allowed next station
+POST   /api/approvals/{station}/batch                   # common route across valid sheets; per-sheet actions
+POST   /api/approvals/{subjectKind}/{subjectRef}/reject # daily_sheet; mandatory reason, prior active path group
 
 # Rules
 GET    /api/rule-sets                             POST /api/rule-sets/{id}/fork
@@ -2714,7 +2720,7 @@ POST   /api/invoices/{id}/credit-notes            # v1.1 — issued lines are im
 GET    /api/reports/{key}/run                     POST /api/report-templates
 ```
 
-**Two API-level laws** *(v1.1)*: there is **no write path to a projection** — `required_hours`, `roster_hours` and `transition_days` are `GET`-only, and that absence is the primary enforcement of `PRD-INV-2`, ahead of any CI grep. And **no endpoint applies a bulk change without returning what it will do first** — paste returns a diff, batch approval returns its exclusions, a flip preview returns the pay delta. A bulk write that reports only success is how 14,136 cells get overwritten by one keystroke.
+**Two API-level laws** *(v1.1)*: there is **no write path to a projection** — `required_hours`, `roster_hours` and `transition_days` are `GET`-only, and that absence is the primary enforcement of `PRD-INV-2`, ahead of any CI grep. And **no endpoint applies a bulk change without returning what it will do first** — paste returns a diff, batch approval returns each sheet outcome, a flip preview returns the pay delta. A bulk write that reports only success is how 14,136 cells get overwritten by one keystroke.
 
 ### 12.2 Traceability
 
@@ -2796,7 +2802,7 @@ Domain terms are defined in `requirements.md` §3.2 and are not restated. What f
 
 **v1.1 — product gaps closed**
 
-The IAM kernel (§3.2.9 — v1.0 had **no user entity at all**) and the client-rep lifecycle · credit notes and `PRD-INV-19` (corrections after invoice issuance had no path) · bulk approval at 14,136 person-days and station SLAs/escalation · plan-level opening balances · table partitioning as P0 schema work · rule-template versioning · §8.5 performance, security, authorisation, accessibility and DR testing · §6.0's four screen-catalog decisions (device class, `DS-54`/`DS-56`, the LTR day axis, the Arabic typography exemption) and the full T-1 specification (§6.4.1) · 14 new screens (81 in total).
+The IAM kernel (§3.2.9 — v1.0 had **no user entity at all**) and the client-rep lifecycle · credit notes and `PRD-INV-19` (corrections after invoice issuance had no path) · daily-sheet approval routing, per-sheet batch actions and station SLAs/escalation · plan-level opening balances · table partitioning as P0 schema work · rule-template versioning · §8.5 performance, security, authorisation, accessibility and DR testing · §6.0's four screen-catalog decisions (device class, `DS-54`/`DS-56`, the LTR day axis, the Arabic typography exemption) and the full T-1 specification (§6.4.1) · 14 new screens (81 in total).
 
 **v1.1 — verification pass on the corrections themselves**
 

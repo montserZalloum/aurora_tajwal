@@ -14,6 +14,7 @@ import { seedPhase1 } from './p1/index.js'
 import { seedPhase2 } from './p2/index.js'
 import { seedPhase3 } from './p3/index.js'
 import { seedPhase5 } from './p5/index.js'
+import { restorePayrollApprovalState } from './p5/walk.js'
 import { seedPhase6 } from './p6/index.js'
 import { seedPhase7 } from './p7/index.js'
 import { seedPhase8 } from './p8/index.js'
@@ -188,15 +189,19 @@ export async function seedThrough(phase: SeedPhase, options: { walk?: boolean } 
 
   if (phase === 'p5') return
 
-  // 16. the phase-6 workflow/portals load (P6-T16a): chains + stations per seeded
-  // department, U-171's link and the two new external accounts, delegations, the
-  // default close policy, N-1's notification fixtures and the walk layer that submits
-  // and approves real August attendance records into the JPMC chain. It runs last
+  // 16. the phase-6 workflow/portals load (P6-T16a): one dated client chain per seeded
+  // client (PD-651), U-171's link and the two new external accounts, delegations, the
+  // default close policy, N-1's notification fixtures and the attendance approval reset
+  // (PD-650/653). It runs last
   // because it reads phase 1's org, phase 3's generated month and phase 5's payroll
   // reference tables, and forks its own `walk` option the same way phase 5's does.
   await seedPhase6({ walk: options.walk ?? true })
 
   if (phase === 'p6') return
+
+  // P6 deliberately resets attendance for its QA baseline. The full seed then restores
+  // the P5 payment months through the approval engine before P7 adds its billing sources.
+  await restorePayrollApprovalState()
 
   // 17. the phase-7 billing source rows and the billing walk's approved attendance.
   await seedPhase7({ walk: options.walk ?? true })

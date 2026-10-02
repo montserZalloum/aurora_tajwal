@@ -171,7 +171,6 @@ async function seedWorld(): Promise<World> {
     deviceSeconds: SEEDED_DEVICE_SECONDS,
     payableSeconds: SEEDED_DEVICE_SECONDS,
     sourceFlag: 'آلي',
-    status: 'captured',
   })
   expect(record.version, 'INSERT starts at 1 (0301:91)').toBe(1)
   expect(record.outOfRoster, 'PD-137 — the cover above must make the record in-roster').toBe(false)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createPaymentFileService, createSettlementService } from '../../../src/money/disbursement/index.js'
-import { createPayrollComputeJobHandler } from '../../../src/money/payroll/index.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
 import {
@@ -46,7 +46,7 @@ const CTX: WriteContext & { legalEntityId?: string } = {
   requestId: 'p5-newer-run-refresh',
 }
 
-describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a settled settlement in place', () => {
+describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a settled settlement in place', () => {
   it('the settlement and its UNFILED instruction follow the newer run’s net — same settlement id, same instruction id', async () => {
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
@@ -63,7 +63,7 @@ describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a s
       yearMonth: P5_PERIOD_MAY,
       status: 'open',
     })
-    const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1 })
+    const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
     const slip1 = await seedPayslipFixture({
       payrollRunId: run1.id,
       personId: month.person.id,
@@ -82,7 +82,7 @@ describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a s
 
     // PD-406/PD-577/PD-578: the carry-forward correction re-runs May — a NEW completed
     // payment run, NEW payslip rows, a different net (D409's real E03: 527.40 → 566.11).
-    const run2 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 2 })
+    const run2 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 2, status: 'frozen' })
     const slip2 = await seedPayslipFixture({
       payrollRunId: run2.id,
       personId: month.person.id,
@@ -176,7 +176,7 @@ describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a s
     expect(file.total).toBe('500.00')
 
     // A newer completed payment run — the real event this fix reacts to.
-    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1 })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
     await seedPayslipFixture({
       payrollRunId: run.id,
       personId: month.person.id,
@@ -250,7 +250,7 @@ describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a s
     await files.transmit(file.id, CTX)
 
     // A newer completed payment run — the real event this fix reacts to.
-    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1 })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
     await seedPayslipFixture({
       payrollRunId: run.id,
       personId: month.person.id,
@@ -294,7 +294,7 @@ describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a s
         yearMonth: P5_PERIOD_MAY,
         status: 'open',
       })
-      const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1 })
+      const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
       await seedPayslipFixture({
         payrollRunId: run1.id,
         personId: month.person.id,
@@ -319,17 +319,9 @@ describe('p5 gate · E2E-R02-014 — a newer completed payment run refreshes a s
         net: '333.0000',
       })
 
-      // `run2` is already fixture-seeded `completed` — `runComputeInline`'s stale-replay
-      // guard no-ops the compute itself, but `computeRun` still fires `runFinishedHooks`
-      // AFTER it (compute.ts's own `notifyRunFinished`), which is the exact same path a
-      // real background/inline compute takes on success.
-      await createPayrollComputeJobHandler().handle({
-        run_id: run2.id,
-        actor_id: CTX.actorId,
-        actor_role: CTX.actorRole,
-        realm: 'staff',
-        request_id: CTX.requestId,
-      })
+      // Completion alone cannot feed settlement. The freeze transition re-fires the
+      // workflow finish hook after this payment version enters the selector.
+      await createPayrollRunService().freeze(run2.id, CTX)
 
       const { rows } = await ownerPool().query<{ net_payable: string }>(
         `SELECT net_payable::text AS net_payable FROM settlement WHERE id = $1`,

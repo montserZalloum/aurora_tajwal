@@ -392,3 +392,66 @@ describe('B-1 explains a billing run refused for incomplete day classification (
     expect(refusal.textContent).not.toContain('RECORD-A')
   })
 })
+
+describe('B-1 reports approval exclusions from the parsed billing-run contract (PD-657)', () => {
+  it('shows the red approval-incomplete count and Arabic per-reason labels', async () => {
+    serveBase()
+    serve('GET', /^\/api\/commercial-contracts(\?.*)?$/, {
+      body: {
+        rows: [{
+          id: CONTRACT_ID,
+          legal_entity_id: 'TAJWAL',
+          client_id: CLIENT_ID,
+          code: 'CC-B01',
+          name_ar: 'عقد الفوترة التجريبي',
+          valid_from: '2026-01-01',
+          valid_to: null,
+        }],
+        total_row_count: 1,
+        totals: {},
+      },
+    })
+    serve('GET', /^\/api\/auth\/me$/, {
+      body: {
+        user: { id: 'U-1', login: 'u-1', display_name: 'مدير المشروع' },
+        realm: 'staff',
+        roles: ['project_manager'],
+        role_names_ar: ['مدير المشروع'],
+        permissions: ['billing.billing_line.read', 'billing.run.start'],
+        scopes: [],
+        field_visibility: {},
+      },
+    })
+    serve('POST', /^\/api\/billing\/runs$/, {
+      body: { run_id: 'RUN-B01-APPROVAL', job_id: null },
+    })
+    serve('GET', /^\/api\/billing\/runs\/RUN-B01-APPROVAL$/, {
+      body: {
+        run_id: 'RUN-B01-APPROVAL',
+        status: 'completed',
+        period: PERIOD,
+        scope: { commercial_contract_id: CONTRACT_ID },
+        counts: {
+          records: 9,
+          lines_by_hour_class: { regular: 5 },
+          held: 0,
+          no_rate: 0,
+          approval_incomplete: 2,
+          approval_incomplete_by_reason: { unsigned: 1, no_chain: 1 },
+        },
+        job_id: null,
+        trace_id: null,
+      },
+    })
+
+    mount()
+    const start = await screen.findByRole('button', { name: /تشغيل الفوترة/ })
+    fireEvent.click(start)
+    const incomplete = await screen.findByTestId(TESTIDS.b1.billingApprovalIncomplete)
+    const text = incomplete.textContent ?? ''
+    expect(text).toContain('اعتماد الكشوف اليومية غير مكتمل: 2')
+    expect(text).toContain('كشف غير موقّع: 1')
+    expect(text).toContain('بلا سلسلة اعتماد سارية: 1')
+    expect(incomplete.parentElement?.parentElement?.className).toContain('border-red-300')
+  })
+})

@@ -5,7 +5,8 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   InvoiceImmutable,
-  ClientApprovalOutstanding,
+  ApprovalChainIncomplete,
+  BillingApprovalBasisChanged,
   CrossContractOverlapUnresolved,
   HeldLines,
   OpenQueueItems,
@@ -29,6 +30,8 @@ import {
   type CrossContractOverlapDetails,
   type InvoicesListQuery,
   type InvoicesListResponse,
+  type AttendanceApprovalReason,
+  type AttendanceApprovalReasonCounts,
 } from '@tajwal/contracts'
 import type pg from 'pg'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
@@ -41,17 +44,13 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
 import { lockBillingContractPeriod } from '../run/lock.js'
+import { readAttendanceApprovals } from './attendance-approval-hooks.js'
 import { readCrossContractOverlapBlocksForRecords } from '../../cross-contract-overlap-gate.js'
-import {
-  invoiceClientApprovalHooks,
-  type InvoiceClientApprovalRecord,
-} from './client-approval-hooks.js'
 
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
 type InvoiceWriteContext = WriteContext & {
   legalEntityId?: string
-  permissions?: readonly string[]
 }
 
 type ContractDbRow = {
@@ -71,6 +70,8 @@ type SourceDbRow = {
   legal_entity_id: string
   source_kind: string
   attendance_record_id: string | null
+  approval_instance_id: string | null
+  approved_fingerprint: string | null
   billing_classification_id: string | null
   person_id: string | null
   employment_contract_id: string | null
@@ -139,9 +140,10 @@ type Aggregation = {
   lineRowCount: number
 }
 
-type ClientApprovalCheck = {
-  outstanding: number
-  approvedRefs: string[]
+type AttendanceApprovalCheck = {
+  outstanding: Array<{ attendanceRecordId: string; reason: AttendanceApprovalReason }>
+  reasonCounts: AttendanceApprovalReasonCounts
+  changedSinceBillingRun: number
 }
 
 type CreditNoteDbRow = {
@@ -188,7 +190,6 @@ type RawInvoiceRow = {
   superseded_by_invoice_id: string | null
   supersedes_invoice_id: string | null
   issued_snapshot: Record<string, unknown> | null
-  client_approval_ref: string | null
   line_row_count: number
   created_by: string | null
   created_at: Date
@@ -224,11 +225,6 @@ function writeContextOf(ctx: WriteContext): InvoiceWriteContext {
 
 function legalEntityOf(ctx: WriteContext): string | undefined {
   return writeContextOf(ctx).legalEntityId
-}
-
-function permissionOf(ctx: WriteContext, permission: string): boolean {
-  const extended = writeContextOf(ctx)
-  return extended.permissions?.includes(permission) === true
 }
 
 function pgCode(error: unknown): string | undefined {
@@ -454,6 +450,7 @@ async function assertWorkPackage(
 function sourceSelect(): string {
   return [
     'SELECT bl.id, bl.legal_entity_id, bl.source_kind, bl.attendance_record_id,',
+    'bl.approval_instance_id, bl.approved_fingerprint,',
     'bl.billing_classification_id, bl.person_id, bl.employment_contract_id,',
     'bl.entry_date::text AS entry_date, bl.period_of_work::text AS period_of_work,',
     'bl.work_package_id, bl.commercial_contract_id, cc.client_id,',
@@ -796,7 +793,6 @@ function mapInvoiceRow(row: RawInvoiceRow): InvoiceResponse['invoice'] {
     superseded_by_invoice_id: row.superseded_by_invoice_id,
     supersedes_invoice_id: row.supersedes_invoice_id,
     issued_snapshot: row.issued_snapshot,
-    client_approval_ref: row.client_approval_ref,
     line_row_count: row.line_row_count,
     created_by: row.created_by,
     created_at: row.created_at.toISOString(),
@@ -959,39 +955,86 @@ async function loadOpenQueueItems(
   return queueRows
 }
 
-async function clientApprovalCheck(
+async function attendanceApprovalCheck(
   runner: Queryable,
   rows: readonly SourceDbRow[],
-): Promise<ClientApprovalCheck> {
-  const records = new Map<string, InvoiceClientApprovalRecord>()
-  for (const row of rows) {
-    if (
-      row.attendance_record_id === null
-      || row.entry_date === null
-      || row.site_id === null
-      || row.department_id === null
-      || records.has(row.attendance_record_id)
-    ) continue
-    records.set(row.attendance_record_id, {
-      attendanceRecordId: row.attendance_record_id,
-      legalEntityId: row.legal_entity_id,
-      departmentId: row.department_id,
-      siteId: row.site_id,
-      clientId: row.client_id,
-      workPackageId: row.work_package_id,
-      entryDate: row.entry_date,
-    })
+  scope: {
+    commercialContractId: string
+    workPackageId: string | null | undefined
+    period: string
+    legalEntityId: string
+  },
+): Promise<AttendanceApprovalCheck> {
+  const lineIds = [...new Set(rows.flatMap((row) => row.attendance_record_id ? [row.attendance_record_id] : []))]
+  const populationIds = await loadInvoiceScopeAttendanceRecordIds(runner, scope)
+  const ids = [...new Set([...populationIds, ...lineIds])]
+  if (ids.length === 0) return { outstanding: [], reasonCounts: {}, changedSinceBillingRun: 0 }
+  if (rows.some((row) => row.legal_entity_id !== scope.legalEntityId)) {
+    throw new Error('invoice source rows must belong to one legal entity')
   }
-  // The chain and the client station are the workflow surface's; it answers through
-  // billing's own registry (client-approval-hooks.ts — the arrow is WFL → BIL).
-  const verdicts = await invoiceClientApprovalHooks.run({
+  const approvals = await readAttendanceApprovals({
     tx: runner as Tx,
-    records: [...records.values()],
+    legalEntityId: scope.legalEntityId,
+    attendanceRecordIds: ids,
   })
-  return {
-    outstanding: verdicts.reduce((sum, verdict) => sum + verdict.outstanding, 0),
-    approvedRefs: verdicts.flatMap((verdict) => verdict.approvedRefs),
+  const approvalByRecordId = new Map(approvals.map((row) => [row.attendance_record_id, row]))
+  const outstanding = approvals
+    .filter((row) => !row.approved)
+    .map((row) => ({ attendanceRecordId: row.attendance_record_id, reason: row.reason }))
+  const reasonCounts: AttendanceApprovalReasonCounts = {}
+  for (const item of outstanding) {
+    if (item.reason === 'approved') continue
+    reasonCounts[item.reason] = (reasonCounts[item.reason] ?? 0) + 1
   }
+  const staleBillingRecords = new Set<string>()
+  for (const row of rows) {
+    if (!row.attendance_record_id) continue
+    const current = approvalByRecordId.get(row.attendance_record_id)
+    if (!current?.approved) continue
+    if (
+      row.approval_instance_id !== current.approval_instance_id
+      || row.approved_fingerprint !== current.approved_fingerprint
+    ) staleBillingRecords.add(row.attendance_record_id)
+  }
+  return {
+    outstanding,
+    reasonCounts,
+    changedSinceBillingRun: staleBillingRecords.size,
+  }
+}
+
+/**
+ * Match billing/run.service.ts `loadAttendance`: every attendance record in the commercial
+ * contract × month (and optional package) is part of invoice readiness, including records
+ * which could not produce a billing line because the run excluded them.
+ */
+async function loadInvoiceScopeAttendanceRecordIds(
+  runner: Queryable,
+  scope: {
+    commercialContractId: string
+    workPackageId: string | null | undefined
+    period: string
+    legalEntityId: string
+  },
+): Promise<string[]> {
+  const { rows } = await runner.query<{ id: string }>(
+    `SELECT ar.id
+       FROM attendance_record ar
+       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+       JOIN job_title billing_job_title ON billing_job_title.id = ec.job_title_id
+       JOIN work_package wp ON wp.id = COALESCE(ar.work_package_id, ec.work_package_id)
+       JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+      WHERE ar.legal_entity_id = $1
+        AND ar.entry_date >= $2::date
+        AND ar.entry_date < ($2::date + INTERVAL '1 month')
+        AND cc.id = $3
+        AND ($4::text IS NULL OR COALESCE(ar.work_package_id, ec.work_package_id) = $4)
+        AND cc.valid_from <= ar.entry_date
+        AND (cc.valid_to IS NULL OR ar.entry_date < cc.valid_to)
+      ORDER BY ar.id`,
+    [scope.legalEntityId, `${scope.period}-01`, scope.commercialContractId, scope.workPackageId ?? null],
+  )
+  return rows.map((row) => row.id)
 }
 
 function draftStaleError(invoiceId: string): DomainError {
@@ -1456,9 +1499,9 @@ async function insertAdjustmentBillingLine(
       'department_id, billing_title_id, billing_title_override_reason, grade_id, hour_class, classification_source, quantity_seconds, ' +
       'quantity, uom, unit_rate, rate_source, price_list_item_id, non_labor_usage_id, exact_amount, ' +
       'amount, billable, hold_reason, invoice_id, adjusts_billing_line_id, credit_note_id, status, ' +
-      'trace_id, run_id, billing_correction_id, carried_correction_id) ' +
+      'trace_id, run_id, billing_correction_id, carried_correction_id, approval_instance_id, approved_fingerprint) ' +
       "VALUES ($1, $2, 'adjustment', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, " +
-      '$17, $18, $19, $20, $21, $22, $23, $24, $25, true, NULL, $26, $27, $28, $29, $30, $31, NULL, $32)',
+      '$17, $18, $19, $20, $21, $22, $23, $24, $25, true, NULL, $26, $27, $28, $29, $30, $31, NULL, $32, $33, $34)',
     [
       args.id,
       original.legal_entity_id,
@@ -1492,6 +1535,8 @@ async function insertAdjustmentBillingLine(
       original.trace_id,
       original.run_id,
       original.billing_correction_id ?? original.carried_correction_id,
+      original.approval_instance_id,
+      original.approved_fingerprint,
     ],
   )
 }
@@ -1502,8 +1547,14 @@ function previewBlocker(
   kind: PreviewBlockerKind['kind'],
   messageAr: string,
   count?: number,
+  reasonCounts?: AttendanceApprovalReasonCounts,
 ): PreviewBlockerKind {
-  return count === undefined ? { kind, message_ar: messageAr } : { kind, message_ar: messageAr, count }
+  return {
+    kind,
+    message_ar: messageAr,
+    ...(count === undefined ? {} : { count }),
+    ...(reasonCounts === undefined ? {} : { reason_counts: reasonCounts }),
+  }
 }
 
 async function buildPreview(
@@ -1531,12 +1582,25 @@ async function buildPreview(
       openQueueItems.length,
     ))
   }
-  const approvals = await clientApprovalCheck(tx, sourceRows)
-  if (approvals.outstanding > 0) {
+  const approvals = await attendanceApprovalCheck(tx, sourceRows, {
+    commercialContractId: input.commercial_contract_id,
+    workPackageId: input.work_package_id,
+    period: input.period,
+    legalEntityId: contract.legal_entity_id,
+  })
+  if (approvals.outstanding.length > 0) {
     blockers.push(previewBlocker(
-      'client_approval_outstanding',
-      'موافقة العميل لم تكتمل لكل السجلات المصدرية',
-      approvals.outstanding,
+      'approval_chain_incomplete',
+      'اعتماد الكشوف اليومية لم يكتمل لكل السجلات المصدرية',
+      approvals.outstanding.length,
+      approvals.reasonCounts,
+    ))
+  }
+  if (approvals.changedSinceBillingRun > 0) {
+    blockers.push(previewBlocker(
+      'changed_since_billing_run',
+      'تغيّر الكشف بعد تشغيل الفوترة — أعِد تشغيل الفوترة',
+      approvals.changedSinceBillingRun,
     ))
   }
   if (aggregation.lines.length === 0) {
@@ -1950,14 +2014,54 @@ export class PgInvoiceService implements InvoiceService {
             .map((row) => row.attendance_record_id)
             .filter((id): id is string => id !== null),
         )
+        const heldRows = sourceRows.filter((row) => row.status === 'held')
+        const openQueueItems = await loadOpenQueueItems(tx, sourceRows)
+        const approvals = await attendanceApprovalCheck(tx, sourceRows, {
+          commercialContractId: invoice.commercial_contract_id,
+          workPackageId: invoice.work_package_id,
+          period: invoice.period,
+          legalEntityId: contract.legal_entity_id,
+        })
         if (overlapDays.length > 0) {
+          const additionalBlockers: NonNullable<CrossContractOverlapDetails['additional_blockers']> = []
+          if (heldRows.length > 0) {
+            const error = new HeldLines({
+              count: heldRows.length,
+              holdReasons: [...new Set(heldRows.map((row) => row.hold_reason).filter((value): value is string => value !== null))],
+              invoiceId,
+            })
+            additionalBlockers.push({ code: error.code, details: error.details })
+          }
+          if (openQueueItems.length > 0) {
+            const error = new OpenQueueItems({
+              count: openQueueItems.length,
+              kinds: [...new Set(openQueueItems.map((item) => item.kind))],
+              invoiceId,
+            })
+            additionalBlockers.push({ code: error.code, details: error.details })
+          }
+          if (approvals.outstanding.length > 0) {
+            const error = new ApprovalChainIncomplete({
+              count: approvals.outstanding.length,
+              reasonCounts: approvals.reasonCounts,
+              invoiceId,
+            })
+            additionalBlockers.push({ code: error.code, details: error.details })
+          }
+          if (approvals.changedSinceBillingRun > 0) {
+            const error = new BillingApprovalBasisChanged({
+              count: approvals.changedSinceBillingRun,
+              invoiceId,
+            })
+            additionalBlockers.push({ code: error.code, details: error.details })
+          }
           const details: CrossContractOverlapDetails = {
             operation: 'invoice_issue',
             person_days: overlapDays,
+            ...(additionalBlockers.length > 0 ? { additional_blockers: additionalBlockers } : {}),
           }
           throw new CrossContractOverlapUnresolved(details)
         }
-        const heldRows = sourceRows.filter((row) => row.status === 'held')
         if (heldRows.length > 0) {
           throw new HeldLines({
             count: heldRows.length,
@@ -1965,7 +2069,6 @@ export class PgInvoiceService implements InvoiceService {
             invoiceId,
           })
         }
-        const openQueueItems = await loadOpenQueueItems(tx, sourceRows)
         if (openQueueItems.length > 0) {
           throw new OpenQueueItems({
             count: openQueueItems.length,
@@ -1973,13 +2076,16 @@ export class PgInvoiceService implements InvoiceService {
             invoiceId,
           })
         }
-        const approvals = await clientApprovalCheck(tx, sourceRows)
-        if (
-          approvals.outstanding > 0
-          && !permissionOf(ctx, 'billing.invoice.issue_without_client_approval')
-        ) {
-          throw new ClientApprovalOutstanding({
-            commercialContractId: contract.id,
+        if (approvals.outstanding.length > 0) {
+          throw new ApprovalChainIncomplete({
+            count: approvals.outstanding.length,
+            reasonCounts: approvals.reasonCounts,
+            invoiceId,
+          })
+        }
+        if (approvals.changedSinceBillingRun > 0) {
+          throw new BillingApprovalBasisChanged({
+            count: approvals.changedSinceBillingRun,
             invoiceId,
           })
         }
@@ -2029,17 +2135,16 @@ export class PgInvoiceService implements InvoiceService {
           templateLayout,
         })
         await tx.query(
-          "UPDATE invoice SET status = 'issued', number = $2, issued_at = $6, issued_by = $3, " +
-            'subtotal_labor = $7, subtotal_non_labor = $8, subtotal_adjustments = $9, ' +
-            'total = $10, tax_rate = $11, tax = $12, currency = $13, grand_total = $14, ' +
-            'line_row_count = $15, issued_snapshot = $4::jsonb, client_approval_ref = $5 ' +
+          "UPDATE invoice SET status = 'issued', number = $2, issued_at = $5, issued_by = $3, " +
+            'subtotal_labor = $6, subtotal_non_labor = $7, subtotal_adjustments = $8, ' +
+            'total = $9, tax_rate = $10, tax = $11, currency = $12, grand_total = $13, ' +
+            'line_row_count = $14, issued_snapshot = $4::jsonb ' +
             'WHERE id = $1',
           [
             invoiceId,
             number,
             ctx.actorId,
             JSON.stringify(issuedSnapshot),
-            approvals.approvedRefs[0] ?? null,
             issuedAt,
             aggregation.subtotalLabor,
             aggregation.subtotalNonLabor,

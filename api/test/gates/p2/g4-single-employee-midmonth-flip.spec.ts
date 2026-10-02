@@ -3,6 +3,7 @@ import {
   type ErrorEnvelope,
   type FlipEventRow,
   type FlipPreviewReport,
+  flipPreviewReportSchema,
   type RequiredHoursResponse,
   type TransitionDayRow,
 } from '@tajwal/contracts'
@@ -35,7 +36,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *   > Sunday 2026-06-14 with `split_at_handover`: preview returns cut-over
  *   > `2026-06-14 12:00`, transition day `6 h outgoing + 6 h incoming = 12 h`, Δالمطلوب per
  *   > month, Δ`roster_hours`, an indicative pay delta labelled `indicative`, an empty
- *   > re-open list with `source = NoApprovals`; confirm closes the A1 segment at the 14th
+ *   > re-open list from current approval instances; confirm closes the A1 segment at the 14th
  *   > (exclusive), opens A2 from the 14th, writes exactly one `transition_day_override` row
  *   > with `outgoing_seconds = 21600`, records the `flip_event` with `preview_report`;
  *   > **المطلوب for June includes the outgoing 21,600 s** (asserted as: June المطلوب = walk
@@ -278,7 +279,9 @@ function previewBody(world: World): Record<string, unknown> {
 }
 
 async function postPreview(world: World): Promise<Response> {
-  return await world.agent.post('/api/flips?preview=true').send(previewBody(world))
+  const response = await world.agent.post('/api/flips?preview=true').send(previewBody(world))
+  if (response.status < 300) flipPreviewReportSchema.parse(response.body)
+  return response
 }
 
 async function postConfirm(
@@ -722,20 +725,19 @@ describe('G4 · the preview — what R-6 shows before confirm is possible', () =
     }
   })
 
-  it('returns an empty re-open list that names its source', async () => {
+  it('returns an empty touched-sheet list from the approval-instance source when no sheets exist', async () => {
     const response = await postPreview(world)
     expect(response.status, response.text).toBeLessThan(300)
     const preview = response.body as FlipPreviewReport
 
     expect(
       preview.reopen_days,
-      'approvals arrive in phases 3 and 6; today nothing can have been approved',
+      'this fixture has no attendance sheets with current approval instances',
     ).toEqual([])
     expect(
       preview.reopen_source,
-      'an empty list with no source reads as «nothing will re-open»; with the source it ' +
-        'reads as «nothing can be known yet», which is the true statement',
-    ).toBe('NoApprovals')
+      'the preview identifies that its touched-sheet rows come from current approval instances',
+    ).toBe('ApprovalStations')
 
     // The RECORD of the call gate.md describes — «the ApprovalReopenSource double was
     // called with the contract and the range from the 14th». Observing the call itself
@@ -830,7 +832,7 @@ describe('G4 · the confirm — two segments, one override, one event', () => {
     expect(row.preview_report.cutover_moment).toBe(CUTOVER)
     expect(row.preview_report.transition_days).toHaveLength(1)
     expect(row.preview_report.transition_days[0]?.outgoing_seconds).toBe(OUTGOING_SECONDS)
-    expect(row.preview_report.reopen_source).toBe('NoApprovals')
+    expect(row.preview_report.reopen_source).toBe('ApprovalStations')
   })
 })
 

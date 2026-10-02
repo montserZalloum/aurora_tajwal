@@ -179,6 +179,7 @@ async function seedSettledCycle(): Promise<{
     realm: 'staff',
     request_id: CTX.requestId,
   })
+  await createPayrollRunService().freeze(started.run_id, CTX)
 
   const { rows: slipRows } = await ownerPool().query<{ id: string; period_ref: string }>(
     `SELECT id, period_ref::text AS period_ref FROM payslip
@@ -240,91 +241,53 @@ async function overrideBasicLineHours(payslipId: string, fromHours: number, toHo
   await overrides.apply(proposed.id, approver)
 }
 
-describe('p5 gate · PD-441 — an override on a cycle half supersedes the ONE cycle settlement', () => {
-  it('override on the FIRST half (April) slip supersedes the cycle settlement; re-assembly carries −10.00', async () => {
+describe('p5 gate · PD-656 / PD-374 — settled cycle halves remain immutable', () => {
+  it('an override on the FIRST half (April) slip is refused after the frozen cycle settled', async () => {
     const world = await seedSettledCycle()
 
-    // 40 → 36 h on April's basic line: 4 h × 2.5000/h = EXACTLY −10.0000.
-    await overrideBasicLineHours(world.aprilSlipId, 40, 36)
+    await expect(overrideBasicLineHours(world.aprilSlipId, 40, 36)).rejects.toMatchObject({
+      code: 'PeriodClosed',
+      status: 409,
+    })
 
-    const { rows: supersededRow } = await ownerPool().query<{
+    const { rows: settlementRow } = await ownerPool().query<{
       status: string
       net_payable: string | null
     }>(`SELECT status, net_payable::text AS net_payable FROM settlement WHERE id = $1`, [
       world.firstSettlementId,
     ])
-    expect(
-      supersededRow[0]?.status,
-      'the override on the April half supersedes the CYCLE settlement (PD-441), not nothing',
-    ).toBe('superseded')
-    expect(supersededRow[0]?.net_payable, 'the superseded settlement keeps its OLD net_payable').toBe(
-      '200.00',
-    )
+    expect(settlementRow[0]).toEqual({ status: 'settled', net_payable: '200.00' })
 
     const { rows: slipStatuses } = await ownerPool().query<{ id: string; status: string }>(
       `SELECT id, status FROM payslip WHERE id = ANY($1::text[])`,
       [[world.aprilSlipId, world.maySlipId]],
     )
     for (const row of slipStatuses) {
-      expect(row.status, `slip ${row.id} is freed back to computed (PD-419/PD-374)`).toBe('computed')
+      expect(row.status, `slip ${row.id} remains settled (PD-656/PD-374)`).toBe('settled')
     }
-
-    const settlements = createSettlementService()
-    const second = await settlements.assemble(
-      { pay_cycle_id: world.cycleId, person_id: world.personId },
-      CTX,
-    )
-    expect(second.settlement.id, 'a NEW settlement, never the superseded one').not.toBe(
-      world.firstSettlementId,
-    )
-    expect(second.settlement.net, '90.0000 (April, overridden) + 100.0000 (May) = 190.0000').toBe(
-      '190.0000',
-    )
-    const resettled = await settlements.settle(second.settlement.id, CTX)
-    expect(
-      resettled.settlement.net_payable,
-      'the pre-override net_payable (200.00) minus the 10.00 penalty, cut once at 2 dp = 190.00',
-    ).toBe('190.00')
   })
 
-  it('override on the SECOND half (May) slip behaves identically — no regression', async () => {
+  it('an override on the SECOND half (May) slip is also refused after the frozen cycle settled', async () => {
     const world = await seedSettledCycle()
 
-    // 40 → 36 h on May's basic line: the same −10.0000.
-    await overrideBasicLineHours(world.maySlipId, 40, 36)
+    await expect(overrideBasicLineHours(world.maySlipId, 40, 36)).rejects.toMatchObject({
+      code: 'PeriodClosed',
+      status: 409,
+    })
 
-    const { rows: supersededRow } = await ownerPool().query<{ status: string; net_payable: string | null }>(
+    const { rows: settlementRow } = await ownerPool().query<{ status: string; net_payable: string | null }>(
       `SELECT status, net_payable::text AS net_payable FROM settlement WHERE id = $1`,
       [world.firstSettlementId],
     )
-    expect(supersededRow[0]?.status, 'the override on the May half ALSO supersedes the cycle settlement').toBe(
-      'superseded',
-    )
-    expect(supersededRow[0]?.net_payable, 'the superseded settlement keeps its OLD net_payable').toBe(
-      '200.00',
-    )
+    expect(settlementRow[0]).toEqual({ status: 'settled', net_payable: '200.00' })
 
     const { rows: slipStatuses } = await ownerPool().query<{ id: string; status: string }>(
       `SELECT id, status FROM payslip WHERE id = ANY($1::text[])`,
       [[world.aprilSlipId, world.maySlipId]],
     )
     for (const row of slipStatuses) {
-      expect(row.status, `slip ${row.id} is freed back to computed`).toBe('computed')
+      expect(row.status, `slip ${row.id} remains settled`).toBe('settled')
     }
-
-    const settlements = createSettlementService()
-    const second = await settlements.assemble(
-      { pay_cycle_id: world.cycleId, person_id: world.personId },
-      CTX,
-    )
-    expect(second.settlement.net, '100.0000 (April) + 90.0000 (May, overridden) = 190.0000').toBe(
-      '190.0000',
-    )
-    const resettled = await settlements.settle(second.settlement.id, CTX)
-    expect(
-      resettled.settlement.net_payable,
-      'identical to the first-half case: pre-override 200.00 minus 10.00 = 190.00',
-    ).toBe('190.00')
   })
 
   it('override on a slip that was never settled supersedes nothing and throws nothing', async () => {

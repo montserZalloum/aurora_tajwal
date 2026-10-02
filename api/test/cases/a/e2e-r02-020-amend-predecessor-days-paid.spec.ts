@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createContractService } from '../../../src/kernel/identity/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { PERMISSIONS } from '../../authz/matrix.js'
@@ -13,6 +14,7 @@ import {
   seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -102,6 +104,8 @@ async function seedMonth(closeInstead: boolean) {
     )
     successorId = result.successor.id
   }
+  await createClassificationRunner().run({ scope: 'person', ref: month.person.id, period: P5_PERIOD_MAY }, CTX)
+  await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
   const period = await seedAccountingPeriodFixture({
     departmentId: month.department.id,
     yearMonth: P5_PERIOD_MAY,

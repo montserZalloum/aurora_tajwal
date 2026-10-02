@@ -33,7 +33,7 @@ export type ChainScopeKind = (typeof CHAIN_SCOPE_KINDS)[number]
  * client" (FR-WFL-4) and which is terminal (`payroll_intake`). `custom` covers a
  * station a client's own chain needs that fits none of the other four — spec §1.1.
  */
-export const STATION_KINDS = ['supervisor', 'client_rep', 'hr', 'payroll_intake', 'custom'] as const
+export const STATION_KINDS = ['preparer', 'supervisor', 'client_rep', 'hr', 'payroll_intake', 'custom'] as const
 export type StationKind = (typeof STATION_KINDS)[number]
 
 /**
@@ -54,6 +54,7 @@ export const STATION_GATE_LABEL_AR = {
  *  object can be the subject of — spec §1.1, §2.3. */
 export const APPROVAL_SUBJECT_KINDS = [
   'attendance_record',
+  'daily_sheet',
   'accounting_period',
   'leave_request',
   'advance',
@@ -61,6 +62,7 @@ export const APPROVAL_SUBJECT_KINDS = [
 export type ApprovalSubjectKind = (typeof APPROVAL_SUBJECT_KINDS)[number]
 export const APPROVAL_SUBJECT_KIND_LABEL_AR = {
   attendance_record: 'سجل حضور',
+  daily_sheet: 'كشف يومي',
   accounting_period: 'فترة محاسبية',
   leave_request: 'طلب إجازة',
   advance: 'سلفة',
@@ -68,7 +70,7 @@ export const APPROVAL_SUBJECT_KIND_LABEL_AR = {
 
 /** `approval_action.decision` (0601). `reopen`/`propose`/`withdraw` cover the payroll
  *  object's own lifecycle (spec §2.3, §2.7); `approve`/`reject` cover a station. */
-export const APPROVAL_DECISIONS = ['approve', 'reject', 'reopen', 'propose', 'withdraw'] as const
+export const APPROVAL_DECISIONS = ['approve', 'reject', 'reopen', 'propose', 'withdraw', 'submit'] as const
 export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number]
 export const APPROVAL_DECISION_LABEL_AR = {
   approve: 'اعتماد',
@@ -76,21 +78,8 @@ export const APPROVAL_DECISION_LABEL_AR = {
   reopen: 'إعادة فتح',
   propose: 'اقتراح',
   withdraw: 'سحب',
+  submit: 'إرسال للاعتماد',
 } as const satisfies Record<ApprovalDecision, string>
-
-// ─────────────────────────────────────────────────────── the client track
-
-/** `client_approval.state` (0601). `not_required` is the row's own answer to "does
- *  this record even have a client item" — the chain has no `client_approval_enabled`
- *  station, so nothing opens (spec §1.1, §2.4). */
-export const CLIENT_APPROVAL_STATES = [
-  'pending',
-  'approved',
-  'rejected',
-  'reopened',
-  'not_required',
-] as const
-export type ClientApprovalState = (typeof CLIENT_APPROVAL_STATES)[number]
 
 // ─────────────────────────────────────────────────────────── notifications
 
@@ -121,6 +110,10 @@ export const NOTIFICATION_KINDS = [
   'classification_missing',
   /** Phase 8: a requested report has completed or failed. */
   'report_ready',
+  /** PD-658: an in-chain attendance sheet changed after submission. */
+  'approval_changed',
+  /** A daily sheet has reached a new approval station (P5a). */
+  'approval_arrived',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -128,6 +121,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 export const NOTIFICATION_ENTITY_TYPES = [
   'approval_station',
   'attendance_record',
+  'daily_sheet',
   'accounting_period',
   'device',
   'user_account',
@@ -144,6 +138,7 @@ export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number]
 export const NOTIFICATION_ENTITY_TYPE_LABEL_AR = {
   approval_station: 'محطة الاعتماد',
   attendance_record: 'سجل الدوام',
+  daily_sheet: 'كشف يومي',
   accounting_period: 'الفترة المحاسبية',
   device: 'الجهاز',
   user_account: 'حساب المستخدم',
@@ -211,7 +206,6 @@ export const stationKind = z.enum(STATION_KINDS)
 export const stationGate = z.enum(STATION_GATES)
 export const approvalSubjectKind = z.enum(APPROVAL_SUBJECT_KINDS)
 export const approvalDecision = z.enum(APPROVAL_DECISIONS)
-export const clientApprovalState = z.enum(CLIENT_APPROVAL_STATES)
 export const notificationKind = z.enum(NOTIFICATION_KINDS)
 export const notificationEntityType = z.enum(NOTIFICATION_ENTITY_TYPES)
 export const notificationSeverity = z.enum(NOTIFICATION_SEVERITIES)

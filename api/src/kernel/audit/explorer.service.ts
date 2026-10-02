@@ -140,7 +140,7 @@ const ENTITY_SEARCH_SQL: Record<AuditExplorerKind, string> = {
     SELECT 'user_account'::text AS type, u.id,
            u.display_name AS label_ar
       FROM user_account u
-     WHERE u.legal_entity_id = $1
+     WHERE u.legal_entity_id = $1 AND u.is_system = false
        AND ($2::text IS NULL OR strpos(lower(concat_ws(' ', u.id, u.display_name, u.login)), lower($2)) > 0)
   `,
   rule_set: `
@@ -500,7 +500,8 @@ export function createAuditExplorerService(): AuditExplorerService {
       const result = await appPool().query<{ id: string; display_name: string }>(
         // Driven from the (few) accounts, probing audit_event_actor per account: a DISTINCT over
         // audit_event would scan every partition of three years of events (gate §4's timeline budget).
-        `SELECT actor.id, actor.display_name
+        `SELECT actor.id,
+                CASE WHEN actor.is_system THEN 'النظام' ELSE actor.display_name END AS display_name
            FROM user_account actor
           WHERE actor.legal_entity_id = $1
             AND EXISTS (SELECT 1 FROM audit_event event
@@ -580,7 +581,8 @@ export function createAuditExplorerService(): AuditExplorerService {
              FROM audit_event a
             WHERE ${where}
          ), page AS (
-           SELECT a.id, a.at, a.actor_id, actor.display_name AS actor_display_name,
+           SELECT a.id, a.at, a.actor_id,
+                  CASE WHEN actor.is_system THEN 'النظام' ELSE actor.display_name END AS actor_display_name,
                   a.actor_role, a.realm, host(a.ip) AS ip, a.station, a.request_id,
                   a.entity_type, a.entity_id, a.action, a.before, a.after,
                   a.reason, a.reason_code_id, reason_code.name_ar AS reason_name_ar

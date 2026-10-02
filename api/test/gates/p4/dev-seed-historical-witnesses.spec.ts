@@ -351,7 +351,9 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
         after,
         'a second `pnpm db:seed` moved a witness id, count or value — the historical fixtures are not idempotent',
       ).toEqual(before)
-    })
+      // The body runs a second full seedAll(), like its beforeEach: same 300 s budget. The seed drives
+      // approvals through the engine since PD-650/656 (snapshots + fingerprints), so it outgrew 30 s under load.
+    }, 300_000)
 
     afterAll(async () => {
       await truncateAll()

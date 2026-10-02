@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createAccountingPeriodService, createPayrollOverrideService, createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { createAdvanceService } from '../../../src/money/payroll/advances.factories.js'
 import { createPayrollSlipReadService } from '../../../src/money/payroll/run/reads.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
@@ -365,6 +366,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       [suspendedRun.run_id, month.person.id],
     )
     expect(suspended[0]).toMatchObject({ run_status: 'completed', slip_status: 'suspended', halt_reason: 'negative_net_suspended', net: '0.0000', decision_lines: '0' })
+    await runs.freeze(suspendedRun.run_id, CTX)
     await expect(createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX))
       .rejects.toMatchObject({ status: 409 })
     const { rows: openItem } = await ownerPool().query<{ status: string; amount: string }>(
@@ -623,8 +625,13 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       `SELECT status FROM payroll_run WHERE id = $1`, [consumedRun.run_id],
     )
     expect(status[0]?.status).toBe('completed')
+    await createPayrollRunService().freeze(consumedRun.run_id, CTX)
+    const { rows: frozenStatus } = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM payroll_run WHERE id = $1`, [consumedRun.run_id],
+    )
+    expect(frozenStatus[0]?.status).toBe('frozen')
 
-    await expect(voidAppliedDecision(overrideId), 'a completed payment version has consumed this obligation')
+    await expect(voidAppliedDecision(overrideId), 'a frozen payment version has consumed this obligation')
       .rejects.toMatchObject({ code: 'NegativeNetDecisionLocked', status: 409 })
     const { rows: unchanged } = await ownerPool().query<{ override_status: string; carry_status: string }>(
       `SELECT o.status AS override_status, c.status AS carry_status
@@ -633,5 +640,136 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       [overrideId],
     )
     expect(unchanged[0]).toMatchObject({ override_status: 'applied', carry_status: 'active' })
+  })
+
+  it('releases an advance repayment from a halted run before the carry-forward payment version', async () => {
+    await seedPayrollRuleLayer()
+    await loadPayrollReasonCodes()
+    const negative = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      ssRegisteredWage: '2025.7026',
+      ssEnrolled: true,
+      workedDays: [4, 5, 6, 7],
+    })
+    const dueWorker = await seedPayrollMonthFixture({
+      org: negative.org,
+      departmentId: negative.department.id,
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '2000.0000',
+      hoursPerDay: 8,
+      ssRegisteredWage: '2000.0000',
+      ssEnrolled: true,
+    })
+    const period = await seedAccountingPeriodFixture({
+      departmentId: negative.department.id,
+      yearMonth: P5_PERIOD_MAY,
+    })
+
+    const advances = createAdvanceService()
+    const requested = await advances.request({
+      person_id: dueWorker.person.id,
+      requested_amount: '250.0000',
+      pay_cycle_id: null,
+      request_window_id: null,
+      statement_ref: null,
+      issue_date: '2026-04-15',
+      first_due_period: P5_PERIOD_MAY,
+      instalment_mode: 'count',
+      instalment_count: 1,
+      instalment_amount: null,
+    }, CTX)
+    const advanceId = requested.advance.id
+    await advances.review(advanceId, { approved_amount: null, note: null }, CTX)
+    await advances.approve(advanceId, { note: null }, CTX)
+    await advances.voucher(advanceId, { voucher_no: 'P5-PD656-HALT-ADV-250', statement_ref: null }, CTX)
+    await advances.disburse(advanceId, { channel: 'bank' }, CTX)
+
+    const runs = createPayrollRunService()
+    const first = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
+    const { rows: firstRun } = await ownerPool().query<{ status: string }>(
+      `SELECT status FROM payroll_run WHERE id = $1`,
+      [first.run_id],
+    )
+    const { rows: negativeSlip } = await ownerPool().query<{ net: string }>(
+      `SELECT SUM(net)::text AS net FROM payslip WHERE payroll_run_id = $1 AND person_id = $2`,
+      [first.run_id, negative.person.id],
+    )
+    expect(firstRun[0]?.status).toBe('halted')
+    expect(negativeSlip[0]?.net).toBe('-59.6200')
+
+    const { rows: firstPosting } = await ownerPool().query<{ payroll_run_id: string; amount: string }>(
+      `SELECT p.payroll_run_id, pl.amount::text AS amount
+         FROM advance_installment ai
+         JOIN payslip_line pl ON pl.id = ai.posted_payslip_line_id
+         JOIN payslip p ON p.id = pl.payslip_id
+        WHERE ai.advance_id = $1 AND ai.sequence = 1`,
+      [advanceId],
+    )
+    expect(firstPosting[0]).toEqual({ payroll_run_id: first.run_id, amount: '250.0000' })
+
+    await appliedDecision(negative.person.id, P5_PERIOD_MAY, negativeSlip[0]!.net.slice(1), 'RC-P08')
+    const retry = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, CTX)
+    const { rows: retryLines } = await ownerPool().query<{ count: string; amount: string }>(
+      `SELECT count(*)::text AS count, COALESCE(sum(l.amount), 0)::text AS amount
+         FROM payslip p JOIN payslip_line l ON l.payslip_id = p.id
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2 AND l.line_type = 'advance_repayment'`,
+      [retry.run_id, dueWorker.person.id],
+    )
+    expect(retryLines[0], 'PD-394: the due whole instalment is recalculated once in the successor run')
+      .toEqual({ count: '1', amount: '250.0000' })
+
+    const { rows: currentPosting } = await ownerPool().query<{ payroll_run_id: string; amount: string }>(
+      `SELECT p.payroll_run_id, pl.amount::text AS amount
+         FROM advance_installment ai
+         JOIN payslip_line pl ON pl.id = ai.posted_payslip_line_id
+         JOIN payslip p ON p.id = pl.payslip_id
+        WHERE ai.advance_id = $1 AND ai.sequence = 1`,
+      [advanceId],
+    )
+    expect(currentPosting[0]).toEqual({ payroll_run_id: retry.run_id, amount: '250.0000' })
+    const { rows: deductionLedger } = await ownerPool().query<{
+      status: string
+      payroll_run_id: string
+      payslip_line_id: string | null
+    }>(
+      `SELECT status, payroll_run_id, payslip_line_id
+         FROM person_month_deduction
+        WHERE person_id = $1 AND year_month = $2 AND line_type = 'advance_repayment'`,
+      [dueWorker.person.id, P5_PERIOD_MAY],
+    )
+    expect(deductionLedger, 'PD-388 keeps one person-month deduction row').toHaveLength(1)
+    expect(deductionLedger[0]?.status).toBe('posted')
+    expect(deductionLedger[0]?.payroll_run_id).toBe(retry.run_id)
+    expect(deductionLedger[0]?.payslip_line_id).toBeTruthy()
+
+    await runs.freeze(retry.run_id, CTX)
+    const { rows: runSlip } = await ownerPool().query<{
+      net: string
+      deductions: string
+      truncated_net: string
+      repayment_count: string
+    }>(
+      `SELECT p.net::text AS net, p.deductions::text AS deductions,
+              trunc(p.net, 2)::text AS truncated_net,
+              (SELECT count(*)::text FROM payslip_line l
+                WHERE l.payslip_id = p.id AND l.line_type = 'advance_repayment') AS repayment_count
+         FROM payslip p
+        WHERE p.payroll_run_id = $1 AND p.person_id = $2`,
+      [retry.run_id, dueWorker.person.id],
+    )
+    expect(runSlip[0]?.repayment_count).toBe('1')
+
+    const settlements = createSettlementService()
+    const assembled = await settlements.assemble({ period: P5_PERIOD_MAY, person_id: dueWorker.person.id }, CTX)
+    const settled = await settlements.settle(assembled.settlement.id, CTX)
+    expect(settled.settlement.deductions).toBe(runSlip[0]?.deductions)
+    expect(settled.settlement.net).toBe(runSlip[0]?.net)
+    expect(settled.settlement.net_payable).toBe(runSlip[0]?.truncated_net)
   })
 })
