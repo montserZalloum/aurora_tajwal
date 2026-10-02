@@ -7,6 +7,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import { contractSubject } from '../../../kernel/identity/index.js'
+import { leaveDayPayPercentage } from '../../../kernel/leave/tier-pct.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
@@ -140,37 +141,16 @@ async function resolveLeavePolicy(
   }
 }
 
-/** The type's own unconditional ladder — the fallback when no rule declares a pct. */
-async function typeTierPct(leaveTypeId: string, dayIndex: number): Promise<string | null> {
-  const { rows } = await appPool().query<{ pay_percentage: string }>(
-    `SELECT pay_percentage::text AS pay_percentage
-       FROM leave_tier
-      WHERE leave_type_id = $1 AND condition_kind = 'none' AND archived_at IS NULL
-        AND from_day <= $2 AND (to_day IS NULL OR to_day >= $2)
-      ORDER BY sequence
-      LIMIT 1`,
-    [leaveTypeId, dayIndex],
-  )
-  return rows[0]?.pay_percentage ?? null
-}
-
-type SickTier = { from_day: number; to_day: number | null; pay_percentage: string }
-
-function sickTierPct(parameters: Record<string, unknown>, dayIndex: number): string | null {
-  const tiers = parameters['sick_tiers']
-  if (!Array.isArray(tiers)) return null
-  const declared = tiers as SickTier[]
-  const tier = declared.find(
-    (candidate) => dayIndex >= candidate.from_day && (candidate.to_day === null || dayIndex <= candidate.to_day),
-  )
-  return tier?.pay_percentage ?? null
-}
-
 /**
  * The percentage for day `index` (1-based). A decided request carries `tier_applied`
  * (written by `decide()`); a directly-seeded approved request does not, so the schedule
  * is resolved from the `leave_policy` rule (Tadamon's 50 % profile) or the type's own
  * ladder.
+ *
+ * DELEGATED to `kernel/leave/tier-pct.ts` (WS-X1, PD-673 §12.3b): `operations/attendance`'s
+ * day fact needs the SAME paid/unpaid answer for the SS day count and may not import this
+ * module (CONVENTIONS §1), so the resolution moved to a neutral module and both call it.
+ * One implementation — the ladder order is unchanged.
  */
 async function tierPctFor(
   request: RequestRow,
@@ -178,17 +158,13 @@ async function tierPctFor(
   policy: { parameters: Record<string, unknown> },
   index: number,
 ): Promise<string> {
-  const applied = request.tier_applied
-  if (Array.isArray(applied) && applied.length >= index) {
-    const entry = applied[index - 1]
-    if (entry && typeof entry['pct'] === 'string') return entry['pct']
-    if (entry && typeof entry['pay_percentage'] === 'string') return entry['pay_percentage']
-  }
-  if (type.code.toLowerCase() === 'sick') {
-    const fromRule = sickTierPct(policy.parameters, index)
-    if (fromRule !== null) return fromRule
-  }
-  return (await typeTierPct(type.id, index)) ?? '100.00'
+  return await leaveDayPayPercentage(appPool(), {
+    tierApplied: request.tier_applied,
+    leaveTypeId: type.id,
+    typeCode: type.code,
+    policyParameters: policy.parameters,
+    dayIndex: index,
+  })
 }
 
 export function createLeavePayCalculator(): LeavePayCalculator {

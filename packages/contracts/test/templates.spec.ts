@@ -154,6 +154,11 @@ describe('phase 5 · v2 schemas ship the spec §3 defaults', () => {
       employee_rate: '0.0750',
       employer_rate: '0.1425',
       pot_source: 'registered_wage',
+      // PD-673 §12.3a — the entitled, non-attended states counted for an ATTENDANCE-BASED
+      // contract. The default is the EMPTY list on purpose: BR-9b counts `attendance_record`
+      // days only, so shipping this key changes no existing SS outcome. A fixed-pay exempt
+      // contract is NOT governed by it (§12.3b counts its entitled days unconditionally).
+      counted_entitled_states: [],
     })
   })
 

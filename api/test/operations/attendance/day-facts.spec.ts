@@ -296,7 +296,14 @@ describe('attendance day facts — absence, and the days that can never be one',
     expect((await factOn(ctx, contract.id, dateOf(JULY, 13))).status).toBe('leave')
 
     const exempt = await coveredContract({ n: 2, fingerprintExempt: true })
-    expect((await factOn(ctx, exempt.contract.id, DAY)).status).toBe('exempt')
+    // PD-673 R9 / §12.0 — `exempt` now comes from the ONE dated, per-contract predicate, not
+    // from the bare person flag: a flagged person is exempt only when their contract is
+    // `monthly` AND the resolved `fingerprint_exempt_policy` is `fixed_salary_no_premiums`.
+    // This spec's rule set carries no exempt policy rule at all, so the predicate reads
+    // `policy_missing_on_date` — a CONFIGURATION CONFLICT (OD-6), which is attendance-based
+    // and therefore judgeable as an absence. The exempt half itself is pinned in
+    // `fixed-pay-exempt.spec.ts` and end to end in `gates/inout/exempt.spec.ts`.
+    expect((await factOn(ctx, exempt.contract.id, DAY)).status).toBe('absent')
 
     const late = await seedContractFixture({ n: 3, effectiveFrom: dateOf(JULY, 20) })
     expect((await factOn(ctx, late.id, DAY)).status).toBe('not_employed')

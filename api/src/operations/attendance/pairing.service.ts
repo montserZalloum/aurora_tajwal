@@ -17,6 +17,7 @@ import {
   type RosterWindowLookup,
 } from './cleaning/state-machine.js'
 import { loadBatchStreams, type StreamPunch } from './cleaning/streams.js'
+import { fullyExemptPeople } from './facts/fixed-pay-exempt.js'
 import { resolvePairedUnpairedPunchItems } from './queues/paired-punch-queue-reconciliation.js'
 import type { BatchStreamScope, PairingRule, PairingService, PairingSummary } from './index.js'
 
@@ -376,8 +377,32 @@ export class PgPairingService implements PairingService {
 
       const items: Array<QueueItemWrite<'unpaired_punch' | 'orphan_out' | 'over_20h_span'>> = []
 
+      // PD-673 R9 / §12.1 — pairing has no contract, so it skips the punch-keyed items only
+      // when EVERY live contract of the person on the punch date passes `isFixedPayExempt`.
+      // A punch with no resolved person cannot be exempted, so it is raised. One batched
+      // lookup for the whole import: a device file carries thousands of punches from a few
+      // hundred people, and the answer is a per-person-date property, not a per-punch one.
+      const exemptPeople = await fullyExemptPeople(
+        [
+          ...allUnpaired.map((punch) => ({
+            personId: punch.personId,
+            date: toBusinessDate(new Date(punch.punchedAt)),
+          })),
+          ...allOrphanOut.map((punch) => ({
+            personId: punch.personId,
+            date: toBusinessDate(new Date(punch.punchedAt)),
+          })),
+          ...persistable
+            .filter((shift) => shift.over20h)
+            .map((shift) => ({ personId: shift.inPunch.personId, date: shift.entryDate })),
+        ].filter((entry): entry is { personId: string; date: string } => entry.personId !== null),
+      )
+      const exemptPunch = (personId: string | null, date: string): boolean =>
+        personId !== null && exemptPeople.get(`${personId}|${date}`) === true
+
       for (const punch of allUnpaired) {
         const entryDate = toBusinessDate(new Date(punch.punchedAt))
+        if (exemptPunch(punch.personId, entryDate)) continue
         const window = punch.personId ? await rosterWindowEndFor(punch.personId, entryDate) : null
         items.push({
           kind: 'unpaired_punch',
@@ -395,6 +420,7 @@ export class PgPairingService implements PairingService {
       }
       for (const punch of allOrphanOut) {
         const entryDate = toBusinessDate(new Date(punch.punchedAt))
+        if (exemptPunch(punch.personId, entryDate)) continue
         items.push({
           kind: 'orphan_out',
           subjectRef: { punch_event_id: punch.id },
@@ -410,6 +436,7 @@ export class PgPairingService implements PairingService {
         if (!shift.over20h) continue
         const pairId = pairIdByShift.get(shift)
         if (!pairId) continue
+        if (exemptPunch(shift.inPunch.personId, shift.entryDate)) continue
         items.push({
           kind: 'over_20h_span',
           subjectRef: { punch_pair_id: pairId },

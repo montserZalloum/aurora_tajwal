@@ -95,6 +95,14 @@ export type AttendanceDayFact = {
   lateness: LatenessFact | null
   /** Set on a present day whose lateness could NOT be measured, saying why. */
   lateness_not_assessed: LatenessNotAssessedReason | null
+  /**
+   * PD-673 §12.3 — is this a PAID leave day? `null` when the day is not leave.
+   *
+   * `status = 'leave'` does not distinguish paid from unpaid, and study §12.3b needs the
+   * difference: a fixed-pay exempt contract counts every employed day EXCEPT unpaid leave,
+   * so the SS day count reads this instead of re-deriving the leave type.
+   */
+  leave_paid: boolean | null
 }
 
 /** A month of day facts, counted. Days are contract-days; the person's root sums its contracts. */

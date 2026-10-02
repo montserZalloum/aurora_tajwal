@@ -90,6 +90,7 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
     pending_reasons: [],
     lateness: null,
     lateness_not_assessed: null,
+    leave_paid: null,
   },
 }
 

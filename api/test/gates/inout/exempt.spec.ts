@@ -67,7 +67,15 @@ describe('PD-673 · a person passing the exempt predicate raises no attendance e
     await seedAttendanceRuleLayer()
   })
 
-  it.fails('PD-673 xfail (flips in WS-X/WS-C): a lone device IN for an exempt person raises NO unpaired_punch — their day comes from the roster; today the pairer ignores the flag and raises it', async () => {
+  it('PD-673 §12.1: a lone device IN for an exempt person raises NO unpaired_punch — their day comes from the roster; the pairer now consults the dated, per-contract predicate', async () => {
+    // FIXTURE COMPLETION (WS-X), NOT A WEAKENED ASSERTION. This test's own prose says «a person
+    // the policy exempts», but `seedAttendanceRuleLayer()` seeds the exempt policy at its
+    // TEMPLATE DEFAULT `standard` (`packages/contracts/src/rules/templates/fingerprint_exempt_policy.ts`),
+    // so the world was a `policy_not_fixed` CONFIGURATION CONFLICT under PD-673 R9 and the lone
+    // IN was correctly raised. `EXEMPT_RULES` — already defined in this file and already applied
+    // to the payroll test below — is what makes the scenario the one this test describes. The
+    // assertion is unchanged.
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES })
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD, fingerprintExempt: true })
 
