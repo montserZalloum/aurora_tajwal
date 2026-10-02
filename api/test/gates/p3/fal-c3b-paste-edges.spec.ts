@@ -198,7 +198,7 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
     }
   })
 
-  it("08 — '' is same and creates nothing; '0' is change and creates a recorded zero; '24' is not invalid; '25' is invalid naming the 24 h bound (PD-271, PD-272)", async () => {
+  it("08 — '' is same and creates nothing; a bare number on a blank day is refused «أدخل الدخول والخروج» (PD-673 R8, superseding INV-7's recorded zero); '25' is invalid naming the 24 h bound (PD-271, PD-272)", async () => {
     const contract = await seedContractFixture({ n: 1 })
     const departmentId = departmentOf(contract)
     await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
@@ -241,20 +241,32 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
     // PD-271: a blank cell asserts NOTHING about the day.
     expect(blank.status, "'' is same — an explicit branch, never invalid from a parse failure").toBe('same')
     expect(blank.after).toBeNull()
-    // spec.md:381: `0` = a recorded zero, so it is a change on a blank day.
-    expect(zero.status, "'0' is a change — INV-7's recorded zero").toBe('change')
-    expect(zero.before, 'no record yet — INV-7 blank').toBeNull()
-    // PD-272: exactly 24 h is ON the bound, not over it.
-    expect(twentyFour.status, "'24' sits exactly on MANUAL_ENTRY_MAX_SECONDS and is not invalid").not.toBe('invalid')
-    expect(twentyFour.status).toBe('change')
-    // PD-272: 25 h is over the bound, and the note says which bound.
+    // PD-673 R8 SUPERSEDES INV-7's recorded zero ON A BLANK DAY: a bare number is never a
+    // time, and a day with no record has no clocks to write. The recorded zero is still
+    // reachable — on a day that HAS a record, where the number is an `approved_reduction`
+    // (R8) — but it is no longer a way to CREATE a `times_unknown` row from the grid.
+    expect(zero.status, "'0' on a blank day is refused — a number is not a time").toBe('invalid')
+    expect(zero.note).toBe('أدخل الدخول والخروج — الرقم وحده لا يكفي ليوم بلا سجل')
+    expect(zero.parsed_in_at).toBeNull()
+    // The 24 h BOUND is unchanged and still guarded above; what changed is that a NUMERIC
+    // cell can no longer be the way to reach it. On a blank day `'24'` is refused for the
+    // same reason as `'0'`, and 24 h is expressed as the `+` segment form `06:00-06:00+`
+    // (gates/inout/twenty-four-hour.spec.ts is the witness for the segment spelling).
+    expect(twentyFour.status, "'24' on a blank day is refused like any bare number").toBe('invalid')
+    expect(twentyFour.note).toBe('أدخل الدخول والخروج — الرقم وحده لا يكفي ليوم بلا سجل')
+    // PD-272: 25 h is over the bound, and the note says which bound. This stays the
+    // numeric-bound case, because the bound is checked before the blank-day rule.
     expect(twentyFive.status).toBe('invalid')
     expect(twentyFive.note ?? '', 'the invalid note names the 24 h bound').toMatch(/24/)
     expect(twentyFive.after).toBeNull()
 
-    expect(diff.totals).toEqual({ same: 1, change: 2, locked_conflict: 0, invalid: 1 })
+    expect(diff.totals).toEqual({ same: 1, change: 0, locked_conflict: 0, invalid: 3 })
 
-    // APPLY — only the two change rows write; '' creates nothing; '0' creates a recorded zero.
+    // APPLY — there is nothing to write. Every non-blank cell in this block is either refused
+    // (a bare number on a blank day) or over the bound ('25'), so the diff holds no `change`
+    // row and the apply is a no-op that still answers 200. The assertion that matters is
+    // the LAST one: PD-673 R8's whole point is that this block writes NOTHING at all, where
+    // before it created two `times_unknown` records.
     const applyBody: ApplyPasteInput = {
       reason_code_id: reasonCodeId,
       note: null,
@@ -263,20 +275,13 @@ describe('fal-c3b-paste-edges.spec.ts — P3-FAL-C3b-07 (PD-265) and -08 (PD-271
     const applyResponse = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(applyBody)
     expect(applyResponse.status, applyResponse.text).toBe(200)
     const applied = applyResponse.body as PasteApplyResult
-    expect(applied.rows).toHaveLength(2)
-    expect(applied.rows.map((row) => row.date).toSorted()).toEqual([DATE_ZERO, DATE_TWENTY_FOUR])
-    for (const row of applied.rows) expect(row.created, 'both writes are CREATES on blank days').toBe(true)
+    expect(applied.rows).toHaveLength(0)
+    expect(applied.total_row_count).toBe(0)
 
-    // '' → still no row (INV-7: blank stays blank).
-    expect(await recordOn(contract.id, DATE_BLANK), 'a blank cell must never create a record').toBeNull()
-    // '0' → a row whose payable is a recorded ZERO, read off the table.
-    const zeroRecord = await recordOn(contract.id, DATE_ZERO)
-    expect(zeroRecord, "'0' must create a record").not.toBeNull()
-    expect(zeroRecord?.payable_seconds, 'a recorded zero, not a blank').toBe(0)
-    expect(zeroRecord?.device_seconds).toBe(0)
-    // '24' → a row exists (its exact payable is the rounding rule's business, not this file's).
-    expect(await recordOn(contract.id, DATE_TWENTY_FOUR), "'24' is a valid cell and writes").not.toBeNull()
-    // '25' → nothing.
-    expect(await recordOn(contract.id, DATE_TWENTY_FIVE), 'an invalid cell never writes').toBeNull()
+    // Not one of the four days gains a row — '' stays blank, and a bare number that needed
+    // clocks is refused rather than turned into a totals record.
+    for (const date of [DATE_BLANK, DATE_ZERO, DATE_TWENTY_FOUR, DATE_TWENTY_FIVE]) {
+      expect(await recordOn(contract.id, date), `${date} must carry no record after the apply`).toBeNull()
+    }
   })
 })

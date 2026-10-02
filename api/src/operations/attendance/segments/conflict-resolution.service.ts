@@ -188,7 +188,7 @@ async function departmentOf(tx: Tx, contractId: string): Promise<string | null> 
  * (`attendance_payable_only_by_layer()`, 0301) and moves only through
  * `createPayableService().payable()`, which joins the ambient transaction (PD-110).
  */
-async function rederiveSegmentSeconds(tx: Tx, personId: string, contractId: string, entryDate: string): Promise<number> {
+export async function rederiveSegmentSeconds(tx: Tx, personId: string, contractId: string, entryDate: string): Promise<number> {
   const { rows } = await tx.query<{ total: number }>(
     `SELECT COALESCE(SUM(duration_seconds), 0)::int AS total
        FROM punch_pair
@@ -214,7 +214,7 @@ async function rederiveSegmentSeconds(tx: Tx, personId: string, contractId: stri
  * the PREVIOUS value instead is how a `مقترح` record keeps its badge after every segment on
  * it became device evidence — which FR-ATT-11 exists to prevent.
  */
-async function rederiveSourceFlag(tx: Tx, personId: string, contractId: string, entryDate: string): Promise<SourceFlag> {
+export async function rederiveSourceFlag(tx: Tx, personId: string, contractId: string, entryDate: string): Promise<SourceFlag> {
   const { rows } = await tx.query<{ origin: SegmentOrigin }>(
     `SELECT origin FROM punch_pair
       WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
