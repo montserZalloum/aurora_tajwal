@@ -37,15 +37,6 @@ import { TESTIDS } from '../../src/testids'
 const HERE = dirname(fileURLToPath(import.meta.url))
 /** The page's own source, for the guard that it derives no duration of its own. */
 const SOURCE = resolve(HERE, '../../src/pages/attendance/T16ApprovalInbox.tsx')
-/** The T-16-local selectors `testids.ts` does not own (a split day needs one id per period). */
-const LOCAL = {
-  workerSegments: 't16-worker-segments',
-  segmentAdd: 't16-segment-add',
-  segmentEndsNextDay: 't16-segment-ends-next-day',
-  segmentIn: 't16-segment-in',
-  segmentOut: 't16-segment-out',
-  segmentRemove: 't16-segment-remove',
-} as const
 const at = (child: string, index: number | string) => `${child}-${index}`
 
 const T16 = SCREENS.find((entry) => entry.id === 'T-16')!
@@ -275,6 +266,9 @@ function detailFor(sheetId: string, patch: Partial<DailySheetApprovalResponse> =
       unauthorised_overtime_seconds: 0,
       source_flag: 'manual',
       version: 3,
+      // R9: an ordinary timed row is not fixed-pay exempt, and the screen says «بلا أوقات»
+      // for a row with no segments only because of this `false`.
+      contract_exempt: false,
     }],
     ...patch,
   }
@@ -680,7 +674,7 @@ describe('T-16 attendance approval inbox', () => {
     await openReturnedSheet()
 
     // A first-in/last-out pair cannot say «he was away for two hours in the middle».
-    const cells = screen.getByTestId(at(LOCAL.workerSegments, IDS.record))
+    const cells = screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record))
     expect(cells.textContent).toBe('08:00 – 12:00 · من الجهاز   ·   14:00 – 18:00 · يدوي')
     // PD-673 R3: the hours are the server's, and the page holds no seconds-to-hours division
     // at all — the exact walk lives once, in the contracts, and a screen cannot re-derive one.
@@ -695,16 +689,16 @@ describe('T-16 attendance approval inbox', () => {
 
     fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
     const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
-    expect(within(dialog).getByTestId(at(LOCAL.segmentIn, 1)).getAttribute('type')).toBe('time')
-    expect((within(dialog).getByTestId(at(LOCAL.segmentIn, 1)) as HTMLInputElement).value).toBe('08:00')
-    expect((within(dialog).getByTestId(at(LOCAL.segmentOut, 1)) as HTMLInputElement).value).toBe('12:00')
-    expect((within(dialog).getByTestId(at(LOCAL.segmentIn, 2)) as HTMLInputElement).value).toBe('14:00')
+    expect(within(dialog).getByTestId(at(TESTIDS.t16.segmentIn, 1)).getAttribute('type')).toBe('time')
+    expect((within(dialog).getByTestId(at(TESTIDS.t16.segmentIn, 1)) as HTMLInputElement).value).toBe('08:00')
+    expect((within(dialog).getByTestId(at(TESTIDS.t16.segmentOut, 1)) as HTMLInputElement).value).toBe('12:00')
+    expect((within(dialog).getByTestId(at(TESTIDS.t16.segmentIn, 2)) as HTMLInputElement).value).toBe('14:00')
     // «إضافة فترة» is the second half of a split shift, and it names its own period.
-    fireEvent.click(within(dialog).getByTestId(LOCAL.segmentAdd))
-    expect(within(dialog).getByTestId(at(LOCAL.segmentIn, 3))).toBeTruthy()
-    fireEvent.click(within(dialog).getByTestId(at(LOCAL.segmentRemove, 3)))
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.t16.segmentAdd))
+    expect(within(dialog).getByTestId(at(TESTIDS.t16.segmentIn, 3))).toBeTruthy()
+    fireEvent.click(within(dialog).getByTestId(at(TESTIDS.t16.segmentRemove, 3)))
 
-    fireEvent.change(within(dialog).getByTestId(at(LOCAL.segmentOut, 2)), { target: { value: '19:30' } })
+    fireEvent.change(within(dialog).getByTestId(at(TESTIDS.t16.segmentOut, 2)), { target: { value: '19:30' } })
     fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
     fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
 
@@ -732,7 +726,7 @@ describe('T-16 attendance approval inbox', () => {
     // ONE period, so the shared pair ids are the ones this screen owns.
     expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentIn) as HTMLInputElement).value).toBe('06:00')
     expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentOut) as HTMLInputElement).value).toBe('06:00')
-    const nextDay = within(dialog).getByTestId(at(LOCAL.segmentEndsNextDay, 1)) as HTMLInputElement
+    const nextDay = within(dialog).getByTestId(at(TESTIDS.t16.segmentEndsNextDay, 1)) as HTMLInputElement
     expect(nextDay.checked).toBe(true)
 
     fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
@@ -755,13 +749,40 @@ describe('T-16 attendance approval inbox', () => {
     const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
     expect((within(dialog).getByTestId(TESTIDS.t16.editHours) as HTMLInputElement).value).toBe('8.0')
     expect(within(dialog).queryByTestId(TESTIDS.t16.editSegmentIn)).toBeNull()
-    expect(within(dialog).queryByTestId(LOCAL.segmentAdd)).toBeNull()
-    expect(screen.getByTestId(at(LOCAL.workerSegments, IDS.record)).textContent).toBe('بلا أوقات')
+    expect(within(dialog).queryByTestId(TESTIDS.t16.segmentAdd)).toBeNull()
+    expect(screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record)).textContent).toBe('بلا أوقات')
 
     fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
     fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
     await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}`)).toBe(true))
     expect(mock.calls.some((entry) => entry.path === `/api/attendance/${IDS.record}/segments`)).toBe(false)
+    expect(mock.validationFailures).toEqual([])
+  })
+
+  /**
+   * PD-673 R9 on the approval read: a FIXED-PAY EXEMPT contract needs no segments (R1), so its
+   * row reaches this table with `segments: []` and real hours — byte-for-byte the shape of the
+   * legacy totals-only row above. On a sheet a supervisor is about to sign, «معفى من البصمة»
+   * and «بلا أوقات» are different facts, so the row must name which one it is, in the shared
+   * Arabic word, never a boolean, a key or an id.
+   */
+  it('prints «معفى من البصمة» for an exempt contract-day, not the totals-only «بلا أوقات»', async () => {
+    const base = detailFor(IDS.sheetReturned).workers[0]!
+    const mock = installMock({
+      detailPatch: { workers: [{ ...base, segments: [], contract_exempt: true, version: 3 }] },
+    })
+    mount()
+    await openReturnedSheet()
+
+    const cell = screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record))
+    expect(cell.textContent).toBe('معفى من البصمة')
+    // The word is the shared constant, so no screen can spell its own second version of it.
+    expect(readFileSync(SOURCE, 'utf8')).toContain('EXEMPT_AR')
+    // The hours are still the server's and still visible: an exemption changes what the clock
+    // means for this worker, not the number the approver signs.
+    expect(within(screen.getByTestId(TESTIDS.t16.workerRow)).getByText('8.0')).toBeTruthy()
+    // And the raw verdict never reaches the screen.
+    expect(screen.queryByText('true')).toBeNull()
     expect(mock.validationFailures).toEqual([])
   })
 })

@@ -118,6 +118,13 @@ type SheetRow = {
   timesUnknown: boolean
   /** An approved leave day renders «إجازة معتمدة» read-only and produces no command. */
   onLeave: boolean
+  /**
+   * PD-673 R9, on the row rather than on the cell: an exempt contract-day renders «معفى من
+   * البصمة» with nothing to fill (§12.1). Read off the slice's own `contract_exempt`, never
+   * guessed from «no proposal» — the roster rosters everybody, so an exempt day can carry a
+   * proposal and still have no attendance to correct.
+   */
+  contractExempt: boolean
 }
 
 type RowStatus = 'suggested' | 'manual' | 'empty' | 'leave'
@@ -269,6 +276,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onLeave: slice.leave_days.some(
           (l) => l.person_id === contract.person_id && l.date === sheetDate,
         ),
+        contractExempt: rosterDay?.contract_exempt ?? false,
       })
     }
     return out
@@ -522,12 +530,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <SegmentCell
             segments={untouched ? [] : cellSegmentsFor(r, drafts)}
             suggestion={untouched ? (r.suggestedSegments ?? []) : []}
-            // R9 (`contract_exempt`) is NOT ON THE SYNC SLICE — `SliceRosterDay` is a
-            // `SuggestedFillRow` and adding the field would change the shape every stored
-            // `roster_version_hash` covers (grid.ts:776-782, sync.ts:320). Nothing on this
-            // screen may guess it: an exempt contract-day has no attendance to correct, and
-            // inferring it from «no segments» would grey out exactly the wrong rows.
-            contractExempt={false}
+            // PD-673 R9: the exempt signal is ON THE SLICE (`SliceRosterDay.contract_exempt`,
+            // added by WS-E6), read from the same dated predicate the grid and the signed print
+            // use. This used to be a hard `false` with a comment saying the field was absent —
+            // which greys out exactly the wrong rows: an exempt contract-day that the roster
+            // still proposes clocks for looked like a normal working day with nothing typed.
+            contractExempt={r.contractExempt}
             // The tablet holds no attendance of its own for a day: everything it records is
             // still in the outbox. The `legacy` (totals-only) branch is unreachable offline
             // for the same reason the exempt branch is — the slice carries no record.
@@ -546,6 +554,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               edit: TESTIDS.t10.segmentEdit,
               exempt: TESTIDS.t10.exemptRow,
               deviceLink: TESTIDS.t10.deviceLink,
+              splitOpen: TESTIDS.t10.segmentSplitOpen,
             }}
             onAccept={(draft) => acceptDraft(r.contractId, draft)}
             onEdit={() => openSegmentSheet(r)}

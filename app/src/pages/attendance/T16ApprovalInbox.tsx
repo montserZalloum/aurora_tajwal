@@ -37,6 +37,7 @@ import { Timeline } from '../../ui/Page'
 import { TESTIDS, childTestId } from '../../testids'
 import {
   ENDS_NEXT_DAY_AR,
+  EXEMPT_AR,
   NO_TIMES_AR,
   SEGMENT_ORIGIN_AR,
   STARTS_NEXT_DAY_AR,
@@ -54,23 +55,6 @@ const HISTORY_LIMIT = 100
 const ACTION_LABEL: Record<string, string> = { submit: 'أُعيد الإرسال', approve: 'اعتماد', reject: 'إرجاع' }
 
 /**
- * The segment editor's own selectors, local to this page because the shared names in
- * `testids.ts` carry the ONE pair (`t16-edit-segment-in`/`-out`) and a split day needs one id
- * per period. `childTestId` builds them, so the shape is the same one the other compound
- * controls in the app use.
- */
-const T16 = {
-  workerSegments: 't16-worker-segments',
-  segmentRow: 't16-segment-row',
-  segmentIn: 't16-segment-in',
-  segmentOut: 't16-segment-out',
-  segmentAdd: 't16-segment-add',
-  segmentRemove: 't16-segment-remove',
-  segmentEndsNextDay: 't16-segment-ends-next-day',
-  segmentStartsNextDay: 't16-segment-starts-next-day',
-} as const
-
-/**
  * THE HOURS ON THIS PAGE ARE THE SERVER'S, READ BACK — the screen never divides a day-sum into
  * hours (PD-673 R3, study §20). The conversion lives once, inside the contracts' exact-decimal
  * walk, and this page asks it for the same 1 dp the T-1 cell prints. A float division would
@@ -81,9 +65,18 @@ function hoursText(seconds: number): string {
   return Hours.fromSeconds(seconds).toDecimalHours().toDecimalPlaces(1).toFixed(1)
 }
 
-/** The day's own words: one clock pair per period, and WHO vouched for each of them (D2). */
+/**
+ * The day's own words: one clock pair per period, and WHO vouched for each of them (D2).
+ *
+ * PD-673 R9: an EXEMPT contract-day carries no segments because none are required of it, so
+ * without the verdict it prints the same «بلا أوقات» as a legacy totals-only capture and a
+ * supervisor cannot tell «his pay is not measured by the clock» from «nobody timed him» —
+ * on a sheet they are about to sign. The two words come from `segment-rows`, so this screen
+ * never spells an enum key, and an exempt row that DOES carry real punches still shows them:
+ * they are evidence (§12.1), and the hours beside them already carry the pay.
+ */
 function segmentsTextOf(row: DailySheetWorkerApprovalRow): string {
-  if (row.segments.length === 0) return NO_TIMES_AR
+  if (row.segments.length === 0) return row.contract_exempt ? EXEMPT_AR : NO_TIMES_AR
   return row.segments
     .map((segment) => `${ammanClockOf(segment.in_at)} – ${ammanClockOf(segment.out_at)} · ${SEGMENT_ORIGIN_AR[segment.origin]}`)
     .join('   ·   ')
@@ -93,7 +86,7 @@ function segmentsTextOf(row: DailySheetWorkerApprovalRow): string {
 function pairTestIds(index: number, total: number): { inAt: string; outAt: string } {
   return total === 1
     ? { inAt: TESTIDS.t16.editSegmentIn, outAt: TESTIDS.t16.editSegmentOut }
-    : { inAt: childTestId(T16.segmentIn, String(index + 1)), outAt: childTestId(T16.segmentOut, String(index + 1)) }
+    : { inAt: childTestId(TESTIDS.t16.segmentIn, String(index + 1)), outAt: childTestId(TESTIDS.t16.segmentOut, String(index + 1)) }
 }
 
 /** The contracts' refusals, in the words a supervisor can act on. */
@@ -403,7 +396,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'hours', header: 'الساعات', numeric: true, render: (row) => <Num value={hoursText(row.payable_seconds)} bold /> },
     // PD-673 R1: a first-in/last-out pair cannot express a split shift, and a sheet is signed by
     // a person reading it — «08:00–12:00 · 14:00–18:00» is the day; two clocks are not.
-    { key: 'segments', header: 'أوقات الحضور', render: (row) => <span data-testid={childTestId(T16.workerSegments, row.attendance_record_id)}>{segmentsTextOf(row)}</span> },
+    { key: 'segments', header: 'أوقات الحضور', render: (row) => <span data-testid={childTestId(TESTIDS.t16.workerSegments, row.attendance_record_id)}>{segmentsTextOf(row)}</span> },
     { key: 'source', header: 'مصدر الساعات', render: (row) => row.source_flag === 'manual' ? 'إدخال يدوي' : row.source_flag === 'suggested' ? 'مقترح' : 'مسجّل' },
     { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
   ]
@@ -546,11 +539,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {editSegments.map((draft, index) => {
             const ids = pairTestIds(index, editSegments.length)
             return (
-              <div key={index} data-testid={childTestId(T16.segmentRow, String(index + 1))} className="rounded border border-slate-200 bg-slate-50 p-2">
+              <div key={index} data-testid={childTestId(TESTIDS.t16.segmentRow, String(index + 1))} className="rounded border border-slate-200 bg-slate-50 p-2">
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-700">فترة {index + 1}</span>
                   {editSegments.length > 1 && (
-                    <Button data-testid={childTestId(T16.segmentRemove, String(index + 1))} variant="ghost" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setEditSegments((previous) => previous.filter((_, i) => i !== index))}>حذف</Button>
+                    <Button data-testid={childTestId(TESTIDS.t16.segmentRemove, String(index + 1))} variant="ghost" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setEditSegments((previous) => previous.filter((_, i) => i !== index))}>حذف</Button>
                   )}
                 </div>
                 <div className="flex items-end gap-2">
@@ -563,7 +556,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </div>
                 <label className="mt-2 flex min-h-[44px] items-center gap-1.5 text-[11px] text-slate-700">
                   <input
-                    data-testid={childTestId(T16.segmentEndsNextDay, String(index + 1))}
+                    data-testid={childTestId(TESTIDS.t16.segmentEndsNextDay, String(index + 1))}
                     type="checkbox"
                     className="h-4 w-4"
                     checked={draft.ends_next_day}
@@ -577,7 +570,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 {!draft.ends_next_day && isDraftComplete(draft) && draft.out_at > draft.in_at && (
                   <label className="flex min-h-[44px] items-center gap-1.5 text-[11px] text-slate-700">
                     <input
-                      data-testid={childTestId(T16.segmentStartsNextDay, String(index + 1))}
+                      data-testid={childTestId(TESTIDS.t16.segmentStartsNextDay, String(index + 1))}
                       type="checkbox"
                       className="h-4 w-4"
                       checked={draft.starts_next_day}
@@ -590,7 +583,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             )
           })}
         </div>
-        <Button data-testid={T16.segmentAdd} variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setEditSegments((previous) => [...previous, emptyDraft()])}>إضافة فترة</Button>
+        <Button data-testid={TESTIDS.t16.segmentAdd} variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setEditSegments((previous) => [...previous, emptyDraft()])}>إضافة فترة</Button>
         <Field label="سبب التعديل" required>
           <Select data-testid={TESTIDS.t16.editReason} value={editReasonId} onChange={(event) => setEditReasonId(event.target.value)}>
             <option value="">اختر السبب</option>

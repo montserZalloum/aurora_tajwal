@@ -298,6 +298,10 @@ export const TESTIDS = {
     segmentSheet: 'dialog-t2-segments', segmentRow: 't2-segment-row',
     segmentAdd: 't2-segment-add', segmentRemove: 't2-segment-remove',
     segmentEndsNextDay: 't2-segment-ends-next-day', segmentStartsNextDay: 't2-segment-starts-next-day',
+    // A split day (§16/D7) holding 2+ periods: the inline pair is read-only and this strip is
+    // the row's one act — Enter/tap opens the sheet carrying every period. The fast path writes
+    // ONE segment and the server REPLACES the day's set, so offering it here would drop a period.
+    segmentSplitOpen: 't2-segment-split-open',
     segmentSave: 'dialog-confirm', segmentCancel: 'dialog-cancel',
     exemptRow: 't2-exempt', deviceLink: 't2-device-link', conflictBadge: 't2-conflict',
     editDialog: 'dialog-edit-attendance', editHours: 't2-edit-hours', editReason: 't2-edit-reason', editNote: 't2-edit-note',
@@ -305,6 +309,25 @@ export const TESTIDS = {
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
     approvalPath: 't2-approval-path', completedApproval: 't2-completed-approval', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
     routeDestination: 't2-route-destination-1', routeDestinationNext: 't2-route-destination-2',
+  },
+  /**
+   * T-9 «الكشف الموقّع» — the signed-sheet print. The block was screen-local (T09SignedSheet.tsx)
+   * until WS-E6 moved it here, so that ONE file names every screen's selectors: a spec that
+   * reaches for `t9-row` finds it in the same place as `t2-row`, and a rename cannot leave a
+   * second copy behind. The strings are unchanged.
+   */
+  t9: {
+    row: 't9-row',
+    /** One line per period (§16/D7): «08:00 – 12:00» with its origin beside it. */
+    segment: 't9-segment',
+    /** R9: a fixed-pay exempt contract-day prints «معفى من البصمة», never a blank line. */
+    exempt: 't9-exempt',
+    /** PD-126: a legacy totals-only row prints «بلا أوقات» — hours without clocks. */
+    legacyNoTimes: 't9-legacy-no-times',
+    /** A day state that is not attendance (R10): absence, rest, leave. */
+    absent: 't9-absent',
+    /** R8/D3: an adjustment prints on its own line, «تسوية», never as attendance times. */
+    adjustment: 't9-adjustment',
   },
   t16: {
     client: 't16-client', site: 't16-site', department: 't16-department', dateFrom: 't16-date-from', dateTo: 't16-date-to',
@@ -317,6 +340,17 @@ export const TESTIDS = {
     batchReason: 't16-batch-reason', batchDialog: 'dialog-t16-batch', approveDialog: 'dialog-t16-approve',
     rejectDialog: 'dialog-t16-reject', editWorker: 't16-edit-worker', editDialog: 'dialog-t16-edit',
     editHours: 't16-edit-hours', editReason: 't16-edit-reason', editNote: 't16-edit-note', previous: 't16-previous', next: 't16-next',
+    // PD-673 R1, study §20 (T-16): the returned-sheet segment editor's own selectors, one id
+    // per period so a split day (n segments on one day, §16) has a row to hang each pair on.
+    // The strings are unchanged from the screen-local block WS-E6 moved here.
+    workerSegments: 't16-worker-segments',
+    segmentRow: 't16-segment-row',
+    segmentIn: 't16-segment-in',
+    segmentOut: 't16-segment-out',
+    segmentAdd: 't16-segment-add',
+    segmentRemove: 't16-segment-remove',
+    segmentEndsNextDay: 't16-segment-ends-next-day',
+    segmentStartsNextDay: 't16-segment-starts-next-day',
     // PD-673 R1, study §20 (T-16): a returned sheet is corrected with SEGMENTS, so the worker
     // dialog gets the same clock pair and the same «ينتهي في اليوم التالي» switch as T-2. The
     // old `editHours` numeric box stays only for a legacy `times_unknown` row (study §15).
@@ -388,6 +422,9 @@ export const TESTIDS = {
     segmentSheet: 'dialog-t10-segments', segmentRow: 't10-segment-row',
     segmentAdd: 't10-segment-add', segmentRemove: 't10-segment-remove',
     segmentEndsNextDay: 't10-segment-ends-next-day', exemptRow: 't10-exempt', deviceLink: 't10-device-link',
+    // T-2's split-day strip, same strings' meaning: a two-period day never takes the one-pair
+    // fast path, on the tablet any more than on the desk.
+    segmentSplitOpen: 't10-segment-split-open',
   },
   t6: {
     screen: 'screen-t6', pairExisting: 't6-pair-existing', completeOut: 't6-complete-out', completeIn: 't6-complete-in',

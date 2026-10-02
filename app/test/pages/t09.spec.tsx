@@ -14,6 +14,7 @@ import type {
 } from '@tajwal/contracts'
 import T09SignedSheet from '../../src/pages/attendance/T09SignedSheet'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 import { fmtDate } from '../../src/lib/format'
 
 /**
@@ -772,23 +773,15 @@ describe('T-9 prints every fetched row at once, with nothing clicked between mou
 // ── 4. PD-673 R1/R9 — the printed TIMES are segments, and the three empty shapes are three words ──
 
 /**
- * T-9's selectors, MIRRORED from the page's own local `const T9` (T09SignedSheet.tsx).
+ * T-9's selectors, now read from the ONE shared registry rather than mirrored from the page.
  *
- * `app/src/testids.ts` has no `t9` block and that file is not this slice's to edit, so the
- * page declares its own block — which means these VALUES ARE PINNED TWICE, and a rename on
- * either side turns these tests red rather than silently detached. `t02.spec.tsx` imports
- * `TESTIDS` instead and does not have that hazard; when T-9's block lands in `testids.ts`,
- * both copies should collapse into it. That is a deliberate, visible duplication and not an
- * oversight.
+ * This block used to be pinned twice — here and as the page's local `const T9` — so a rename on
+ * either side turned these tests red rather than silently detaching. WS-E6 moved T-9's block into
+ * `app/src/testids.ts` alongside `t2-row` and the rest, which removes the hazard: page and spec now
+ * resolve the same string from the same place, exactly as `t02.spec.tsx` does. The alias keeps the
+ * assertions below reading unchanged.
  */
-const T9_IDS = {
-  row: 't9-row',
-  segment: 't9-segment',
-  exempt: 't9-exempt',
-  legacyNoTimes: 't9-legacy-no-times',
-  absent: 't9-absent',
-  adjustment: 't9-adjustment',
-} as const
+const T9_IDS = TESTIDS.t9
 
 function rowOf(jobNo: string): HTMLElement {
   return screen.getByTestId(`${T9_IDS.row}-${jobNo}`)

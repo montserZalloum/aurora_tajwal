@@ -32,6 +32,7 @@ import {
   loadEffectiveSegmentsForLegalEntity,
   segmentKey,
 } from '../../operations/attendance/segments/effective-segments.js'
+import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
@@ -1995,6 +1996,17 @@ export function createPgApprovalService(): ApprovalService {
           sheet.sheet_date,
           sheet.sheet_date,
         )
+        // PD-673 R9: the §12.0 fixed-pay-exempt verdict per contract-day, batched over the
+        // SAME contract set and for the same reason the segments above are — a per-row read
+        // would be N round trips on one sheet, and this is the identical call T-9's print
+        // makes (`daily-sheet.service.ts:597-610`), so the paper and the inbox cannot disagree
+        // about who is exempt. Absent from the map is NOT exempt: «could not prove it» reads
+        // `false`, because the predicate never grants an exemption it did not establish.
+        const exemptVerdicts = await fixedPayExemptVerdicts(
+          [...new Set(snapshot.rows.map((row) => row.employment_contract_id))],
+          sheet.sheet_date,
+          sheet.sheet_date,
+        )
         const workers: DailySheetWorkerApprovalRow[] = snapshot.rows.map((row) => ({
           attendance_record_id: row.attendance_record_id,
           person_id: row.person_id,
@@ -2018,6 +2030,11 @@ export function createPgApprovalService(): ApprovalService {
           source_flag: row.source_flag,
           version: versions.get(row.attendance_record_id)!,
           segments: sheetSegments.get(segmentKey(row.employment_contract_id, sheet.sheet_date)) ?? [],
+          // Beside the segments, never inside the snapshot row: this is a per-contract-day
+          // READING, so it stays out of `SheetSnapshotRow` and out of the sheet fingerprint —
+          // a field on those rows would change the hash of every already-signed sheet.
+          contract_exempt:
+            exemptVerdicts.get(segmentKey(row.employment_contract_id, sheet.sheet_date))?.exempt ?? false,
         }))
         return {
           daily_sheet_id: sheet.id,
@@ -2362,12 +2379,23 @@ export function createPgApprovalService(): ApprovalService {
         }
         const inboxEntityId = sheetRecords[0]?.legal_entity_id ?? ''
         const inboxDates = [...inboxDateByContract.values()].sort()
-        const inboxSegments = await loadEffectiveSegmentsForLegalEntity(
-          inboxEntityId,
-          inboxContractIds,
-          inboxDates[0] ?? '',
-          inboxDates.at(-1) ?? '',
-        )
+        const [inboxSegments, inboxExemptVerdicts] = await Promise.all([
+          loadEffectiveSegmentsForLegalEntity(
+            inboxEntityId,
+            inboxContractIds,
+            inboxDates[0] ?? '',
+            inboxDates.at(-1) ?? '',
+          ),
+          // PD-673 R9, batched across the PAGE for the same reason the segments are: the
+          // inbox row's worker shape EXTENDS the sheet's own (`approvalInboxWorkerRowSchema`),
+          // so the verdict rides both payloads and both must be filled from the one predicate.
+          // Absent from the map is NOT exempt — «could not prove it» reads `false`.
+          fixedPayExemptVerdicts(
+            inboxContractIds,
+            inboxDates[0] ?? '',
+            inboxDates.at(-1) ?? '',
+          ),
+        ])
         const pageRows: ApprovalInboxResponse['rows'] = pageEntries.map((row) => ({
           daily_sheet_id: row.daily_sheet_id,
           instance_id: row.instance_id,
@@ -2427,6 +2455,8 @@ export function createPgApprovalService(): ApprovalService {
             segments: inboxSegments.get(
               segmentKey(worker.employment_contract_id, row.sheet_date),
             ) ?? [],
+            contract_exempt:
+              inboxExemptVerdicts.get(segmentKey(worker.employment_contract_id, row.sheet_date))?.exempt ?? false,
           })),
         }))
         return {
