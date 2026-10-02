@@ -10,7 +10,7 @@ import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import type { AttendanceDayKind, SegmentOrigin } from '@tajwal/contracts'
+import type { AttendanceDayKind } from '@tajwal/contracts'
 import {
   useDailySheetPrint,
   useDailySheets,
@@ -22,6 +22,7 @@ import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import { KIND_TINT } from './cell-styles'
 import { usePage } from '../../api/query-plumbing'
+import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
 
 /**
  * T-9 — الكشف اليومي الموقَّع، مطبوعاً (gate.md:138; docs/screens.md:107;
@@ -97,12 +98,6 @@ const STATUS_LABEL: Record<DailySheetStatus, string> = {
  * sheet. The API sends no label for a segment and this screen reads no server
  * `messageEn`: the paper's vocabulary belongs to the paper.
  */
-const SEGMENT_ORIGIN_AR = {
-  device: 'من الجهاز',
-  device_repaired: 'مصلح',
-  supervisor_typed: 'يدوي',
-  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
-} satisfies Record<SegmentOrigin, string>
 
 /** BR-5 / PD-673 R1 — a segment that ends on the next calendar day says SO, in words. */
 const NEXT_DAY_MARK = 'ينتهي في اليوم التالي'

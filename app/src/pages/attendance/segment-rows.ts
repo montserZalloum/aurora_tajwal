@@ -1,4 +1,4 @@
-import type { AttendanceSegment, SegmentInput, SegmentOrigin, SuggestedSegment } from '@tajwal/contracts'
+import type { AttendanceSegment, SegmentInput, SuggestedSegment } from '@tajwal/contracts'
 
 /**
  * PD-673 R1 / study §14, §16, §20 — the SEGMENT ROW, as pure logic.
@@ -34,12 +34,9 @@ export const NO_TIMES_AR = 'بلا أوقات'
  * its origin must stay visibly «مقترح مقبول من المشرف» — never a device punch, and never a
  * bare «مقترح» that a later reader cannot tell from an un-accepted suggestion.
  */
-export const SEGMENT_ORIGIN_AR: Record<SegmentOrigin, string> = {
-  device: 'من الجهاز',
-  device_repaired: 'مصلح',
-  supervisor_typed: 'يدوي',
-  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
-}
+// The one origin vocabulary lives in lib/segment-origin.ts; re-exported for this module's callers.
+import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
+export { SEGMENT_ORIGIN_AR }
 
 /** The two clocks a supervisor types, plus R1's two midnight flags. */
 export type SegmentDraft = {
@@ -208,6 +205,6 @@ export function segmentSummaryAr(model: SegmentRowModel): string | null {
   if (model.state === 'device') return 'أوقات البصمة — تُراجَع في جهاز الحضور'
   if (model.state === 'mixed') return CONFLICT_AR
   if (model.state === 'legacy') return NO_TIMES_AR
-  if (model.state === 'suggested') return 'مقترح من الروستر — اعتمده المشرف'
+  if (model.state === 'suggested') return SEGMENT_ORIGIN_AR.roster_suggestion_accepted
   return null
 }
