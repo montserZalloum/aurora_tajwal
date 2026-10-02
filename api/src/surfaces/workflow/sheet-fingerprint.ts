@@ -252,7 +252,21 @@ export async function loadDailySheetSnapshot(
   return { rows: snapshotRows, fingerprint: buildSheetFingerprint(snapshotRows) }
 }
 
-/** Load the worker-day rows for a paged set of sheets with one query. */
+/**
+ * Load the worker-day rows for a paged set of sheets with one query.
+ *
+ * THE SINGULAR AND PLURAL LOADERS MUST RETURN THE SAME FINGERPRINT for the same sheet. They are
+ * two spellings of one fact: the singular is what a single-sheet read uses, the plural is what the
+ * approval PREDICATE compares a stored `approved_fingerprint` against. When they disagree the
+ * comparison is a coin toss dressed as a verdict — and it fails the whole department, because one
+ * unreadable row makes every row in the sheet read as `changed_after_approval`.
+ *
+ * They DID disagree, for fingerprint v2: this one was written for v1 and never gained the
+ * `open_segment_conflict_ids` material the other had, so a sheet holding an open conflict hashed
+ * two different ways and a payment run refused to start over a day whose approval was perfectly
+ * current. Every new `SheetSnapshotRow` field has to land in BOTH queries. `fingerprint-loaders.spec.ts`
+ * pins the two together so the next field cannot land in one and not the other.
+ */
 export async function loadDailySheetSnapshots(
   tx: Pick<Tx, 'query'>,
   dailySheetIds: readonly string[],
@@ -274,7 +288,8 @@ export async function loadDailySheetSnapshots(
             dc.qualifies_as_worked_day, dc.basic_seconds, dc.overtime_seconds,
             dc.rest_day_seconds, dc.holiday_seconds,
             dc.authorised_overtime_seconds, dc.unauthorised_overtime_seconds,
-            dc.midnight_split_applied, dc.midnight_split_source, ar.source_flag
+            dc.midnight_split_applied, dc.midnight_split_source, ar.source_flag,
+            conflicts.ids AS open_segment_conflict_ids
        FROM daily_sheet ds
        JOIN attendance_record ar
          ON ar.legal_entity_id = ds.legal_entity_id
@@ -289,6 +304,14 @@ export async function loadDailySheetSnapshots(
             AND pp.entry_date = ar.entry_date
             AND ${effectiveSegmentPredicateForDay('pp')}
        ) punches ON true
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(array_agg(q.id ORDER BY q.id), ARRAY[]::text[]) AS ids
+           FROM review_queue_item q
+          WHERE q.kind = 'segment_conflict'
+            AND q.status <> 'resolved'
+            AND q.person_id = ar.person_id
+            AND q.subject_ref ->> 'entry_date' = ar.entry_date::text
+       ) conflicts ON true
        LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
       WHERE ds.id = ANY($1::text[])
       ORDER BY ds.id, ar.employment_contract_id, ar.id`,
