@@ -103,6 +103,14 @@ export type SeedPayrollMonthOptions = {
   contractFrom?: string
   contractTo?: string | null
   hireDate?: string
+  /**
+   * PD-673 §12.0 — the UNDATED person flag. The exempt PREDICATE needs it AND a
+   * `monthly` pay rate AND a resolved `fingerprint_exempt_policy` of
+   * `fixed_salary_no_premiums`, so a case that wants a genuinely exempt person must set this
+   * alongside `payRateKind: 'monthly'` and the policy rule. Default false: an existing case
+   * that never mentions the flag is an ordinary attendance-based worker.
+   */
+  fingerprintExempt?: boolean
   departmentId?: string
   siteId?: string
   /** Reuse an existing org (a second contract at the same site). */
@@ -205,6 +213,7 @@ export async function seedPayrollMonthFixture(
             options.ssRegisteredWage ??
             (options.payRateKind === 'monthly' ? options.payRate : null),
           ssEnrolled: options.ssEnrolled ?? true,
+          fingerprintExempt: options.fingerprintExempt ?? false,
         })
     contract = await seedBillingReadyContractFixture({
       lookups,

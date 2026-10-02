@@ -671,6 +671,7 @@ function unjudgedDay(employmentContractId: string, date: string): AttendanceDayF
     pending_reasons: [],
     lateness: null,
     lateness_not_assessed: null,
+    leave_paid: null,
   }
 }
 

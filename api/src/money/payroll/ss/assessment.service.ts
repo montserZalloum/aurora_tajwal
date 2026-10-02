@@ -33,6 +33,8 @@ import type {
   SsAssessmentService,
 } from "../index.js";
 import { createSsAllocationResolver } from "./allocation.js";
+import { attendanceDayFacts } from "../../../operations/attendance/index.js";
+import { fixedPayExemptVerdicts } from "../../../operations/attendance/facts/fixed-pay-exempt.js";
 import { loadSsWageBound } from "./wage-bounds.service.js";
 
 /**
@@ -181,11 +183,51 @@ async function readLiveContracts(
 
 type DayCount = { days: number; contractIds: string[]; statementIds: string[] };
 
-async function countDistinctDays(
+/**
+ * PD-673 §12.3 — `ssDayCount(person, month)`: the distinct dates that count as SS days.
+ *
+ * It replaces the bare `COUNT(DISTINCT ar.entry_date)` and is the union of two halves:
+ *
+ *  - **(a) attendance-based contract** — today's record rule, UNCHANGED: a date with an
+ *    `attendance_record` where `payable_seconds > 0 OR dc.roster_day_kind = 'work'`. This
+ *    preserves INV-7's G4 meaning (a day attended but reduced to zero still counts on a work
+ *    day), and because no cut-over date is set yet, pre-cut-over rows keep counting exactly
+ *    as they do today — the plan's witness is «no SS outcome changes for pre-cut-over data».
+ *    `counted_entitled_states` (a NEW `ss_policy` parameter, default `[]`) can additionally
+ *    count approved PAID leave and public holidays; the empty default changes no outcome.
+ *  - **(b) fixed-pay exempt contract** — every EMPLOYED day, rest days and public holidays
+ *    included, EXCEPT unpaid leave, read from `day-facts` through the one dated, per-contract
+ *    predicate (§12.0). This is what fixes today's first-month gap: an exempt hire with no
+ *    records counts 0 days and is not covered. Not governed by `counted_entitled_states` —
+ *    the exempt person's attendance is documentary, not measured.
+ *
+ * `statement_ids` are REBASED ON PAIRS BY KEY (§12.3's `[R]`): `ar.punch_pair_id` is null
+ * for every device day, so the join produced an empty list for exactly the days that matter.
+ * Joining `punch_pair` on the record's own `(person_id, employment_contract_id, entry_date)`
+ * gives every device day its statement ids.
+ */
+async function ssDayCount(
   personId: string,
   start: string,
   end: string,
+  countedEntitledStates: readonly string[],
 ): Promise<DayCount> {
+  // The person's live contracts and their legal entity — day-facts is scoped, and SS is not.
+  const { rows: contractRows } = await queryable().query<{
+    id: string;
+    legal_entity_id: string;
+  }>(
+    `SELECT id, legal_entity_id
+       FROM employment_contract
+      WHERE person_id = $1 AND effective_from <= $3::date
+        AND (effective_to IS NULL OR effective_to > $2::date)
+      ORDER BY effective_from, id`,
+    [personId, start, end],
+  );
+  const contractIds = contractRows.map((row) => row.id);
+  const legalEntityId = contractRows[0]?.legal_entity_id ?? null;
+
+  // (a) the record rule, verbatim from the count this replaces.
   const { rows } = await queryable().query<{
     days: string;
     contract_ids: string[] | null;
@@ -198,17 +240,97 @@ async function countDistinctDays(
               FILTER (WHERE pp.import_batch_id IS NOT NULL) AS statement_ids
        FROM attendance_record ar
        LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
-       LEFT JOIN punch_pair pp ON pp.id = ar.punch_pair_id
+       LEFT JOIN LATERAL (
+         SELECT MIN(p.import_batch_id::text) AS import_batch_id
+           FROM punch_pair p
+          WHERE p.person_id = ar.person_id
+            AND p.employment_contract_id = ar.employment_contract_id
+            AND p.entry_date = ar.entry_date
+            AND p.superseded_by_pair_id IS NULL
+       ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date BETWEEN $2::date AND $3::date
         AND (ar.payable_seconds > 0 OR dc.roster_day_kind = 'work')`,
     [personId, start, end],
   );
-  const row = rows[0];
+  const recordRow = rows[0];
+  const statements = new Set<string>();
+  for (const id of recordRow?.statement_ids ?? []) if (id) statements.add(id);
+
+  // (b) the exempt half, from day-facts + the one predicate.
+  const exemptDates = new Set<string>();
+  if (contractIds.length > 0 && legalEntityId !== null) {
+    const verdicts = await fixedPayExemptVerdicts(contractIds, start, end);
+    const exemptContractIds = contractIds.filter((id) =>
+      eachDate(start, end).some((date) => verdicts.get(`${id}|${date}`)?.exempt === true),
+    );
+    if (exemptContractIds.length > 0) {
+      const facts = await attendanceDayFacts(
+        {
+          principal: {
+            userAccountId: "ss-day-count",
+            realm: "staff",
+            roles: [],
+            permissions: [],
+            legalEntityId,
+          },
+          scopes: [{ kind: "legal_entity", ref: legalEntityId }],
+          asOf: end,
+        } as ScopeContext,
+        { employmentContractIds: exemptContractIds, from: start, to: end },
+      );
+      for (const fact of facts) {
+        // §12.3b — every employed day, rest and public holiday included, EXCEPT unpaid leave.
+        if (fact.status === "not_employed") continue;
+        if (fact.status === "leave" && fact.leave_paid === false) continue;
+        exemptDates.add(fact.date);
+      }
+    }
+  }
+
+  // (a)'s entitled states, when the policy names them.
+  const entitledDates = new Set<string>();
+  if (countedEntitledStates.length > 0 && contractIds.length > 0 && legalEntityId !== null) {
+    const facts = await attendanceDayFacts(
+      {
+        principal: {
+          userAccountId: "ss-day-count",
+          realm: "staff",
+          roles: [],
+          permissions: [],
+          legalEntityId,
+        },
+        scopes: [{ kind: "legal_entity", ref: legalEntityId }],
+        asOf: end,
+      } as ScopeContext,
+      { employmentContractIds: contractIds, from: start, to: end },
+    );
+    for (const fact of facts) {
+      if (fact.status === "not_employed") continue;
+      if (fact.status === "leave" && fact.leave_paid !== true) continue;
+      if (fact.status === "public_holiday" && !countedEntitledStates.includes("public_holiday")) {
+        continue;
+      }
+      if (fact.status === "leave" && !countedEntitledStates.includes("paid_leave")) continue;
+      if (fact.status !== "leave" && fact.status !== "public_holiday") continue;
+      entitledDates.add(fact.date);
+    }
+  }
+
+  const all = new Set<string>([...exemptDates, ...entitledDates]);
   return {
-    days: Number(row?.days ?? "0"),
-    contractIds: row?.contract_ids ?? [],
-    statementIds: row?.statement_ids ?? [],
+    days: Number(recordRow?.days ?? "0") + all.size,
+    contractIds: recordRow?.contract_ids ?? [],
+    statementIds: [...statements].toSorted(),
   };
+}
+
+function eachDate(from: string, to: string): string[] {
+  const out: string[] = [];
+  const end = Date.parse(`${to}T00:00:00Z`);
+  for (let at = Date.parse(`${from}T00:00:00Z`); at <= end; at += 86_400_000) {
+    out.push(new Date(at).toISOString().slice(0, 10));
+  }
+  return out;
 }
 
 type SsOverride = {
@@ -432,7 +554,12 @@ export function createSsAssessmentService(): SsAssessmentService {
       const types = [
         ...new Set(contracts.map((contract) => contract.attendance_type)),
       ].toSorted();
-      const dayCount = await countDistinctDays(input.personId, start, end);
+      const dayCount = await ssDayCount(
+        input.personId,
+        start,
+        end,
+        policy.counted_entitled_states,
+      );
       const override = await findOverride(input.personId, input.yearMonth);
 
       let covered: boolean;

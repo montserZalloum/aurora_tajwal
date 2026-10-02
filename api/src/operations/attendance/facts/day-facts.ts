@@ -13,6 +13,7 @@ import {
 } from '@tajwal/contracts'
 import type pg from 'pg'
 import { contractSubjects, type ContractSubjectKey } from '../../../kernel/identity/index.js'
+import { leaveDayIsPaid } from '../../../kernel/leave/tier-pct.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
@@ -21,6 +22,7 @@ import { today } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import { scopedByLegalEntity } from '../grid/grid-support.js'
 import { shiftStartsFor, type ShiftStart } from '../records/shift-window.js'
+import { fixedPayExemptVerdicts } from './fixed-pay-exempt.js'
 
 /**
  * RE-008/PD-568/PD-569 follow-up (27 Sep 2026, coordinator) — every read in this file now
@@ -196,14 +198,40 @@ async function loadRecordDays(
 }
 
 /**
- * Approved leave by contract-day. `leave_request` is the payroll module's table, read here
- * by SQL and never by import (CONVENTIONS §1 forbids the import; `rostering/holiday-impact.ts`
- * reads `payslip` the same way): an approved leave day is a fact about the day, not a price.
+ * Approved leave by contract-day, with the PAID flag of the leave day — PD-673 §12.3b.
+ *
+ * `leave_request` is the payroll module's table, read here by SQL and never by import
+ * (CONVENTIONS §1 forbids the import; `rostering/holiday-impact.ts` reads `payslip` the same
+ * way): an approved leave day is a fact about the day, not a price.
+ *
+ * THE PAID FLAG IS THE TIER PERCENTAGE, not a type-level flag. `leave_type` carries no
+ * `is_paid`, and a type is not paid or unpaid anyway: `leave_tier.pay_percentage` varies by
+ * day, and the statutory sick schedule has conditional 50 % / 0 % tiers. So the day fact
+ * asks `kernel/leave/tier-pct.ts` — the SAME resolution `money/payroll/leave/pay.calculator.ts`
+ * prices a line with (WS-X1 moved it to a neutral module so both can share it; a second tier
+ * walk here would be exactly the drift PD-308 calls a defect). A day is paid when the
+ * applicable tier's percentage is above zero.
  */
-async function loadLeaveDays(contractIds: readonly string[], from: string, to: string): Promise<Set<string>> {
-  const { rows } = await queryable().query<{ employment_contract_id: string; date: string }>(
-    `SELECT lr.employment_contract_id, to_char(d::date, 'YYYY-MM-DD') AS date
+async function loadLeaveDays(
+  contractIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<Map<string, { paid: boolean }>> {
+  const { rows } = await queryable().query<{
+    employment_contract_id: string
+    date: string
+    from_date: string
+    day_index: number
+    leave_type_id: string
+    type_code: string
+    tier_applied: Array<Record<string, unknown>> | null
+  }>(
+    `SELECT lr.employment_contract_id, to_char(d::date, 'YYYY-MM-DD') AS date,
+            to_char(lr.from_date, 'YYYY-MM-DD') AS from_date,
+            (d::date - lr.from_date)::int AS day_index,
+            lr.leave_type_id, lt.code AS type_code, lr.tier_applied
        FROM leave_request lr
+       JOIN leave_type lt ON lt.id = lr.leave_type_id
        CROSS JOIN LATERAL generate_series(GREATEST(lr.from_date, $2::date), LEAST(lr.to_date, $3::date),
                                           INTERVAL '1 day') d
       WHERE lr.employment_contract_id = ANY($1::text[])
@@ -211,7 +239,38 @@ async function loadLeaveDays(contractIds: readonly string[], from: string, to: s
         AND lr.from_date <= $3::date AND lr.to_date >= $2::date`,
     [[...contractIds], from, to],
   )
-  return new Set(rows.map((row) => key(row.employment_contract_id, row.date)))
+  if (rows.length === 0) return new Map()
+
+  // The `leave_policy` schedule is resolved once per contract — the tier walk itself is the
+  // shared one, and a month of leave must not re-resolve the rule per day.
+  const policyFor = policyResolver()
+  const parametersByContract = new Map<string, Record<string, unknown>>()
+  await Promise.all(
+    [...new Set(rows.map((row) => row.employment_contract_id))].map(async (contractId) => {
+      const [subject] = await contractSubjects(queryable(), [
+        { employmentContractId: contractId, date: rows[0]!.date },
+      ])
+      const policy = subject ? await policyFor('leave_policy', subject) : null
+      parametersByContract.set(contractId, policy?.resolution.parameters ?? {})
+    }),
+  )
+
+  const out = new Map<string, { paid: boolean }>()
+  for (const row of rows) {
+    const k = key(row.employment_contract_id, row.date)
+    const paid = await leaveDayIsPaid(queryable(), {
+      tierApplied: row.tier_applied,
+      leaveTypeId: row.leave_type_id,
+      typeCode: row.type_code,
+      policyParameters: parametersByContract.get(row.employment_contract_id) ?? {},
+      dayIndex: row.day_index + 1,
+    })
+    const seen = out.get(k)
+    // Overlapping approved requests: a PAID day wins, so a day is never read as unpaid
+    // because an unpaid request happened to be evaluated last.
+    if (seen === undefined || (!seen.paid && paid)) out.set(k, { paid })
+  }
+  return out
 }
 
 /** Unresolved presence-holding review items by person-day. */
@@ -274,24 +333,46 @@ function policyResolver(): (kind: RuleKind, subject: TargetingSubject) => Promis
   }
 }
 
-/** The domain's status order for a day before any policy is consulted; `work` needs one. */
+/**
+ * The domain's status order for a day before any policy is consulted; `work` needs one.
+ *
+ * PD-673 R9 (PD-545 amended) — the ONE change to this order: `exempt` is evaluated BEFORE
+ * `not_rostered`, so an unrostered employed day of a fixed-pay exempt contract is `exempt`
+ * rather than `not_rostered`. Study §12.3b depends on it: two of eleven live exempt July
+ * contracts carry no roster, so under the old order they read 0 entitled days and the SS
+ * day count would under-count them.
+ *
+ * Public holiday, rest and leave keep their precedence OVER `exempt` on a rostered day, so
+ * an exempt worker on a recognised holiday is `public_holiday` and on leave is `leave` —
+ * §12.3b counts those days for the exempt too, and the day state is what says which.
+ *
+ * `exempt` is the VERDICT of the one dated, per-contract predicate (`fixed-pay-exempt.ts`),
+ * not the raw `person.fingerprint_exempt` flag: a flagged person whose contract fails the
+ * predicate is a configuration conflict and is attendance-based (OD-6, §12.0), so their day
+ * must NOT read `exempt`.
+ */
 function statusOf(
   contract: ContractRow,
   date: string,
   roster: RosterDay | undefined,
   onLeave: boolean,
   businessToday: string,
+  exempt: boolean,
 ): AttendanceDayStatus | 'work' {
   if (date < contract.effective_from || (contract.effective_to !== null && date >= contract.effective_to)) {
     return 'not_employed'
   }
-  if (!roster || roster.source === 'none' || roster.day_kind === null) return 'not_rostered'
-  if (roster.day_kind === 'public_holiday') return 'public_holiday'
-  if (roster.day_kind === 'rest') return 'rest'
-  if (onLeave) return 'leave'
-  if (contract.fingerprint_exempt) return 'exempt'
-  if (date >= businessToday) return 'upcoming'
-  return 'work'
+  if (roster && roster.source !== 'none' && roster.day_kind !== null) {
+    if (roster.day_kind === 'public_holiday') return 'public_holiday'
+    if (roster.day_kind === 'rest') return 'rest'
+    if (onLeave) return 'leave'
+    if (exempt) return 'exempt'
+    if (date >= businessToday) return 'upcoming'
+    return 'work'
+  }
+  // R9: the predicate is consulted before `not_rostered`, never after it.
+  if (exempt) return 'exempt'
+  return 'not_rostered'
 }
 
 async function latenessOf(
@@ -349,16 +430,19 @@ export async function attendanceDayFacts(
   const contractIds = contracts.map((contract) => contract.id).toSorted()
   const { from, to } = query
 
-  const [roster, records, leave, holding, shifts] = await Promise.all([
+  const [roster, records, leave, holding, shifts, exempt] = await Promise.all([
     rosterDays(contractIds, from, to, 'payroll', currentTx()),
     loadRecordDays(contractIds, from, to),
     loadLeaveDays(contractIds, from, to),
     loadHoldingItems([...new Set(contracts.map((contract) => contract.person_id))], from, to),
     shiftStartsFor(queryable(), contractIds, from, to),
+    // R9: the exempt verdict is the one dated, per-contract predicate, not the person flag.
+    fixedPayExemptVerdicts(contractIds, from, to),
   ])
   const rosterByKey = new Map(roster.map((day) => [key(day.employment_contract_id, day.date), day]))
   const businessToday = today()
   const dates = eachDate(from, to)
+  const exemptByKey = exempt
 
   // First pass: the domain's order. Only a rostered work day that is over needs a policy.
   type Pending = { contract: ContractRow; date: string; status: AttendanceDayStatus | 'work' }
@@ -366,7 +450,18 @@ export async function attendanceDayFacts(
   for (const contract of contracts.toSorted((a, b) => a.id.localeCompare(b.id))) {
     for (const date of dates) {
       const k = key(contract.id, date)
-      days.push({ contract, date, status: statusOf(contract, date, rosterByKey.get(k), leave.has(k), businessToday) })
+      days.push({
+        contract,
+        date,
+        status: statusOf(
+          contract,
+          date,
+          rosterByKey.get(k),
+          leave.has(k),
+          businessToday,
+          exemptByKey.get(k)?.exempt === true,
+        ),
+      })
     }
   }
 
@@ -401,6 +496,9 @@ export async function attendanceDayFacts(
       pending_reasons: [],
       lateness: null,
       lateness_not_assessed: null,
+      // PD-673 §12.3b — `null` on a day that is not leave, so the SS day count can tell
+      // «unpaid leave» from «not leave» instead of re-deriving the leave type.
+      leave_paid: leave.get(k)?.paid ?? null,
     }
     if (day.status !== 'work') {
       facts.push(base)

@@ -11,23 +11,32 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 
 /**
- * `gates/inout/ss-days.spec.ts` — PD-673 §12.4 and the WS-X arm: the exempt predicate and SS
- * day counting.
+ * `gates/inout/ss-days.spec.ts` — PD-673 §12.3, `ssDayCount` and the exempt predicate.
  *
  * ## The rule under test
- * §12.4 says the exempt predicate has FIVE clauses — `person.fingerprint_exempt` and the
- * `fingerprint_exempt_policy` rule are necessary but NOT sufficient; a resolved policy is what
- * the payroll and billing paths actually branch on. The SS consequence is in §12.4b: a person
- * passing the predicate is SS-covered **as if on full rostered attendance**, because their
- * attendance is documentary rather than measured. So an exempt person with NO punches at all is
- * still covered, and their entitled days — rest and public holidays included — are what count.
+ * The exempt predicate is THREE clauses, dated and per contract (§12.0 / R9 / OD-6):
+ *   1. `person.fingerprint_exempt`;
+ *   2. `employment_contract.pay_rate_kind = 'monthly'`;
+ *   3. the `fingerprint_exempt_policy` RESOLVED ON THAT DATE is `fixed_salary_no_premiums`.
  *
- * ## Why these are red today
- * The day count is `COUNT(DISTINCT entry_date)` over `attendance_record`
- * (`assessment.service.ts:44-50`) taken BEFORE any threshold (BR-9b, never configurable off).
- * A person who is exempt and never punched has no records, so the count is 0 — and
- * `first_month_below_16` / `below_threshold` is the verdict. §12.4b says a person on
- * documentary attendance cannot be measured this way: the roster is their attendance.
+ * A person passing it is SS-covered **as if on full rostered attendance**, because their
+ * attendance is documentary rather than measured (§12.3b): every employed day, rest days and
+ * public holidays included, EXCEPT unpaid leave — counted from day-facts, not from records.
+ *
+ * ## Why the exempt cases are the ones that were red
+ * The day count was `COUNT(DISTINCT entry_date)` over `attendance_record`. An exempt person
+ * who is never fingerprinted has no records, so the count is 0 and the threshold arm
+ * (`first_month_below_16` / `below_threshold`) is the verdict — the exempt person is not
+ * covered in their first month, and under `distinct_days_only` they never are.
+ *
+ * ## SCENARIO RE-BASING (WS-X1, orchestrator ruling 1)
+ * These cases originally seeded a `يوميات`/daily contract and NO person flag, which under
+ * the decided predicate fails TWO of the three clauses: that person is a CONFIGURATION
+ * CONFLICT (OD-6, §12.0), explicitly attendance-based, not exempt. The witnesses asserted an
+ * exempt outcome for a person the product deliberately does not exempt. Their scenario is
+ * re-based here onto a genuinely exempt person — `monthly` pay, the person flag set, the fixed
+ * policy resolved — and the ASSERTED OUTCOMES are unchanged. Guard (d) below pins the other
+ * half of the ruling: a configuration conflict keeps today's attendance-based count.
  */
 
 const CTX: WriteContext = {
@@ -65,62 +74,66 @@ async function assess(month: Awaited<ReturnType<typeof seedPayrollMonthFixture>>
   return rows[0]!
 }
 
-describe('PD-673 · the exempt predicate and SS day counting (flips in WS-X)', () => {
-  it.fails('PD-673 xfail (flips in WS-X): an exempt person hired mid-month with NO punches is SS-covered — their attendance is documentary, not measured; today days = 0 → first_month_below_16', async () => {
-    // The exempt policy is the thing the payroll/SS paths actually branch on (§12.4), so it is
-    // resolved here rather than left at the `standard` default.
-    await seedPayrollRuleLayer({
-      parameters: {
-        fingerprint_exempt_policy: { enabled: true, policy: 'fixed_salary_no_premiums' },
-      },
-    })
+/** All three clauses of §12.0: the person flag, a monthly pay rate, the fixed policy. */
+const EXEMPT_RULES = {
+  fingerprint_exempt_policy: { enabled: true, policy: 'fixed_salary_no_premiums' },
+} as const
+
+describe('PD-673 §12.3 · the exempt predicate and SS day counting', () => {
+  it('PD-673 §12.3b: an exempt person hired mid-month with NO punches is SS-covered — their attendance is documentary, not measured', async () => {
+    // The exempt policy is what the payroll/SS paths branch on, so it is resolved here rather
+    // than left at the `standard` default.
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES })
 
     // Hired on the 10th — their FIRST month, the `first_month_threshold` arm of the policy.
     // `workedDays: []` means NOT ONE attendance_record: the person is exempt and never
-    // fingerprinted, which is the whole point of the exemption.
+    // fingerprinted, which is the whole point of the exemption. `شهري`/monthly + the person
+    // flag are the other two clauses.
     const month = await seedPayrollMonthFixture({
       period: PERIOD,
-      attendanceType: 'يوميات',
-      payRateKind: 'daily',
-      payRate: '50.0000',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      fingerprintExempt: true,
       hireDate: `${PERIOD}-10`,
       workedDays: [],
     })
 
     const assessment = await assess(month)
 
-    // §12.4b — the person passes the exempt predicate, so SS treats them as covered on full
-    // rostered attendance. Today the count is 0 because there are no records, and the
-    // threshold reads 0 < 16.
+    // §12.3b — the person passes the exempt predicate, so SS treats them as covered on full
+    // rostered attendance. Under the old record count the number is 0, because there are no
+    // records, and the threshold reads 0 < 16.
     expect(
       assessment.covered,
-      'PD-673 §12.4b — a person passing the exempt predicate is covered as if on full ' +
-        'rostered attendance. Today `countDistinctDays` sees no records at all, so a ' +
-        'first-month hire lands below the 16-day threshold',
+      'PD-673 §12.3b — a person passing the exempt predicate is covered as if on full ' +
+        'rostered attendance. Their entitled days come from day-facts, not from ' +
+        '`attendance_record`, so a first-month hire with no punches is no longer 0 < 16',
     ).toBe(true)
     expect(
       assessment.coverage_basis,
-      'PD-673 §12.4b — the basis must name the exemption, not a threshold the exempt person ' +
+      'PD-673 §12.3b — the basis must name the exemption, not a threshold the exempt person ' +
         'can never reach without punching',
     ).not.toBe('first_month_below_16')
   })
 
-  it.fails('PD-673 xfail (flips in WS-X): under distinct_days_only an exempt person counts their ENTITLED days — rest and public holidays included — not the days they happened to punch', async () => {
+  it('PD-673 §12.3b: under distinct_days_only an exempt person counts their ENTITLED days — rest and public holidays included — not the days they happened to punch', async () => {
     await seedPayrollRuleLayer({
       parameters: {
         // `distinct_days_only` applies one threshold to every employment type, which is the
-        // mode the §12.4b entitled-day count is expressed in.
+        // mode the §12.3b entitled-day count is expressed in.
         ss_policy: { mode: 'distinct_days_only' },
-        fingerprint_exempt_policy: { enabled: true, policy: 'fixed_salary_no_premiums' },
+        ...EXEMPT_RULES,
       },
     })
 
     // Eid in May 2026 is the public-holiday source: 25–30 May, six recognised dates.
     const month = await seedPayrollMonthFixture({
       period: PERIOD,
-      attendanceType: 'يوميات',
-      payRateKind: 'daily',
-      payRate: '50.0000',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      fingerprintExempt: true,
       hireDate: `${PERIOD}-01`,
       workedDays: [],
       publicHolidays: EID_2026_WITH_25TH,
@@ -132,10 +145,9 @@ describe('PD-673 · the exempt predicate and SS day counting (flips in WS-X)', (
     // days is what makes an exempt employee look absent on every holiday they actually worked.
     expect(
       assessment.aggregated_days,
-      'PD-673 §12.4b — under `distinct_days_only` an exempt person counts their ENTITLED ' +
+      'PD-673 §12.3b — under `distinct_days_only` an exempt person counts their ENTITLED ' +
         'days, so rest days and recognised public holidays count toward the threshold. ' +
-        'Today the count is over attendance_record only, so an exempt person with no punches ' +
-        'has zero',
+        'Counting only attendance_record gives an exempt person with no punches zero',
     ).toBeGreaterThan(0)
   })
 
@@ -159,12 +171,40 @@ describe('PD-673 · the exempt predicate and SS day counting (flips in WS-X)', (
 
     // The guard. PD-673 changes where the day total COMES FROM; it does not change which days
     // count. A zero-payable work day is still a day the person was on the roster, and
-    // dropping it would make an attendance-based worker under-count — the failure §12.4b is
+    // dropping it would make an attendance-based worker under-count — the failure §12.3b is
     // fixing for exempt people, re-created for everyone else.
     expect(
       assessment.aggregated_days,
       'INV-7 G4 — a typed zero-hour day on a WORK day still counts; the exemption changes ' +
         'the SOURCE of the day total, not the rule about which days count',
     ).toBeGreaterThan(0)
+  })
+
+  it('PD-673 §12.0 guard: a CONFIGURATION CONFLICT (day-rate, unflagged) keeps today\'s attendance-based count — the predicate exempts nobody whose pay depends on time', async () => {
+    // The other half of the re-basing ruling. This person has the FIXED policy in effect but
+    // holds a `يوميات`/daily contract and carries no person flag, so they fail clause 1 and
+    // clause 2 and are a configuration conflict (OD-6): attendance-based until corrected.
+    // They must NOT be counted by the exempt half — their SS days still come from records.
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES })
+
+    const month = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'يوميات',
+      payRateKind: 'daily',
+      payRate: '50.0000',
+      hireDate: `${PERIOD}-01`,
+      workedDays: [],
+    })
+
+    const assessment = await assess(month)
+
+    expect(
+      assessment.aggregated_days,
+      'PD-673 §12.0 — the exempt half counts only contracts that PASS the predicate. A ' +
+        'day-rate unflagged person fails it twice over, so their count stays the record ' +
+        'count: zero punches, zero days. Letting the fixed policy alone exempt them would ' +
+        'invent SS days for a person whose pay is daily',
+    ).toBe(0)
+    expect(assessment.covered).toBe(false)
   })
 })

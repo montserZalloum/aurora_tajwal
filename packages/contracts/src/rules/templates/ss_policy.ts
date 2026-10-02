@@ -33,5 +33,19 @@ export const ssPolicyParameters = z.strictObject({
   employee_rate: templateMoney.default(SS_EMPLOYEE_RATE),
   employer_rate: templateMoney.default(SS_EMPLOYER_RATE),
   pot_source: z.enum(['registered_wage', 'full_salary']).default('registered_wage'),
+  /**
+   * PD-673 §12.3a — which ENTITLED, non-attended day states also count as SS days for an
+   * ATTENDANCE-BASED contract, so abolishing typed zero records (§12.4b) cannot silently drop
+   * days a worker is entitled to.
+   *
+   * The default is the EMPTY list, and that is deliberate: BR-9b counts `attendance_record`
+   * days only, so an empty list changes no existing outcome. A site that wants paid leave or
+   * recognised public holidays counted names them here. A fixed-pay EXEMPT contract is not
+   * governed by this parameter — §12.3b counts its every employed day except unpaid leave
+   * unconditionally, because its attendance is documentary rather than measured.
+   */
+  counted_entitled_states: z
+    .array(z.enum(['paid_leave', 'public_holiday']))
+    .default([]),
 })
 export type SsPolicyParameters = z.infer<typeof ssPolicyParameters>

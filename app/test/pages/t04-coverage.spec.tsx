@@ -122,6 +122,7 @@ function monthResponse(value: ClassificationCoverage, monthTotals: PersonMonthTo
       pending_reasons: [],
       lateness: null,
       lateness_not_assessed: null,
+      leave_paid: null,
     },
   }))
   const strip = (id: string, departmentId: string | null) => ({

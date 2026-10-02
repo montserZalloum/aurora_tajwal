@@ -3,7 +3,18 @@ import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { raiseQueueItems, type QueueItemWrite } from '../cleaning/review-queue-writer.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../records/records-support.js'
+import { fixedPayExemptVerdicts } from '../facts/fixed-pay-exempt.js'
 import { computeMismatchRows, type ComputedMismatchRow } from './comparison.service.js'
+
+/** Inclusive `from`…`to`, the same day walk `day-facts.ts` uses. */
+function eachDate(from: string, to: string): string[] {
+  const out: string[] = []
+  const end = Date.parse(`${to}T00:00:00Z`)
+  for (let at = Date.parse(`${from}T00:00:00Z`); at <= end; at += 86_400_000) {
+    out.push(new Date(at).toISOString().slice(0, 10))
+  }
+  return out
+}
 
 /**
  * P3-T33's contract-month detector (PD-311/PD-312/PD-337/PD-546). It is a job surface, not an
@@ -34,7 +45,27 @@ export async function detectRosterMismatches(
   const computed = await computeMismatchRows(ctx, period, {})
   const legalEntityId = ctx.principal.legalEntityId
 
-  const beyond = computed.filter((entry) => entry.row.beyond_tolerance)
+  // PD-673 §12.1 / R9 (PD-546 amended) — a fixed-pay exempt contract is EXCLUDED. Their pay
+  // does not come from attendance (OD-6), so «actual vs roster» is a comparison with nothing
+  // behind it: an exempt month legitimately has zero actual seconds and would otherwise raise
+  // the same finding every month forever. The test is the one dated, per-contract predicate,
+  // over the month's own days — a contract that stops being exempt mid-month still has its
+  // attendance-based days compared.
+  const monthEnd = new Date(`${period}-01T00:00:00Z`)
+  monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1)
+  const lastDay = new Date(monthEnd.getTime() - 86_400_000).toISOString().slice(0, 10)
+  const verdictDays = eachDate(`${period}-01`, lastDay)
+  const verdicts = await fixedPayExemptVerdicts(
+    computed.map((entry) => entry.row.employment_contract_id),
+    `${period}-01`,
+    lastDay,
+  )
+  const exemptAllMonth = (contractId: string): boolean =>
+    verdictDays.every((date) => verdicts.get(`${contractId}|${date}`)?.exempt === true)
+
+  const beyond = computed.filter(
+    (entry) => entry.row.beyond_tolerance && !exemptAllMonth(entry.row.employment_contract_id),
+  )
   if (beyond.length === 0) return 0
   const reviewed = await resolvedEvidenceBySubject(
     legalEntityId,
