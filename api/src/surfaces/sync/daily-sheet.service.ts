@@ -15,6 +15,7 @@ import {
 import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
+import { effectiveSegmentPredicateForDay } from '../../operations/attendance/segments/effective-segments.js'
 import { rosterDays } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -493,6 +494,7 @@ async function loadPrintRecords(
              WHERE p.person_id = ar.person_id
                AND p.employment_contract_id = ar.employment_contract_id
                AND p.entry_date = ar.entry_date
+               AND ${effectiveSegmentPredicateForDay('p')}
           ) pp ON TRUE
          WHERE ar.employment_contract_id = ANY($1) AND ar.entry_date = $2
       `,

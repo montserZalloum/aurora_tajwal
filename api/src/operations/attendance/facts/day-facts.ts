@@ -21,6 +21,7 @@ import { today } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import { scopedByLegalEntity } from '../grid/grid-support.js'
 import { shiftStartsFor, type ShiftStart } from '../records/shift-window.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 
 /**
  * RE-008/PD-568/PD-569 follow-up (27 Sep 2026, coordinator) — every read in this file now
@@ -174,7 +175,7 @@ async function loadRecordDays(
            FROM punch_pair p
           WHERE p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE ar.employment_contract_id = ANY($1::text[])
         AND ar.entry_date BETWEEN $2::date AND $3::date

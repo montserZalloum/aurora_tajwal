@@ -21,6 +21,7 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
 import { instantIsLateWithinGrace, shiftWindowFor } from './shift-window.js'
 import { publishAttendanceSheetChange } from './sheet-change-hooks.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 
 /**
  * §2.8 — station D, the ONLY writer of `attendance_record.payable_seconds`
@@ -112,7 +113,7 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
          SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
            FROM punch_pair p
           WHERE p.person_id = ar.person_id AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE ar.id = $1`,
     [recordId],

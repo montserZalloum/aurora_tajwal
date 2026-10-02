@@ -1,10 +1,38 @@
 import { createHash } from 'node:crypto'
 import type { Tx } from '../../platform/db/tx.js'
+import { effectiveSegmentPredicateForDay } from '../../operations/attendance/segments/effective-segments.js'
 
 /**
  * The one workflow-owned definition of approved sheet content (F-10/F-11).
  * Phases 2 and 4 use `loadDailySheetSnapshot` and `buildSheetFingerprint`
  * instead of implementing their own approval predicate or change detector.
+ *
+ * ## FINGERPRINT VERSIONS (PD-673 §15.4, study §14 and §23.1)
+ *
+ * `buildSheetFingerprint` is **v2** and is written `v2:<hex>`. The version lives IN the stored
+ * string rather than beside it, so no migration and no backfill of the existing
+ * `approval_instance.submitted_fingerprint` / `approved_fingerprint` values is needed — a
+ * stored value with no prefix simply IS a v1 approval, the only other kind that has existed.
+ *
+ * **v1 is FROZEN, byte for byte.** `buildSheetFingerprintV1` reproduces the pre-WS-C hash
+ * exactly and nothing may be added to `canonicalRow`. That is the whole mechanism by which
+ * «existing approvals must not all invalidate at deploy» holds rather than being hoped for: a
+ * sheet approved before the deploy is compared in the version it was approved in, so the
+ * arrival of v2 does not re-open every approved sheet in the client. §23.1's risk row says the
+ * same: «v1 stays computable; v2 applies to sheets submitted after the cut-over only; stored
+ * approvals compare against v1».
+ *
+ * **v2 adds the open `segment_conflict` item ids of each record's day.** §15.4 requires an open
+ * conflict to re-open an approved sheet, and a held segment changes NOTHING the v1 material can
+ * see — the record's seconds, origin, first IN, classification and payable are all deliberately
+ * unchanged (R7: «the record's effective segments and payable are unchanged»). So «a critical
+ * conflict is sitting on this day» is new information and has to be hashed for the fingerprint
+ * to be able to say so.
+ *
+ * The one asymmetry is deliberate: a v1 hash provably CANNOT express a conflict, so
+ * `sheetFingerprintsMatch` treats «this v1 approval has an open conflict on it» as a mismatch. A
+ * pre-deploy approval on a quiet day stays approved; a pre-deploy approval on a day that later
+ * collects a conflict re-opens.
  */
 export type SheetSnapshotRow = {
   attendance_record_id: string
@@ -36,6 +64,8 @@ export type SheetSnapshotRow = {
   midnight_split_applied: boolean | null
   midnight_split_source: string | null
   source_flag: string
+  /** v2 ONLY. Open `segment_conflict` items naming a segment of this record's day. */
+  open_segment_conflict_ids?: readonly string[]
 }
 
 function instant(value: string | Date | null): string | null {
@@ -77,13 +107,76 @@ function canonicalRow(row: SheetSnapshotRow): readonly unknown[] {
   ]
 }
 
-export function buildSheetFingerprint(rows: readonly SheetSnapshotRow[]): string {
+/** The version `buildSheetFingerprint` writes, and the only one new approvals carry. */
+export const SHEET_FINGERPRINT_VERSION = 2
+
+/** `v<N>:<64 hex>`. A stored value that does not match is a v1 approval. */
+const VERSIONED_FINGERPRINT = /^(v\d+):([0-9a-f]{64})$/
+
+function orderedRows(rows: readonly SheetSnapshotRow[]): readonly SheetSnapshotRow[] {
   const compareId = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0
-  const ordered = [...rows].sort((a, b) =>
+  return [...rows].sort((a, b) =>
     compareId(a.employment_contract_id, b.employment_contract_id) ||
     compareId(a.attendance_record_id, b.attendance_record_id),
   )
-  return createHash('sha256').update(JSON.stringify(ordered.map(canonicalRow))).digest('hex')
+}
+
+/**
+ * THE v1 HASH, FROZEN. This is the pre-WS-C encoding, character for character, and it is the
+ * only thing a stored `approved_fingerprint` without a version prefix is compared against.
+ * Adding a field here would invalidate every approval the client has ever made at the moment
+ * this branch deploys, so `canonicalRow` is closed to v2 by construction.
+ */
+export function buildSheetFingerprintV1(rows: readonly SheetSnapshotRow[]): string {
+  return createHash('sha256')
+    .update(JSON.stringify(orderedRows(rows).map(canonicalRow)))
+    .digest('hex')
+}
+
+/** v2: the v1 material plus each record's open `segment_conflict` ids, behind a version tag. */
+export function buildSheetFingerprint(rows: readonly SheetSnapshotRow[]): string {
+  const material = JSON.stringify([
+    SHEET_FINGERPRINT_VERSION,
+    orderedRows(rows).map((row) => [...canonicalRow(row), [...(row.open_segment_conflict_ids ?? [])]]),
+  ])
+  return `v${SHEET_FINGERPRINT_VERSION}:${createHash('sha256').update(material).digest('hex')}`
+}
+
+/** Which version a STORED fingerprint was written by. An unprefixed value is v1. */
+export function sheetFingerprintVersion(stored: string): number {
+  const match = VERSIONED_FINGERPRINT.exec(stored)
+  return match?.[1] ? Number(match[1].slice(1)) : 1
+}
+
+/**
+ * The one stored-vs-current comparison, and the only place the version matters.
+ *
+ * A stored value is compared in ITS OWN version, never in the current one, which is what
+ * keeps a pre-deploy approval valid. A version this build does not know is never «equal» —
+ * claiming equality with an encoding you cannot compute is how a silent re-open (or worse, a
+ * silent pass) would happen after a downgrade.
+ *
+ * The v1 arm additionally refuses equality when the sheet carries an open conflict. v1
+ * cannot hash one, so a v1 approval of a day that has since collected a critical
+ * `segment_conflict` must read as changed — that is §15.4's «an open conflict is in
+ * fingerprint v2, so an approved sheet re-opens», satisfied without invalidating the quiet
+ * sheets around it.
+ */
+export function sheetFingerprintsMatch(
+  stored: string | null | undefined,
+  rows: readonly SheetSnapshotRow[],
+): boolean {
+  if (!stored) return false
+  const match = VERSIONED_FINGERPRINT.exec(stored)
+  const version = match?.[1]
+  const digest = match?.[2]
+  if (version !== undefined && digest !== undefined) {
+    if (Number(version.slice(1)) !== SHEET_FINGERPRINT_VERSION) return false
+    return digest === buildSheetFingerprint(rows).slice(stored.indexOf(':') + 1)
+  }
+  const hasOpenConflict = orderedRows(rows).some((row) => (row.open_segment_conflict_ids ?? []).length > 0)
+  if (hasOpenConflict) return false
+  return buildSheetFingerprintV1(rows) === stored
 }
 
 export async function loadDailySheetSnapshot(
@@ -119,7 +212,8 @@ export async function loadDailySheetSnapshot(
             dc.unauthorised_overtime_seconds,
             dc.midnight_split_applied,
             dc.midnight_split_source,
-            ar.source_flag
+            ar.source_flag,
+            conflicts.ids AS open_segment_conflict_ids
        FROM daily_sheet ds
        JOIN attendance_record ar
          ON ar.legal_entity_id = ds.legal_entity_id
@@ -132,8 +226,16 @@ export async function loadDailySheetSnapshot(
           WHERE pp.person_id = ar.person_id
             AND pp.employment_contract_id = ar.employment_contract_id
             AND pp.entry_date = ar.entry_date
-            AND pp.superseded_by_pair_id IS NULL
+            AND ${effectiveSegmentPredicateForDay('pp')}
        ) punches ON true
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(array_agg(q.id ORDER BY q.id), ARRAY[]::text[]) AS ids
+           FROM review_queue_item q
+          WHERE q.kind = 'segment_conflict'
+            AND q.status <> 'resolved'
+            AND q.person_id = ar.person_id
+            AND q.subject_ref ->> 'entry_date' = ar.entry_date::text
+       ) conflicts ON true
        LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
       WHERE ds.id = $1
       ORDER BY ar.employment_contract_id, ar.id`,
@@ -185,7 +287,7 @@ export async function loadDailySheetSnapshots(
           WHERE pp.person_id = ar.person_id
             AND pp.employment_contract_id = ar.employment_contract_id
             AND pp.entry_date = ar.entry_date
-            AND pp.superseded_by_pair_id IS NULL
+            AND ${effectiveSegmentPredicateForDay('pp')}
        ) punches ON true
        LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
       WHERE ds.id = ANY($1::text[])

@@ -11,6 +11,7 @@ import {
 import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf } from '../../fixtures/p2/index.js'
 import { seedPunchPairFixture } from '../../fixtures/p3/index.js'
+import { inTransaction } from '../../../src/platform/db/tx.js'
 import { ownerPool } from '../../setup.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 
@@ -216,18 +217,27 @@ describe('loadSupersededSegments — the evidence, on demand (R2)', () => {
       employmentContractId: contract.id,
       pairingMethod: 'state_machine',
     })
-    const corrected = await seedPunchPairFixture({
-      inAt: ammanInstant(DAY, '08:00'),
-      outAt: ammanInstant(DAY, '16:00'),
-      entryDate: DAY,
-      personId: contract.personId,
-      employmentContractId: contract.id,
-      pairingMethod: 'state_machine',
+    // ONE TRANSACTION, because the exclusion constraint is DEFERRABLE INITIALLY DEFERRED and
+    // therefore asks at COMMIT: at the moment the replacement lands, `first` is still
+    // effective and the two overlap. The real writer (offline-capture.ts:629-658) inserts and
+    // supersedes for exactly this reason, and this fixture's `tx` option is how a spec can
+    // reproduce that ordering rather than seed a state the database now — correctly — refuses.
+    const corrected = await inTransaction(async (tx) => {
+      const pair = await seedPunchPairFixture({
+        inAt: ammanInstant(DAY, '08:00'),
+        outAt: ammanInstant(DAY, '16:00'),
+        entryDate: DAY,
+        personId: contract.personId,
+        employmentContractId: contract.id,
+        pairingMethod: 'state_machine',
+        tx,
+      })
+      await tx.query('UPDATE punch_pair SET superseded_by_pair_id = $1 WHERE id = $2', [
+        pair.id,
+        first.id,
+      ])
+      return pair
     })
-    await ownerPool().query('UPDATE punch_pair SET superseded_by_pair_id = $1 WHERE id = $2', [
-      corrected.id,
-      first.id,
-    ])
 
     const effective = await loadEffectiveSegments(ctx, [contract.id], DAY, DAY)
     const onDay = effective.get(segmentKey(contract.id, DAY)) ?? []

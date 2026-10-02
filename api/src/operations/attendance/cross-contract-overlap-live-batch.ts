@@ -7,6 +7,7 @@ import type {
   LiveAttendanceIntervalRow,
   LiveCrossContractOverlap,
 } from './cross-contract-overlap-live.js'
+import { effectiveSegmentPredicateForDay } from './segments/effective-segments.js'
 
 export type PersonDayOverlapKey = { personId: string; entryDate: string }
 
@@ -74,7 +75,7 @@ export async function liveCrossContractOverlaps(
           WHERE p.legal_entity_id = ar.legal_entity_id
             AND p.person_id = ar.person_id
             AND p.employment_contract_id = ar.employment_contract_id
-            AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+            AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       ORDER BY touched.person_id, touched.entry_date, ar.entry_date, ar.employment_contract_id, ar.id`,
     [legalEntityId, uniqueKeys.map((key) => key.personId), uniqueKeys.map((key) => key.entryDate)],

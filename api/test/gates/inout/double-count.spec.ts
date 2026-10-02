@@ -76,7 +76,7 @@ describe('PD-673 · double count — a device pair on a day that already carries
     reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'WSAWIT' })
   })
 
-  it.fails('PD-673 xfail (flips in WS-C): a device pair overlapping a supervisor-typed segment is held, so device_seconds stays the typed value — today it is the SUM', async () => {
+  it('PD-673 WS-C: a device pair overlapping a supervisor-typed segment is held, so device_seconds stays the typed value', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
 
@@ -127,7 +127,7 @@ describe('PD-673 · double count — a device pair on a day that already carries
     ).toBe('يدوي')
   })
 
-  it.fails('PD-673 xfail (flips in WS-C): the same after an ACCEPTED suggestion — the §15 row whose origin is roster_suggestion_accepted', async () => {
+  it('PD-673 WS-C: the same after an ACCEPTED suggestion — the §15 row whose origin is roster_suggestion_accepted', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
 

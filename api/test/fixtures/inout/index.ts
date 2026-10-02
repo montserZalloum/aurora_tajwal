@@ -303,8 +303,11 @@ export type SegmentRow = {
   entry_date: string
   duration_seconds: number | null
   pairing_method: string
+  origin: string
   employment_contract_id: string | null
   superseded_by_pair_id: string | null
+  /** WS-C: non-null means this row is HELD evidence, not attendance (PD-673 R7). */
+  held_by_item_id: string | null
 }
 
 /** The one `attendance_record` on a contract-day, or `undefined`. */
@@ -324,7 +327,7 @@ export async function readRecord(
   return rows[0]
 }
 
-/** Every non-superseded pair on a contract-day, in time order. */
+/** EVERY pair on a contract-day, held and superseded included — the evidence view (R2). */
 export async function readSegments(
   pool: { query: <T>(sql: string, values?: unknown[]) => Promise<{ rows: T[] }> },
   personId: string,
@@ -333,8 +336,9 @@ export async function readSegments(
 ): Promise<SegmentRow[]> {
   const { rows } = await pool.query<SegmentRow>(
     `SELECT id, in_at::text AS in_at, out_at::text AS out_at, entry_date::text AS entry_date,
-            duration_seconds, pairing_method, employment_contract_id,
-            superseded_by_pair_id::text AS superseded_by_pair_id
+            duration_seconds, pairing_method, origin, employment_contract_id,
+            superseded_by_pair_id::text AS superseded_by_pair_id,
+            held_by_item_id::text AS held_by_item_id
        FROM punch_pair
       WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
         AND superseded_by_pair_id IS NULL

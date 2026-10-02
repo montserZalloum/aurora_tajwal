@@ -676,11 +676,19 @@ export async function applyOfflineAdjustment(
       // A from-to correction replaces the effective day span. Keep its earlier pairs and
       // their immutable punch events as evidence, but remove them from payable day reads.
       // The record's punch_pair_id can be NULL for an imported device day, so key by day.
+      //
+      // `held_by_item_id IS NULL` IS LOAD-BEARING AND NEW. R7 makes superseding DEVICE
+      // evidence a T-6 act only, and a held segment IS device evidence under review: a
+      // from-to that superseded it would resolve the conflict by the back door — the ticket
+      // would stay open forever pointing at a pair that is no longer effective, and the
+      // reviewer would be asked to adjudicate something already undone. A HELD pair is also
+      // invisible to every reader, so leaving it un-superseded changes no hour; it only keeps
+      // «keep approved» honest, where the device segment «stays held and visible» (§15.3).
       await tx.query(
         `UPDATE punch_pair
             SET superseded_by_pair_id = $1
           WHERE person_id = $2 AND employment_contract_id = $3 AND entry_date = $4::date
-            AND id <> $1 AND superseded_by_pair_id IS NULL`,
+            AND id <> $1 AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL`,
         [punchPairId, before.person_id, before.employment_contract_id, before.entry_date],
       )
     }

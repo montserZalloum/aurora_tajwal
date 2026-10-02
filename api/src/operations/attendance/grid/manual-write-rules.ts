@@ -9,6 +9,7 @@ import type { Tx } from '../../../platform/db/tx.js'
 import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { composeFromTo } from '../offline/offline-capture.js'
 import { assertContractInWriteScope } from '../write-scope.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 
 /**
  * The one read-only admissibility check for manual attendance writes (MA-1/MA-2).
@@ -255,7 +256,7 @@ export async function checkManualWrite(
                        AND pp.employment_contract_id = $3
                        AND pp.entry_date = $4::date)
               AND pp.entry_date BETWEEN ($4::date - 1) AND ($4::date + 1)
-              AND pp.superseded_by_pair_id IS NULL
+              AND ${effectiveSegmentPredicateForDay('pp')}
               AND pp.in_at IS NOT NULL AND pp.out_at IS NOT NULL
          )
          SELECT record_id, contract_id, in_at, out_at

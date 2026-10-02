@@ -20,6 +20,7 @@ import { appPool } from '../../../platform/db/pool.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import {
+  effectiveSegmentPredicateForDay,
   loadEffectiveSegments,
   loadSupersededSegments,
 } from '../segments/effective-segments.js'
@@ -279,7 +280,7 @@ async function fetchRecords(
               FROM punch_pair p
              WHERE p.person_id = ar.person_id
                AND p.employment_contract_id = ar.employment_contract_id
-               AND p.entry_date = ar.entry_date AND p.superseded_by_pair_id IS NULL
+               AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
           ) pp ON TRUE
          WHERE ar.employment_contract_id = ANY($1) AND ar.entry_date BETWEEN $2 AND $3
       `,
