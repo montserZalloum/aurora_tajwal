@@ -4,7 +4,6 @@ import {
   DomainError,
   Hours,
   MANUAL_ENTRY_MAX_SECONDS,
-  type AdjustRecordInput,
   type ApplyPasteInput,
   type ManualEntryInput,
   type PasteAnchor,
@@ -14,6 +13,7 @@ import {
   type PasteDiffRow,
   type PasteInput,
   type PasteRowStatus,
+  type SegmentInput,
   type SourceFlag,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
@@ -28,8 +28,15 @@ import {
   type PasteService,
 } from '../index.js'
 import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity, type DailySheetStatus } from './grid-support.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { manualWriteRefusalError } from './manual-write-rules.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
+import { createPayableService } from '../records/payable.service.js'
+import {
+  postAdjustment,
+  rederiveSegmentSeconds,
+  rederiveSourceFlag,
+} from '../segments/conflict-resolution.service.js'
 
 /**
  * `POST /attendance/paste` · `POST /attendance/paste/{diff_id}/apply` (§2.12, §4; P3-T11c).
@@ -67,6 +74,14 @@ type RecordRow = {
   id: string
   payable_seconds: number
   device_seconds: number
+  /**
+   * R8's BASE: the day's EFFECTIVE SEGMENT SECONDS, summed the way every reader sums them.
+   * NOT `device_seconds` — on a row whose clocks are legacy totals (`times_unknown`, WS-C1)
+   * the two disagree, and a paste that chose `discretion` vs `approved_reduction` on the
+   * stored column while `postAdjustment` measures on the segments would post a reduction the
+   * adjustment refuses, or a raise it measures from the wrong zero. One base, both sides.
+   */
+  segment_seconds: number
   source_flag: SourceFlag
   version: number
   manual_in_at: Date | null
@@ -98,6 +113,11 @@ type StoredRow = {
   locked: boolean
   parsedInAt: string | null
   parsedOutAt: string | null
+  /** PD-673 §14: the cell's whole segment list, when it was a segment cell. Carried on the
+   *  STORED row (not only the wire) because `apply` must write every segment of a split, and
+   *  re-parsing the raw string there is how an apply reaches a different answer than the
+   *  preview the operator confirmed. */
+  segments: SegmentInput[] | null
 }
 
 type StoredDiff = {
@@ -141,22 +161,62 @@ function dateOf(period: string, day: number): string {
 
 // ─────────────────────────────────────────────────────────────── cell classification
 
-const FROM_TO_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/
+/**
+ * §14's Paste row and R8, in the grid's own cell syntax: ONE cell carries the day's WHOLE
+ * segment list, `HH:mm-HH:mm` or several joined by `;` — `"08:00-12:00;14:00-18:00"` is the
+ * split shift the model exists to support (D7, §16), and each `;` part is its own segment.
+ *
+ * THE `+` SUFFIX IS THE ONLY SPELLING OF A 24 H SEGMENT. `06:00-06:00` on its own is
+ * ambiguous — it is either a zero-length shift somebody fat-fingered or a full day's
+ * coverage — and the grid has no dialog to ask the question in, so the cell says which:
+ * `06:00-06:00+` is 86 400 s. Equal clocks WITHOUT `+` stay refused, exactly as before this
+ * change (they are `invalid`, not a silent zero), and `+` on DIFFERENT clocks is refused too:
+ * `22:00-06:00+` is a client that thinks the two spellings compose, and `22:00-06:00` already
+ * crosses midnight by the ordering rule without any of it.
+ *
+ * An overnight segment needs no marker: `out < in` is the next day, the same rule
+ * `composeFromTo` applies for every other writer, so paste cannot disagree with the device
+ * or the import about when midnight falls.
+ */
+const SEGMENT_PART_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)(\+)?$/
 
-/** §2.12's `"06:00-18:00"` form — explicitly OUT OF SCOPE for the gate spec
- *  (`paste-diff-applies-nothing.spec.ts:163-168`) but named by spec.md and `grid.ts:436-460`,
- *  so it is implemented here rather than left for the spec's silence to be read as "unwanted". */
-function parseFromTo(raw: string): { inAt: string; outAt: string } | null {
-  const match = FROM_TO_PATTERN.exec(raw.trim())
-  if (!match) return null
-  const [, inH, inM, outH, outM] = match
-  const inAt = `${inH}:${inM}`
-  const outAt = `${outH}:${outM}`
-  // manualEntrySchema's own refinement (record.ts) refuses an equal pair — neither a
-  // zero-length shift nor a genuine 24 h one; falls through to the numeric/invalid path.
-  if (inAt === outAt) return null
-  return { inAt, outAt }
+/**
+ * Returns the cell's segments, or `null` when the cell is not a segment cell at all. A
+ * `null` is not a refusal — the caller falls through to the numeric form — while a cell that
+ * LOOKS like segments and is malformed (a bad clock, an empty `;` part) refuses itself as
+ * `invalid` rather than being re-read as hours, so `08:00-12:00;` cannot become "8".
+ */
+function parseSegments(raw: string): { segments: SegmentInput[] } | 'malformed' | null {
+  const trimmed = raw.trim()
+  if (!trimmed.includes(':')) return null
+  const parts = trimmed.split(';')
+  const segments: SegmentInput[] = []
+  for (const part of parts) {
+    const match = SEGMENT_PART_PATTERN.exec(part.trim())
+    if (!match) return 'malformed'
+    const [, inH, inM, outH, outM, fullDay] = match
+    const inAt = `${inH}:${inM}`
+    const outAt = `${outH}:${outM}`
+    if (inAt === outAt) {
+      // Equal clocks are 24 h ONLY with the explicit marker; without it the cell is refused,
+      // which is what `manualEntrySchema`'s own refinement does for a single pair.
+      if (fullDay !== '+') return 'malformed'
+      segments.push({ in_at: inAt, out_at: outAt, ends_next_day: true })
+      continue
+    }
+    if (fullDay === '+') return 'malformed'
+    segments.push({ in_at: inAt, out_at: outAt })
+  }
+  return segments.length > 0 ? { segments } : 'malformed'
 }
+
+/** A segment's own seconds on `entryDate` — the same composer the C4a writers use, so a
+ *  24 h paste cell and a 24 h manual entry agree on what 86 400 s means. */
+function segmentSeconds(entryDate: string, segment: SegmentInput): number {
+  if (segment.ends_next_day === true) return 86_400
+  return composeFromTo(entryDate, segment.in_at, segment.out_at).deviceSeconds
+}
+
 
 type Classified = {
   status: PasteRowStatus
@@ -165,13 +225,27 @@ type Classified = {
   note: string | null
   parsedInAt: string | null
   parsedOutAt: string | null
+  /**
+   * PD-673 §14: the cell's WHOLE segment list when it was a segment cell. `parsedInAt`/
+   * `parsedOutAt` remain the FIRST segment's ends (that is what the existing diff row shows
+   * the operator), but the write needs every segment, and a split that dropped its second
+   * half would silently become a shorter day.
+   */
+  segments: SegmentInput[] | null
+  /**
+   * A BARE NUMBER on a day with no record (PD-673, R8): refused with «أدخل الدخول والخروج».
+   * The old path wrote a `times_unknown` record of N seconds. PD-12 is binding — manual entry
+   * is from-to, never total hours — so a number on a blank day has no clocks to write, and
+   * inventing them is how a 7 turned into an 07:00-14:00 the day never worked. Set here, acted
+   * on in `apply` by never writing the cell at all.
+   */
+  numericNeedsClocks: boolean
 }
 
-const DISCRETION_NOTE = 'يتجاوز ما سجّله الجهاز — يتطلّب تعليلًا ضمن سقف BR-16'
-
-function hasDeviceEvidence(sourceFlag: SourceFlag): boolean {
-  return sourceFlag === 'آلي' || sourceFlag === 'مصلح' || sourceFlag === 'مرحّل'
-}
+const DISCRETION_NOTE = 'يتجاوز ساعات اليوم — يتطلّب تعليلًا ضمن سقف BR-16'
+/** The other R8 kind: a number BELOW the day's effective segment seconds. It needs a reason
+ *  code like every adjustment, but not a ceiling — it cannot add a payable hour. */
+const REDUCTION_NOTE = 'تخفيض معتمد على ساعات اليوم — يتطلّب تعليلًا'
 
 /**
  * PRECEDENCE, `grid.ts:474-477`: `locked_conflict > invalid > change > same`, with a blank
@@ -193,7 +267,6 @@ function classifyCell(
   entryDate: string,
   beforeSeconds: number | null,
   deviceSeconds: number | null,
-  sourceFlag: SourceFlag | null,
   recordManualInAt: Date | null,
   recordManualOutAt: Date | null,
   locked: boolean,
@@ -206,36 +279,80 @@ function classifyCell(
       note: 'اليوم ضمن نطاق شهر مقفل — كشف يومي موقّع',
       parsedInAt: null,
       parsedOutAt: null,
+      segments: null,
+      numericNeedsClocks: false,
     }
   }
 
   if (raw.trim() === '') {
-    return { status: 'same', after: null, afterSeconds: null, note: null, parsedInAt: null, parsedOutAt: null }
+    return {
+      status: 'same', after: null, afterSeconds: null, note: null,
+      parsedInAt: null, parsedOutAt: null, segments: null, numericNeedsClocks: false,
+    }
   }
 
-  const fromTo = parseFromTo(raw)
-  if (fromTo) {
-    const composed = composeFromTo(entryDate, fromTo.inAt, fromTo.outAt)
-    const sameDuration = composed.deviceSeconds === beforeSeconds
-    const sameInAt = recordManualInAt !== null && recordManualInAt.getTime() === Date.parse(composed.inAt)
-    const sameOutAt = recordManualOutAt !== null && recordManualOutAt.getTime() === Date.parse(composed.outAt)
-    if (sameDuration && sameInAt && sameOutAt) {
+  const parsedSegments = parseSegments(raw)
+  if (parsedSegments === 'malformed') {
+    return {
+      status: 'invalid',
+      after: null,
+      afterSeconds: null,
+      note: 'نطاق زمني غير صحيح — اكتب «HH:mm-HH:mm» لكل فقرة، و«+» في نهاية يوم كامل 24 ساعة',
+      parsedInAt: null,
+      parsedOutAt: null,
+      segments: null,
+      numericNeedsClocks: false,
+    }
+  }
+  if (parsedSegments) {
+    const { segments } = parsedSegments
+    const first = segments[0] as SegmentInput
+    const totalSeconds = segments.reduce((sum, segment) => sum + segmentSeconds(entryDate, segment), 0)
+    if (totalSeconds > MANUAL_ENTRY_MAX_SECONDS) {
       return {
-        status: 'same',
+        status: 'invalid',
         after: null,
         afterSeconds: null,
-        note: null,
-        parsedInAt: fromTo.inAt,
-        parsedOutAt: fromTo.outAt,
+        note: 'القيمة تتجاوز 24 ساعة في اليوم',
+        parsedInAt: null,
+        parsedOutAt: null,
+        segments: null,
+        numericNeedsClocks: false,
+      }
+    }
+    // A split day is compared on the TOTAL, not on the first pair's ends: `08:00-12:00;14:00-18:00`
+    // and a single `08:00-18:00` are the same 8 h of work and the same payable figure, and a
+    // diff that called the second one a change on every paste would train the supervisor to
+    // ignore the dialog. A SINGLE segment keeps the stricter old test (ends AND total), which
+    // is what makes a re-paste of the identical cell `same` rather than a no-op `change`.
+    if (segments.length === 1) {
+      const sameInAt = recordManualInAt !== null && recordManualInAt.getTime() === Date.parse(composeFromTo(entryDate, first.in_at, first.out_at).inAt)
+      const sameOutAt = recordManualOutAt !== null && recordManualOutAt.getTime() === Date.parse(composeFromTo(entryDate, first.in_at, first.out_at).outAt)
+      if (totalSeconds === beforeSeconds && sameInAt && sameOutAt) {
+        return {
+          status: 'same', after: null, afterSeconds: null, note: null,
+          parsedInAt: first.in_at, parsedOutAt: first.out_at,
+          segments, numericNeedsClocks: false,
+        }
+      }
+    } else if (totalSeconds === beforeSeconds) {
+      return {
+        status: 'same', after: null, afterSeconds: null, note: null,
+        parsedInAt: first.in_at, parsedOutAt: first.out_at,
+        segments, numericNeedsClocks: false,
       }
     }
     return {
       status: 'change',
-      after: hoursOf(composed.deviceSeconds),
-      afterSeconds: composed.deviceSeconds,
-      note: 'تصحيح أوقات البصمة',
-      parsedInAt: fromTo.inAt,
-      parsedOutAt: fromTo.outAt,
+      after: hoursOf(totalSeconds),
+      afterSeconds: totalSeconds,
+      note: segments.length > 1
+        ? `تصحيح أوقات البصمة — ${segments.length} فقرات في اليوم`
+        : 'تصحيح أوقات البصمة',
+      parsedInAt: first.in_at,
+      parsedOutAt: first.out_at,
+      segments,
+      numericNeedsClocks: false,
     }
   }
 
@@ -250,6 +367,8 @@ function classifyCell(
       note: 'قيمة غير صالحة — ليست رقم ساعات ولا نطاق زمني صحيح',
       parsedInAt: null,
       parsedOutAt: null,
+      segments: null,
+      numericNeedsClocks: false,
     }
   }
   if (parsedSeconds < 0 || parsedSeconds > MANUAL_ENTRY_MAX_SECONDS) {
@@ -260,20 +379,46 @@ function classifyCell(
       note: 'القيمة تتجاوز 24 ساعة في اليوم',
       parsedInAt: null,
       parsedOutAt: null,
+      segments: null,
+      numericNeedsClocks: false,
     }
   }
   if (parsedSeconds === beforeSeconds) {
-    return { status: 'same', after: null, afterSeconds: null, note: null, parsedInAt: null, parsedOutAt: null }
+    return {
+      status: 'same', after: null, afterSeconds: null, note: null,
+      parsedInAt: null, parsedOutAt: null, segments: null, numericNeedsClocks: false,
+    }
   }
-  const wouldBeDiscretion = deviceSeconds !== null && sourceFlag !== null &&
-    hasDeviceEvidence(sourceFlag) && parsedSeconds > deviceSeconds
+
+  // PD-673 R8: A BARE NUMBER IS NEVER A TIME. On a day that already holds a record it is an
+  // adjustment the R8 rules measure — a raise above the day's effective segment seconds is a
+  // `discretion` (ceiling + note), a number below it is an `approved_reduction`. On a day with
+  // NO record there is no base to measure against and nothing to reduce, so the cell is REFUSED
+  // with «أدخل الدخول والخروج»: the old path wrote a `times_unknown` record of N seconds, and
+  // PD-12 is binding that manual entry is from-to, never total hours.
+  if (beforeSeconds === null) {
+    return {
+      status: 'invalid',
+      after: null,
+      afterSeconds: null,
+      note: 'أدخل الدخول والخروج — الرقم وحده لا يكفي ليوم بلا سجل',
+      parsedInAt: null,
+      parsedOutAt: null,
+      segments: null,
+      numericNeedsClocks: true,
+    }
+  }
+  const base = deviceSeconds ?? beforeSeconds
+  const wouldBeDiscretion = parsedSeconds > base
   return {
     status: 'change',
     after: hoursOf(parsedSeconds),
     afterSeconds: parsedSeconds,
-    note: wouldBeDiscretion ? DISCRETION_NOTE : 'قيمة جديدة من اللصق',
+    note: wouldBeDiscretion ? DISCRETION_NOTE : REDUCTION_NOTE,
     parsedInAt: null,
     parsedOutAt: null,
+    segments: null,
+    numericNeedsClocks: false,
   }
 }
 
@@ -320,10 +465,16 @@ async function readRecordsAndSheets(
   const recordsQuery = scopedByLegalEntity(
     {
       text: `
-        SELECT employment_contract_id, entry_date::text AS entry_date, id, payable_seconds,
-               device_seconds, source_flag, version, manual_in_at, manual_out_at
-          FROM attendance_record
-         WHERE employment_contract_id = ANY($1) AND entry_date = ANY($2::date[])
+        SELECT r.employment_contract_id, r.entry_date::text AS entry_date, r.id, r.payable_seconds,
+               r.device_seconds, r.source_flag, r.version, r.manual_in_at, r.manual_out_at,
+               (SELECT COALESCE(SUM(p.duration_seconds), 0)::int
+                  FROM punch_pair p
+                 WHERE p.person_id = r.person_id
+                   AND p.employment_contract_id = r.employment_contract_id
+                   AND p.entry_date = r.entry_date
+                   AND ${effectiveSegmentPredicateForDay('p')}) AS segment_seconds
+          FROM attendance_record r
+         WHERE r.employment_contract_id = ANY($1) AND r.entry_date = ANY($2::date[])
       `,
       values: [contractIds, dates],
     },
@@ -423,14 +574,13 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
     return await Promise.all(cells.map(async (cell): Promise<StoredRow> => {
       const record = recordByKey.get(`${cell.contract.employment_contract_id}|${cell.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
-      const deviceSeconds = record?.device_seconds ?? null
+      const deviceSeconds = record?.segment_seconds ?? null
       const locked = isCellLockedForPaste(sheetByDate.get(cell.date))
       const classified = classifyCell(
         cell.raw,
         cell.date,
         beforeSeconds,
         deviceSeconds,
-        record?.source_flag ?? null,
         record?.manual_in_at ?? null,
         record?.manual_out_at ?? null,
         locked,
@@ -444,10 +594,13 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
           entry_date: cell.date,
           mode: record ? 'adjust' : 'create',
           ...(record ? { record_id: record.id } : {}),
-          interval: classified.parsedInAt !== null && classified.parsedOutAt !== null
-            ? { in_at: classified.parsedInAt, out_at: classified.parsedOutAt }
+          interval: classified.segments !== null && classified.segments.length > 0 &&
+            (classified.segments[0] as SegmentInput).ends_next_day !== true
+            ? { in_at: classified.parsedInAt as string, out_at: classified.parsedOutAt as string }
             : undefined,
-          seconds: classified.parsedInAt === null ? classified.afterSeconds ?? undefined : undefined,
+          seconds: classified.parsedInAt === null || classified.segments?.[0]?.ends_next_day === true
+            ? classified.afterSeconds ?? undefined
+            : undefined,
           reason_code_id: reasonCodeId,
           note,
         })
@@ -476,6 +629,7 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
         locked,
         parsedInAt: classified.parsedInAt,
         parsedOutAt: classified.parsedOutAt,
+        segments: classified.segments,
       }
     }))
   })
@@ -567,6 +721,196 @@ export function pasteDiffPermissionNeeds(
   }
 }
 
+/**
+ * THE SEAM (PD-673 §14, R8, §16). One place that turns a cell's SEGMENT LIST into writes.
+ *
+ * WS-D1 adds `segments` to `POST /attendance/manual` and `PUT /attendance/{id}/segments`. Until
+ * that lands on this branch, this writes the day the way the current writers allow: the FIRST
+ * segment through the existing from-to path (`GridService.manualEntry` / `.adjust`, which
+ * refuses equal clocks), and any FURTHER segment as its own `supervisor_typed` `punch_pair` —
+ * the shape `punch_pair` has always permitted (several pairs on a day, distinct starts) and
+ * the shape WS-D1's endpoint will write in ONE call. `rederiveSegmentSeconds` and
+ * `rederiveSourceFlag` are re-run afterwards so the record's `device_seconds` and badge are
+ * the day's SEGMENTS, never a number this file remembered.
+ *
+ * A 24 h segment (`06:00-06:00+`) cannot use the from-to path at all — `manualEntrySchema`
+ * refuses equal clocks, which is exactly why the cell needs its `+` marker and why R1 made
+ * the flag the only 24 h spelling. It therefore always takes the `punch_pair` arm, built from
+ * `composeSegment`'s rule, and lands as 86 400 s on the IN clock's own `entry_date` (R1).
+ */
+async function writeSegmentsForDay(
+  tx: Tx,
+  args: {
+    contractId: string
+    date: string
+    segments: readonly SegmentInput[]
+    existingRecord: RecordRow | null
+    reasonCodeId: string
+    note: string | null
+    actorId: string
+    legalEntityId: string
+  },
+  ctx: WriteContext,
+): Promise<{ recordId: string; payableSeconds: number }> {
+  const segments = [...args.segments]
+  const first = segments[0] as SegmentInput
+  const rest = segments.slice(1)
+
+  // The 24 h arm, and the "first segment needs the punch_pair insert" arm. Everything else
+  // starts on the from-to path, which is the path the existing specs pin.
+  const firstIsPlainPair = first.ends_next_day !== true
+  let recordId: string
+  let personId: string
+  if (args.existingRecord !== null) {
+    if (firstIsPlainPair && rest.length === 0) {
+      const adjusted = await createGridService().adjust(
+        args.existingRecord.id,
+        {
+          kind: 'correction',
+          in_at: first.in_at,
+          out_at: first.out_at,
+          reason_code_id: args.reasonCodeId,
+          note: args.note,
+          override_id: null,
+          expected_version: args.existingRecord.version!,
+        },
+        ctx,
+      )
+      return { recordId: adjusted.record.id, payableSeconds: adjusted.record.payable_seconds.seconds }
+    }
+    // A SPLIT or a 24 h restatement on a day that already holds a record: the day's clocks are
+    // REPLACED, so the previous typed pair is superseded rather than added to — a split that
+    // grew beside yesterday's 08:00-18:00 would pay for a day nobody worked.
+    recordId = args.existingRecord.id
+    personId = await personOfContract(tx, args.legalEntityId, args.contractId)
+    await supersedeDayPairs(tx, personId, args.contractId, args.date)
+  } else {
+    // A 24 h FIRST SEGMENT ON A DAY WITH NO RECORD IS THE ONE SHAPE THIS BRANCH CANNOT
+    // WRITE, and the refusal is deliberate rather than a 500 from the schema three frames
+    // down. `manualEntrySchema` refuses equal clocks (PD-12's from-to arm), and creating the
+    // `attendance_record` + its `punch_pair` + the payable declaration by hand here would
+    // DUPLICATE the whole manual-entry write path — the roster gate, the source flag, the
+    // trace — and drift from it on the next change to any of those. `POST /attendance/manual`
+    // with a `segments` arm is WS-D1's, and it is the endpoint that closes this; the cell is
+    // PARSED and CLASSIFIED here (so the operator sees the 24 h verdict and the bound), and
+    // the write names what is missing instead of quietly dropping the day.
+    if (!firstIsPlainPair) {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ValidationFailed,
+        status: 422,
+        messageAr: 'يوم 24 ساعة يُسجَّل عبر مدخل الدوام اليدوي بالأوقات',
+        messageEn:
+          `paste diff: a 24 h segment on a day with no record needs the multi-segment manual ` +
+          `entry endpoint (WS-D1: POST /attendance/manual with segments). This writer can only ` +
+          `express a from-to pair, and manualEntrySchema refuses equal clocks.`,
+        details: { contract_id: args.contractId, entry_date: args.date, shape: 'segments' },
+      })
+    }
+    const created = await createGridService().manualEntry(
+      {
+        contract_id: args.contractId,
+        entry_date: args.date,
+        ...(firstIsPlainPair
+          ? { in_at: first.in_at, out_at: first.out_at }
+          : { in_at: first.in_at, out_at: first.out_at }),
+        accepted_suggestion: false,
+        suggested_seconds: null,
+        reason_code_id: args.reasonCodeId,
+        note: args.note,
+      } satisfies ManualEntryInput,
+      ctx,
+    )
+    recordId = created.record.id
+    personId = await personOfContract(tx, args.legalEntityId, args.contractId)
+  }
+
+  // Every segment past the first, plus a 24 h FIRST (which the from-to path cannot express).
+  const directSegments = firstIsPlainPair && args.existingRecord === null ? rest : segments
+  for (const segment of directSegments) {
+    await insertTypedSegment(tx, {
+      legalEntityId: args.legalEntityId,
+      personId,
+      contractId: args.contractId,
+      entryDate: args.date,
+      segment,
+      reasonCodeId: args.reasonCodeId,
+      note: args.note,
+      actorId: args.actorId,
+    })
+  }
+
+  await rederiveSegmentSeconds(tx, personId, args.contractId, args.date)
+  await rederiveSourceFlag(tx, personId, args.contractId, args.date)
+  const trace = await createPayableService().payable(recordId)
+  return { recordId, payableSeconds: trace.payable_seconds.seconds }
+}
+
+async function personOfContract(tx: Tx, legalEntityId: string, contractId: string): Promise<string> {
+  const { rows } = await tx.query<{ person_id: string }>(
+    `SELECT person_id FROM employment_contract WHERE id = $1 AND legal_entity_id = $2`,
+    [contractId, legalEntityId],
+  )
+  const personId = rows[0]?.person_id
+  if (!personId) throw new Error(`employment contract ${contractId} does not exist`)
+  return personId
+}
+
+/** Supersede the day's typed pairs when a paste RESTATES the day. The pointer column is
+ *  `superseded_by_pair_id` (NOT a `superseded_at` timestamp — `effective-segments.ts:35-49`
+ *  filters on the pointer, so a timestamp here would leave the old pair looking effective).
+ *  Device pairs are left alone: they are evidence, and C4a's T-6 is the act that replaces
+ *  those. */
+async function supersedeDayPairs(tx: Tx, personId: string, contractId: string, entryDate: string): Promise<void> {
+  await tx.query(
+    `UPDATE punch_pair
+        SET superseded_by_pair_id = '-', version = version + 1
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        AND superseded_by_pair_id IS NULL
+        AND held_by_item_id IS NULL
+        AND origin IN ('supervisor_typed', 'roster_suggestion_accepted')`,
+    [personId, contractId, entryDate],
+  )
+}
+
+/** One `supervisor_typed` `punch_pair`, in C4a's insert shape: no device events kept, so the
+ *  origin says a person typed it and 1150's `punch_pair_acceptance_is_recorded` trigger then
+ *  REQUIRES `accepted_by`/`accepted_at` — which is why the actor is stamped, not left null. */
+async function insertTypedSegment(
+  tx: Tx,
+  args: {
+    legalEntityId: string
+    personId: string
+    contractId: string
+    entryDate: string
+    segment: SegmentInput
+    reasonCodeId: string | null
+    note: string | null
+    actorId: string
+  },
+): Promise<string> {
+  const id = ulid()
+  const inAt = args.segment.ends_next_day === true
+    ? new Date(`${args.entryDate}T${args.segment.in_at}:00+03:00`)
+    : new Date(composeFromTo(args.entryDate, args.segment.in_at, args.segment.out_at).inAt)
+  const outAt = args.segment.ends_next_day === true
+    ? new Date(inAt.getTime() + 24 * 3600 * 1000)
+    : new Date(composeFromTo(args.entryDate, args.segment.in_at, args.segment.out_at).outAt)
+  const seconds = Math.round((outAt.getTime() - inAt.getTime()) / 1000)
+  await tx.query(
+    `INSERT INTO punch_pair
+       (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
+        in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+        person_id, employment_contract_id, reason_code_id, note, created_by, accepted_by, accepted_at)
+     VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
+             'manual', 'supervisor_typed', 'manual', $7, $8, $9, $10, $11, $11, now())`,
+    [
+      id, args.legalEntityId, inAt.toISOString(), outAt.toISOString(), args.entryDate, seconds,
+      args.personId, args.contractId, args.reasonCodeId, args.note, args.actorId,
+    ],
+  )
+  return id
+}
+
 async function apply(
   diffId: string,
   input: ApplyPasteInput,
@@ -624,20 +968,24 @@ async function apply(
     // exactly what the write below is about to see, not a snapshot taken before it.
     const { recordByKey, sheetByDate } = await readRecordsAndSheets(tx, scope, diff.departmentId, contractIds, dates)
 
-    type Reclassified = { row: StoredRow; record: RecordRow | null; afterSeconds: number | null }
+    type Reclassified = {
+      row: StoredRow
+      record: RecordRow | null
+      afterSeconds: number | null
+      segments: SegmentInput[] | null
+    }
     const drifted: { employment_contract_id: string; date: string }[] = []
     let freshChangeCount = 0
     const reclassified: Reclassified[] = await Promise.all(diff.rows.map(async (row) => {
       const record = recordByKey.get(`${row.employmentContractId}|${row.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
-      const deviceSeconds = record?.device_seconds ?? null
+      const deviceSeconds = record?.segment_seconds ?? null
       const locked = isCellLockedForPaste(sheetByDate.get(row.date))
       const classified = classifyCell(
         row.raw,
         row.date,
         beforeSeconds,
         deviceSeconds,
-        record?.source_flag ?? null,
         record?.manual_in_at ?? null,
         record?.manual_out_at ?? null,
         locked,
@@ -650,10 +998,13 @@ async function apply(
           entry_date: row.date,
           mode: record ? 'adjust' : 'create',
           ...(record ? { record_id: record.id } : {}),
-          interval: classified.parsedInAt !== null && classified.parsedOutAt !== null
-            ? { in_at: classified.parsedInAt, out_at: classified.parsedOutAt }
+          interval: classified.segments !== null && classified.segments.length > 0 &&
+            (classified.segments[0] as SegmentInput).ends_next_day !== true
+            ? { in_at: classified.parsedInAt as string, out_at: classified.parsedOutAt as string }
             : undefined,
-          seconds: classified.parsedInAt === null ? classified.afterSeconds ?? undefined : undefined,
+          seconds: classified.parsedInAt === null || classified.segments?.[0]?.ends_next_day === true
+            ? classified.afterSeconds ?? undefined
+            : undefined,
           reason_code_id: input.reason_code_id,
           note: input.note,
         })
@@ -675,6 +1026,7 @@ async function apply(
         row: { ...row, status, refusalCodes, note: refusalCodes.length ? 'تعذّر تطبيق هذه الخلية حسب قواعد الدوام' : classified.note },
         record,
         afterSeconds: classified.afterSeconds,
+        segments: classified.segments,
       }
     }))
 
@@ -701,13 +1053,18 @@ async function apply(
     // and a discretion needs a note to defend it. Refused BEFORE any write, naming the
     // offending (contract, date) pairs — never a 500 from `adjustRecordSchema`'s own refine
     // three calls deeper, and never a partially-applied paste.
+    // R8: the ceiling and the note apply on EVERY ORIGIN. Gating this on device evidence is
+    // what PD-615/PD-270 did, and it is exactly backwards — those rows hold TYPED or
+    // SUGGESTED hours, so a raise on them is still a number a person decided. Leaving the
+    // `آلي/مصلح/مرحّل` test in place lets a raise on a `يدوي` day reach `postAdjustment` with
+    // `note: null` and come back as a 500 from `attendance_adjustment_discretion_has_reason`
+    // instead of the 422 this block exists to give.
     const discretionCells = changeRows.filter(
       ({ row, record }) =>
         row.parsedInAt === null &&
         record !== null &&
-        hasDeviceEvidence(record.source_flag) &&
         row.afterSeconds !== null &&
-        row.afterSeconds > record.device_seconds,
+        row.afterSeconds > record.segment_seconds,
     )
     if (discretionCells.length > 0 && input.note === null) {
       throw new DomainError({
@@ -715,7 +1072,7 @@ async function apply(
         status: 422,
         messageAr: 'بعض الخلايا تتجاوز ما سجّله الجهاز وتحتاج تعليلًا ضمن سقف BR-16',
         messageEn:
-          `paste diff ${diffId}: ${discretionCells.length} change row(s) exceed device_seconds and ` +
+          `paste diff ${diffId}: ${discretionCells.length} change row(s) exceed the day's effective segment seconds and ` +
           `need a note under BR-16, but input.note is null`,
         details: {
           diff_id: diffId,
@@ -728,7 +1085,7 @@ async function apply(
     }
 
     const applied: PasteApplyResult['rows'][number][] = []
-    for (const { row, record } of changeRows) {
+    for (const { row, record, segments } of changeRows) {
       if (row.afterSeconds === null) {
         throw new Error(
           `paste diff ${diffId}: change row (${row.employmentContractId}, ${row.date}) carries no parsed value`,
@@ -736,78 +1093,90 @@ async function apply(
       }
 
       if (record !== null) {
-        // The apply ADJUST path (`grid.ts:581`'s "created: false"). `kind` is derived per
-        // cell (PD-276): a from-to correction is always `correction` (it corrects a CLOCK,
-        // never grants discretionary hours); a numeric one is `discretion` only when it
-        // exceeds device evidence, `correction` otherwise. `override_id`
-        // stays `null` — the ceiling refusal is `GridService.adjust`'s own
-        // (`manual-entry.service.ts:425-465`); this file writes none of it.
-        const isDiscretion = row.parsedInAt === null &&
-          hasDeviceEvidence(record.source_flag) && row.afterSeconds > record.device_seconds
-        const adjustInput: AdjustRecordInput =
-          row.parsedInAt !== null && row.parsedOutAt !== null
-            ? {
-                kind: 'correction',
-                in_at: row.parsedInAt,
-                out_at: row.parsedOutAt,
-                reason_code_id: input.reason_code_id,
-                note: input.note,
-                override_id: null,
-                expected_version: record.version,
-              }
-            : {
-                kind: isDiscretion ? 'discretion' : 'correction',
-                to_seconds: { seconds: row.afterSeconds },
-                reason_code_id: input.reason_code_id,
-                note: input.note,
-                override_id: null,
-                expected_version: record.version,
-              }
-        const writeResult = await createGridService().adjust(record.id, adjustInput, ctx)
+        if (segments !== null) {
+          // A SEGMENT CELL ON AN EXISTING RECORD: the day's clocks are being restated, which
+          // is a `correction` (it changes WHAT HAPPENED, never how much is payable beyond it),
+          // and R8's rules still measure the day afterwards. The multi-segment body is the
+          // seam's, so the write shape is in ONE place for WS-D1 to replace.
+          const writeResult = await writeSegmentsForDay(tx, {
+            contractId: row.employmentContractId,
+            date: row.date,
+            segments,
+            existingRecord: record,
+            reasonCodeId: input.reason_code_id,
+            note: input.note,
+            actorId: ctx.actorId,
+            legalEntityId: ctx.legalEntityId,
+          }, ctx)
+          applied.push({
+            employment_contract_id: row.employmentContractId,
+            day: row.day,
+            date: row.date,
+            record_id: writeResult.recordId,
+            before: hoursOrNull(record.payable_seconds),
+            after: hoursOf(writeResult.payableSeconds),
+            created: false,
+          })
+          continue
+        }
+        // A BARE NUMBER ON AN EXISTING RECORD IS R8, NEVER A `to_seconds` WRITE (PD-673).
+        // The old path called `GridService.adjust` with `to_seconds` and derived `correction`
+        // vs `discretion` from device evidence — which R8 REVERSES: the base is the day's
+        // EFFECTIVE SEGMENT SECONDS on every origin, so a raise is a `discretion` (ceiling +
+        // note) everywhere and a lower number is an `approved_reduction`. Both go through
+        // C4a's `postAdjustment`, which is where the ceiling and the reduction check live.
+        const base = record.segment_seconds
+        const isDiscretion = row.afterSeconds > base
+        const adjustment = await postAdjustment(
+          record.id,
+          {
+            kind: isDiscretion ? 'discretion' : 'approved_reduction',
+            to_seconds: { seconds: row.afterSeconds },
+            reason_code_id: input.reason_code_id,
+            note: input.note,
+            override_id: null,
+            expected_version: record.version,
+          },
+          ctx,
+          scope,
+        )
         applied.push({
           employment_contract_id: row.employmentContractId,
           day: row.day,
           date: row.date,
-          record_id: writeResult.record.id,
+          record_id: adjustment.record.id,
           before: hoursOrNull(record.payable_seconds),
-          after: hoursOf(writeResult.record.payable_seconds.seconds),
+          after: hoursOf(adjustment.record.payable_seconds),
           created: false,
         })
       } else {
-        // The apply CREATE path (`grid.ts:486-490`, PD-126/PD-140): a numeric or from-to
-        // cell on a blank day writes a NEW record through `GridService.manualEntry` — a
-        // `times_unknown` record for the numeric form (`seconds` body, PD-207), a from-to
-        // one with real clock times for the `"HH:mm-HH:mm"` form. Untested by the gate spec
-        // (its blank days are the invalid/locked ones); reported in the task summary.
-        const manualInput: ManualEntryInput =
-          row.parsedInAt !== null && row.parsedOutAt !== null
-            ? {
-                contract_id: row.employmentContractId,
-                entry_date: row.date,
-                in_at: row.parsedInAt,
-                out_at: row.parsedOutAt,
-                accepted_suggestion: false,
-                suggested_seconds: null,
-                reason_code_id: input.reason_code_id,
-                note: input.note,
-              }
-            : {
-                contract_id: row.employmentContractId,
-                entry_date: row.date,
-                seconds: { seconds: row.afterSeconds },
-                accepted_suggestion: false,
-                suggested_seconds: null,
-                reason_code_id: input.reason_code_id,
-                note: input.note,
-              }
-        const writeResult = await createGridService().manualEntry(manualInput, ctx)
+        // The apply CREATE path (`grid.ts:486-490`, PD-126/PD-140). PD-673: a BARE NUMBER no
+        // longer reaches here — `classifyCell` refuses it as `invalid` («أدخل الدخول والخروج»)
+        // so the `seconds` body below is unreachable for a numeric cell, and a segment cell is
+        // the only thing that creates a record from a paste.
+        if (segments === null) {
+          throw new Error(
+            `paste diff ${diffId}: change row (${row.employmentContractId}, ${row.date}) has no ` +
+            `segments and no record — a bare number on a blank day is refused as invalid`,
+          )
+        }
+        const writeResult = await writeSegmentsForDay(tx, {
+          contractId: row.employmentContractId,
+          date: row.date,
+          segments,
+          existingRecord: null,
+          reasonCodeId: input.reason_code_id,
+          note: input.note,
+          actorId: ctx.actorId,
+          legalEntityId: ctx.legalEntityId,
+        }, ctx)
         applied.push({
           employment_contract_id: row.employmentContractId,
           day: row.day,
           date: row.date,
-          record_id: writeResult.record.id,
+          record_id: writeResult.recordId,
           before: null,
-          after: hoursOf(writeResult.record.payable_seconds.seconds),
+          after: hoursOf(writeResult.payableSeconds),
           created: true,
         })
       }

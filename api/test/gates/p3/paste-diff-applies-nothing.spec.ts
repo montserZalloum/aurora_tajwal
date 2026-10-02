@@ -272,6 +272,10 @@ async function seedScenario(): Promise<Scenario> {
     entryDate: DATE_SAME,
     deviceSeconds: SAME_SEEDED_SECONDS,
     payableSeconds: SAME_SEEDED_SECONDS,
+    // PD-673 R8: the day carries a REAL segment, so R8's base — the day's EFFECTIVE SEGMENT
+    // SECONDS — is the seeded number. Without one the row is a legacy `times_unknown` totals
+    // record whose base is 0, and every pasted number is a raise from zero.
+    segmentSeconds: SAME_SEEDED_SECONDS,
   })
   const change = await seedAttendanceRecordFixture({
     employmentContractId: contract.id,
@@ -279,6 +283,7 @@ async function seedScenario(): Promise<Scenario> {
     entryDate: DATE_CHANGE,
     deviceSeconds: CHANGE_BEFORE_SECONDS,
     payableSeconds: CHANGE_BEFORE_SECONDS,
+    segmentSeconds: CHANGE_BEFORE_SECONDS,
   })
 
   // R-14/PD-143 — the CELL lock is a signed daily_sheet, in phase 3. DATE_INVALID and

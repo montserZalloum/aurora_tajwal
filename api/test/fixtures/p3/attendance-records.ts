@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { ulid } from 'ulid'
 import {
   admissibleResolutionKinds,
   queueSlaParameters,
@@ -153,6 +154,12 @@ export type SeedAttendanceRecordOptions = {
   sourceFlag?: SourceFlag
   suggestedSeconds?: number | null
   punchPairId?: string | null
+  /**
+   * PD-673 R8 — write ONE real `supervisor_typed` `punch_pair` of this length behind the
+   * record, so the day's EFFECTIVE SEGMENT SECONDS is the number the caller meant. Omitted =
+   * the legacy totals-only row every other spec seeds, where R8's base is 0.
+   */
+  segmentSeconds?: number
   manualInAt?: string | null
   manualOutAt?: string | null
   /** `0301:74`. A totals-only row carries no times — `0301:105-106`, guarantee 6. */
@@ -396,6 +403,48 @@ export async function seedAttendanceRecordFixture(
         ATTENDANCE_FIXTURE_ACTOR,
       ],
     )
+
+    // PD-673 R8: an OPTIONAL real segment behind the record, so the day's EFFECTIVE SEGMENT
+    // SECONDS — the base R8 measures every raise and reduction against — is the number the
+    // caller meant, and not 0. A record seeded with `deviceSeconds` and no `punch_pair` is a
+    // legacy `times_unknown` totals row (WS-C1), and a paste onto one is a raise from zero
+    // under R8, which is a different test from the one the caller asked for. Passing
+    // `segmentSeconds` writes ONE `supervisor_typed` pair of that length ending 20:00 on
+    // `entryDate`; omitting it keeps the legacy totals-only shape every other spec relies on.
+    if (options.segmentSeconds !== undefined && options.segmentSeconds > 0) {
+      const pairId = ulid()
+      const { rows: entRows } = await client.query<{ legal_entity_id: string }>(
+        `SELECT legal_entity_id FROM employment_contract WHERE id = $1`,
+        [options.employmentContractId],
+      )
+      const legalEntityId = entRows[0]?.legal_entity_id
+      if (!legalEntityId) throw new Error(`no employment_contract ${options.employmentContractId}`)
+      // 1150's `punch_pair_acceptance_is_recorded`: a `supervisor_typed` pair MUST name a
+      // real accepting user, so the actor is a row off `app_user`, not the `fixture` literal
+      // the other columns carry.
+      const { rows: userRows } = await client.query<{ id: string }>(
+        `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+        [legalEntityId],
+      )
+      const acceptedBy = userRows[0]?.id
+      if (!acceptedBy) throw new Error(`no user_account in legal entity ${legalEntityId} to accept a typed segment`)
+      const outAt = new Date(`${options.entryDate}T20:00:00+03:00`)
+      const inAt = new Date(outAt.getTime() - options.segmentSeconds * 1000)
+      await client.query(
+        `INSERT INTO punch_pair
+           (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
+            in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+            person_id, employment_contract_id, reason_code_id, note, created_by,
+            accepted_by, accepted_at)
+         VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
+                 'manual', 'supervisor_typed', 'manual', $7, $8, NULL, $9, $9, $10, now())`,
+        [
+          pairId, legalEntityId, inAt.toISOString(), outAt.toISOString(),
+          options.entryDate, options.segmentSeconds, personId, options.employmentContractId,
+          ATTENDANCE_FIXTURE_ACTOR, acceptedBy,
+        ],
+      )
+    }
 
     // A SELECT rather than RETURNING: RETURNING reports the row as the BEFORE triggers left
     // it, and the AFTER STATEMENT trigger's out_of_roster UPDATE has not run at that point.

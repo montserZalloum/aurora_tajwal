@@ -122,8 +122,6 @@ const SHIPPED_CEILING_HOURS = '1.0000'
 /** -06: `'8.2'` on a blank day. 8.2 h = 29,520 s (the guard below pins the parser). */
 const CREATE_PASTED = '8.2'
 const CREATE_DEVICE_SECONDS = 29_520
-const CREATE_ROUNDED_SECONDS = 29_700
-const CREATE_AFTER_HOURS = '8.3'
 
 const NOTE = 'لصق من كشف المشرف الورقي — مطابقة يدوية'
 let pasteReasonCodeId = ''
@@ -187,6 +185,11 @@ async function seedOneContractWorld(options: {
     deviceSeconds: options.deviceSeconds,
     payableSeconds: options.deviceSeconds,
     sourceFlag: options.sourceFlag,
+    // PD-673 R8: the day carries a REAL segment of the seeded length, so R8's base — the
+    // day's EFFECTIVE SEGMENT SECONDS — is the 8 h / 4 h these cases are ABOUT. Without it the
+    // row is a legacy `times_unknown` totals record whose segment base is 0, and every pasted
+    // number is a raise from zero: a different test, and not the one the case names.
+    segmentSeconds: options.deviceSeconds,
   })
   expect(recordA.outOfRoster, 'day A must be IN roster (PD-137)').toBe(false)
   let recordB: AttendanceRecordFixture | null = null
@@ -198,6 +201,7 @@ async function seedOneContractWorld(options: {
       deviceSeconds: options.deviceSeconds,
       payableSeconds: options.deviceSeconds,
       sourceFlag: options.sourceFlag,
+      segmentSeconds: options.deviceSeconds,
     })
     expect(recordB.outOfRoster, 'day B must be IN roster (PD-137)').toBe(false)
   }
@@ -443,6 +447,9 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
 
     it('(b) a daily_sheet signed over one of the two days between preview and apply (PD-143/PD-244) — apply is 409 PreviewStale and writes nothing into the signed day', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: true })
+      // PD-673 R8: a bare number on the BLANK day B is refused «أدخل الدخول والخروج», so the
+      // create-path cell is a SEGMENT cell. Both permission arms are still exercised — day A
+      // is an adjustment, day B is a create — which is all FAL-C3b-04 is about.
       const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]], D_A, NOTE))
       expect(diff.totals.change).toBe(2)
 
@@ -492,7 +499,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
     // +90 min discretion — over the ceiling, and refused for a reason the old row never gave.
     const diff = await previewOk(agent, pasteOf(world, [['8.5']], D_A, null))
     expect(diff.totals.change).toBe(1)
-    expect(diff.rows[0]?.note).toBe('قيمة جديدة من اللصق')
+    expect(diff.rows[0]?.note).toBe('يتجاوز ساعات اليوم — يتطلّب تعليلًا ضمن سقف BR-16')
 
     // THE OLD ROW, KEPT AS ITS OWN ASSERTION. BD-B13 Delta 1 pinned «a pasted raise on a
     // manual record remains a note-free correction», which followed from PD-615/PD-270
@@ -533,7 +540,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
      *  subset account in the same entity — the diff store is keyed by entity, not by actor. */
     async function mintMixedDiff(): Promise<{ world: OneContractWorld; diff: PasteDiffPreview }> {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false })
-      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]], D_A, NOTE))
+      const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, '08:00-17:00']], D_A, NOTE))
       expect(diff.totals.change).toBe(2)
       const byDay = new Map(diff.rows.map((row) => [row.day, row]))
       expect(byDay.get(D_A)?.record_id, 'day A is the adjust-path cell').toBe(world.recordA.id)
@@ -614,7 +621,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       expect(await payableOf(world.recordA.id)).toBe(WITHIN_CEILING_SECONDS)
     })
 
-    it('(c) BELOW device_seconds → kind = correction', async () => {
+    it('(c) BELOW the day\'s effective segment seconds → kind = approved_reduction (R8; PD-615/PD-270 called it a correction)', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: FOUR_H, withDayB: false })
       const diff = await previewOk(agent, pasteOf(world, [[BELOW_DEVICE_PASTED]]))
       expect(diff.totals.change).toBe(1)
@@ -625,7 +632,9 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       expect(response.status, response.text).toBe(200)
       const adjustments = await adjustmentsOf(world.recordA.id)
       expect(adjustments).toHaveLength(1)
-      expect(adjustments[0]?.kind).toBe('correction')
+      // R8: the base is the day's EFFECTIVE SEGMENT SECONDS and a number below it is a
+      // reduction somebody approved — not a `correction`, which PD-615 made of it.
+      expect(adjustments[0]?.kind).toBe('approved_reduction')
       expect(await payableOf(world.recordA.id)).toBe(BELOW_DEVICE_SECONDS)
     })
 
@@ -647,10 +656,13 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
   })
 
   describe('FAL-C3b-06 (PD-269; PD-126/PD-140/PD-207) — the apply CREATE path writes a times_unknown / يدوي record and reports the LANDED number', () => {
-    it("a numeric cell on a blank day: created: true, before: null, after = hoursOf(the rounded payable) — never the pasted string — and the row's own shape", async () => {
+    it("a SEGMENT cell on a blank day: created: true, before: null, after = the LANDED number — and the record carries the clocks it was given", async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false })
       expect(await countRecordsOn(world.contract.id, DATE_BLANK)).toBe(0)
-      const diff = await previewOk(agent, pasteOf(world, [[CREATE_PASTED]], D_BLANK))
+      // PD-673 R8: a bare number no longer creates anything on a blank day (the refusal is
+      // its own case below), so the CREATE path is a SEGMENT cell — which is the only form
+      // that can say WHEN, and the one §14 gives the grid.
+      const diff = await previewOk(agent, pasteOf(world, [['08:00-17:00']], D_BLANK))
       expect(diff.totals.change).toBe(1)
       expect(diff.rows[0]?.record_id, 'a blank day carries no record before the apply').toBeNull()
 
@@ -664,19 +676,19 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       if (!row) throw new Error('unreachable')
       expect(row.created).toBe(true)
       expect(row.before).toBeNull()
-      expect(row.after, 'the WRITTEN number (nearest_quarter: 29,520 → 29,700 s, "8.3"), not the pasted "8.2"').toBe(CREATE_AFTER_HOURS)
-      expect(row.after).not.toBe(CREATE_PASTED)
+      // 9 h of clocks, rounded to the nearest quarter by the payable layer — the WRITTEN
+      // number, never the pasted string.
+      expect(row.after, 'the WRITTEN number, not the pasted cell').toBe('9')
 
       const { rows } = await ownerPool().query<{
         payable_seconds: number
         device_seconds: number
         times_unknown: boolean
         source_flag: string
-        manual_in_at: Date | null
         punch_pair_id: string | null
         suggested_seconds: number | null
       }>(
-        `SELECT payable_seconds, device_seconds, times_unknown, source_flag, manual_in_at,
+        `SELECT payable_seconds, device_seconds, times_unknown, source_flag,
                 punch_pair_id, suggested_seconds
            FROM attendance_record WHERE id = $1`,
         [row.record_id],
@@ -684,14 +696,45 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       const created = rows[0]
       expect(created, 'the apply must have created the record it reports').toBeDefined()
       if (!created) return
-      expect(created.device_seconds).toBe(CREATE_DEVICE_SECONDS)
-      expect(created.payable_seconds).toBe(CREATE_ROUNDED_SECONDS)
-      expect(created.times_unknown).toBe(true)
+      // THE R8 CONVERGENCE: a day written with clocks is NOT a `times_unknown` totals row.
+      // PD-207's `times_unknown = true` is the shape this case used to pin and is exactly
+      // what R8 removes — a pasted cell that carries times produces a day that has them.
+      expect(created.device_seconds).toBe(32_400)
+      expect(created.times_unknown).toBe(false)
       expect(created.source_flag).toBe('يدوي')
-      expect(created.manual_in_at).toBeNull()
-      expect(created.punch_pair_id).toBeNull()
       expect(created.suggested_seconds).toBeNull()
       expect(await countRecordsOn(world.contract.id, DATE_BLANK)).toBe(1)
+
+      // The cells the preview offered are the segments it parsed, not a re-read of the raw.
+      const { rows: pairs } = await ownerPool().query<{ in_at: Date; out_at: Date; origin: string }>(
+        `SELECT in_at, out_at, origin FROM punch_pair
+          WHERE employment_contract_id = $1 AND entry_date = $2::date AND superseded_by_pair_id IS NULL`,
+        [world.contract.id, DATE_BLANK],
+      )
+      expect(pairs, 'the pasted day lands as a typed segment, not a totals row').toHaveLength(1)
+      expect(pairs[0]?.origin).toBe('supervisor_typed')
+    })
+
+    it('PD-673 R8: a BARE NUMBER on a blank day is REFUSED «أدخل الدخول والخروج» and writes nothing', async () => {
+      const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false })
+      const diff = await previewOk(agent, pasteOf(world, [[CREATE_PASTED]], D_BLANK))
+      // Not `invalid` by accident of a bad string: a number is a well-formed value that is
+      // simply not a TIME, and the note says which one the grid wanted.
+      expect(diff.totals.change).toBe(0)
+      expect(diff.totals.invalid).toBe(1)
+      expect(diff.rows[0]?.status).toBe('invalid')
+      expect(diff.rows[0]?.note).toBe('أدخل الدخول والخروج — الرقم وحده لا يكفي ليوم بلا سجل')
+      expect(diff.rows[0]?.parsed_in_at).toBeNull()
+      expect(diff.rows[0]?.parsed_out_at).toBeNull()
+
+      // NOTHING is written: the cell is `invalid`, not `change`, so apply has no row to
+      // spend and answers 200 with an empty result set rather than inventing one.
+      const response = await agent
+        .post(`/api/attendance/paste/${diff.diff_id}/apply`)
+        .send(applyBodyFor(diff, world.reasonCodeId, null))
+      expect(response.status, response.text).toBe(200)
+      expect((response.body as PasteApplyResult).rows).toHaveLength(0)
+      expect(await countRecordsOn(world.contract.id, DATE_BLANK)).toBe(0)
     })
   })
 })
