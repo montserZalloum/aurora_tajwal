@@ -966,3 +966,18 @@ Decision:
 - **WS-C/WS-D:** after cut-over the `punch_pair_acceptance_is_recorded` insert rule requires `accepted_by/at` on `supervisor_typed` and `roster_suggestion_accepted` segments — every typed/accepted writer must set them before WS-F sets the date. The in-place from-to UPDATE (`offline-capture.ts:623`) keeps the old origin; WS-C's segment editor sets `supervisor_typed` + `suggested_in/out_at` when an accepted suggestion is edited.
 - **WS-F:** set `segments_required_from` in a migration and `REVOKE UPDATE ON attendance_segment_cutover FROM` the app role (it has UPDATE through default privileges today).
 - **WS-X:** `leave_paid` comes from the applicable `leave_tier.pay_percentage > 0` (no paid flag on `leave_type`).
+
+## Appendix: build state at pause (3 Oct 2026)
+
+Branch `issues/inout-model` holds WS-0…WS-E, WS-X1/X2, WS-R and the finishing lanes E5/E6 — **not merged to main**. Full app suite green (152 files); api checked by area (p3/p4/p5/p6/p7/e2/inout/invariants/operations/cases green except the 4 p3 files that also fail on main: mismatch-three-way, roster-vs-actual, roster-mismatch-detector, roster-mismatch-trigger). The FULL api suite was started and stopped before finishing — run it first on resume. Lint = main's 9 pre-existing errors.
+
+Migrations on the branch: 1150 (segments), 1151 (exclusion constraint), 1153 (punch_pair.version). tajwal_dev is NOT migrated.
+
+Open, decided-later items:
+- T-16 approval sheet lists only contract-days with a record; exempt days without one are absent (adding them changes every signed sheet's fingerprint) — product decision.
+- T-3 shows no suggested segments (informational only today).
+- T-3's legacy `times_unknown` path still writes `to_seconds kind=correction` — WS-F removes the legacy arms.
+- A sync slice response has no Zod schema (types only).
+- An offline segment capture onto a day that already has a record stays a sync_conflict (no expected_version source).
+
+Remaining work: owner go for the merge to main (then migrate tajwal_dev) and for **WS-F** (remove seconds/to_seconds-correction arms; set segments_required_from by migration + revoke app UPDATE on attendance_segment_cutover; seed regeneration and fixture conversion; ssDayCount post-cut-over segment branch; billing exempt exclusion with `roster_required` + `billing_line.quantity_basis` + `classification_source='roster_required'` + uom='hour' filter + profitability exclusion + lump_sum first-run proof; public-holiday allowance off zero records via option (a) — flips gates/inout/holiday-allowance; department.service.ts:260-270 and window-breach.ts:103-124 guards; finish the zero-record consumer inventory (sync.service, billing invoices, billing classification writer); reseed dev only after asking). WS-G optional.
