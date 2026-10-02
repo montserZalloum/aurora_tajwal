@@ -4,18 +4,25 @@ import {
   CloudOff, Wifi, CheckCheck, Users, Inbox, Sparkles, RotateCcw, Lock, AlertTriangle,
   ListChecks, HardDriveDownload, KeyRound, DatabaseZap, RefreshCcw,
 } from 'lucide-react'
-import { Hours, MANUAL_ENTRY_MAX_SECONDS } from '@tajwal/contracts'
-import type { AttendanceDayKind, SecondsObject } from '@tajwal/contracts'
+import type {
+  AttendanceDayKind,
+  AttendanceSegment,
+  SegmentInput,
+  SuggestedSegment,
+} from '@tajwal/contracts'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Num, Code } from '../../ui/Num'
 import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { Field, Input, Select, Textarea } from '../../ui/Field'
+import { Field, Select, Textarea } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { cn } from '../../lib/utils'
 import { fmtDate, fmtDateTime, dayOfWeekAr } from '../../lib/format'
+import { AttendanceSegmentSheet } from './AttendanceSegmentSheet'
+import { SegmentCell } from './SegmentCell'
+import { draftOfSuggestion, emptyDraft, isDraftComplete, type SegmentDraft } from './segment-rows'
 import { useReferenceSlice } from '../../api/sync'
 import {
   ammanDate,
@@ -63,11 +70,21 @@ import { TESTIDS } from '../../testids'
  * overturned. PAST THE WINDOW, CAPTURE
  * STILL WORKS — what degrades is the fill: greyed with its age, never pre-applied, and the
  * record is «يدوي» (PRD.md:2276 verbatim; sync.ts:316-321).
+ *
+ * PD-673 R1 (study §14, §16, §20): THE ROW IS T-2's ROW. `الساعات المسجَّلة` renders
+ * `SegmentCell` and the pencil opens `AttendanceSegmentSheet` — the same two controls, the
+ * same Arabic, the same `data-testid`s under this screen's own `TESTIDS.t10` keys, because a
+ * queued row a supervisor has not yet been able to sync is the same act as an online one.
+ * The DECIMAL HOURS field this screen used to type is gone: a man who clocked in at 06:00
+ * and out at 15:30 was recorded offline as «9.5» and only ever re-validated as a NUMBER on
+ * replay. `buildCaptureCommands` sends `segments` (HH:mm pairs) and `suggested_seconds:
+ * null`, so nothing on this screen is allowed to hold a number where a clock belongs.
  */
 
-/** A day cannot pay more than a day (record.ts:286-288) — the bound a typed hours text is
- *  checked against, as an `Hours` comparison so no number ever meets a duration. */
-const MAX_DAILY_HOURS = Hours.fromSeconds(MANUAL_ENTRY_MAX_SECONDS)
+/** `TESTIDS.t10` has no `segmentStartsNextDay` yet (testids.ts is not this slice's file), and
+ *  `AttendanceSegmentSheet` names every control it renders — so the one missing id is spelled
+ *  here rather than borrowed from `TESTIDS.t2`, which would put a T-2 id on a T-10 dialog. */
+const T10_SEGMENT_STARTS_NEXT_DAY = 't10-segment-starts-next-day'
 
 /** Every covered day from covers_from to covers_to, inclusive — UTC stepping on date
  *  strings, never local-midnight arithmetic. */
@@ -90,24 +107,72 @@ type SheetRow = {
   jobTitle: string | null
   patternCode: string | null
   patternName: string | null
-  /** What the slice SHOWED for this (contract, date) — or null, which IS an answer (§2.10). */
-  suggestedSeconds: SecondsObject | null
-  /** The suggestion text AS THE SLICE SENT IT — never recomputed from seconds. */
+  /** R11: what the slice SHOWED for this (contract, date) as SEGMENTS — the offline field is
+   *  RENAMED `suggested_segments` (`sync.ts:299-320`), never the online `segments` name. */
+  suggestedSegments: readonly SuggestedSegment[] | null
+  /** The slice's own hours text for the «المقترح» column — the server's number, verbatim.
+   *  Nothing is derived from it: R1's outbox carries segments, never seconds. */
   suggestedHours: string | null
   dayKind: AttendanceDayKind | null
+  /** `SliceContract.times_unknown` — a totals-only contract has no clocks to type at all. */
+  timesUnknown: boolean
   /** An approved leave day renders «إجازة معتمدة» read-only and produces no command. */
   onLeave: boolean
 }
 
-/** 'empty' = nothing recorded (INV-7's blank); 'invalid' = a text `Hours` refuses. */
-type ParsedHours = Hours | 'invalid' | 'empty'
-type RowStatus = 'suggested' | 'manual' | 'empty' | 'invalid' | 'leave'
+type RowStatus = 'suggested' | 'manual' | 'empty' | 'leave'
 
-/** The PRE-FILL is derived, not stored: FRESH slice ⇒ the field starts on the slice's own
- *  suggested_hours text; STALE ⇒ it starts EMPTY (PRD.md:2276); a leave day stays blank. */
-function defaultHoursText(row: SheetRow, fresh: boolean): string {
-  return fresh && !row.onLeave && row.suggestedHours !== null ? row.suggestedHours : ''
+/** THE PRE-FILL IS DERIVED, NEVER STORED: FRESH slice ⇒ the row starts on the slice's own
+ *  proposed PAIRS; STALE ⇒ it starts EMPTY (PRD.md:2276: «the suggested fill is shown greyed
+ *  with its age rather than pre-applied»); a leave or rest day starts empty too, and empty is
+ *  an answer (§2.10) rather than a missing record. */
+function defaultDrafts(row: SheetRow, fresh: boolean): SegmentDraft[] {
+  if (!fresh || row.onLeave) return []
+  return (row.suggestedSegments ?? []).map(draftOfSuggestion)
 }
+
+/**
+ * «IS THIS ROW STILL THE ROSTER'S PROPOSAL?» — the SAME rule `capture.ts` applies before it
+ * sets `accepted_suggestion`, pair for pair and clock for clock, so the «الحالة» column can
+ * never say «مقترح» over a payload the server will record as «يدوي» (D2 hangs the origin on
+ * that one flag).
+ */
+function isUntouchedProposal(drafts: readonly SegmentDraft[], proposal: readonly SegmentDraft[]): boolean {
+  if (drafts.length !== proposal.length) return false
+  return drafts.every((draft, i) => {
+    const proposed = proposal[i]
+    return proposed !== undefined && draft.in_at === proposed.in_at && draft.out_at === proposed.out_at
+  })
+}
+
+/**
+ * THE DRAFTS AS THE SHARED CELL RENDERS THEM.
+ *
+ * `SegmentCell` reads a supervisor's own pair off `AttendanceSegment.in_at` through
+ * `ammanClockOf` (`segment-rows.ts:66-69`), and that helper's `at === -1` branch is exactly
+ * the clock case: it slices the first five characters of a string that carries no `T`. The
+ * cell therefore renders `HH:mm` correctly, and composing an ISO instant here is not an
+ * option anyway — `composeFromTo` (PD-272) lives on the server (`api/src/operations/
+ * attendance/offline/offline-capture.ts:216`) and a client that grew a second copy of the
+ * Amman rule is the duplication `segment-rows.ts` exists to prevent. DISPLAY ONLY: the wire
+ * still carries `HH:mm` (`toSegmentInputs`).
+ *
+ * `origin` is `supervisor_typed` on purpose — these are a supervisor's own clocks, and D2 is
+ * explicit that a row the roster proposed may only read «مقترح» while the flag that says so
+ * (`accepted_suggestion`) is true.
+ */
+function cellSegmentsFor(row: SheetRow, drafts: readonly SegmentDraft[]): AttendanceSegment[] {
+  return drafts.map((draft, index) => ({
+    pair_id: `${row.contractId}-${index}`,
+    in_at: draft.in_at,
+    out_at: draft.out_at,
+    origin: 'supervisor_typed',
+    // R1's own spelling, read off the draft rather than recomposed: the flag is 24 h, and an
+    // out that reads earlier than the in already means the next day (`segmentDaySpan`).
+    crosses_midnight: draft.ends_next_day || draft.out_at <= draft.in_at,
+  }))
+}
+
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const online = useOnline()
@@ -194,9 +259,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         jobTitle: employee?.job_title_ar ?? null,
         patternCode: contract.pattern_code,
         patternName: contract.pattern_name_ar ?? null,
-        suggestedSeconds: rosterDay?.suggested_seconds ?? null,
+        // `suggested_segments`, NEVER `segments`: the offline field was RENAMED so a queued
+        // command's `payload.segments` can never be confused with what the slice SHOWED
+        // (`sync.ts:299-320`).
+        suggestedSegments: rosterDay?.suggested_segments ?? null,
         suggestedHours: rosterDay?.suggested_hours ?? null,
         dayKind: rosterDay?.kind ?? null,
+        timesUnknown: contract.times_unknown,
         onLeave: slice.leave_days.some(
           (l) => l.person_id === contract.person_id && l.date === sheetDate,
         ),
@@ -205,15 +274,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return out
   }, [slice, departmentId, sheetDate])
 
-  // The hours field's state is the TEXT the supervisor typed, per contract id — never a
-  // parsed number. Conversion happens once, at sign-off, through Hours.fromDecimalHours.
-  // One bucket per (department, date), ALL kept: switching department or day and back
-  // finds the typing where it was left, and a refreshed slice (a new generated_at) never
-  // wipes what was typed — a typed value is «يدوي» whatever the roster now says (found in
-  // review: one bucket keyed on the slice lost the other department's typing on the first
-  // keystroke, and a refresh pre-filled suggestions over the supervisor's numbers).
+  // The clock pair's state is the DRAFTS the supervisor typed or accepted, per contract id —
+  // never a parsed number. The wire shape is built once, at sign-off, by `toSegmentInputs`.
+  // One bucket per (department, date), ALL kept: switching department or day and back finds
+  // the typing where it was left, and a refreshed slice (a new generated_at) never wipes what
+  // was typed — a typed pair is «يدوي» whatever the roster now says (found in review: one
+  // bucket keyed on the slice lost the other department's typing on the first keystroke, and
+  // a refresh pre-filled proposals over the supervisor's own clocks).
   const bucketKey = `${departmentId ?? 'no-dept'}|${sheetDate}`
-  type Bucket = { fresh: boolean; texts: Record<string, string> }
+  type Bucket = { fresh: boolean; drafts: Record<string, SegmentDraft[]> }
   const [buckets, setBuckets] = useState<Record<string, Bucket>>({})
   const staleNow = verdict !== null && verdict.stale
   // The pre-fill decision is taken ONCE per bucket, when the sheet is first shown: a slice
@@ -221,52 +290,79 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // blank the rows under him (the record is still filed as the verdict stands at sign-off).
   // Opened here, during render, the documented way to derive state from a prop change.
   if (verdict !== null && buckets[bucketKey] === undefined) {
-    setBuckets((prev) => (prev[bucketKey] ? prev : { ...prev, [bucketKey]: { fresh: !staleNow, texts: {} } }))
+    setBuckets((prev) => (prev[bucketKey] ? prev : { ...prev, [bucketKey]: { fresh: !staleNow, drafts: {} } }))
   }
   const bucket = buckets[bucketKey]
-  const activeTexts = bucket?.texts ?? null
+  const activeDrafts = bucket?.drafts ?? null
   const fresh = bucket?.fresh ?? !staleNow
-  const textFor = (row: SheetRow): string => activeTexts?.[row.contractId] ?? defaultHoursText(row, fresh)
-  function setText(contractId: string, value: string) {
+  const draftsFor = (row: SheetRow): SegmentDraft[] => activeDrafts?.[row.contractId] ?? defaultDrafts(row, fresh)
+  function setDrafts(contractId: string, drafts: SegmentDraft[]) {
     setBuckets((prev) => {
-      const current = prev[bucketKey] ?? { fresh, texts: {} }
-      return { ...prev, [bucketKey]: { ...current, texts: { ...current.texts, [contractId]: value } } }
+      const current = prev[bucketKey] ?? { fresh, drafts: {} }
+      return { ...prev, [bucketKey]: { ...current, drafts: { ...current.drafts, [contractId]: drafts } } }
     })
   }
 
-  const parsedHours = useMemo(() => {
-    const map = new Map<string, ParsedHours>()
-    for (const row of rows) {
-      const text = (activeTexts?.[row.contractId] ?? defaultHoursText(row, fresh)).trim()
-      if (text === '') {
-        map.set(row.contractId, 'empty')
-        continue
-      }
-      try {
-        const hours = Hours.fromDecimalHours(text)
-        map.set(
-          row.contractId,
-          hours.isNegative() || hours.cmp(MAX_DAILY_HOURS) > 0 ? 'invalid' : hours,
-        )
-      } catch {
-        map.set(row.contractId, 'invalid')
-      }
-    }
-    return map
-  }, [rows, activeTexts, fresh])
-
   function statusOf(row: SheetRow): RowStatus {
     if (row.onLeave) return 'leave'
-    const parsed = parsedHours.get(row.contractId) ?? 'empty'
-    if (parsed === 'empty') return 'empty'
-    if (parsed === 'invalid') return 'invalid'
-    // Untouched fresh suggestion ⇒ «مقترح»; typed/edited — or ANY typed value on a stale
-    // slice — ⇒ «يدوي» (sync.ts:317-319). «معدّل» is not a SOURCE_FLAGS value (enums.ts:150)
-    // and appears nowhere on this screen.
-    if (fresh && row.suggestedSeconds !== null && parsed.seconds === row.suggestedSeconds.seconds) {
-      return 'suggested'
-    }
+    const complete = draftsFor(row).filter(isDraftComplete)
+    if (complete.length === 0) return 'empty'
+    // Untouched fresh proposal ⇒ «مقترح»; anything the supervisor typed — or anything at all
+    // on a stale slice, which pre-fills nothing — ⇒ «يدوي». «معدّل» is not a SOURCE_FLAGS value
+    // (enums.ts:150) and appears nowhere on this screen.
+    const proposal = (row.suggestedSegments ?? []).map(draftOfSuggestion)
+    if (fresh && row.suggestedSegments !== null && isUntouchedProposal(complete, proposal)) return 'suggested'
     return 'manual'
+  }
+
+
+  // ── the segment row's two acts (PD-673 R1, study §20) ─────────────────────────────────
+
+  /** Which row the shared multi-segment editor is open on, and the drafts it opened with. */
+  const [segmentEntry, setSegmentEntry] = useState<{ contractId: string; drafts: SegmentDraft[] } | null>(null)
+
+  /**
+   * ENTER OR TAP ON THE PREFILLED PAIR — «حفظ والتالي» without a button, on a row that has not
+   * reached the server yet. The pair is stored in the bucket and nothing is posted: the outbox
+   * is written at sign-off, and only from here (spec.md:415).
+   *
+   * IT REPLACES THE ROW, exactly as `SegmentCell`'s fast path does on T-2: the cell hands back
+   * ONE draft, so a row the supervisor split into two periods and then accepted on the fast
+   * path is recorded as its first pair. The split stays in the sheet, which is where it was
+   * typed.
+   */
+  function acceptDraft(contractId: string, draft: SegmentDraft) {
+    if (locked) return
+    setDrafts(contractId, [draft])
+  }
+
+  /** Open the shared editor on the row's own drafts, or on the roster's proposal, or empty. */
+  function openSegmentSheet(row: SheetRow) {
+    if (locked || row.onLeave) return
+    const own = draftsFor(row)
+    setSegmentEntry({
+      contractId: row.contractId,
+      drafts: own.length > 0 ? own : [emptyDraft()],
+    })
+  }
+
+  /**
+   * The sheet's save: the WHOLE segment set for that row, one write. `segments` REPLACES rather
+   * than appends (`putRecordSegmentsSchema`), and a one-period row takes the same path because
+   * «the sheet saved one pair» and «Enter accepted one pair» are the same record.
+   */
+  function saveSegmentSheet(segments: SegmentInput[]) {
+    if (!segmentEntry || locked) return
+    setDrafts(
+      segmentEntry.contractId,
+      segments.map((segment) => ({
+        in_at: segment.in_at,
+        out_at: segment.out_at,
+        ends_next_day: segment.ends_next_day === true,
+        starts_next_day: segment.starts_next_day === true,
+      })),
+    )
+    setSegmentEntry(null)
   }
 
   // ── the outbox-derived state: lock and KPIs are the SAME rows T-11 renders ──────────────
@@ -288,23 +384,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   )
 
   let editedCount = 0
-  let invalidCount = 0
-  const validHours: Hours[] = []
+  let recordedCount = 0
   for (const row of rows) {
-    const parsed = parsedHours.get(row.contractId) ?? 'empty'
-    if (parsed === 'invalid') invalidCount += 1
-    else if (parsed !== 'empty') {
-      validHours.push(parsed)
-      if (statusOf(row) === 'manual') editedCount += 1
-    }
+    if (statusOf(row) === 'empty' || statusOf(row) === 'leave') continue
+    recordedCount += 1
+    if (statusOf(row) === 'manual') editedCount += 1
   }
-  // Σ through the value type, rendered as the decimal STRING — no reduce over numbers (INV-5).
-  const totalHoursText = Hours.sum(validHours).toDecimalHours().toString()
 
   // At least ONE recorded row: a stale slice pre-fills nothing, and signing an all-empty sheet
-  // would lock the department for the shift with nobody's day on it (found in review).
-  const signOffReady =
-    slice !== null && departmentId !== null && !locked && invalidCount === 0 && validHours.length > 0
+  // would lock the department for the shift with nobody's day on it (found in review). There is
+  // no invalid-value gate any more — the shared sheet validates with `segmentInputsSchema`, so
+  // a half-typed pair can never be saved, and a row with no complete pair queues no command.
+  const signOffReady = slice !== null && departmentId !== null && !locked && recordedCount > 0
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [signNote, setSignNote] = useState('')
@@ -336,8 +427,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     try {
       const captureRows: CaptureRowInput[] = rows.map((row) => ({
         employment_contract_id: row.contractId,
-        hours_text: row.onLeave ? null : (textFor(row).trim() || null),
-        suggested_seconds: row.suggestedSeconds,
+        // R1: the row's own CLOCKS, and never a duration. A leave day contributes nothing —
+        // its record exists and is approved, so there is no intention to replay.
+        segments: row.onLeave ? null : draftsFor(row),
+        // What the SLICE showed, under the name the slice itself uses offline.
+        suggested_segments: row.onLeave ? null : row.suggestedSegments,
       }))
       const commands = buildCaptureCommands({
         slice: { reference_slice_id: slice.reference_slice_id },
@@ -411,35 +505,58 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       },
     },
     {
-      key: 'hours', header: 'الساعات المسجَّلة', align: 'center', width: '150px', render: (r) => {
+      // T-2's column, T-2's row: PD-673 R1 puts one segment pair on one contract-day, and the
+      // two ≥44 px clocks ARE the record. The header keeps its «الساعات المسجَّلة» name because
+      // that is the column this screen has always had; what lives in it is now the pair.
+      key: 'hours', header: 'الساعات المسجَّلة', align: 'center', width: '200px', render: (r) => {
         if (r.onLeave) return <Badge tone="emerald">إجازة معتمدة</Badge>
-        const parsed = parsedHours.get(r.contractId) ?? 'empty'
+        const drafts = draftsFor(r)
+        const proposal = (r.suggestedSegments ?? []).map(draftOfSuggestion)
+        // THE ROW'S PROVENANCE DECIDES THE CELL'S STATE, and nothing else does: a row still
+        // holding the roster's own pair renders as the shared `suggested` state (prefilled,
+        // waiting for one Enter, captioned «مقترح من الروستر»), while anything the supervisor
+        // changed renders as `accepted` — his own clocks, no roster caption (D2). A row with
+        // no drafts is blank, and a stale slice leaves EVERY row blank.
+        const untouched = drafts.length > 0 && isUntouchedProposal(drafts, proposal)
         return (
-          <div className="flex flex-col items-center gap-0.5">
-            <Input
-              type="number" step="0.5" numeric disabled={locked}
-              className={cn(
-                'min-h-[44px] w-24 mx-auto text-center text-sm font-bold',
-                parsed === 'invalid' && 'border-red-400 ring-1 ring-red-300',
-              )}
-              value={textFor(r)}
-              onChange={(e) => setText(r.contractId, e.target.value)}
-            />
-            {parsed === 'invalid' && (
-              <span className="text-[9px] text-red-600">
-                أدخل رقماً من <span className="num">0</span> إلى <span className="num">24</span> ساعة
-              </span>
-            )}
-          </div>
+          <SegmentCell
+            segments={untouched ? [] : cellSegmentsFor(r, drafts)}
+            suggestion={untouched ? (r.suggestedSegments ?? []) : []}
+            // R9 (`contract_exempt`) is NOT ON THE SYNC SLICE — `SliceRosterDay` is a
+            // `SuggestedFillRow` and adding the field would change the shape every stored
+            // `roster_version_hash` covers (grid.ts:776-782, sync.ts:320). Nothing on this
+            // screen may guess it: an exempt contract-day has no attendance to correct, and
+            // inferring it from «no segments» would grey out exactly the wrong rows.
+            contractExempt={false}
+            // The tablet holds no attendance of its own for a day: everything it records is
+            // still in the outbox. The `legacy` (totals-only) branch is unreachable offline
+            // for the same reason the exempt branch is — the slice carries no record.
+            hasRecord={false}
+            timesUnknown={r.timesUnknown}
+            // The server's own hours string is the ONLINE grid's to render. A queued row has
+            // no hours yet, and the proposal's own hours are in the «المقترح» column beside it.
+            hours={null}
+            locked={locked}
+            pending={submitting}
+            rowKey={r.contractId}
+            testIds={{
+              in: TESTIDS.t10.segmentIn,
+              out: TESTIDS.t10.segmentOut,
+              display: TESTIDS.t10.segmentDisplay,
+              edit: TESTIDS.t10.segmentEdit,
+              exempt: TESTIDS.t10.exemptRow,
+              deviceLink: TESTIDS.t10.deviceLink,
+            }}
+            onAccept={(draft) => acceptDraft(r.contractId, draft)}
+            onEdit={() => openSegmentSheet(r)}
+          />
         )
       },
-    },
-    {
+    },    {
       key: 'status', header: 'الحالة', align: 'center', render: (r) => {
         const status = statusOf(r)
         if (status === 'leave') return <span className="text-slate-300">—</span>
         if (status === 'empty') return <span className="text-slate-300">—</span>
-        if (status === 'invalid') return <Badge tone="red">غير صالحة</Badge>
         if (status === 'suggested') return <Badge tone="slate">مقترح</Badge>
         return <Badge tone="blue">يدوي</Badge>
       },
@@ -447,21 +564,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'quick', header: 'إجراء سريع', align: 'center', width: '180px', render: (r) => {
         if (r.onLeave) return null
-        // «استعادة»: on a FRESH slice it restores the suggestion's own text; on a stale one
-        // (or a day with no suggestion) it clears the field — there is nothing to restore TO.
-        const restore = fresh && r.suggestedHours !== null ? r.suggestedHours : ''
-        const current = textFor(r)
+        // «استعادة»: on a FRESH slice with a proposal it restores the roster's own PAIRS; on a
+        // stale one (or a day with no proposal) it clears the row — there is nothing to restore
+        // TO, and an empty row is an answer, not a missing record (§2.10).
+        const restore = defaultDrafts(r, fresh)
+        const current = draftsFor(r)
+        const already = isUntouchedProposal(current.filter(isDraftComplete), restore)
         return (
           <div className="flex items-center justify-center gap-1.5">
-            {/* INV-7: «غياب» records a typed ZERO — a claim somebody made, never a blank. */}
-            <Button touch variant="secondary" disabled={locked} className="!px-2.5 text-[11px]"
-              onClick={() => setText(r.contractId, '0')}>
-              غياب
-            </Button>
+            {/* «غياب» IS GONE, DELIBERATELY (PD-673 R1). It used to write a typed «0», and a
+                zero-length segment is exactly what R1 refuses: there is no honest segment row
+                that spells «recorded zero» — the cell has no segments, which is a rest day, not
+                an absence. Nothing is put in its place; «استعادة» is the only quick act left. */}
             {/* No «نصف يوم»: no rule defines half a day, and PD-12 forbids inventing one. */}
-            <Button touch variant="ghost" disabled={locked || current === restore} className="!px-2.5 text-[11px]"
+            <Button touch variant="ghost" disabled={locked || already} className="!px-2.5 text-[11px]"
               icon={<RotateCcw className="w-3.5 h-3.5" />}
-              onClick={() => setText(r.contractId, restore)}>
+              onClick={() => setDrafts(r.contractId, restore)}>
               استعادة
             </Button>
           </div>
@@ -556,7 +674,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
         <KpiCard label="عدد الموظفين" value={<Num value={slice?.counts.employees ?? 0} kind="int" />} icon={<Users className="w-4 h-4" />} tone="blue" context={departmentName ?? '—'} />
         <KpiCard label="استثناءات محرَّرة" value={<Num value={editedCount} kind="int" />} icon={<AlertTriangle className="w-4 h-4" />} tone="amber" context="عن المقترح الآلي" />
-        <KpiCard label="إجمالي الساعات" value={<span className="num">{totalHoursText}</span>} icon={<ListChecks className="w-4 h-4" />} tone="slate" context="لكشف اليوم الحالي" />
+        <KpiCard label="أيام مسجَّلة" value={<Num value={recordedCount} kind="int" />} icon={<ListChecks className="w-4 h-4" />} tone="slate" context="سجل واحد لكل صف مسجَّل" />
         <KpiCard label="كشوف بانتظار المزامنة" value={<Num value={pendingSheetCountValue ?? 0} kind="int" tone={pendingSheetCountValue ? 'bad' : 'good'} />} icon={<Inbox className="w-4 h-4" />} tone="red"
           context={<>الصادر المحلي — <Num value={outboxDepthValue ?? 0} kind="int" /> أمر</>} />
       </div>
@@ -594,7 +712,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <EmptyState icon={<Users className="w-5 h-5" />} title="لا عقود في هذا القسم ضمن الشريحة" hint="جرّب قسماً آخر أو حدّث الشريحة" />
         ) : (
           <DataTable touch cols={cols} rows={rows} rowKey={(r) => r.contractId} footer countLabel="عقد"
-            rowTone={(r) => (statusOf(r) === 'invalid' ? 'danger' : statusOf(r) === 'manual' ? 'info' : undefined)} />
+            rowTone={(r) => (statusOf(r) === 'manual' ? 'info' : undefined)} />
         )}
       </Card>
 
@@ -602,8 +720,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
           {locked
             ? <><Lock className="w-3.5 h-3.5 text-slate-400" /> تم توقيع هذا الكشف محلياً — بانتظار دوره في الصادر.</>
-            : invalidCount > 0
-              ? <><AlertTriangle className="w-3.5 h-3.5 text-red-500" /> راجع القيم غير الصالحة قبل التوقيع.</>
+            : recordedCount === 0
+              ? <><AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> سجّل أوقات صف واحد على الأقل قبل التوقيع — دخول وخروج.</>
               : slice === null
                 ? <>التوقيع متاح بعد تخزين شريحة روستر على هذا الجهاز.</>
                 : <>راجع الاستثناءات فقط ثم وقّع الكشف — لا حاجة لإعادة تعبئة الحضور الكامل.</>}
@@ -677,7 +795,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">القسم</div><div className="font-bold text-slate-800">{departmentName ?? '—'}</div></div>
           <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">التاريخ</div><div className="num font-bold text-slate-800">{fmtDate(sheetDate)}</div></div>
           <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">عدد الموظفين</div><div className="num font-bold text-slate-800"><Num value={rows.length} kind="int" /></div></div>
-          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">إجمالي الساعات</div><div className="num font-bold text-slate-800">{totalHoursText}</div></div>
+          <div className="bg-slate-50 border border-slate-200 rounded p-2"><div className="micro">أيام مسجَّلة</div><div className="num font-bold text-slate-800"><Num value={recordedCount} kind="int" /></div></div>
           <div className="bg-slate-50 border border-slate-200 rounded p-2 col-span-2"><div className="micro">استثناءات عن المقترح</div><div className="num font-bold text-amber-700"><Num value={editedCount} kind="int" /></div></div>
         </div>
         {editedCount > 0 && (
@@ -702,6 +820,30 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
       </Modal>
+
+      {/* THE SHARED MULTI-SEGMENT EDITOR, T-2's dialog under T-10's test ids. A split shift is
+          typed the same way on a tablet in a basement as on a desk: two ≥44 px clocks per
+          period, «إضافة فترة» for the second half, and «ينتهي في اليوم التالي» as the only
+          spelling of 24 h (R1). It validates with `segmentInputsSchema` — the server's own
+          schema — so an unparseable body leaves the dialog open with what was typed in it. */}
+      <AttendanceSegmentSheet
+        open={segmentEntry !== null}
+        onClose={() => setSegmentEntry(null)}
+        onSave={saveSegmentSheet}
+        pending={submitting}
+        drafts={segmentEntry?.drafts ?? []}
+        title={segmentEntry ? `أوقات دوام ${rows.find((row) => row.contractId === segmentEntry.contractId)?.name ?? ''}` : 'أوقات الدوام'}
+        testIds={{
+          sheet: TESTIDS.t10.segmentSheet,
+          row: TESTIDS.t10.segmentRow,
+          add: TESTIDS.t10.segmentAdd,
+          remove: TESTIDS.t10.segmentRemove,
+          endsNextDay: TESTIDS.t10.segmentEndsNextDay,
+          startsNextDay: T10_SEGMENT_STARTS_NEXT_DAY,
+          in: () => TESTIDS.t10.segmentIn,
+          out: () => TESTIDS.t10.segmentOut,
+        }}
+      />
     </Page>
   )
 }

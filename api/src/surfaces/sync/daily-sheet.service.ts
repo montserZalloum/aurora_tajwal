@@ -2,8 +2,10 @@ import { NotFoundException } from '@nestjs/common'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
+  type AttendanceSegment,
   type DailySheetListRow,
   type DailySheetPrintRow,
+  type DailySheetPrintSegment,
   type DailySheetPrintView,
   type DailySheetRow,
   type DailySheetStatus,
@@ -15,7 +17,12 @@ import {
 import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
-import { effectiveSegmentPredicateForDay } from '../../operations/attendance/segments/effective-segments.js'
+import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
+import {
+  effectiveSegmentPredicateForDay,
+  loadEffectiveSegments,
+  segmentKey,
+} from '../../operations/attendance/segments/effective-segments.js'
 import { rosterDays } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -540,6 +547,40 @@ function ammanClock(at: Date): string {
   return `${hour}:${minute}`
 }
 
+/**
+ * PD-673 R1 / study §14, §16, §20 (T-9) — the day's effective segments, AS PAPER SEES THEM.
+ *
+ * THE SAME READ THE GRID USES, REDUCED TO THE PRINT SHAPE. `loadEffectiveSegments` returns
+ * `AttendanceSegment` with ISO INSTANTS and a `pair_id`; a signed sheet carries neither (see
+ * `DailySheetPrintSegment`'s own comment). So this maps, and drops the id: a ULID printed in
+ * front of a client representative who is being asked to sign is database vocabulary on a
+ * piece of paper, and nothing on paper can be clicked back to it.
+ *
+ * The clocks are composed HERE, server-side, with `ammanClock()` — the same helper the
+ * `in_at`/`out_at` scalars above use (CONVENTIONS §3). A client that formatted them would
+ * print a UTC clock on a Jordanian shift, and the client cannot be trusted to hold the
+ * business timezone correctly on every tablet.
+ *
+ * ORDER IS THE READER'S: `loadEffectiveSegments` orders `BY in_at`, so a split day prints
+ * 08:00–12:00 before 14:00–18:00 with nothing to sort client-side.
+ *
+ * `[]` is a real answer, not a failure: a legacy totals-only day (R4), an absence, and a
+ * fixed-pay exempt contract (R9) all have none, and `contract_exempt` is what tells the last
+ * of those apart from the first two.
+ */
+function printSegmentsOf(
+  segmentsByKey: Map<string, AttendanceSegment[]>,
+  employmentContractId: string,
+  date: string,
+): DailySheetPrintSegment[] {
+  return (segmentsByKey.get(segmentKey(employmentContractId, date)) ?? []).map((segment) => ({
+    in_at: ammanClock(new Date(segment.in_at)),
+    out_at: ammanClock(new Date(segment.out_at)),
+    origin: segment.origin,
+    crosses_midnight: segment.crosses_midnight,
+  }))
+}
+
 const PHASE_4_NULLS = { basic: null, ot_authorised: null, ot_unauthorised: null, rest: null, holiday: null } as const
 
 /**
@@ -553,10 +594,19 @@ async function buildPrintView(sheet: PrintSheetDbRow, ctx: ScopeContext): Promis
 
   // Independent reads, run together (`grid.service.ts:186-189`'s own `Promise.all`) — the
   // adjustments key off the records, so they wait for that one.
-  const [records, roster] = await Promise.all([
+  const [records, roster, segmentsByKey, exemptVerdicts] = await Promise.all([
     loadPrintRecords(ctx, contractIds, sheet.sheet_date),
     // PD-118/PD-308: ONE walk, this day only (from = to = sheet_date).
     rosterDays(contractIds, sheet.sheet_date, sheet.sheet_date, 'payroll'),
+    // PD-673 R1 (§14/§16): the day's EFFECTIVE segments, one statement for the whole sheet.
+    // The SAME reader and the same `Promise.all` ride the grid uses (`grid.service.ts:214`) —
+    // a per-row read here would be N round trips on one screen, and the sheet's day can
+    // carry a department's whole population.
+    loadEffectiveSegments(ctx, contractIds, sheet.sheet_date, sheet.sheet_date),
+    // PD-673 R9: the §12.0 fixed-pay-exempt verdict per contract-day, batched for the same
+    // reason. This is the read that stops an exempt contract — which by definition has NO
+    // segments — from printing as a blank cell indistinguishable from an absent worker.
+    fixedPayExemptVerdicts(contractIds, sheet.sheet_date, sheet.sheet_date),
   ])
   const recordByContract = new Map(records.map((row) => [row.employment_contract_id, row]))
   const adjustmentByRecord = await loadPrintAdjustments(records.map((row) => row.id))
@@ -598,6 +648,14 @@ async function buildPrintView(sheet: PrintSheetDbRow, ctx: ScopeContext): Promis
       in_at: rawInAt !== null ? ammanClock(rawInAt) : null,
       out_at: rawOutAt !== null ? ammanClock(rawOutAt) : null,
       crosses_midnight: crossesMidnight,
+      // PD-673 R1: the day's segments as the paper prints them — one line each, Amman
+      // clocks, no pair id. `[]` on a legacy totals-only day, an absence, or an exempt
+      // contract, and `contract_exempt` below is what tells those three apart.
+      segments: printSegmentsOf(segmentsByKey, contract.employment_contract_id, sheet.sheet_date),
+      // PD-673 R9: absent from the map is NOT exempt — `fixedPayExemptVerdicts` returns a
+      // verdict per contract-day it could judge, and «could not prove it» reads as `false`.
+      contract_exempt:
+        exemptVerdicts.get(segmentKey(contract.employment_contract_id, sheet.sheet_date))?.exempt ?? false,
       source: record ? record.source_flag : null,
       adjusted,
       out_of_roster: outOfRoster,

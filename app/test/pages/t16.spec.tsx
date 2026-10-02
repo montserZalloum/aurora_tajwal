@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -13,7 +16,10 @@ import {
   batchSchema,
   dailySheetApprovalResponseSchema,
   dailySheetChangeEventSchema,
+  putRecordSegmentsSchema,
+  type AttendanceSegment,
   type DailySheetChangeSnapshot,
+  type DailySheetWorkerApprovalRow,
   historyQuerySchema,
   historyResponseSchema,
   rejectResponseSchema,
@@ -27,6 +33,20 @@ import {
 import T16ApprovalInbox from '../../src/pages/attendance/T16ApprovalInbox'
 import { SCREENS } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+/** The page's own source, for the guard that it derives no duration of its own. */
+const SOURCE = resolve(HERE, '../../src/pages/attendance/T16ApprovalInbox.tsx')
+/** The T-16-local selectors `testids.ts` does not own (a split day needs one id per period). */
+const LOCAL = {
+  workerSegments: 't16-worker-segments',
+  segmentAdd: 't16-segment-add',
+  segmentEndsNextDay: 't16-segment-ends-next-day',
+  segmentIn: 't16-segment-in',
+  segmentOut: 't16-segment-out',
+  segmentRemove: 't16-segment-remove',
+} as const
+const at = (child: string, index: number | string) => `${child}-${index}`
 
 const T16 = SCREENS.find((entry) => entry.id === 'T-16')!
 const IDS = {
@@ -175,6 +195,26 @@ function changeEventRows(count = 1, eventType: 'changed_after_submit' | 'returne
 
 const inboxRows = [inboxRow(IDS.sheetReturned, 'returned'), inboxRow(IDS.sheetWaiting, 'at_station', '2026-09-29')]
 
+/** PD-673 R1: the day as SEGMENTS — an Amman instant per end, and WHO vouched for it. */
+function segment(pairId: string, inAt: string, outAt: string, origin: AttendanceSegment['origin'], crossesMidnight = false): AttendanceSegment {
+  return { pair_id: pairId, in_at: `2026-09-30T${inAt}:00+03:00`, out_at: `2026-09-30T${outAt}:00+03:00`, origin, crosses_midnight: crossesMidnight }
+}
+
+/** A SPLIT day: two periods, one off the device and one the supervisor typed. */
+const SPLIT_SEGMENTS = [
+  segment('01PAIR000000000000P5T16A', '08:00', '12:00', 'device'),
+  segment('01PAIR000000000000P5T16B', '14:00', '18:00', 'supervisor_typed'),
+]
+
+/** A 24-hour day: the only spelling is equal clocks plus the flag (R1). */
+const FULL_DAY_SEGMENTS = [segment('01PAIR000000000000P5T16C', '06:00', '06:00', 'device', true)]
+
+/** The default worker row, with the day's segments swapped in. */
+function workerWith(segments: AttendanceSegment[]): DailySheetWorkerApprovalRow {
+  const base = detailFor(IDS.sheetReturned).workers[0]!
+  return { ...base, segments, version: 3 }
+}
+
 function detailFor(sheetId: string, patch: Partial<DailySheetApprovalResponse> = {}): DailySheetApprovalResponse {
   const currentStationId = patch.current_station_id ?? IDS.supervisor
   const detail: DailySheetApprovalResponse = {
@@ -285,6 +325,9 @@ function installMock({
     if (method === 'POST' && url.pathname.endsWith('/reject')) valid = rejectSchema.safeParse(body).success
     if (method === 'POST' && url.pathname.endsWith('/batch')) valid = batchSchema.safeParse(body).success
     if (method === 'PUT' && /^\/api\/attendance\/[^/]+$/.test(url.pathname)) valid = adjustRecordSchema.safeParse(body).success
+    // PD-673 R1: the segmented write is its own body, and the stub holds the page to the same
+    // schema the server runs — a `seconds`/`to_seconds` body is a 422 here, not a pass.
+    if (method === 'PUT' && /^\/api\/attendance\/[^/]+\/segments$/.test(url.pathname)) valid = putRecordSegmentsSchema.safeParse(body).success
     if (!valid) {
       validationFailures.push(call)
       return new Response(JSON.stringify({ code: 'ContractValidationFailed', message_ar: 'صيغة الطلب غير صالحة', message_en: 'contract validation failed' }), { status: 422, headers: { 'content-type': 'application/json' } })
@@ -333,6 +376,7 @@ function installMock({
       response = { code: 'ReturnedSheetEditDenied', message_ar: 'لا يتيح الخادم تعديل هذا الصف الآن.', message_en: 'edit is not allowed now' }
     }
     else if (method === 'PUT' && /^\/api\/attendance\/[^/]+$/.test(url.pathname)) response = { record_id: IDS.record, version: 4, payable_seconds: 28_800 }
+    else if (method === 'PUT' && /^\/api\/attendance\/[^/]+\/segments$/.test(url.pathname)) response = { record_id: IDS.record, version: 4, payable_seconds: 28_800 }
     else response = { code: 'NoRouteInSpec', message_ar: 'لا يوجد ردّ لهذا الطلب في الاختبار', message_en: 'missing route' }
 
     return new Response(JSON.stringify(response), { status, headers: { 'content-type': 'application/json' } })
@@ -627,6 +671,97 @@ describe('T-16 attendance approval inbox', () => {
     expect(screen.queryByTestId(TESTIDS.t16.batch)).toBeNull()
     expect(mock.calls.some((call) => call.path === '/api/approvals/workflow-reasons')).toBe(false)
     expect(mock.calls.some((call) => call.path === '/api/attendance/correction-reasons')).toBe(false)
+    expect(mock.validationFailures).toEqual([])
+  })
+
+  it('reads the returned day as clock pairs with the origin of each, and never derives hours from seconds', async () => {
+    installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(SPLIT_SEGMENTS)] } })
+    mount()
+    await openReturnedSheet()
+
+    // A first-in/last-out pair cannot say «he was away for two hours in the middle».
+    const cells = screen.getByTestId(at(LOCAL.workerSegments, IDS.record))
+    expect(cells.textContent).toBe('08:00 – 12:00 · من الجهاز   ·   14:00 – 18:00 · يدوي')
+    // PD-673 R3: the hours are the server's, and the page holds no seconds-to-hours division
+    // at all — the exact walk lives once, in the contracts, and a screen cannot re-derive one.
+    expect(readFileSync(SOURCE, 'utf8')).not.toMatch(/3600/)
+    expect(within(screen.getByTestId(TESTIDS.t16.workerRow)).getByText('8.0')).toBeTruthy()
+  })
+
+  it('saves a split day as segments on the record, and never as an hours correction', async () => {
+    const mock = installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(SPLIT_SEGMENTS)] } })
+    mount()
+    await openReturnedSheet()
+
+    fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
+    const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
+    expect(within(dialog).getByTestId(at(LOCAL.segmentIn, 1)).getAttribute('type')).toBe('time')
+    expect((within(dialog).getByTestId(at(LOCAL.segmentIn, 1)) as HTMLInputElement).value).toBe('08:00')
+    expect((within(dialog).getByTestId(at(LOCAL.segmentOut, 1)) as HTMLInputElement).value).toBe('12:00')
+    expect((within(dialog).getByTestId(at(LOCAL.segmentIn, 2)) as HTMLInputElement).value).toBe('14:00')
+    // «إضافة فترة» is the second half of a split shift, and it names its own period.
+    fireEvent.click(within(dialog).getByTestId(LOCAL.segmentAdd))
+    expect(within(dialog).getByTestId(at(LOCAL.segmentIn, 3))).toBeTruthy()
+    fireEvent.click(within(dialog).getByTestId(at(LOCAL.segmentRemove, 3)))
+
+    fireEvent.change(within(dialog).getByTestId(at(LOCAL.segmentOut, 2)), { target: { value: '19:30' } })
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}/segments`)).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}/segments`)!
+    expect(putRecordSegmentsSchema.parse(call.body)).toEqual({
+      segments: [{ in_at: '08:00', out_at: '12:00' }, { in_at: '14:00', out_at: '19:30' }],
+      reason_code_id: IDS.correctionReason,
+      note: null,
+      expected_version: 3,
+    })
+    // The hours box is not on this row's dialog, and no `to_seconds` correction is sent.
+    expect(within(dialog).queryByTestId(TESTIDS.t16.editHours)).toBeNull()
+    expect(mock.calls.some((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}`)).toBe(false)
+    expect(mock.validationFailures).toEqual([])
+  })
+
+  it('pre-checks «ينتهي في اليوم التالي» on a 24-hour day and sends the equal clocks with it', async () => {
+    const mock = installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(FULL_DAY_SEGMENTS)] } })
+    mount()
+    await openReturnedSheet()
+
+    fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
+    const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
+    // ONE period, so the shared pair ids are the ones this screen owns.
+    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentIn) as HTMLInputElement).value).toBe('06:00')
+    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentOut) as HTMLInputElement).value).toBe('06:00')
+    const nextDay = within(dialog).getByTestId(at(LOCAL.segmentEndsNextDay, 1)) as HTMLInputElement
+    expect(nextDay.checked).toBe(true)
+
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}/segments`)).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}/segments`)!
+    // R1: equal clocks are a 24-hour day ONLY with the flag; without it the same pair is a
+    // zero-length claim and the server refuses it.
+    expect(putRecordSegmentsSchema.parse(call.body).segments).toEqual([{ in_at: '06:00', out_at: '06:00', ends_next_day: true }])
+    expect(mock.validationFailures).toEqual([])
+  })
+
+  it('keeps the hours box for a legacy totals-only row and offers it no clocks', async () => {
+    const mock = installMock({ detailPatch: { can_edit_returned: true } })
+    mount()
+    await openReturnedSheet()
+
+    fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
+    const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
+    expect((within(dialog).getByTestId(TESTIDS.t16.editHours) as HTMLInputElement).value).toBe('8.0')
+    expect(within(dialog).queryByTestId(TESTIDS.t16.editSegmentIn)).toBeNull()
+    expect(within(dialog).queryByTestId(LOCAL.segmentAdd)).toBeNull()
+    expect(screen.getByTestId(at(LOCAL.workerSegments, IDS.record)).textContent).toBe('بلا أوقات')
+
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}`)).toBe(true))
+    expect(mock.calls.some((entry) => entry.path === `/api/attendance/${IDS.record}/segments`)).toBe(false)
     expect(mock.validationFailures).toEqual([])
   })
 })

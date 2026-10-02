@@ -302,6 +302,24 @@ export type GridCell = {
    * not to a contract.
    */
   has_open_evidence: boolean
+  /**
+   * PD-673 R9 / study §14, added by WS-E: THE CONTRACT IS FIXED-PAY EXEMPT ON THIS DATE —
+   * «معفى من البصمة» on T-2/T-3/T-10, where a blank cell is the CORRECT answer and a clock pair
+   * is a claim nobody can make.
+   *
+   * IT IS ABOUT THE CONTRACT-DAY, NOT THE PERSON, and deliberately so: §12.0's predicate is
+   * per contract on the date, so a man exempt on a monthly contract stays attendance-based on a
+   * يوميات one and the two rows on T-2 must not share a verdict. It is ALSO NOT DERIVABLE FROM
+   * ANYTHING ELSE ON THE CELL — not from `segments` (an exempt day may carry stray punches the
+   * exempt carve-out deliberately never pairs), not from `kind` (a work day and an exempt day
+   * are both `work` in the roster's own vocabulary) and not from `hours` (a legacy totals-only
+   * exempt contract still has payable seconds). A screen that inferred it would grey out the
+   * wrong row.
+   *
+   * FALSE, NOT NULL, on a day with no contract — the grid is dense and the render path should
+   * never branch on presence.
+   */
+  contract_exempt: boolean
 }
 
 /** The BR-5a division of one crossing shift between the two days it touches (phase 4). */

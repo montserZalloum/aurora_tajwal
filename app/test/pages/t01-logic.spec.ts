@@ -34,7 +34,7 @@ const TOTALS: GridTotals = {
 const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
   segments: [],
   segment_count: 0,
-  has_open_evidence: false,
+  has_open_evidence: false, contract_exempt: false,
   hours: null,
   kind: 'عمل',
   adjusted: false,

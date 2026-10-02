@@ -152,6 +152,25 @@ import {
  * `daily-sheet-list.spec.ts` owns the list and its materialising read; `daily-sheet-sign.
  * spec.ts` owns the signature online and offline. This file owns the PRINT and nothing else.
  *
+ * ## WS-E3 — `segments` and `contract_exempt` are ADDITIVE, and THIS file's rows say `[]`/`false`
+ *
+ * PD-673 R1 and R9 added two fields to `DailySheetPrintRow` (T-9's segment lines and the
+ * §12.0 exemption). Every row expectation below therefore carries them — and on THIS file's
+ * worlds they are `[]` and `false` on every row, for two reasons that are facts about the
+ * fixtures rather than a lazy stub:
+ *
+ *   · No row here seeds a `punch_pair` except W1/W2 of the SECOND world, and that world's
+ *     assertions are `toMatchObject` — so the segments those pairs produce are not asserted
+ *     here. `gates/inout/print-row-segments.spec.ts` owns them, with a world that seeds pairs
+ *     on purpose and pins the ORDER and the `HH:mm` composition.
+ *   · No person in this file's worlds is flagged exempt, so §12.0 answers `false` everywhere —
+ *     the exempt arm needs the person flag AND the dated `fingerprint_exempt_policy` (see
+ *     `gates/inout/exempt.spec.ts`'s `EXEMPT_RULES`), and seeding them here would change what
+ *     these rows are about.
+ *
+ * `ROW_KEYS` still pins the EXACT key set, so a future field added to the row without a
+ * decision here fails this file rather than passing silently.
+ *
  * ## Seeding is per `it()` (PD-147, PD-173)
  *
  * Truncation is per TEST, so `seedWorld()` runs inside every test that reads rows, and no
@@ -357,6 +376,10 @@ function blankRow(
     in_at: null,
     out_at: null,
     crosses_midnight: false,
+    // PD-673 R1: no `punch_pair` is seeded for this row, so there is no segment to print.
+    segments: [],
+    // PD-673 R9: no person in this world is flagged exempt, so §12.0 answers false on every row.
+    contract_exempt: false,
     source: null,
     adjusted: false,
     out_of_roster: false,
@@ -384,6 +407,10 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: '08:00',
       out_at: '12:00',
       crosses_midnight: false,
+      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
+      segments: [],
+      // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
+      contract_exempt: false,
       source: 'يدوي',
       adjusted: true,
       out_of_roster: true,
@@ -403,6 +430,10 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: null,
       out_at: null,
       crosses_midnight: false,
+      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
+      segments: [],
+      // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
+      contract_exempt: false,
       source: 'آلي',
       adjusted: false,
       out_of_roster: false,
@@ -422,6 +453,10 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: '07:00',
       out_at: '15:00',
       crosses_midnight: false,
+      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
+      segments: [],
+      // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
+      contract_exempt: false,
       source: 'يدوي',
       adjusted: false,
       out_of_roster: false,
@@ -441,6 +476,10 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: '18:00',
       out_at: '06:00',
       crosses_midnight: true,
+      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
+      segments: [],
+      // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
+      contract_exempt: false,
       source: 'يدوي',
       adjusted: false,
       out_of_roster: false,
@@ -468,6 +507,7 @@ const VIEW_KEYS = [
 const ROW_KEYS = [
   'adjusted',
   'basic',
+  'contract_exempt',
   'crosses_midnight',
   'employment_contract_id',
   'holiday',
@@ -485,6 +525,7 @@ const ROW_KEYS = [
   'person_id',
   'record_id',
   'rest',
+  'segments',
   'source',
   'stale_reference',
 ] as const

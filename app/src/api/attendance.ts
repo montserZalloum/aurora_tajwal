@@ -20,6 +20,7 @@ import type {
   PasteDiffPreview,
   PasteInput,
   PersonMonthResponse,
+  PutRecordSegmentsInput,
   RosterVsActualResponse,
   SuggestResponse,
 } from '@tajwal/contracts'
@@ -348,6 +349,36 @@ export function useAdjust(): UseMutationResult<
     {
       mutationFn: ({ id, body }: { id: string; body: AdjustRecordInput }) =>
         api.put<AttendanceWriteResult>(`/attendance/${id}`, body),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
+      },
+    },
+    client,
+  )
+}
+
+/**
+ * `PUT /attendance/{id}/segments` (PD-673 WS-D, study §14) — how a day that ALREADY has a
+ * record gains, loses or corrects segments without becoming a second record.
+ *
+ * This is the endpoint T-2's segment sheet, T-10's queued row and T-16's returned sheet all
+ * call for a day with a record; the blank-day case goes through `useManualEntry` instead
+ * (`POST /attendance/manual` with `segments`). The split between the two is the SUBJECT, not
+ * the payload — see `putRecordSegmentsSchema`.
+ *
+ * `expected_version` is required (`putRecordSegmentsSchema`): a record carries many segments,
+ * so two supervisors editing one day is the ordinary collision, not the exotic one.
+ */
+export function usePutRecordSegments(): UseMutationResult<
+  AttendanceWriteResult,
+  ApiError,
+  { id: string; body: PutRecordSegmentsInput }
+> {
+  const { client } = useAmbientClient()
+  return useMutation(
+    {
+      mutationFn: ({ id, body }: { id: string; body: PutRecordSegmentsInput }) =>
+        api.put<AttendanceWriteResult>(`/attendance/${id}/segments`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
       },

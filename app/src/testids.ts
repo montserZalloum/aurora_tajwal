@@ -272,6 +272,16 @@ export const TESTIDS = {
     row: 't2-row', cell: 't2-cell', save: 't2-save', submit: 't2-submit', error: 't2-error',
     previousDay: 't2-previous-day', date: 't2-date', nextDay: 't2-next-day', signOff: 't2-sign-off', status: 't2-status',
     hours: 't2-hours', acceptOutOfRoster: 't2-accept-out-of-roster', edit: 't2-edit',
+    // PD-673 R1, study §20 (T-2): the touch segment row. `segmentIn`/`segmentOut` are the two
+    // ≥44 px clocks of the INLINE row (a prefilled suggestion is accepted by Enter on either
+    // of them); `segmentSheet` is the multi-segment editor, `segmentRow` one row inside it.
+    segmentIn: 't2-segment-in', segmentOut: 't2-segment-out',
+    segmentDisplay: 't2-segment-display', segmentEdit: 't2-segment-edit',
+    segmentSheet: 'dialog-t2-segments', segmentRow: 't2-segment-row',
+    segmentAdd: 't2-segment-add', segmentRemove: 't2-segment-remove',
+    segmentEndsNextDay: 't2-segment-ends-next-day', segmentStartsNextDay: 't2-segment-starts-next-day',
+    segmentSave: 'dialog-confirm', segmentCancel: 'dialog-cancel',
+    exemptRow: 't2-exempt', deviceLink: 't2-device-link', conflictBadge: 't2-conflict',
     editDialog: 'dialog-edit-attendance', editHours: 't2-edit-hours', editReason: 't2-edit-reason', editNote: 't2-edit-note',
     manualReason: 't2-manual-reason', manualNote: 't2-manual-note',
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
@@ -289,6 +299,11 @@ export const TESTIDS = {
     batchReason: 't16-batch-reason', batchDialog: 'dialog-t16-batch', approveDialog: 'dialog-t16-approve',
     rejectDialog: 'dialog-t16-reject', editWorker: 't16-edit-worker', editDialog: 'dialog-t16-edit',
     editHours: 't16-edit-hours', editReason: 't16-edit-reason', editNote: 't16-edit-note', previous: 't16-previous', next: 't16-next',
+    // PD-673 R1, study §20 (T-16): a returned sheet is corrected with SEGMENTS, so the worker
+    // dialog gets the same clock pair and the same «ينتهي في اليوم التالي» switch as T-2. The
+    // old `editHours` numeric box stays only for a legacy `times_unknown` row (study §15).
+    editSegmentIn: 't16-edit-segment-in', editSegmentOut: 't16-edit-segment-out',
+    editSegments: 't16-edit-segments', editExempt: 't16-exempt',
   },
   c1: {
     date: 'c1-date', department: 'c1-department', batch: 'c1-batch', sheet: 'c1-sheet', row: 'c1-row', path: 'c1-approval-path',
@@ -329,12 +344,23 @@ export const TESTIDS = {
   t5: { downloadReport: 't5-download-report' },
   t3: {
     reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
+    // PD-673 R1, §20 (T-3): a week cell answers «WHEN was he here?», so it carries the day's
+    // IN–OUT pair and a segment count for a split, beside the server's hours string.
+    segmentCell: 't3-segment-cell', exemptCell: 't3-exempt-cell', segmentSheet: 'dialog-t3-segments',
   },
   t8: {
     reason: 't8-reason', kind: 't8-kind', note: 't8-note', error: 't8-error',
   },
   t10: {
     manualReason: 't10-manual-reason', manualNote: 't10-manual-note', signError: 't10-sign-error', rejectionReceipt: 't10-rejection-receipt',
+    // PD-673 R1, study §20 (T-10): the offline row repeats T-2's touch segment row EXACTLY, so
+    // the same three controls (accept inline / open the sheet / follow the device) carry the
+    // same meaning on a queued row that may not have reached the server yet.
+    segmentIn: 't10-segment-in', segmentOut: 't10-segment-out',
+    segmentDisplay: 't10-segment-display', segmentEdit: 't10-segment-edit',
+    segmentSheet: 'dialog-t10-segments', segmentRow: 't10-segment-row',
+    segmentAdd: 't10-segment-add', segmentRemove: 't10-segment-remove',
+    segmentEndsNextDay: 't10-segment-ends-next-day', exemptRow: 't10-exempt', deviceLink: 't10-device-link',
   },
   t6: {
     screen: 'screen-t6', pairExisting: 't6-pair-existing', completeOut: 't6-complete-out', completeIn: 't6-complete-in',

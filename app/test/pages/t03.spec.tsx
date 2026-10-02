@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
+  AttendanceSegment,
   DepartmentRow,
   GridCell,
   GridColumnTotal,
@@ -12,8 +13,10 @@ import type {
   GridTotals,
   SiteRow,
 } from '@tajwal/contracts'
+import { manualEntrySchema, putRecordSegmentsSchema } from '@tajwal/contracts'
 import T03WeeklySheet from '../../src/pages/attendance/T03WeeklySheet'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 import { dayOfWeekAr } from '../../src/lib/format'
 import type { ReasonCodeRow } from '../../src/api/identity'
 
@@ -152,7 +155,7 @@ function blankCell(day: number): GridCell {
   return {
     segments: [],
     segment_count: 0,
-    has_open_evidence: false,
+    has_open_evidence: false, contract_exempt: false,
     day,
     date: `${MONTH}-${String(day).padStart(2, '0')}`,
     hours: null,
@@ -315,6 +318,20 @@ type Route = { method: string; path: RegExp; reply: Reply | (() => Reply) }
 
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+/**
+ * Every mutating body this file REFUSES to accept. PD-673 R1: the stub answers 422 to a body
+ * the contracts schema rejects, exactly as the server would, so a T-3 write that sends a
+ * `seconds` arm beside its `segments` (or drops `expected_version`) fails the test instead of
+ * passing through an unvalidated stub.
+ */
+let contractValidationFailures: Array<{ method: string; url: string; issues: string[] }> = []
+
+/** The schema the SERVER runs on each write this file serves, by method + path. */
+function writeSchemaFor(method: string, pathname: string): typeof putRecordSegmentsSchema | typeof manualEntrySchema | null {
+  if (method === 'POST' && pathname === '/api/attendance/manual') return manualEntrySchema
+  if (method === 'PUT' && /^\/api\/attendance\/[^/]+\/segments$/.test(pathname)) return putRecordSegmentsSchema
+  return null
+}
 
 /** Later registrations win, so a test can override a default without unstubbing. */
 function serve(method: string, path: RegExp, reply: Route['reply']) {
@@ -326,10 +343,32 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   routes = []
   calls = []
+  contractValidationFailures = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
     calls.push({ method, url, init })
+
+    // PD-673 R1 — validate every mutating body against the CONTRACT, before routing. A body
+    // the server would refuse is refused here too (422), and recorded for the assertion that
+    // no T-3 write was malformed.
+    const pathname = new URL(url, 'http://t03.test').pathname
+    const schema = writeSchemaFor(method, pathname)
+    if (schema) {
+      let parsedBody: unknown
+      try { parsedBody = JSON.parse(String(init.body)) } catch { parsedBody = init.body }
+      const result = schema.safeParse(parsedBody)
+      if (!result.success) {
+        const issues = result.error.issues.map((issue) => issue.message)
+        contractValidationFailures.push({ method, url, issues })
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ code: 'ContractViolation', message_ar: 'طلب غير مطابق للعقد', message_en: 'body failed its schema', issues }),
+            { status: 422, headers: { 'content-type': 'application/json' } },
+          ),
+        )
+      }
+    }
 
     for (const route of routes) {
       if (route.method !== method || !route.path.test(url)) continue
@@ -593,5 +632,252 @@ describe('INV-7 — a blank day and a recorded zero are not the same pixel, acro
       /\d/.test(cellText(NAME, NO_RECORD_DAY)),
       'the no-record cell shows a digit — null is being rendered as a value',
     ).toBe(false)
+  })
+})
+
+// ── PD-673 R1 — the week cell's WRITE: the segments the week SHOWS are the ones it SAVES ─
+
+/**
+ * PD-673 R1 / study §14, §20, WS-E — T-3 CORRECTS A DAY'S SEGMENTS.
+ *
+ * The week cell already SHOWS the day's IN–OUT (asserted by the orchestrator's own render
+ * work and, for the pair itself, below). What this block proves is the WRITE that follows it,
+ * because a week a supervisor can only read is a report, not a sheet:
+ *
+ *   1. a tap opens the SHARED sheet (`AttendanceSegmentSheet`), seeded with the day itself —
+ *      never a locally-drawn editor that could drift from T-2's;
+ *   2. the save sends `segments` and NOT a `seconds` body — `manualEntrySchema` refuses a day
+ *      stated twice (`record.ts:381-402`), and hours are the SERVER's figure (INV-5);
+ *   3. a day that ALREADY has a record goes through `PUT /attendance/{id}/segments` carrying
+ *      `expected_version` from `GridCell.version` (§2.15), never the hours endpoint;
+ *   4. an exempt contract-day opens NOTHING (R9) and a device day opens NO typing field (R7).
+ *
+ * Every write below is validated by the stub against the SAME schema the server runs and
+ * answered 422 otherwise, so a malformed body fails loudly instead of passing silently.
+ */
+
+// The shared sheet's per-row ids, declared locally in `T03WeeklySheet.tsx` because
+// `testids.ts` is not this lane's file. Mirrored here verbatim: a rename on one side must
+// fail the spec, not silently pass it.
+const T3_SEG = {
+  in: (index: number) => `t3-seg-in-${index}`,
+  out: (index: number) => `t3-seg-out-${index}`,
+} as const
+const T3_DEVICE_LINK = 't3-device-link'
+
+const SEGMENTS_DAY = WEEK_DATES[1] // a day with a record and a typed segment
+const BLANK_DAY = WEEK_DATES[2] // no record at all — a manual entry
+const EXEMPT_DAY = WEEK_DATES[3] // a fixed-pay exempt contract-day
+const DEVICE_DAY = WEEK_DATES[4] // a device's own evidence
+
+const RECORD_ID = 'REC-T3-SEGMENTS-1'
+const CELL_VERSION = 4
+
+/** One `AttendanceSegment` — the wire shape the grid cell carries (`segment.ts:82-88`). */
+function segmentOf(pairId: string, inAt: string, outAt: string, origin: AttendanceSegment['origin']): AttendanceSegment {
+  return { pair_id: pairId, in_at: inAt, out_at: outAt, origin, crosses_midnight: false }
+}
+
+const MANUAL_PATH = /^\/api\/attendance\/manual$/
+const PUT_SEGMENTS_PATH = /^\/api\/attendance\/[^/]+\/segments$/
+const PUT_RECORD_PATH = /^\/api\/attendance\/[^/]+$/
+
+/** The write result the two endpoints answer with; the screen reads none of its fields. */
+const WRITE_REPLY = { body: { record: null, adjustment: null, payable: null, trace_id: '01TRACE0000000000000000T03' } }
+
+function dayOf(iso: string): number {
+  return Number(iso.slice(8, 10))
+}
+
+/**
+ * ONE day's cell on the fixture row. A week holds several IN–OUT cells (a typed day and a
+ * device day both show one), so the cell is found by its COLUMN and never by `getByTestId`
+ * alone — a test that picked «the first one» would pass against the wrong day.
+ */
+function cellIn(iso: string): HTMLElement {
+  return rowFor(SEGMENTS_NAME).querySelectorAll('td')[dayColumnIndex(iso)]!
+}
+
+/** One contract whose week carries a typed day, a blank day, an exempt day and a device day. */
+function serveWeekWithSegments() {
+  const row = contractRow(
+    'CT-SEG-1',
+    'عامل تعدين',
+    monthCells({
+      [dayOf(SEGMENTS_DAY)]: {
+        record_id: RECORD_ID,
+        version: CELL_VERSION,
+        hours: '8.0',
+        source: 'يدوي',
+        segments: [segmentOf('PAIR-1', `${SEGMENTS_DAY}T08:00:00+03:00`, `${SEGMENTS_DAY}T16:00:00+03:00`, 'supervisor_typed')],
+        segment_count: 1,
+      },
+      [dayOf(DEVICE_DAY)]: {
+        record_id: 'REC-T3-DEVICE-1',
+        version: 1,
+        hours: '9.5',
+        source: 'آلي',
+        segments: [segmentOf('PAIR-DEV-1', `${DEVICE_DAY}T06:00:00+03:00`, `${DEVICE_DAY}T15:30:00+03:00`, 'device')],
+        segment_count: 1,
+      },
+      [dayOf(EXEMPT_DAY)]: { contract_exempt: true },
+    }),
+  )
+  const group = personGroup('P-SEG-1', 'JPM-9700', 'موظف عيّنة الأوقات', [row])
+  serve('GET', GRID_PATH, () => ({
+    body: gridResponse({ groups: [group], totalPersonCount: 1, totalRowCount: 1, actualTotal: '17.5' }),
+  }))
+  serve('POST', MANUAL_PATH, WRITE_REPLY)
+  serve('PUT', PUT_SEGMENTS_PATH, WRITE_REPLY)
+}
+
+const SEGMENTS_NAME = 'موظف عيّنة الأوقات'
+
+describe('PD-673 R1 — tapping a week cell corrects the day\'s SEGMENTS', () => {
+  it('shows the day as IN–OUT and opens the shared clock sheet seeded with that day\'s own segments', async () => {
+    serveWeekWithSegments()
+    mount()
+    await waitForGridRequest()
+
+    // §20: the week cell answers «WHEN was he here?». The pair is read straight off the
+    // stored instant's Amman clock (`ammanClockOf`) — no conversion, no `Intl`.
+    const cell = await waitFor(() => {
+      const found = cellIn(SEGMENTS_DAY).querySelector(`[data-testid="${TESTIDS.t3.segmentCell}"]`)
+      if (!found) throw new Error(`the ${SEGMENTS_DAY} cell shows no IN–OUT pair on screen`)
+      return found
+    })
+    expect(
+      cell.textContent,
+      'the week cell does not show the day\'s IN–OUT pair',
+    ).toBe('08:00–16:00')
+
+    fireEvent.click(cell)
+
+    // The tap opens T-2's OWN sheet (`TESTIDS.t3.segmentSheet`), on the day's own clocks —
+    // a locally-drawn editor would let T-3 and T-2 answer «what does this day look like?»
+    // two different ways (segment-rows.ts's whole reason for existing).
+    await screen.findByTestId(TESTIDS.t3.segmentSheet)
+    expect(
+      (screen.getByTestId(T3_SEG.in(0)) as HTMLInputElement).value,
+      'the sheet opened empty on a day that already holds an 08:00–16:00 segment',
+    ).toBe('08:00')
+    expect((screen.getByTestId(T3_SEG.out(0)) as HTMLInputElement).value).toBe('16:00')
+  })
+
+  it('writes a blank day as `segments` — never a `seconds` body — through POST /attendance/manual', async () => {
+    serveWeekWithSegments()
+    mount()
+    await waitForGridRequest()
+
+    fireEvent.click(cellIn(BLANK_DAY).querySelector('button')!)
+    await screen.findByTestId(TESTIDS.t3.segmentSheet)
+
+    fireEvent.change(screen.getByTestId(T3_SEG.in(0)), { target: { value: '07:30' } })
+    fireEvent.change(screen.getByTestId(T3_SEG.out(0)), { target: { value: '15:30' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t3.reason), { target: { value: REASON_CODE_ROW.id } })
+    fireEvent.click(screen.getByTestId(TESTIDS.dialog.confirm))
+
+    const [call] = await waitFor(() => {
+      const posts = callsTo('POST', MANUAL_PATH)
+      if (posts.length === 0) throw new Error('saving a blank day sent no POST /api/attendance/manual')
+      return posts
+    })
+    const body = manualEntrySchema.parse(JSON.parse(String(call!.init.body)))
+
+    // R1/§14: the wire shape is CLOCKS on the segment list, and it is the ONLY statement of
+    // the day — `manualEntrySchema` refuses `seconds` beside `segments` (`record.ts:394-402`),
+    // and no client may divide by 3600 to invent the hours (INV-5: the server sends them).
+    expect(body.segments).toEqual([{ in_at: '07:30', out_at: '15:30' }])
+    expect(body.seconds, 'the manual entry sent a `seconds` body beside its `segments`').toBeUndefined()
+    expect(body).not.toHaveProperty('to_seconds')
+    expect(body.contract_id).toBe('CT-SEG-1')
+    // `entry_date` is the CELL's own date — never re-derived from the week it was clicked in.
+    expect(body.entry_date).toBe(BLANK_DAY)
+    expect(body.reason_code_id).toBe(REASON_CODE_ROW.id)
+    expect(contractValidationFailures, 'T-3 sent a body its own contract schema refuses').toEqual([])
+  })
+
+  it('PUTs the whole segment set on a day that already has a record, carrying the cell\'s expected_version', async () => {
+    serveWeekWithSegments()
+    mount()
+    await waitForGridRequest()
+
+    fireEvent.click(cellIn(SEGMENTS_DAY).querySelector('button')!)
+    await screen.findByTestId(TESTIDS.t3.segmentSheet)
+
+    fireEvent.change(screen.getByTestId(T3_SEG.out(0)), { target: { value: '17:00' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.t3.reason), { target: { value: REASON_CODE_ROW.id } })
+    fireEvent.click(screen.getByTestId(TESTIDS.dialog.confirm))
+
+    const [call] = await waitFor(() => {
+      const puts = callsTo('PUT', PUT_SEGMENTS_PATH)
+      if (puts.length === 0) {
+        throw new Error(
+          'a day that already has a record was saved with no PUT /api/attendance/{id}/segments — ' +
+            'a second record for the same contract-day is refused by the UNIQUE key',
+        )
+      }
+      return puts
+    })
+    expect(new URL(call!.url, 'http://t03.test').pathname).toBe(`/api/attendance/${RECORD_ID}/segments`)
+
+    const body = putRecordSegmentsSchema.parse(JSON.parse(String(call!.init.body)))
+    // §14: `segments` REPLACES, so a correction is the whole set in ONE call — and the reason
+    // is not nullable here: superseding a standing record's own segments asks WHO.
+    expect(body.segments).toEqual([{ in_at: '08:00', out_at: '17:00' }])
+    expect(body.reason_code_id).toBe(REASON_CODE_ROW.id)
+    // §2.15 / PD-288: the version the CELL carried, never defaulted — an edit with no version
+    // is last-writer-wins on money-bearing data, the one outcome §2.15 names and forbids.
+    expect(body.expected_version).toBe(CELL_VERSION)
+
+    // The hours endpoint is NOT how a day's clocks change any more (study P6/D3): a
+    // `to_seconds` correction would restate the day in decimal hours the server never typed.
+    expect(
+      callsTo('PUT', PUT_RECORD_PATH),
+      'T-3 sent a to_seconds adjustment instead of /segments',
+    ).toHaveLength(0)
+    expect(contractValidationFailures, 'T-3 sent a body its own contract schema refuses').toEqual([])
+  })
+
+  it('opens NOTHING on an exempt contract-day — no clocks, no editor', async () => {
+    serveWeekWithSegments()
+    mount()
+    await waitForGridRequest()
+
+    // R9: an exempt day has no attendance to correct. Offering it a clock pair would be asking
+    // for a claim the contract cannot make, so the cell is a fact and its tap is inert.
+    const exempt = await screen.findByTestId(TESTIDS.t3.exemptCell)
+    fireEvent.click(exempt)
+
+    expect(screen.queryByTestId(TESTIDS.t3.segmentSheet), 'an exempt day opened the clock sheet').toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t3.reason), 'an exempt day opened the hours editor').toBeNull()
+    // NOTHING opens — not even a read-only note: a supervisor must not be sent to T-6 to repair
+    // a day that never had attendance. Every dialog in this file closes through `dialog-cancel`.
+    expect(screen.queryByTestId(TESTIDS.dialog.cancel), 'an exempt day opened any dialog at all').toBeNull()
+    expect(callsTo('POST', MANUAL_PATH), 'an exempt day wrote a manual entry').toHaveLength(0)
+  })
+
+  it('offers a device day no typing field — a read-only note pointing at T-6', async () => {
+    serveWeekWithSegments()
+    mount()
+    await waitForGridRequest()
+
+    // The device cell is the second IN–OUT pair on the row; it is picked by its COLUMN so the
+    // typed day's cell cannot be mistaken for it.
+    const deviceCell = await waitFor(() => {
+      const found = cellIn(DEVICE_DAY).querySelector(`[data-testid="${TESTIDS.t3.segmentCell}"]`)
+      if (!found) throw new Error(`the ${DEVICE_DAY} device day shows no IN–OUT on screen`)
+      return found
+    })
+    fireEvent.click(deviceCell)
+
+    // R7: a device day is EVIDENCE. The repair happens on T-6, where the punch is visible —
+    // and §15 resolves a half-device (mixed) day there too, never by typing over a punch.
+    expect(screen.queryByTestId(TESTIDS.t3.segmentSheet), 'a device day opened the clock sheet').toBeNull()
+    expect(screen.queryByTestId(T3_SEG.in(0)), 'a device day offered a clock input').toBeNull()
+    const link = await screen.findByTestId(T3_DEVICE_LINK)
+    expect(link.textContent).toContain('راجع البصمة')
+    expect(link.getAttribute('href')).toBe('/attendance/punch-inspector')
+    expect(callsTo('POST', MANUAL_PATH), 'a device day wrote a manual entry').toHaveLength(0)
   })
 })

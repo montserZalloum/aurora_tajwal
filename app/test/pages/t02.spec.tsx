@@ -433,7 +433,7 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
     const cells: GridCell[] = row.days.map((d) => ({
       segments: [],
       segment_count: 0,
-      has_open_evidence: false,
+      has_open_evidence: false, contract_exempt: false,
       day: d.day,
       date: d.date,
       hours: d.hours === null ? null : d.hours.toFixed(1),
@@ -729,6 +729,11 @@ describe('T-2 pre-loads the suggested fill from the server, not from a manual cl
 
   it('asks POST /api/attendance/suggest for the sheet\'s own date on open, and renders its answer without anyone touching «تحميل المقترح التلقائي»', async () => {
     const SUGGESTED_HOURS = '10.75'
+    // PD-673 R1: the proposal is a PAIR OF CLOCKS, not a number of hours. 06:15 → 17:00 is
+    // 10.75 h, so the same day that used to arrive as «10.75» now arrives as two times the
+    // supervisor can read, accept with one Enter, and correct without re-typing a decimal.
+    const SUGGESTED_IN = '06:15'
+    const SUGGESTED_OUT = '17:00'
     // Computed, not hand-picked — see "Golden numbers" and `pickSuggestFillContract()`
     // above. `department_id` is `DEPT`, the same real Arabic department name this file
     // already binds itself at its own top (delta brief blocker #1).
@@ -738,7 +743,13 @@ describe('T-2 pre-loads the suggested fill from the server, not from a manual cl
       date: DEFAULT_DATE,
       rows: [
         {
-          segments: null,
+          segments: [
+            {
+              in_at: `${DEFAULT_DATE}T${SUGGESTED_IN}:00+03:00`,
+              out_at: `${DEFAULT_DATE}T${SUGGESTED_OUT}:00+03:00`,
+              crosses_midnight: false,
+            },
+          ],
           reason: null,
           employment_contract_id: contractId,
           person_id: `PERSON-${jobNo}`,
@@ -778,21 +789,26 @@ describe('T-2 pre-loads the suggested fill from the server, not from a manual cl
       `the suggest request did not carry the sheet's own date (2026-08-18): ${suggestCall?.url}`,
     ).toContain(`date=${DEFAULT_DATE}`)
 
-    // Available on request is not pre-loaded: the value has to already be ON SCREEN.
-    const inputs = await waitFor(() => {
-      const found = screen.queryAllByDisplayValue(SUGGESTED_HOURS)
-      if (found.length === 0) {
+    // Available on request is not pre-loaded: the clocks have to already be ON SCREEN. Since
+    // PD-673 the proposal arrives as SEGMENTS, so the proof is the two `type="time"` clocks
+    // carrying the roster's own pair — not a decimal in a number box.
+    const clocks = await waitFor(() => {
+      const rows = screen.queryAllByTestId(TESTIDS.t2.segmentIn)
+      if (rows.length === 0) {
         throw new Error(
-          `the server's suggested ${SUGGESTED_HOURS}h answer never reached an input — spec.md:355 ` +
-            'says T-2 pre-loads it "from the payload", not merely offers it behind a button',
+          `the server's suggested ${SUGGESTED_IN}–${SUGGESTED_OUT} never reached a clock — ` +
+            'spec.md:355 says T-2 pre-loads it "from the payload", not merely offers it behind a button',
         )
       }
-      return found
+      return rows
     })
-    // DS-11/DS-51 — every number, including one this file injected through the mock, stays
-    // inside `.num` for LTR isolation; the input already carries that class today
-    // (T02DailySheet.tsx:341), so this half is expected to pass once the value above renders.
-    expect(inputs[0]?.className, 'the pre-loaded hours field lost its .num styling').toMatch(/\bnum\b/)
+    const inClock = clocks.find((el) => (el as HTMLInputElement).value === SUGGESTED_IN)
+    expect(inClock, 'the prefilled IN clock is not the roster proposal own time').toBeTruthy()
+    const outs = screen.queryAllByTestId(TESTIDS.t2.segmentOut)
+    expect(
+      outs.some((el) => (el as HTMLInputElement).value === SUGGESTED_OUT),
+      'the prefilled OUT clock is not the roster proposal own time',
+    ).toBe(true)
   })
 })
 
@@ -1152,7 +1168,7 @@ function declaredTargetHeight(element: Element): number | null {
 const TOUCH_MIN_PX = 44
 
 describe('touch targets survive the wiring (gate.md §3 item 6; tasks.md:95; DS-54)', () => {
-  it('keeps the sign-off action and every approved-hours cell at ≥44px', async () => {
+  it('keeps the sign-off action and every editable clock pair at ≥44px', async () => {
     const { container } = mount()
 
     const signOff = screen.getByTestId(TESTIDS.t2.signOff)
@@ -1163,15 +1179,18 @@ describe('touch targets survive the wiring (gate.md §3 item 6; tasks.md:95; DS-
 
     // The wired grid (P3-T15) resolves asynchronously — the cells are not on screen the
     // instant `mount()` returns.
-    const hoursInputs = await waitFor(() => {
-      const found = Array.from(container.querySelectorAll('input[type="number"]'))
-      if (found.length === 0) throw new Error('the sheet rendered no approved-hours cells to check')
+    // Since PD-673 the primary touch target is the IN/OUT CLOCK PAIR, not a decimal box, so
+    // the DS-54 gate follows the clocks. `type="time"` and not `type="number"`: the assertion
+    // is that the control the supervisor actually taps is the one that got the 44 px.
+    const clocks = await waitFor(() => {
+      const found = Array.from(container.querySelectorAll('input[type="time"]'))
+      if (found.length === 0) throw new Error('the sheet rendered no editable clock pairs to check')
       return found
     })
-    for (const input of hoursInputs) {
+    for (const input of clocks) {
       expect(
         declaredTargetHeight(input),
-        'an approved-hours cell declares no ≥44px target — a supervisor is tapping this, not clicking it',
+        'an editable clock declares no ≥44px target — a supervisor is tapping this, not clicking it',
       ).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
     }
   })

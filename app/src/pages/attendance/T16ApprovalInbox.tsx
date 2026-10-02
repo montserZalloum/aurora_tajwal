@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CheckCheck, Inbox, Pencil, Send, XCircle } from 'lucide-react'
+import { CheckCheck, Inbox, MoonStar, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
+import { Hours, putRecordSegmentsSchema } from '@tajwal/contracts'
 import type { ApprovalInboxRow, DailySheetWorkerApprovalRow } from '@tajwal/contracts'
 import { useMe } from '../../api/auth'
-import { useAdjust } from '../../api/attendance'
+import { useAdjust, usePutRecordSegments } from '../../api/attendance'
 import {
   useApprovalAct,
   useApprovalBatch,
@@ -16,7 +17,7 @@ import {
   useWorkflowReasonCodes,
 } from '../../api/approval-routing'
 import type { ApiError } from '../../api/client'
-import { fmtDate, fmtDateTime } from '../../lib/format'
+import { dayOfWeekAr, fmtDate, fmtDateTime } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
 import { parseHoursDraft } from './hours-draft'
 import { ApprovalPath } from '../../ui/ApprovalPath'
@@ -33,12 +34,76 @@ import { Modal } from '../../ui/Modal'
 import { Num } from '../../ui/Num'
 import { SearchSelect } from '../../ui/SearchSelect'
 import { Timeline } from '../../ui/Page'
-import { TESTIDS } from '../../testids'
+import { TESTIDS, childTestId } from '../../testids'
+import {
+  ENDS_NEXT_DAY_AR,
+  NO_TIMES_AR,
+  SEGMENT_ORIGIN_AR,
+  STARTS_NEXT_DAY_AR,
+  ammanClockOf,
+  draftOfSegment,
+  emptyDraft,
+  isDraftComplete,
+  toSegmentInputs,
+  type SegmentDraft,
+} from './segment-rows'
 import type { ScreenDef } from '../../nav/screens'
 
 const LIMIT = 25
 const HISTORY_LIMIT = 100
 const ACTION_LABEL: Record<string, string> = { submit: 'أُعيد الإرسال', approve: 'اعتماد', reject: 'إرجاع' }
+
+/**
+ * The segment editor's own selectors, local to this page because the shared names in
+ * `testids.ts` carry the ONE pair (`t16-edit-segment-in`/`-out`) and a split day needs one id
+ * per period. `childTestId` builds them, so the shape is the same one the other compound
+ * controls in the app use.
+ */
+const T16 = {
+  workerSegments: 't16-worker-segments',
+  segmentRow: 't16-segment-row',
+  segmentIn: 't16-segment-in',
+  segmentOut: 't16-segment-out',
+  segmentAdd: 't16-segment-add',
+  segmentRemove: 't16-segment-remove',
+  segmentEndsNextDay: 't16-segment-ends-next-day',
+  segmentStartsNextDay: 't16-segment-starts-next-day',
+} as const
+
+/**
+ * THE HOURS ON THIS PAGE ARE THE SERVER'S, READ BACK — the screen never divides a day-sum into
+ * hours (PD-673 R3, study §20). The conversion lives once, inside the contracts' exact-decimal
+ * walk, and this page asks it for the same 1 dp the T-1 cell prints. A float division would
+ * render identically at 1 dp for every value in a 48-hour day, so nothing the user sees changes;
+ * what changes is that no screen here can re-derive a duration at all.
+ */
+function hoursText(seconds: number): string {
+  return Hours.fromSeconds(seconds).toDecimalHours().toDecimalPlaces(1).toFixed(1)
+}
+
+/** The day's own words: one clock pair per period, and WHO vouched for each of them (D2). */
+function segmentsTextOf(row: DailySheetWorkerApprovalRow): string {
+  if (row.segments.length === 0) return NO_TIMES_AR
+  return row.segments
+    .map((segment) => `${ammanClockOf(segment.in_at)} – ${ammanClockOf(segment.out_at)} · ${SEGMENT_ORIGIN_AR[segment.origin]}`)
+    .join('   ·   ')
+}
+
+/** The two clocks of one period, named by position once the day is split. */
+function pairTestIds(index: number, total: number): { inAt: string; outAt: string } {
+  return total === 1
+    ? { inAt: TESTIDS.t16.editSegmentIn, outAt: TESTIDS.t16.editSegmentOut }
+    : { inAt: childTestId(T16.segmentIn, String(index + 1)), outAt: childTestId(T16.segmentOut, String(index + 1)) }
+}
+
+/** The contracts' refusals, in the words a supervisor can act on. */
+function arForSegmentIssue(message: string): string {
+  if (message.includes('overlap')) return 'فترتان تتداخلان — راجع أوقات الدخول والخروج'
+  if (message.includes('ends_next_day')) return 'لليوم الكامل اجعل الوقتين متساويين مع «ينتهي في اليوم التالي»'
+  if (message.includes('starts_next_day')) return '«يبدأ في اليوم التالي» لبداية الوردية الثانية فقط'
+  if (message.includes('at least one segment')) return 'اكتب وقت الدخول ووقت الخروج لكل فترة'
+  return 'راجع أوقات الدخول والخروج'
+}
 
 function arabicError(error: ApiError | null | undefined, fallback: string): string {
   return error?.messageAr || fallback
@@ -101,6 +166,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rejectNote, setRejectNote] = useState('')
   const [editingWorker, setEditingWorker] = useState<DailySheetWorkerApprovalRow | null>(null)
   const [editHours, setEditHours] = useState('')
+  const [editSegments, setEditSegments] = useState<SegmentDraft[]>([])
   const [editReasonId, setEditReasonId] = useState('')
   const [editNote, setEditNote] = useState('')
   const [editError, setEditError] = useState('')
@@ -141,6 +207,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reject = useApprovalReject()
   const batch = useApprovalBatch()
   const adjust = useAdjust()
+  const putSegments = usePutRecordSegments()
 
   useEffect(() => {
     const sheetId = searchParams.get('sheet_id') ?? ''
@@ -154,6 +221,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const reasonRows = reasons.data?.rows ?? []
   const correctionReasonRows = correctionReasons.data?.rows ?? []
+  /**
+   * WHICH EDITOR, decided by the day and by nothing else (PD-673 R1). A row that carries
+   * segments is corrected as SEGMENTS — a clock pair per period — because a correction of what
+   * happened is a change of times, and a decimal-hours box cannot say WHICH time moved. A row
+   * with no segments is a legacy totals-only capture (PD-126), which has real hours and no IN
+   * to edit, so it keeps the hours box. Guessing either way would invent a claim.
+   */
+  const editingHasSegments = (editingWorker?.segments.length ?? 0) > 0
+  const canSaveSegments = editReasonId !== '' && editSegments.some(isDraftComplete)
   const selectedRejectReason = reasonRows.find((reason) => reason.id === rejectReasonId)
   const noteRequired = selectedRejectReason?.requires_note === true
   const canConfirmReject = Boolean(detailData && actionStation && actionStation.station_kind !== 'preparer' && rejectReasonId && (!noteRequired || reasonGiven(rejectNote)))
@@ -244,12 +320,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }, { onSuccess: () => { setRejectOpen(false); closeSheet() } })
   }
 
+  function openWorkerEdit(row: DailySheetWorkerApprovalRow) {
+    setEditingWorker(row)
+    setEditSegments(row.segments.map(draftOfSegment))
+    // The legacy box is prefilled with the server's own seconds read back as hours — never a
+    // float division, and never blank, so saving an unchanged row is a no-op rather than a zero.
+    setEditHours(row.segments.length > 0 ? '' : hoursText(row.payable_seconds))
+    setEditReasonId('')
+    setEditNote('')
+    setEditError('')
+  }
+
+  function setEditSegment(index: number, patch: Partial<SegmentDraft>) {
+    setEditSegments((previous) => previous.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
+  }
+
   function saveEdit() {
     if (!editingWorker || !detailData?.can_edit_returned || !editReasonId) return
-    const parsed = parseHoursDraft(editHours)
-    if (!parsed.ok) { setEditError(parsed.error); return }
     const note = editNote.trim() || null
     if (isRequiredNote(correctionReasonRows, editReasonId) && !note) { setEditError('أضف ملاحظة لهذا السبب قبل الحفظ'); return }
+    if (editingHasSegments) { saveSegmentEdit(note); return }
+    const parsed = parseHoursDraft(editHours)
+    if (!parsed.ok) { setEditError(parsed.error); return }
     setEditError('')
     adjust.mutate({
       id: editingWorker.attendance_record_id,
@@ -257,12 +349,43 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }, { onSuccess: () => { setEditingWorker(null); void detail.refetch() }, onError: (error) => setEditError(error.messageAr || 'تعذّر حفظ التعديل') })
   }
 
+  /**
+   * `PUT /attendance/{id}/segments` (PD-673 R1, study §14) — the ONLY write a segmented row
+   * takes. No `seconds` body and no `to_seconds kind=correction`: a correction of what happened
+   * is a change of times, and an hours total is the derived thing (R3). `expected_version` is
+   * the RECORD's own version, which is the collision two supervisors editing one day are.
+   *
+   * THE BODY IS VALIDATED WITH THE CONTRACT FIRST, so an overlapping pair or a 24-hour day
+   * spelled without its flag is refused here, in Arabic, with what the supervisor typed still
+   * on screen — the server would answer the same thing, later, in a field-by-field envelope.
+   */
+  function saveSegmentEdit(note: string | null) {
+    if (!editingWorker) return
+    const parsed = putRecordSegmentsSchema.safeParse({
+      // A half-typed pair is not a claim (PD-673 R1), so an added-then-abandoned row drops out
+      // of the body instead of blocking the periods that ARE complete.
+      segments: toSegmentInputs(editSegments.filter(isDraftComplete)),
+      reason_code_id: editReasonId,
+      note,
+      expected_version: editingWorker.version,
+    })
+    if (!parsed.success) { setEditError(arForSegmentIssue(parsed.error.issues[0]?.message ?? '')); return }
+    setEditError('')
+    putSegments.mutate({
+      id: editingWorker.attendance_record_id,
+      body: parsed.data,
+    }, {
+      onSuccess: () => { setEditingWorker(null); void detail.refetch() },
+      onError: (error) => setEditError(error.messageAr || 'تعذّر حفظ التعديل'),
+    })
+  }
+
   const inboxCols: Col<ApprovalInboxRow>[] = [
     { key: 'client', header: 'العميل', render: (row) => row.client_name_ar },
     { key: 'site', header: 'الموقع', render: (row) => row.site_name_ar },
     { key: 'department', header: 'القسم', render: (row) => row.department_name_ar },
     { key: 'date', header: 'التاريخ', render: (row) => fmtDate(row.sheet_date) },
-    { key: 'workers', header: 'العمال / الساعات', render: (row) => <span><Num value={row.worker_count} kind="int" /> / <Num value={row.payable_seconds / 3600} kind="hours" /></span> },
+    { key: 'workers', header: 'العمال / الساعات', render: (row) => <span><Num value={row.worker_count} kind="int" /> / <Num value={hoursText(row.payable_seconds)} /></span> },
     { key: 'submitted', header: 'مقدّم الكشف', render: (row) => row.submitted_by_name_ar },
     { key: 'station', header: 'المحطة الحالية', render: (row) => filterOptions?.stations.find((station) => station.id === row.current_station_id)?.name_ar ?? 'محطة اعتماد' },
     { key: 'waiting', header: 'بانتظار منذ', render: (row) => {
@@ -277,9 +400,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const workerCols: Col<DailySheetWorkerApprovalRow>[] = [
     { key: 'person', header: 'العامل', render: (row) => row.person_name_ar },
-    { key: 'hours', header: 'الساعات', numeric: true, render: (row) => <Num value={row.payable_seconds / 3600} kind="hours" bold /> },
+    { key: 'hours', header: 'الساعات', numeric: true, render: (row) => <Num value={hoursText(row.payable_seconds)} bold /> },
+    // PD-673 R1: a first-in/last-out pair cannot express a split shift, and a sheet is signed by
+    // a person reading it — «08:00–12:00 · 14:00–18:00» is the day; two clocks are not.
+    { key: 'segments', header: 'أوقات الحضور', render: (row) => <span data-testid={childTestId(T16.workerSegments, row.attendance_record_id)}>{segmentsTextOf(row)}</span> },
     { key: 'source', header: 'مصدر الساعات', render: (row) => row.source_flag === 'manual' ? 'إدخال يدوي' : row.source_flag === 'suggested' ? 'مقترح' : 'مسجّل' },
-    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => { setEditingWorker(row); setEditHours(String(row.payable_seconds / 3600)); setEditReasonId(''); setEditNote(''); setEditError('') }}>تعديل</Button> : 'قراءة فقط' },
+    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
   ]
 
   return (
@@ -331,7 +457,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div><span className="text-slate-500">التاريخ</span><strong className="block">{fmtDate(detailData.sheet_date)}</strong></div>
               <div><span className="text-slate-500">مقدّم الكشف</span><strong className="block">{detailData.submitted_by_name_ar ?? '—'}</strong></div>
               <div><span className="text-slate-500">الدورة</span><strong className="block">{detailData.cycle === null ? 'قبل الإرسال' : new Intl.NumberFormat('ar-JO').format(detailData.cycle)}</strong></div>
-              <div><span className="text-slate-500">العمال / الساعات</span><strong className="block"><Num value={detailData.worker_count} kind="int" /> / <Num value={detailData.payable_seconds / 3600} kind="hours" /></strong></div>
+              <div><span className="text-slate-500">العمال / الساعات</span><strong className="block"><Num value={detailData.worker_count} kind="int" /> / <Num value={hoursText(detailData.payable_seconds)} /></strong></div>
               <div className="md:col-span-4"><span className="text-slate-500">المحطة الحالية</span><strong className="block">{currentStation?.role_name_ar ?? 'لم يبدأ المسار'}{activeSince && <span className="me-2"><Badge tone={isOverSla ? 'red' : 'amber'}>بانتظار منذ {waitText(activeSince)}</Badge></span>}</strong></div>
             </Card>
             {detailData.latest_rejection && <Callout tone="red" title="سبب الإرجاع الأخير">{detailData.latest_rejection.reason_ar}{detailData.latest_rejection.note ? ` — ${detailData.latest_rejection.note}` : ''}</Callout>}
@@ -392,9 +518,101 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {batch.error && <Callout tone="red" title="تعذّر اعتماد الكشوف">{arabicError(batch.error, 'تعذّر اعتماد الكشوف')}</Callout>}
       </Modal>
 
+      {/* PD-673 R1: the day that HAS segments is corrected as segments. Two ≥44 px clocks per
+          period, «إضافة فترة» for the second half of a split shift, and the explicit
+          «ينتهي في اليوم التالي» that is the only spelling of a 24-hour day. */}
+      <Modal
+        data-testid={TESTIDS.t16.editDialog}
+        open={!!editingWorker && editingHasSegments}
+        onClose={() => setEditingWorker(null)}
+        title="تصحيح أوقات العامل"
+        icon={<Pencil className="h-4 w-4 text-blue-300" />}
+        width="max-w-lg"
+        footer={(
+          <>
+            <Button data-testid={TESTIDS.dialog.cancel} onClick={() => setEditingWorker(null)} disabled={putSegments.isPending}>إلغاء</Button>
+            <Button data-testid={TESTIDS.dialog.confirm} variant="primary" disabled={putSegments.isPending || !canSaveSegments} onClick={saveEdit}>
+              {putSegments.isPending ? 'جارٍ الحفظ…' : 'حفظ التعديل'}
+            </Button>
+          </>
+        )}
+      >
+        <div className="rounded border border-blue-200 bg-blue-50 p-2">
+          <div className="font-bold text-blue-950">{editingWorker?.person_name_ar}</div>
+          {detailData?.sheet_date && <Badge tone="blue" mono>{dayOfWeekAr(detailData.sheet_date)} {fmtDate(detailData.sheet_date)}</Badge>}
+        </div>
+        <p className="text-[11px] text-slate-600">اكتب وقت الدخول ووقت الخروج لكل فترة. الوردية المقسّمة لها أكثر من فترة.</p>
+        <div className="space-y-2">
+          {editSegments.map((draft, index) => {
+            const ids = pairTestIds(index, editSegments.length)
+            return (
+              <div key={index} data-testid={childTestId(T16.segmentRow, String(index + 1))} className="rounded border border-slate-200 bg-slate-50 p-2">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-700">فترة {index + 1}</span>
+                  {editSegments.length > 1 && (
+                    <Button data-testid={childTestId(T16.segmentRemove, String(index + 1))} variant="ghost" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setEditSegments((previous) => previous.filter((_, i) => i !== index))}>حذف</Button>
+                  )}
+                </div>
+                <div className="flex items-end gap-2">
+                  <Field label="الدخول" className="flex-1">
+                    <Input data-testid={ids.inAt} type="time" className="min-h-[44px] text-center" value={draft.in_at} onChange={(event) => setEditSegment(index, { in_at: event.target.value })} />
+                  </Field>
+                  <Field label="الخروج" className="flex-1">
+                    <Input data-testid={ids.outAt} type="time" className="min-h-[44px] text-center" value={draft.out_at} onChange={(event) => setEditSegment(index, { out_at: event.target.value })} />
+                  </Field>
+                </div>
+                <label className="mt-2 flex min-h-[44px] items-center gap-1.5 text-[11px] text-slate-700">
+                  <input
+                    data-testid={childTestId(T16.segmentEndsNextDay, String(index + 1))}
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={draft.ends_next_day}
+                    onChange={(event) => setEditSegment(index, { ends_next_day: event.target.checked, starts_next_day: false })}
+                  />
+                  <MoonStar className="h-3.5 w-3.5 text-indigo-500" />
+                  {ENDS_NEXT_DAY_AR}
+                </label>
+                {/* §16: only the SECOND half of a night shift starts on the next day, and only
+                    when its out reads later than its in — otherwise the pair already crosses. */}
+                {!draft.ends_next_day && isDraftComplete(draft) && draft.out_at > draft.in_at && (
+                  <label className="flex min-h-[44px] items-center gap-1.5 text-[11px] text-slate-700">
+                    <input
+                      data-testid={childTestId(T16.segmentStartsNextDay, String(index + 1))}
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={draft.starts_next_day}
+                      onChange={(event) => setEditSegment(index, { starts_next_day: event.target.checked })}
+                    />
+                    {STARTS_NEXT_DAY_AR}
+                  </label>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <Button data-testid={T16.segmentAdd} variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setEditSegments((previous) => [...previous, emptyDraft()])}>إضافة فترة</Button>
+        <Field label="سبب التعديل" required>
+          <Select data-testid={TESTIDS.t16.editReason} value={editReasonId} onChange={(event) => setEditReasonId(event.target.value)}>
+            <option value="">اختر السبب</option>
+            {correctionReasonRows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
+          </Select>
+        </Field>
+        <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)">
+          <Textarea data-testid={TESTIDS.t16.editNote} rows={2} value={editNote} onChange={(event) => setEditNote(event.target.value)} />
+        </Field>
+        {(correctionReasons.isError ? arabicError(correctionReasons.error, 'تعذّر تحميل أسباب التعديل') : editError) !== '' && (
+          <Callout tone="red" title="تعذّر حفظ التعديل">
+            {correctionReasons.isError ? arabicError(correctionReasons.error, 'تعذّر تحميل أسباب التعديل') : editError}
+          </Callout>
+        )}
+        {putSegments.error && <Callout tone="red" title="تعذّر حفظ التعديل">{arabicError(putSegments.error, 'تعذّر حفظ التعديل')}</Callout>}
+      </Modal>
+
+      {/* The legacy totals-only row (PD-126): real hours, no IN to edit, so the old numeric box
+          is the honest editor and it stays. */}
       <AttendanceAdjustmentDialog
         testId={TESTIDS.t16.editDialog}
-        open={!!editingWorker}
+        open={!!editingWorker && !editingHasSegments}
         onClose={() => setEditingWorker(null)}
         pending={adjust.isPending}
         title="تعديل ساعات العامل"

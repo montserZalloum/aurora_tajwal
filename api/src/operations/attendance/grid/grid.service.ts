@@ -25,6 +25,7 @@ import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
+import { fixedPayExemptVerdicts } from '../facts/fixed-pay-exempt.js'
 import type { GridService } from '../index.js'
 import { owedBy } from '../not-implemented.js'
 import {
@@ -202,7 +203,7 @@ async function loadBuiltGridRows(
   // moved to another department mid-period would otherwise draw hours in TWO departments'
   // footers at once (F5). `records` below is that one population, read once and reused for
   // both the cells and the totals that must never disagree with them.
-  const [roster, records, sheetsByDate, segments, openEvidence] = await Promise.all([
+  const [roster, records, sheetsByDate, segments, openEvidence, exemptVerdicts] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentId, start, lastDay),
@@ -217,9 +218,18 @@ async function loadBuiltGridRows(
       start,
       lastDay,
     ),
+    // PD-673 R9 (WS-E): the fixed-pay-exempt verdict for every contract-day in the period, in
+    // the SAME `Promise.all` and for the same reason as `loadEffectiveSegments` above — one
+    // statement for the whole dense grid, never a per-cell call.
+    fixedPayExemptVerdicts(contractIds, start, lastDay),
   ])
   const recordIds = records.map((record) => record.id)
   const adjustments = await fetchAdjustments(pool, recordIds)
+
+  // The batched reader answers with a verdict OBJECT per key; the cell wants the boolean, and
+  // this is the ONE place the two are converted so no render path re-derives the predicate.
+  const exemptByKey = new Map<string, boolean>()
+  for (const [key, verdict] of exemptVerdicts) exemptByKey.set(key, verdict.exempt)
 
   const rosterByContract = groupRosterByContract(roster)
   const recordsByContract = groupRecordsByContract(records)
@@ -237,6 +247,7 @@ async function loadBuiltGridRows(
       sheetsByDate,
       segments,
       openEvidence,
+      exemptByKey,
     ),
   )
 
@@ -587,6 +598,13 @@ function buildRow(
   segmentsByKey: Map<string, AttendanceSegment[]>,
   /** PD-673 R1: person-days with an open `unpaired_punch`/`orphan_out`, keyed `${person}|${date}`. */
   openEvidence: Set<string>,
+  /**
+   * PD-673 R9, added by WS-E: the §12.0 fixed-pay-exempt verdict per contract-day, keyed
+   * `${contract}|${date}`. Read ONCE for the whole grid (the same ride the segments took) and
+   * read as a MAP LOOKUP per cell, exactly like `segmentsByKey` beside it — a per-cell
+   * predicate call would be 14,136 round trips on one screen.
+   */
+  exemptByKey: Map<string, boolean>,
 ): BuiltRow {
   const rosterByDate = rosterByContract.get(contract.employment_contract_id)
   const recordsByDate = recordsByContract.get(contract.employment_contract_id)
@@ -640,6 +658,9 @@ function buildRow(
       segments,
       segment_count: segments.length,
       has_open_evidence: hasOpenEvidence,
+      // PD-673 R9: the map carries the verdict for every contract-day in the range, so a miss
+      // is a contract the batched read did not cover and `false` is the honest answer there.
+      contract_exempt: exemptByKey.get(`${contract.employment_contract_id}|${date}`) ?? false,
     })
 
     if (outOfRoster || adjusted) hasException = true
