@@ -14,18 +14,22 @@ import {
   createContractSchema,
   setPrimaryContractSchema,
   contractListQuerySchema,
+  exemptConflictListQuerySchema,
   personContractListQuerySchema,
   type AmendContractInput,
   type CloseContractInput,
   type CreateContractInput,
   type EmploymentContractRow,
+  type ExemptConflictListResponse,
   type SetPrimaryContractInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
 import { RequirePermission } from '../../platform/http/permission.guard.js'
 import { requestScope } from '../../platform/http/session.guard.js'
+import { today } from '../../platform/time.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
+import { listExemptConflicts } from './exempt-conflicts.js'
 import { createContractService, type ContractAmendResult, type ContractWriteResult } from './index.js'
 
 /**
@@ -102,6 +106,33 @@ export class PersonContractController {
 
 @Controller('contracts')
 export class ContractController {
+  /**
+   * `GET /contracts/exempt-conflicts?on=` — PD-673 R9 / study §12.0b **Detect**: every
+   * contract whose person is flagged exempt while the dated predicate fails.
+   *
+   * It sits under `/contracts` rather than under a person because the unit is the
+   * CONTRACT: HR's remediation (§12.0b) is «clear the flag, or move these contracts to
+   * monthly fixed pay», and a per-person screen would hide the second half.
+   *
+   * `identity.contract.read` is the EXISTING HR read permission — this is a read of the
+   * employment contracts an HR officer already reads, not a new capability, and no
+   * permission or role was added for it.
+   *
+   * `on` is the date the predicate is evaluated on (§12.0: the resolved policy is dated,
+   * so the answer without a date is not an answer). Defaults to today.
+   */
+  @RequirePermission('identity.contract.read')
+  @Get('exempt-conflicts')
+  async exemptConflicts(
+    @Query() query: Record<string, string>,
+    @Req() request: HttpRequest,
+  ): Promise<ExemptConflictListResponse> {
+    const parsed = zodBody(exemptConflictListQuerySchema).transform(query, { type: 'query' })
+    const on = parsed.on ?? today()
+    const rows = await listExemptConflicts(requestScope(request), on)
+    return { on, rows, total_row_count: rows.length }
+  }
+
   /**
    * `POST /contracts/{id}/amend` — close plus successor in ONE transaction (A8, FR-EMP-6).
    * `effective_from` is the FIRST DAY AT THE NEW value, so an undated amendment is a 422

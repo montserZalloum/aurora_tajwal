@@ -56,6 +56,9 @@ export function createAllowanceCalculator(): AllowanceCalculator {
         personId: string
         periodRef: string
         resolved?: { ruleId: string; parameters: Record<string, unknown> }
+        /** PD-673 §12.2 item 4 — present only for a fixed-pay exempt contract. */
+        fixedPayExempt?: boolean
+        unpaidLeaveDates?: readonly string[]
       },
       _ctx: WriteContext,
     ): Promise<EvaluatedLine[]> {
@@ -95,7 +98,15 @@ export function createAllowanceCalculator(): AllowanceCalculator {
         const segments = segmentsOf(row, all)
         const split = segments.length > 1
         if (row.scope === 'general') {
-          const own = await countPatternAndWorked(q, row.contractId, row.windowFrom, row.windowTo)
+          const own = await countPatternAndWorked(
+            q,
+            row.contractId,
+            row.windowFrom,
+            row.windowTo,
+            input.fixedPayExempt
+              ? { unpaidLeaveDates: input.unpaidLeaveDates ?? [] }
+              : undefined,
+          )
           let patternDays = own.patternDays
           if (split) {
             patternDays = 0
@@ -128,7 +139,7 @@ export function createAllowanceCalculator(): AllowanceCalculator {
             sequence: lines.length + 1,
             trace: [
               { kind: 'input', label: 'allowance_window', value: `${row.windowFrom}..${row.windowTo}`, from: `contract_allowance#${row.id}` },
-              { kind: 'input', label: 'worked_days', value: String(own.workedDays), from: `day_classification for ${row.windowFrom}..${row.windowTo}` },
+              { kind: 'input', label: 'worked_days', value: String(own.workedDays), from: input.fixedPayExempt ? `entitled days from day state for ${row.windowFrom}..${row.windowTo} (PD-673 §12.2 item 4)` : `day_classification for ${row.windowFrom}..${row.windowTo}` },
               { kind: 'parameter', label: 'pattern_days', value: String(patternDays), from: 'allowance_proration: contiguous allowance windows' },
               { kind: 'parameter', label: 'cap_percent', value: parameters.cap_percent, from: `allowance_proration#${resolution.rule.id}` },
               { kind: 'formula', label: 'allowance_share', expr: patternDays === 0 ? `${amount} * 0 (no pattern days)` : `${amount} * min(${own.workedDays}/${patternDays}, ${parameters.cap_percent}/100)`, value: amount.mul(ratio).toString(), from: 'PD-594: general allowance uses worked days over combined pattern days with the resolved cap', unit: 'money' },

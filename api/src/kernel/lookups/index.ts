@@ -121,6 +121,7 @@ export type LookupRowByKind = {
   'non-labor-kinds': NonLaborKindRow
   'ss-reasons': ReasonListItemRow
   'advance-reasons': ReasonListItemRow
+  'rules-reasons': ReasonListItemRow
 }
 
 /** The `POST` body per kind. */
@@ -134,6 +135,7 @@ export type LookupCreateByKind = {
   'non-labor-kinds': CreateNonLaborKindInput
   'ss-reasons': CreateReasonListItemInput
   'advance-reasons': CreateReasonListItemInput
+  'rules-reasons': CreateReasonListItemInput
 }
 
 /**
@@ -152,6 +154,7 @@ export type LookupUpdateByKind = {
   'non-labor-kinds': UpdateNonLaborKindInput
   'ss-reasons': UpdateReasonListItemInput
   'advance-reasons': UpdateReasonListItemInput
+  'rules-reasons': UpdateReasonListItemInput
 }
 
 /**

@@ -63,6 +63,7 @@ const SHARED_DAY = 14
 
 async function seedTwoContractsOneDay(): Promise<{
   firstContractId: string
+  secondContractId: string
   personId: string
   firstDepartmentId: string
   secondDepartmentId: string
@@ -90,11 +91,58 @@ async function seedTwoContractsOneDay(): Promise<{
     personId: first.person.id,
     org: secondOrg,
   })
+  // PD-673 §12.2 rebased this detector's second half from «equal payable seconds on two
+  // records» to «two of the person's EFFECTIVE SEGMENTS OVERLAP in time across two of their
+  // contracts» (study §12.2, `duplicates/detector.ts`). Equal seconds were the wrong test —
+  // a legitimate cross-contract SPLIT SHIFT has equal-length halves and must raise nothing
+  // (D7/R1) — so the fixture now seeds what the detector actually reads: the same eight
+  // clock hours attributed to BOTH contracts on the shared day.
   return {
     firstContractId: first.contract.id,
+    secondContractId: second.contract.id,
     personId: first.person.id,
     firstDepartmentId: first.department.id,
     secondDepartmentId: second.department.id,
+  }
+}
+
+/**
+ * Two spans that OVERLAP by four hours — 08:00→16:00 on one contract, 12:00→20:00 on the
+ * other. The starts must differ because `punch_pair_one_manual_per_person_start` is
+ * `(person_id, entry_date, in_at) WHERE in_event_id IS NULL`, which is what keeps a person
+ * from holding two identical starts on a day; 12:00 is a different start and still a
+ * genuine four-hour double-count of the same person.
+ */
+async function seedOverlappingSegments(
+  personId: string,
+  firstContractId: string,
+  secondContractId: string,
+): Promise<void> {
+  const spans = [
+    { contractId: firstContractId, from: 8, to: 16 },
+    { contractId: secondContractId, from: 12, to: 20 },
+  ]
+  for (const span of spans) {
+    const contractId = span.contractId
+    const day = `2026-05-${String(SHARED_DAY).padStart(2, '0')}`
+    const id = `inv04-seg-${contractId}`
+    await ownerPool().query(
+      `INSERT INTO punch_pair
+         (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin,
+          person_id, employment_contract_id, held_by_item_id)
+       VALUES ($1, $2::timestamptz, $3::timestamptz, $4::date,
+               EXTRACT(EPOCH FROM ($3::timestamptz - $2::timestamptz))::int,
+               'state_machine', 'device', $5, $6, NULL)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        id,
+        `${day}T${String(span.from).padStart(2, '0')}:00:00+03`,
+        `${day}T${String(span.to).padStart(2, '0')}:00:00+03`,
+        day,
+        personId,
+        contractId,
+      ],
+    )
   }
 }
 
@@ -106,7 +154,8 @@ async function runDepartment(departmentId: string): Promise<void> {
 
 describe('INV-4 · the cross-record detector (detective by design)', () => {
   it('opens cross_statement_duplicate for the same hours on two records with no transfer (RED: P5-T14 owes DuplicateDetector)', async () => {
-    await seedTwoContractsOneDay()
+    const world = await seedTwoContractsOneDay()
+    await seedOverlappingSegments(world.personId, world.firstContractId, world.secondContractId)
 
     // RED HERE: `createDuplicateDetector()` throws
     // `DuplicateDetector is not implemented yet — P5-T14 owes it`.
@@ -122,10 +171,17 @@ describe('INV-4 · the cross-record detector (detective by design)', () => {
   })
 
   it('opens NONE once the same hours are moved by an applied internal_transfer', async () => {
-    const { personId, firstDepartmentId, secondDepartmentId } = await seedTwoContractsOneDay()
+    const { personId, firstContractId, secondContractId, firstDepartmentId, secondDepartmentId } =
+      await seedTwoContractsOneDay()
     // Both departments' Mays have run: the same record-hours sit on two payable lines.
     await runDepartment(firstDepartmentId)
     await runDepartment(secondDepartmentId)
+    // The overlapping segments are seeded AFTER the runs on purpose. PD-661's money gate
+    // refuses a run whose two contracts hold overlapping segments — a correct refusal, and
+    // not what this spec is about. The detector is a DETECTIVE that runs on settled data
+    // (PD-398: a transfer applies against slips), so the conflict it reviews exists only
+    // after the slips it reviews are written.
+    await seedOverlappingSegments(personId, firstContractId, secondContractId)
 
     // The negative control's reachability: a DRAFT transfer over the same person
     // explains nothing — only an APPLIED one does (spec §2.20, PD-398).

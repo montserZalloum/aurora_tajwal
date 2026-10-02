@@ -196,6 +196,46 @@ export const mergeCandidateListQuerySchema = z.strictObject({
 })
 export type MergeCandidateListQuery = z.infer<typeof mergeCandidateListQuerySchema>
 
+/**
+ * `GET /contracts/exempt-conflicts?on=` — PD-673 R9 / study §12.0b **Detect**.
+ *
+ * `on` is the date the exempt predicate is evaluated ON, and it is not decoration: the
+ * predicate is dated (§12.0 — the policy that resolves for a contract on a date is what
+ * makes it exempt), so a cohort that was correct last month and conflicts this month only
+ * answers when the caller says which day to ask about. Defaults to today server-side.
+ */
+export const exemptConflictListQuerySchema = z.strictObject({
+  on: dateString.optional(),
+})
+export type ExemptConflictListQuery = z.infer<typeof exemptConflictListQuerySchema>
+
+/**
+ * One configuration conflict (§12.0): the person carries `fingerprint_exempt` while the
+ * dated predicate fails on the contract. `reason` is the §12.0 clause that failed, and
+ * `not_flagged` is deliberately not among the values a row can carry — a person who is
+ * not flagged is not a conflict.
+ */
+export const EXEMPT_CONFLICT_REASONS = ['pay_not_monthly', 'policy_not_fixed', 'policy_missing_on_date'] as const
+export const exemptConflictRowSchema = z.strictObject({
+  person_id: id,
+  person_name_ar: z.string(),
+  master_job_number: z.string().nullable(),
+  employment_contract_id: id,
+  pay_rate_kind: z.string(),
+  reason: z.enum(EXEMPT_CONFLICT_REASONS),
+  effective_from: dateString,
+  effective_to: dateString.nullable(),
+})
+export type ExemptConflictRowShape = z.infer<typeof exemptConflictRowSchema>
+
+/** The whole list in one envelope — a data-quality report, not a paged table. */
+export const exemptConflictListResponseSchema = z.strictObject({
+  on: dateString,
+  rows: z.array(exemptConflictRowSchema),
+  total_row_count: z.number().int().nonnegative(),
+})
+export type ExemptConflictListResponse = z.infer<typeof exemptConflictListResponseSchema>
+
 // --------------------------------------------------------------------- masking
 
 /**

@@ -84,7 +84,7 @@ export async function addMissingRuleKinds(options: { activate: boolean }): Promi
   const draft = await ruleSetService.fork(active.id, 'seed')
   const targeting: Targeting = { all: [{ attr: 'legal_entity', op: 'eq', value: active.legalEntityCode }] }
   for (const kind of missing) {
-    const { parameters, notes } = buildRuleParameters(kind, 'system')
+    const { parameters, notes } = buildRuleParameters(kind, 'system', targeting)
     await ruleSetService.saveRule(draft.id, {
       id: ulid(),
       kind,

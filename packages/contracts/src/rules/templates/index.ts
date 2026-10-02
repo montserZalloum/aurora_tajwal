@@ -56,7 +56,10 @@ export { correctionPolicyParameters } from './correction_policy.js'
 export type { CorrectionPolicyParameters } from './correction_policy.js'
 export { eosParameters, EOS_WAGE_BASES, EOS_WAGE_BASE_LABEL_AR } from './eos.js'
 export type { EosParameters, EosWageBase } from './eos.js'
-export { fingerprintExemptPolicyParameters } from './fingerprint_exempt_policy.js'
+export {
+  fingerprintExemptPolicyParameters,
+  fingerprintExemptPolicySeedParameters,
+} from './fingerprint_exempt_policy.js'
 export type { FingerprintExemptPolicyParameters } from './fingerprint_exempt_policy.js'
 export { gracePolicyParameters } from './grace_policy.js'
 export type { GracePolicyParameters } from './grace_policy.js'

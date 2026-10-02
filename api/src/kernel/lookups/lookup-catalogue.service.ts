@@ -78,6 +78,7 @@ const LOOKUP_CONFIG: Record<LookupKind, LookupConfig> = {
   'non-labor-kinds': { table: LOOKUP_ENTITY_BY_KIND['non-labor-kinds'], createColumns: ['code', 'name_ar'] },
   'ss-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['ss-reasons']),
   'advance-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['advance-reasons']),
+  'rules-reasons': reasonKind(LOOKUP_REASON_DOMAIN_BY_KIND['rules-reasons']),
 }
 
 function archivedColumnOf(kind: LookupKind): string {
@@ -172,6 +173,18 @@ const REFERENCES: readonly LookupReference[] = [
     kind: 'advance-reasons',
     table: 'advance_recovery',
     column: 'write_off_reason_code_id',
+    liveWhere: null,
+  },
+  {
+    // PD-673 R9 / §12.0b A-9/A-10: a `fingerprint_exempt_policy` of `standard` that
+    // targets the exempt cohort is saved only against a mandatory reason, and that
+    // reason is recorded on the audit event the save writes — the rule row itself
+    // carries no reason column, exactly as `saveRule()`'s other audited writes do.
+    // `reason_code.reason_code_id` is the count, so a reason still cited by a rule
+    // save cannot be archived out from under it.
+    kind: 'rules-reasons',
+    table: 'audit_event',
+    column: 'reason_code_id',
     liveWhere: null,
   },
 ]

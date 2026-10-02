@@ -155,7 +155,7 @@ async function insertCatalogRow(profile: Profile, ruleSetId: string): Promise<vo
 async function authorRules(profile: Profile, ruleSetId: string): Promise<void> {
   const ruleSetService = createRuleSetService()
   for (const kind of RULE_KINDS) {
-    const { parameters, notes } = buildRuleParameters(kind, profile.code)
+    const { parameters, notes } = buildRuleParameters(kind, profile.code, PROFILE_TARGETING)
     const id = seedId('rule', `${profile.code}:${kind}`)
     const desired = {
       kind: kind as string,

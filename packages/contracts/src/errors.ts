@@ -52,6 +52,21 @@ export const DOMAIN_ERROR_CODES = {
   MissingScopeContext: 'MissingScopeContext',
   /** A sensitive action attempted without a reason. 422. */
   ReasonRequired: 'ReasonRequired',
+  /**
+   * PD-673 R9 / study §12.0b (OD-6) E-2/E-3: «fingerprint-exempt» is a dated,
+   * per-CONTRACT predicate, never the undated person flag alone — the flag AND a
+   * `monthly` pay rate kind AND a `fixed_salary_no_premiums` policy resolved for
+   * that contract on that date (§12.0). A write that would leave a flagged person
+   * holding a live non-monthly contract, or give a flagged person a non-monthly
+   * one, is refused: that combination is a CONFIGURATION CONFLICT (§12.0), not a
+   * business case, and the contract stays attendance-based until HR clears the
+   * flag or moves the contract to monthly fixed pay.
+   *
+   * 422, ONE message for both halves (E-2 on the person, E-3 on the contract):
+   * «الإعفاء من البصمة يتطلب أجرًا شهريًا ثابتًا». `details` names the offending
+   * contract ids and their pay rate kinds so the form can point at them.
+   */
+  FingerprintExemptRequiresFixedPay: 'FingerprintExemptRequiresFixedPay',
   /** Payroll start refused because one or more live attendance records lack current classification. 409. */
   ClassificationIncomplete: 'ClassificationIncomplete',
   /** PD-661: money or close refused while a cross-contract overlap remains unresolved. 409, no override. */
@@ -871,6 +886,52 @@ export class NoRuleResolves extends DomainError {
       messageAr: `لا توجد قاعدة من نوع ${args.kind} تنطبق على هذه الفئة`,
       messageEn: `no rule of kind ${args.kind} matches the subject`,
       details: { kind: args.kind, subject: args.subject },
+    })
+  }
+}
+
+/** One offending contract, named by the refusal so the form can point at it. */
+export type FingerprintExemptOffendingContract = {
+  employment_contract_id: string
+  pay_rate_kind: string
+  /** `live` for a contract in force on the date, `amended` for the successor being written. */
+  relation: 'live' | 'being_created' | 'being_amended'
+}
+
+/**
+ * E-2 (§12.0b) — the person write — and E-3 — the contract write — are the same
+ * refusal about the same configuration conflict (§12.0), so they are ONE class with
+ * ONE Arabic message: an operator who is told two different things for one fault will
+ * assume there are two.
+ *
+ * 422, never 409: nothing here is a state clash to retry. `details.contracts` names
+ * every offending contract with its pay rate kind, because the remediation (§12.0b) is
+ * either «clear the flag» or «move these contracts to monthly fixed pay» and the person
+ * doing it needs to know WHICH contracts, not that something is wrong.
+ */
+export class FingerprintExemptRequiresFixedPay extends DomainError {
+  constructor(args: {
+    personId: string
+    contracts: readonly FingerprintExemptOffendingContract[]
+    /** Which write was refused, for the English message and the spec that pins it. */
+    refusal: 'E-2' | 'E-3'
+  }) {
+    super({
+      code: DOMAIN_ERROR_CODES.FingerprintExemptRequiresFixedPay,
+      status: 422,
+      messageAr: 'الإعفاء من البصمة يتطلب أجرًا شهريًا ثابتًا',
+      messageEn:
+        `${args.refusal}: «fingerprint-exempt» is fixed monthly pay only (PD-673 R9, study ` +
+        '§12.0). The flag, a non-monthly pay rate kind and the dated policy are one ' +
+        'predicate; a person flagged exempt on a daily/hourly contract is a CONFIGURATION ' +
+        'CONFLICT and the contract stays attendance-based. Clear the flag, or move these ' +
+        'contracts to monthly pay under the fixed_salary_no_premiums policy.',
+      details: {
+        field: args.refusal === 'E-2' ? 'fingerprint_exempt' : 'pay_rate_kind',
+        refusal: args.refusal,
+        person_id: args.personId,
+        contracts: args.contracts,
+      },
     })
   }
 }

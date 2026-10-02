@@ -189,7 +189,15 @@ export class RuleSetController {
     // validated inside saveRule() (rule.service.ts, P0-T08/T09, untouched
     // here). Re-validating at this layer would just be a second place for the
     // two checks to disagree.
-    return await createRuleSetService().saveRule(ruleSetId, rule, requestScope(request).principal.userAccountId)
+    // PD-673 R9 / §12.0b A-9/A-10: `reason_code_id` is the mandatory reason for saving a
+    // `standard` exempt-cohort policy. Read here, like every other field above, and
+    // handed to the service, which decides whether THIS save needs one.
+    return await createRuleSetService().saveRule(
+      ruleSetId,
+      rule,
+      requestScope(request).principal.userAccountId,
+      typeof body['reason_code_id'] === 'string' ? body['reason_code_id'] : null,
+    )
   }
 
   /**
