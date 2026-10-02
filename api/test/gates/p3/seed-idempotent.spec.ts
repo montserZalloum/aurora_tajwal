@@ -290,7 +290,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
     expect(rows.map((row) => `${row.rule_set}/${row.kind}.${row.parameter}`)).toEqual([])
   })
 
-  it('every seeded queue_sla rule blocks the close on exactly PRD §4.3’s two kinds', async () => {
+  it('every seeded queue_sla rule blocks the close on every declared blocking kind', async () => {
     const { rows } = await ownerPool().query<{ rule_set: string; parameters: Record<string, unknown> }>(
       `SELECT rs.name AS rule_set, r.parameters
          FROM rule r JOIN rule_set rs ON rs.id = r.rule_set_id

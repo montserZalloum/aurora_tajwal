@@ -1782,8 +1782,8 @@ const GRID: Record<PermissionCode, Record<RoleCode, PermissionExpectation>> = {
     external_client_admin: D, employee_self_service: D,
   },
   // T-7. Assign, defer, escalate, resolve. Wide among the people who can actually resolve an
-  // exception, because a queue nobody can clear is a queue that stops the close: two of the
-  // twenty kinds carry `blocks_close` (PRD §4.3).
+  // exception, because a queue nobody can clear is a queue that stops the close: seven of the
+  // thirty kinds currently carry `blocks_close` (PRD §4.3 and later coverage/overlap gates).
   'attendance.queue.manage': {
     super_admin: A, project_manager: A, site_manager: A, site_supervisor: A,
     department_head: A, hr: D, payroll_accountant: D, external_client_rep: D,

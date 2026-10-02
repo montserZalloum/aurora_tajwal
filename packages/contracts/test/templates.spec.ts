@@ -333,8 +333,8 @@ describe('queue kinds (PD-542)', () => {
     })
   })
 
-  it('keeps the frozen v2 queue_sla parameter shape separate from v3 defaults', () => {
-    expect(TEMPLATE_CURRENT_VERSION.queue_sla).toBe(3)
+  it('keeps the frozen v2 queue_sla parameter shape separate from v4 defaults', () => {
+    expect(TEMPLATE_CURRENT_VERSION.queue_sla).toBe(4)
     const v2Parameters = {
       enabled: true,
       due_after_hours: 48,

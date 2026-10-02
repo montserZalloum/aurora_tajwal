@@ -1123,7 +1123,7 @@ describe('STEP 4 · none of the first three steps answers — attribution_ambigu
     expect(item.due_at, 'spec.md §3: every queue kind has one').not.toBeNull()
     expect(item.escalates_to_role_id).not.toBeNull()
     expect(item.queue_sla_rule_id).not.toBeNull()
-    // `queue.ts:50-58`: exactly two of twenty kinds block a close, and this is not one of them.
+    // This finding is not one of the queue kinds that blocks the close by default.
     expect(item.blocks_close).toBe(false)
     // FAL-3 (PD-196): every kind sets `period` from the entry date and `legal_entity_id`
     // explicitly — `pairing.service.ts:274-275, 287-288, 302-303`'s own precedent, applied

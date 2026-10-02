@@ -41,8 +41,9 @@ import { templateEnabled } from './common.js'
  * PHASE 5 (PD-358): the blocking set grows from two to five — spec §3's last table row
  * adds `negative_net`, `tax_brackets_missing` and `roster_exceeds_nominal`. Because the
  * GENERATED DEFAULT of `by_kind` changes, `queue_sla` is versioned: v1 (two blocking
- * kinds), v2 (five), and v3 (six plus the classification visibility recipient) are frozen.
- * A v1 or v2 rule keeps its historical answer (AD-2).
+ * kinds), v2 (five), and v3 (six, including `classification_missing` with its visibility
+ * recipient) are frozen. PD-661 adds `cross_contract_overlap`, so v4 has seven blocking
+ * kinds. A v1, v2 or v3 rule keeps its historical answer (AD-2).
  *
  * The cost is that `by_kind` is REPLACED, not merged, when a site profile overrides it —
  * rule parameters merge as flat JSON, one level deep (spec §2.2). That is stated here and
@@ -83,8 +84,8 @@ export type QueueSlaKindOverride = z.infer<typeof queueSlaKindOverride>
 
 /**
  * The blocking kinds, as a value the seed, the resolver and the tests all read. Phase 3's
- * two, phase 5's three (spec §3, last table row), and PD-542's classification coverage gate
- * all stop the close.
+ * two, phase 5's three (spec §3, last table row), PD-542's classification coverage gate,
+ * and PD-661's cross-contract overlap gate all stop the close.
  */
 export const QUEUE_KINDS_BLOCKING_CLOSE = [
   'unauthorised_overtime',
@@ -97,7 +98,7 @@ export const QUEUE_KINDS_BLOCKING_CLOSE = [
 ] as const satisfies readonly QueueKind[]
 
 /**
- * The shipped table: twenty-three kinds ordinary, six blocking. Written as a function rather than
+ * The shipped table: twenty-three kinds ordinary, seven blocking. Written as a function rather than
  * a literal so `QUEUE_KINDS_BLOCKING_CLOSE` is the single source of the split — a new blocking
  * kind is one line, in one place, and the default and the assertion cannot disagree.
  */
@@ -128,7 +129,7 @@ export const queueSlaParameters = z.strictObject({
   blocks_close: z.boolean().default(false),
   /**
    * Per-kind exceptions to the three above. Replaced wholesale on override (see the header);
-   * an absent kind is not «no SLA», it is the scalars, so every one of the twenty kinds always
+   * an absent kind is not «no SLA», it is the scalars, so every queue kind always
    * resolves — which is what spec §3's «every queue kind has one» asks for, made structural
    * rather than checked.
    */

@@ -22,11 +22,10 @@ import { importBatchId, reviewQueueItemId } from './keys.js'
  * `review_queue_item` — «إجراءات تحت التحقق» (0302), ten open items per phase-3 detector
  * kind (spec §6) plus a handful of resolved, deferred and escalated ones.
  *
- * WHICH FIFTEEN, AND WHY NOT TWENTY. `QUEUE_KINDS` (contracts/attendance/enums.ts) lists
- * twenty; `PHASE_3_QUEUE_KINDS` is the FIFTEEN this phase actually detects — the other five
- * (`midnight_ph_choice`, `unauthorised_overtime`, `cross_statement_duplicate` in phase 4;
- * `negative_rest_gap`, `advance_recovery` in phase 5) reuse this table from a later phase.
- * This loader seeds ONLY the fifteen, deliberately. `ReviewQueueKindRailEntry.detector_shipped`
+ * WHICH KINDS, AND WHY NOT ALL OF THEM. `QUEUE_KINDS` (contracts/attendance/enums.ts) lists
+ * every kind the rail can display; `PHASE_3_QUEUE_KINDS` is the fifteen this phase detects.
+ * Later-phase detectors and kinds without a phase-3 seed builder are deliberately not loaded
+ * here. This loader seeds ONLY the fifteen. `ReviewQueueKindRailEntry.detector_shipped`
  * (contracts/attendance/queue.ts) already exists so T-7's rail can draw an undetected kind
  * GREYED — a `0` next to a kind nobody is looking for reads as "not yet looked for", which is
  * the honest state. Ten seeded items under a kind that mechanism marks undetected would read
