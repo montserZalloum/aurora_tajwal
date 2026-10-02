@@ -1146,6 +1146,11 @@ async function resolveBatch(
         PIPELINE_PAIRING_RULE,
         params.pairingWindowHours,
         params.maxSpanHours,
+        undefined,
+        {
+          shiftGroupingToleranceHours: params.shiftGroupingToleranceHours,
+          splitBreakMaxHours: params.splitBreakMaxHours,
+        },
       )
       const keptOnByPunchId = new Map<string, string>()
       for (const shift of machine.shifts) {
@@ -1217,6 +1222,10 @@ async function resolveBatch(
         params.pairingWindowHours,
         params.maxSpanHours,
         roster,
+        {
+          shiftGroupingToleranceHours: params.shiftGroupingToleranceHours,
+          splitBreakMaxHours: params.splitBreakMaxHours,
+        },
       )
       for (const shift of machine.shifts) {
         for (const punchId of [shift.inPunch.id, shift.outPunch.id]) {

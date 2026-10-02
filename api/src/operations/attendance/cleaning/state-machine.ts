@@ -1,5 +1,10 @@
 import { toBusinessDate } from '../../../platform/time.js'
 import type { PairingRule } from '../index.js'
+import {
+  groupSegmentEntryDate,
+  type PreviousSegment,
+  type ShiftGroupingParameters,
+} from '../segments/shift-grouping.js'
 import { windowSeconds, withinRosterWindow, type RosterShiftWindow } from './roster-window.js'
 import type { StreamPunch } from './streams.js'
 
@@ -12,8 +17,23 @@ export type FormedShift = {
   outPunch: StreamPunch
   /** Exact, from the two instants — no rounding at station B (spec.md §2.1). */
   durationSeconds: number
-  /** BR-5: the Amman day of the IN punch. */
+  /**
+   * PD-673 R1 / §16: the roster day this segment belongs to, by the ONE shift-grouping rule
+   * (`segments/shift-grouping.ts`) — the roster window widened by the tolerance, else the
+   * previous segment's day within the split-break ceiling, else the IN's own Amman date.
+   * NOT simply the IN's date any more: that split `22:00–02:00 + 03:00–06:00` across two days.
+   */
   entryDate: string
+  /** Which clause of that rule decided `entryDate` — «why», for evidence and for a spec. */
+  groupingBasis: 'roster_window' | 'previous_segment' | 'own_in_date'
+  /**
+   * Set when §15's roster-rescue overlap trim ENDED this segment early, at the next
+   * segment's check-in (see `runPairingMachine`'s `trimRescueOverlaps`). The check-out PUNCH
+   * is kept and stays the pair's `out_event`; only the segment's end is pulled back, so the
+   * two device pairs never overlap and R1's exclusion constraint never sees them. Null for
+   * every untrimmed segment.
+   */
+  trimmedOutAt: string | null
   /** The chosen span exceeds `grace_policy.max_span_hours` — flagged, never auto-closed.
    *  Decided on the span's own duration, independently of `windowHours` (the candidate
    *  SEARCH window, a different `grace_policy` parameter — see `runPairingMachine`). */
@@ -131,6 +151,13 @@ export function runPairingMachine(
    * baseline).
    */
   roster?: RosterWindowLookup,
+  /**
+   * PD-673 §16's two `grace_policy` tolerances, as resolved for the batch. Absent → the
+   * template's own defaults (2 h / 4 h), so a caller that has not been updated keeps the
+   * documented behaviour. They only ever widen rule 2 of the grouping rule, so a caller
+   * passing no roster at all is unaffected by their values.
+   */
+  groupingParameters?: ShiftGroupingParameters,
 ): MachineResult {
   const shifts: FormedShift[] = []
   const orphanOut: StreamPunch[] = []
@@ -138,6 +165,8 @@ export function runPairingMachine(
   const overwrittenIn: StreamPunch[] = []
   let pending: PendingIn[] = []
   let rescueIn: StreamPunch | null = null
+  /** The last shift closed on this stream — §16 rule 2's «previous segment». */
+  let previous: PreviousSegment | null = null
   const windowMs = windowHours * 60 * 60 * 1000
   const maxSpanMs = maxSpanHours * 60 * 60 * 1000
 
@@ -182,7 +211,17 @@ export function runPairingMachine(
   }
 
   const closeShift = (chosen: PendingIn, outPunch: StreamPunch, displaced: PendingIn[]): void => {
-    const entryDate = toBusinessDate(new Date(chosen.punch.punchedAt))
+    // §16's ONE shift-grouping rule, not the IN's own date: a second segment of the same
+    // shift joins the roster day the first one opened. `previous` is the last shift closed on
+    // THIS stream — rule 2's «previous segment».
+    const grouping = groupSegmentEntryDate({
+      inAt: chosen.punch.punchedAt,
+      personId: chosen.punch.personId,
+      windows: roster,
+      previous,
+      parameters: groupingParameters,
+    })
+    const entryDate = grouping.entryDate
     const outAtMs = new Date(outPunch.punchedAt).getTime()
     const chosenAtMs = new Date(chosen.punch.punchedAt).getTime()
     const durationSeconds = Math.round((outAtMs - chosenAtMs) / 1000)
@@ -192,11 +231,14 @@ export function runPairingMachine(
       outPunch,
       durationSeconds,
       entryDate,
+      groupingBasis: grouping.basis,
+      trimmedOutAt: null,
       over20h,
       rosterAssisted: chosen.rescued || outPunch.cleaningState === 'discarded_noise',
       displaced: displaced.map((candidate) => candidate.punch),
     })
     strayIn.push(...displaced.map((candidate) => candidate.punch))
+    previous = { entryDate, outAt: outPunch.punchedAt }
   }
 
   // §2.6's candidate rule, shared by EVERY check-out this machine closes — kept or
@@ -292,6 +334,57 @@ export function runPairingMachine(
     closeShift(chosen, punch, displaced)
     pending = []
   }
+
+  /**
+   * PD-673 §15's roster-rescue overlap, trimmed before attribution.
+   *
+   * The rescue can pair a discarded check-OUT past a later check-IN, because §2.6 only reads
+   * the roster to decide whether a held punch is a duplicate — never to shorten a shift. The
+   * study reproduces the shape exactly: `[06:00,18:07)` + `[18:04,06:00)`, two device pairs
+   * overlapping by three minutes, produced by one employee's 18:04 check-in and 18:07
+   * correction (the 5-minute noise rule discarded both). Left alone, R1's exclusion
+   * constraint would reject the second pair, and the held-segment fallback would then make
+   * the worker look like they had conflicting attendance over three minutes of a 24-hour
+   * cover. §15 names the remedy: **trim or merge before attribution**.
+   *
+   * **TRIM, not merge.** Trimming ends the EARLIER segment at the later segment's check-in, so
+   * the two cover the same instants they did before and neither event is lost: the 18:07
+   * check-out remains the earlier pair's `out_event` and its instant is untouched (R2 — the
+   * evidence is immutable, only the segment's reading of it moves). Merging instead would
+   * invent a single 24-hour segment and delete two real punches from the record, which is
+   * exactly the invented attendance R2 exists to prevent.
+   *
+   * The trim is applied to every overlap this run formed, not only to roster-assisted ones:
+   * any two device pairs this machine forms in one pass are one reading of one stream, so an
+   * overlap between them is a machine artefact rather than late evidence arriving against
+   * approved attendance. A device segment that collides with an APPROVED segment is a
+   * different case entirely — §15's `segment_conflict`, owned by the write path, not here.
+   *
+   * Trimming can only ever REMOVE time, never add it, so no trim can invent a payable hour.
+   */
+  const trimOverlaps = (): void => {
+    for (const earlier of shifts) {
+      const earlierInMs = new Date(earlier.inPunch.punchedAt).getTime()
+      const earlierOutMs = new Date(earlier.outPunch.punchedAt).getTime()
+      for (const later of shifts) {
+        if (later === earlier) continue
+        const laterInMs = new Date(later.inPunch.punchedAt).getTime()
+        // Only a later segment that STARTS inside this one can shorten it. A segment starting
+        // at or before this one's own check-in is not an overlap this pass can resolve by
+        // trimming (that is a same-instant collision, which §2.5's own zero-duration handling
+        // already names) and is left exactly as the machine formed it.
+        if (laterInMs <= earlierInMs || laterInMs >= earlierOutMs) continue
+        earlier.trimmedOutAt = later.inPunch.punchedAt
+        const durationSeconds = Math.round((laterInMs - earlierInMs) / 1000)
+        earlier.durationSeconds = durationSeconds
+        // The span shrank, so the flag is re-decided against the same ceiling rather than
+        // left standing on the pre-trim duration.
+        earlier.over20h = durationSeconds * 1000 > spanCeilingMs(earlier.inPunch.personId, earlier.entryDate)
+        break
+      }
+    }
+  }
+  trimOverlaps()
 
   return {
     shifts,

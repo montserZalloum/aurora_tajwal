@@ -84,6 +84,143 @@ function outDateOf(shift: FormedShift): string {
   return toBusinessDate(new Date(shift.outPunch.punchedAt))
 }
 
+/** Does this shift's own pair of punches span midnight? Read on the IN and OUT instants, never
+ *  on `entry_date`: PD-673 §16's grouping rule can put a shift on the roster day BEFORE its
+ *  check-in, and comparing the OUT's day to that earlier `entry_date` would report an
+ *  07:00 → 15:00 day shift as «crossing midnight». This is the same question the
+ *  `punch_pair.crosses_midnight` generated column answers from `in_at`/`out_at`, so the summary
+ *  count and the stored row now agree instead of drifting apart. */
+function crossesMidnightOf(shift: FormedShift): boolean {
+  return outDateOf(shift) !== toBusinessDate(new Date(shift.inPunch.punchedAt))
+}
+
+/** `loadBatchStreams`' own order, replayed in JS so a carried-over punch joins the stream at
+ *  the position the SQL would have given it. The tie-breaks are load-bearing there (a
+ *  same-instant in/out must sort In first) and are exactly as load-bearing after a merge. */
+function byStreamOrder(a: StreamPunch, b: StreamPunch): number {
+  const at = new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime()
+  if (at !== 0) return at
+  const row = (a.sourceRowNo ?? Number.MAX_SAFE_INTEGER) - (b.sourceRowNo ?? Number.MAX_SAFE_INTEGER)
+  if (row !== 0) return row
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+/**
+ * PD-673 §17's CROSS-FILE NIGHT CARRY-OVER, and the reconciliation with per-batch claimed
+ * punches that the study demands.
+ *
+ * ## The defect
+ * A device ships punches per FILE, and a night shift crosses the seam: the 22:00 check-in is
+ * on file N, the 06:00 check-out on file N+1. Pairing is per import batch
+ * (`cleaning/streams.ts:60`), so the two never met — the study's WS-A witnesses observed an
+ * open `unpaired_punch` AND an open `orphan_out` for a man who was at work, with no
+ * attendance at all (§17, appendix «WS-A witness findings» item 1).
+ *
+ * ## How it reconciles with the claimed-punch set
+ * `alreadyPairedPunchIds` above deliberately excludes only the punches a DIFFERENT pairing
+ * method claimed, so a batch's own `state_machine` rows stay re-formable (PD-168). The
+ * carry-over therefore does not widen that set; it adds candidates, and the claim itself is
+ * still owned by the database:
+ *
+ * - **Claimed exactly once.** `punch_pair_one_per_in_event` / `one_per_out_event` are
+ *   UNIQUE partial indexes on the event id, so however many times either file is re-imported,
+ *   one pair claims the carried check-in. The `INSERT … ON CONFLICT (in_event_id)` reconciles
+ *   a same-input rerun onto that same row.
+ * - **The `unpaired_punch` item is RESOLVED, not deleted.** `resolvePairedUnpairedPunchItems`
+ *   (called below with both events of every persisted pair) closes it with
+ *   `resolution_kind = 'paired'`, a `resolution_ref` naming the pair, and an audit row. R2:
+ *   nothing is ever removed to make a run tidy.
+ * - **No `orphan_out` for the late check-out.** It is a candidate like any other, so the
+ *   machine pairs it instead of reporting it as residue.
+ * - **Re-importing file N alone cannot undo the pair.** The carried check-in is now claimed,
+ *   so the query below stops returning it; file N's own `unpaired_punch` item is already
+ *   resolved and the machine never sees the punch again.
+ *
+ * ## Scope
+ * The same `raw_badge` stream and inside the same `pairing_window_hours` the machine itself
+ * would have used had both punches arrived together — a carry-over never pairs across badges
+ * (PD-133's grouping key) and never reaches past the search window. A check-in whose month is
+ * already proposed or closed for the person's department is NOT carried: PD-565's frozen-month
+ * path stays exactly as it is, with the punch left unpaired and quarantined.
+ */
+async function carryOverOpenCheckIns(
+  candidatesByStream: Map<string, StreamPunch[]>,
+  batchId: string,
+  legalEntityId: string,
+  pairingWindowHours: number,
+): Promise<number> {
+  const badges = [...candidatesByStream.keys()]
+  if (badges.length === 0) return 0
+
+  let earliestMs = Number.POSITIVE_INFINITY
+  let latestMs = Number.NEGATIVE_INFINITY
+  for (const candidates of candidatesByStream.values()) {
+    for (const punch of candidates) {
+      const at = new Date(punch.punchedAt).getTime()
+      if (at < earliestMs) earliestMs = at
+      if (at > latestMs) latestMs = at
+    }
+  }
+  if (!Number.isFinite(earliestMs) || !Number.isFinite(latestMs)) return 0
+  const windowMs = pairingWindowHours * 60 * 60 * 1000
+
+  const { rows } = await queryable().query<{
+    id: string
+    punched_at: Date
+    punch_state: StreamPunch['punchState']
+    person_id: string | null
+    raw_badge: string
+    device_serial: string
+    source_row_no: number | null
+    cleaning_state: StreamPunch['cleaningState']
+  }>(
+    `SELECT pe.id, pe.punched_at, pe.punch_state, pe.person_id, pe.raw_badge,
+            pe.device_serial, pe.source_row_no, pe.cleaning_state
+       FROM punch_event pe
+       JOIN import_batch ib ON ib.id = pe.import_batch_id
+      WHERE pe.punch_state = 'check_in'
+        AND pe.raw_badge = ANY($1::text[])
+        AND pe.punched_at >= $2::timestamptz
+        AND pe.punched_at <= $3::timestamptz
+        AND pe.import_batch_id IS DISTINCT FROM $4
+        AND ib.legal_entity_id = $5
+        AND pe.cleaning_state <> 'collapsed_duplicate'
+        AND NOT EXISTS (
+              SELECT 1 FROM punch_pair pp
+               WHERE pp.in_event_id = pe.id OR pp.out_event_id = pe.id)
+        AND NOT EXISTS (
+              SELECT 1
+                FROM employment_contract ec
+                JOIN accounting_period ap
+                  ON ap.department_id = ec.department_id
+                 AND ap.year_month = to_char(pe.punched_at AT TIME ZONE 'Asia/Amman', 'YYYY-MM')
+                 AND ap.status IN ('proposed', 'closed')
+               WHERE ec.person_id = pe.person_id)
+      ORDER BY pe.punched_at ASC, pe.source_row_no ASC NULLS LAST, pe.id ASC`,
+    [badges, new Date(earliestMs - windowMs).toISOString(), new Date(latestMs).toISOString(), batchId, legalEntityId],
+  )
+
+  let carried = 0
+  for (const row of rows) {
+    const stream = candidatesByStream.get(row.raw_badge)
+    if (!stream) continue
+    if (stream.some((punch) => punch.id === row.id)) continue
+    stream.push({
+      id: row.id,
+      punchedAt: row.punched_at.toISOString(),
+      punchState: row.punch_state,
+      personId: row.person_id,
+      rawBadge: row.raw_badge,
+      deviceSerial: row.device_serial,
+      sourceRowNo: row.source_row_no,
+      cleaningState: row.cleaning_state,
+    })
+    stream.sort(byStreamOrder)
+    carried += 1
+  }
+  return carried
+}
+
 /**
  * `PairingService.pair(batchId, rule)`.
  *
@@ -139,6 +276,14 @@ export class PgPairingService implements PairingService {
         )
       }
 
+      // §17's cross-file night carry-over: the open check-ins an EARLIER file left behind join
+      // this batch's streams, so a 22:00 in / 06:00 out split across two files meets. It runs
+      // only under `oldest_plausible` — `naive` computes and writes nothing, so a summary that
+      // claimed a carry-over it never persisted would be a lie (PD-168).
+      if (rule === 'oldest_plausible') {
+        await carryOverOpenCheckIns(candidatesByStream, batchId, identity.legalEntityId, params.pairingWindowHours)
+      }
+
       // §2.6's roster, batch-loaded once (the machine is synchronous and pure). Only
       // `oldest_plausible` takes it (PD-168: `naive` is the computation-only one-slot
       // baseline). Loaded for EVERY such batch now, not only one holding a discarded punch:
@@ -175,6 +320,10 @@ export class PgPairingService implements PairingService {
           params.pairingWindowHours,
           params.maxSpanHours,
           roster,
+          {
+            shiftGroupingToleranceHours: params.shiftGroupingToleranceHours,
+            splitBreakMaxHours: params.splitBreakMaxHours,
+          },
         )
         allShifts.push(...result.shifts)
         allOrphanOut.push(...result.orphanOut)
@@ -201,7 +350,7 @@ export class PgPairingService implements PairingService {
       }
 
       const pairsCreated = allShifts.length
-      const crossesMidnight = allShifts.filter((shift) => outDateOf(shift) !== shift.entryDate).length
+      const crossesMidnight = allShifts.filter(crossesMidnightOf).length
       const over20hFlagged = allShifts.filter((shift) => shift.over20h).length
 
       if (rule !== 'oldest_plausible') {
@@ -231,14 +380,21 @@ export class PgPairingService implements PairingService {
         // nothing here retires a pair a changed roster would no longer form.
         const pairingMethod = shift.rosterAssisted ? 'roster_window' : 'state_machine'
         const confidence = shift.rosterAssisted ? 'roster_assisted' : 'machine'
+        // §15's roster-rescue trim: the check-out EVENT is unchanged evidence and stays the
+        // pair's `out_event` (R2 — a punch's instant is immutable, only its reading moves), so
+        // `out_event_punched_at` keeps the machine's own instant while `out_at` carries the
+        // trimmed end. `duration_seconds` is computed from `out_at - in_at` in the database,
+        // which is what `punch_pair_duration_is_exact` requires, so a trimmed pair is as
+        // self-consistent as an untrimmed one.
+        const outAt = shift.trimmedOutAt ?? shift.outPunch.punchedAt
         const { rows } = await queryable().query<{ id: string }>(
           `INSERT INTO punch_pair
              (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
               out_event_punched_at, in_at, out_at, entry_date, duration_seconds,
               pairing_method, origin, confidence, person_id, import_batch_id)
            VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $4::timestamptz,
-                   $6::timestamptz, $7::date,
-                   EXTRACT(EPOCH FROM ($6::timestamptz - $4::timestamptz))::int,
+                   $13::timestamptz, $7::date,
+                   EXTRACT(EPOCH FROM ($13::timestamptz - $4::timestamptz))::int,
                    $10, $12, $11, $8, $9)
            ON CONFLICT (in_event_id) WHERE in_event_id IS NOT NULL DO UPDATE SET
              out_event_id = EXCLUDED.out_event_id,
@@ -268,6 +424,7 @@ export class PgPairingService implements PairingService {
             // for either, and it is refreshed on the DO UPDATE so a same-input rerun cannot
             // leave a row whose origin disagrees with the method it now carries.
             segmentOrigin(pairingMethod, null),
+            outAt,
           ],
         )
         const persistedId = rows[0]?.id

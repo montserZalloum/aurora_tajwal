@@ -155,6 +155,51 @@ function nextBusinessDate(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10)
 }
 
+/** Whole days from `from` to `to` (negative when `to` is earlier) — pure date arithmetic. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86_400_000)
+}
+
+/**
+ * `withinRosterWindow` WIDENED by a tolerance on both ends — study §16's shift-grouping
+ * test («a segment belongs to roster day D when its IN is inside D's shift window, extended
+ * by `grace_policy.shift_grouping_tolerance`»), and the half of the grouping rule that lives
+ * beside the window arithmetic rather than in the grouping function itself.
+ *
+ * `withinRosterWindow` above is §2.6's UNWIDENED reading and stays exactly as it is: it
+ * decides whether a held same-state punch duplicates the open shift, where any tolerance
+ * would admit a second shift's check-in as a duplicate. This one only ever answers "which
+ * roster day does this check-in belong to", so widening is the whole point.
+ *
+ * The comparison is made on ONE number — the punch's offset from the window's anchor
+ * midnight, which may be negative (the day before) or past 86 400 (the day after). That
+ * single scalar is what makes a night window answer for BOTH its own evening and the small
+ * hours after midnight without a second code path, and what lets the tolerance widen
+ * across the midnight seam (a 22:00 → 02:00 window widened by 2 h owns 03:00).
+ *
+ * A window whose start equals its end is the 24-hour coverage day, and it is read as the
+ * LITERAL window — `start` on the anchor day through the same clock time on the NEXT day —
+ * exactly as the crossing branch below reads a night window. Reading it instead as "the
+ * anchor day 00:00–24:00" would drop the tail hours the shift actually covers, so a 06:00 →
+ * 06:00 cover would stop claiming the 05:00 check-in on the following morning that belongs
+ * to it, while a 22:00 → 02:00 night kept its tail. One rule, one shape.
+ */
+export function withinRosterWindowWidened(
+  punchedAt: string,
+  entryDate: string,
+  window: RosterShiftWindow,
+  toleranceHours: number,
+): boolean {
+  const at = new Date(punchedAt)
+  const offset = daysBetween(entryDate, toBusinessDate(at)) * 86_400 + ammanSecondsOfDay(at)
+  const start = secondsOf(window.windowStart)
+  const end = secondsOf(window.windowEnd)
+  const [baseStart, baseEnd] =
+    start === end || window.crossesMidnight ? [start, 86_400 + end] : [start, end]
+  const tolerance = Math.max(0, toleranceHours) * 3600
+  return offset >= baseStart - tolerance && offset <= baseEnd + tolerance
+}
+
 /**
  * Is `punchedAt` inside the expected shift window ANCHORED ON `entryDate` — the pending-in's
  * own day? `[windowStart, windowEnd]` on that date, the end pushed one day when the shift

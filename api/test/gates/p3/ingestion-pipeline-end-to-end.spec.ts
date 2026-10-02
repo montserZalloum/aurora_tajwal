@@ -592,7 +592,15 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
 
     const record = await recordFor(world.contract.id, ENTRY_DATE)
     expect(record, 'both person-owned pairs must reach the day record').toBeDefined()
-    expect(record?.device_seconds, '(07:02→15:04:30) + (15:04→next-day 06:59:30)').toBe(86_280)
+    // PD-673 §15.5 (WS-C): the rescue formed `[07:02,15:04:30)` + `[15:04,next-day 06:59:30)`
+    // — two device pairs OVERLAPPING by the 30 s between the 15:04 check-in and the 15:04:30
+    // check-out that closed the first shift. §15.5 requires pairing to trim such a pair
+    // BEFORE attribution ("Pairing must trim or merge such pairs before attribution, or the
+    // second one is held"), so the earlier pair now ends at 15:04 and the day totals 30
+    // seconds less than the raw punches span. The old 86,280 counted those 30 seconds twice;
+    // 86,250 is the same shift measured once. Both pairs still reach the day record, and the
+    // 15:04:30 punch is untouched evidence — it remains the first pair's `out_event`.
+    expect(record?.device_seconds, '(07:02→15:04) + (15:04→next-day 06:59:30), overlap trimmed once').toBe(86_250)
     expect(record?.payable_seconds ?? 0).toBeGreaterThan(0)
   })
 })
