@@ -21,6 +21,7 @@ import { withTransaction } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import { businessDateStart, today } from '../../platform/time.js'
 import { createBatchService, type ActorContext } from '../workflow/index.js'
+import { loadEffectiveSegmentsForLegalEntity, segmentKey } from '../../operations/attendance/segments/effective-segments.js'
 import type { ClientPortalService } from './index.js'
 import { assertDepartmentInClient, externalClientOf, monthEnd } from './portal-scope.js'
 import { allowedNext } from '../workflow/state-machine.js'
@@ -48,6 +49,8 @@ type SheetRowDb = {
   attendance_record_id: string
   person_id: string
   person_display_name: string
+  /** PD-673 R1/D2 — the key effective segments group on. Never leaves the server. */
+  employment_contract_id: string
   entry_date: string
   payable_seconds: number
   device_seconds: number
@@ -61,6 +64,7 @@ async function loadSheetRows(
 ): Promise<SheetRowDb[]> {
   const { rows } = await appPool().query<SheetRowDb>(
     `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.person_id, p.name_ar AS person_display_name,
+            ar.employment_contract_id,
             ar.entry_date::text AS entry_date, ar.payable_seconds, ar.device_seconds
        FROM attendance_record ar
        JOIN daily_sheet ds
@@ -430,6 +434,20 @@ async function readSheet(
     dateTo,
   })
 
+  // PD-673 R1/D2 — the approver signs hours, so the row carries the segments those hours
+  // were produced from. THE SAME READER the grid and T-4 use (`loadEffectiveSegmentsForLegalEntity`
+  // is `effectiveSegmentPredicateForDay` + `groupSegments`, the one definition of «effective»),
+  // keyed `contract|date` and pinned by the legal entity the sheet is already pinned by. There is
+  // no second «effective» definition here to drift: an open, superseded or held pair is evidence
+  // and is not in the payload, and the visible `origin` of an accepted roster suggestion stays
+  // accepted all the way to the browser.
+  const segmentsByCell = await loadEffectiveSegmentsForLegalEntity(
+    deptContext.legalEntityId,
+    [...new Set(rows.map((r) => r.employment_contract_id))],
+    dateFrom,
+    dateTo,
+  )
+
   // Actionability belongs to the sheet instance's actual head station. Counts and
   // flags below are restricted to sheets currently at a client_rep station.
   const flaggedSheetIds = new Set<string>()
@@ -444,6 +462,7 @@ async function readSheet(
       entry_date: row.entry_date,
       payable_seconds: row.payable_seconds,
       device_seconds: row.device_seconds,
+      segments: segmentsByCell.get(segmentKey(row.employment_contract_id, row.entry_date)) ?? [],
       flags,
     }
   })

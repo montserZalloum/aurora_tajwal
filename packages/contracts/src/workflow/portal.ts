@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { dateString, id, periodString } from '../common.js'
 import { instantString } from '../attendance/enums.js'
+import { attendanceSegmentSchema } from '../attendance/segment.js'
+import { ATTENDANCE_DAY_STATUSES } from '../attendance/day-facts.js'
 import { approvalPathStationSchema, approvalPathStepSchema, approvalRouteOptionSchema, dailySheetChangeEventSchema } from './action.js'
 import { approvalStationRowSchema } from './chain.js'
 import { pageQuerySchema } from '../pagination.js'
@@ -50,6 +52,16 @@ export type ClientSheetMonthlyQuery = z.infer<typeof clientSheetMonthlyQuerySche
  * one, `matrix.ts`'s `FIELD_GRID`): a strict schema refuses the payload outright if a
  * service ever attaches one by accident, rather than silently shipping it to a browser
  * outside the company.
+ *
+ * PD-673 R1/D2, the row is not a NUMBER. A client approver is signing hours they did
+ * not watch being produced, so `segments` travels with every row: the effective
+ * (attributed, not superseded, not held) segments the `payable_seconds` were computed
+ * from, each carrying its own `origin`, so an accepted roster suggestion stays visibly
+ * «accepted by a supervisor» instead of arriving as an anonymous total. The schema
+ * REUSES `attendanceSegmentSchema` rather than re-typing it — `attendance_segment` is one
+ * shape for every reader, and a second copy here is a second chance to widen it. The
+ * projections that produce it are the api's (`client-portal.service.ts` reads the SAME
+ * effective-segment set the grid does).
  */
 export const clientSheetRowSchema = z.strictObject({
   daily_sheet_id: id,
@@ -59,6 +71,8 @@ export const clientSheetRowSchema = z.strictObject({
   entry_date: dateString,
   payable_seconds: z.int().nonnegative(),
   device_seconds: z.int().nonnegative(),
+  /** PD-673 R1/D2 — the effective segments behind `payable_seconds`, in order. */
+  segments: z.array(attendanceSegmentSchema),
   flags: z.array(z.strictObject({ flag: subjectFlag, reason_ar: z.string().min(1) })),
 })
 export type ClientSheetRow = z.infer<typeof clientSheetRowSchema>
@@ -187,11 +201,25 @@ export const myAttendanceQuerySchema = z.strictObject({
 })
 export type MyAttendanceQuery = z.infer<typeof myAttendanceQuerySchema>
 
-/** One row of the employee's own T-1 grid, read-only (spec §2.10). */
+/**
+ * One row of the employee's own T-1 grid, read-only (spec §2.10).
+ *
+ * PD-673 R1/D2: the same two facts the client row carries, plus the one only the
+ * employee can act on. `segments` are the EFFECTIVE segments `payable_seconds` came
+ * from (reused, never re-typed — see `clientSheetRowSchema`), and `day_status` is the
+ * day-facts status, carried so the screen can say WHY a day carries no requirement
+ * instead of rendering a zero the employee reads as a missed day. PD-673 R9/OD-6: an
+ * `exempt` day is not a missing day — the employee has no hour requirement on it, so
+ * the row must not render hours for it, and must not drop the row either.
+ */
 const myAttendanceRowSchema = z.strictObject({
   attendance_record_id: id,
   entry_date: dateString,
   payable_seconds: z.int().nonnegative(),
+  /** PD-673 R9 — the day-facts status, resolved by the server (`day-facts.ts`'s own order). */
+  day_status: z.enum(ATTENDANCE_DAY_STATUSES),
+  /** PD-673 R1/D2 — the effective segments behind `payable_seconds`, in order. */
+  segments: z.array(attendanceSegmentSchema),
   approval_reason: attendanceApprovalReasonSchema,
 })
 

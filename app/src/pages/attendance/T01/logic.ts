@@ -12,6 +12,7 @@ import type {
 import type { ClassificationSummaryRow } from '../../../api/classification'
 import { toBusinessDateTimeLocal } from '../../../lib/business-date'
 import { dayOfWeekAr } from '../../../lib/format'
+import { SEGMENT_ORIGIN_AR } from '../../../lib/segment-origin'
 import { parseHoursDraft } from '../hours-draft'
 
 /**
@@ -121,17 +122,16 @@ export function emptySegmentDraft(key: string): SegmentDraft {
 }
 
 /**
- * WHY A SEGMENT IS ON THE DAY, in the words a supervisor uses. `roster_suggestion_accepted`
- * is SPELLED OUT rather than shortened because D2 is the whole point of the enum: a
- * suggestion a supervisor accepted is «مقترح», never a device punch, and «مقترح» alone reads
- * as «a machine's idea» on a row a person typed.
+ * WHY A SEGMENT IS ON THE DAY, in the words a supervisor uses — now the SHARED vocabulary,
+ * `lib/segment-origin.ts`, which every screen showing a segment imports (T-4, T-6, T-8 and
+ * the two portals). This module used to spell the four origins out here, which made the
+ * words a second thing to keep in step with the enum: `roster_suggestion_accepted` is
+ * SPELLED OUT rather than shortened because D2 is the whole point of it — a suggestion a
+ * supervisor accepted is «مقترح», never a device punch, and «مقترح» alone reads as «a
+ * machine's idea» on a row a person typed. Re-exported under the same name so the page and
+ * its spec keep importing it from where they always have.
  */
-export const SEGMENT_ORIGIN_AR = {
-  device: 'من الجهاز',
-  device_repaired: 'مصلح',
-  supervisor_typed: 'يدوي',
-  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
-} as const
+export { SEGMENT_ORIGIN_AR, segmentOriginLabel } from '../../../lib/segment-origin'
 
 /**
  * WHY THERE IS NO SUGGESTION, in words. `SuggestResponse`'s `reason` is a closed list

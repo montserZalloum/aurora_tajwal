@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarCheck2, CheckCircle2, History as HistoryIcon, Users, XCircle } from 'lucide-react'
-import type { ApprovalActionHistoryRow, ClientPortalSheet, ClientSheetRow } from '@tajwal/contracts'
+import type { ApprovalActionHistoryRow, AttendanceSegment, ClientPortalSheet, ClientSheetRow } from '@tajwal/contracts'
 import { useMe } from '../../api/auth'
 import { useWorkflowReasonCodes } from '../../api/approval-routing'
 import { useAct, useBatchApprove, useClientDepartments, useClientSheet, useHistory, useReject } from '../../api/portal'
@@ -20,7 +20,8 @@ import { Num } from '../../ui/Num'
 import { Control, Page } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
 import { fmtDate, fmtDateTime, MONTHS_AR, daysInMonth } from '../../lib/format'
-import { businessToday, currentPeriod, periodParts, shiftPeriod, shiftBusinessDate } from '../../lib/business-date'
+import { businessToday, currentPeriod, periodParts, shiftPeriod, shiftBusinessDate, toBusinessDateTimeLocal } from '../../lib/business-date'
+import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
 import { reasonGiven } from '../../lib/reason-text'
 import { TESTIDS } from '../../testids'
 import type { ScreenDef } from '../../nav/screens'
@@ -47,11 +48,59 @@ function errorArabic(error: ApiError | null | undefined, fallback: string): stri
   return error?.messageAr || fallback
 }
 
-function workerColumns(): Col<ClientSheetRow>[] {
+/** An arrival instant as the Asia/Amman wall clock `HH:MM` — never the browser's zone. */
+function fmtClock(iso: string): string {
+  return toBusinessDateTimeLocal(new Date(iso)).slice(11)
+}
+
+/**
+ * PD-673 R1/D2 — ONE segment: its two Amman clocks and its ORIGIN in words, beside the
+ * hours it produced. The origin map is the shared one (`lib/segment-origin.ts`) so this
+ * screen and T-1/T-4/T-6/T-8 cannot disagree about the same word; the enum key and the
+ * row's own `pair_id` are never rendered text — the id rides a `data-row-key` (this
+ * file's convention for an opaque test handle).
+ */
+function WorkerSegment({ segment, segmentTestId, originTestId }: {
+  segment: AttendanceSegment
+  segmentTestId: string
+  originTestId: string
+}) {
+  return (
+    <div data-testid={segmentTestId} data-row-key={segment.pair_id} className="flex flex-wrap items-center gap-x-2 text-[10px]">
+      <span className="num font-bold text-slate-700">
+        {fmtClock(segment.in_at)}<span className="px-0.5 text-slate-400">–</span>{fmtClock(segment.out_at)}
+      </span>
+      <span data-testid={originTestId} className="text-slate-500">{SEGMENT_ORIGIN_AR[segment.origin]}</span>
+    </div>
+  )
+}
+
+/** The three testids the segments column needs — the structural minimum, because `id` at
+ *  the call site is C-1's or C-2's block and the two are not assignable to each other. */
+type SegmentTestIds = { workerSegments: string; workerSegment: string; workerSegmentOrigin: string }
+
+function workerColumns(id: SegmentTestIds): Col<ClientSheetRow>[] {
   const columns: Col<ClientSheetRow>[] = [
     { key: 'person', header: 'العامل', render: (row) => row.person_display_name },
     { key: 'date', header: 'التاريخ', render: (row) => fmtDate(row.entry_date) },
     { key: 'hours', header: 'الساعات', numeric: true, render: (row) => <Num value={row.payable_seconds / 3600} kind="hours" bold /> },
+    // The hours alone are a claim; the segments beside them are the evidence, and the
+    // ORIGIN on each is what keeps an accepted roster suggestion visibly «accepted by a
+    // supervisor» instead of arriving as an anonymous total. A totals-only legacy row has
+    // no segments to show, so the cell says so rather than rendering an empty list.
+    {
+      key: 'segments',
+      header: 'مصدر الساعات',
+      render: (row) => row.segments.length
+        ? (
+          <div data-testid={id.workerSegments} className="space-y-0.5">
+            {row.segments.map((segment) => (
+              <WorkerSegment key={segment.pair_id} segment={segment} segmentTestId={id.workerSegment} originTestId={id.workerSegmentOrigin} />
+            ))}
+          </div>
+        )
+        : <span className="text-slate-400">ساعات محسوبة بلا فترات</span>,
+    },
     { key: 'flags', header: 'العلامات', render: (row) => row.flags.length ? <div className="space-y-1">{row.flags.map((flag, index) => <Badge key={`${flag.flag}-${index}`} tone="amber">{flag.reason_ar}</Badge>)}</div> : <span className="text-emerald-800">لا استثناء</span> },
   ]
   return columns.map((column) => ({ ...column, className: `${column.className ?? ''} text-sm` }))
@@ -108,7 +157,7 @@ export function ClientApprovalPage({ screen, kind }: { screen: ScreenDef; kind: 
     : undefined
   const approveRouteStatus = approvalRouteStatus(approveTarget?.chain_stations ?? [], approveTarget?.route_options ?? [], approveTarget?.action_station_id ?? null, route)
   const batchRouteStatus = approvalRouteStatus(batchSample?.chain_stations ?? [], batchSample?.route_options ?? [], selectedBatchOption?.station_id ?? null, route)
-  const sheetColumns = useMemo(() => workerColumns(), [])
+  const sheetColumns = useMemo(() => workerColumns(id), [id])
 
   function openApprove(sheet: ClientPortalSheet) {
     act.reset()

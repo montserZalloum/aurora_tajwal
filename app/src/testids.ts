@@ -314,6 +314,8 @@ export const TESTIDS = {
     approveDialog: 'dialog-c1-approve', route: 'c1-route', rejectDialog: 'dialog-c1-reject', rejectReason: 'c1-reject-reason', rejectNote: 'c1-reject-note',
     batchDialog: 'dialog-c1-batch', batchStation: 'c1-batch-station', batchRoute: 'c1-batch-route', batchReason: 'c1-batch-reason',
     history: 'c1-history', historyRow: 'c1-history-row',
+    // PD-673 R1/D2 — the segments behind a worker row's hours, and each one's ORIGIN.
+    workerSegments: 'c1-worker-segments', workerSegment: 'c1-worker-segment', workerSegmentOrigin: 'c1-worker-segment-origin',
   },
   c2: {
     date: 'c2-period', department: 'c2-department', batch: 'c2-batch', sheet: 'c2-sheet', row: 'c2-row', path: 'c2-approval-path',
@@ -321,6 +323,8 @@ export const TESTIDS = {
     approveDialog: 'dialog-c2-approve', route: 'c2-route', rejectDialog: 'dialog-c2-reject', rejectReason: 'c2-reject-reason', rejectNote: 'c2-reject-note',
     batchDialog: 'dialog-c2-batch', batchStation: 'c2-batch-station', batchRoute: 'c2-batch-route', batchReason: 'c2-batch-reason',
     history: 'c2-history', historyRow: 'c2-history-row',
+    // PD-673 R1/D2 — the segments behind a worker row's hours, and each one's ORIGIN.
+    workerSegments: 'c2-worker-segments', workerSegment: 'c2-worker-segment', workerSegmentOrigin: 'c2-worker-segment-origin',
   },
   a14: {
     client: 'a14-client', create: 'a14-create', createForClient: 'a14-create-for-client', versions: 'a14-versions',
@@ -344,10 +348,13 @@ export const TESTIDS = {
     correctedBadge: 't4-corrected-badge',
     approvalPath: 't4-approval-path', changes: 't4-changes', changesToggle: 't4-changes-toggle',
     // PD-673 §14 — the drawer's segment list, its origin, the on-demand superseded
-    // evidence, and the day's state (exempt / incomplete reason / approved-vs-device conflict).
+    // evidence, and the day's state (exempt / incomplete reason / approved-vs-device conflict
+    // / R6's open `unpaired_punch` or `orphan_out` — the fourth one is its own statement, not
+    // an entry in the queue list).
     daySegments: 't4-day-segments', daySegment: 't4-day-segment', daySegmentOrigin: 't4-day-segment-origin',
     supersededToggle: 't4-superseded-toggle', supersededSegments: 't4-superseded-segments',
     dayState: 't4-day-state', dayExempt: 't4-day-exempt', dayConflict: 't4-day-conflict',
+    dayOpenEvidence: 't4-day-open-evidence',
   },
   t5: { downloadReport: 't5-download-report' },
   t3: {
@@ -379,6 +386,7 @@ export const TESTIDS = {
     replaceEndsNextDay: 't6-replace-ends-next-day', replaceReason: 't6-replace-reason', replaceNote: 't6-replace-note',
     replaceSubmit: 't6-replace-submit', replaceError: 't6-replace-error', replaceFor: (key: string) => `t6-replace-for-${key}`,
     suggestPrefill: 't6-suggest-prefill',
+    exemptNote: 't6-exempt-note',
   },
   t7: {
     screen: 'screen-t7',
@@ -507,6 +515,8 @@ export const TESTIDS = {
     previousMonth: 's1-previous-month', nextMonth: 's1-next-month', requestAdvance: 's1-request-advance', pager: 's1-pager',
     advanceDialog: 'dialog-s1-advance-request', advanceAmount: 's1-advance-amount', submitAdvance: 's1-submit-advance', error: 's1-error',
     identityTab: 's1-identity-tab', attendanceTab: 's1-attendance-tab', slipTab: 's1-slip-tab', advanceTab: 's1-advance-tab', leaveTab: 's1-leave-tab',
+    // PD-673 R1/R9 — the employee's own segments, their ORIGIN, and the day's state.
+    rowSegments: 's1-row-segments', rowSegment: 's1-row-segment', rowSegmentOrigin: 's1-row-segment-origin', rowDayStatus: 's1-row-day-status',
   },
   b1: {
     billingClassificationRefusal: 'b1-billing-classification-refusal',

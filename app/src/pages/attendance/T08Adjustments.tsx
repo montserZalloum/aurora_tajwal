@@ -18,7 +18,6 @@ import {
   type GridPersonGroup,
   type PostAdjustmentInput,
   type SecondsObject,
-  type SegmentOrigin,
 } from '@tajwal/contracts'
 import {
   useAttendanceRecordDetail,
@@ -30,6 +29,7 @@ import type { ApiError } from '../../api/client'
 import { useMe } from '../../api/auth'
 import { fmtDateTime } from '../../lib/format'
 import { BUSINESS_TIMEZONE } from '../../lib/business-date'
+import { segmentOriginLabel } from '../../lib/segment-origin'
 import { useRememberedPeriod } from '../../lib/remembered-choice'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { useReasonCatalogue } from './useReasonCatalogue'
@@ -95,18 +95,13 @@ const ACT_AR: Record<PostAdjustmentInput['kind'], string> = {
 }
 
 /**
- * Where a segment's time CAME FROM, in end-user Arabic — the same four words T-6's panel
- * uses (`T06PunchInspector.tsx:103-108`), because the two screens must not disagree about a
- * segment. Segments here are CONTEXT for a raise or a cut; they are never edited here.
+ * Where a segment's time CAME FROM, in end-user Arabic — the SHARED vocabulary
+ * (`lib/segment-origin.ts`), the same four words T-1, T-4, T-6 and the portals use, because
+ * the screens must not disagree about a segment. Segments here are CONTEXT for a raise or a
+ * cut; they are never edited here.
  */
-const ORIGIN_AR: Record<SegmentOrigin, string> = {
-  device: 'من الجهاز',
-  device_repaired: 'مصلح',
-  supervisor_typed: 'يدوي',
-  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
-}
 function originLabel(origin: string): string {
-  return ORIGIN_AR[origin as SegmentOrigin] ?? 'مصدر آخر'
+  return segmentOriginLabel(origin)
 }
 
 /** `HH:mm` from an ISO instant — formatting only (CONVENTIONS §3: Asia/Amman, always). */

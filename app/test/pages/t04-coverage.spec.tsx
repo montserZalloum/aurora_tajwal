@@ -98,6 +98,9 @@ function monthResponse(value: ClassificationCoverage, monthTotals: PersonMonthTo
   const cells = Array.from({ length: DAYS }, (_, index) => ({
     segments: [],
     superseded_segments: [],
+    // PD-673 R9/R6 — an ordinary day: not exempt, no open `unpaired_punch`/`orphan_out`.
+    contract_exempt: false,
+    has_open_evidence: false,
     day: index + 1,
     date: `${PERIOD}-${String(index + 1).padStart(2, '0')}`,
     attendance_record_id: null,

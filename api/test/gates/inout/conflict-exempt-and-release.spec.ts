@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import {
   P5_PERIOD_MAY,
+  approveAttendanceDaysFixture,
+  payslipLines,
   seedAccountingPeriodFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
@@ -16,7 +18,11 @@ import {
   readSegments,
 } from '../../fixtures/inout/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import { collectBlockers } from '../../../src/money/payroll/close/support.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -302,5 +308,235 @@ describe('PD-673 WS-C3 · the exempt carve-out and release by rerun', () => {
       reopened.find((row) => row.person.id === subject.personId)?.halt?.reason,
       're-opening the item halts the person again — the halt tracks the item, not a latch',
     ).toBe('segment_conflict')
+  })
+})
+
+/**
+ * ## 2b · The RELEASE, end to end through a REAL payment run (WS-E5)
+ *
+ * The case above proves the release where the halt is DECIDED (`readPayrollInputs`), and says in
+ * its own comment why it stops there: while a conflict is open the run start was REFUSED by PD-656's
+ * approval gate, so a run-start witness would have been measuring that gate. `conflict-money.spec.ts`
+ * then found the cause (the two approved-fingerprint loaders disagreed about the conflict ids) and
+ * fixed it, so the run starts now — which leaves this file's release claim one layer short of the
+ * money: «no halt reason on the inputs» is not «the day was paid».
+ *
+ * So the release is re-run here the way §15.4's own order of events reads, over the same real
+ * ingestion path and the same real resolution route:
+ *
+ *   1. The company approved the day, 2. the device contradicted it, 3. payroll runs and ONE slip
+ *   halts while the run completes and the close is blocked, 4. a supervisor decides through
+ *   `POST /api/punches/conflicts/{id}/resolve`, 5. payroll reruns and the day is PAID.
+ *
+ * A control worker shares the run, because the halt is per person (PD-661): a witness that only
+ * asserts «P is halted» passes just as well when the whole run fails, which is the regression the
+ * control exists to catch. Nothing in the first case above is weakened — this is additional
+ * coverage of the release, on the run.
+ */
+const CTX: WriteContext = {
+  actorId: 'wsc3-release-end2end',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'wsc3-release-end2end',
+}
+
+/** Classify, then approve — twice, because the second pass captures the conflict ids into the
+ *  fingerprint. Same two-pass shape `conflict-money.spec.ts` documents. */
+async function settle(departmentId: string, personId: string): Promise<void> {
+  await createClassificationRunner().run(
+    { scope: 'person', ref: personId, period: PERIOD },
+    { actorId: 'wsc3-release-fixture', actorRole: 'system', realm: 'staff', requestId: 'wsc3-settle' },
+  )
+  await approveAttendanceDaysFixture({ departmentId, yearMonth: PERIOD })
+  await approveAttendanceDaysFixture({ departmentId, yearMonth: PERIOD })
+}
+
+async function slipsOf(runId: string): Promise<Array<{ id: string; person_id: string; status: string; halt_reason: string | null }>> {
+  const { rows } = await ownerPool().query<{ id: string; person_id: string; status: string; halt_reason: string | null }>(
+    'SELECT id, person_id, status, halt_reason FROM payslip WHERE payroll_run_id = $1',
+    [runId],
+  )
+  return rows
+}
+
+describe('PD-673 WS-E5 · the RELEASE, end to end through a real payment run', () => {
+  it('run 1 completes with ONE slip halted and the close blocked; the real resolution route plus a rerun PAYS the day', async () => {
+    // PER TEST, never cached across tests — see the case above for why.
+    reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'WSC3E2E' })
+    // `p5-fixture` is the actor `seedPayrollMonthFixture` classifies under (`p5/month.ts:67-72`), and
+    // the sheet re-check writes it into `approval_instance.started_by` — an FK onto `user_account`.
+    // `conflict-money.spec.ts` never has to care because it is the only test in ITS file and the app
+    // is still unbooted when its month fixtures land. In this file the two cases above have already
+    // booted it (`testApp()` caches), so the hook is live and the actor has to exist. Seeding the
+    // fixture actor is the floor every other `p5` fixture already provides through `p5User`.
+    await ownerPool().query(
+      `INSERT INTO user_account (id, realm, login, display_name, status, created_by)
+       VALUES ('p5-fixture', 'staff', 'p5-fixture', 'p5-fixture', 'active', 'system')
+       ON CONFLICT DO NOTHING`,
+    )
+    await seedPayrollRuleLayer()
+
+    const conflicted = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      workedDays: [...WORKED_DAYS],
+    })
+    const control = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      workedDays: [...WORKED_DAYS],
+      org: conflicted.org,
+      departmentId: conflicted.department.id,
+    })
+    const subject: Person = {
+      personId: conflicted.person.id,
+      contractId: conflicted.contract.id,
+      siteId: conflicted.org.siteId,
+      departmentId: conflicted.department.id,
+    }
+
+    const deviceId = await deviceFor(subject, DEVICE_SERIAL, BADGE)
+    const world = { ...subject, deviceId, badge: BADGE, period: PERIOD }
+    // Boot point — deliberately AFTER the two month fixtures (see the note at the top of this test).
+    const { agent } = await testApp().then((a) => a.asStaff())
+
+    const typed = await postManualSegment({
+      world,
+      agent,
+      entryDate: ENTRY_DATE,
+      inClock: '08:00',
+      outClock: '12:00',
+      reasonCodeId,
+    })
+    expect(typed.status, `the typed segment must exist first — got ${typed.status} (${typed.text})`).toBe(201)
+
+    const imported = await postDeviceImport(agent, world, [
+      { date: ENTRY_DATE, time: '09:00', state: 'Check In', badge: BADGE, serial: DEVICE_SERIAL },
+      { date: ENTRY_DATE, time: '13:00', state: 'Check Out', badge: BADGE, serial: DEVICE_SERIAL },
+    ])
+    expect(imported.status, `the overlapping import must be accepted — got ${imported.status} (${imported.text})`).toBe(201)
+
+    const conflicts = (await queueItemsForPerson(ownerPool(), subject.personId)).filter(
+      (item) => item.kind === 'segment_conflict',
+    )
+    expect(conflicts, 'the arrival path must have opened exactly one conflict, or this proves nothing').toHaveLength(1)
+    const conflictId = conflicts[0]!.id
+
+    await settle(conflicted.department.id, conflicted.person.id)
+    const period = await seedAccountingPeriodFixture({
+      departmentId: conflicted.department.id,
+      yearMonth: PERIOD,
+    })
+
+    // RUN 1 — must START. The conflict halts a person, it does not stop the month.
+    const first = await createPayrollRunService().start(
+      { accounting_period_id: period.id, version_kind: 'payment' },
+      CTX,
+    )
+    expect(first.run_id, 'a payment run must start while a segment_conflict is open').toBeTruthy()
+
+    const firstSlips = await slipsOf(first.run_id)
+    const haltedSlip = firstSlips.find((slip) => slip.person_id === subject.personId)
+    const controlSlip = firstSlips.find((slip) => slip.person_id === control.person.id)
+    expect(
+      firstSlips.length,
+      'both workers must land a payslip in the same run, or the per-person halt is being measured ' +
+        'against a run that priced nobody',
+    ).toBeGreaterThanOrEqual(2)
+    expect(haltedSlip?.status, 'PD-673 §10 — the open conflict HALTS that person’s slip').toBe('halted')
+    expect(haltedSlip?.halt_reason, 'and the halt names the queue kind, so T-3 says what to clear').toBe('segment_conflict')
+    expect(
+      controlSlip?.status,
+      'the halt is PER PERSON — the control worker must be paid in the same run',
+    ).toBe('computed')
+
+    // A halted slip pays NOTHING — the money half of the claim.
+    const haltedLines = await payslipLines(haltedSlip!.id)
+    expect(
+      haltedLines.find((line) => line.line_type === 'basic'),
+      'a halted slip carries no `basic` line: the contested day is not priced',
+    ).toBeUndefined()
+
+    // The close is held shut by the conflict.
+    const { rows: periodRows } = await ownerPool().query<{
+      id: string
+      legal_entity_id: string
+      department_id: string
+      year_month: string
+    }>(
+      `SELECT id, legal_entity_id, department_id, year_month::text AS year_month
+         FROM accounting_period WHERE id = $1`,
+      [period.id],
+    )
+    const periodRow = periodRows[0]!
+    const client = await ownerPool().connect()
+    let blockersBefore: string[]
+    try {
+      blockersBefore = (await collectBlockers(client, periodRow)).map((b) => b.queue_item_id)
+    } finally {
+      client.release()
+    }
+    expect(blockersBefore, '§15.4 — an open segment_conflict blocks the department-month close').toContain(conflictId)
+
+    // RESOLVE through the real route, not a hand-written UPDATE: the release has to go through the
+    // path a supervisor actually uses, including whatever admissibility and stamps it enforces.
+    const resolved = await agent.post(`/api/punches/conflicts/${conflictId}/resolve`).send({
+      resolution: 'keep_approved',
+      reason_code_id: reasonCodeId,
+      note: 'الاعتماد كما هو — التعارض من انطباع خاطئ',
+    })
+    expect(
+      resolved.status,
+      `the resolution route must accept the decision — got ${resolved.status} (${resolved.text})`,
+    ).toBe(200)
+
+    // The resolution changed the day's content, so the approval is stale again and the rerun needs
+    // the re-approval. A release that needed no re-approval would mean the run was never gated.
+    await settle(conflicted.department.id, conflicted.person.id)
+
+    // RUN 2 — the rerun IS the release. Nothing writes to run 1; the next run simply stops seeing an
+    // open item, which is why releasing is a rerun and not a repair.
+    const second = await createPayrollRunService().start(
+      { accounting_period_id: period.id, version_kind: 'payment' },
+      CTX,
+    )
+    const releasedSlip = (await slipsOf(second.run_id)).find((slip) => slip.person_id === subject.personId)
+    expect(releasedSlip?.status, 'RELEASE — after the resolution the rerun must pay the person').toBe('computed')
+    expect(releasedSlip?.halt_reason, 'a computed slip carries no halt reason').toBeNull()
+
+    const { rows: releasedLines } = await ownerPool().query<{ line_type: string }>(
+      'SELECT line_type FROM payslip_line WHERE payslip_id = $1',
+      [releasedSlip!.id],
+    )
+    expect(
+      releasedLines.some((line) => line.line_type === 'basic'),
+      'RELEASE — the rerun must actually PRICE the day. «No halt reason» is not «paid», and this is ' +
+        'the assertion the inputs-level case above could not make.',
+    ).toBe(true)
+
+    // Run 1 is NOT retroactively un-halted: releasing is a rerun, not a rewrite of history.
+    const runOne = await slipsOf(first.run_id)
+    expect(
+      runOne.find((slip) => slip.person_id === subject.personId)?.status,
+      'the ORIGINAL run stays halted — nothing rewrites the month that was already priced',
+    ).toBe('halted')
+
+    // And the close is no longer blocked BY THE CONFLICT. Other preconditions of a real close are
+    // this fixture's business, not this lane's, so the claim is scoped to the blocker moving.
+    const client2 = await ownerPool().connect()
+    let blockersAfter: string[]
+    try {
+      blockersAfter = (await collectBlockers(client2, periodRow)).map((b) => b.queue_item_id)
+    } finally {
+      client2.release()
+    }
+    expect(
+      blockersAfter,
+      'RELEASE — the segment_conflict must be gone from the blocker list once it is resolved',
+    ).not.toContain(conflictId)
   })
 })

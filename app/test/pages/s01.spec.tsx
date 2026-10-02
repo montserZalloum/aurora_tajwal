@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   AdvanceRow,
   AssembledPayslipResponse,
+  AttendanceSegment,
   LeaveBalanceRow,
   LeaveRequestRow,
   MyAdvancesResponse,
@@ -12,10 +13,23 @@ import type {
   MyLeaveBalancesResponse,
   PayslipLineWire,
   PayslipTraceResponse,
+  SegmentOrigin,
+} from '@tajwal/contracts'
+import {
+  assembledPayslipQuerySchema,
+  myAdvancesQuerySchema,
+  myAttendanceQuerySchema,
+  myLeaveBalancesQuerySchema,
+  myAttendanceResponseSchema,
+  submitAdvanceRequestSchema,
+  submitLeaveRequestSchema,
 } from '@tajwal/contracts'
 import type { MeResponse as PortalMeResponse } from '@tajwal/contracts'
 import S01EmployeePortal from '../../src/pages/portal/S01EmployeePortal'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
+import { SEGMENT_ORIGIN_AR } from '../../src/lib/segment-origin'
+import { ATTENDANCE_DAY_STATUS_AR } from '@tajwal/contracts'
 
 /**
  * S-1 «بوابة الموظف» — RED against today's prototype (`S01EmployeePortal.tsx`).
@@ -94,11 +108,58 @@ const ME_RESPONSE: PortalMeResponse = {
   ],
 }
 
+/**
+ * PD-673 R1/D2 + R9 — the fixture has to carry what the row now carries: the segments
+ * behind `payable_seconds` (each with its ORIGIN) and the day's state.
+ *
+ * Three days, each earning its place:
+ *   · a plain worked day from the DEVICE, so the origin «من الجهاز» has a home;
+ *   · a worked day whose hours came from an ACCEPTED ROSTER SUGGESTION — D2's case, the
+ *     one that must stay visibly «accepted by a supervisor» rather than an anonymous total;
+ *   · an EXEMPT day (R9) that still carries an evidence-only punch. This is the case the
+ *     day state exists for: the employee has no hour requirement, so a zero would read
+ *     as a missed day, and DROPPING the day would read as missing data. Neither.
+ */
+function segment(pairId: string, origin: SegmentOrigin, inAt: string, outAt: string): AttendanceSegment {
+  return { pair_id: pairId, in_at: inAt, out_at: outAt, origin, crosses_midnight: false }
+}
+
+const DEVICE_DAY_ID = '01AREC00000000000S01A001'
+const SUGGESTION_DAY_ID = '01AREC00000000000S01A002'
+const EXEMPT_DAY_ID = '01AREC00000000000S01A003'
+
+/** The exempt day's only punch pair — evidence (it is why the day was looked at), and
+ *  `payable_seconds` 0 because an exempt worker has no hour requirement to satisfy. */
+const EXEMPT_DAY_EVIDENCE = segment('01PAIR000000000S01PE001', 'device', '2026-09-03T05:30:00.000Z', '2026-09-03T06:15:00.000Z')
+
 const ATTENDANCE_RESPONSE: MyAttendanceResponse = {
   rows: [
-    { attendance_record_id: '01AREC00000000000S01A001', entry_date: '2026-08-01', payable_seconds: 30600, approval_reason: 'approved' }, // 8.5h
+    {
+      attendance_record_id: DEVICE_DAY_ID,
+      entry_date: '2026-08-01',
+      payable_seconds: 30600, // 8.5h
+      day_status: 'present',
+      segments: [segment('01PAIR000000000S01PD001', 'device', '2026-08-01T05:00:00.000Z', '2026-08-01T13:30:00.000Z')],
+      approval_reason: 'approved',
+    },
+    {
+      attendance_record_id: SUGGESTION_DAY_ID,
+      entry_date: '2026-08-02',
+      payable_seconds: 25200, // 7h
+      day_status: 'present',
+      segments: [segment('01PAIR000000000S01PS001', 'roster_suggestion_accepted', '2026-08-02T06:00:00.000Z', '2026-08-02T13:00:00.000Z')],
+      approval_reason: 'approved',
+    },
+    {
+      attendance_record_id: EXEMPT_DAY_ID,
+      entry_date: '2026-09-03',
+      payable_seconds: 0,
+      day_status: 'exempt',
+      segments: [EXEMPT_DAY_EVIDENCE],
+      approval_reason: 'approved',
+    },
   ],
-  total_row_count: 1,
+  total_row_count: 3,
 }
 
 const SLIP_ID = '01PAYSLIP0000000S01SLIP01'
@@ -256,9 +317,14 @@ const SUBMITTED_ADVANCE_REQUEST: AdvanceRow = {
 
 type Reply = { status?: number; body: unknown }
 type Route = { method: string; path: RegExp; reply: Reply }
+type Call = { method: string; url: string; body: unknown; init: RequestInit }
 
 let routes: Route[] = []
-let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let calls: Call[] = []
+/** Every request the stub REFUSED because the contracts schema rejected it. A case that
+ *  expects a call must assert this is empty — otherwise the call "happened" as a 422 and
+ *  the case passes for the wrong reason. */
+let validationFailures: Call[] = []
 
 function serve(method: string, path: RegExp, reply: Reply) {
   routes.unshift({ method, path, reply })
@@ -270,15 +336,48 @@ function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
 
+/**
+ * The stub VALIDATES the request against the contracts schema the api's own controller
+ * pipes with — the same schemas `employee-portal.controller.ts:62-92` uses — and answers
+ * 422 otherwise. Without it a screen that posted the wrong body would still "pass" every
+ * case, because the stub would have answered 200 regardless.
+ *
+ * The attendance RESPONSE is likewise served as `myAttendanceResponseSchema.parse(...)`,
+ * so a fixture that drifts from the contract fails here instead of rendering in a
+ * browser and being asserted against.
+ */
+function requestValid(call: Call): boolean {
+  const url = new URL(call.url, 'http://s01.test')
+  const query = Object.fromEntries(url.searchParams.entries())
+  if (call.method === 'GET' && /^\/api\/portal\/me\/attendance$/.test(url.pathname)) return myAttendanceQuerySchema.safeParse(query).success
+  if (call.method === 'GET' && /^\/api\/portal\/me\/payslip$/.test(url.pathname)) return assembledPayslipQuerySchema.pick({ period: true }).safeParse(query).success
+  if (call.method === 'GET' && /^\/api\/portal\/me\/advances$/.test(url.pathname)) return myAdvancesQuerySchema.safeParse(query).success
+  if (call.method === 'GET' && /^\/api\/portal\/me\/leave-balances$/.test(url.pathname)) return myLeaveBalancesQuerySchema.safeParse(query).success
+  if (call.method === 'POST' && /^\/api\/portal\/me\/leave-requests$/.test(url.pathname)) return submitLeaveRequestSchema.safeParse(call.body).success
+  if (call.method === 'POST' && /^\/api\/portal\/me\/advance-requests$/.test(url.pathname)) return submitAdvanceRequestSchema.safeParse(call.body).success
+  return true
+}
+
 let fetchMock: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   routes = []
   calls = []
+  validationFailures = []
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
-    calls.push({ method, url, init })
+    const call: Call = { method, url, body: bodyOf({ init }), init }
+    calls.push(call)
+    if (!requestValid(call)) {
+      validationFailures.push(call)
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ code: 'ContractValidationFailed', message_ar: 'صيغة الطلب غير صالحة', message_en: 'contract validation failed' }),
+          { status: 422, headers: { 'content-type': 'application/json' } },
+        ),
+      )
+    }
     for (const route of routes) {
       if (route.method !== method || !route.path.test(url)) continue
       return Promise.resolve(
@@ -311,7 +410,7 @@ afterEach(() => {
 
 function serveS1() {
   serve('GET', /^\/api\/portal\/me(\?.*)?$/, { body: ME_RESPONSE })
-  serve('GET', /^\/api\/portal\/me\/attendance(\?.*)?$/, { body: ATTENDANCE_RESPONSE })
+  serve('GET', /^\/api\/portal\/me\/attendance(\?.*)?$/, { body: myAttendanceResponseSchema.parse(ATTENDANCE_RESPONSE) })
   serve('GET', /^\/api\/portal\/me\/payslip(\?.*)?$/, { body: ASSEMBLED_PAYSLIP })
   serve('GET', new RegExp(`^/api/payslips/${SLIP_ID}/trace$`), { body: TRACE })
   serve('GET', /^\/api\/portal\/me\/advances(\?.*)?$/, { body: ADVANCES_RESPONSE })
@@ -403,6 +502,135 @@ describe('S-1 attendance tab reads GET /api/portal/me/attendance?period=', () =>
     await waitFor(() => expect(callsTo('GET', /\/portal\/me\/attendance/).length).toBeGreaterThan(0))
     const url = new URL(callsTo('GET', /\/portal\/me\/attendance/)[0].url, 'http://s01.test')
     expect(url.searchParams.get('period')).toBe('2026-09')
+  })
+})
+
+/** The attendance table's rows, addressed by the `data-row-key` the server's own
+ *  `attendance_record_id` rides on — never by array position, which a re-order would
+ *  silently turn into a false pass. */
+function attendanceRowByKey(): Map<string, HTMLElement> {
+  const byKey = new Map<string, HTMLElement>()
+  for (const row of screen.queryAllByTestId(TESTIDS.s1.row)) {
+    const key = row.getAttribute('data-row-key')
+    if (key) byKey.set(key, row)
+  }
+  return byKey
+}
+
+/** The whole attendance table, for the rendered-text rules. */
+function attendanceTable(): HTMLElement {
+  const table = screen.queryAllByTestId(TESTIDS.s1.row)[0]?.closest('table')
+  if (!table) throw new Error('the attendance table is not rendered yet')
+  return table
+}
+
+async function awaitAttendanceRows(): Promise<Map<string, HTMLElement>> {
+  await waitFor(
+    () =>
+      expect(
+        callsTo('GET', /\/portal\/me\/attendance/).length,
+        'no GET /api/portal/me/attendance?period= — the segments column has nothing to render without it',
+      ).toBeGreaterThan(0),
+    { timeout: 1500 },
+  )
+  await waitFor(() => {
+    if (attendanceRowByKey().size === 0) throw new Error('the attendance rows are not rendered yet')
+  }, { timeout: 1500 })
+  return attendanceRowByKey()
+}
+
+/**
+ * PD-673 R1/D2 — the row is not a NUMBER. S-1 shows the employee's OWN segments and the
+ * hours that came out of them, and the ORIGIN beside each one, so a worked day reads as
+ * «these hours, from this, vouched for by that» rather than «8.5».
+ */
+describe('S-1 attendance tab shows the segments behind the hours, with their origin (PD-673 R1/D2)', () => {
+  it('renders each served segment with its Amman clocks and its origin', async () => {
+    serveS1()
+    mount()
+    goToTab('دوامي')
+    await awaitMeRead()
+
+    const rows = await awaitAttendanceRows()
+    expect(
+      validationFailures,
+      'the attendance list query was refused by the contracts schema — the screen asked with a shape the server would reject with 422',
+    ).toEqual([])
+    for (const row of ATTENDANCE_RESPONSE.rows) {
+      expect(
+        rows.has(row.attendance_record_id),
+        `the served row ${row.entry_date} (${row.day_status}) is not rendered — no row is dropped`,
+      ).toBe(true)
+    }
+
+    // The worked day: two Amman clocks (05:00Z and 13:30Z are 08:00 and 16:30 in Amman)
+    // and the origin in words.
+    const deviceSegments = within(rows.get(DEVICE_DAY_ID)!).getAllByTestId(TESTIDS.s1.rowSegment)
+    expect(deviceSegments.length, 'the worked day\'s served segment is not rendered').toBe(1)
+    expect(
+      deviceSegments[0].getAttribute('data-row-key'),
+      'a segment must be addressable by its own pair id without rendering it as text',
+    ).toBe('01PAIR000000000S01PD001')
+    expect(deviceSegments[0].textContent, 'the segment\'s Amman clocks are not rendered').toContain('08:00')
+    expect(deviceSegments[0].textContent).toContain('16:30')
+    expect(
+      within(deviceSegments[0]).getByTestId(TESTIDS.s1.rowSegmentOrigin).textContent,
+      'the device origin must be shown in words, never as the enum key `device`',
+    ).toBe(SEGMENT_ORIGIN_AR.device)
+
+    // D2's case: the accepted roster suggestion stays visibly «accepted by a supervisor».
+    const suggestionSegments = within(rows.get(SUGGESTION_DAY_ID)!).getAllByTestId(TESTIDS.s1.rowSegment)
+    expect(suggestionSegments.length, 'the accepted-suggestion day\'s segment is not rendered').toBe(1)
+    expect(
+      within(suggestionSegments[0]).getByTestId(TESTIDS.s1.rowSegmentOrigin).textContent,
+      'an accepted roster suggestion must stay visibly «accepted by a supervisor» (D2), not render as `roster_suggestion_accepted` and not read as a device punch',
+    ).toBe(SEGMENT_ORIGIN_AR.roster_suggestion_accepted)
+
+    // Rendered-text rules over the whole table: no raw ULID, no enum key, no unit token.
+    const rendered = attendanceTable().textContent ?? ''
+    for (const row of ATTENDANCE_RESPONSE.rows) {
+      expect(rendered, 'a raw attendance_record_id is rendered text').not.toContain(row.attendance_record_id)
+    }
+    expect(rendered, 'a segment pair_id is rendered text').not.toContain('01PAIR000000000S01P')
+    expect(rendered, 'an enum key is rendered text').not.toContain('roster_suggestion_accepted')
+    expect(rendered, 'an enum key is rendered text').not.toContain('roster_suggestion')
+  })
+})
+
+/**
+ * PD-673 R9/OD-6 — an exempt employee has NO hour requirement on the day. The screen must
+ * say so («معفى من البصمة») and must NOT render hours for it; the evidence-only punch
+ * behind the exemption stays visible, because a day judged exempt is neither a missing
+ * day nor a zero-hour day.
+ */
+describe('S-1 renders an exempt day as exempt, not as a missing or zero day (PD-673 R9/OD-6)', () => {
+  it('shows «معفى من البصمة», no hours, and keeps the evidence-only punch visible', async () => {
+    serveS1()
+    mount()
+    goToTab('دوامي')
+    await awaitMeRead()
+
+    const rows = await awaitAttendanceRows()
+    const exemptRow = rows.get(EXEMPT_DAY_ID)
+    if (!exemptRow) throw new Error('the exempt day was not rendered at all — R9 forbids dropping the row')
+
+    const row = within(exemptRow)
+    expect(
+      row.getByTestId(TESTIDS.s1.rowDayStatus).textContent,
+      'the exempt day must carry the day-facts verdict in Arabic words — never the `exempt` enum key',
+    ).toBe(ATTENDANCE_DAY_STATUS_AR.exempt)
+
+    // The hours cell: a dash, not a numeral. A `0` here is the exact thing R9 forbids —
+    // it tells an exempt employee their day was recorded as zero worked hours.
+    const hoursCell = exemptRow.querySelector('[data-col-key="hours"]')
+    if (!hoursCell) throw new Error('the hours cell is not rendered on the attendance row')
+    expect(hoursCell.textContent, 'the exempt day renders hours, which it has no requirement for').toBe('—')
+    expect(hoursCell.textContent, 'the exempt day renders a numeral where R9 requires a dash').not.toMatch(/[0-9٠-٩]/)
+
+    // The evidence behind the exemption is still the employee's to see, with its origin.
+    const evidence = row.getAllByTestId(TESTIDS.s1.rowSegment)
+    expect(evidence.length, 'the exempt day\'s evidence-only punch is not shown — the day reads as missing data').toBe(1)
+    expect(within(evidence[0]).getByTestId(TESTIDS.s1.rowSegmentOrigin).textContent).toBe(SEGMENT_ORIGIN_AR.device)
   })
 })
 

@@ -520,6 +520,10 @@ function najehResponse(): PunchListResponse {
       device_time: { seconds: NAJEH_DURATION_SECONDS },
     },
     pairs: [NAJEH_PAIR],
+    // PD-673 R9: ناجح is an ordinary attendance-based day, so his day's exempt verdict is
+    // present and `false`. The field is never omitted — an absent row and a `false` row are
+    // different claims, and only the server may make either.
+    contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
   }
 }
 
@@ -755,6 +759,10 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       total_row_count: 2,
       totals: { kept: 2, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 2, device_time: { seconds: 0 } },
       pairs: [],
+      // PD-673 R9: ناجح is an ordinary attendance-based day. The exempt note must be ABSENT
+      // here, so the field is present and `false` rather than omitted — a missing field is an
+      // absence, and this file asserts the note's absence as a fact (INV-7).
+      contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
     }
   }
 
@@ -847,6 +855,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       total_row_count: 1,
       totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 1, device_time: { seconds: 0 } },
       pairs: [],
+      contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
     } satisfies PunchListResponse }))
     serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
     mount()
@@ -876,6 +885,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       total_row_count: new URL(calls.at(-1)!.url, 'http://localhost').searchParams.get('date') === outDate ? 1 : 0,
       totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0, device_time: { seconds: 0 } },
       pairs: [],
+      contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
     } satisfies PunchListResponse }))
     mount()
     fireEvent.change(dateInput(), { target: { value: outDate } })
@@ -997,6 +1007,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       rows: [nextDayOut], total_row_count: 1,
       totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 1, device_time: { seconds: 0 } },
       pairs: [],
+      contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
     }
     serve('GET', PUNCHES_PATH, () => ({ body: onlyOutResponse }))
     serve('POST', PAIR_PATH, () => ({
@@ -1057,8 +1068,15 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
 
     const row = await screen.findByTestId('t6-pair-row')
     expect(row.getAttribute('data-row-key')).toBe(repair.id)
+    // ONE vocabulary for an origin (R1). The typed side used to be this screen's own second
+    // word — «مُدخل يدويًا» — while the conflict panel on the SAME screen and `lib/segment-origin.ts`
+    // both spelled the same `supervisor_typed` «يدوي». The pair's own `origin` is
+    // `device_repaired` (above), so the label beside each side is read off the field that says
+    // whether a DEVICE event backs it: the IN came from a device punch, the typed OUT has no
+    // event behind it and is therefore the supervisor's.
     expect(row.textContent).toContain('من الجهاز')
-    expect(row.textContent).toContain('مُدخل يدويًا')
+    expect(row.textContent).toContain('يدوي')
+    expect(row.textContent, 'one word for one origin — «مُدخل يدويًا» is gone from this screen').not.toContain('مُدخل يدويًا')
     expect(row.textContent).toContain('إكمال بصمة مفقودة')
     expect(row.textContent).toContain('مُصلَح من بصمة')
     expect(row.textContent).toContain('مشرف الاختبار')
@@ -1101,6 +1119,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
         total_row_count: 4,
         totals: { kept: 4, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 2, device_time: { seconds: 2_700 } },
         pairs: [EXISTING_PAIR],
+        contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
       } satisfies PunchListResponse,
     }))
     mount()
@@ -1117,6 +1136,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
         total_row_count: 2,
         totals: { kept: 2, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0, device_time: { seconds: 2_700 } },
         pairs: [EXISTING_PAIR],
+        contracts_exempt: [{ contract_id: 'CT-NAJEH-1', exempt: false }],
       } satisfies PunchListResponse,
     }))
     mount()

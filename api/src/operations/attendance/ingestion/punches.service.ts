@@ -3,6 +3,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   HUMAN_RESOLUTION_STATUSES,
+  type ContractsExempt,
   type ListPunchesQuery,
   type ManualPairInput,
   type ManualPairResult,
@@ -39,6 +40,7 @@ import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write
 import { segmentOrigin } from '../segments/origin.js'
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { entryDateForSegment, hasFullDayWindowFor } from '../segments/entry-date.js'
+import { fixedPayExemptVerdicts, liveContractIdsFor } from '../facts/fixed-pay-exempt.js'
 
 /**
  * `ingestion/punches.service.ts` — the two `punches.controller.ts` routes P3-T05 owes this
@@ -249,11 +251,40 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
       rows.push({ ...punch, punched_at: punch.punched_at.toISOString(), created_at: punch.created_at.toISOString() })
     }
 
+    /**
+     * PD-673 R9 — the exempt answer for this person-day, ONE verdict per contract LIVE on the
+     * date, from the ONE dated predicate (`fixedPayExemptVerdicts`, §12.0). The grid's
+     * `contract_exempt` is the same question one cell at a time; here the unit is the day, and
+     * the reason the read carries it at all is §14's T-6 row: «exempt punches viewable with no
+     * queue». A supervisor looking at an exempt man's day must be able to SEE that the empty
+     * attendance is the rule and not a missing punch, and the screen has no other source that
+     * does not cost it a permission it should not need.
+     *
+     * SCOPED, deliberately (`liveContractIdsFor`'s `ctx`): a person may hold contracts in more
+     * than one legal entity, so naming a foreign contract id here would leak tenancy from a
+     * route whose punches are already entity-scoped. An unknown or foreign person yields `[]`,
+     * which is the same empty answer its `rows` already get (PD-319: a filter on a list).
+     */
+    const contractsExempt: ContractsExempt = []
+    if (query.person !== '') {
+      const liveIds = await liveContractIdsFor(query.person, query.date, ctx)
+      if (liveIds.length > 0) {
+        const verdicts = await fixedPayExemptVerdicts(liveIds, query.date, query.date)
+        for (const contractId of liveIds) {
+          contractsExempt.push({
+            contract_id: contractId,
+            exempt: verdicts.get(`${contractId}|${query.date}`)?.exempt === true,
+          })
+        }
+      }
+    }
+
     return {
       rows,
       total_row_count: rows.length,
       totals: { ...totals, device_time: { seconds: deviceSeconds } },
       pairs,
+      contracts_exempt: contractsExempt,
     }
   })
 }

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { actSchema, batchSchema, rejectSchema } from '@tajwal/contracts'
 import C01ClientDaily from '../../src/pages/portal/C01ClientDaily'
 import { SCREENS } from '../../src/nav/screens'
+import { SEGMENT_ORIGIN_AR } from '../../src/lib/segment-origin'
 import { installPortalMock, PORTAL_IDS } from './portal-approval-fixtures'
 
 const C1 = SCREENS.find((entry) => entry.id === 'C-1')!
@@ -175,5 +176,61 @@ describe('C-1 history', () => {
     fireEvent.click(await screen.findByTestId('dialog-confirm'))
     await screen.findByText('تغيّر عدد الكشوف منذ تثبيت العرض')
     await waitFor(() => expect(mock.calls.filter((call) => call.method === 'GET' && call.path.includes('/sheets/daily')).length).toBeGreaterThan(2))
+  })
+})
+
+/**
+ * PD-673 R1/D2 — the approver is signing HOURS, so the worker row has to show WHERE the
+ * time came from, and an accepted roster suggestion has to stay visibly «accepted by a
+ * supervisor» right up to the browser instead of arriving as an anonymous total.
+ */
+describe('C-1 shows the segments behind the hours, with their origin (PD-673 R1/D2)', () => {
+  it('renders each served segment with its Amman clocks and its origin in words', async () => {
+    const mock = installPortalMock('daily')
+    mount()
+    await screen.findAllByText('عامل اختبار')
+
+    // The worker table lives inside a collapsed `<details>` per sheet — open the sheets
+    // whose rows the case reads rather than assuming the table is mounted.
+    const sheets = screen.getAllByTestId('c1-sheet')
+    for (const sheet of sheets) fireEvent.click(within(sheet).getByText(/صفوف العاملين/))
+
+    const workerRow = within(sheets[0]!).getAllByTestId('c1-worker-row')[0]!
+    expect(
+      workerRow.getAttribute('data-row-key'),
+      'a worker row must be addressable by the served attendance_record_id, never by position',
+    ).toBe(PORTAL_IDS.worker)
+    expect(workerRow.querySelector('[data-col-key="hours"]')?.textContent, 'the served payable_seconds is not rendered').toContain('8')
+
+    const deviceSegments = within(workerRow).getAllByTestId('c1-worker-segment')
+    expect(deviceSegments.length, 'the worker row\'s served segments are not rendered').toBe(2)
+    // 05:00Z and 13:00Z are 08:00 and 16:00 in Amman — never the browser's own zone.
+    expect(deviceSegments[0]!.textContent).toContain('08:00')
+    expect(deviceSegments[0]!.textContent).toContain('16:00')
+    expect(
+      within(deviceSegments[0]!).getByTestId('c1-worker-segment-origin').textContent,
+      'the device origin must be shown in words, never as the enum key `device`',
+    ).toBe(SEGMENT_ORIGIN_AR.device)
+
+    // D2's case: the flagged worker's second segment is an ACCEPTED ROSTER SUGGESTION.
+    const flaggedRow = within(sheets[1]!).getAllByTestId('c1-worker-row')[0]!
+    expect(flaggedRow.getAttribute('data-row-key')).toBe(PORTAL_IDS.flaggedWorker)
+    const origins = within(flaggedRow).getAllByTestId('c1-worker-segment-origin').map((node) => node.textContent)
+    expect(origins, 'the flagged worker row\'s served segments are not rendered').toEqual([
+      SEGMENT_ORIGIN_AR.device,
+      SEGMENT_ORIGIN_AR.roster_suggestion_accepted,
+    ])
+    expect(
+      within(flaggedRow).getByText(SEGMENT_ORIGIN_AR.roster_suggestion_accepted),
+      'an accepted roster suggestion must stay visibly «accepted by a supervisor» in the client portal too, not read as a device punch',
+    ).toBeTruthy()
+
+    // Rendered-text rules over the open worker tables: no raw ULID, no enum key, no
+    // internal ref, and the segment id never leaks as text.
+    const rendered = sheets[0]!.textContent ?? ''
+    expect(rendered, 'a raw attendance_record_id is rendered text').not.toContain(PORTAL_IDS.worker)
+    expect(rendered, 'an enum key is rendered text').not.toContain('roster_suggestion_accepted')
+    expect(rendered, 'an internal ref is rendered text').not.toMatch(/PD-673|R\d|§\d/)
+    expect(mock.validationFailures, 'the sheet list query was refused by the contracts schema').toHaveLength(0)
   })
 })

@@ -544,12 +544,32 @@ export function assertSetWritable(set: RuleSetRow): void {
  * wider condition still puts `standard` in front of flagged people, which is the
  * configuration the warning exists for. A double `not` inverts twice and lands back on
  * the cohort, which is correct: `not (not exempt)` IS exempt.
+ *
+ * ## Why `'true'` IS `true` HERE, and why that is not a nicety
+ * The leaf test takes the STRING as well as the BOOLEAN because the compiler treats them as
+ * ONE condition — `rules/targeting.ts:48-51`: «Both halves of the compiler stringify before
+ * comparing, so `{attr:'fingerprint_exempt', op:'eq', value:true}` and the same condition
+ * written `value:'true'` are one condition — Postgres renders a boolean 'true'/'false',
+ * which is exactly what `String(true)` gives in memory». So the two spellings ask the same
+ * question of the same cohort, and a check that reads only one of them is not stricter —
+ * it is answering a different question.
+ *
+ * **A-10 SAVES THE STRING, so reading only the boolean read the real save path as
+ * non-exempt.** `ConditionBuilder.tsx:170` stores whatever its `<select>` handed back, and a
+ * select's `e.target.value` is always a string; `conditionSchema` is a `z.union` of scalars
+ * with no coercion, so `'true'` is a legal `value` and the boolean never reaches the server
+ * from that screen. The mandatory-reason check then passed silently and §12.0b's
+ * configuration conflict landed unwarned — the one failure mode a warning cannot survive.
+ * `fingerprint_exempt` is the ONLY boolean in the vector (`rules/targeting.ts:37-46`), so
+ * this is the only attribute where the two spellings can diverge at all; the client-side
+ * twin of this function says the same and cites the same line
+ * (`app/src/lib/exempt-conflicts.ts:80-107`).
  */
 function targetsExemptCohort(node: TargetingNode): boolean {
   if ('all' in node) return node.all.some((child) => targetsExemptCohort(child))
   if ('any' in node) return node.any.some((child) => targetsExemptCohort(child))
   if ('not' in node) return !targetsExemptCohort(node.not)
-  return node.attr === 'fingerprint_exempt' && node.op === 'eq' && node.value === true
+  return node.attr === 'fingerprint_exempt' && node.op === 'eq' && (node.value === true || node.value === 'true')
 }
 
 /**
