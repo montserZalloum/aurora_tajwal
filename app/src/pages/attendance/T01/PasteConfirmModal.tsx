@@ -181,6 +181,30 @@ export function PasteConfirmModal({
       <Callout tone="amber" title="لا يوجد تطبيق تلقائي" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
         كل خلية من الكتلة الملصقة تُطابَق بالموضع (اليوم) مع القيمة الحالية وتُتحقق فردياً في الخادم قبل عرضها هنا؛ التأكيد يطبّق فقط صفوف «تغيير» — الخلايا المقفلة وغير الصالحة تُستبعد تلقائياً.
       </Callout>
+      {/*
+        HOW TO WRITE A SEGMENT CELL. The paste surface is the only place a supervisor learns
+        the three spellings at once, and it is the one place they will look for them: a
+        number on a day with no record is REFUSED rather than silently turned into hours,
+        which surprises people who have pasted hours into spreadsheets for twenty years — so
+        the refusal and the alternatives are stated here, before the first paste is refused,
+        not discovered afterwards.
+      */}
+      <div data-testid={TESTIDS.t1.pasteHelp} className="text-[10px] text-slate-600 leading-relaxed space-y-0.5">
+        <div>
+          <span className="font-semibold">خلية فترة:</span>{' '}
+          <span className="num">08:00-12:00</span> — و{' '}
+          <span className="num">14:00-18:00</span> في الخلية نفسها تفصلها{' '}
+          <span className="font-semibold num">;</span> (وردية مقسّمة).
+        </div>
+        <div>
+          <span className="font-semibold">وردية 24 ساعة:</span> وقت واحد مكرّر مرتين{' '}
+          <span className="num">08:00-08:00+</span> — <span className="num">+</span> تعني أن الوردية تنتهي في اليوم التالي.
+        </div>
+        <div>
+          <span className="font-semibold">رقم على يوم بلا سجل:</span> لا يُقبل — اليوم لا ساعات قبل أن تُسجَّل فتراته. اكتب الفترات، أو استخدم زر{' '}
+          <span className="font-semibold">تعديل الساعات فقط</span> على يوم له سجل.
+        </div>
+      </div>
       <div className="text-[11px] text-slate-600">
         يشمل <span className="num font-bold">{pasteContractCount}</span> عقداً — العقد المرجع: <span className="font-semibold text-slate-700">{anchorSummary}</span> · كتلة تبدأ من يوم{' '}
         <span className="num font-bold">{preview.anchor.day}</span> — <span className="num">{preview.total_row_count}</span> خلية

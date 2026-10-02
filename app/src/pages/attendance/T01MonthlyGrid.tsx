@@ -21,17 +21,15 @@ import {
   type ClassificationTraceStep,
 } from '@tajwal/contracts'
 import {
-  useAdjust,
   useApplyPaste,
   useGrid,
   useInvalidateGrid,
   useManualEntry,
   usePasteDiff,
+  usePostAdjustment,
+  usePutRecordSegments,
   useSuggest,
-  ADJUSTMENT_KIND_AR,
-  ADJUSTMENT_WRITE_KINDS,
   PERSON_DAY_ALERT_AR,
-  type AdjustmentWriteKind,
   type GridCell,
   type GridContractRow,
   type GridPersonGroup,
@@ -55,11 +53,18 @@ import { manualWriteErrorMessage } from './manual-write-messages'
 import {
   cellKey,
   cellTooltip,
+  emptySegmentDraft,
   fillToast,
+  HOUR_ADJUSTMENT_KIND_AR,
+  hourAdjustmentKinds,
   isZeroHours,
   nextCellKey,
   parsePasteBlock,
-  planEditorWrite,
+  planSegmentWrite,
+  SEGMENT_ORIGIN_AR,
+  segmentDraftsFromCell,
+  SUGGEST_NULL_REASON_AR,
+  type SegmentDraft,
   planSuggestedFill,
   withClassification,
   type RowEntry,
@@ -280,12 +285,49 @@ function DayCellView({
       {cell.adjusted && (
         <span className="absolute top-0 right-0 w-0 h-0 border-t-[7px] border-l-[7px] border-t-amber-600 border-l-transparent" />
       )}
-      {cell.crosses_midnight && <MoonStar className="absolute bottom-0.5 left-0.5 w-2.5 h-2.5 text-indigo-500" />}
-      {/* PRD-INV-7 — a blank cell renders nothing at all; a recorded zero renders its own string in grey. */}
-      {cell.hours !== null && (
-        <span className={cn('num font-bold', m.cellText, isZeroHours(cell.hours) ? 'text-slate-400' : 'text-slate-800')}>
-          {cell.hours}
+      {cell.has_open_evidence && (
+        <span
+          data-testid={TESTIDS.t1.cellSplitMarker}
+          title="تعارض بين الحضور المعتمد وبصمة الجهاز"
+          className="absolute top-0 left-0 w-0 h-0 border-t-[7px] border-r-[7px] border-t-amber-600 border-r-transparent"
+        />
+      )}
+      {cell.crosses_midnight && (
+        <MoonStar data-testid={TESTIDS.t1.cellCrossesMidnight} className="absolute bottom-0.5 left-0.5 w-2.5 h-2.5 text-indigo-500" />
+      )}
+      {/*
+        AN EXEMPT DAY SAYS SO. It is not a blank day and not a zero: this contract is not
+        fingerprinted on this date, there is nothing to type, and «بلا سجل» would be a claim
+        about a record the system deliberately does not make. Nothing else on the cell
+        renders — no hours, no segments — because there are none.
+      */}
+      {cell.contract_exempt ? (
+        <span data-testid={TESTIDS.t1.cellExempt} className="text-[9px] font-semibold text-slate-500 leading-tight text-center px-0.5">
+          معفى من البصمة
         </span>
+      ) : (
+        <>
+          {/* PRD-INV-7 — a blank cell renders nothing at all; a recorded zero renders its own string in grey. */}
+          {cell.hours !== null && (
+            <span className={cn('num font-bold', m.cellText, isZeroHours(cell.hours) ? 'text-slate-400' : 'text-slate-800')}>
+              {cell.hours}
+            </span>
+          )}
+          {/*
+            THE SPLIT MARKER: a day holding MORE THAN ONE segment is ordinary, not an
+            exception, so it is a small count beside the hours rather than a warning — the
+            hours stay the derived number and the tooltip carries the rows themselves.
+          */}
+          {cell.segment_count > 1 && (
+            <span
+              data-testid={TESTIDS.t1.cellSegments}
+              data-segment-count={cell.segment_count}
+              className="absolute bottom-0 right-0.5 text-[8px] font-bold text-slate-400 num"
+            >
+              {cell.segment_count} فترات
+            </span>
+          )}
+        </>
       )}
     </div>
   )
@@ -387,6 +429,24 @@ type EditorState = {
   existingNote: string | null
   /** §8 totals-only sites have no clock times — the from-to mode is impossible there (PD-12). */
   timesUnknown: boolean
+  /**
+   * THE DAY'S SEGMENTS CAME FROM THE DEVICE, so this editor cannot edit them. R7
+   * (amending PD-256/618/619) makes superseding device evidence a T-6 act ONLY: a typed
+   * morning beside a device afternoon is legal, but REPLACING the device segment itself
+   * from the grid would let a supervisor rewrite what the machine recorded.
+   */
+  segmentsReadOnly: boolean
+  /** PD-673 §14: this contract-day is exempt from fingerprinting — nothing to fill. */
+  contractExempt: boolean
+  /**
+   * WHO vouches for each of the day's segments, in the user's own words. Shown in the
+   * editor header because «من الجهاز» is the answer to «did he type this or did the
+   * machine?» — and because a row the supervisor is about to edit needs to say whose it is
+   * before it is edited, not after.
+   */
+  segmentOrigins: readonly string[]
+  /** The day's evidence is held by an open conflict — the write is refused with a 409. */
+  hasOpenEvidence: boolean
   top: number
   left: number
 }
@@ -409,11 +469,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [selectedDay, setSelectedDay] = useState<DaySelection | null>(null)
 
   const [editor, setEditor] = useState<EditorState | null>(null)
-  const [editorMode, setEditorMode] = useState<'hours' | 'fromto'>('hours')
-  const [draftHours, setDraftHours] = useState('')
-  const [draftIn, setDraftIn] = useState('')
-  const [draftOut, setDraftOut] = useState('')
-  const [draftKind, setDraftKind] = useState<AdjustmentWriteKind>('correction')
+  /**
+   * THE F2 EDITOR IS A SEGMENT EDITOR (PD-673 §14): 1..n IN/OUT rows, not a number with a
+   * mode switch. There is deliberately no `editorMode` state left — the hours MODE and its
+   * default are gone with it, because a bare hours field cannot say when the man arrived.
+   */
+  const [segmentDrafts, setSegmentDrafts] = useState<SegmentDraft[]>([])
+  /** The prefill the editor opened with — the «nothing changed» comparison, no parsing. */
+  const [originalDrafts, setOriginalDrafts] = useState<SegmentDraft[]>([])
+  /**
+   * R8's SEPARATE ACT: changing the payable HOURS of a day without changing its TIMES. It
+   * is one field, always visible on a day that has a record, and it posts to
+   * `POST /attendance/{id}/adjustments` — never `PUT /attendance/{id}`'s deprecated
+   * `to_seconds` arm.
+   */
+  const [hourOverride, setHourOverride] = useState('')
+  const [draftKind, setDraftKind] = useState<'discretion' | 'approved_reduction'>('discretion')
   const [draftReason, setDraftReason] = useState('')
   const [draftNote, setDraftNote] = useState('')
   const [draftError, setDraftError] = useState<string | null>(null)
@@ -512,7 +583,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // Ctrl+D's fill-down writes N entries: no per-write invalidation, one at the end.
   const manualEntryBatch = useManualEntry({ invalidate: false })
   const invalidateGrid = useInvalidateGrid()
-  const adjust = useAdjust()
+  /**
+   * THE THREE WRITES F2 CAN MAKE, and no fourth. `manualEntry` is a day with no record;
+   * `putSegments` is a TIME change on a day that has one (R1); `postAdjustment` is an HOUR
+   * change that is not a time change (R8). `useAdjust` — the deprecated
+   * `PUT /attendance/{id}` with its `to_seconds` arm — is deliberately NOT imported any
+   * more: T-1 is the surface that would have sent it, and PD-673 retires it here.
+   */
+  const putSegments = usePutRecordSegments()
+  const postAdjustment = usePostAdjustment()
   const suggest = useSuggest()
   const pasteDiff = usePasteDiff()
   // Page-owned, passed to the dialog as a prop: TanStack Query drops mutate-level
@@ -633,11 +712,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // (its onError would land in the new editor, its finish() would close it).
     if (writePending) return
     const rect = el.getBoundingClientRect()
-    setDraftHours(cell.hours ?? '')
-    setDraftIn('')
-    setDraftOut('')
-    setEditorMode('hours')
-    setDraftKind('correction')
+    // PREFILL: the cell's effective typed/accepted segments. A day with none opens ONE
+    // blank row rather than an empty list, because an editor with no row in it cannot be
+    // filled in — the user has nothing to type into.
+    const prefilled = segmentDraftsFromCell(cell)
+    const drafts = prefilled.length > 0 ? prefilled : [emptySegmentDraft('s0')]
+    setSegmentDrafts(drafts)
+    setOriginalDrafts(prefilled)
+    setHourOverride('')
     setDraftReason('')
     // A NEW adjustment must not inherit the previous one's justification — the draft
     // starts blank; the existing note is shown on the editor header instead.
@@ -655,14 +737,43 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       corrected: cell.corrected,
       existingNote: cell.note,
       timesUnknown: cell.times_unknown,
+      // R7: a DEVICE segment is T-6's to correct. A typed or accepted one is the
+      // supervisor's own, and editing it is exactly what this editor is for.
+      segmentsReadOnly: cell.segments.some((segment) => segment.origin === 'device'),
+      contractExempt: cell.contract_exempt,
+      hasOpenEvidence: cell.has_open_evidence,
+      segmentOrigins: cell.segments.map((segment) => SEGMENT_ORIGIN_AR[segment.origin]),
       top: rect.bottom + 6,
       left: rect.left,
     })
   }
 
+  /** ONE row changed. The row's `key` is preserved so React does not remount its inputs. */
+  function updateSegmentDraft(index: number, patch: Partial<SegmentDraft>) {
+    setSegmentDrafts((current) => current.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)))
+  }
+
+  /**
+   * ADD a period. The new row starts BLANK rather than copying the last one: a second row
+   * pre-filled with the previous period's clocks is a row the user has to read twice before
+   * they can tell it apart from the one above, and «+» means «a period I have not entered».
+   */
+  function addSegmentDraft() {
+    setSegmentDrafts((current) => [...current, emptySegmentDraft(`new-${current.length}-${Date.now()}`)])
+  }
+
+  /**
+   * REMOVE a period. The LAST row is not removable: an editor with no row in it has nothing
+   * to fill in, and «remove the only period» is not an answerable request — a day with no
+   * periods is expressed by the server refusing, not by an empty list the user cannot fill.
+   */
+  function removeSegmentDraft(index: number) {
+    setSegmentDrafts((current) => (current.length <= 1 ? current : current.filter((_, i) => i !== index)))
+  }
+
   /** The reason the commit carries: the picker's selection, pre-selected to the first row. */
   const effectiveReason = draftReason
-  const writePending = manualEntry.isPending || adjust.isPending
+  const writePending = manualEntry.isPending || putSegments.isPending || postAdjustment.isPending
   useEffect(() => { writePendingRef.current = writePending }, [writePending])
   useEffect(() => { editorRef.current = editor }, [editor])
 
@@ -675,13 +786,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       if (moveDir) moveFocus(ed.contractId, ed.day, moveDir)
       else focusCell(cellKey(ed.contractId, ed.day))
     }
-    // A 422 (DiscretionCeilingExceeded) or 409 keeps the editor OPEN with the server's Arabic message.
-    const onError = (err: ApiError) => setDraftError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
+    // A 422 (DiscretionCeilingExceeded), a 409 (DeviceSegmentExists / SegmentConflictOpen) or
+    // a client refusal keeps the editor OPEN with the server's Arabic message.
+    const onError = (err: ApiError) => setDraftError(manualWriteErrorMessage(err, 'تعذّر حفظ الفترات'))
 
     // The whole write decision — validation order, refusals, payload shape — is pure
-    // (`planEditorWrite` in ./T01/logic.ts); this switch only executes it.
-    const plan = planEditorWrite({
-      mode: editorMode,
+    // (`planSegmentWrite` in ./T01/logic.ts); this switch only executes it.
+    const plan = planSegmentWrite({
       editor: {
         recordId: ed.recordId,
         version: ed.version,
@@ -689,10 +800,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         contractId: ed.contractId,
         date: ed.date,
       },
-      draftHours,
-      draftIn,
-      draftOut,
-      draftKind,
+      drafts: segmentDrafts,
+      original: originalDrafts,
+      hourOverride,
+      adjustmentKind: draftKind,
       reasonCodeId: effectiveReason,
       note,
     })
@@ -703,20 +814,21 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       case 'error':
         setDraftError(plan.message)
         return
-      case 'adjust':
-        if (!effectiveReason) { setDraftError('اختر سبب إدخال الدوام'); return }
+      case 'hours':
         if (reasonRows.find((row) => row.id === effectiveReason)?.requires_note && !note) {
           setDraftError('أضف ملاحظة لهذا السبب قبل الحفظ')
           return
         }
-        adjust.mutate({ id: plan.id, body: plan.body }, { onSuccess: finish, onError })
+        postAdjustment.mutate({ id: plan.id, body: plan.body }, { onSuccess: finish, onError })
         return
-      case 'manual':
-        if (!effectiveReason) { setDraftError('اختر سبب إدخال الدوام'); return }
+      case 'replace':
         if (reasonRows.find((row) => row.id === effectiveReason)?.requires_note && !note) {
           setDraftError('أضف ملاحظة لهذا السبب قبل الحفظ')
           return
         }
+        putSegments.mutate({ id: plan.id, body: plan.body }, { onSuccess: finish, onError })
+        return
+      case 'create':
         manualEntry.mutate(plan.body, { onSuccess: finish, onError })
         return
     }
@@ -788,9 +900,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         await manualEntryBatch.mutateAsync({
           contract_id: fill.contractId,
           entry_date: fill.date,
-          seconds: fill.seconds,
+          segments: fill.segments,
           accepted_suggestion: true,
-          suggested_seconds: fill.seconds,
+          suggested_seconds: null,
           reason_code_id: null,
           note: null,
         })
@@ -803,7 +915,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       }
     }
     if (filled > 0) invalidateGrid()
-    showToast(fillToast(filled, skipped, refused, firstRefusal))
+    // «لا يوجد اقتراح» alone does not answer «why»: a rest day, a public holiday, a day no
+    // assignment covered and a work day the roster cannot name two clocks for are four
+    // different facts, so the first one encountered is named in the user's own words.
+    const firstNoSuggestion = byContract.get(entry.row.employment_contract_id)
+    const noSuggestionReason =
+      fills.length === 0 && firstNoSuggestion?.segments === null && firstNoSuggestion.reason
+        ? SUGGEST_NULL_REASON_AR[firstNoSuggestion.reason]
+        : null
+    showToast(fillToast(filled, skipped, refused, firstRefusal, noSuggestionReason))
   }
 
   function handleCellKeyDown(e: RKeyboardEvent<HTMLDivElement>, entry: RowEntry, day: number) {
@@ -1222,43 +1342,117 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <div className="px-2.5 py-1 border-b border-slate-200 bg-slate-50 text-[10px] text-slate-600">
             <span className="font-semibold">المصدر:</span>{' '}
             <span data-testid={TESTIDS.t1.editSource}>{editor.source ?? '—'}{editor.corrected ? ' · مُعدَّل' : ''}</span>
+            {editor.segmentOrigins.length > 0 && (
+              <>
+                {' · '}
+                <span className="font-semibold">من وثّق الفترات:</span>{' '}
+                <span data-testid={TESTIDS.t1.segmentOrigin}>{editor.segmentOrigins.join('، ')}</span>
+              </>
+            )}
           </div>
           <div className="p-2.5 space-y-2">
-            {/* The hours field stays the DEFAULT mode and the first focusable field. */}
-            {editorMode === 'hours' ? (
-              <Field label="الساعات المعتمدة" hint="فارغ = بلا سجل — blank ≠ صفر (PRD-INV-7)">
-                <Input data-testid={TESTIDS.t1.editHours} numeric type="number" step="0.25" min={0} max={24} autoFocus disabled={writePending} value={draftHours} onChange={(e) => setDraftHours(e.target.value)} />
-              </Field>
+            {/*
+              R7: a DEVICE segment is corrected on T-6, never from the grid. The rows are
+              shown — the supervisor must SEE what the machine said — and every control that
+              would rewrite them is gone rather than disabled-and-hope.
+            */}
+            {editor.segmentsReadOnly ? (
+              <div data-testid={TESTIDS.t1.segmentReadOnly} className="text-[10px] text-amber-700 space-y-1">
+                <div>فترات اليوم سجّلها جهاز البصمة — تعديلها يتم في شاشة البصمات (T-6).</div>
+                <a href="#/t6" className="underline font-semibold">افتح شاشة البصمات لهذا اليوم</a>
+              </div>
             ) : (
-              <div className="flex gap-2">
-                <Field label="من" className="flex-1">
-                  <Input data-testid={TESTIDS.t1.editClockIn} type="time" dir="ltr" autoFocus disabled={writePending} value={draftIn} onChange={(e) => setDraftIn(e.target.value)} />
-                </Field>
-                <Field label="إلى" className="flex-1">
-                  <Input data-testid={TESTIDS.t1.editClockOut} type="time" dir="ltr" disabled={writePending} value={draftOut} onChange={(e) => setDraftOut(e.target.value)} />
-                </Field>
+              <div data-testid={TESTIDS.t1.segmentList} className="space-y-1.5">
+                {segmentDrafts.map((draft, index) => (
+                  <div
+                    key={draft.key}
+                    data-testid={TESTIDS.t1.segmentRow}
+                    data-row-key={draft.key}
+                    className="flex items-end gap-1.5 border border-slate-200 rounded p-1.5"
+                  >
+                    <Field label={segmentDrafts.length > 1 ? `فترة ${index + 1}` : 'الفترة'} className="flex-1">
+                      <Input
+                        data-testid={TESTIDS.t1.segmentIn}
+                        type="time"
+                        dir="ltr"
+                        autoFocus={index === 0}
+                        disabled={writePending}
+                        value={draft.in_at}
+                        onChange={(e) => updateSegmentDraft(index, { in_at: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="إلى" className="flex-1">
+                      <Input
+                        data-testid={TESTIDS.t1.segmentOut}
+                        type="time"
+                        dir="ltr"
+                        disabled={writePending}
+                        value={draft.out_at}
+                        onChange={(e) => updateSegmentDraft(index, { out_at: e.target.value })}
+                      />
+                    </Field>
+                    <label className="flex items-center gap-1 text-[10px] whitespace-nowrap pb-1.5">
+                      <input
+                        data-testid={TESTIDS.t1.segmentNextDay}
+                        type="checkbox"
+                        disabled={writePending}
+                        checked={draft.ends_next_day}
+                        onChange={(e) => updateSegmentDraft(index, { ends_next_day: e.target.checked })}
+                      />
+                      ينتهي في اليوم التالي
+                    </label>
+                    {segmentDrafts.length > 1 && (
+                      <Button
+                        data-testid={TESTIDS.t1.segmentRemove}
+                        variant="ghost"
+                        disabled={writePending}
+                        onClick={() => removeSegmentDraft(index)}
+                      >
+                        إزالة
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <Button data-testid={TESTIDS.t1.segmentAdd} variant="ghost" disabled={writePending} onClick={addSegmentDraft}>
+                  + أضف فترة (وردية مقسّمة)
+                </Button>
               </div>
             )}
-            {/* §8: a totals-only cell has no clock times — the from-to mode is not offered (PD-12). */}
-            {!editor.timesUnknown && (
-              <Segmented
-                data-testid={TESTIDS.t1.editMode}
-                value={editorMode}
-                onChange={setEditorMode}
-                options={[
-                  { value: 'hours' as const, label: 'ساعات' },
-                  { value: 'fromto' as const, label: 'من–إلى' },
-                ]}
-              />
+
+            {/*
+              R8's SEPARATE ACT: the payable hours of a day WITHOUT changing its times. It is
+              only offered where an adjustment can exist at all — a day with no record has no
+              id to post to — and it posts to `POST /attendance/{id}/adjustments`.
+            */}
+            {editor.recordId !== null && !editor.segmentsReadOnly && (
+              <Field label="تعديل الساعات فقط" hint="لا يغيّر أوقات الدخول والخروج — يعدّل الساعات المعتمدة لهذا اليوم">
+                <Input
+                  data-testid={TESTIDS.t1.editHours}
+                  numeric
+                  type="number"
+                  step="0.25"
+                  min={0}
+                  max={24}
+                  disabled={writePending}
+                  value={hourOverride}
+                  onChange={(e) => setHourOverride(e.target.value)}
+                  placeholder={editor.hours ?? 'بلا تعديل'}
+                />
+              </Field>
             )}
-            {draftError && <p className="text-[10px] text-red-600">{draftError}</p>}
-            {editor.recordId !== null && (
+            {editor.recordId !== null && hourOverride.trim() !== '' && hourOverride.trim() !== (editor.hours ?? '') && (
               <Field label="نوع التعديل" hint="«سماح» يصنعه النظام وحده — لا يُختار هنا (record.ts:412)">
-                <Select data-testid={TESTIDS.t1.editKind} disabled={writePending} value={draftKind} onChange={(e) => setDraftKind(e.target.value as AdjustmentWriteKind)}>
-                  {ADJUSTMENT_WRITE_KINDS.map((k) => <option key={k} value={k}>{ADJUSTMENT_KIND_AR[k]}</option>)}
+                <Select
+                  data-testid={TESTIDS.t1.editKind}
+                  disabled={writePending}
+                  value={draftKind}
+                  onChange={(e) => setDraftKind(e.target.value as 'discretion' | 'approved_reduction')}
+                >
+                  {hourAdjustmentKinds().map((k) => <option key={k} value={k}>{HOUR_ADJUSTMENT_KIND_AR[k]}</option>)}
                 </Select>
               </Field>
             )}
+            {draftError && <p data-testid={TESTIDS.t1.editError} className="text-[10px] text-red-600">{draftError}</p>}
             {reasonCodesError !== null ? (
               <p className="text-[10px] text-red-600">{reasonCodesError}</p>
             ) : (

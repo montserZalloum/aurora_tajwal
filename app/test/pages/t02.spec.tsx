@@ -434,6 +434,7 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
       segments: [],
       segment_count: 0,
       has_open_evidence: false,
+  contract_exempt: false,
       day: d.day,
       date: d.date,
       hours: d.hours === null ? null : d.hours.toFixed(1),

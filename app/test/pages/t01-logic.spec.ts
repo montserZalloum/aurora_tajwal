@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import type { GridCell, GridContractRow, GridPersonGroup, GridTotals, SuggestedFillRow } from '@tajwal/contracts'
+import {
+  SEGMENT_ORIGINS,
+  SUGGESTED_SEGMENT_NULL_REASONS,
+  type GridCell,
+  type GridContractRow,
+  type GridPersonGroup,
+  type GridTotals,
+  type SuggestedFillRow,
+} from '@tajwal/contracts'
 import { HOURS_INVALID_AR, HOURS_RANGE_AR } from '../../src/pages/attendance/hours-draft'
 import {
   fillToast,
   nextCellKey,
   parsePasteBlock,
-  planEditorWrite,
+  planSegmentWrite,
   planSuggestedFill,
-  type EditorWriteInput,
+  SEGMENT_ORIGIN_AR,
+  segmentDraftsFromCell,
+  SUGGEST_NULL_REASON_AR,
+  validateSegmentDrafts,
+  type SegmentDraft,
+  type SegmentWriteInput,
   type RowEntry,
 } from '../../src/pages/attendance/T01/logic'
 
@@ -35,6 +48,7 @@ const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
   segments: [],
   segment_count: 0,
   has_open_evidence: false,
+  contract_exempt: false,
   hours: null,
   kind: 'عمل',
   adjusted: false,
@@ -88,10 +102,16 @@ function entry(contractId: string, day: number, overrides: Partial<GridCell> = {
   return { group: GROUP, row: row(contractId, cells) }
 }
 
+/**
+ * One contract's answer for one date. The SEGMENTS are what Ctrl+D fills (PD-673 R5) — a
+ * fill that wrote seconds would record a day whose times nobody ever saw, and the day after
+ * a fill has to render the same rows the suggestion named. `suggested_seconds` stays on the
+ * wire because the read still carries it.
+ */
 function suggestion(contractId: string, seconds: { seconds: number } | null): SuggestedFillRow {
   return {
-    segments: null,
-    reason: null,
+    segments: seconds === null ? null : [{ in_at: '2026-08-05T05:00:00.000Z', out_at: '2026-08-05T13:00:00.000Z', crosses_midnight: false }],
+    reason: seconds === null ? 'rest_day' : null,
     employment_contract_id: contractId,
     person_id: GROUP.person_id,
     name_ar: GROUP.name_ar,
@@ -104,155 +124,254 @@ function suggestion(contractId: string, seconds: { seconds: number } | null): Su
   }
 }
 
-// ── the F2 editor's commit decision ────────────────────────────────────────
+/** What one suggested 8 h day fills as: the Amman clocks, no day-span flag. */
+const FILL_08_16 = [{ in_at: '08:00', out_at: '16:00' }]
+
+// ── the F2 SEGMENT editor's commit decision (PD-673 §14) ───────────────────
 
 const EDITOR_BASE = { recordId: null, version: null, hours: null, contractId: 'C1', date: '2026-08-05' }
 
-function input(overrides: Partial<EditorWriteInput> = {}): EditorWriteInput {
+/** One typed period — the editor's unit of work. `key` is React's and never crosses the wire. */
+function draft(key: string, inAt: string, outAt: string, extra: Partial<SegmentDraft> = {}): SegmentDraft {
+  return { key, in_at: inAt, out_at: outAt, ends_next_day: false, starts_next_day: false, ...extra }
+}
+
+function input(overrides: Partial<SegmentWriteInput> = {}): SegmentWriteInput {
   return {
-    mode: 'hours',
     editor: { ...EDITOR_BASE },
-    draftHours: '',
-    draftIn: '',
-    draftOut: '',
-    draftKind: 'correction',
+    drafts: [],
+    original: [],
+    hourOverride: '',
+    adjustmentKind: 'discretion',
     reasonCodeId: 'RC1',
     note: null,
     ...overrides,
   }
 }
 
-describe('planEditorWrite', () => {
-  it('unchanged text is a noop — a string compare against the cell’s own text, no parsing', () => {
-    expect(planEditorWrite(input({ editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' }, draftHours: '8.0' })))
-      .toEqual({ kind: 'noop' })
+describe('planSegmentWrite', () => {
+  it('an unchanged segment list is a noop — the hours field alone never triggers a write', () => {
+    const rows = [draft('a', '08:00', '16:00')]
+    expect(planSegmentWrite(input({ drafts: rows, original: rows }))).toEqual({ kind: 'noop' })
   })
 
-  it('blank on blank is the same noop (INV-7: blank ≠ 0, nothing to write)', () => {
-    expect(planEditorWrite(input({ draftHours: '' }))).toEqual({ kind: 'noop' })
-    expect(planEditorWrite(input({ draftHours: '   ' }))).toEqual({ kind: 'noop' })
+  it('a blank day with typed periods → POST /attendance/manual carrying `segments`, never `seconds`', () => {
+    expect(planSegmentWrite(input({ drafts: [draft('a', '08:00', '16:00')] })))
+      .toEqual({
+        kind: 'create',
+        body: {
+          contract_id: 'C1',
+          entry_date: '2026-08-05',
+          segments: [{ in_at: '08:00', out_at: '16:00' }],
+          accepted_suggestion: false,
+          suggested_seconds: null,
+          reason_code_id: 'RC1',
+          note: null,
+        },
+      })
   })
 
-  it('blank on an EXISTING record is refused — PRD-INV-7', () => {
-    expect(planEditorWrite(input({ editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' }, draftHours: '' })))
-      .toEqual({ kind: 'error', message: 'سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)' })
+  it('a split shift sends both periods on the ONE day — the segment arm, not two writes', () => {
+    const plan = planSegmentWrite(input({ drafts: [draft('a', '08:00', '12:00'), draft('b', '14:00', '18:00')] }))
+    expect(plan.kind).toBe('create')
+    if (plan.kind !== 'create') return
+    expect(plan.body.segments).toEqual([
+      { in_at: '08:00', out_at: '12:00' },
+      { in_at: '14:00', out_at: '18:00' },
+    ])
   })
 
-  it('unparsable hours is refused with the shared invalid-hours string', () => {
-    expect(planEditorWrite(input({ draftHours: 'abc' })))
-      .toEqual({ kind: 'error', message: HOURS_INVALID_AR })
+  it('an EXISTING day with changed periods → PUT /attendance/{id}/segments, with the record’s version', () => {
+    expect(planSegmentWrite(input({
+      editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' },
+      drafts: [draft('a', '09:00', '17:00')],
+      original: [draft('a', '08:00', '16:00')],
+      note: 'تصحيح',
+    })))
+      .toEqual({
+        kind: 'replace',
+        id: 'R1',
+        body: {
+          segments: [{ in_at: '09:00', out_at: '17:00' }],
+          reason_code_id: 'RC1',
+          note: 'تصحيح',
+          expected_version: 3,
+        },
+      })
   })
 
-  it('out-of-range hours is refused with the shared range string', () => {
-    expect(planEditorWrite(input({ draftHours: '25' })))
-      .toEqual({ kind: 'error', message: HOURS_RANGE_AR })
+  it('an hour-only change → R8’s adjustments endpoint, and it CARRIES no segments', () => {
+    expect(planSegmentWrite(input({
+      editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' },
+      drafts: [draft('a', '08:00', '16:00')],
+      original: [draft('a', '08:00', '16:00')],
+      hourOverride: '9',
+      adjustmentKind: 'discretion',
+    })))
+      .toEqual({
+        kind: 'hours',
+        id: 'R1',
+        body: {
+          kind: 'discretion',
+          to_seconds: { seconds: 32400 },
+          reason_code_id: 'RC1',
+          note: null,
+          override_id: null,
+          expected_version: 3,
+        },
+      })
   })
 
-  it('an adjust with an unknown version is refused (§2.15 — never defaulted)', () => {
-    expect(planEditorWrite(input({ editor: { ...EDITOR_BASE, recordId: 'R1', version: null, hours: '8.0' }, draftHours: '9' })))
+  it('an hour change on a day with NO record is refused — the adjustments endpoint is by id', () => {
+    expect(planSegmentWrite(input({ drafts: [draft('a', '08:00', '16:00')], hourOverride: '9' })))
+      .toEqual({ kind: 'error', message: 'سجّل فترات اليوم أولاً — تعديل الساعات يحتاج سجلاً قائماً' })
+  })
+
+  it('an unparsable or out-of-range hour override is refused with the SHARED hours strings', () => {
+    const base = { editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' } }
+    expect(planSegmentWrite(input({ ...base, hourOverride: 'abc' }))).toEqual({ kind: 'error', message: HOURS_INVALID_AR })
+    expect(planSegmentWrite(input({ ...base, hourOverride: '25' }))).toEqual({ kind: 'error', message: HOURS_RANGE_AR })
+  })
+
+  it('a segment change with an unknown version is refused (§2.15 — never defaulted)', () => {
+    expect(planSegmentWrite(input({
+      editor: { ...EDITOR_BASE, recordId: 'R1', version: null, hours: '8.0' },
+      drafts: [draft('a', '09:00', '17:00')],
+    })))
       .toEqual({ kind: 'error', message: 'نسخة السجل غير معروفة — أعد تحميل الشبكة' })
   })
 
-  it('an adjust with no reason is refused (§5.8 binds the adjustment)', () => {
-    expect(planEditorWrite(input({ editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' }, draftHours: '9', reasonCodeId: '' })))
-      .toEqual({ kind: 'error', message: 'اختر رمز السبب' })
-  })
-
-  it('hours on an existing record → the adjust payload, field for field', () => {
-    expect(planEditorWrite(input({ editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' }, draftHours: '9', note: 'تصحيح' })))
-      .toEqual({
-        kind: 'adjust',
-        id: 'R1',
-        body: {
-          kind: 'correction',
-          to_seconds: { seconds: 32400 },
-          reason_code_id: 'RC1',
-          note: 'تصحيح',
-          override_id: null,
-          expected_version: 3,
-        },
-      })
-  })
-
-  it('hours on a blank cell → the manual payload, field for field (reason nullable)', () => {
-    expect(planEditorWrite(input({ draftHours: '9' })))
-      .toEqual({
-        kind: 'manual',
-        body: {
-          contract_id: 'C1',
-          entry_date: '2026-08-05',
-          seconds: { seconds: 32400 },
-          accepted_suggestion: false,
-          suggested_seconds: null,
-          reason_code_id: 'RC1',
-          note: null,
-        },
-      })
-    // An unloaded catalogue does not block a NEW record — `reason_code_id` is nullable there.
-    expect(planEditorWrite(input({ draftHours: '9', reasonCodeId: '' })))
-      .toEqual({
-        kind: 'manual',
-        body: {
-          contract_id: 'C1',
-          entry_date: '2026-08-05',
-          seconds: { seconds: 32400 },
-          accepted_suggestion: false,
-          suggested_seconds: null,
-          reason_code_id: null,
-          note: null,
-        },
-      })
-  })
-
-  it('from–to on an existing record → the adjust payload, field for field', () => {
-    expect(planEditorWrite(input({
-      mode: 'fromto',
+  it('a segment change with no reason is refused, and so is an hour change with no reason', () => {
+    expect(planSegmentWrite(input({
       editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' },
-      draftIn: '06:00',
-      draftOut: '14:00',
+      drafts: [draft('a', '09:00', '17:00')],
+      reasonCodeId: '',
     })))
-      .toEqual({
-        kind: 'adjust',
-        id: 'R1',
-        body: {
-          kind: 'correction',
-          in_at: '06:00',
-          out_at: '14:00',
-          reason_code_id: 'RC1',
-          note: null,
-          override_id: null,
-          expected_version: 3,
-        },
-      })
+      .toEqual({ kind: 'error', message: 'اختر سبب تعديل الفترات' })
+    expect(planSegmentWrite(input({
+      editor: { ...EDITOR_BASE, recordId: 'R1', version: 3, hours: '8.0' },
+      hourOverride: '9',
+      reasonCodeId: '',
+    })))
+      .toEqual({ kind: 'error', message: 'اختر سبب تعديل الساعات' })
   })
 
-  it('from–to on a blank cell → the manual payload, field for field', () => {
-    expect(planEditorWrite(input({ mode: 'fromto', draftIn: '06:00', draftOut: '14:00' })))
-      .toEqual({
-        kind: 'manual',
-        body: {
-          contract_id: 'C1',
-          entry_date: '2026-08-05',
-          in_at: '06:00',
-          out_at: '14:00',
-          accepted_suggestion: false,
-          suggested_seconds: null,
-          reason_code_id: 'RC1',
-          note: null,
-        },
-      })
+  it('a NEW day needs a reason, and is refused before the request is built', () => {
+    expect(planSegmentWrite(input({ drafts: [draft('a', '08:00', '16:00')], reasonCodeId: '' })))
+      .toEqual({ kind: 'error', message: 'اختر سبب إدخال الدوام' })
   })
 
-  it('from–to with one side missing is refused — PD-12 has no half-measure', () => {
-    expect(planEditorWrite(input({ mode: 'fromto', draftIn: '06:00', draftOut: '' })))
-      .toEqual({ kind: 'error', message: 'أدخل وقتي الدخول والخروج معاً — لا نصف قياس (PD-12)' })
-    expect(planEditorWrite(input({ mode: 'fromto', draftIn: '', draftOut: '14:00' })))
-      .toEqual({ kind: 'error', message: 'أدخل وقتي الدخول والخروج معاً — لا نصف قياس (PD-12)' })
+  it('an ACCEPTED roster suggestion is the one act a reason is not asked for', () => {
+    const plan = planSegmentWrite(input({
+      drafts: [draft('a', '08:00', '16:00')],
+      reasonCodeId: '',
+      acceptedSuggestion: true,
+    }))
+    expect(plan.kind).toBe('create')
+    if (plan.kind !== 'create') return
+    expect(plan.body.accepted_suggestion).toBe(true)
+    expect(plan.body.reason_code_id).toBeNull()
+  })
+})
+
+// ── the refusals, and what the prefill recovers ────────────────────────────
+
+describe('validateSegmentDrafts', () => {
+  it('refuses a half-measured period — no half measure (PD-12)', () => {
+    expect(validateSegmentDrafts([draft('a', '08:00', '')])).toBe('أدخل وقت الدخول والخروج معاً لكل فترة — لا نصف قياس')
   })
 
-  it('from–to with equal times is refused', () => {
-    expect(planEditorWrite(input({ mode: 'fromto', draftIn: '06:00', draftOut: '06:00' })))
-      .toEqual({ kind: 'error', message: 'وقت الخروج يجب أن يختلف عن وقت الدخول' })
+  it('refuses an empty list', () => {
+    expect(validateSegmentDrafts([])).toBe('أضف فترة واحدة على الأقل — اليوم لا يُسجَّل بلا فترات')
+  })
+
+  it('equal clocks are refused UNTIL the 24 h flag says so (R1)', () => {
+    expect(validateSegmentDrafts([draft('a', '08:00', '08:00')])).toBe(
+      'وقت الخروج يجب أن يختلف عن وقت الدخول — أو تعليم «ينتهي في اليوم التالي» لوردية 24 ساعة',
+    )
+    expect(validateSegmentDrafts([draft('a', '08:00', '08:00', { ends_next_day: true })])).toBeNull()
+  })
+
+  it('the 24 h flag on UNEQUAL clocks is refused — the flag is 24 h by definition', () => {
+    expect(validateSegmentDrafts([draft('a', '08:00', '16:00', { ends_next_day: true })])).toBe(
+      '«ينتهي في اليوم التالي» تعني وردية 24 ساعة كاملة — يجب أن يتساوى وقتا الدخول والخروج',
+    )
+  })
+
+  it('TOUCHING periods are legal — the half-open [) rule makes them neighbours (§15.1)', () => {
+    expect(validateSegmentDrafts([draft('a', '08:00', '14:00'), draft('b', '14:00', '18:00')])).toBeNull()
+  })
+
+  it('OVERLAPPING periods are refused with a message the operator can act on', () => {
+    expect(validateSegmentDrafts([draft('a', '08:00', '14:00'), draft('b', '13:00', '18:00')]))
+      .toBe('فترتان من اليوم هذا متداخلتان — راجع أوقات الدخول والخروج')
+  })
+
+  it('the second half of a night shift does not collide with its first half (starts_next_day)', () => {
+    expect(validateSegmentDrafts([draft('a', '22:00', '02:00'), draft('b', '03:00', '06:00', { starts_next_day: true })])).toBeNull()
+  })
+})
+
+describe('segmentDraftsFromCell', () => {
+  it('a blank day prefills to nothing — the page opens one blank row', () => {
+    expect(segmentDraftsFromCell(cell(5))).toEqual([])
+  })
+
+  it('an ordinary day recovers the two Amman clocks, with no day-span flag', () => {
+    const drafts = segmentDraftsFromCell(cell(5, {
+      segments: [{
+        pair_id: 'P1',
+        in_at: new Date('2026-08-05T05:00:00.000Z').toISOString(),
+        out_at: new Date('2026-08-05T13:00:00.000Z').toISOString(),
+        origin: 'supervisor_typed',
+        crosses_midnight: false,
+      }],
+    }))
+    expect(drafts).toHaveLength(1)
+    expect(drafts[0]).toMatchObject({ in_at: '08:00', out_at: '16:00', ends_next_day: false, starts_next_day: false })
+  })
+
+  it('a 24 h day recovers the flag from equal clocks + crosses_midnight', () => {
+    const drafts = segmentDraftsFromCell(cell(5, {
+      segments: [{
+        pair_id: 'P1',
+        in_at: new Date('2026-08-05T05:00:00.000Z').toISOString(),
+        out_at: new Date('2026-08-06T05:00:00.000Z').toISOString(),
+        origin: 'supervisor_typed',
+        crosses_midnight: true,
+      }],
+    }))
+    expect(drafts[0]).toMatchObject({ in_at: '08:00', out_at: '08:00', ends_next_day: true })
+  })
+
+  it('a split shift prefills TWO rows — the editor opens on what the day actually holds', () => {
+    const drafts = segmentDraftsFromCell(cell(5, {
+      segments: [
+        { pair_id: 'P1', in_at: '2026-08-05T05:00:00.000Z', out_at: '2026-08-05T09:00:00.000Z', origin: 'device', crosses_midnight: false },
+        { pair_id: 'P2', in_at: '2026-08-05T11:00:00.000Z', out_at: '2026-08-05T15:00:00.000Z', origin: 'device', crosses_midnight: false },
+      ],
+    }))
+    expect(drafts).toHaveLength(2)
+    expect(drafts.map((d) => [d.in_at, d.out_at])).toEqual([['08:00', '12:00'], ['14:00', '18:00']])
+  })
+})
+
+describe('the origin vocabulary', () => {
+  it('an accepted roster suggestion is NOT a device punch (D2)', () => {
+    expect(SEGMENT_ORIGIN_AR.roster_suggestion_accepted).toBe('مقترح من الروستر — اعتمده المشرف')
+    expect(Object.values(SEGMENT_ORIGIN_AR)).not.toContain('correction')
+  })
+
+  it('every enum key has a wording, and no wording is an enum key', () => {
+    for (const key of SEGMENT_ORIGINS) expect(SEGMENT_ORIGIN_AR[key]).toBeTruthy()
+    for (const [key, arabic] of Object.entries(SEGMENT_ORIGIN_AR)) expect(arabic).not.toBe(key)
+  })
+})
+
+describe('the no-suggestion vocabulary', () => {
+  it('every closed-list reason has wording, and no wording is a key', () => {
+    for (const key of SUGGESTED_SEGMENT_NULL_REASONS) expect(SUGGEST_NULL_REASON_AR[key]).toBeTruthy()
+    for (const [key, arabic] of Object.entries(SUGGEST_NULL_REASON_AR)) expect(arabic).not.toBe(key)
   })
 })
 
@@ -298,9 +417,9 @@ describe('planSuggestedFill', () => {
     ])
     expect(planSuggestedFill(rows, 0, DAY, suggestions, new Set())).toEqual({
       fills: [
-        { contractId: 'C1', date: '2026-08-05', seconds: { seconds: 28800 } },
-        { contractId: 'C2', date: '2026-08-05', seconds: { seconds: 27000 } },
-        { contractId: 'C3', date: '2026-08-05', seconds: { seconds: 32400 } },
+        { contractId: 'C1', date: '2026-08-05', segments: FILL_08_16 },
+        { contractId: 'C2', date: '2026-08-05', segments: FILL_08_16 },
+        { contractId: 'C3', date: '2026-08-05', segments: FILL_08_16 },
       ],
       skipped: 0,
     })
@@ -313,9 +432,15 @@ describe('planSuggestedFill', () => {
       ['C2', suggestion('C2', { seconds: 28800 })],
     ])
     expect(planSuggestedFill(rows, 1, DAY, suggestions, new Set())).toEqual({
-      fills: [{ contractId: 'C2', date: '2026-08-05', seconds: { seconds: 28800 } }],
+      fills: [{ contractId: 'C2', date: '2026-08-05', segments: FILL_08_16 }],
       skipped: 0,
     })
+  })
+
+  it('skips an EXEMPT day — there is nothing to fill on a day that is not fingerprinted (PD-673 §14)', () => {
+    const rows = [entry('C1', DAY, { contract_exempt: true })]
+    const suggestions = new Map([['C1', suggestion('C1', { seconds: 28800 })]])
+    expect(planSuggestedFill(rows, 0, DAY, suggestions, new Set())).toEqual({ fills: [], skipped: 1 })
   })
 
   it('skips a cell that already holds a record', () => {
@@ -341,7 +466,7 @@ describe('planSuggestedFill', () => {
     expect(planSuggestedFill(rows, 0, DAY, new Map(), new Set())).toEqual({ fills: [], skipped: 1 })
   })
 
-  it('skips a null suggestion — a rest day IS an answer', () => {
+  it('skips a null suggestion — a rest day IS an answer, and its reason is what the page shows', () => {
     const rows = [entry('C1', DAY)]
     const suggestions = new Map([['C1', suggestion('C1', null)]])
     expect(planSuggestedFill(rows, 0, DAY, suggestions, new Set())).toEqual({ fills: [], skipped: 1 })
@@ -393,5 +518,13 @@ describe('fillToast', () => {
 
   it('says so when nothing was fillable', () => {
     expect(fillToast(0, 5, 0, null)).toBe('لا يوجد اقتراح قابل للتعبئة في هذا العمود من الصف الحالي فما دون')
+  })
+
+  it('answers WHY when the server explained itself — a rest day is not «no suggestion»', () => {
+    expect(fillToast(0, 1, 0, null, SUGGEST_NULL_REASON_AR.rest_day)).toBe('لا يوجد اقتراح — يوم راحة في الجدول')
+  })
+
+  it('never renders the closed-list key — the wording is the operator’s', () => {
+    expect(fillToast(0, 1, 0, null, SUGGEST_NULL_REASON_AR.rest_day)).not.toContain('rest_day')
   })
 })

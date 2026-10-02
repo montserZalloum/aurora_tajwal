@@ -5,6 +5,7 @@ import { UserCheck, CalendarDays, AlertTriangle, Search, MoonStar, Lock, Scale }
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Segmented } from '../../ui/Tabs'
 import { Card, Callout } from '../../ui/Card'
+import { Button } from '../../ui/Button'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Field, Stat } from '../../ui/Field'
@@ -18,11 +19,16 @@ import {
   type AttendanceDayFact,
   type AttendanceDayStatus,
   type AttendanceMonthSummary,
+  type AttendanceSegment,
   type AttendanceType,
   type ConcurrencyCheckKind,
   type LatenessFact,
   type PersonDayTotal,
+  type PersonMonthDayCell,
+  type PersonMonthResponse,
+  type QueueKind,
   type SecondsObject,
+  type SegmentOrigin,
 } from '@tajwal/contracts'
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
@@ -154,6 +160,121 @@ function fmtClock(iso: string): string {
   return toBusinessDateTimeLocal(new Date(iso)).slice(11)
 }
 
+/**
+ * PD-673 R1 — `origin` answers «who vouches for this person's time»
+ * (`segment.ts:22-25`) and it is the reason a segment is shown at all. This map is the
+ * screen's ONLY vocabulary for it: the enum key, the pairing rule that produced the row
+ * (`pairing_method`, the *how*) and the row's own `pair_id` are never rendered.
+ */
+const SEGMENT_ORIGIN_AR: Record<SegmentOrigin, string> = {
+  device: 'من الجهاز',
+  device_repaired: 'مصلح',
+  supervisor_typed: 'يدوي',
+  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
+}
+
+/** `crosses_midnight` in words, for the same reason the origin is in words: a crescent
+ *  alone leaves a supervisor guessing, and it is the flag that separates an overnight
+ *  shift from a 24 h one — whose clocks are EQUAL (`segment.ts:27-32`), so a range
+ *  rendered without this mark reads as an empty shift. */
+const CROSSES_MIDNIGHT_AR = 'تعبر منتصف الليل'
+
+/**
+ * One segment: its two Amman clocks through `fmtClock` — the same formatter the lateness
+ * line above uses, so the two never disagree about which zone a punch fell in — and its
+ * origin in words. `pair_id` rides a `data-row-key` (this file's convention for an opaque
+ * test handle) and is never rendered text.
+ */
+function DaySegment({ segment, className }: { segment: AttendanceSegment; className?: string }) {
+  return (
+    <div
+      data-testid={TESTIDS.t4.daySegment}
+      data-row-key={segment.pair_id}
+      className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]', className)}
+    >
+      <span className="num font-bold text-slate-700">
+        {fmtClock(segment.in_at)}<span className="px-0.5 text-slate-400">–</span>{fmtClock(segment.out_at)}
+      </span>
+      {segment.crosses_midnight && (
+        <span className="inline-flex items-center gap-1 text-indigo-700">
+          <MoonStar className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+          {CROSSES_MIDNIGHT_AR}
+        </span>
+      )}
+      <span data-testid={TESTIDS.t4.daySegmentOrigin} className="text-slate-500">{SEGMENT_ORIGIN_AR[segment.origin]}</span>
+    </div>
+  )
+}
+
+/**
+ * PD-673 R2 — the day's EFFECTIVE segments, each with its origin. `[]` on a blank or
+ * legacy totals-only day (there are no clocks to show), so the block is not rendered at
+ * all there rather than as an empty list the reader has to interpret.
+ */
+function DaySegments({ cell }: { cell: PersonMonthDayCell }) {
+  if (cell.segments.length === 0) return null
+  return (
+    <div data-testid={TESTIDS.t4.daySegments} className="space-y-0.5">
+      <div className="micro text-slate-500">فترات الحضور المعتمدة</div>
+      {cell.segments.map((segment) => <DaySegment key={segment.pair_id} segment={segment} />)}
+    </div>
+  )
+}
+
+/**
+ * The SUPERSEDED evidence, asked for on demand and shown in its OWN list beside the
+ * effective one — never merged into it. R2 makes it permanent evidence, and the point of
+ * showing it is precisely that a supervisor can see the machine's first (wrong) pairing
+ * NEXT TO the pairing that stands; a single chronological list would hide which one won.
+ */
+function SupersededSegments({ cell }: { cell: PersonMonthDayCell }) {
+  if (cell.superseded_segments.length === 0) return null
+  return (
+    <div data-testid={TESTIDS.t4.supersededSegments} className="space-y-0.5 border-t border-dashed border-slate-300 pt-1">
+      <div className="micro text-slate-500">دليل مستبدَل — محفوظ كدليل، لا يدخل في الاحتساب</div>
+      {cell.superseded_segments.map((segment) => <DaySegment key={segment.pair_id} segment={segment} className="text-slate-400" />)}
+    </div>
+  )
+}
+
+/** The one queue kind that is a CONFLICT rather than a missing half: PD-673 R7's
+ *  approved-vs-device disagreement, the only kind the drawer states on its own. */
+const CONFLICT_KIND: QueueKind = 'segment_conflict'
+
+/**
+ * THE DAY'S STATE, in plain Arabic, as one of THREE MUTUALLY EXCLUSIVE statements, in this
+ * order of precedence: PD-673 R9 `exempt` («معفى من البصمة»), then R7's approved-vs-device
+ * conflict, then R6's incomplete-evidence reason. They are not degrees of the same thing: a
+ * conflict says a LATER device punch disagrees with what was approved, while an incomplete
+ * reason says a punch is missing its other side. The conflict therefore leaves the
+ * incomplete list rather than joining it — one merged «بانتظار المراجعة» line is how a
+ * supervisor ends up resolving the wrong problem.
+ *
+ * The `exempt` branch is NOT here: `PersonMonthDayCell` carries no `contract_exempt` yet
+ * (only T-1's `GridCell` does, `grid.ts:350`), so this read has no field to state it from
+ * and an exempt day would render as a day with no reason. It belongs ABOVE the conflict
+ * branch, and its testid (`TESTIDS.t4.dayExempt`) is already reserved for it.
+ */
+function DayState({ cell }: { cell: PersonMonthDayCell }) {
+  const { pending_reasons } = cell.attendance
+  if (pending_reasons.includes(CONFLICT_KIND)) {
+    return (
+      <div data-testid={TESTIDS.t4.dayConflict} className="text-[10px] font-semibold text-red-700">
+        {QUEUE_KIND_LABEL_AR[CONFLICT_KIND]}
+      </div>
+    )
+  }
+  // The early return above is what makes the three statements exclusive; the filter keeps
+  // the two lists independent by construction rather than by the order of two branches.
+  const incomplete = pending_reasons.filter((kind) => kind !== CONFLICT_KIND)
+  if (incomplete.length === 0) return null
+  return (
+    <div data-testid={TESTIDS.t4.dayState} className="text-[10px] text-amber-700">
+      بانتظار المراجعة: {incomplete.map((kind) => QUEUE_KIND_LABEL_AR[kind]).join('، ')}
+    </div>
+  )
+}
+
 /** The resolved counting model, in words — read off the fact, never assumed. */
 function latenessRuleText(lateness: LatenessFact): string {
   const grace = lateness.grace_minutes === 0 ? 'بلا سماحية' : `سماحية ${lateness.grace_minutes} د`
@@ -247,6 +368,13 @@ const PERIOD_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const me = useMe()
   const canReadApproval = me.data?.permissions.includes('workflow.approval.read') === true
+  // PD-673 R2's superseded evidence rides the SAME person-month read (`include_superseded`,
+  // `personMonthQuerySchema.include_superseded`, record.ts:1189-1192) and therefore the same
+  // permission the controller requires — `attendance.attendance_record.read`
+  // (`grid.controller.ts:73`), the code T-4's own nav entry is registered under
+  // (`nav/screens.ts:129`). Gating the toggle on it keeps the drawer from offering a control
+  // whose only action is a request that would answer 403.
+  const canReadAttendance = me.data?.permissions.includes('attendance.attendance_record.read') === true
   // A deep link (`?person=<id>&period=YYYY-MM`, e.g. from T-6) opens on that person and
   // month. The link carries only the id; the chip's name comes from the month read below.
   const [searchParams] = useSearchParams()
@@ -260,6 +388,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return linked && PERIOD_PARAM.test(linked) ? linked : currentPeriod()
   })
   const [drawerDay, setDrawerDay] = useState<number | null>(null)
+  // PD-673 R2: the superseded evidence is OFF until a supervisor asks for it, because on an
+  // ordinary month it is empty for all 31 × N cells and asking for it always would triple the
+  // payload to carry nothing (`PersonMonthDayCell.superseded_segments`' own comment). It is a
+  // parameter of the month read and lives in its query key, so asking refetches instead of
+  // showing a month's worth of `[]` as «nothing was ever replaced».
+  const [includeSuperseded, setIncludeSuperseded] = useState(false)
   const [density, setDensity] = useState<'auto' | 'desktop' | 'touch'>('auto')
 
   const narrow = useNarrowViewport(TOUCH_BREAKPOINT)
@@ -270,8 +404,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personId = selectedPerson?.id
 
   // ── the month, once the person is known ──────────────────────────────────
-  const monthQuery = usePersonMonth(personId, period)
-  const monthData = monthQuery.data ?? null
+  const monthQuery = usePersonMonth(personId, period, { includeSuperseded })
+  /**
+   * Asking for the superseded evidence is a NEW query key, so the new read starts PENDING
+   * and `monthQuery.data` is `undefined` for the round-trip — which would empty the whole
+   * month and, with it, the drawer and the very control that was just pressed. Every other
+   * read in the app rides `placeholderData: keepPreviousData` for exactly this
+   * (`api/advances.ts:138`); `usePersonMonth` is not this file's to change, so the last
+   * ANSWERED month is held here instead and the new one replaces it when it lands.
+   */
+  const [answeredMonth, setAnsweredMonth] = useState<PersonMonthResponse | null>(null)
+  if (monthQuery.data && monthQuery.data !== answeredMonth) setAnsweredMonth(monthQuery.data)
+  const monthData = monthQuery.data ?? answeredMonth
   const classificationTargets = useMemo(
     () => (monthData?.rows ?? []).map((row) => ({
       scope: row.department_id === null ? 'contract' as const : 'department' as const,
@@ -294,7 +438,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const statutoryDaySeconds = Array.from(new Set(personDayRows.map((row) => row.statutory_day_seconds)))
   const legalDayLimit = statutoryDaySeconds.length === 1 ? hoursDisplay({ seconds: statutoryDaySeconds[0] }) : null
 
-  const loading = !!personId && monthQuery.isPending
+  // A month already on screen is never a loading screen — including while the superseded
+  // read is in flight, which is a refetch of a month we are already showing.
+  const loading = !!personId && monthQuery.isPending && monthData === null
   const monthError = personId && monthQuery.isError ? monthQuery.error : null
 
   // A linked person arrives as a bare id: name the chip from the server's month once it answers.
@@ -706,6 +852,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {drawerDay !== null && monthData && (
           <>
+          {canReadAttendance && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                data-testid={TESTIDS.t4.supersededToggle}
+                variant="secondary"
+                onClick={() => setIncludeSuperseded((value) => !value)}
+              >
+                {includeSuperseded ? 'إخفاء الدليل المستبدَل' : 'إظهار الدليل المستبدَل'}
+              </Button>
+              <span className="text-[10px] text-slate-500">
+                البصمة الأولى التي استُبدلت لا تُحذف؛ إن وُجد ما استُبدل يظهر في قائمة منفصلة تحت الفترات المعتمدة.
+              </span>
+            </div>
+          )}
           <Card title="التصنيف والتعديل لكل عقد" dense bodyClass="p-2.5 space-y-2">
             {monthData.locked_days.includes(drawerDay) && (
               <Callout tone="slate" title="عمود مقفل" icon={<Lock className="w-3.5 h-3.5" />}>
@@ -733,6 +893,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {cell.locked && <Field label="الحالة"><Badge tone="slate">مقفل</Badge></Field>}
                     <Field label="الحضور"><Badge tone={ATTENDANCE_STATUS_TONE[cell.attendance.status]}>{ATTENDANCE_DAY_STATUS_AR[cell.attendance.status]}</Badge></Field>
                   </div>
+                  {/*
+                    PD-673 R1/R2: the day's evidence before its state. The effective
+                    segments carry their origin, and the superseded ones sit in their own
+                    list underneath — the machine's first pairing readable BESIDE the one
+                    that stands, never folded into the same list.
+                  */}
+                  <DaySegments cell={cell} />
+                  {includeSuperseded && <SupersededSegments cell={cell} />}
+                  <DayState cell={cell} />
                   {cell.attendance.lateness && (
                     <div data-testid={TESTIDS.t4.dayLateness} className="text-[10px] text-slate-700 space-y-0.5">
                       <div>
@@ -746,11 +915,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   )}
                   {cell.attendance.lateness_not_assessed && (
                     <div className="text-[10px] text-slate-500">التأخير غير مقاس: {LATENESS_NOT_ASSESSED_REASON_AR[cell.attendance.lateness_not_assessed]}</div>
-                  )}
-                  {cell.attendance.pending_reasons.length > 0 && (
-                    <div className="text-[10px] text-amber-700">
-                      بانتظار المراجعة: {cell.attendance.pending_reasons.map((kind) => QUEUE_KIND_LABEL_AR[kind]).join('، ')}
-                    </div>
                   )}
                   {cell.adjusted && (
                     <Callout tone="amber" title="تعديل يدوي مطبَّق">تعديل مطبَّق على سجل هذا اليوم.</Callout>

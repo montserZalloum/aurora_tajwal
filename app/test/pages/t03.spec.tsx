@@ -153,6 +153,7 @@ function blankCell(day: number): GridCell {
     segments: [],
     segment_count: 0,
     has_open_evidence: false,
+  contract_exempt: false,
     day,
     date: `${MONTH}-${String(day).padStart(2, '0')}`,
     hours: null,

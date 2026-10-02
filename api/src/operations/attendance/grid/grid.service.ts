@@ -45,6 +45,10 @@ import {
   loadOpenEvidence,
   segmentKey,
 } from '../segments/effective-segments.js'
+import {
+  fixedPayExemptVerdicts,
+  type FixedPayExemptVerdict,
+} from '../facts/fixed-pay-exempt.js'
 
 /**
  * `PgGridService` — §2.12 and §4's `GET /attendance/grid` (P3-T11a). `personMonth` is
@@ -202,7 +206,7 @@ async function loadBuiltGridRows(
   // moved to another department mid-period would otherwise draw hours in TWO departments'
   // footers at once (F5). `records` below is that one population, read once and reused for
   // both the cells and the totals that must never disagree with them.
-  const [roster, records, sheetsByDate, segments, openEvidence] = await Promise.all([
+  const [roster, records, sheetsByDate, segments, openEvidence, exempt] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentId, start, lastDay),
@@ -217,6 +221,18 @@ async function loadBuiltGridRows(
       start,
       lastDay,
     ),
+    // PD-673 R9, the BATCHED form of the exempt predicate, and the reason it is that form:
+    // `isFixedPayExempt(contractId, date)` is the single-question spelling, but the grid asks
+    // once per CONTRACT-DAY — 456 × 31 in one department, and each question re-reads the
+    // contract and re-resolves the policy. `fixedPayExemptVerdicts` reads the contracts in one
+    // statement, keeps the key order for `contractSubjects` and memoizes the policy resolution
+    // per person-date, so a whole month is a BOUNDED number of round trips instead of N×31.
+    // The same call backs `day-facts.ts:441` and `roster-mismatch-detector.job.ts:58`, and it
+    // reads CONFIGURATION (the person flag, the contract's pay kind, the resolved rule) rather
+    // than attendance rows, so it needs no transaction and the legal-entity scoping `ctx` adds
+    // to the queries above is already carried by `contractIds` — those are the department's own
+    // scoped contract population, and the predicate reads nothing but those contracts.
+    fixedPayExemptVerdicts(contractIds, start, lastDay),
   ])
   const recordIds = records.map((record) => record.id)
   const adjustments = await fetchAdjustments(pool, recordIds)
@@ -237,6 +253,7 @@ async function loadBuiltGridRows(
       sheetsByDate,
       segments,
       openEvidence,
+      exempt,
     ),
   )
 
@@ -587,6 +604,12 @@ function buildRow(
   segmentsByKey: Map<string, AttendanceSegment[]>,
   /** PD-673 R1: person-days with an open `unpaired_punch`/`orphan_out`, keyed `${person}|${date}`. */
   openEvidence: Set<string>,
+  /**
+   * PD-673 R9: the dated, per-contract exempt verdicts for the whole grid, keyed
+   * `${contract}|${date}` — `fixed-pay-exempt.ts`'s own `key()`. A MAP LOOKUP per cell, like
+   * the two above it: the population was judged once, for the whole grid, before this walk.
+   */
+  exemptVerdicts: Map<string, FixedPayExemptVerdict>,
 ): BuiltRow {
   const rosterByDate = rosterByContract.get(contract.employment_contract_id)
   const recordsByDate = recordsByContract.get(contract.employment_contract_id)
@@ -616,6 +639,11 @@ function buildRow(
     // and `hours` already say which of those two it is (see `grid.ts:196-215`).
     const segments = segmentsByKey.get(segmentKey(contract.employment_contract_id, date)) ?? []
     const hasOpenEvidence = openEvidence.has(`${contract.person_id}|${date}`)
+    // PD-673 R9: THE PREDICATE'S OWN ANSWER, read off the batched verdicts. A MISSING KEY IS
+    // `false`, and that is the only safe reading — `fixedPayExemptVerdict` gives the same
+    // «never grant an exemption it could not prove» answer for a contract id it could not read,
+    // and a day the caller never judged is not a licence to claim the man is exempt.
+    const contractExempt = exemptVerdicts.get(`${contract.employment_contract_id}|${date}`)?.exempt === true
 
     cells.push({
       day,
@@ -640,6 +668,7 @@ function buildRow(
       segments,
       segment_count: segments.length,
       has_open_evidence: hasOpenEvidence,
+      contract_exempt: contractExempt,
     })
 
     if (outOfRoster || adjusted) hasException = true
