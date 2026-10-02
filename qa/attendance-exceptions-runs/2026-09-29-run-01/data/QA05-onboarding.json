@@ -1,0 +1,77 @@
+{
+  "actor": "U-133",
+  "role": "hr",
+  "onboarding_path": "E-7",
+  "site_code": "JPMC",
+  "aliases": [
+    {
+      "alias": "QP1-E01",
+      "route": "/employee/field-onboarding",
+      "role": "hr",
+      "hire_date": "2026-01-01",
+      "site_code": "JPMC",
+      "method": "E-7 capture, OCR review with unsupported national-ID/date/nationality cleared, submit and HR approval",
+      "persisted_after_reload": true,
+      "no_source_identity_or_national_id_entered": true
+    },
+    {
+      "alias": "QP1-E02",
+      "route": "/employee/field-onboarding",
+      "role": "hr",
+      "hire_date": "2026-01-01",
+      "site_code": "JPMC",
+      "method": "E-7 capture, OCR review with unsupported national-ID/date/nationality cleared, submit and HR approval",
+      "persisted_after_reload": true,
+      "no_source_identity_or_national_id_entered": true
+    },
+    {
+      "alias": "QP1-E03",
+      "route": "/employee/field-onboarding",
+      "role": "hr",
+      "hire_date": "2026-01-01",
+      "site_code": "JPMC",
+      "method": "E-7 capture, OCR review with unsupported national-ID/date/nationality cleared, submit and HR approval",
+      "persisted_after_reload": true,
+      "no_source_identity_or_national_id_entered": true
+    },
+    {
+      "alias": "QP1-E04",
+      "route": "/employee/field-onboarding",
+      "role": "hr",
+      "hire_date": "2026-01-01",
+      "site_code": "JPMC",
+      "method": "E-7 capture, OCR review with unsupported national-ID/date/nationality cleared, submit and HR approval",
+      "persisted_after_reload": true,
+      "no_source_identity_or_national_id_entered": true
+    },
+    {
+      "alias": "QP1-E05",
+      "route": "/employee/field-onboarding",
+      "role": "hr",
+      "hire_date": "2026-01-01",
+      "site_code": "JPMC",
+      "method": "E-7 capture, OCR review with unsupported national-ID/date/nationality cleared, submit and HR approval",
+      "persisted_after_reload": true,
+      "no_source_identity_or_national_id_entered": true
+    },
+    {
+      "alias": "QP1-E06",
+      "route": "/employee/field-onboarding",
+      "role": "hr",
+      "hire_date": "2026-01-01",
+      "site_code": "JPMC",
+      "method": "E-7 capture, OCR review with unsupported national-ID/date/nationality cleared, submit and HR approval",
+      "persisted_after_reload": true,
+      "no_source_identity_or_national_id_entered": true
+    }
+  ],
+  "read_only_verification": {
+    "people": 6,
+    "approved": 6,
+    "site_codes": [
+      "JPMC"
+    ],
+    "national_id_values": 0
+  },
+  "unknown_badge_candidate": "QP1-E05 is onboarded for later E-4 mapping, without a payroll contract or roster because no matching SALARY/Roster row exists."
+}

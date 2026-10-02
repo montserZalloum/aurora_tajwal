@@ -1,0 +1,286 @@
+{
+  "expected": {
+    "sourceRows": [
+      797,
+      796
+    ],
+    "from": "2026-06-16 17:57",
+    "to": "2026-06-17 06:31",
+    "deviceSeconds": 45240,
+    "payableSeconds": 45000,
+    "entryRestSeconds": 21540,
+    "holidaySeconds": 23460,
+    "oneOpenChoice": true
+  },
+  "preview": {
+    "fileName": "A2-into-PH-rest.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "QP1-PHX-DEV-01",
+    "httpStatus": 200,
+    "previewId": "01M3RFCP1E64H5SGCSK9DVAXH4",
+    "summary": {
+      "rows": 2,
+      "valid": 2,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 2,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirm": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M3RFCP7JS764CX645B123WB9",
+    "batchStatus": "completed",
+    "sourceFileName": "A2-into-PH-rest.xlsx",
+    "rowCount": 2,
+    "insertedCount": 2,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "A2-into-PH-rest.xlsx",
+    "batchId": "01M3RFCP7JS764CX645B123WB9",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 2,
+      "physical_rows": 6,
+      "rows_rejected": 0,
+      "punch_events_inserted": 2,
+      "punch_events_already_present": 0,
+      "kept": 2,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 1,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n0",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n1",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: مكتمل"
+  },
+  "beforeAcceptance": {
+    "record": {
+      "entry_date": "2026-06-16",
+      "device_seconds": 45240,
+      "payable_seconds": 0,
+      "out_of_roster": true,
+      "out_of_roster_accepted_at": null,
+      "status": "captured"
+    },
+    "day": {
+      "entry_date": "2026-06-16",
+      "roster_day_kind": "rest",
+      "rest_day_seconds": 0,
+      "holiday_seconds": 0,
+      "midnight_split_applied": false
+    }
+  },
+  "accept": {
+    "status": 200,
+    "json": {
+      "record": {
+        "id": "01M3RFCP9HNF0N73FQKR3T8N0J",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "department_id": "89972f9bac0ea523cfb6ab9d47",
+        "work_package_id": null,
+        "entry_date": "2026-06-16",
+        "device_seconds": {
+          "seconds": 45240
+        },
+        "payable_seconds": {
+          "seconds": 45000
+        },
+        "source_flag": "آلي",
+        "corrected": false,
+        "billable": true,
+        "cost_charged_to_department_id": null,
+        "out_of_roster": true,
+        "out_of_roster_accepted_by": "e51d1bddc5f511ad5b96fae0c3",
+        "out_of_roster_accepted_at": "2026-09-30T06:17:54.237Z",
+        "suggested_seconds": null,
+        "punch_pair_id": null,
+        "manual_in_at": null,
+        "manual_out_at": null,
+        "times_unknown": false,
+        "captured_at": "2026-09-30T06:17:51.660Z",
+        "synced_at": null,
+        "captured_offline": false,
+        "reference_slice_id": null,
+        "stale_reference": false,
+        "status": "captured",
+        "current_station_id": null,
+        "version": 1,
+        "trace_id": null,
+        "created_by": null,
+        "created_at": "2026-09-30T06:17:51.660Z",
+        "updated_at": "2026-09-30T06:17:54.237Z"
+      },
+      "adjustment": null,
+      "payable": {
+        "attendance_record_id": "01M3RFCP9HNF0N73FQKR3T8N0J",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "entry_date": "2026-06-16",
+        "device_seconds": {
+          "seconds": 45240
+        },
+        "rounding": {
+          "rule_id": "34c2eb6212deac6c3800bcc6a7",
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "granularity": "nearest_quarter",
+          "applied_at": "per_day",
+          "applied": true,
+          "from": {
+            "seconds": 45240
+          },
+          "to": {
+            "seconds": 45000
+          },
+          "delta": {
+            "seconds": -240
+          }
+        },
+        "adjustments": [],
+        "out_of_roster_gate": {
+          "out_of_roster": true,
+          "accepted_by": "e51d1bddc5f511ad5b96fae0c3",
+          "accepted_at": "2026-09-30T06:17:54.237Z",
+          "withheld_seconds": {
+            "seconds": 0
+          }
+        },
+        "payable_seconds": {
+          "seconds": 45000
+        },
+        "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+        "provisional": true,
+        "computed_at": "2026-09-30T06:17:54.262Z",
+        "trace_id": "01M3RFCRTP8EMFSJ36YPH08R9F"
+      },
+      "trace_id": "01M3RFCRTP8EMFSJ36YPH08R9F"
+    },
+    "acceptedVisible": false
+  },
+  "choiceRows": [
+    {
+      "id": "01M3RFCRVNFS9WT3YXWAZX3TW3",
+      "status": "open",
+      "subject": "موظف QP1-E01 تجريبي · 88161 · 2026-06 · التعدين — شفت A"
+    },
+    {
+      "id": "01M3REK75GMHZXKT4BRRKX6GA7",
+      "status": "resolved",
+      "subject": "موظف QP1-E01 تجريبي · 88161 · 2026-06 · التعدين — شفت A"
+    }
+  ],
+  "t1": {
+    "recordId": "01M3RFCP9HNF0N73FQKR3T8N0J",
+    "cellText": "12.5",
+    "gridCell": {
+      "day": 16,
+      "date": "2026-06-16",
+      "hours": "12.5",
+      "kind": "خارج الروستر",
+      "adjusted": false,
+      "corrected": false,
+      "source": "آلي",
+      "crosses_midnight": true,
+      "locked": false,
+      "out_of_roster": true,
+      "out_of_roster_accepted_at": "2026-09-30T06:17:54.237Z",
+      "record_id": "01M3RFCP9HNF0N73FQKR3T8N0J",
+      "version": 1,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": {
+        "holiday_hours": "6.5",
+        "basic_hours": "0",
+        "holiday_date": "2026-06-17"
+      },
+      "note": null
+    }
+  },
+  "t4": {
+    "visibleTotals": "البصمات (قبل التقريب)\n25.7\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n25.7\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n168\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n0\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nراحة\n12.5\nعطلة\n13.1",
+    "day": {
+      "day": 16,
+      "date": "2026-06-16",
+      "attendance_record_id": "01M3RFCP9HNF0N73FQKR3T8N0J",
+      "payable_seconds": {
+        "seconds": 45000
+      },
+      "hours": "12.5",
+      "day_kind": "خارج الروستر",
+      "source": "آلي",
+      "corrected": false,
+      "adjusted": false,
+      "crosses_midnight": true,
+      "out_of_roster": true,
+      "out_of_roster_accepted": true,
+      "times_unknown": false,
+      "locked": false,
+      "suggested_seconds": null,
+      "attendance": {
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "date": "2026-06-16",
+        "status": "rest",
+        "absence_rule_id": null,
+        "pending_reasons": [],
+        "lateness": null,
+        "lateness_not_assessed": null
+      }
+    }
+  },
+  "after": {
+    "record": {
+      "entry_date": "2026-06-16",
+      "device_seconds": 45240,
+      "payable_seconds": 45000,
+      "out_of_roster": true,
+      "out_of_roster_accepted_at": "2026-09-30T06:17:54.23792+00:00",
+      "status": "captured"
+    },
+    "day": {
+      "entry_date": "2026-06-16",
+      "roster_day_kind": "rest",
+      "basic_seconds": 0,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 21540,
+      "holiday_seconds": 23460,
+      "midnight_split_applied": true,
+      "midnight_split_source": "overtime_first"
+    },
+    "items": [
+      {
+        "id": "01M3RFCRVNFS9WT3YXWAZX3TW3",
+        "status": "open",
+        "kind": "midnight_ph_choice"
+      }
+    ]
+  }
+}

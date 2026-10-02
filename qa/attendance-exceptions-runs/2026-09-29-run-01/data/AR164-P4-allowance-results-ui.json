@@ -1,0 +1,141 @@
+{
+  "period": "2026-08",
+  "paymentVersion": "latest completed CEM-D02 payment",
+  "cases": {
+    "C7": {
+      "predecessor": {
+        "alias": "C7",
+        "side": "predecessor",
+        "version": "الصرف · التشغيل 3 · مكتمل · الصافي 333.8012 (الحالي)",
+        "contractTabCount": 2,
+        "primary": false,
+        "status": "مُسوّاة",
+        "basicLine": "الأجر الأساسي عدد: 315,000 ثانية · 87.5 ساعة · السعر: 1.44258064516129032258 145.7561 تجاوز",
+        "personalAllowanceLines": [
+          {
+            "line": "بدل شخصي · السعر: 30.00000000000000000000 14.5161 تجاوز",
+            "traceAvailable": true,
+            "traceSteps": [
+              "قالب pay_model scope=system [redacted-id]",
+              "استهداف calendar_days computed(period) 31.000",
+              "استهداف employed_days employment_contract#[redacted-id] live for 15 of 31 days 15.000",
+              "استهداف salary employment_contract#[redacted-id]",
+              "مدخل basic_hours day_classification rollup (phase 4) 87.500",
+              "مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.846153 13.538",
+              "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 0.000",
+              "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.250",
+              "أولوية formula 357.76 ÷ (8 × 31) × (87.5 + 13.53846153846153846153846153846153846153 + 0)",
+              "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+              "تجاوز override no override applied — none proposed for this subject and period"
+            ]
+          }
+        ]
+      },
+      "successor": {
+        "alias": "C7",
+        "side": "successor",
+        "version": "الصرف · التشغيل 3 · مكتمل · الصافي 333.8012 (الحالي)",
+        "contractTabCount": 2,
+        "primary": true,
+        "status": "مُسوّاة",
+        "basicLine": "الأجر الأساسي عدد: 371,700 ثانية · 103.25 ساعة · السعر: 1.44258064516129032258 183.5683 تجاوز",
+        "personalAllowanceLines": [
+          {
+            "line": "بدل شخصي · السعر: 30.00000000000000000000 15.4838 تجاوز",
+            "traceAvailable": true,
+            "traceSteps": [
+              "قالب pay_model scope=system [redacted-id]",
+              "استهداف calendar_days computed(period) 31.000",
+              "استهداف employed_days employment_contract#[redacted-id] live for 16 of 31 days 16.000",
+              "استهداف salary employment_contract#[redacted-id]",
+              "مدخل basic_hours day_classification rollup (phase 4) 103.250",
+              "مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 1 16.000",
+              "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000",
+              "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.250",
+              "أولوية formula 357.76 ÷ (8 × 31) × (103.25 + 16 + 8)",
+              "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+              "تجاوز override no override applied — none proposed for this subject and period"
+            ]
+          }
+        ]
+      }
+    },
+    "C4": {
+      "successor": {
+        "alias": "C4",
+        "side": "successor",
+        "version": "الصرف · التشغيل 3 · مكتمل · الصافي 243.6852 (الحالي)",
+        "contractTabCount": 1,
+        "primary": true,
+        "status": "مُسوّاة",
+        "basicLine": "الأجر الأساسي عدد: 659,700 ثانية · 183.25 ساعة · السعر: 1.04838709677419354838 230.1814 تجاوز",
+        "personalAllowanceLines": [
+          {
+            "line": "بدل شخصي · السعر: 30.00000000000000000000 30.0000 تجاوز",
+            "traceAvailable": true,
+            "traceSteps": [
+              "قالب pay_model scope=system [redacted-id]",
+              "استهداف calendar_days computed(period) 31.000",
+              "استهداف employed_days employment_contract#[redacted-id] live for 31 of 31 days 31.000",
+              "استهداف salary employment_contract#[redacted-id]",
+              "مدخل basic_hours day_classification rollup (phase 4) 183.250",
+              "مدخل rest_entitlement BR-6a weekly proration: gap 32h × ratio 0.884615 28.308",
+              "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000",
+              "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.500",
+              "أولوية formula 260 ÷ (8 × 31) × (183.25 + 28.3076923076923076923076923076923076923 + 8)",
+              "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+              "تجاوز override no override applied — none proposed for this subject and period"
+            ]
+          }
+        ]
+      }
+    },
+    "C1": {
+      "primary": {
+        "alias": "C1",
+        "side": "successor",
+        "version": "الصرف · التشغيل 3 · مكتمل · الصافي 337.8549 (الحالي)",
+        "contractTabCount": 1,
+        "primary": true,
+        "status": "مُسوّاة",
+        "basicLine": "الأجر الأساسي عدد: 684,000 ثانية · 190 ساعة · السعر: 1.44258064516129032258 328.2425 تجاوز",
+        "personalAllowanceLines": [
+          {
+            "line": "بدل شخصي · السعر: 30.00000000000000000000 14.5161 تجاوز",
+            "traceAvailable": true,
+            "traceSteps": [
+              "قالب pay_model scope=system [redacted-id]",
+              "استهداف calendar_days computed(period) 31.000",
+              "استهداف employed_days employment_contract#[redacted-id] live for 31 of 31 days 31.000",
+              "استهداف salary employment_contract#[redacted-id]",
+              "مدخل basic_hours day_classification rollup (phase 4) 190.000",
+              "مدخل rest_entitlement BR-6a weekly proration: gap 32h × ratio 0.923076 29.538",
+              "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000",
+              "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.250",
+              "أولوية formula 357.76 ÷ (8 × 31) × (190 + 29.53846153846153846153846153846153846152 + 8)",
+              "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+              "تجاوز override no override applied — none proposed for this subject and period"
+            ]
+          },
+          {
+            "line": "بدل شخصي · السعر: 40.00000000000000000000 20.6451 تجاوز",
+            "traceAvailable": true,
+            "traceSteps": [
+              "قالب pay_model scope=system [redacted-id]",
+              "استهداف calendar_days computed(period) 31.000",
+              "استهداف employed_days employment_contract#[redacted-id] live for 31 of 31 days 31.000",
+              "استهداف salary employment_contract#[redacted-id]",
+              "مدخل basic_hours day_classification rollup (phase 4) 190.000",
+              "مدخل rest_entitlement BR-6a weekly proration: gap 32h × ratio 0.923076 29.538",
+              "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000",
+              "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.250",
+              "أولوية formula 357.76 ÷ (8 × 31) × (190 + 29.53846153846153846153846153846153846152 + 8)",
+              "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+              "تجاوز override no override applied — none proposed for this subject and period"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

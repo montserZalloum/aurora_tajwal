@@ -1,0 +1,152 @@
+{
+    "database": "tajwal_qa_e2e_r03",
+    "interpretation": "Fresh clean-install seed read-back. A closed month blocks A9 backdated activation under PD-582; the applied-site-profile route must be verified by July rule resolution and dry-run before customer import.",
+    "captured_at_utc": "2026-09-30T10:05:18Z",
+    "active_system_rule_sets": [
+        {
+            "kind": "system",
+            "name": "Tajwal — system rule set v1",
+            "status": "active",
+            "version": 1,
+            "effective_to": null,
+            "effective_from": "2026-01-01"
+        }
+    ],
+    "phosphate_seed_site_profile": {
+        "kind": "site_profile",
+        "name": "Site profile — PHOSPHATE",
+        "status": "draft",
+        "relevant_rules": [
+            {
+                "kind": "ph_multiplier",
+                "template": "default",
+                "parameters": {
+                    "enabled": true,
+                    "multiplier": "1.5000"
+                }
+            },
+            {
+                "kind": "rest_day_multiplier",
+                "template": "default",
+                "parameters": {
+                    "enabled": true,
+                    "multiplier": "1.2500"
+                }
+            },
+            {
+                "kind": "holiday_allowance",
+                "template": "default",
+                "parameters": {
+                    "source": "roster_hours_of_day",
+                    "enabled": true,
+                    "denial_cutoff": 0,
+                    "bonus_multiplier": "1.0000",
+                    "fixed_hours_per_day": 8,
+                    "requires_continuity": true
+                }
+            },
+            {
+                "kind": "ot_rule",
+                "template": "default",
+                "parameters": {
+                    "enabled": true,
+                    "variant": "multiplier",
+                    "multiplier": "1.2500",
+                    "basic_hourly": "1.0000",
+                    "base_override": null,
+                    "basic_denominator": "1.0000",
+                    "premium_denominator": "1.0000",
+                    "premium_flat_hourly": "1.7500",
+                    "ot_base_includes_allowances": false
+                }
+            },
+            {
+                "kind": "ot_authorization",
+                "template": "default",
+                "parameters": {
+                    "mode": "required",
+                    "enabled": true,
+                    "threshold_hours_per_period": "0.0000"
+                }
+            },
+            {
+                "kind": "rounding",
+                "template": "default",
+                "parameters": {
+                    "enabled": true,
+                    "applied_at": "per_day",
+                    "granularity": "nearest_quarter"
+                }
+            },
+            {
+                "kind": "ss_policy",
+                "template": "default",
+                "parameters": {
+                    "mode": "by_employment_type",
+                    "enabled": true,
+                    "pot_source": "full_salary",
+                    "day_threshold": 8,
+                    "employee_rate": "0.0750",
+                    "employer_rate": "0.1425",
+                    "min_distinct_days": 16,
+                    "threshold_operator": "gte",
+                    "first_month_threshold": 16
+                }
+            },
+            {
+                "kind": "ss_allocation",
+                "template": "default",
+                "parameters": {
+                    "enabled": true,
+                    "fallback": "earliest_active_contract",
+                    "strategy": "primary_contract"
+                }
+            },
+            {
+                "kind": "midnight_ph",
+                "template": "default",
+                "parameters": {
+                    "split": "split_at_midnight",
+                    "enabled": true,
+                    "bucket_source": "overtime_first"
+                }
+            },
+            {
+                "kind": "classification_source",
+                "template": "default",
+                "parameters": {
+                    "source": "roster_comparison",
+                    "enabled": true,
+                    "night_bands": [
+                    ],
+                    "time_parsing": "hh:mm",
+                    "calendar_base": "roster_comparison",
+                    "regular_hours": null,
+                    "checkout_bands": [
+                    ],
+                    "date_overrides": [
+                    ],
+                    "partial_hour_unit": "0.1",
+                    "standard_day_hours": null,
+                    "weekday_as_holiday": [
+                    ]
+                }
+            },
+            {
+                "kind": "pay_model",
+                "template": "monthly",
+                "parameters": {
+                    "salary": "600.0000",
+                    "enabled": true,
+                    "denominator_hours_per_day": 8
+                }
+            }
+        ]
+    },
+    "periods_relevant_to_backdated_activation": [
+        {
+            "month": "2026-09",
+            "status": "closed"
+        }
+    ]
+}

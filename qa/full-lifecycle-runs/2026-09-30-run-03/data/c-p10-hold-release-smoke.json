@@ -1,0 +1,24 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "alias": "QA-E01",
+  "channel": "cash",
+  "coordinates": {
+    "kind": "synthetic-only",
+    "voucher_no": "SYNTHETIC-R03-2026-07-QA-E01",
+    "cashier": "QA-R03-PAYMENT-HOLD",
+    "signature_key": "SYNTHETIC-R03-ONLY-NO-REAL-SIGNATURE"
+  },
+  "actors": {
+    "holder": "QA-R03-PAYMENT-HOLD",
+    "releaser": "QA-R03-PAYMENT-RELEASE"
+  },
+  "instructionCount": 1,
+  "channelUpdateHttpStatus": 200,
+  "generatedHttpStatus": 201,
+  "downloadRows": 1,
+  "voidHttpStatus": 201,
+  "holdHttpStatus": 201,
+  "releaseHttpStatus": 201,
+  "finalVisibleRows": 1
+}

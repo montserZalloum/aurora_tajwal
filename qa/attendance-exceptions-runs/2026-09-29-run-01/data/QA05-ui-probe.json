@@ -1,0 +1,238 @@
+{
+  "a8": {
+    "headings": [],
+    "buttons": [
+      "تأكيد المحدد (0)",
+      "إلغاء التحديد",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة",
+      "أرشفة",
+      "تأكيد العطلة"
+    ],
+    "selectCount": 67,
+    "tableCount": 2,
+    "clientRecognitionTextVisible": true,
+    "tableShape": [
+      {
+        "rowCount": 15,
+        "headerCount": 7,
+        "selectCount": 0,
+        "recognitionSelectCount": 0
+      },
+      {
+        "rowCount": 15,
+        "headerCount": 8,
+        "selectCount": 67,
+        "recognitionSelectCount": 0
+      }
+    ],
+    "recognitionTableProbe": {
+      "found": true,
+      "headers": [
+        {
+          "index": 0,
+          "phosphateContract": false,
+          "clientHeader": false
+        },
+        {
+          "index": 1,
+          "phosphateContract": false,
+          "clientHeader": true
+        },
+        {
+          "index": 2,
+          "phosphateContract": true,
+          "clientHeader": true
+        },
+        {
+          "index": 3,
+          "phosphateContract": false,
+          "clientHeader": false
+        },
+        {
+          "index": 4,
+          "phosphateContract": false,
+          "clientHeader": true
+        },
+        {
+          "index": 5,
+          "phosphateContract": false,
+          "clientHeader": false
+        },
+        {
+          "index": 6,
+          "phosphateContract": false,
+          "clientHeader": false
+        },
+        {
+          "index": 7,
+          "phosphateContract": false,
+          "clientHeader": false
+        }
+      ],
+      "targetRowFound": true,
+      "phosphateColumn": {
+        "selectedText": "تحتسب كعطلة",
+        "options": [
+          {
+            "label": "تحتسب كيوم عمل",
+            "valueLength": 9
+          },
+          {
+            "label": "تحتسب كعطلة",
+            "valueLength": 10
+          },
+          {
+            "label": "لا تفوتر",
+            "valueLength": 10
+          }
+        ],
+        "attributes": {
+          "ariaLabel": "المعاملة الفوترية — شركة مناجم الفوسفات الأردنية",
+          "title": ""
+        }
+      },
+      "cells": [
+        {
+          "index": 0,
+          "selectCount": 0,
+          "selectedStatus": null,
+          "optionStates": []
+        },
+        {
+          "index": 1,
+          "selectCount": 1,
+          "selectedStatus": "other",
+          "optionStates": [
+            "other",
+            "other",
+            "other"
+          ]
+        },
+        {
+          "index": 2,
+          "selectCount": 1,
+          "selectedStatus": "other",
+          "optionStates": [
+            "other",
+            "other",
+            "other"
+          ]
+        },
+        {
+          "index": 3,
+          "selectCount": 0,
+          "selectedStatus": null,
+          "optionStates": []
+        },
+        {
+          "index": 4,
+          "selectCount": 0,
+          "selectedStatus": null,
+          "optionStates": []
+        },
+        {
+          "index": 5,
+          "selectCount": 1,
+          "selectedStatus": "other",
+          "optionStates": [
+            "other",
+            "other",
+            "other"
+          ]
+        },
+        {
+          "index": 6,
+          "selectCount": 0,
+          "selectedStatus": null,
+          "optionStates": []
+        },
+        {
+          "index": 7,
+          "selectCount": 0,
+          "selectedStatus": null,
+          "optionStates": []
+        }
+      ]
+    },
+    "june17Control": {
+      "rowFound": true,
+      "cellCount": 7,
+      "selectCount": 0,
+      "checkboxCount": 1,
+      "optionStates": []
+    }
+  },
+  "onboarding": {
+    "labels": [
+      "الاسم الكامل *",
+      "تاريخ المباشرة *",
+      "الموقع *",
+      "الهوية / الجواز*الوجه الأمامي بوضوح تام",
+      "صورة شخصية*خلفية واضحة — بدون نظارة شمسية",
+      "شهادة الميلادعند توفرهااختياري",
+      "الشهادات المهنيةلحام، سلامة، تشغيل آليات…اختياري"
+    ],
+    "inputs": [
+      {
+        "type": "text",
+        "placeholder": "اسم العامل",
+        "name": ""
+      },
+      {
+        "type": "date",
+        "placeholder": "",
+        "name": ""
+      },
+      {
+        "type": "file",
+        "placeholder": "",
+        "name": ""
+      },
+      {
+        "type": "file",
+        "placeholder": "",
+        "name": ""
+      },
+      {
+        "type": "file",
+        "placeholder": "",
+        "name": ""
+      },
+      {
+        "type": "file",
+        "placeholder": "",
+        "name": ""
+      }
+    ],
+    "siteOptionMatchesJpmc": false,
+    "siteSelectCount": 1,
+    "actionButtons": [
+      "1التقاط صور الوثائق",
+      "2مساعدة OCR",
+      "3الملف المؤقت",
+      "4الاعتماد",
+      "السابق",
+      "التالي"
+    ]
+  }
+}

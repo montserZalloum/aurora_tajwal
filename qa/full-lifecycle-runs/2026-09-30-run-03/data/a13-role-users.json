@@ -1,0 +1,94 @@
+{
+  "roleCatalogRows": 12,
+  "users": [
+    {
+      "login": "QA-R03-ONBOARD-REQ",
+      "status": "active",
+      "roles": [
+        "site_manager"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-ONBOARD-APP",
+      "status": "active",
+      "roles": [
+        "hr"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-OT-REQ",
+      "status": "active",
+      "roles": [
+        "department_head"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-OT-AUTH",
+      "status": "active",
+      "roles": [
+        "project_manager"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-PAYROLL-PROP",
+      "status": "active",
+      "roles": [
+        "payroll_accountant"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-PAYROLL-APP",
+      "status": "active",
+      "roles": [
+        "project_manager"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-CLOSE-PROP",
+      "status": "active",
+      "roles": [
+        "payroll_accountant"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-CLOSE-APP",
+      "status": "active",
+      "roles": [
+        "project_manager"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-PAYMENT-HOLD",
+      "status": "active",
+      "roles": [
+        "payroll_accountant"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-PAYMENT-RELEASE",
+      "status": "active",
+      "roles": [
+        "project_manager"
+      ],
+      "legalEntityScope": true
+    },
+    {
+      "login": "QA-R03-SOD",
+      "status": "active",
+      "roles": [
+        "payroll_accountant",
+        "project_manager"
+      ],
+      "legalEntityScope": true
+    }
+  ]
+}

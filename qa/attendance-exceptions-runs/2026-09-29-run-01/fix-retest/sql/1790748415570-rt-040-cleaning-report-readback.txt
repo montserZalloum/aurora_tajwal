@@ -1,0 +1,1 @@
+{"parsed" : null, "kept" : null, "pairs" : null, "e04_batch_punches" : 35, "e04_kept" : 33, "e04_duplicate" : 0, "e04_noise" : 2}

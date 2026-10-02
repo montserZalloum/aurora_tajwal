@@ -79,6 +79,19 @@ With the E/P/A/R/T actions in the library, a Run 03 lane should show:
 
 Record Run 03's lanes as new rows. If commands per case do not fall, the first place to look is the catalogue rows marked "read path smoke" or "no smoke case yet".
 
+## Run 03 — Full Lifecycle, 30 Sep 2026
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| B: setup → attendance AC-1 | new; added/admin and attendance actions | unavailable | unavailable | 0* | 0* | 1 (+0) | 0* | 19 | 0 / 0 / 1 | 4 | 0* | 4 harness groups / 1 product (R03-002) |
+| C: payroll → settlement → disbursement → close → post-close | new; reused 26 actions | unavailable | unavailable | 0* | 0* | 25 (+0) | 15† | 26 | 20 / 0 / 0 | 4 | 0* | 9 harness events / 1 new product (R03-003; R03-002 inherited) |
+| RT: R03-002 residual / R03-003 / oracle + open-period delta on `41d78378` | targeted retest; shared T-5/T-7/P-11 actions | unavailable | unavailable | 0* | 0* | 11 (+1 SQL) | 14‡ | 11 | 7 / 0 / 16 | 4 | 0* | 0 harness / 1 known product workflow gap (approval route); R03-003 remains unverified; R03-004 pre-existing environment baseline |
+
+\* `events.jsonl` was empty because these lanes were driven interactively. The event-derived zeros for commands, failures, reruns and commands/case are not total shell/work counts; wall time and model are unavailable.  
+† Static grep counted 15 run-script lines containing direct Playwright selectors, used for read-only control-state and form diagnostics. Business mutations still went through the shared actions. Lane C command output is preserved in `qa/full-lifecycle-runs/2026-09-30-run-03/data/lane-c-metrics.json`.
+
+‡ RT's static selector scan counted 14 lines in its RT/RTD helper scripts; these inspected UI state, period options and gate text only. Business mutations still went through the shared actions. Full RT metrics output is in `qa/full-lifecycle-runs/2026-09-30-run-03/data/lane-rtd-metrics.json`.
+
 ### D. QP-8 setup lane, 1 Oct 2026, build `3dcd8d4a`
 
 | Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
@@ -118,3 +131,11 @@ Lane B metrics were read from QP8B relay events with the same script. The result
 | QP-8 Lane C3: U6 meaningful post-completion change + X6 identical-content no-op | existing script; shared actions | gpt-6-luna / high (instructed; lane result unavailable) | unavailable | 49 | 15 | 1 (+0), existing `u5-u6.ts` | 0 | 10 | 28 / 13 / 0 | 2 | 25 | 15 event-derived failed commands / 11 script reruns, all harness/environment assertion/setup recovery; 0 product defects |
 
 Lane C3 reused ten existing actions and changed no shared action files. `lane-metrics.mjs` counted 26 screenshots and 13 traces under the `u6` prefix; the two X6 screenshots are `x6-*`, for 28 shots total. The tool's single-prefix action count was cross-checked with prefix `u5-u6` (10 actions). `events.jsonl` has no delegate `result.json`, so model and wall are unavailable from the tool; gpt-6-luna/high is the instructed setting. Failed commands include an initial wrong `tsx` package context, a C2-completed U5 inbox precondition, and assertion refinements for Arabic decimal display and the returned approval reason. U6 passed with exact payable-seconds read-back; X6 remained approved at 0 → 0. Invoice preview retained one approval blocker from other reasons after U6 reapproval, while its `returned` reason count cleared. Raw lane metrics and audit: `qa/approval-routing-runs/2026-10-01-qp8/data/lane-c3-metrics.json`.
+
+### I. QP-8 Delta 2 — targeted closing-gap smoke, 2 Oct 2026, build `863af4a3`
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| QP-8 Delta 2: missing-sheet materialisation, no-chain P-11/P-2, T-16 progression | new; shared actions | unavailable (no relay `result.json`) | unavailable | 95 | 11 | 1 (+0) | 0 | 9 | 8 / 0 / 0 | 4 | 24 | 2 environment-setup token preconditions (`t2`, `p11`); 1 corrected harness route attempt; 0 product defects |
+
+Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall time are unavailable because there is no `result.json`. The action count is from the scenario script and excludes the `n1` action exercised by the shared smoke runner. The failed commands were setup-token preconditions and one route-selection configuration retry; no product defect was found. Artifacts use the `delta2` prefix. The full run summary is in `qa/approval-routing-runs/2026-10-02-qp8-smoke/REPORT.md`.

@@ -1,0 +1,17 @@
+{
+  "zero": {
+    "candidate": true,
+    "controlOffered": true,
+    "status": 409,
+    "code": "ZeroAmountInstruction",
+    "messageAr": "لا يمكن حجز تعليمات دفع بصافي صفري؛ لا يوجد مبلغ يُرحّل إلى الأمانات.",
+    "kind": "API_NON_2XX"
+  },
+  "zeroSql": "{\"instruction_status\" : \"normal\", \"amount\" : \"0.00\", \"linked_suspense\" : false, \"hold_suspense_rows\" : 0}",
+  "positive": {
+    "candidate": true,
+    "status": 201,
+    "success": true
+  },
+  "positiveSql": "{\"instruction_status\" : \"موقف\", \"amount\" : \"415.16\", \"linked_suspense\" : true, \"suspense_amount\" : \"415.16\"}"
+}

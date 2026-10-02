@@ -1,0 +1,8 @@
+QP-1 SYNTHETIC QA ATTACHMENT
+
+This file exists only to exercise the required document attachment in the isolated QP-1 QA environment. It is not a customer authorisation, delegation, work order, approval, or evidence that work occurred.
+
+Scenario: QP1-T7-OT-AUTH-E03
+Alias: QP1-E03
+Effective test date: 2026-07-25
+Purpose: test the A-17 attachment and T-7 authorisation-link workflow.

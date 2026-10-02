@@ -1,0 +1,17 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "alias": "QA-E01",
+  "entryDate": "2026-07-09",
+  "holidayBoundary": "2026-07-10",
+  "itemId": "01M3SBRXYFGDEDHYPAGRAN6Q0F",
+  "choice": "overtime_first",
+  "reasonCode": "RC-13",
+  "httpStatus": 200,
+  "sqlReadback": {
+    "kind": "midnight_ph_choice",
+    "status": "resolved",
+    "resolution_kind": "candidate_chosen",
+    "resolved": true,
+    "actor_is_qa_ot_authoriser": true
+  }
+}

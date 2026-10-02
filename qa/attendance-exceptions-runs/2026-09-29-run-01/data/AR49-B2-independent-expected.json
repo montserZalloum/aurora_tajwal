@@ -1,0 +1,109 @@
+{
+  "case": "B2 fresh amendment, 2026-08-16",
+  "formula": "basic = trunc4(rate ÷ (8×31) × (classified basic hours + exact BR-6a paid-rest hours + public-holiday allowance hours)); BR-6a = (8×live calendar days − PH-inclusive roster hours) × worked/available scheduled days, weighted by Saturday-start week fragments.",
+  "sources": [
+    "phase-5-payroll/spec.md §2.3",
+    "phase-5-payroll/spec.md §2.5",
+    "PD-593"
+  ],
+  "priorSeq3Reproduction": {
+    "expected": "374.3044",
+    "observed": "374.3044",
+    "matches": true,
+    "inputs": {
+      "liveDates": "[2026-08-01, 2026-09-01)",
+      "rate": "390.0000",
+      "employedDays": 31,
+      "rosterHours": "216.0000",
+      "basicHours": "199.2500",
+      "phHours": "8.0000",
+      "gapHours": "32.0000",
+      "weekFragments": [
+        {
+          "weekStart": "2026-08-01",
+          "worked": 6,
+          "available": 6
+        },
+        {
+          "weekStart": "2026-08-08",
+          "worked": 6,
+          "available": 6
+        },
+        {
+          "weekStart": "2026-08-15",
+          "worked": 6,
+          "available": 6
+        },
+        {
+          "weekStart": "2026-08-22",
+          "worked": 4,
+          "available": 5
+        },
+        {
+          "weekStart": "2026-08-29",
+          "worked": 3,
+          "available": 3
+        }
+      ],
+      "ratio": "25/26",
+      "expectedBasic": "374.3044"
+    }
+  },
+  "predecessor": {
+    "liveDates": "[2026-08-01, 2026-08-16)",
+    "rate": "390.0000",
+    "employedDays": 15,
+    "rosterHours": "104.0000",
+    "basicHours": "103.5000",
+    "phHours": "0.0000",
+    "gapHours": "16.0000",
+    "weekFragments": [
+      {
+        "weekStart": "2026-08-01",
+        "worked": 6,
+        "available": 6
+      },
+      {
+        "weekStart": "2026-08-08",
+        "worked": 6,
+        "available": 6
+      },
+      {
+        "weekStart": "2026-08-15",
+        "worked": 1,
+        "available": 1
+      }
+    ],
+    "ratio": "13/13",
+    "expectedBasic": "187.9233"
+  },
+  "successor": {
+    "liveDates": "[2026-08-16, 2026-09-01)",
+    "rate": "450.0000",
+    "employedDays": 16,
+    "rosterHours": "112.0000",
+    "basicHours": "95.7500",
+    "phHours": "8.0000",
+    "gapHours": "16.0000",
+    "weekFragments": [
+      {
+        "weekStart": "2026-08-15",
+        "worked": 5,
+        "available": 5
+      },
+      {
+        "weekStart": "2026-08-22",
+        "worked": 4,
+        "available": 5
+      },
+      {
+        "weekStart": "2026-08-29",
+        "worked": 3,
+        "available": 3
+      }
+    ],
+    "ratio": "12/13",
+    "expectedBasic": "215.0550"
+  },
+  "status": "EXPECTED-COMPUTED-BEFORE-FRESH-AMENDMENT-AND-NEW-BUILD-PAYMENT-RUN"
+}

@@ -1,0 +1,73 @@
+{
+  "source_manifest": {
+    "file": "data/source-manifest.md",
+    "sha256": "4df95ef49c4da1e13c1dac0d061b1d16ef571e29133849e0254439795864053b",
+    "bytes": 7924
+  },
+  "scenario_matrix": {
+    "file": "scenario-matrix.md",
+    "sha256": "9f6e0edc90a931aa1748c132a58f278bb8d274ca4f178c93d39ec2d1f4cec447",
+    "bytes": 19605
+  },
+  "oracle_json": {
+    "file": "data/oracle-qp1.json",
+    "sha256": "7b65f8afbc1db6f212176081974e8ce210bcb681946fb353613e2d8b71563d43",
+    "bytes": 613738
+  },
+  "oracle_markdown": {
+    "file": "data/oracle-qp1.md",
+    "sha256": "f43ef9f654eb9d6dd51c541a44c5986e7996ae1f91ec7f6d7b700830b9c827ab",
+    "bytes": 13837
+  },
+  "batch_1": {
+    "file": "data/imports/QP1-batch-1-july.xlsx",
+    "sha256": "357f11f833fdc01038bb20739db6cdd2fd77e75b18f371006afe2b6c5112a448",
+    "bytes": 17125
+  },
+  "batch_2": {
+    "file": "data/imports/QP1-batch-2-derived-june.xlsx",
+    "sha256": "4b7a9b0dac52df710f9d3444b8c2c88f8e0b5fc27a500140798ce0b77e260924",
+    "bytes": 7203
+  },
+  "synthetic_attachment": {
+    "file": "data/fixtures/QP1-synthetic-authorisation-attachment.txt",
+    "sha256": "f7d2c37095e11b859713e160dd3ae726459c62b40c1856d06d328ff372e55833",
+    "bytes": 384
+  },
+  "imports_uploaded_or_imported": false,
+  "batch_1_worksheet_rows": 264,
+  "batch_1_punch_rows": 250,
+  "batch_1_included_next_month_checkout_rows": [
+    1426
+  ],
+  "batch_2_worksheet_rows": 16,
+  "batch_2_punch_rows": 8,
+  "july_aliases": [
+    "QP1-E01",
+    "QP1-E02",
+    "QP1-E03",
+    "QP1-E04",
+    "QP1-E05",
+    "QP1-E06"
+  ],
+  "derived_june_cases": [
+    "QP1-D-MIDNIGHT-PH-WORKDAY-TO-PH",
+    "QP1-D-MIDNIGHT-PH-PH-TO-WORKDAY",
+    "QP1-D-MIDNIGHT-PH-REST",
+    "QP1-D-OVER20H-DATE-ONLY"
+  ],
+  "permission_boundaries": 4,
+  "unexercisable_cases": [
+    {
+      "case": "ambiguous employee attribution / ambiguous badge",
+      "reason": "No selected source badge has multiple valid employee mappings, and no source event resolves to multiple contracts/people. Creating competing identity records would invent arbitrary data."
+    },
+    {
+      "case": "July midnight + PH",
+      "reason": "The seeded calendar has no July calendar holiday; confirmed 2026-06-17 was used for minimal date-only derivations."
+    }
+  ],
+  "scenario_matrix_case_rows": 23,
+  "source_inventory_files": 16,
+  "fixture_correction_note": "QB02: keep each selected BioTime employee header followed by its column header; keep title/window, omit the unselected top section. Punch rows and all clock/date values unchanged. See data/QB02-fixture-correction.json."
+}

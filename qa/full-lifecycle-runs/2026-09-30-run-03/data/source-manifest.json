@@ -1,0 +1,135 @@
+{
+  "period": "2026-07",
+  "source_files": {
+    "Transaction_July_2026.xlsx": {
+      "path": "docs/files-sent-from-them/Transaction_July_2026.xlsx",
+      "sha256": "946d625e09729dcfe3cbf01dfeaae0f1a87934f4388a2ec731363f9f01b74e75",
+      "role": "BioTime event source"
+    },
+    "Phosphate_Salary_7_2026.xlsx": {
+      "path": "docs/files-sent-from-them/Phosphate_Salary_7_2026.xlsx",
+      "sha256": "0dd9cbc172cd8320185231c25c3ae8e7e8157cd6b37ae474aa95768ed6a4b856",
+      "role": "SALARY, daily hours, and 403-day roster source"
+    }
+  },
+  "cohort": {
+    "QA-E01": {
+      "transaction": {
+        "file": "Transaction_July_2026.xlsx",
+        "sheet": "20260804",
+        "rows": [
+          774,
+          803
+        ]
+      },
+      "payroll": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "SALARY",
+        "row": 57
+      },
+      "daily_hours": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "الدوام",
+        "row": 32
+      },
+      "roster": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "Roster",
+        "row": 5,
+        "pattern_code": "A2"
+      }
+    },
+    "QA-E02": {
+      "transaction": {
+        "file": "Transaction_July_2026.xlsx",
+        "sheet": "20260804",
+        "rows": [
+          1002,
+          1040
+        ]
+      },
+      "payroll": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "SALARY",
+        "row": 50
+      },
+      "daily_hours": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "الدوام",
+        "row": 25
+      },
+      "roster": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "Roster",
+        "row": 11,
+        "pattern_code": "B4"
+      }
+    },
+    "QA-E03": {
+      "transaction": {
+        "file": "Transaction_July_2026.xlsx",
+        "sheet": "20260804",
+        "rows": [
+          1043,
+          1084
+        ]
+      },
+      "payroll": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "SALARY",
+        "row": 41
+      },
+      "daily_hours": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "الدوام",
+        "row": 16
+      },
+      "roster": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "Roster",
+        "row": 4,
+        "pattern_code": "A1"
+      }
+    },
+    "QA-E04": {
+      "transaction": {
+        "file": "Transaction_July_2026.xlsx",
+        "sheet": "20260804",
+        "rows": [
+          1670,
+          1708
+        ]
+      },
+      "payroll": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "SALARY",
+        "row": 43
+      },
+      "daily_hours": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "الدوام",
+        "row": 18
+      },
+      "roster": {
+        "file": "Phosphate_Salary_7_2026.xlsx",
+        "sheet": "Roster",
+        "row": 4,
+        "pattern_code": "A1"
+      }
+    }
+  },
+  "transformations": [
+    "Kept source dates, times, punch states, masks, temperature, work codes, work-code aliases, and data-source values unchanged.",
+    "Selected only the four employee sections cited below; preserved source event order and every selected raw event.",
+    "Replaced each source identity header with its QA alias and fictional name, remapped the badge to R03-9301..R03-9304, and remapped device serial/name to QA-PHX-R03-D1 / QA Phoenix BioTime Device R03.",
+    "Wrote a single-sheet OOXML workbook with the exact Transaction title/window/ten-column BioTime contract, plus a UTF-8 CSV fallback.",
+    "The real-name/source-badge crosswalk is private-r03/alias-map.json and is not present in this run folder."
+  ],
+  "punch_counts": {
+    "QA-E01": 28,
+    "QA-E02": 37,
+    "QA-E03": 40,
+    "QA-E04": 37
+  },
+  "total_punches": 142
+}

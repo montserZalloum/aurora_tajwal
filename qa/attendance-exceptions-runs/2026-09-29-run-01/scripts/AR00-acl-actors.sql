@@ -1,0 +1,1 @@
+SELECT ua.login || '|' || r.code FROM user_role ur JOIN user_account ua ON ua.id = ur.user_account_id JOIN role r ON r.id = ur.role_id WHERE ua.login IN ('U-104', 'U-133') AND ur.valid_from <= DATE '2026-09-29' AND (ur.valid_to IS NULL OR DATE '2026-09-29' < ur.valid_to) ORDER BY ua.login, r.code;

@@ -1,0 +1,14 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "method": "@tajwal/e2e/actions t6.readPairOffers; no repair submitted",
+  "alias": "QA-E01",
+  "date": "2026-07-05",
+  "knownPairedInEventOffered": false,
+  "knownPairedOutEventOffered": false,
+  "offeredInCount": 0,
+  "offeredOutCount": 0,
+  "knownPair": {
+    "inEventId": "01M3SBNY82GEE7FRHV4XFMBVHM",
+    "outEventId": "01M3SBNY82HC0EPQZFJY8D0R90"
+  }
+}

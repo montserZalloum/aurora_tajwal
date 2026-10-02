@@ -1,5 +1,7 @@
 # Full-lifecycle acceptance run 01: QA-PHX (Phosphate), July 2026
 
+> **Re-verified 26 Sep 2026 at `1e0d89a`:** see [verification-2026-09-26/VERIFICATION-REPORT.md](verification-2026-09-26/VERIFICATION-REPORT.md). E2E-001/003/004/007/008 fixed; E2E-006 partly fixed; E2E-005 still reproduces. July is now closed after one owner-approved DB reset (E2E-009). New: E2E-009…016.
+
 **Verdict: FAIL, with the month close BLOCKED.**
 
 A real user can take a new customer from creation through import, automatic classification, review and a payroll computation using only the UI. The July close cannot be completed, for two reasons:

@@ -1,0 +1,25 @@
+{
+  "classification": "DERIVED / QA only",
+  "ownerRuleStatus": "PD-570/PD-571 leave customer-approved overtime reasons unprovided; no default is seeded",
+  "screen": "A-21",
+  "actor": "U-152 (screen permission is super-admin only)",
+  "reason": {
+    "domain": "overtime_authorization",
+    "code": "QA-OT-R03-01",
+    "nameAr": "تفويض إضافي تجريبي",
+    "nameEn": "QA documented overtime"
+  },
+  "requiresNote": true,
+  "requiresApproval": true,
+  "responseStatus": "201",
+  "uiVisible": true,
+  "sqlReadback": {
+    "domain": "overtime_authorization",
+    "code": "QA-OT-R03-01",
+    "name_ar": "تفويض إضافي تجريبي",
+    "name_en": "QA documented overtime",
+    "requires_note": true,
+    "requires_approval": true,
+    "retired": false
+  }
+}

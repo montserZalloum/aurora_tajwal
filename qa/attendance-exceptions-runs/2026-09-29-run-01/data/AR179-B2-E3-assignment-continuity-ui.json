@@ -1,0 +1,38 @@
+{
+  "alias": "B2",
+  "boundary": "2026-08-16",
+  "reads": {
+    "2026-08-15": {
+      "alias": "B2",
+      "asOf": "2026-08-15",
+      "contracts": [
+        {
+          "department": "الصيانة الكهربائية",
+          "site": "سمنترا",
+          "attendanceType": "شهري",
+          "rate": "390.0000 أجر لكل شهر",
+          "effectiveRange": "01/02/2016 إلى 16/08/2026",
+          "status": "ended",
+          "primary": true
+        }
+      ],
+      "sameEmployeeSelected": true
+    },
+    "2026-08-16": {
+      "alias": "B2",
+      "asOf": "2026-08-16",
+      "contracts": [
+        {
+          "department": "الصيانة الكهربائية",
+          "site": "سمنترا",
+          "attendanceType": "شهري",
+          "rate": "450.0000 أجر لكل شهر",
+          "effectiveRange": "16/08/2026 مستمر — بلا نهاية",
+          "status": "active",
+          "primary": true
+        }
+      ],
+      "sameEmployeeSelected": true
+    }
+  }
+}

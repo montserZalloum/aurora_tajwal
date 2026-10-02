@@ -1,0 +1,50 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "source": "guarded read-only SQL after the final P-11 approval",
+  "period": {
+    "month": "2026-07",
+    "status": "closed",
+    "reopenedCount": 1,
+    "snapshot": "payment#1",
+    "snapshotFrozen": true
+  },
+  "payrollRuns": [
+    { "version": "audit#1", "status": "frozen", "frozen": true },
+    { "version": "post_audit#1", "status": "frozen", "frozen": true },
+    { "version": "payment#1", "status": "frozen", "frozen": true }
+  ],
+  "r03_002": {
+    "employee": "QA-E04",
+    "date": "2026-07-22",
+    "queueStatus": "resolved",
+    "resolution": "discarded",
+    "periodClosedAtDecision": true,
+    "detailReportedPeriodClosed": false,
+    "activePair": {
+      "hours": 11.95,
+      "method": "roster_window",
+      "inSourceRow": 131,
+      "outSourceRow": 129
+    },
+    "attendance": {
+      "deviceSeconds": 43020,
+      "payableSeconds": 43200
+    }
+  },
+  "queueStateAfterT7": {
+    "openJulyItems": 0,
+    "openAugustItems": 5,
+    "augustBreakdown": {
+      "unauthorisedOvertime": 1,
+      "rosterMismatch": 4
+    },
+    "note": "At AC-1, the QA-E04 July 22 unpaired-punch item was still open; the post-close T-7 write then resolved it in violation of the close guard."
+  },
+  "import": {
+    "sourceFile": "QA-PHX-R03-2026-07-transactions.xlsx",
+    "batchCount": 1,
+    "sourceRows": 142,
+    "insertedRows": 142
+  },
+  "interpretation": "The T-7 decision changed the queue after close but did not repair or remove the false pair or change payment#1. See R03-003."
+}

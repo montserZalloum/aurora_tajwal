@@ -1,0 +1,37 @@
+[
+  {
+    "tag": "BUTTON",
+    "testid": "p11-periods-pager-previous",
+    "text": "السابق",
+    "type": null,
+    "value": ""
+  },
+  {
+    "tag": "BUTTON",
+    "testid": "p11-periods-pager-next",
+    "text": "التالي",
+    "type": null,
+    "value": ""
+  },
+  {
+    "tag": "BUTTON",
+    "testid": "p11-propose",
+    "text": "اقتراح الإقفال",
+    "type": null,
+    "value": ""
+  },
+  {
+    "tag": "BUTTON",
+    "testid": "p11-approve",
+    "text": "اعتماد الإقفال",
+    "type": null,
+    "value": ""
+  },
+  {
+    "tag": "BUTTON",
+    "testid": "p11-reopen",
+    "text": "إعادة الفتح",
+    "type": null,
+    "value": ""
+  }
+]

@@ -1,0 +1,76 @@
+{
+  "before": {
+    "kind": "orphan_out",
+    "status": "open",
+    "admissible": [
+      "paired",
+      "discarded"
+    ],
+    "evidence": {}
+  },
+  "decision": {
+    "status": 201,
+    "json": {
+      "item": {
+        "id": "01M3Q296F04101N115AYWBMCZS",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "orphan_out",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961KB71V69BVGAGEQVDR"
+        },
+        "subject": "موظف QP1-E02 تجريبي · 88162 · 2026-07",
+        "subject_key": "003ab836f4275534a16d956e0763982b",
+        "evidence": {},
+        "candidates": null,
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "site_name_ar": "الفوسفات — الشيدية",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+        "person_name_ar": "موظف QP1-E02 تجريبي",
+        "job_no": "88162",
+        "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+        "detected_at": "2026-09-29T17:09:31.150Z",
+        "aged_since": "2026-09-29T17:09:31.150Z",
+        "due_at": "2026-10-01T17:09:31.150Z",
+        "age": {
+          "seconds": 2446
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+        "status": "resolved",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": null,
+        "defer_reason_code_id": null,
+        "resolution_kind": "discarded",
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": "8818d448799e42f594562a6219",
+        "resolved_by_name_ar": null,
+        "resolved_at": "2026-09-29T17:50:17.423Z",
+        "reason_code_id": null,
+        "created_at": "2026-09-29T17:09:31.150Z",
+        "updated_at": "2026-09-29T17:50:17.423Z",
+        "period_closed": false
+      },
+      "audit_event_id": "01M3Q4KVAPAG2WB1X0K4ZCQQX1"
+    }
+  },
+  "sql": {
+    "item": {
+      "kind": "orphan_out",
+      "status": "resolved",
+      "resolution_kind": "discarded",
+      "resolved_at": "2026-09-29T17:50:17.423761+00:00"
+    },
+    "dayHours": 46800
+  },
+  "oracleCorrection": "PASS: row 1024 is 0 h but rows 1023/1022 independently yield 13 h on July 15"
+}

@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_open",
+  "actor": "QA-R03-SOD",
+  "period": "2026-07",
+  "readiness": {
+    "status": "مفتوح",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "overrideControls": []
+}

@@ -1,0 +1,178 @@
+[
+  {
+    "alias": "QP1-E01",
+    "id": "01M3Q29F3QZ3AKD0Q2SH2XQ91P",
+    "kind": "roster_mismatch",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "period": "2026-06",
+      "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+    },
+    "evidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detected_at": "2026-09-29T17:09:40.082795+00:00"
+  },
+  {
+    "alias": "QP1-E02",
+    "id": "01M3Q29F3QZH68M2K45PHCEKVR",
+    "kind": "roster_mismatch",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "period": "2026-06",
+      "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+    },
+    "evidence": {
+      "actual_seconds": 46800,
+      "roster_seconds": 669600,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -622800,
+      "deviation_vs_declared": null
+    },
+    "detected_at": "2026-09-29T17:09:40.082795+00:00"
+  },
+  {
+    "alias": "QP1-E03",
+    "id": "01M3Q29F3Q2MG8HKVJPDQYQ9PW",
+    "kind": "roster_mismatch",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "period": "2026-06",
+      "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+    },
+    "evidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detected_at": "2026-09-29T17:09:40.082795+00:00"
+  },
+  {
+    "alias": "QP1-E04",
+    "id": "01M3Q29F3QXYWVJAXBYRVWFGDY",
+    "kind": "roster_mismatch",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "period": "2026-06",
+      "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB"
+    },
+    "evidence": {
+      "actual_seconds": 0,
+      "roster_seconds": 604800,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -604800,
+      "deviation_vs_declared": null
+    },
+    "detected_at": "2026-09-29T17:09:40.082795+00:00"
+  },
+  {
+    "alias": "QP1-E06",
+    "id": "01M3Q29EXFD9NCSEX6PKRRX3DM",
+    "kind": "over_16h_person_day",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+      "entry_date": "2026-06-15"
+    },
+    "evidence": {
+      "contributions": [
+        {
+          "in_at": "2026-06-15T02:44:00.000Z",
+          "out_at": "2026-06-16T15:18:00.000Z",
+          "site_id": "dd8151159a25fc5ea014d085e3",
+          "times_unknown": false,
+          "payable_seconds": 131400,
+          "attendance_record_id": "01M3Q29EVWN96NAF656HWA9DS0",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        }
+      ],
+      "threshold_seconds": 57600,
+      "degraded_to_day_sum": false,
+      "total_payable_seconds": 131400
+    },
+    "detected_at": "2026-09-29T17:09:39.884559+00:00"
+  },
+  {
+    "alias": "QP1-E06",
+    "id": "01M3Q29EXHSRTQX5T6MW9PRNP2",
+    "kind": "over_24h_person_day",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+      "entry_date": "2026-06-15"
+    },
+    "evidence": {
+      "contributions": [
+        {
+          "in_at": "2026-06-15T02:44:00.000Z",
+          "out_at": "2026-06-16T15:18:00.000Z",
+          "site_id": "dd8151159a25fc5ea014d085e3",
+          "times_unknown": false,
+          "payable_seconds": 131400,
+          "attendance_record_id": "01M3Q29EVWN96NAF656HWA9DS0",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        }
+      ],
+      "threshold_seconds": 86400,
+      "degraded_to_day_sum": false,
+      "total_payable_seconds": 131400
+    },
+    "detected_at": "2026-09-29T17:09:39.884559+00:00"
+  },
+  {
+    "alias": "QP1-E06",
+    "id": "01M3Q29F3QMG6GG9NJHZKH1X2F",
+    "kind": "roster_mismatch",
+    "status": "open",
+    "blocks_close": false,
+    "subject_ref": {
+      "period": "2026-06",
+      "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+    },
+    "evidence": {
+      "actual_seconds": 131400,
+      "roster_seconds": 669600,
+      "declared_seconds": null,
+      "tolerance_seconds": 86400,
+      "deviation_vs_roster": -538200,
+      "deviation_vs_declared": null
+    },
+    "detected_at": "2026-09-29T17:09:40.082795+00:00"
+  },
+  {
+    "alias": "QP1-E06",
+    "id": "01M3Q29EYYFST2EAKMM4HTZ7XT",
+    "kind": "unauthorised_overtime",
+    "status": "open",
+    "blocks_close": true,
+    "subject_ref": {
+      "entry_date": "2026-06-15",
+      "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+    },
+    "evidence": {
+      "policy": "required",
+      "policy_note": "no_authorisation",
+      "authorization_id": null,
+      "authorised_seconds": 0,
+      "attendance_record_id": "01M3Q29EVWN96NAF656HWA9DS0",
+      "unauthorised_seconds": 88200
+    },
+    "detected_at": "2026-09-29T17:09:39.898024+00:00"
+  }
+]

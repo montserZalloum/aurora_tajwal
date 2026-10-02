@@ -1,0 +1,406 @@
+{
+  "scanBefore": {
+    "june15to18": [
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-06-17",
+        "roster_day_kind": "rest",
+        "actual_seconds": 47700,
+        "basic_seconds": 0,
+        "overtime_seconds": 0,
+        "rest_day_seconds": 23760,
+        "holiday_seconds": 23940,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "overtime_first",
+        "device_seconds": 47400,
+        "payable_seconds": 47700,
+        "status": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-06-16",
+        "roster_day_kind": "work",
+        "actual_seconds": 46800,
+        "basic_seconds": 20220,
+        "overtime_seconds": 3600,
+        "rest_day_seconds": 0,
+        "holiday_seconds": 22980,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "basic_first",
+        "device_seconds": 46860,
+        "payable_seconds": 46800,
+        "status": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-06-17",
+        "roster_day_kind": "public_holiday",
+        "actual_seconds": 45900,
+        "basic_seconds": 22920,
+        "overtime_seconds": 0,
+        "rest_day_seconds": 0,
+        "holiday_seconds": 22980,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "overtime_first",
+        "device_seconds": 45960,
+        "payable_seconds": 45900,
+        "status": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-06-15",
+        "roster_day_kind": "work",
+        "actual_seconds": 131400,
+        "basic_seconds": 43200,
+        "overtime_seconds": 88200,
+        "rest_day_seconds": 0,
+        "holiday_seconds": 0,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": false,
+        "midnight_split_source": null,
+        "device_seconds": 131640,
+        "payable_seconds": 131400,
+        "status": "captured"
+      }
+    ],
+    "allHoliday": [
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-06-17",
+        "roster_day_kind": "rest",
+        "actual_seconds": 47700,
+        "basic_seconds": 0,
+        "overtime_seconds": 0,
+        "rest_day_seconds": 23760,
+        "holiday_seconds": 23940,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "overtime_first",
+        "device_seconds": 47400,
+        "payable_seconds": 47700,
+        "status": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-06-16",
+        "roster_day_kind": "work",
+        "actual_seconds": 46800,
+        "basic_seconds": 20220,
+        "overtime_seconds": 3600,
+        "rest_day_seconds": 0,
+        "holiday_seconds": 22980,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "basic_first",
+        "device_seconds": 46860,
+        "payable_seconds": 46800,
+        "status": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-06-17",
+        "roster_day_kind": "public_holiday",
+        "actual_seconds": 45900,
+        "basic_seconds": 22920,
+        "overtime_seconds": 0,
+        "rest_day_seconds": 0,
+        "holiday_seconds": 22980,
+        "ph_allowance_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "overtime_first",
+        "device_seconds": 45960,
+        "payable_seconds": 45900,
+        "status": "captured"
+      }
+    ],
+    "phantom": [],
+    "counts": {
+      "classified": 87,
+      "holidayRows": 3,
+      "julyHolidayRows": 0
+    }
+  },
+  "queueMatches": [
+    {
+      "id": "01M3REK75GMHZXKT4BRRKX6GA7",
+      "status": "open"
+    }
+  ],
+  "choice": {
+    "id": "01M3REK75GMHZXKT4BRRKX6GA7",
+    "status": "open",
+    "evidence": {
+      "firstPass": {
+        "buckets": {
+          "basic": 0,
+          "holiday": 0,
+          "restDay": 47700,
+          "overtime": 0,
+          "phAllowance": 0
+        },
+        "actualSeconds": 47700
+      },
+      "first_pass": {
+        "buckets": {
+          "basic": 0,
+          "holiday": 0,
+          "restDay": 47700,
+          "overtime": 0,
+          "phAllowance": 0
+        },
+        "actualSeconds": 47700
+      },
+      "defaultSource": "overtime_first",
+      "default_source": "overtime_first",
+      "computedBasicFirst": {
+        "basic": 0,
+        "holiday": 23940,
+        "restDay": 23760,
+        "overtime": 0,
+        "phAllowance": 0
+      },
+      "weightedHoursDelta": {
+        "basic_first": "0",
+        "overtime_first": "0"
+      },
+      "computed_basic_first": {
+        "basic": 0,
+        "holiday": 23940,
+        "restDay": 23760,
+        "overtime": 0,
+        "phAllowance": 0
+      },
+      "weighted_hours_delta": {
+        "basic_first": "0",
+        "overtime_first": "0"
+      },
+      "computedOvertimeFirst": {
+        "basic": 0,
+        "holiday": 23940,
+        "restDay": 23760,
+        "overtime": 0,
+        "phAllowance": 0
+      },
+      "computed_overtime_first": {
+        "basic": 0,
+        "holiday": 23940,
+        "restDay": 23760,
+        "overtime": 0,
+        "phAllowance": 0
+      }
+    },
+    "candidates": null
+  },
+  "decision": {
+    "status": 200,
+    "json": {
+      "decision": {
+        "id": "01M3REQNG68FMX0N4Z9XP21HT2",
+        "legal_entity_id": "00000000000000000000000000",
+        "day_classification_id": "01M3Q29EYNB36X1PQV8X3QDMBT",
+        "review_item_id": "01M3REK75GMHZXKT4BRRKX6GA7",
+        "first_pass": {
+          "actualSeconds": 47700,
+          "buckets": {
+            "basic": 0,
+            "overtime": 0,
+            "restDay": 47700,
+            "holiday": 0,
+            "phAllowance": 0
+          }
+        },
+        "computed_overtime_first": {
+          "basic": 0,
+          "overtime": 0,
+          "restDay": 23760,
+          "holiday": 23940,
+          "phAllowance": 0
+        },
+        "computed_basic_first": {
+          "basic": 0,
+          "overtime": 0,
+          "restDay": 23760,
+          "holiday": 23940,
+          "phAllowance": 0
+        },
+        "weighted_hours_delta": {
+          "overtime_first": "0",
+          "basic_first": "0"
+        },
+        "priced_delta": null,
+        "default_source": "overtime_first",
+        "chosen_source": "basic_first",
+        "decided_by": "8818d448799e42f594562a6219",
+        "decided_at": "2026-09-30T06:06:22.726Z",
+        "reason_code_id": "a8739bb77614b42228645fc7ee",
+        "note": null,
+        "superseded_at": null,
+        "superseded_by": null
+      },
+      "day_classification": {
+        "id": "01M3Q29EYNB36X1PQV8X3QDMBT",
+        "legal_entity_id": "00000000000000000000000000",
+        "attendance_record_id": "01M3Q29EVV31W4AW960R31ZCBX",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "entry_date": "2026-06-17",
+        "roster_seconds": 0,
+        "roster_day_kind": "rest",
+        "actual_seconds": 47700,
+        "basic_seconds": 0,
+        "overtime_seconds": 0,
+        "rest_day_seconds": 23760,
+        "holiday_seconds": 23940,
+        "ph_allowance_seconds": 0,
+        "authorised_overtime_seconds": 0,
+        "unauthorised_overtime_seconds": 0,
+        "midnight_split_applied": true,
+        "midnight_split_source": "basic_first",
+        "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+        "rule_set_version": 1,
+        "trace_id": "01M3REK75B04G8QDS41TA44CNA",
+        "classification_source": "roster_comparison",
+        "standard_day_applied": false,
+        "qualifies_as_worked_day": false,
+        "resolved_multipliers": {
+          "ot": {
+            "rule_id": "b4bb7e939a21752b561813028d",
+            "kind": "ot_rule",
+            "scope": "system",
+            "because": "scope=system",
+            "value": "1.0000"
+          },
+          "rest_day": {
+            "rule_id": "44c8924ea2baf2e0975102374d",
+            "kind": "rest_day_multiplier",
+            "scope": "system",
+            "because": "scope=system",
+            "value": "1.5000"
+          },
+          "ph": {
+            "rule_id": "c76668f770a6f9fa61751c2e17",
+            "kind": "ph_multiplier",
+            "scope": "system",
+            "because": "scope=system",
+            "value": "1.5000"
+          }
+        },
+        "midnight_decision_id": "01M3REQNG68FMX0N4Z9XP21HT2",
+        "input_hash": "c57856aee7c9d01396f0b20f96137efcfb821b2a7d6e8fa517c133f87035de2c",
+        "computed_at": "2026-09-30T06:03:56.935Z",
+        "computed_by_run_id": "01M3REK74DAWWH9F7HKWWRCXPA"
+      }
+    }
+  },
+  "queueAfter": [
+    {
+      "id": "01M3REK75GMHZXKT4BRRKX6GA7",
+      "status": "resolved"
+    }
+  ],
+  "afterDecision": {
+    "day": {
+      "entry_date": "2026-06-17",
+      "rest_day_seconds": 23760,
+      "holiday_seconds": 23940,
+      "midnight_split_applied": true,
+      "midnight_split_source": "basic_first",
+      "midnight_decision_id": "01M3REQNG68FMX0N4Z9XP21HT2"
+    },
+    "item": {
+      "kind": "midnight_ph_choice",
+      "status": "resolved",
+      "resolution_kind": "candidate_chosen",
+      "reason_code_id": "a8739bb77614b42228645fc7ee",
+      "resolved_at": "2026-09-30T06:06:22.720932+00:00"
+    }
+  },
+  "payroll": {
+    "id": "01M3REQQRW2BDRECANR89GZPGS",
+    "status": "محجوب",
+    "haltCount": 18
+  },
+  "slip": {
+    "version": "01M3REQQRW2BDRECANR89GZPGS",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 33.0405",
+    "lines": [
+      {
+        "id": "01M3REQR52P6HZ45NEAPRFSQEA",
+        "type": "الأجر الأساسيعدد: 0 ثانية",
+        "quantity": "0",
+        "rate": "4.541666666666666666660.0000",
+        "amount": "0.0000",
+        "text": "الأجر الأساسيعدد: 0 ثانية · 0 ساعة · السعر: 4.541666666666666666660.0000تجاوز"
+      },
+      {
+        "id": "01M3REQR526TXEWNE46VCQQGYS",
+        "type": "العمل في يوم الراحةعدد: 23,760 ثانية",
+        "quantity": "23,760",
+        "rate": "4.5416666666666666666644.9624",
+        "amount": "44.9624",
+        "text": "العمل في يوم الراحةعدد: 23,760 ثانية · 6.6 ساعة · السعر: 4.5416666666666666666644.9624تجاوز"
+      },
+      {
+        "id": "01M3REQR53WZ44BTAJVBKCT436",
+        "type": "العمل في العطلةعدد: 23,940 ثانية",
+        "quantity": "23,940",
+        "rate": "4.5416666666666666666645.3031",
+        "amount": "45.3031",
+        "text": "العمل في العطلةعدد: 23,940 ثانية · 6.65 ساعة · السعر: 4.5416666666666666666645.3031تجاوز"
+      },
+      {
+        "id": "01M3REQR7KWCSRHQWQRM8K9VTJ",
+        "type": "الضمان الاجتماعي — حصة العامل57.2250تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "57.2250",
+        "text": "الضمان الاجتماعي — حصة العامل57.2250تجاوز"
+      },
+      {
+        "id": "01M3REQR7MH4JSB9AP1ZQVHSPC",
+        "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.7275تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "108.7275",
+        "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.7275تجاوز"
+      },
+      {
+        "id": "01M3REQR7QMV3Z03VG8SB6VC7Y",
+        "type": "ضريبة الدخل0.0000تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "0.0000",
+        "text": "ضريبة الدخل0.0000تجاوز"
+      }
+    ]
+  },
+  "paySql": {
+    "run": {
+      "sequence": 2,
+      "version_kind": "audit",
+      "status": "halted"
+    },
+    "lines": [
+      {
+        "line_type": "holiday_work",
+        "hour_class": "holiday",
+        "quantity_seconds": 23940,
+        "unit_rate": 4.541666666666667,
+        "exact_amount": 45.303125,
+        "amount": 45.3031
+      },
+      {
+        "line_type": "rest_day_work",
+        "hour_class": "rest_day",
+        "quantity_seconds": 23760,
+        "unit_rate": 4.541666666666667,
+        "exact_amount": 44.9625,
+        "amount": 44.9624
+      }
+    ]
+  }
+}

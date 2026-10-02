@@ -1,0 +1,57 @@
+{
+  "lane": "QP-8 C3",
+  "build": "3dcd8d4a",
+  "stack": {
+    "database": "tajwal_qa_e2e_qp8",
+    "apiPort": 3800,
+    "appPort": 4873,
+    "modelEffortRequested": "gpt-6-luna/high"
+  },
+  "x6": {
+    "date": "2026-08-06",
+    "action": "T-8 UI correction save",
+    "status": 200,
+    "deviceSeconds": 0,
+    "payableSecondsBefore": 0,
+    "payableSecondsAfter": 0,
+    "approvalStateAfter": "completed",
+    "t2StatusAfter": "مقفل",
+    "verdict": "PASS: identical-content no-op stayed approved"
+  },
+  "u6": {
+    "date": "2026-08-05",
+    "positiveDeviceSqlSelection": true,
+    "latestMeaningfulCorrection": {
+      "deviceSeconds": 28971,
+      "approvedPayableSeconds": 28800,
+      "correctedPayableSeconds": 27900,
+      "targetBelowDevice": true,
+      "readbackChangedPayable": true,
+      "t2DisplayedDiffHours": "8.0 → 7.7"
+    },
+    "invalidated": {
+      "approvalState": "returned",
+      "activeCycle": 3,
+      "t2ChangeText": "تغيّر بعد اكتمال الاعتماد",
+      "t2PerWorkerApprovedSnapshotDiff": true,
+      "p11DayRows": 1,
+      "p11Reason": "returned",
+      "invoiceApprovalBlockerCount": 1,
+      "invoiceReason": "returned"
+    },
+    "afterResendAndApproval": {
+      "approvalState": "completed",
+      "activeCycle": 3,
+      "p11DayRows": 0,
+      "invoiceReturnedReasonCount": 0,
+      "otherInvoiceApprovalBlockerCount": 1
+    },
+    "verdict": "PASS"
+  },
+  "retryNote": "Two meaningful correction cycles were completed across harness assertion retries; each was reapproved. The final state is completed on cycle 3. No SQL business writes were used.",
+  "snapshots": [
+    "tajwal_qa_e2e_qp8_after_lane_c_x6_identical_save",
+    "tajwal_qa_e2e_qp8_after_lane_c_u6_invalidated",
+    "tajwal_qa_e2e_qp8_after_lane_c_u6_reapproved"
+  ]
+}

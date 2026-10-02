@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r03rt/api/src",
+  "compilerOptions": {
+    "tsConfigPath": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r03rt/api/tsconfig.build.json",
+    "deleteOutDir": true,
+    "builder": "swc",
+    "typeCheck": false
+  },
+  "entryFile": "src/main"
+}

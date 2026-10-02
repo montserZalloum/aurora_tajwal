@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-PAYROLL-PROP",
+  "uiRows": 9,
+  "uiShowsTarget": true,
+  "uiShowsActive": true,
+  "status": "active",
+  "effectiveFrom": "2026-07-01",
+  "effectiveTo": null,
+  "postActivationDryRun": "not available: active A-9 detail renders read-only and omits the dry-run control; attempted via shared a9.dryRun action"
+}

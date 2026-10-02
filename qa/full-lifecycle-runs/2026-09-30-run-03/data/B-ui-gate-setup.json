@@ -1,0 +1,120 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "businessWrites": "Playwright actions only",
+  "stages": [
+    {
+      "name": "A-1 client",
+      "status": "already-present",
+      "key": "QA-PHX-R03"
+    },
+    {
+      "name": "A-1 commercial contract",
+      "status": "already-present",
+      "key": "QA-PHX-R03-CC1",
+      "note": "QA-only commercial terms; no source rate card was supplied."
+    },
+    {
+      "name": "A-2 site",
+      "status": "already-present",
+      "key": "QA-PHX-R03-S1"
+    },
+    {
+      "name": "A-2 department",
+      "status": "already-present",
+      "key": "QA-PHX-R03-D1"
+    },
+    {
+      "name": "A-5 job title",
+      "status": "already-present",
+      "key": "QA-PHX-R03-T1"
+    },
+    {
+      "name": "A-5 grade",
+      "status": "already-present",
+      "key": "QA-1"
+    },
+    {
+      "name": "A-4 QA price list",
+      "status": "already-present",
+      "key": "QA-PHX-R03-PL-01",
+      "note": "QA-only regular billing rate; excluded from payroll oracle."
+    },
+    {
+      "name": "A-4 regular billing rate",
+      "status": "already-present",
+      "key": "1.00 JOD/hour"
+    },
+    {
+      "name": "A-8 synthetic holiday",
+      "status": "already-present",
+      "key": "2026-07-10"
+    },
+    {
+      "name": "A-8 client recognition",
+      "status": "completed",
+      "key": "QA-PHX-R03"
+    },
+    {
+      "name": "A-10 profile pay model",
+      "status": "already-present",
+      "key": "pay_model.shifts"
+    },
+    {
+      "name": "A-11 apply QA Shifts profile",
+      "status": "already-present",
+      "key": "QA-PHX-R03-S1"
+    },
+    {
+      "name": "A-9 applied-profile July dry run",
+      "status": 201,
+      "key": "2026-07"
+    },
+    {
+      "name": "A-12 applied-profile completeness",
+      "status": 201,
+      "key": "01M3S302G4X3105H1FBQY7TM6S"
+    },
+    {
+      "name": "A-9 July activation preview",
+      "status": "refused",
+      "key": "2026-07-01"
+    }
+  ],
+  "activationSubmitted": false,
+  "appliedRuleSetId": "01M3S302G4X3105H1FBQY7TM6S",
+  "a9DryRun": {
+    "status": 201,
+    "rowCount": 68,
+    "summary": {
+      "evaluated_subjects": 68,
+      "changed_subjects": 0,
+      "effective_from": "2026-09-30",
+      "period_before_effective": true,
+      "evaluated_contracts": 0,
+      "affected_contracts": 0,
+      "not_previewable_count": 0
+    },
+    "identitiesOmitted": true
+  },
+  "a9ActivationPreview": {
+    "ruleSet": "Tajwal — system rule set v1",
+    "effectiveFrom": "2026-07-01",
+    "allowed": false,
+    "confirmDisabled": true,
+    "message": "لا يمكن التفعيل من هذا التاريخ\nيمرّ السريان بشهر محاسبي مقفل (أيلول ٢٠٢٦) — اختر تاريخاً قبل هذا الشهر أو افتحه أولاً",
+    "activationSubmitted": false
+  },
+  "sqlReadback": {
+    "clients": 1,
+    "commercial_contracts": 1,
+    "sites": 1,
+    "departments": 1,
+    "price_lists": 1,
+    "holiday_date": 1,
+    "profile_applied": 1,
+    "employees": 0,
+    "attendance": 0
+  },
+  "finalClass": "environment/seed"
+}

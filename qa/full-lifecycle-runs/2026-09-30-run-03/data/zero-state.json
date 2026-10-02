@@ -1,0 +1,38 @@
+{
+    "counts": {
+        "site": 8,
+        "client": 7,
+        "person": 261,
+        "payslip": 0,
+        "department": 33,
+        "settlement": 0,
+        "payroll_run": 0,
+        "punch_event": 9268,
+        "import_batch": 13,
+        "payslip_line": 0,
+        "attendance_record": 5873,
+        "classification_run": 0,
+        "day_classification": 0,
+        "pattern_assignment": 297,
+        "commercial_contract": 7,
+        "employment_contract": 286,
+        "payment_instruction": 0,
+        "classification_request": 0
+    },
+    "database": "tajwal_qa_e2e_r03",
+    "seed_mode": "clean-install baseline; TAJWAL_SEED_SKIP_WALK=1",
+    "proof_basis": "Fresh database created from template0; migrations then clean-install seed; guarded read-only query before any UI/API workflow or customer import. QA marker counts are queried from the actual Run 03 client code, commercial-contract code, site/department codes, employee master-job aliases and linked attendance; payroll tables are counted in full because this isolated database belongs only to Run 03.",
+    "interpretation": "Counts below are the clean-install seed baseline. Run 03 has not entered any business data. The clean-install seed includes source/reference fixtures, including attendance and punch fixtures; these are explicitly listed rather than represented as zero. Run 03 marker counts below are actual read-only selectors for the planned QA client, contracts, aliases, site, attendance, payroll runs, and payslips.",
+    "captured_at_utc": "2026-09-30T09:59:13Z",
+    "run03_marker_rows_at_capture": {
+        "site": 0,
+        "clients": 0,
+        "payslips": 0,
+        "employees": 0,
+        "attendance": 0,
+        "department": 0,
+        "payroll_runs": 0,
+        "commercial_contracts": 0,
+        "employment_contracts": 0
+    }
+}

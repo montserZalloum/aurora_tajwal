@@ -1,0 +1,1 @@
+{"pairs" : 1, "roster_window" : 1, "hours" : 43200}

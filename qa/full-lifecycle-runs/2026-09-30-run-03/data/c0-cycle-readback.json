@@ -1,0 +1,157 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "readOnly": true,
+  "cycleRows": [
+    {
+      "code": "QA-R03-A1",
+      "lengthDays": 31,
+      "boundaryDay": null,
+      "anchorDate": "2026-07-01",
+      "transitionRule": "split_at_handover",
+      "sequence": [
+        {
+          "days": 4,
+          "shiftCode": null
+        },
+        {
+          "days": 1,
+          "shiftCode": "QA-R03-06E"
+        },
+        {
+          "days": 6,
+          "shiftCode": "QA-R03-12D"
+        },
+        {
+          "days": 1,
+          "shiftCode": "QA-R03-06D"
+        },
+        {
+          "days": 6,
+          "shiftCode": null
+        },
+        {
+          "days": 1,
+          "shiftCode": "QA-R03-06E"
+        },
+        {
+          "days": 6,
+          "shiftCode": "QA-R03-12D"
+        },
+        {
+          "days": 1,
+          "shiftCode": "QA-R03-06D"
+        },
+        {
+          "days": 5,
+          "shiftCode": null
+        }
+      ]
+    },
+    {
+      "code": "QA-R03-A2",
+      "lengthDays": 31,
+      "boundaryDay": null,
+      "anchorDate": "2026-07-01",
+      "transitionRule": "split_at_handover",
+      "sequence": [
+        {
+          "days": 4,
+          "shiftCode": null
+        },
+        {
+          "days": 7,
+          "shiftCode": "QA-R03-12N"
+        },
+        {
+          "days": 7,
+          "shiftCode": null
+        },
+        {
+          "days": 7,
+          "shiftCode": "QA-R03-12N"
+        },
+        {
+          "days": 6,
+          "shiftCode": null
+        }
+      ]
+    },
+    {
+      "code": "QA-R03-B4",
+      "lengthDays": 31,
+      "boundaryDay": null,
+      "anchorDate": "2026-07-01",
+      "transitionRule": "split_at_handover",
+      "sequence": [
+        {
+          "days": 4,
+          "shiftCode": "QA-R03-12D"
+        },
+        {
+          "days": 1,
+          "shiftCode": "QA-R03-06D"
+        },
+        {
+          "days": 6,
+          "shiftCode": null
+        },
+        {
+          "days": 7,
+          "shiftCode": "QA-R03-12N"
+        },
+        {
+          "days": 7,
+          "shiftCode": null
+        },
+        {
+          "days": 1,
+          "shiftCode": "QA-R03-06E"
+        },
+        {
+          "days": 5,
+          "shiftCode": "QA-R03-12D"
+        }
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "alias": "QA-E01",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "pattern": "QA-R03-A2",
+      "periodStart": "2026-07-01",
+      "periodEnd": "2028-09-30",
+      "generatedFromCycle": "QA-R03-A2"
+    },
+    {
+      "alias": "QA-E02",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "pattern": "QA-R03-B4",
+      "periodStart": "2026-07-01",
+      "periodEnd": "2028-09-30",
+      "generatedFromCycle": "QA-R03-B4"
+    },
+    {
+      "alias": "QA-E03",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "pattern": "QA-R03-A1",
+      "periodStart": "2026-07-01",
+      "periodEnd": "2028-09-30",
+      "generatedFromCycle": "QA-R03-A1"
+    },
+    {
+      "alias": "QA-E04",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "pattern": "QA-R03-A1",
+      "periodStart": "2026-07-01",
+      "periodEnd": "2028-09-30",
+      "generatedFromCycle": "QA-R03-A1"
+    }
+  ],
+  "transitionDayOverrides": []
+}

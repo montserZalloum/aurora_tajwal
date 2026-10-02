@@ -1,0 +1,47 @@
+{
+  "businessWrites": "E-2 and E-3 @tajwal/e2e/actions only",
+  "employees": [
+    {
+      "alias": "QA-E01",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount; DD-7 assumption",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "attendanceType": "شفتات",
+      "payRate": "763.00",
+      "payRateKind": "monthly (locked by Shifts E2E-006 rule)",
+      "allowanceCount": 0
+    },
+    {
+      "alias": "QA-E02",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount; DD-7 assumption",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "attendanceType": "شفتات",
+      "payRate": "1010.00",
+      "payRateKind": "monthly (locked by Shifts E2E-006 rule)",
+      "allowanceCount": 0
+    },
+    {
+      "alias": "QA-E03",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount; DD-7 assumption",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "attendanceType": "شفتات",
+      "payRate": "1391.10",
+      "payRateKind": "monthly (locked by Shifts E2E-006 rule)",
+      "allowanceCount": 0
+    },
+    {
+      "alias": "QA-E04",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount; DD-7 assumption",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "attendanceType": "شفتات",
+      "payRate": "1194.20",
+      "payRateKind": "monthly (locked by Shifts E2E-006 rule)",
+      "allowanceCount": 0
+    }
+  ],
+  "E2E006": "Shifts contract rate stored as monthly salary",
+  "DD7": "registered wage equals monthly source salary for setup; payroll comparison remains before tax and conditional on the documented Shifts SS assumption"
+}

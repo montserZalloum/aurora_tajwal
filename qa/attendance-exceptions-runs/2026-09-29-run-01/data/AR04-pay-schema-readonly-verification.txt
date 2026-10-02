@@ -1,0 +1,18 @@
+allowance_type	id, code, name_ar, kind, taxable, prorated, archived_at, created_at
+client_holiday_recognition	commercial_contract_id, holiday_id, recognised, billing_treatment, created_by, created_at
+client_roster_declaration	id, legal_entity_id, commercial_contract_id, department_id, period, declared_shift_code, duty_string, declared_headcount, raw_source, mapped_pattern_id, import_batch_ref, imported_at, imported_by
+contract_allowance	id, legal_entity_id, employment_contract_id, allowance_type_id, scope, amount, valid_from, valid_to, reason_code_id, created_by, created_at, note
+device_alert_rule	id, legal_entity_id, site_id, silent_hours, escalates_to_role_id, enabled, created_at
+holiday	id, calendar_id, date, name_ar, block_id, length_days, day_index, created_by, created_at, archived_at, confirmed_at, confirmed_by
+holiday_calendar	id, legal_entity_id, year, created_by, created_at
+rest_entitlement	payslip_id, legal_entity_id, employed_days, calendar_days, roster_seconds, nominal_day_seconds, gap_seconds, proration_kind, completion_ratio, entitled_seconds, min_qualifying_days, weeks, unclamped_gap_seconds
+roster_coverage_exception	id, legal_entity_id, employment_contract_id, person_id, department_id, from_date, to_date, status, reason, absent_employment_contract_id, absent_person_id, covered_shift_type_id, covered_position, baseline_seconds, proposed_seconds, baseline_hash, requested_by, requested_at, decided_by, decided_at, decision_note, revoked_by, revoked_at, revoke_reason, invalidated_at, invalidation_reason
+roster_coverage_exception_day	coverage_exception_id, legal_entity_id, employment_contract_id, date, baseline_source, baseline_day_kind, baseline_seconds, baseline_pattern_code, day_kind, seconds, window_start, window_end, crosses_midnight
+roster_pattern	id, legal_entity_id, scope_site_id, scope_department_id, code, name_ar, period_kind, period_start, period_end, generated_from_cycle_id, generator_version, crew_offset, sliced_from_pattern_id, authored, person_id, dedup_of_pattern_id, retired_at, created_by, created_at, name_en
+rostering_projection	employment_contract_id, period, face, required_seconds, roster_seconds, employed_days, breakdown, inputs_hash, computed_at
+rostering_projection_refresh_queue	employment_contract_id, period, enqueued_at, reason, generation
+rostering_refresh_consumer	name, description, registered_at
+rostering_refresh_consumption	employment_contract_id, period, consumer, consumed_at, consumed_generation
+rule	id, rule_set_id, kind, targeting, priority, scope_level, template_id, parameters, notes, sort_order, archived_at
+rule_set	id, legal_entity_id, name, kind, status, version, version_hash, effective_from, effective_to, forked_from_id, superseded_by, dry_run_report_id, completeness_report_id, created_by, created_at, activated_by, activated_at
+rule_template	id, kind, code, name_ar, template_version, parameter_schema, implementation_key, supersedes_template_id, compatible_with_snapshots_from, created_at

@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-OT-AUTH",
+  "alias": "QA-E04",
+  "date": "2026-07-22",
+  "kind": "unpaired_punch",
+  "rowVisible": true,
+  "rowStatus": "resolved",
+  "periodClosed": false,
+  "detailStatus": "resolved",
+  "resolution": null
+}

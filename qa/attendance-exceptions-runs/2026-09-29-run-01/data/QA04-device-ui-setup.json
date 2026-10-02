@@ -1,0 +1,18 @@
+{
+  "actor": "U-152",
+  "role": "super_admin",
+  "route": "/admin/devices",
+  "serial": "QP1-PHX-DEV-01",
+  "deviceName": "QP1 BioTime Export Device",
+  "siteCode": "JPMC",
+  "source": "device",
+  "connection": "pull (form default; no connection selector)",
+  "hasCredentials": false,
+  "rowVisibleAfterReload": true,
+  "readback": "one active device; site JPMC; device badge source; no credentials; A-15 stores connection=pull",
+  "verdict": "PASS",
+  "evidence": [
+    "screenshots/QA04-A15-device-form.png",
+    "screenshots/QA04-A15-device-after-reload.png"
+  ]
+}

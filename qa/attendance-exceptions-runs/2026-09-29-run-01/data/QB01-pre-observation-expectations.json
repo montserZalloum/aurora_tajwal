@@ -1,0 +1,146 @@
+{
+  "frozen_before_product_observation": true,
+  "source": "data/oracle-qp1.json + written requirements/spec/PRD/PD rules and QA02/QA03/QA05/QA08 configured readbacks",
+  "matrix_sha256": "3a4a87cf47a38bd2101872e419c0119daa2c80e895ab94e746f2001cccff8f97",
+  "batch1": {
+    "worksheet_rows": 259,
+    "punch_rows": 250,
+    "per_alias": {
+      "QP1-E01": {
+        "raw": 28,
+        "kept": 28,
+        "pairs": 14,
+        "orphans": 0,
+        "unpaired": 0,
+        "expected_queue_kinds": {},
+        "expected_cleaning": {
+          "collapsed_duplicate_rows": [],
+          "discarded_noise_rows": [],
+          "noise_pair_rows": []
+        }
+      },
+      "QP1-E02": {
+        "raw": 35,
+        "kept": 35,
+        "pairs": 17,
+        "orphans": 1,
+        "unpaired": 0,
+        "expected_queue_kinds": {
+          "orphan_out": 1
+        },
+        "expected_cleaning": {
+          "collapsed_duplicate_rows": [],
+          "discarded_noise_rows": [],
+          "noise_pair_rows": []
+        }
+      },
+      "QP1-E03": {
+        "raw": 40,
+        "kept": 40,
+        "pairs": 20,
+        "orphans": 0,
+        "unpaired": 0,
+        "expected_queue_kinds": {},
+        "expected_cleaning": {
+          "collapsed_duplicate_rows": [],
+          "discarded_noise_rows": [],
+          "noise_pair_rows": []
+        }
+      },
+      "QP1-E04": {
+        "raw": 37,
+        "kept": 33,
+        "pairs": 16,
+        "orphans": 0,
+        "unpaired": 1,
+        "expected_queue_kinds": {
+          "unpaired_punch": 1
+        },
+        "expected_cleaning": {
+          "collapsed_duplicate_rows": [
+            1678,
+            1676
+          ],
+          "discarded_noise_rows": [
+            1683,
+            1682
+          ],
+          "noise_pair_rows": [
+            [
+              1683,
+              1682
+            ]
+          ]
+        }
+      },
+      "QP1-E05": {
+        "raw": 52,
+        "kept": 47,
+        "pairs": 17,
+        "orphans": 1,
+        "unpaired": 12,
+        "expected_queue_kinds": {
+          "orphan_out": 1,
+          "unpaired_punch": 12
+        },
+        "expected_cleaning": {
+          "collapsed_duplicate_rows": [
+            1476,
+            1471,
+            1464,
+            1456,
+            1447
+          ],
+          "discarded_noise_rows": [],
+          "noise_pair_rows": []
+        }
+      },
+      "QP1-E06": {
+        "raw": 58,
+        "kept": 39,
+        "pairs": 16,
+        "orphans": 0,
+        "unpaired": 7,
+        "expected_queue_kinds": {
+          "unpaired_punch": 7
+        },
+        "expected_cleaning": {
+          "collapsed_duplicate_rows": [
+            409,
+            406,
+            403,
+            401,
+            399,
+            397,
+            392,
+            389,
+            385,
+            382,
+            380,
+            374,
+            370,
+            366,
+            364,
+            362,
+            359,
+            358,
+            353
+          ],
+          "discarded_noise_rows": [],
+          "noise_pair_rows": []
+        }
+      }
+    }
+  },
+  "batch2": {
+    "worksheet_rows": 14,
+    "punch_rows": 8,
+    "source_cases": [
+      "QP1-D-MIDNIGHT-PH-WORKDAY-TO-PH",
+      "QP1-D-MIDNIGHT-PH-PH-TO-WORKDAY",
+      "QP1-D-MIDNIGHT-PH-REST",
+      "QP1-D-OVER20H-DATE-ONLY"
+    ]
+  },
+  "calculation_note": "Expectations were copied from the independent oracle before opening the import UI; no product result has been read."
+}

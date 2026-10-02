@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "grants": [
+    {
+      "actor": "QA-R03-CLOSE-APP",
+      "role": "hr",
+      "status": 200
+    },
+    {
+      "actor": "QA-R03-SOD",
+      "role": "hr",
+      "status": 200
+    }
+  ]
+}

@@ -1,0 +1,488 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "actor": "QA-R03-PAYROLL-PROP",
+  "dashboard": {
+    "month": "2026-07",
+    "rows": [
+      {
+        "dept": "التشغيلمشروع الغاز",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "30",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "QA Phosphate R03 OperationsQA Phosphate R03 Site",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "1",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "QA قسم اختبار A2QA موقع اختبار A2",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المغاسلAMCO — الخدمات الفندقية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "23",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الخدمات المساندةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "6",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الصيانة الكهربائيةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "17",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "—",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الإشرافالشت داون (حشد موسمي)",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "22",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "خط الإنتاج 2التضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "20",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "—",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "السقالاتالشت داون (حشد موسمي)",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "16",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "خط الإنتاج 1التضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "35",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المختبرسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "20",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المستودعاتالمثلث الذهبي",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "7",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "السلامة العامةالفوسفات — الشيدية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "7",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الجودةالتضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "24",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الشافطةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "التشغيلمشروع الغاز",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "30",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "QA Phosphate R03 OperationsQA Phosphate R03 Site",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "1",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "QA قسم اختبار A2QA موقع اختبار A2",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المغاسلAMCO — الخدمات الفندقية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "23",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الخدمات المساندةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "6",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الصيانة الكهربائيةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "17",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "—",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الإشرافالشت داون (حشد موسمي)",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "22",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "خط الإنتاج 2التضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "20",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "—",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "السقالاتالشت داون (حشد موسمي)",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "16",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "خط الإنتاج 1التضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "35",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المختبرسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "20",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المستودعاتالمثلث الذهبي",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "7",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "السلامة العامةالفوسفات — الشيدية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "7",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الجودةالتضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "24",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الشافطةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "التشغيلمشروع الغاز",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "30",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "QA Phosphate R03 OperationsQA Phosphate R03 Site",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "1",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "QA قسم اختبار A2QA موقع اختبار A2",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المغاسلAMCO — الخدمات الفندقية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "23",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الخدمات المساندةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "6",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الصيانة الكهربائيةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "17",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "—",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الإشرافالشت داون (حشد موسمي)",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "22",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "خط الإنتاج 2التضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "20",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "—",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "السقالاتالشت داون (حشد موسمي)",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "16",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "خط الإنتاج 1التضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "35",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المختبرسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "20",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "المستودعاتالمثلث الذهبي",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "7",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "السلامة العامةالفوسفات — الشيدية",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "7",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الجودةالتضامن",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "24",
+        "blocking": "—",
+        "alert": "56ي"
+      },
+      {
+        "dept": "الشافطةسمنترا",
+        "month": "2026-07",
+        "status": "مفتوح",
+        "sla_breaches": "0",
+        "blocking_queue_items": "0",
+        "blocking": "—",
+        "alert": "56ي"
+      }
+    ]
+  },
+  "selectedPeriod": {
+    "month": "2026-07",
+    "scope": "QA Phosphate R03 Operations",
+    "value": "01M3S26RHCWPVWE3P008EWRHBP|2026-07"
+  },
+  "runsBeforeAudit": [
+    {
+      "التسلسل": "لا توجد تشغيلات"
+    }
+  ],
+  "audit": {
+    "id": "01M3SRKRHTXCMNRXZBJ4RWE21B",
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M3SRKRHTXCMNRXZBJ4RWE21B",
+      "job_id": "01M3SRKRHTXCMNRXZBJ4RWE21B"
+    }
+  }
+}

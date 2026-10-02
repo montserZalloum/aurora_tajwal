@@ -1,0 +1,4 @@
+DB guard OK: database=tajwal_qa_att_r01 API_PORT=3700 APP_PORT=4873
+import_batches|imported_events|imported_pairs|matching_queue_items
+13|9268|4634|46
+(1 row)

@@ -1,0 +1,1 @@
+{"record" : {"entry_date":"2026-07-13","device_seconds":44220,"payable_seconds":44100,"out_of_roster":true,"out_of_roster_accepted_at":"2026-09-29T18:01:00.972999+00:00"}, "classification" : {"actual_seconds":44100,"basic_seconds":0,"overtime_seconds":0,"rest_day_seconds":44100,"holiday_seconds":0,"ph_allowance_seconds":0}}

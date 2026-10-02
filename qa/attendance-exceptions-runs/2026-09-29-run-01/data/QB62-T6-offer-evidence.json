@@ -1,0 +1,28 @@
+{
+  "date": "2026-07-17",
+  "sourceRows": [
+    378,
+    376
+  ],
+  "error": "T-6 selected pair events are not offered",
+  "options": [
+    {
+      "testid": null,
+      "optionCount": 2,
+      "includesIn": true,
+      "includesOut": false
+    },
+    {
+      "testid": null,
+      "optionCount": 1,
+      "includesIn": false,
+      "includesOut": false
+    },
+    {
+      "testid": "t6-reason",
+      "optionCount": 10,
+      "includesIn": false,
+      "includesOut": false
+    }
+  ]
+}

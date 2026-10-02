@@ -1,0 +1,79 @@
+{
+  "total": 1,
+  "targets": [
+    {
+      "alias": "QP1-E02",
+      "id": "01M3Q29EYY9P9WW2M9AD2PDRYV",
+      "kind": "midnight_ph_choice",
+      "status": "open",
+      "subject_ref": {
+        "attendance_record_id": "01M3Q29EVW270F5W1ABB24QE7Q"
+      },
+      "evidence": {
+        "firstPass": {
+          "buckets": {
+            "basic": 43200,
+            "holiday": 0,
+            "restDay": 0,
+            "overtime": 3600,
+            "phAllowance": 0
+          },
+          "actualSeconds": 46800
+        },
+        "first_pass": {
+          "buckets": {
+            "basic": 43200,
+            "holiday": 0,
+            "restDay": 0,
+            "overtime": 3600,
+            "phAllowance": 0
+          },
+          "actualSeconds": 46800
+        },
+        "defaultSource": "overtime_first",
+        "default_source": "overtime_first",
+        "computedBasicFirst": {
+          "basic": 20220,
+          "holiday": 22980,
+          "restDay": 0,
+          "overtime": 3600,
+          "phAllowance": 0
+        },
+        "weightedHoursDelta": {
+          "basic_first": "-3.1916666666666666667",
+          "overtime_first": "3.1916666666666666667"
+        },
+        "computed_basic_first": {
+          "basic": 20220,
+          "holiday": 22980,
+          "restDay": 0,
+          "overtime": 3600,
+          "phAllowance": 0
+        },
+        "weighted_hours_delta": {
+          "basic_first": "-3.1916666666666666667",
+          "overtime_first": "3.1916666666666666667"
+        },
+        "computedOvertimeFirst": {
+          "basic": 23820,
+          "holiday": 22980,
+          "restDay": 0,
+          "overtime": 0,
+          "phAllowance": 0
+        },
+        "computed_overtime_first": {
+          "basic": 23820,
+          "holiday": 22980,
+          "restDay": 0,
+          "overtime": 0,
+          "phAllowance": 0
+        }
+      },
+      "candidates": null,
+      "admissible_resolutions": [
+        "candidate_chosen"
+      ],
+      "visibleText": "الأولوية للعمل الإضافي\nمختار\nأساسي\n6.6\nإضافي\n0\nراحة\n0\nعطلة رسمية\n6.3\nبدل عطلة\n0\nالأولوية للأساسي\nأساسي\n5.6\nإضافي\n1\nراحة\n0\nعطلة رسمية\n6.3\nبدل عطلة\n0\nفرق الساعات الموزون\novertime_first\n3.1916666666666666667\nbasic_first\n-3.1916666666666666667\nالافتراضي المطبَّق: overtime_first\nرمز السبب *\nخطأ إدخال — تصحيح — RC-01\nعطل جهاز البصمة — RC-02\nموافقة شفوية من مهندس القسم — RC-03\nنسيان البصمة — إفادة المشرف — RC-04\nتعديل بموجب اعتماد العميل — RC-05\nمغادرة مأذونة — RC-06\nلم تُسجَّل بصمة — RC-11\nعمل خارج الموقع / مهمة خارجية — RC-12\nتصحيح إداري — RC-13\nاعتماد الاختيار\nالاختيار إلزامي في كل عبور، حتى إن طابق الافتراضي.\n\nتسعير الجدول (JOD) يصل مع الرواتب؛ الفرق أعلاه بالساعات الموزونة حتى ذلك الحين."
+    }
+  ]
+}

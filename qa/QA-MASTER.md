@@ -20,6 +20,15 @@
 | 6 | Phase folders `docs/phases/phase-N-*/{spec,gate,tasks}.md`, `DECISIONS.md` (PD-nnn), `STATUS.md` | What was actually built per phase, the gate evidence, recorded deviations from the PRD | 450–460 KB each for DECISIONS/STATUS; read by section. A phase marked "done" can still carry RED items forward (phase 3). |
 | 7 | Code `api/src`, `app/src`, `packages/contracts`, `api/db/migrations` | What *exists* | Never treat as correct because it runs. |
 
+**Running a walk with lanes** (full-lifecycle runs, retests, any Playwright QA lane): follow `docs/phases/ORCHESTRATION.md` §9. Tick its pre-walk checklist (§9.1) before the first lane. It covers:
+- current expected wording with the rulings quoted;
+- an isolated seeded DB for anything that consumes one-time state;
+- independent scopes in parallel lanes;
+- a report updated after every item;
+- a fail-fast environment check;
+- `gpt-6-luna`/`max` lanes;
+- fixes at the source, not in the UI.
+
 **Scale facts** (PRD §1.1, §7.1; `packages/seed-data/src/core.ts`): ~650 employees across 8 sites (Cementra, JPMC/Shidiya, Golden Triangle, GAS, Tadamon, AMCO, Attarat, Shutdown 456), four attendance types «شهري / شفتات / يوميات / مقطوع», 82 screens in 7 UI modules, T-1 grid budgeted at 456 × 31 = 14,136 cells.
 
 ---

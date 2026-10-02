@@ -1,0 +1,770 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_open",
+  "readOnly": true,
+  "period": "2026-07",
+  "openCount": 42,
+  "kindCounts": {
+    "unauthorised_overtime": 40,
+    "orphan_out": 1,
+    "roster_mismatch": 1
+  },
+  "departmentlessUnpairedCount": 0,
+  "rows": [
+    {
+      "id": "01M3V1ZBH6QK1GTXW54M8TKEBQ",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-01",
+      "subject_ref": {
+        "entry_date": "2026-07-01",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6PBARCRY10H09HDBV",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-02",
+      "subject_ref": {
+        "entry_date": "2026-07-02",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6WZACNQD9BEX76B7Q",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-03",
+      "subject_ref": {
+        "entry_date": "2026-07-03",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6G4PRX9GHQ3F5C0PN",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-05",
+      "subject_ref": {
+        "entry_date": "2026-07-05",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6N86JD33KE3MS9207",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-05",
+      "subject_ref": {
+        "entry_date": "2026-07-05",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6VR51R1SWCM5W61Y3",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-06",
+      "subject_ref": {
+        "entry_date": "2026-07-06",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6FVZF7NW9971X15S8",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-07",
+      "subject_ref": {
+        "entry_date": "2026-07-07",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6KWZPTCTP151WH4J9",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-08",
+      "subject_ref": {
+        "entry_date": "2026-07-08",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6ZZBDNJ52BFESBB77",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-08",
+      "subject_ref": {
+        "entry_date": "2026-07-08",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6HDYJF2X61KPJBNHV",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-11",
+      "subject_ref": {
+        "entry_date": "2026-07-11",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6X88YC9K2JMJ1P4ZY",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-12",
+      "subject_ref": {
+        "entry_date": "2026-07-12",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6W2D5T9ZP80BCEEQ8",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-12",
+      "subject_ref": {
+        "entry_date": "2026-07-12",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6FKGG78P9HJPZT7H5",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "status": "open",
+      "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-12",
+      "subject_ref": {
+        "entry_date": "2026-07-12",
+        "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6V7E4WFHAMCF6JHM9",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-13",
+      "subject_ref": {
+        "entry_date": "2026-07-13",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6JXFDA387NQ5VK2PE",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-14",
+      "subject_ref": {
+        "entry_date": "2026-07-14",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V206F7YYB6GX0KFZTPYNSW",
+      "kind": "orphan_out",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-15",
+      "subject_ref": {
+        "punch_event_id": "01M3SBNY834QNZC73ZFAG9174H"
+      },
+      "department_id": null,
+      "source_row_no": 56,
+      "cleaning_state": "kept",
+      "department_missing": true,
+      "event_has_active_pair": false
+    },
+    {
+      "id": "01M3V1ZBH6XGZ5C1YR3JEJX7Z7",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-15",
+      "subject_ref": {
+        "entry_date": "2026-07-15",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6VGJ0R9QM293VHVEG",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-16",
+      "subject_ref": {
+        "entry_date": "2026-07-16",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH64Z813WCBK7YY8H31",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-17",
+      "subject_ref": {
+        "entry_date": "2026-07-17",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH69ST14VKE5CC7AEQT",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-18",
+      "subject_ref": {
+        "entry_date": "2026-07-18",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6N8MHHDTF5662GRJ7",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-19",
+      "subject_ref": {
+        "entry_date": "2026-07-19",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH65R21TNNWW96VG4J5",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-20",
+      "subject_ref": {
+        "entry_date": "2026-07-20",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6Z1HPSDK63Y3QH7KK",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "status": "open",
+      "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-20",
+      "subject_ref": {
+        "entry_date": "2026-07-20",
+        "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6179GFV5727302Y16",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-21",
+      "subject_ref": {
+        "entry_date": "2026-07-21",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH643W1PD4M6YQ9796B",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "status": "open",
+      "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-21",
+      "subject_ref": {
+        "entry_date": "2026-07-21",
+        "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH64ZT63VW1YC5MKRJ1",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-22",
+      "subject_ref": {
+        "entry_date": "2026-07-22",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6SYH18NTHQJ3F4ZX8",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-22",
+      "subject_ref": {
+        "entry_date": "2026-07-22",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH62ZVD7YY4BYYPWW25",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-23",
+      "subject_ref": {
+        "entry_date": "2026-07-23",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH60865MN273N9Q9NMT",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-23",
+      "subject_ref": {
+        "entry_date": "2026-07-23",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH67FM570G1TG3TGZ55",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-24",
+      "subject_ref": {
+        "entry_date": "2026-07-24",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6JPPQRFYA5ZJH15FY",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-24",
+      "subject_ref": {
+        "entry_date": "2026-07-24",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6DFM52DS6P4PTZ85R",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "status": "open",
+      "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-24",
+      "subject_ref": {
+        "entry_date": "2026-07-24",
+        "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6C9P3MT0JFFC3JC3G",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "status": "open",
+      "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-25",
+      "subject_ref": {
+        "entry_date": "2026-07-25",
+        "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6G7YYANC0W85XGJ5W",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "status": "open",
+      "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-25",
+      "subject_ref": {
+        "entry_date": "2026-07-25",
+        "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6315J7A06S57Y90WD",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-26",
+      "subject_ref": {
+        "entry_date": "2026-07-26",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH67P0T194C0GXMPDYM",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-26",
+      "subject_ref": {
+        "entry_date": "2026-07-26",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6WT0YB80TQH8W7WNW",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "status": "open",
+      "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-26",
+      "subject_ref": {
+        "entry_date": "2026-07-26",
+        "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH63CW1THMPE6AGR8N8",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-27",
+      "subject_ref": {
+        "entry_date": "2026-07-27",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH61X1YCPA3S7KCQTZG",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-28",
+      "subject_ref": {
+        "entry_date": "2026-07-28",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6REV5KVSR849WWSH2",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-30",
+      "subject_ref": {
+        "entry_date": "2026-07-30",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V1ZBH6B809GK3THRAX4JJM",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+      "period_ref": "2026-07",
+      "queue_date": "2026-07-31",
+      "subject_ref": {
+        "entry_date": "2026-07-31",
+        "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    },
+    {
+      "id": "01M3V2074NJ499RAK4WXJE35MJ",
+      "kind": "roster_mismatch",
+      "alias": "QA-E03",
+      "status": "open",
+      "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+      "period_ref": "2026-07",
+      "queue_date": null,
+      "subject_ref": {
+        "period": "2026-07",
+        "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+      },
+      "department_id": "01M3S26RHCWPVWE3P008EWRHBP",
+      "source_row_no": null,
+      "cleaning_state": null,
+      "department_missing": false,
+      "event_has_active_pair": null
+    }
+  ],
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r03rt/.e2e-artifacts/run-66198-2026-10-01T06-45-46-808Z/sql/1790837146839-rtd-open-july-items-before-lifecycle.txt"
+}

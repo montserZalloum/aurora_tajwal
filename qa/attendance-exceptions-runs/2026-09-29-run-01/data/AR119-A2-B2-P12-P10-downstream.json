@@ -1,0 +1,96 @@
+{
+  "period": "2026-08",
+  "voidStaleA2File": {
+    "before": {
+      "staleCallout": true,
+      "transmitDisabled": true,
+      "voidVisible": true
+    },
+    "reason": "تعليق صرف — موقف",
+    "confirmDisabledAfterReasonSelection": false,
+    "rawHelperField": {
+      "misnamedKey": "confirmDisabledWithoutReason",
+      "value": false
+    },
+    "evidenceCorrection": "The helper sampled this state after selecting the void reason. The recorded false value means the confirm control was enabled after reason selection; it does not record the control state before a reason was selected.",
+    "http": 201,
+    "staleAfter": false,
+    "voidAfter": false
+  },
+  "settlements": {
+    "A2": {
+      "alias": "A2",
+      "http": 409,
+      "settlementStatus": null,
+      "period": null,
+      "net": null,
+      "netPayable": null,
+      "payslipCount": null
+    },
+    "A2Instruction": {
+      "alias": "A2",
+      "settleAttempted": false,
+      "buttonVisible": false,
+      "buttonEnabled": false,
+      "reason": "P-12 already shows a settled/current instruction state."
+    },
+    "B2": {
+      "alias": "B2",
+      "http": 409,
+      "settlementStatus": null,
+      "period": null,
+      "net": null,
+      "netPayable": null,
+      "payslipCount": null
+    },
+    "B2Instruction": {
+      "alias": "B2",
+      "settleAttempted": false,
+      "buttonVisible": false,
+      "buttonEnabled": false,
+      "reason": "P-12 already shows a settled/current instruction state."
+    }
+  },
+  "p12UiReadback": {
+    "A2": {
+      "visibleContractSlips": 2,
+      "aggregateNet": "408.3235",
+      "assemblyHttp": 409,
+      "message": "لا توجد قسائم قابلة للتسوية لهذا الشخص في هذه الفترة",
+      "interpretation": "The payment run had already refreshed the current settlement; P-12 showed no unsettled slips to assemble."
+    },
+    "B2": {
+      "visibleContractSlips": 2,
+      "aggregateNet": "376.1175",
+      "assemblyHttp": 409,
+      "message": "لا توجد قسائم قابلة للتسوية لهذا الشخص في هذه الفترة",
+      "interpretation": "The payment run had already refreshed the current settlement; P-12 showed no unsettled slips to assemble."
+    }
+  },
+  "p10": {
+    "A2": {
+      "alias": "A2",
+      "channelLabel": "نقداً",
+      "rows": [
+        {
+          "alias": "A2",
+          "channel": "cash",
+          "amount": "408.32",
+          "status": "طبيعية"
+        }
+      ]
+    },
+    "B2": {
+      "alias": "B2",
+      "channelLabel": "شركة صرافة",
+      "rows": [
+        {
+          "alias": "B2",
+          "channel": "exchange_house",
+          "amount": "376.11",
+          "status": "غير مكتملة"
+        }
+      ]
+    }
+  }
+}

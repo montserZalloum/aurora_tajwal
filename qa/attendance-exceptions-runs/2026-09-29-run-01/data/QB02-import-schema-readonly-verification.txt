@@ -1,0 +1,137 @@
+DB guard OK: database=tajwal_qa_att_r01 API_PORT=3700 APP_PORT=4873
+table_name|column_name|data_type
+attendance_record|id|text
+attendance_record|legal_entity_id|text
+attendance_record|person_id|text
+attendance_record|employment_contract_id|text
+attendance_record|site_id|text
+attendance_record|department_id|text
+attendance_record|work_package_id|text
+attendance_record|entry_date|date
+attendance_record|device_seconds|integer
+attendance_record|payable_seconds|integer
+attendance_record|source_flag|text
+attendance_record|billable|boolean
+attendance_record|cost_charged_to_department_id|text
+attendance_record|out_of_roster|boolean
+attendance_record|out_of_roster_accepted_by|text
+attendance_record|out_of_roster_accepted_at|timestamp with time zone
+attendance_record|suggested_seconds|integer
+attendance_record|punch_pair_id|text
+attendance_record|manual_in_at|timestamp with time zone
+attendance_record|manual_out_at|timestamp with time zone
+attendance_record|times_unknown|boolean
+attendance_record|captured_at|timestamp with time zone
+attendance_record|synced_at|timestamp with time zone
+attendance_record|captured_offline|boolean
+attendance_record|reference_slice_id|text
+attendance_record|stale_reference|boolean
+attendance_record|status|text
+attendance_record|current_station_id|text
+attendance_record|version|integer
+attendance_record|trace_id|text
+attendance_record|created_by|text
+attendance_record|created_at|timestamp with time zone
+attendance_record|updated_at|timestamp with time zone
+attendance_record|current_station_since|timestamp with time zone
+attendance_record|escalated_at|timestamp with time zone
+attendance_record|payroll_eligible|boolean
+import_batch|id|text
+import_batch|legal_entity_id|text
+import_batch|source_kind|text
+import_batch|source_file_key|text
+import_batch|source_file_name|text
+import_batch|device_id|text
+import_batch|site_id|text
+import_batch|imported_by|text
+import_batch|imported_at|timestamp with time zone
+import_batch|window_start|date
+import_batch|window_end|date
+import_batch|row_count|integer
+import_batch|inserted_count|integer
+import_batch|quarantined_count|integer
+import_batch|status|text
+import_batch|checksum|text
+import_batch|cleaning_report|jsonb
+import_batch|warnings|jsonb
+import_batch|error|text
+import_batch|job_id|text
+import_batch|superseded_by_batch_id|text
+import_batch|physical_rows|integer
+import_batch|template_version_id|text
+punch_event|id|text
+punch_event|legal_entity_id|text
+punch_event|import_batch_id|text
+punch_event|source_row_no|integer
+punch_event|device_serial|text
+punch_event|device_name|text
+punch_event|raw_badge|text
+punch_event|punched_at|timestamp with time zone
+punch_event|punch_state|text
+punch_event|work_code|text
+punch_event|work_code_alias|text
+punch_event|temperature|text
+punch_event|mask|text
+punch_event|data_source|text
+punch_event|person_id|text
+punch_event|resolution_status|text
+punch_event|resolution_reason|text
+punch_event|foreign_evidence|jsonb
+punch_event|entry_date_provisional|date
+punch_event|cleaning_state|text
+punch_event|created_at|timestamp with time zone
+punch_pair|id|text
+punch_pair|legal_entity_id|text
+punch_pair|in_event_id|text
+punch_pair|in_event_punched_at|timestamp with time zone
+punch_pair|out_event_id|text
+punch_pair|out_event_punched_at|timestamp with time zone
+punch_pair|in_at|timestamp with time zone
+punch_pair|out_at|timestamp with time zone
+punch_pair|entry_date|date
+punch_pair|duration_seconds|integer
+punch_pair|crosses_midnight|boolean
+punch_pair|pairing_method|text
+punch_pair|confidence|text
+punch_pair|person_id|text
+punch_pair|employment_contract_id|text
+punch_pair|import_batch_id|text
+punch_pair|review_item_id|text
+punch_pair|reason_code_id|text
+punch_pair|note|text
+punch_pair|created_by|text
+punch_pair|created_at|timestamp with time zone
+review_queue_item|id|text
+review_queue_item|legal_entity_id|text
+review_queue_item|kind|text
+review_queue_item|severity|text
+review_queue_item|subject_ref|jsonb
+review_queue_item|subject_key|text
+review_queue_item|evidence|jsonb
+review_queue_item|candidates|jsonb
+review_queue_item|site_id|text
+review_queue_item|department_id|text
+review_queue_item|person_id|text
+review_queue_item|import_batch_id|text
+review_queue_item|period|character
+review_queue_item|detected_at|timestamp with time zone
+review_queue_item|aged_since|timestamp with time zone
+review_queue_item|due_at|timestamp with time zone
+review_queue_item|escalates_to_role_id|text
+review_queue_item|escalated_at|timestamp with time zone
+review_queue_item|blocks_close|boolean
+review_queue_item|queue_sla_rule_id|text
+review_queue_item|status|text
+review_queue_item|assigned_to|text
+review_queue_item|assigned_at|timestamp with time zone
+review_queue_item|deferred_until|timestamp with time zone
+review_queue_item|defer_reason_code_id|text
+review_queue_item|resolution_kind|text
+review_queue_item|resolution_ref|jsonb
+review_queue_item|resolution_note|text
+review_queue_item|resolved_by|text
+review_queue_item|resolved_at|timestamp with time zone
+review_queue_item|reason_code_id|text
+review_queue_item|created_at|timestamp with time zone
+review_queue_item|updated_at|timestamp with time zone
+(134 rows)

@@ -1,0 +1,24 @@
+{
+  "actor": "U-152",
+  "role": "super_admin",
+  "route": "/admin/reason-codes",
+  "login_status": 201,
+  "domain": "overtime_authorization",
+  "preexisting_rows": [],
+  "created_in_this_stage": true,
+  "fixture": {
+    "code": "QP1_OT_01",
+    "label_ar": "اعتماد عمل إضافي — إعداد اختبار QP1",
+    "label_en": "QP1 overtime authorization fixture",
+    "requires_note": true,
+    "requires_approval": false
+  },
+  "persisted_after_reload": true,
+  "resulting_rows": [
+    "اعتماد العمل الإضافي QP1_OT_01 اعتماد عمل إضافي — إعداد اختبار QP1 QP1 overtime authorization fixture نعم لا"
+  ],
+  "evidence": [
+    "screenshots/QA10-A21-overtime-reasons-before.png",
+    "screenshots/QA10-A21-overtime-reasons-after.png"
+  ]
+}

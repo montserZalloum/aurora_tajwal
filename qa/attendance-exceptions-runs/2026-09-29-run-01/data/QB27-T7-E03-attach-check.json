@@ -1,0 +1,8 @@
+{
+  "status": "resolved",
+  "admissible": [
+    "authorisation_attached",
+    "accepted_unauthorised"
+  ],
+  "hasAttachVisible": true
+}

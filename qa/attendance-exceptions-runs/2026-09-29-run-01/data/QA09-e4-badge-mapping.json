@@ -1,0 +1,106 @@
+{
+  "actor": "U-133",
+  "role": "hr",
+  "route": "/employee/id-mapping",
+  "device": "QP1-PHX-DEV-01",
+  "valid_from": "2026-06-01",
+  "mappings": [
+    {
+      "alias": "QP1-E01",
+      "badge": "9101",
+      "kind": "client_badge",
+      "device": "QP1-PHX-DEV-01",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "persisted_after_reload": true,
+      "guarded_count": 1,
+      "action": "created through E-4 UI after guarded precheck"
+    },
+    {
+      "alias": "QP1-E02",
+      "badge": "9102",
+      "kind": "client_badge",
+      "device": "QP1-PHX-DEV-01",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "persisted_after_reload": true,
+      "guarded_count": 1,
+      "action": "created through E-4 UI after guarded precheck"
+    },
+    {
+      "alias": "QP1-E03",
+      "badge": "9103",
+      "kind": "client_badge",
+      "device": "QP1-PHX-DEV-01",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "persisted_after_reload": true,
+      "guarded_count": 1,
+      "action": "created through E-4 UI after guarded precheck"
+    },
+    {
+      "alias": "QP1-E04",
+      "badge": "9104",
+      "kind": "client_badge",
+      "device": "QP1-PHX-DEV-01",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "persisted_after_reload": true,
+      "guarded_count": 1,
+      "action": "created through E-4 UI after guarded precheck"
+    },
+    {
+      "alias": "QP1-E06",
+      "badge": "9106",
+      "kind": "client_badge",
+      "device": "QP1-PHX-DEV-01",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "persisted_after_reload": true,
+      "guarded_count": 1,
+      "action": "created through E-4 UI after guarded precheck"
+    }
+  ],
+  "unknown_badge": {
+    "alias": "QP1-E05",
+    "badge": "9105",
+    "mapping_count": 0,
+    "reason": "intentionally left unmapped for T-5/E-4 auto-reprocess in lane B"
+  },
+  "read_only_precheck": {
+    "device_count": 1,
+    "aliases": [
+      {
+        "alias": "QP1-E01",
+        "people": 1,
+        "mapping_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "people": 1,
+        "mapping_count": 0
+      },
+      {
+        "alias": "QP1-E03",
+        "people": 1,
+        "mapping_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "people": 1,
+        "mapping_count": 0
+      },
+      {
+        "alias": "QP1-E05",
+        "people": 1,
+        "mapping_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "people": 1,
+        "mapping_count": 0
+      }
+    ],
+    "unknown_badge_count": 0
+  }
+}

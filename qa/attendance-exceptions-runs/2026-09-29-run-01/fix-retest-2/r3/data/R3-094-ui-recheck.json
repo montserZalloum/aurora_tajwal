@@ -1,0 +1,85 @@
+{
+  "case": "R3-094",
+  "readOnlyUiRecheck": true,
+  "t1": {
+    "cellText": "18",
+    "gridCell": {
+      "day": 25,
+      "date": "2026-07-25",
+      "hours": "18",
+      "kind": "عمل",
+      "adjusted": false,
+      "corrected": false,
+      "source": "آلي",
+      "crosses_midnight": true,
+      "locked": false,
+      "out_of_roster": false,
+      "out_of_roster_accepted_at": null,
+      "record_id": "01M3Q296XJD77V07KYGX6YTSTG",
+      "version": 2,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": null,
+      "note": null
+    }
+  },
+  "t4": {
+    "visibleTotals": "البصمات (قبل التقريب)\n181.4\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n181.7\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n168\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n156.2\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n25.5\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nراحة\n0\nعطلة\n0",
+    "day": {
+      "day": 25,
+      "date": "2026-07-25",
+      "attendance_record_id": "01M3Q296XJD77V07KYGX6YTSTG",
+      "payable_seconds": {
+        "seconds": 64800
+      },
+      "hours": "18",
+      "day_kind": "عمل",
+      "source": "آلي",
+      "corrected": false,
+      "adjusted": false,
+      "crosses_midnight": true,
+      "out_of_roster": false,
+      "out_of_roster_accepted": false,
+      "times_unknown": false,
+      "locked": false,
+      "suggested_seconds": null,
+      "attendance": {
+        "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB",
+        "date": "2026-07-25",
+        "status": "present",
+        "absence_rule_id": null,
+        "pending_reasons": [],
+        "lateness": {
+          "expected_start": "06:00",
+          "first_in_at": "2026-07-25T03:30:00.000Z",
+          "late_seconds": 1800,
+          "counted_seconds": 1800,
+          "within_grace": false,
+          "grace_minutes": 15,
+          "count_mode": "from_shift_start",
+          "lateness_rule_id": "736c6f1e9c685a22d19438bf39",
+          "grace_rule_id": "2d967173b083d290fb0c714dfd"
+        },
+        "lateness_not_assessed": null
+      }
+    }
+  },
+  "p4After": {
+    "version": "01M3RMRA5F81JMVV3BMCZH4X69",
+    "status": "محسوبة",
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 562,500 ثانية",
+        "quantity": "562,500",
+        "amount": "1,110.6770",
+        "text": "الأجر الأساسيعدد: 562,500 ثانية · 156.25 ساعة · السعر: 7.108333333333333333331,110.6770تجاوز"
+      },
+      {
+        "type": "العمل الإضافيعدد: 91,800 ثانية",
+        "quantity": "91,800",
+        "amount": "0.0000",
+        "text": "العمل الإضافيعدد: 91,800 ثانية · 25.5 ساعة0.0000تجاوز"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "p10": {
+    "period": "2026-08",
+    "tabs": [
+      {
+        "label": "حوالة بنكية 13",
+        "channel": ""
+      },
+      {
+        "label": "نقداً 4",
+        "channel": ""
+      },
+      {
+        "label": "شركة صرافة (علاونة) 2",
+        "channel": ""
+      },
+      {
+        "label": "محفظة إلكترونية 2",
+        "channel": ""
+      }
+    ],
+    "staleCallout": true,
+    "downloadVisible": true,
+    "transmitVisible": true,
+    "transmitDisabled": true,
+    "voidVisible": true,
+    "aliasRows": [
+      {
+        "alias": "A2",
+        "channel": "cash",
+        "amount": "217.18",
+        "status": "طبيعية"
+      }
+    ]
+  }
+}

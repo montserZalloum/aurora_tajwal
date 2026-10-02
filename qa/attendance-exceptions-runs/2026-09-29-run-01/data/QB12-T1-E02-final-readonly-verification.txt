@@ -1,0 +1,1 @@
+{"record" : {"entry_date":"2026-07-29","source_flag":"يدوي","manual_in_at":"2026-07-29T03:00:00+00:00","manual_out_at":"2026-07-29T15:00:00+00:00","payable_seconds":43200,"version":1}, "classification" : {"actual_seconds":43200,"basic_seconds":43200,"overtime_seconds":0,"rest_day_seconds":0,"holiday_seconds":0}}

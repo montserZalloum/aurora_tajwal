@@ -1,0 +1,46 @@
+[
+  {
+    "case": "QP1-PERM-T1",
+    "ui": "hidden",
+    "status": 403,
+    "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.attendance_record.manage\",\"details\":{\"required\":[\"attendance.attendance_record.manage\"]},\"trace_id\":\"01M3Q5WKA7RB6RECR2T98J51HF\"}",
+    "sql": {
+      "count": 1
+    },
+    "error": "",
+    "verdict": "PASS"
+  },
+  {
+    "case": "QP1-PERM-T6",
+    "ui": "hidden",
+    "status": 403,
+    "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.punch.manage\",\"details\":{\"required\":[\"attendance.punch.manage\"]},\"trace_id\":\"01M3Q5WKG8CZZ92750YX1RX10P\"}",
+    "sql": {
+      "count": 0
+    },
+    "error": "",
+    "verdict": "PASS"
+  },
+  {
+    "case": "QP1-PERM-T8",
+    "ui": "hidden",
+    "status": 403,
+    "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.adjustment.create\",\"details\":{\"required\":[\"attendance.adjustment.create\"]},\"trace_id\":\"01M3Q5WKPEJN7D3FPP5GS62T1V\"}",
+    "sql": {
+      "attendance_record_rows_at_48600_seconds": 2
+    },
+    "error": "",
+    "verdict": "PASS"
+  },
+  {
+    "case": "QP1-PERM-T7",
+    "ui": "hidden",
+    "status": 403,
+    "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.queue.manage\",\"details\":{\"required\":[\"attendance.queue.manage\"]},\"trace_id\":\"01M3Q5WKW702F3F7C21Z4WDHZS\"}",
+    "sql": {
+      "count": 9
+    },
+    "error": "",
+    "verdict": "PASS"
+  }
+]

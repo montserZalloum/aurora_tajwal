@@ -1,0 +1,14 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "screen": "P-3",
+  "visibleLabels": [
+    "تدقيق · #1",
+    "ما بعد التدقيق · #1",
+    "الصرف · #1"
+  ],
+  "duplicateAuditSequenceOne": 2,
+  "actionRefusal": {
+    "kind": "SELECTOR_AMBIGUOUS",
+    "message": "P-3 expected one audit run #1; found 2."
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "aliases": [
+    "C7",
+    "C4",
+    "C1"
+  ],
+  "allowance": {
+    "scope": "personal",
+    "amount": "30.0000",
+    "validFrom": "2026-08-01",
+    "validTo": null,
+    "note": "QP-1 recurring allowance window retest"
+  },
+  "adds": {
+    "C7": {
+      "alias": "C7",
+      "http": 201,
+      "scope": "personal",
+      "amount": "30.0000",
+      "validFrom": "2026-08-01",
+      "validTo": null,
+      "note": "QP-1 recurring allowance window retest",
+      "contractsBefore": [
+        {
+          "attendanceType": "شهري",
+          "rate": "357.7600 أجر لكل شهر",
+          "effectiveRange": "01/07/2015 مستمر — بلا نهاية",
+          "isPrimary": true,
+          "allowanceBadge": "—"
+        }
+      ]
+    },
+    "C4": {
+      "alias": "C4",
+      "http": 201,
+      "scope": "personal",
+      "amount": "30.0000",
+      "validFrom": "2026-08-01",
+      "validTo": null,
+      "note": "QP-1 recurring allowance window retest",
+      "contractsBefore": [
+        {
+          "attendanceType": "شهري",
+          "rate": "260.0000 أجر لكل شهر",
+          "effectiveRange": "01/03/2023 مستمر — بلا نهاية",
+          "isPrimary": true,
+          "allowanceBadge": "—"
+        }
+      ]
+    },
+    "C1": {
+      "alias": "C1",
+      "http": 201,
+      "scope": "personal",
+      "amount": "30.0000",
+      "validFrom": "2026-08-01",
+      "validTo": null,
+      "note": "QP-1 recurring allowance window retest",
+      "contractsBefore": [
+        {
+          "attendanceType": "شهري",
+          "rate": "357.7600 أجر لكل شهر",
+          "effectiveRange": "01/04/2022 مستمر — بلا نهاية",
+          "isPrimary": true,
+          "allowanceBadge": "—"
+        }
+      ]
+    }
+  }
+}

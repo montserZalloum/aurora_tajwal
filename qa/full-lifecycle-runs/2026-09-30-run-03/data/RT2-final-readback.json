@@ -1,0 +1,159 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_open",
+  "readonly": true,
+  "targetItemId": "01M3SBNYFB7P91YZDDH6G54PK5",
+  "queue_item": {
+    "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+    "kind": "unpaired_punch",
+    "due_at": "2026-10-02T14:32:15.035414+00:00",
+    "period": "2026-07",
+    "status": "resolved",
+    "site_id": "01M3S26QMQRDQSC4ZNH7E9JZQN",
+    "evidence": {
+      "suggested_out": null,
+      "suggested_out_crosses_midnight": null
+    },
+    "severity": "normal",
+    "person_id": null,
+    "aged_since": "2026-09-30T14:32:15.035414+00:00",
+    "candidates": null,
+    "created_at": "2026-09-30T14:32:15.035414+00:00",
+    "updated_at": "2026-10-01T06:21:34.013528+00:00",
+    "assigned_at": null,
+    "assigned_to": null,
+    "detected_at": "2026-09-30T14:32:15.035414+00:00",
+    "resolved_at": "2026-10-01T06:21:34.013528+00:00",
+    "resolved_by": "system",
+    "subject_key": "dd59f2b0625e321378a84588be880673",
+    "subject_ref": {
+      "punch_event_id": "01M3SBNY83BPDG9684VZPZF879"
+    },
+    "blocks_close": false,
+    "escalated_at": null,
+    "department_id": null,
+    "deferred_until": null,
+    "reason_code_id": null,
+    "resolution_ref": {
+      "punch_pair_id": "01M3SBS1G013X5NJGMPFBJAVR0"
+    },
+    "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+    "legal_entity_id": "00000000000000000000000000",
+    "resolution_kind": "paired",
+    "resolution_note": "تمت المطابقة تلقائياً مع زوج البصمة",
+    "queue_sla_rule_id": "01M3S302KDM1ABNTRTF52TT5W5",
+    "defer_reason_code_id": null,
+    "escalates_to_role_id": "630bccfb943f7adf6e071de318"
+  },
+  "active_pairs": [
+    {
+      "id": "01M3SBS1G013X5NJGMPFBJAVR0",
+      "pairing_method": "roster_window",
+      "duration_seconds": 43020,
+      "in_event_id": "01M3SBNY83BPDG9684VZPZF879",
+      "out_event_id": "01M3SBNY83YF62JRMKE76683J8",
+      "superseded_by_pair_id": null
+    }
+  ],
+  "audit_events": [
+    {
+      "at": "2026-10-01T06:21:34.013528+00:00",
+      "id": "01M3V206F2B08WJHAWX0AYWPGF",
+      "ip": null,
+      "after": {
+        "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+        "kind": "unpaired_punch",
+        "due_at": "2026-10-02T14:32:15.035414+00:00",
+        "period": "2026-07",
+        "status": "resolved",
+        "site_id": "01M3S26QMQRDQSC4ZNH7E9JZQN",
+        "evidence": {
+          "suggested_out": null,
+          "suggested_out_crosses_midnight": null
+        },
+        "severity": "normal",
+        "person_id": null,
+        "aged_since": "2026-09-30T14:32:15.035414+00:00",
+        "candidates": null,
+        "created_at": "2026-09-30T14:32:15.035414+00:00",
+        "updated_at": "2026-10-01T06:21:34.013528+00:00",
+        "assigned_at": null,
+        "assigned_to": null,
+        "detected_at": "2026-09-30T14:32:15.035414+00:00",
+        "resolved_at": "2026-10-01T06:21:34.013528+00:00",
+        "resolved_by": "system",
+        "subject_key": "dd59f2b0625e321378a84588be880673",
+        "subject_ref": {
+          "punch_event_id": "01M3SBNY83BPDG9684VZPZF879"
+        },
+        "blocks_close": false,
+        "escalated_at": null,
+        "department_id": null,
+        "deferred_until": null,
+        "reason_code_id": null,
+        "resolution_ref": {
+          "punch_pair_id": "01M3SBS1G013X5NJGMPFBJAVR0"
+        },
+        "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+        "legal_entity_id": "00000000000000000000000000",
+        "resolution_kind": "paired",
+        "resolution_note": "تمت المطابقة تلقائياً مع زوج البصمة",
+        "queue_sla_rule_id": "01M3S302KDM1ABNTRTF52TT5W5",
+        "defer_reason_code_id": null,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318"
+      },
+      "realm": "staff",
+      "action": "update",
+      "before": {
+        "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+        "kind": "unpaired_punch",
+        "due_at": "2026-10-02T14:32:15.035414+00:00",
+        "period": "2026-07",
+        "status": "open",
+        "site_id": "01M3S26QMQRDQSC4ZNH7E9JZQN",
+        "evidence": {
+          "suggested_out": null,
+          "suggested_out_crosses_midnight": null
+        },
+        "severity": "normal",
+        "person_id": null,
+        "aged_since": "2026-09-30T14:32:15.035414+00:00",
+        "candidates": null,
+        "created_at": "2026-09-30T14:32:15.035414+00:00",
+        "updated_at": "2026-09-30T14:32:15.035414+00:00",
+        "assigned_at": null,
+        "assigned_to": null,
+        "detected_at": "2026-09-30T14:32:15.035414+00:00",
+        "resolved_at": null,
+        "resolved_by": null,
+        "subject_key": "dd59f2b0625e321378a84588be880673",
+        "subject_ref": {
+          "punch_event_id": "01M3SBNY83BPDG9684VZPZF879"
+        },
+        "blocks_close": false,
+        "escalated_at": null,
+        "department_id": null,
+        "deferred_until": null,
+        "reason_code_id": null,
+        "resolution_ref": null,
+        "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+        "legal_entity_id": "00000000000000000000000000",
+        "resolution_kind": null,
+        "resolution_note": null,
+        "queue_sla_rule_id": "01M3S302KDM1ABNTRTF52TT5W5",
+        "defer_reason_code_id": null,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318"
+      },
+      "reason": "Automatic punch pairing claimed this event and closed its open repair item.",
+      "station": null,
+      "actor_id": "system",
+      "entity_id": "01M3SBNYFB7P91YZDDH6G54PK5",
+      "actor_role": "",
+      "request_id": null,
+      "entity_type": "review_queue_item",
+      "reason_code_id": null,
+      "legal_entity_id": "00000000000000000000000000"
+    }
+  ],
+  "paired_open_count": 0,
+  "evidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r03rt/.e2e-artifacts/run-61048-2026-10-01T06-36-28-424Z/sql/1790836588652-rt2-final-item-pair-audit-readback.txt"
+}

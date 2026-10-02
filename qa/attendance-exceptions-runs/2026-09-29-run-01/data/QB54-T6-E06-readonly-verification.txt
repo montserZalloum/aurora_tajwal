@@ -1,0 +1,1 @@
+{"pairs" : 1, "manualPairs" : 0, "classification" : {"actual_seconds":46800,"basic_seconds":43200,"overtime_seconds":3600}}

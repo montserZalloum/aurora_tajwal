@@ -1,0 +1,5 @@
+# QP1-IMP-001 — Specify rest day and public holiday bucket priority
+
+The confirmed 17 June holiday coincides with QP1-E01's roster rest day. The real overnight pair, with dates shifted only, spans 16 June 17:21 to 17 June 06:31. After U-140 accepted the out-of-roster day in T-2, the product classified all 47,700 rounded seconds as rest work and zero as holiday work. P-4 paid JOD 90.2656, which equals 13.25 h × JOD 4.54166667 × 1.50. The June holiday bucket stayed within physical holiday time, and the final phantom scan found none elsewhere.
+
+This passes the orchestrator's money and phantom-hours criteria. Phase-4 spec §2.3 defines the holiday split for a public-holiday roster day or a work day crossing into one, but does not specify bucket priority when the entry day is both roster rest and holiday. State the desired bucket labels and whether a midnight choice item should be raised for this combination. Evidence: `data/QB31-PH-phantom-scan.json`, `data/QB30-P4-comparison.json`, `screenshots/qb30-p4-2026-06-qp1-e01.png`.

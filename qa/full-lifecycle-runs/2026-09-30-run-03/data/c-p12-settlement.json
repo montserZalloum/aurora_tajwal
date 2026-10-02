@@ -1,0 +1,23 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "readOnlySql": true,
+  "period": "2026-07",
+  "settlements": [
+    {
+      "alias": "QA-E01",
+      "period": "2026-07",
+      "settlementStatus": "settled",
+      "gross": "862.9398",
+      "deductions": "62.8719",
+      "net": "800.0679",
+      "netPayable": "800.06",
+      "channel": "cash",
+      "instructionStatus": "normal",
+      "instructionAmount": "800.06",
+      "syntheticCashCoordinates": true,
+      "held": true,
+      "released": true,
+      "fileLinkedAfterVoid": false
+    }
+  ]
+}

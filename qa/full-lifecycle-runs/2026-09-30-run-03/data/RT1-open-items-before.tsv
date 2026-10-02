@@ -1,0 +1,6 @@
+BEGIN
+database|alias|id|kind|status|queue_date|source_row_no|cleaning_state|event_paired
+tajwal_qa_e2e_r03rt_closed|QA-E02|01M3SBRZ9RG6SFPR5NHV7YT08N|unauthorised_overtime|open|2026-08-01|||
+marker|id|kind|status|queue_date
+E04-Jul22-prior-run-item|01M3SBNYFB7P91YZDDH6G54PK5|unpaired_punch|resolved|2026-07-22
+ROLLBACK

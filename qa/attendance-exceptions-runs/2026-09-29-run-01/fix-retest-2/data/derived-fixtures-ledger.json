@@ -1,0 +1,53 @@
+[
+  {
+    "case": "A2",
+    "file": "A2-into-PH-rest.xlsx",
+    "source": "Transaction_July_2026.xlsx/20260804",
+    "source_rows": [
+      796,
+      797
+    ],
+    "prepared_batch1_rows": [
+      85,
+      86
+    ],
+    "changed": "date only",
+    "target_dates": [
+      "2026-06-17",
+      "2026-06-16"
+    ],
+    "sha256": "b4964e16acae2416c456d4e11be36a9ed4f48f5789bb379c1da54a85b0f0d932"
+  },
+  {
+    "case": "B1 shape 1 IN",
+    "file": "B1-shape1-IN-only.xlsx",
+    "source": "Transaction_July_2026.xlsx/20260804",
+    "source_rows": [
+      795
+    ],
+    "prepared_batch1_rows": [
+      84
+    ],
+    "changed": "date only",
+    "target_dates": [
+      "2026-06-20"
+    ],
+    "sha256": "706b9fb814a2068b88a3e2e798baa8b95222e4ebf80a181c16dabb72af3a7143"
+  },
+  {
+    "case": "B1 shape 1 OUT",
+    "file": "B1-shape1-OUT-only.xlsx",
+    "source": "Transaction_July_2026.xlsx/20260804",
+    "source_rows": [
+      794
+    ],
+    "prepared_batch1_rows": [
+      83
+    ],
+    "changed": "date only",
+    "target_dates": [
+      "2026-06-21"
+    ],
+    "sha256": "851088fefa5d76bffdc5aba2d6998fe98a707ceadd7cb3fb79a4b70c9d4766f1"
+  }
+]

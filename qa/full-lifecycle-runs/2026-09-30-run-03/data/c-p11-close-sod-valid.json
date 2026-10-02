@@ -1,0 +1,38 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "policy": {
+    "proposerRole": "payroll_accountant",
+    "approverRole": "hr"
+  },
+  "actors": {
+    "proposer": "QA-R03-SOD",
+    "samePersonSoDActorRoles": [
+      "payroll_accountant",
+      "project_manager",
+      "hr"
+    ],
+    "distinctApprover": "QA-R03-CLOSE-APP"
+  },
+  "readinessBefore": {
+    "status": "معاد فتحه",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "proposalStatus": 200,
+  "samePersonAttempt": {
+    "status": 409,
+    "kind": "API_NON_2XX",
+    "code": "SameActor",
+    "verdict": "PASS — service refused same actor"
+  },
+  "withdrawalStatus": 200,
+  "reproposalStatus": 200,
+  "distinctApprovalStatus": 200,
+  "finalReadiness": {
+    "status": "مقفل",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "finalVerdict": "PASS — same-person refused; independent HR approval closed month"
+}

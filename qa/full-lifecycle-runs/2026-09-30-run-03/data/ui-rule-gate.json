@@ -1,0 +1,106 @@
+{
+  "actor": "U-104",
+  "screen": "A-11/A-9",
+  "startedAt": "2026-09-30T10:31:25.340Z",
+  "profiles": [
+    {
+      "code": "CHECKOUT",
+      "text": "التصنيف حسب وقت الانصرافالمعاملاتتطبيق على موقعاستنساخCHECKOUTتصنيف ساعات الدوام من وقت الانصراف، مع حد يومي ونطاقات تحقق؛ الأسماء والأرقام قابلة للمراجعة.مجموعة القواعدSite profile — CHECKOUTلم يُفعَّلبروفايل أصليأُنشئ 30/09/2026"
+    },
+    {
+      "code": "GOLDEN",
+      "text": "المثلث الذهبي — يومياتالمعاملاتتطبيق على موقعاستنساخGOLDENيوميات — (الأساسي ÷ 12) × (الراتب ÷ 27)، كما في موقع GLD (المثلث الذهبي، requirements.md §9.1). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).مجموعة القواعدSite profile — GOLDENلم يُفعَّلبروفايل أصليأُنشئ 30/09/2026"
+    },
+    {
+      "code": "MAINT",
+      "text": "الصيانة — يومياتالمعاملاتتطبيق على موقعاستنساخMAINTيوميات — الأجر بالساعة على نسبة ثابتة 18/16 (requirements.md §9.1، \"hardcoded ratio\"). بلا علاوة عطلة رسمية في العيّنة المرصودة (PH multiplier معطّل).مجموعة القواعدSite profile — MAINTلم يُفعَّلبروفايل أصليأُنشئ 30/09/2026"
+    },
+    {
+      "code": "PHOSPHATE",
+      "text": "الفوسفات — شفتاتالمعاملاتتطبيق على موقعاستنساخPHOSPHATEشفتات دوّارة — الأجر ÷ المطلوب، العلاوات ÷ 248 (كما في موقع الفوسفات — الشيدية / JPMC، requirements.md §9.1). نموذج الأجر الفعلي \"shifts\" لم يُسجَّل بعد كقالب (يصل في المرحلة 5)؛ قاعدة pay_model هنا تستخدم قالب monthly الوحيد المتاح في المرحلة 0.مجموعة القواعدSite profile — PHOSPHATEلم يُفعَّلبروفايل أصليأُنشئ 30/09/2026"
+    },
+    {
+      "code": "SHUTDOWN",
+      "text": "الشت داون — دورة مقطوعةالمعاملاتتطبيق على موقعاستنساخSHUTDOWNدورة مقطوعة، 12 ساعة، ÷12 (كما في موقع SHD، requirements.md §9.1، \"shutdown flat ÷12\"). حشد موسمي — عمالة الشت داون.مجموعة القواعدSite profile — SHUTDOWNلم يُفعَّلبروفايل أصليأُنشئ 30/09/2026"
+    }
+  ],
+  "clone": {
+    "status": 201,
+    "json": {
+      "id": "01M3RXX1E272AKM1ESR29K42DP",
+      "code": "PHOSPHATE-QEWHHJ",
+      "name_ar": "QA-R03-PHOSPHATE-SHIFTS",
+      "description": "Run 03 July attendance lifecycle",
+      "rule_set_id": "01M3RXX1E2K0400M8DFEAA48VR",
+      "cloned_from_id": "a4d4009368bca08af5d6ad0054",
+      "created_at": "2026-09-30 10:31:27.42399+00"
+    },
+    "url": "http://localhost:4473/api/site-profiles/a4d4009368bca08af5d6ad0054/clone",
+    "method": "POST"
+  },
+  "ruleSets": [
+    {
+      "version": "v1",
+      "name": "QA-R03-PHOSPHATE-SHIFTS",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "…",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — CHECKOUT",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "…",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — SHUTDOWN",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "…",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — GOLDEN",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "…",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — MAINT",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "…",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Site profile — PHOSPHATE",
+      "status": "مسوّدة",
+      "range": "—",
+      "kind": "بروفايل موقع",
+      "author": "…",
+      "activatedBy": "—"
+    },
+    {
+      "version": "v1",
+      "name": "Tajwal — system rule set v1",
+      "status": "نشط",
+      "range": "01/01/2026مستمر",
+      "kind": "نظام",
+      "author": "…",
+      "activatedBy": "…"
+    }
+  ]
+}

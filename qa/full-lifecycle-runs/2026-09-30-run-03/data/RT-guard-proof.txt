@@ -1,0 +1,12 @@
+Targeted retest guard allowlist:
+- tajwal_qa_e2e_r03 (existing Run 03 base)
+- tajwal_qa_e2e_r03rt_closed
+- tajwal_qa_e2e_r03rt_open
+All other database names are rejected before connection.
+
+Negative proof command selected the guarded _open environment while setting
+DATABASE_URL=postgresql://qa-probe:unused@localhost/tajwal_dev.
+Observed: DB guard FAILED: DATABASE_URL targets tajwal_dev; expected
+tajwal_qa_e2e_r03rt_open; refused before connecting
+exit_code=1
+connection_made=false

@@ -1,0 +1,11 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "queryName": "c-t8-adjustment-history-readback",
+  "rows": [
+    {
+      "date": "2026-07-04",
+      "adjustment_count": 0,
+      "adjustments": []
+    }
+  ]
+}

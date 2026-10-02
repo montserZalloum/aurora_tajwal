@@ -1,0 +1,23 @@
+{
+  "fileName": "QP1-batch-1-july.xlsx",
+  "templateName": "BioTime export — نظامي · XLSX",
+  "deviceSerial": "QP1-PHX-DEV-01",
+  "httpStatus": 200,
+  "previewId": "01M3Q20XJKDASDNEXFDPXWB4T8",
+  "summary": {
+    "rows": 1,
+    "valid": 0,
+    "invalid": 1,
+    "canConfirm": false,
+    "errors": [
+      {
+        "code": "template_structure_mismatch",
+        "message": "الملف لا يطابق القالب المختار",
+        "sourceRow": null
+      }
+    ]
+  },
+  "visiblePreviewRows": 0,
+  "duplicateWarning": false,
+  "duplicateOfBatchId": null
+}

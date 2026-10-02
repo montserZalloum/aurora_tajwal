@@ -1,0 +1,40 @@
+{
+  "build": "3dcd8d4a",
+  "database": "tajwal_qa_e2e_qp8",
+  "actionSmokeTokens": [
+    {
+      "token": "a1",
+      "status": "PASS"
+    },
+    {
+      "token": "a2",
+      "status": "PASS"
+    },
+    {
+      "token": "a13",
+      "status": "PASS"
+    },
+    {
+      "token": "t2-u4-refusal",
+      "status": "PASS",
+      "code": "ApprovalChainMissing",
+      "message": "لا توجد سلسلة اعتماد سارية لعميل «عميل QP8 C2 بلا سلسلة» بتاريخ هذا الكشف — تُضبط من «سلاسل الاعتماد» (A-14)",
+      "dailySheetsAndApprovalInstances": {
+        "before": "1\t0",
+        "after": "1\t0"
+      }
+    },
+    {
+      "token": "t2-route-probe",
+      "status": "PASS",
+      "requiredDestination": "مدير المشروع",
+      "offeredDestinations": [
+        "مدير الموقع"
+      ],
+      "forcedRequest": {
+        "status": 422,
+        "code": "InvalidNextStation"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": {
+    "department_code": "TAD-D03",
+    "year_month": "2026-09",
+    "status": "reopened",
+    "reopened_count": 1
+  },
+  "payroll_runs": 0,
+  "payslips": 0,
+  "settlements": 0,
+  "payment_instructions": 0,
+  "reason": {
+    "code": "RC-P02",
+    "domain": "payroll",
+    "requires_note": true,
+    "requires_approval": true
+  }
+}

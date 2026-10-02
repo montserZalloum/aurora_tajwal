@@ -1,0 +1,1 @@
+SELECT json_build_object('payable',(SELECT ar.payable_seconds FROM attendance_record ar JOIN person p ON p.id=ar.person_id WHERE p.name_ar LIKE '%QP1-E01%' AND ar.entry_date='2026-07-08'),'version',(SELECT ar.version FROM attendance_record ar JOIN person p ON p.id=ar.person_id WHERE p.name_ar LIKE '%QP1-E01%' AND ar.entry_date='2026-07-08'));

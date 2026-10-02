@@ -1,0 +1,78 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "sourceFileName": "QA-PHX-R03-2026-07-transactions.xlsx",
+  "batchId": "01M3SBNY80F3HKD9SS5TA17RH7",
+  "report": {
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 142,
+      "physical_rows": 155,
+      "rows_rejected": 0,
+      "punch_events_inserted": 142,
+      "punch_events_already_present": 0,
+      "kept": 138,
+      "duplicates_collapsed": 2,
+      "noise_punches_discarded": 2,
+      "noise_pairs_discarded": 1,
+      "pairs_created": 68,
+      "unpaired_punches_queued": 1,
+      "orphan_outs_queued": 1,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 2,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "noise_pair",
+        "action": "discarded",
+        "actionCount": 1,
+        "punchCount": 2
+      },
+      {
+        "rule": "orphan",
+        "action": "queued",
+        "actionCount": 1,
+        "punchCount": 2
+      },
+      {
+        "rule": "punch_state_breach",
+        "action": "monitored",
+        "actionCount": 1,
+        "punchCount": 2
+      },
+      {
+        "rule": "roster_aware_pair",
+        "action": "paired",
+        "actionCount": 1,
+        "punchCount": 2
+      },
+      {
+        "rule": "same_state_duplicate",
+        "action": "collapsed",
+        "actionCount": 1,
+        "punchCount": 2
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n2",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n1",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n0",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n68",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n1",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n1",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "classificationStatusText": "التصنيف: مكتمل"
+  },
+  "badges": {
+    "open": 0,
+    "mapped": 4,
+    "punchCountMapped": 140
+  }
+}

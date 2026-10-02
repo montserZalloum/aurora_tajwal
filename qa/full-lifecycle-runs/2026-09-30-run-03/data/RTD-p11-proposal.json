@@ -1,0 +1,764 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_open",
+  "period": "2026-07",
+  "scope": "QA Phosphate R03 Operations",
+  "actor": "QA-R03-SOD",
+  "distinctApprovalActor": "QA-R03-ONBOARD-APP",
+  "readiness": {
+    "status": "مفتوح",
+    "blockers": [
+      {
+        "key": "unauthorised_overtime:department_head",
+        "text": "عمل إضافي غير مفوَّض— المالك: رئيس القسم— —40حل في T-7"
+      }
+    ],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "proposal": {
+    "outcome": "refused",
+    "status": 409,
+    "kind": "API_NON_2XX",
+    "message": "The POST request returned HTTP 409.",
+    "payload": {
+      "code": "BlockingItems",
+      "message_ar": "لا يمكن إقفال الفترة — 41 بنداً حاجباً مفتوحاً",
+      "message_en": "the period cannot close while 41 blocking item(s) are open",
+      "details": {
+        "items": [
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 01/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6QK1GTXW54M8TKEBQ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 02/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6PBARCRY10H09HDBV",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 03/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6WZACNQD9BEX76B7Q",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 05/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6G4PRX9GHQ3F5C0PN",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 05/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6N86JD33KE3MS9207",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 06/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6VR51R1SWCM5W61Y3",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 07/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6FVZF7NW9971X15S8",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 08/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6KWZPTCTP151WH4J9",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 08/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6ZZBDNJ52BFESBB77",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 11/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6HDYJF2X61KPJBNHV",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 12/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6FKGG78P9HJPZT7H5",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 12/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6X88YC9K2JMJ1P4ZY",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 12/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6W2D5T9ZP80BCEEQ8",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 13/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6V7E4WFHAMCF6JHM9",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 14/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6JXFDA387NQ5VK2PE",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 15/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6XGZ5C1YR3JEJX7Z7",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 16/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6VGJ0R9QM293VHVEG",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 17/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH64Z813WCBK7YY8H31",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 18/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH69ST14VKE5CC7AEQT",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 19/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6N8MHHDTF5662GRJ7",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 20/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6Z1HPSDK63Y3QH7KK",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 20/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH65R21TNNWW96VG4J5",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 21/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH643W1PD4M6YQ9796B",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 21/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6179GFV5727302Y16",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 22/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH64ZT63VW1YC5MKRJ1",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 22/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6SYH18NTHQJ3F4ZX8",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 23/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH62ZVD7YY4BYYPWW25",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 23/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH60865MN273N9Q9NMT",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 24/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6DFM52DS6P4PTZ85R",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 24/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH67FM570G1TG3TGZ55",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 24/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6JPPQRFYA5ZJH15FY",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 25/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6G7YYANC0W85XGJ5W",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 25/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6C9P3MT0JFFC3JC3G",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 26/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6WT0YB80TQH8W7WNW",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 26/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6315J7A06S57Y90WD",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 26/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH67P0T194C0GXMPDYM",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 27/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH63CW1THMPE6AGR8N8",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 28/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH61X1YCPA3S7KCQTZG",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 30/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6REV5KVSR849WWSH2",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 31/07/2026 · QA Phosphate R03 Operations",
+            "queue_item_id": "01M3V1ZBH6B809GK3THRAX4JJM",
+            "halt_reason": null
+          },
+          {
+            "kind": "unapproved_days",
+            "owner_role": "payroll_accountant",
+            "owner_role_name_ar": "محاسب رواتب",
+            "subject": "67 يوم عمل بانتظار الاعتماد عن شهر 2026-07",
+            "queue_item_id": "unapproved_days:01M3S26RHCWPVWE3P008EWRHBP:2026-07",
+            "halt_reason": null,
+            "day_count": 67,
+            "days": [
+              {
+                "attendance_record_id": "01M3SBRYTPAGG3VZJN35ZSBSHK",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-01",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYVAQ3Q5M25Q919J9PG5",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-02",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYVWBHV145CG1VR7CC0Y",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-03",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYWD4P77S3FGCSBKWSN1",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-04",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXK9N0CEPZMADAY83BGE",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYWZ2K3KESX3MABTNJQZ",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS04G3KFQTEVSEX8P4VXE",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1GD34C2SP653KQ0DVH9",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXM7YA177D0JP8XR0QVY",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-06",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS054QXG9Z5B7N4E85RSX",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-06",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1H2RFRXTBENKH94DCN1",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-06",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXMV97FQH7SCEP3RGWCH",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-07",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS05Q87NV7JXZDCYW249V",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-07",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1HNV2HVG19N3947JTK8",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-07",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXNE98FRN237ZGB7F012",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-08",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS06AC1KPHR7HBEZCGJHE",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-08",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1J7F1Z0CK0MGAN22T7N",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-08",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXP0S6ZT1T4YTKN0175H",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-09",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS06XRTEP1K032VPS75K0",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-09",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1JSMV57DPK2F4HJ0E16",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-09",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXPKKB71VPG5E61WN4W0",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-10",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS07FNDJWBGFD9JQ6QX4V",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-10",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1KAGB8Q0PKPG3M7GN33",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-10",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXQFG3MSD2HBNX8509A1",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-11",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS08BQF7JE14AXBYJ83MV",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-11",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1M6PH8J3W6X2TVPKW1B",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-11",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYXH5XWSH4VKXJZEPAXT",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-12",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS08YFE3H3V2DN6KFFGRS",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-12",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1MQ26BW5ZKM3G0844MB",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-12",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYY3W5FBJP0H5KJEMTR6",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-13",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS09FBEESCG06TKQN747J",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-13",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYYRJ36Q0QMH2CS0N7EK",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-14",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0AA1191J6Z5DT5VX0EM",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-14",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYZDC0KXPJWH4RWVV665",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-15",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRZ02MSC6MBYE8ZGVYKTZ",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-16",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRZ0QMGASX49EKDNNNDYD",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-17",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRZ1DWWZP4T9GSZ8T9JKM",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-18",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXR0DXHC160E7SX611MH",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-19",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0B6P3FD30XM9B2Q8F6A",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-19",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1NBGYKE2JP01WRCHTPP",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-19",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXRJH2G3PBVPWJPDVW26",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-20",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0BQKW9N0M14X3322BTJ",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-20",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1P17EWACAW6SDG3C606",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-20",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXS4WHGSGAJZH8RCC17P",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-21",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0CAD8JJZQTDQADEYT5E",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-21",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1PNJ0FYQT9M5YE5B5H0",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-21",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXSPW08VK0945A9PHKN4",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-22",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0CVB4W9VSZXWJBWG13Z",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-22",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1QRAT8SVH3XZTXF989K",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-22",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXT8G0DN4M1AZPVDGNSM",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-23",
+                "status": "captured",
+                "station_name_ar": null
+              }
+            ]
+          }
+        ]
+      },
+      "trace_id": "01M3V46CDCATAZVZQEAQ770NZR"
+    }
+  }
+}

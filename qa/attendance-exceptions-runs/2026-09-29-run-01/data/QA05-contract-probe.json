@@ -1,0 +1,124 @@
+{
+  "actor": "U-133",
+  "role": "hr",
+  "route": "/employee/contracts",
+  "read_only": true,
+  "contract_form": {
+    "labels": [
+      "الموقع *",
+      "القسم",
+      "المسمى الوظيفي *",
+      "نوع الدوام *",
+      "ريت أجر الموظف (JOD/يوم) *",
+      "مؤهل للعمل الإضافي",
+      "ساري من تاريخ *",
+      "ساري إلى تاريخ (اختياري)",
+      "تعيين كعقد أساسي",
+      "بدل متكرر على هذا العقد (اختياري — لا يُدمج مع الأجر الأساسي)"
+    ],
+    "inputs": [
+      {
+        "type": "text",
+        "placeholder": "اختر الموقع",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "text",
+        "placeholder": "اختر القسم",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "text",
+        "placeholder": "اختر المسمى",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "text",
+        "placeholder": "",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "checkbox",
+        "placeholder": "",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "date",
+        "placeholder": "",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "date",
+        "placeholder": "",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "checkbox",
+        "placeholder": "",
+        "readOnly": false,
+        "disabled": false
+      },
+      {
+        "type": "checkbox",
+        "placeholder": "",
+        "readOnly": false,
+        "disabled": false
+      }
+    ],
+    "selects": [
+      {
+        "optionCount": 4,
+        "selectedLabel": "يوميات",
+        "labels": [
+          "شهري",
+          "شفتات",
+          "يوميات",
+          "مقطوع"
+        ]
+      }
+    ],
+    "comboboxes": [
+      {
+        "placeholder": "اختر الموقع",
+        "ariaLabel": "الموقع"
+      },
+      {
+        "placeholder": "اختر القسم",
+        "ariaLabel": "القسم"
+      },
+      {
+        "placeholder": "اختر المسمى",
+        "ariaLabel": "المسمى الوظيفي"
+      }
+    ],
+    "buttons": [
+      "إلغاء",
+      "تثبيت العقد"
+    ]
+  },
+  "rate_units_by_pay_type": [
+    {
+      "payType": "شهري",
+      "rateLabel": "ريت أجر الموظف (JOD/شهر) *"
+    },
+    {
+      "payType": "شفتات",
+      "rateLabel": "ريت أجر الموظف (JOD/شهر) *"
+    },
+    {
+      "payType": "يوميات",
+      "rateLabel": "ريت أجر الموظف (JOD/يوم) *"
+    },
+    {
+      "payType": "مقطوع",
+      "rateLabel": "ريت أجر الموظف (JOD/شهر) *"
+    }
+  ]
+}

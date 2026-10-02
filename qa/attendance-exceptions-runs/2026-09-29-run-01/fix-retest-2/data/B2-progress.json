@@ -1,0 +1,33 @@
+{
+  "case": "B2",
+  "alias": "QP1-E04",
+  "source": "Transaction_July_2026.xlsx/20260804; automatic overnight pair, 25→26 Jul",
+  "expected": {
+    "from": "2026-07-25 06:30",
+    "to": "2026-07-26 00:30",
+    "durationSeconds": 64800,
+    "payableSeconds": 64800,
+    "basicSeconds": 43200,
+    "overtimeSeconds": 21600,
+    "devicePairPreserved": true,
+    "manualReplacement": true,
+    "oneEffectiveDay": true
+  },
+  "slipBefore": {
+    "version": "",
+    "status": "محسوبة",
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 562,500 ثانية",
+        "quantity": "562,500",
+        "amount": "1,110.6770"
+      },
+      {
+        "type": "العمل الإضافيعدد: 92,700 ثانية",
+        "quantity": "92,700",
+        "amount": "0.0000"
+      }
+    ]
+  },
+  "correctError": "ProductError: T-1 correction HTTP 409: AttendanceOverlap the entered interval overlaps another contract record for this person"
+}

@@ -1,0 +1,23 @@
+{
+  "stage": "QB01",
+  "oracle_reconciliation": "pre-observation; no product output inspected",
+  "cases": [
+    {
+      "alias": "QP1-E02",
+      "field": "pairs",
+      "previous_matrix": "18",
+      "oracle": "17",
+      "reason": "35 events cannot form 18 pairs and leave an additional orphan event; independent oracle has 17 pairs plus 1 orphan_out."
+    },
+    {
+      "alias": "QP1-E06",
+      "field": "pairs",
+      "previous_matrix": "17",
+      "oracle": "16",
+      "reason": "39 kept events = 32 paired events + 7 unpaired events; independent oracle has 16 pairs."
+    }
+  ],
+  "matrix_sha256": "3a4a87cf47a38bd2101872e419c0119daa2c80e895ab94e746f2001cccff8f97",
+  "matrix_bytes": 19605,
+  "verdict": "PASS corrected matrix summary to match source/oracle arithmetic before observation"
+}

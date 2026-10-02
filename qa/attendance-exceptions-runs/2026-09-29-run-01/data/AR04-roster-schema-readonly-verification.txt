@@ -1,0 +1,3 @@
+client	id, legal_entity_id, code, name_ar, name_en, tags, status, archived_at, created_by, created_at
+department	id, legal_entity_id, site_id, code, name_ar, name_en, opened_on, closed_on, outside_base_contract, price_list_override_id, cost_centre, created_by, created_at
+site	id, legal_entity_id, client_id, code, name_ar, name_en, geo_label, geo_lat, geo_lng, timezone, profile_id, tone, archived_at, created_by, created_at

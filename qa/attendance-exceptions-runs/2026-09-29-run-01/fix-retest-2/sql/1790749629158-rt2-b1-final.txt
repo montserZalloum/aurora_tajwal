@@ -1,0 +1,1 @@
+{"record" : {"entry_date":"2026-06-20","device_seconds":46680,"payable_seconds":46800,"out_of_roster_accepted_at":"2026-09-30T06:27:04.322246+00:00","punch_pair_id":null}, "day" : {"actual_seconds":46800,"basic_seconds":0,"overtime_seconds":0,"rest_day_seconds":46800,"holiday_seconds":0}}

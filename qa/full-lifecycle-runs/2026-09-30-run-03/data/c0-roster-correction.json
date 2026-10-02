@@ -1,0 +1,94 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "source": "Phosphate_Salary_7_2026.xlsx / Roster, pseudonymised 403-day extract",
+  "classification": "setup/harness: earlier R-2 entries were 31-day July slices anchored 2026-07-01 instead of the source cycle phase",
+  "businessWrites": "Playwright @tajwal/e2e/actions only",
+  "authRecovery": "first attempt classified harness/environment: invited actor auth file was absent from private auth cache; retried through loginAs using the private invitation password file",
+  "shiftType": {
+    "action": "existing UI setup verified read-only",
+    "code": "QA-R03-12NE",
+    "handover": "17:30 (edge)"
+  },
+  "cycles": [
+    {
+      "alias": "QA-E01",
+      "code": "QA-R03-C0-A2",
+      "lengthDays": 14,
+      "anchorDate": "2026-01-04",
+      "boundaryDay": null,
+      "transitionRule": "split_at_handover",
+      "action": "existing R-2 cycle verified read-only"
+    },
+    {
+      "alias": "QA-E02",
+      "code": "QA-R03-C0-B4",
+      "lengthDays": 28,
+      "anchorDate": "2026-01-04",
+      "boundaryDay": null,
+      "transitionRule": "split_at_handover",
+      "action": "existing R-2 cycle verified read-only"
+    },
+    {
+      "alias": "QA-E03",
+      "code": "QA-R03-C0-A1",
+      "lengthDays": 14,
+      "anchorDate": "2026-01-04",
+      "boundaryDay": null,
+      "transitionRule": "split_at_handover",
+      "action": "existing R-2 cycle verified read-only"
+    }
+  ],
+  "generatedPatterns": [
+    {
+      "alias": "QA-E01",
+      "code": "QA-R03-C0-A2-2026-07",
+      "action": "existing generated pattern verified read-only"
+    },
+    {
+      "alias": "QA-E02",
+      "code": "QA-R03-C0-B4-2026-07",
+      "action": "existing generated pattern verified read-only"
+    },
+    {
+      "alias": "QA-E03",
+      "code": "QA-R03-C0-A1-2026-07",
+      "action": "existing generated pattern verified read-only"
+    }
+  ],
+  "assignmentCorrections": [
+    {
+      "alias": "QA-E01",
+      "fromPattern": "QA-R03-A2",
+      "toPattern": "QA-R03-C0-A2",
+      "effectiveDate": "2026-07-05",
+      "action": "already corrected through R-5 UI action"
+    },
+    {
+      "alias": "QA-E02",
+      "fromPattern": "QA-R03-B4",
+      "toPattern": "QA-R03-C0-B4",
+      "effectiveDate": "2026-07-05",
+      "action": "r5.splitAssignment",
+      "status": 200
+    },
+    {
+      "alias": "QA-E03",
+      "fromPattern": "QA-R03-A1",
+      "toPattern": "QA-R03-C0-A1",
+      "effectiveDate": "2026-07-06",
+      "action": "r5.splitAssignment",
+      "status": 200
+    },
+    {
+      "alias": "QA-E04",
+      "fromPattern": "QA-R03-A1",
+      "toPattern": "QA-R03-C0-A1",
+      "effectiveDate": "2026-07-06",
+      "action": "r5.splitAssignment",
+      "status": 200
+    }
+  ],
+  "completed": true,
+  "note": "R-2 source cycles and July slices were entered through UI actions; R-5 split assignment at the first source/generated date divergence. Assignment refresh/reclassification is verified by the following guarded read-back."
+}

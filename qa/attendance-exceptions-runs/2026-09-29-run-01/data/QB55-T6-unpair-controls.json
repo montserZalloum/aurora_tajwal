@@ -1,0 +1,51 @@
+{
+  "pairs": [
+    {
+      "method": "roster_window",
+      "in": "01M3Q2961MCVZDJEN3TY47WV5K",
+      "out": "01M3Q2961M3NMZ7QWV7QZADZW1"
+    }
+  ],
+  "controls": [
+    {
+      "text": "06:10 · دخول",
+      "testid": null,
+      "disabled": false
+    },
+    {
+      "text": "18:04 · دخول",
+      "testid": null,
+      "disabled": false
+    },
+    {
+      "text": "18:07 · خروج",
+      "testid": null,
+      "disabled": false
+    },
+    {
+      "text": "لماذا هذا الاقتران؟",
+      "testid": null,
+      "disabled": false
+    },
+    {
+      "text": "اقتران بصمتين موجودتين",
+      "testid": "t6-pair-existing",
+      "disabled": false
+    },
+    {
+      "text": "إكمال الخروج المفقود",
+      "testid": "t6-complete-out",
+      "disabled": false
+    },
+    {
+      "text": "إكمال الدخول المفقود",
+      "testid": "t6-complete-in",
+      "disabled": false
+    },
+    {
+      "text": "حفظ الإصلاح",
+      "testid": "t6-submit",
+      "disabled": false
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "period": "2026-08",
+  "boundary": "2026-08-16",
+  "notes": {
+    "audit": "E-3 allowance dialog shows scope, amount, window, and note; reason is recorded on the amend form. No audit-history panel is exposed in this E-3 dialog."
+  },
+  "cases": {
+    "C7": {
+      "amend": {
+        "alias": "C7",
+        "http": 201,
+        "memoDate": "2026-08-15",
+        "effectiveFrom": "2026-08-16",
+        "unchangedRate": "357.7600",
+        "reasonEntered": true
+      },
+      "predecessor": {
+        "alias": "C7",
+        "boundarySide": "predecessor",
+        "asOf": "2026-08-15",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "357.7600 أجر لكل شهر",
+            "effectiveRange": "01/07/2015 إلى 16/08/2026",
+            "status": "ended",
+            "primary": true,
+            "allowanceBadge": "بدل شخصي 30.0000"
+          }
+        ],
+        "allowanceRows": [
+          {
+            "scope": "بدل شخصي",
+            "amount": "30.0000",
+            "validity": "01/08/2026 — 16/08/2026",
+            "note": "QP-1 recurring allowance window retest"
+          }
+        ],
+        "auditHistoryVisible": false
+      },
+      "successor": {
+        "alias": "C7",
+        "boundarySide": "successor",
+        "asOf": "2026-08-16",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "357.7600 أجر لكل شهر",
+            "effectiveRange": "16/08/2026 مستمر — بلا نهاية",
+            "status": "active",
+            "primary": true,
+            "allowanceBadge": "بدل شخصي 30.0000"
+          }
+        ],
+        "allowanceRows": [
+          {
+            "scope": "بدل شخصي",
+            "amount": "30.0000",
+            "validity": "16/08/2026 — مستمر",
+            "note": "QP-1 recurring allowance window retest"
+          }
+        ],
+        "auditHistoryVisible": false
+      }
+    },
+    "C4": {
+      "amend": {
+        "alias": "C4",
+        "http": 201,
+        "memoDate": "2026-07-31",
+        "effectiveFrom": "2026-08-01",
+        "unchangedRate": "260.0000",
+        "reasonEntered": true
+      },
+      "predecessor": {
+        "alias": "C4",
+        "boundarySide": "predecessor",
+        "asOf": "2026-07-31",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "260.0000 أجر لكل شهر",
+            "effectiveRange": "01/03/2023 إلى 01/08/2026",
+            "status": "ended",
+            "primary": true,
+            "allowanceBadge": "—"
+          }
+        ],
+        "allowanceRows": [],
+        "auditHistoryVisible": false
+      },
+      "successor": {
+        "alias": "C4",
+        "boundarySide": "successor",
+        "asOf": "2026-08-01",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "260.0000 أجر لكل شهر",
+            "effectiveRange": "01/08/2026 مستمر — بلا نهاية",
+            "status": "active",
+            "primary": true,
+            "allowanceBadge": "بدل شخصي 30.0000"
+          }
+        ],
+        "allowanceRows": [
+          {
+            "scope": "بدل شخصي",
+            "amount": "30.0000",
+            "validity": "01/08/2026 — مستمر",
+            "note": "QP-1 recurring allowance window retest"
+          }
+        ],
+        "auditHistoryVisible": false
+      }
+    },
+    "C1": {
+      "allowanceAmend": {
+        "alias": "C1",
+        "http": 201,
+        "effectiveFrom": "2026-08-16",
+        "oldAmount": "30.0000",
+        "newAmount": "40.0000",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "357.7600 أجر لكل شهر",
+            "effectiveRange": "01/04/2022 مستمر — بلا نهاية",
+            "status": "active",
+            "primary": true,
+            "allowanceBadge": "بدل شخصي 30.0000"
+          }
+        ],
+        "before": [
+          {
+            "scope": "بدل شخصي",
+            "amount": "30.0000",
+            "validity": "01/08/2026 — مستمر",
+            "note": "QP-1 recurring allowance window retest"
+          }
+        ],
+        "reasonEntered": true
+      },
+      "predecessorAmount": {
+        "alias": "C1",
+        "boundarySide": "old allowance amount",
+        "asOf": "2026-08-15",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "357.7600 أجر لكل شهر",
+            "effectiveRange": "01/04/2022 مستمر — بلا نهاية",
+            "status": "active",
+            "primary": true,
+            "allowanceBadge": "بدل شخصي 30.0000"
+          }
+        ],
+        "allowanceRows": [
+          {
+            "scope": "بدل شخصي",
+            "amount": "30.0000",
+            "validity": "01/08/2026 — 16/08/2026",
+            "note": "QP-1 recurring allowance window retest"
+          },
+          {
+            "scope": "بدل شخصيمنتهٍ",
+            "amount": "40.0000",
+            "validity": "16/08/2026 — مستمر",
+            "note": "QP-1 recurring allowance window retest"
+          }
+        ],
+        "auditHistoryVisible": false
+      },
+      "successorAmount": {
+        "alias": "C1",
+        "boundarySide": "new allowance amount",
+        "asOf": "2026-08-16",
+        "contracts": [
+          {
+            "attendanceType": "شهري",
+            "rate": "357.7600 أجر لكل شهر",
+            "effectiveRange": "01/04/2022 مستمر — بلا نهاية",
+            "status": "active",
+            "primary": true,
+            "allowanceBadge": "بدل شخصي 40.0000"
+          }
+        ],
+        "allowanceRows": [
+          {
+            "scope": "بدل شخصيمنتهٍ",
+            "amount": "30.0000",
+            "validity": "01/08/2026 — 16/08/2026",
+            "note": "QP-1 recurring allowance window retest"
+          },
+          {
+            "scope": "بدل شخصي",
+            "amount": "40.0000",
+            "validity": "16/08/2026 — مستمر",
+            "note": "QP-1 recurring allowance window retest"
+          }
+        ],
+        "auditHistoryVisible": false
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-OT-AUTH",
+  "readOnly": true,
+  "days": [
+    {
+      "alias": "QA-E01",
+      "date": "2026-07-10",
+      "cellText": "13",
+      "recordPresent": true,
+      "detail": "تفصيل اليوم — يوم 10\nإغلاق\nفعلي\n13.0\nأساسي\n6.6\nإضافي مفوَّض\n0.0\nإضافي غير مفوَّض\n0.0\nراحة\n0.0\nعطلة\n6.4\nلماذا هذا الرقم؟",
+      "why": "لماذا هذا الرقم؟",
+      "screenshotKey": "C-AC1-QA-E01-2026-07-10-holiday-boundary"
+    },
+    {
+      "alias": "QA-E02",
+      "date": "2026-07-04",
+      "cellText": "11.5",
+      "recordPresent": true,
+      "detail": "تفصيل اليوم — يوم 4\nإغلاق\nفعلي\n11.5\nأساسي\n11.5\nإضافي مفوَّض\n0.0\nإضافي غير مفوَّض\n0.0\nراحة\n0.0\nعطلة\n0.0\nلماذا هذا الرقم؟",
+      "why": "لماذا هذا الرقم؟",
+      "screenshotKey": "C-AC1-QA-E02-2026-07-04-correction"
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-13",
+      "cellText": "12.3",
+      "recordPresent": true,
+      "detail": "تفصيل اليوم — يوم 13\nإغلاق\nفعلي\n12.3\nأساسي\n0.0\nإضافي مفوَّض\n0.0\nإضافي غير مفوَّض\n0.0\nراحة\n12.3\nعطلة\n0.0\nلماذا هذا الرقم؟",
+      "why": "لماذا هذا الرقم؟",
+      "screenshotKey": "C-AC1-QA-E03-2026-07-13-rest-day"
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-25",
+      "cellText": "18.3",
+      "recordPresent": true,
+      "detail": "تفصيل اليوم — يوم 25\nإغلاق\nفعلي\n18.3\nأساسي\n12.0\nإضافي مفوَّض\n6.3\nإضافي غير مفوَّض\n0.0\nراحة\n0.0\nعطلة\n0.0\nلماذا هذا الرقم؟",
+      "why": "لماذا هذا الرقم؟",
+      "screenshotKey": "C-AC1-QA-E03-2026-07-25-authorised-ot"
+    },
+    {
+      "alias": "QA-E04",
+      "date": "2026-07-22",
+      "cellText": "12",
+      "recordPresent": true,
+      "detail": "تفصيل اليوم — يوم 22\nإغلاق\nفعلي\n12.0\nأساسي\n12.0\nإضافي مفوَّض\n0.0\nإضافي غير مفوَّض\n0.0\nراحة\n0.0\nعطلة\n0.0\nلماذا هذا الرقم؟",
+      "why": "لماذا هذا الرقم؟",
+      "screenshotKey": "C-AC1-QA-E04-2026-07-22-pairing-defect"
+    }
+  ]
+}

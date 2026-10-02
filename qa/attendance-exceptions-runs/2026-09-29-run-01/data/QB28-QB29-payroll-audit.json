@@ -1,0 +1,240 @@
+{
+  "2026-06": {
+    "month": "2026-06",
+    "run": {
+      "id": "01M3Q5GR33RZ983774HQEZKFBV",
+      "status": "محجوب",
+      "halts": [
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف QP1-E03 تجريبي88163سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف QP1-E04 تجريبي88164سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "موظف QP1-E06 تجريبي88166سجّل القرار",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        }
+      ],
+      "response": {
+        "run_id": "01M3Q5GR33RZ983774HQEZKFBV",
+        "job_id": "01M3Q5GR33RZ983774HQEZKFBV"
+      }
+    },
+    "readinessError": {
+      "failureClass": "harness",
+      "message": "No P-11 period for التعدين — شفت A 2026-06."
+    }
+  },
+  "2026-07": {
+    "month": "2026-07",
+    "run": {
+      "id": "01M3Q5GTTESXWRMNQ7JR8GCYK7",
+      "status": "محجوب",
+      "halts": [
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "وعاء ضمان مفقود",
+          "rule": "BR-9d",
+          "person": "[non-cohort]",
+          "queue": "بلا عنصر طابور"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        },
+        {
+          "reason": "صافي سالب",
+          "rule": "BR-9e · INV-12",
+          "person": "[non-cohort]",
+          "queue": "فتح العنصر"
+        }
+      ],
+      "response": {
+        "run_id": "01M3Q5GTTESXWRMNQ7JR8GCYK7",
+        "job_id": "01M3Q5GTTESXWRMNQ7JR8GCYK7"
+      }
+    },
+    "readiness": {
+      "status": "مفتوح",
+      "blockers": [
+        {
+          "key": "unauthorised_overtime:department_head",
+          "text": "عمل إضافي غير مفوَّض— المالك: رئيس القسم— —55حل في T-7"
+        }
+      ],
+      "paymentRun": "لا نسخة دفع لهذه الفترة بعد — لا يمكن اعتماد الإقفال قبل تشغيل نسخة الدفع\n§2.17"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "itemId": "01M3SBRXYFGDEDHYPAGRAN6Q0F",
+  "kind": "midnight_ph_choice",
+  "status": "open",
+  "alias": "QA-E01",
+  "dates": [],
+  "candidateKeys": [],
+  "selectedCandidateForInspection": "basic_first; no decision submitted",
+  "reasonOptions": [
+    {
+      "value": "a1494787f147b17ca4ec5afafc",
+      "label": "خطأ إدخال — تصحيح — RC-01"
+    },
+    {
+      "value": "14376b788909e99f311d6b4ed9",
+      "label": "عطل جهاز البصمة — RC-02"
+    },
+    {
+      "value": "8c5ba92a1d150fddac2db6048c",
+      "label": "موافقة شفوية من مهندس القسم — RC-03"
+    },
+    {
+      "value": "476ccfa68dfe62119ab7d0d541",
+      "label": "نسيان البصمة — إفادة المشرف — RC-04"
+    },
+    {
+      "value": "9540f57fc25b5f5bca6b6a8373",
+      "label": "تعديل بموجب اعتماد العميل — RC-05"
+    },
+    {
+      "value": "ed630f0c0a67db0b50a4952b89",
+      "label": "مغادرة مأذونة — RC-06"
+    },
+    {
+      "value": "33c72d3b562fbb7db72f65edd7",
+      "label": "لم تُسجَّل بصمة — RC-11"
+    },
+    {
+      "value": "fff7397203fe112b9c4d0ae1a9",
+      "label": "عمل خارج الموقع / مهمة خارجية — RC-12"
+    },
+    {
+      "value": "a8739bb77614b42228645fc7ee",
+      "label": "تصحيح إداري — RC-13"
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "actor": "U-152",
+  "role": "super_admin",
+  "client_code": "CL-02",
+  "site_code": "JPMC",
+  "site_profile": "PHOSPHATE",
+  "department_code": "JPMC-D01",
+  "shift_types": [
+    {
+      "code": "SH-D12",
+      "window": "06:00-18:00",
+      "action": "reused exact seeded shift"
+    },
+    {
+      "code": "SH-N12",
+      "window": "18:00-06:00",
+      "action": "reused exact seeded shift"
+    },
+    {
+      "code": "QP1-SH-06A",
+      "window": "06:00-12:00",
+      "action": "reused exact seeded shift"
+    },
+    {
+      "code": "QP1-SH-06M",
+      "window": "18:00-00:00",
+      "action": "reused exact seeded shift"
+    }
+  ],
+  "cycles": [
+    {
+      "code": "QP1-C-A2",
+      "length": 14,
+      "anchor": "2026-01-04",
+      "sequence": [
+        {
+          "code": "SH-N12",
+          "days": 7
+        },
+        {
+          "code": null,
+          "days": 7
+        }
+      ],
+      "action": "reused exact cycle"
+    },
+    {
+      "code": "QP1-C-B4",
+      "length": 28,
+      "anchor": "2026-01-01",
+      "sequence": [
+        {
+          "code": "SH-N12",
+          "days": 3
+        },
+        {
+          "code": null,
+          "days": 7
+        },
+        {
+          "code": "QP1-SH-06A",
+          "days": 1
+        },
+        {
+          "code": "SH-D12",
+          "days": 6
+        },
+        {
+          "code": "QP1-SH-06M",
+          "days": 1
+        },
+        {
+          "code": null,
+          "days": 6
+        },
+        {
+          "code": "SH-N12",
+          "days": 4
+        }
+      ],
+      "action": "reused exact cycle"
+    },
+    {
+      "code": "QP1-C-A1",
+      "length": 14,
+      "anchor": "2026-01-04",
+      "sequence": [
+        {
+          "code": "QP1-SH-06A",
+          "days": 1
+        },
+        {
+          "code": "SH-D12",
+          "days": 6
+        },
+        {
+          "code": "QP1-SH-06A",
+          "days": 1
+        },
+        {
+          "code": null,
+          "days": 6
+        }
+      ],
+      "action": "reused exact cycle"
+    }
+  ],
+  "patterns": [
+    {
+      "code": "QP1-P-A2-JUN26",
+      "cycle_code": "QP1-C-A2",
+      "month": "2026-06",
+      "independent_expected_required_hours": 168,
+      "generated_pattern_hours": 168,
+      "action": "reused exact date-range pattern"
+    },
+    {
+      "code": "QP1-P-A2-JUL26",
+      "cycle_code": "QP1-C-A2",
+      "month": "2026-07",
+      "independent_expected_required_hours": 168,
+      "generated_pattern_hours": 168,
+      "action": "reused exact date-range pattern"
+    },
+    {
+      "code": "QP1-P-B4-JUN26",
+      "cycle_code": "QP1-C-B4",
+      "month": "2026-06",
+      "independent_expected_required_hours": 174,
+      "generated_pattern_hours": 186,
+      "action": "reused exact date-range pattern"
+    },
+    {
+      "code": "QP1-P-B4-JUL26",
+      "cycle_code": "QP1-C-B4",
+      "month": "2026-07",
+      "independent_expected_required_hours": 204,
+      "generated_pattern_hours": 204,
+      "action": "reused exact date-range pattern"
+    },
+    {
+      "code": "QP1-P-A1-JUN26",
+      "cycle_code": "QP1-C-A1",
+      "month": "2026-06",
+      "independent_expected_required_hours": 168,
+      "generated_pattern_hours": 168,
+      "action": "reused exact date-range pattern"
+    },
+    {
+      "code": "QP1-P-A1-JUL26",
+      "cycle_code": "QP1-C-A1",
+      "month": "2026-07",
+      "independent_expected_required_hours": 168,
+      "generated_pattern_hours": 168,
+      "action": "reused exact date-range pattern"
+    }
+  ],
+  "assignments": [
+    {
+      "alias": "QP1-E01",
+      "selected_generated_pattern": "QP1-P-A2-JUN26",
+      "persisted_assignment_cycle": "QP1-C-A2",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "action": "reused exact cycle assignment"
+    },
+    {
+      "alias": "QP1-E02",
+      "selected_generated_pattern": "QP1-P-B4-JUN26",
+      "persisted_assignment_cycle": "QP1-C-B4",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "action": "reused exact cycle assignment"
+    },
+    {
+      "alias": "QP1-E03",
+      "selected_generated_pattern": "QP1-P-A1-JUN26",
+      "persisted_assignment_cycle": "QP1-C-A1",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "action": "reused exact cycle assignment"
+    },
+    {
+      "alias": "QP1-E04",
+      "selected_generated_pattern": "QP1-P-A1-JUN26",
+      "persisted_assignment_cycle": "QP1-C-A1",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "action": "reused exact cycle assignment"
+    },
+    {
+      "alias": "QP1-E06",
+      "selected_generated_pattern": "QP1-P-B4-JUN26",
+      "persisted_assignment_cycle": "QP1-C-B4",
+      "valid_from": "2026-06-01",
+      "valid_to": null,
+      "action": "reused exact cycle assignment"
+    }
+  ],
+  "rosterChecks": [
+    {
+      "month": "2026-06",
+      "rows": [
+        {
+          "alias": "QP1-E01",
+          "independent_expected_required_hours": 168,
+          "visible_required_hours": "168.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E02",
+          "independent_expected_required_hours": 174,
+          "visible_required_hours": "174.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E03",
+          "independent_expected_required_hours": 168,
+          "visible_required_hours": "168.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E04",
+          "independent_expected_required_hours": 168,
+          "visible_required_hours": "168.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E06",
+          "independent_expected_required_hours": 174,
+          "visible_required_hours": "174.0",
+          "matched": true
+        }
+      ]
+    },
+    {
+      "month": "2026-07",
+      "rows": [
+        {
+          "alias": "QP1-E01",
+          "independent_expected_required_hours": 168,
+          "visible_required_hours": "168.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E02",
+          "independent_expected_required_hours": 204,
+          "visible_required_hours": "204.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E03",
+          "independent_expected_required_hours": 168,
+          "visible_required_hours": "168.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E04",
+          "independent_expected_required_hours": 168,
+          "visible_required_hours": "168.0",
+          "matched": true
+        },
+        {
+          "alias": "QP1-E06",
+          "independent_expected_required_hours": 204,
+          "visible_required_hours": "204.0",
+          "matched": true
+        }
+      ]
+    }
+  ],
+  "read_only_verification": {
+    "shift_types": 2,
+    "cycles": 3,
+    "patterns": 6,
+    "assignments_covering_june_july": 5,
+    "june_ph": {
+      "recognised": true,
+      "billing_treatment": "as_holiday"
+    }
+  },
+  "calendar": {
+    "june_17_recognised": true,
+    "billing_treatment": "as_holiday",
+    "owner_assumption": "as_holiday set via A-8; source customer workbook has no June holiday treatment"
+  },
+  "r7_readback_matches_independent_expectations": true
+}

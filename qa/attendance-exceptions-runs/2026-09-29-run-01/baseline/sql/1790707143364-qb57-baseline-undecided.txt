@@ -1,0 +1,1 @@
+{"choices" : [{"alias":"QP1-E02","id":"01M3Q29EYY9P9WW2M9AD2PDRYV","kind":"midnight_ph_choice","status":"open","blocks_close":false,"subject_ref":{"attendance_record_id": "01M3Q29EVW270F5W1ABB24QE7Q"}}]}

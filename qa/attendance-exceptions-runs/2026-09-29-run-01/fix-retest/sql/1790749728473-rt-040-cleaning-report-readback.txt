@@ -1,0 +1,1 @@
+{"parsed" : 250, "inserted" : 249, "kept" : 222, "duplicates_collapsed" : 25, "noise_pairs_discarded" : 1, "pairs_created" : 100, "e04_stored_events" : 35, "e04_kept" : 33, "e04_discarded_noise" : 2}

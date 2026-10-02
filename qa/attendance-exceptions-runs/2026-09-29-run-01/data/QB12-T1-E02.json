@@ -1,0 +1,172 @@
+{
+  "before": {
+    "contractId": "01M3PRECHFRB5XCEZH3A6XCKGP",
+    "cellText": "",
+    "recordId": null,
+    "gridCell": {
+      "day": 29,
+      "date": "2026-07-29",
+      "hours": null,
+      "kind": "عمل",
+      "adjusted": false,
+      "corrected": false,
+      "source": null,
+      "crosses_midnight": false,
+      "locked": false,
+      "out_of_roster": false,
+      "out_of_roster_accepted_at": null,
+      "record_id": null,
+      "version": null,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": null,
+      "note": null
+    }
+  },
+  "saved": {
+    "status": 201,
+    "json": {
+      "record": {
+        "id": "01M3Q4GG926G3DX0XT32R9NK1R",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+        "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "department_id": "89972f9bac0ea523cfb6ab9d47",
+        "work_package_id": null,
+        "entry_date": "2026-07-29",
+        "device_seconds": {
+          "seconds": 43200
+        },
+        "payable_seconds": {
+          "seconds": 43200
+        },
+        "source_flag": "يدوي",
+        "corrected": false,
+        "billable": true,
+        "cost_charged_to_department_id": null,
+        "out_of_roster": false,
+        "out_of_roster_accepted_by": null,
+        "out_of_roster_accepted_at": null,
+        "suggested_seconds": null,
+        "punch_pair_id": "01M3Q4GG90SRCEWKKPFX2GDMJX",
+        "manual_in_at": "2026-07-29T03:00:00.000Z",
+        "manual_out_at": "2026-07-29T15:00:00.000Z",
+        "times_unknown": false,
+        "captured_at": "2026-09-29T17:48:27.807Z",
+        "synced_at": "2026-09-29T17:48:27.807Z",
+        "captured_offline": false,
+        "reference_slice_id": null,
+        "stale_reference": false,
+        "status": "captured",
+        "current_station_id": null,
+        "version": 1,
+        "trace_id": null,
+        "created_by": "8818d448799e42f594562a6219",
+        "created_at": "2026-09-29T17:48:27.799Z",
+        "updated_at": "2026-09-29T17:48:27.799Z"
+      },
+      "adjustment": null,
+      "payable": {
+        "attendance_record_id": "01M3Q4GG926G3DX0XT32R9NK1R",
+        "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+        "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+        "entry_date": "2026-07-29",
+        "device_seconds": {
+          "seconds": 43200
+        },
+        "rounding": {
+          "rule_id": "34c2eb6212deac6c3800bcc6a7",
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "granularity": "nearest_quarter",
+          "applied_at": "per_day",
+          "applied": true,
+          "from": {
+            "seconds": 43200
+          },
+          "to": {
+            "seconds": 43200
+          },
+          "delta": {
+            "seconds": 0
+          }
+        },
+        "adjustments": [
+          {
+            "attendance_adjustment_id": "01M3Q4GG9PKY4WRJGF3QEY3B7N",
+            "ordinal": 1,
+            "kind": "grace",
+            "from_seconds": {
+              "seconds": 0
+            },
+            "to_seconds": {
+              "seconds": 0
+            },
+            "delta": {
+              "seconds": 0
+            },
+            "running_seconds": {
+              "seconds": 43200
+            },
+            "reason_code_id": null,
+            "reason_code_ar": null,
+            "note": null,
+            "rule_id": "2d967173b083d290fb0c714dfd",
+            "override_id": null,
+            "actor_id": null,
+            "actor_name_ar": null,
+            "approved_by": null,
+            "at": "2026-09-29T17:48:27.799Z",
+            "ceiling": null,
+            "above_ceiling": false
+          }
+        ],
+        "out_of_roster_gate": {
+          "out_of_roster": false,
+          "accepted_by": null,
+          "accepted_at": null,
+          "withheld_seconds": {
+            "seconds": 0
+          }
+        },
+        "payable_seconds": {
+          "seconds": 43200
+        },
+        "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+        "provisional": true,
+        "computed_at": "2026-09-29T17:48:27.838Z",
+        "trace_id": "01M3Q4GG9YHNMFNHG6Z6AJ4HPK"
+      },
+      "trace_id": "01M3Q4GG9YHNMFNHG6Z6AJ4HPK"
+    },
+    "cellText": ""
+  },
+  "after": {
+    "contractId": "01M3PRECHFRB5XCEZH3A6XCKGP",
+    "cellText": "12",
+    "recordId": "01M3Q4GG926G3DX0XT32R9NK1R",
+    "gridCell": {
+      "day": 29,
+      "date": "2026-07-29",
+      "hours": "12",
+      "kind": "عمل",
+      "adjusted": false,
+      "corrected": false,
+      "source": "يدوي",
+      "crosses_midnight": false,
+      "locked": false,
+      "out_of_roster": false,
+      "out_of_roster_accepted_at": null,
+      "record_id": "01M3Q4GG926G3DX0XT32R9NK1R",
+      "version": 1,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": null,
+      "note": null
+    }
+  },
+  "error": {
+    "failureClass": "environment",
+    "message": "Guarded psql command exited with status 1; credentials and SQL text were omitted."
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "june15to18": [
+    {
+      "alias": "QP1-E01",
+      "entry_date": "2026-06-17",
+      "roster_day_kind": "rest",
+      "actual_seconds": 47700,
+      "basic_seconds": 0,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 47700,
+      "holiday_seconds": 0,
+      "ph_allowance_seconds": 0,
+      "midnight_split_applied": false,
+      "midnight_split_source": null,
+      "device_seconds": 47400,
+      "payable_seconds": 47700,
+      "status": "captured"
+    },
+    {
+      "alias": "QP1-E02",
+      "entry_date": "2026-06-16",
+      "roster_day_kind": "work",
+      "actual_seconds": 46800,
+      "basic_seconds": 20220,
+      "overtime_seconds": 3600,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 22980,
+      "ph_allowance_seconds": 0,
+      "midnight_split_applied": true,
+      "midnight_split_source": "basic_first",
+      "device_seconds": 46860,
+      "payable_seconds": 46800,
+      "status": "captured"
+    },
+    {
+      "alias": "QP1-E02",
+      "entry_date": "2026-06-17",
+      "roster_day_kind": "public_holiday",
+      "actual_seconds": 45900,
+      "basic_seconds": 22920,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 22980,
+      "ph_allowance_seconds": 0,
+      "midnight_split_applied": true,
+      "midnight_split_source": "overtime_first",
+      "device_seconds": 45960,
+      "payable_seconds": 45900,
+      "status": "captured"
+    },
+    {
+      "alias": "QP1-E06",
+      "entry_date": "2026-06-15",
+      "roster_day_kind": "work",
+      "actual_seconds": 131400,
+      "basic_seconds": 43200,
+      "overtime_seconds": 88200,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 0,
+      "ph_allowance_seconds": 0,
+      "midnight_split_applied": false,
+      "midnight_split_source": null,
+      "device_seconds": 131640,
+      "payable_seconds": 131400,
+      "status": "captured"
+    }
+  ],
+  "allHoliday": [
+    {
+      "alias": "QP1-E02",
+      "entry_date": "2026-06-16",
+      "roster_day_kind": "work",
+      "actual_seconds": 46800,
+      "basic_seconds": 20220,
+      "overtime_seconds": 3600,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 22980,
+      "ph_allowance_seconds": 0,
+      "midnight_split_applied": true,
+      "midnight_split_source": "basic_first",
+      "device_seconds": 46860,
+      "payable_seconds": 46800,
+      "status": "captured"
+    },
+    {
+      "alias": "QP1-E02",
+      "entry_date": "2026-06-17",
+      "roster_day_kind": "public_holiday",
+      "actual_seconds": 45900,
+      "basic_seconds": 22920,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 22980,
+      "ph_allowance_seconds": 0,
+      "midnight_split_applied": true,
+      "midnight_split_source": "overtime_first",
+      "device_seconds": 45960,
+      "payable_seconds": 45900,
+      "status": "captured"
+    }
+  ],
+  "phantom": [],
+  "counts": {
+    "classified": 87,
+    "holidayRows": 2,
+    "julyHolidayRows": 0
+  }
+}

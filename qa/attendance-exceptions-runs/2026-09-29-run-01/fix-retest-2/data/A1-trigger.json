@@ -1,0 +1,118 @@
+{
+  "fixture": {
+    "holiday": {
+      "date": "2026-06-17",
+      "confirmed": true,
+      "active": true
+    },
+    "client": {
+      "code": "CL-02",
+      "name": "شركة مناجم الفوسفات الأردنية",
+      "recognised": true,
+      "billing_treatment": "as_holiday"
+    }
+  },
+  "action": "A-8 unrecognise then re-recognise 17 June 2026 for CL-02 via UI",
+  "list": {
+    "year": 2026,
+    "holiday": "رأس السنة الهجرية"
+  },
+  "off": {
+    "holiday": "17/06/2026",
+    "client": "شركة مناجم الفوسفات الأردنية",
+    "recognised": false
+  },
+  "offState": {
+    "recognised": false,
+    "day": {
+      "rest_day_seconds": 47700,
+      "holiday_seconds": 0,
+      "midnight_split_applied": false
+    }
+  },
+  "on": {
+    "holiday": "17/06/2026",
+    "client": "شركة مناجم الفوسفات الأردنية",
+    "recognised": true
+  },
+  "after": {
+    "recognised": true,
+    "day": {
+      "entry_date": "2026-06-17",
+      "actual_seconds": 47700,
+      "basic_seconds": 0,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 23760,
+      "holiday_seconds": 23940,
+      "midnight_split_applied": true,
+      "midnight_split_source": "overtime_first"
+    },
+    "items": [
+      {
+        "id": "01M3REK75GMHZXKT4BRRKX6GA7",
+        "kind": "midnight_ph_choice",
+        "status": "open",
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 0,
+              "restDay": 47700,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 47700
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 0,
+              "holiday": 0,
+              "restDay": 47700,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "actualSeconds": 47700
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 0,
+            "holiday": 23940,
+            "restDay": 23760,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computed_basic_first": {
+            "basic": 0,
+            "holiday": 23940,
+            "restDay": 23760,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "0",
+            "overtime_first": "0"
+          },
+          "computedOvertimeFirst": {
+            "basic": 0,
+            "holiday": 23940,
+            "restDay": 23760,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 0,
+            "holiday": 23940,
+            "restDay": 23760,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        }
+      }
+    ]
+  }
+}

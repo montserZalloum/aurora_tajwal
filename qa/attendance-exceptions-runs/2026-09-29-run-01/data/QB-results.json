@@ -1,0 +1,3372 @@
+{
+  "stage": "QB01",
+  "state": "lane_b_delta2_executed",
+  "expectations_frozen": true,
+  "product_observations_started": true,
+  "expected": {
+    "frozen_before_product_observation": true,
+    "source": "data/oracle-qp1.json + written requirements/spec/PRD/PD rules and QA02/QA03/QA05/QA08 configured readbacks",
+    "matrix_sha256": "9f6e0edc90a931aa1748c132a58f278bb8d274ca4f178c93d39ec2d1f4cec447",
+    "batch1": {
+      "worksheet_rows": 264,
+      "punch_rows": 250,
+      "per_alias": {
+        "QP1-E01": {
+          "raw": 28,
+          "kept": 28,
+          "pairs": 14,
+          "orphans": 0,
+          "unpaired": 0,
+          "expected_queue_kinds": {},
+          "expected_cleaning": {
+            "collapsed_duplicate_rows": [],
+            "discarded_noise_rows": [],
+            "noise_pair_rows": []
+          }
+        },
+        "QP1-E02": {
+          "raw": 35,
+          "kept": 35,
+          "pairs": 17,
+          "orphans": 1,
+          "unpaired": 0,
+          "expected_queue_kinds": {
+            "orphan_out": 1
+          },
+          "expected_cleaning": {
+            "collapsed_duplicate_rows": [],
+            "discarded_noise_rows": [],
+            "noise_pair_rows": []
+          }
+        },
+        "QP1-E03": {
+          "raw": 40,
+          "kept": 40,
+          "pairs": 20,
+          "orphans": 0,
+          "unpaired": 0,
+          "expected_queue_kinds": {},
+          "expected_cleaning": {
+            "collapsed_duplicate_rows": [],
+            "discarded_noise_rows": [],
+            "noise_pair_rows": []
+          }
+        },
+        "QP1-E04": {
+          "raw": 37,
+          "kept": 33,
+          "pairs": 16,
+          "orphans": 0,
+          "unpaired": 1,
+          "expected_queue_kinds": {
+            "unpaired_punch": 1
+          },
+          "expected_cleaning": {
+            "collapsed_duplicate_rows": [
+              1678,
+              1676
+            ],
+            "discarded_noise_rows": [
+              1683,
+              1682
+            ],
+            "noise_pair_rows": [
+              [
+                1683,
+                1682
+              ]
+            ]
+          }
+        },
+        "QP1-E05": {
+          "raw": 52,
+          "kept": 47,
+          "pairs": 17,
+          "orphans": 1,
+          "unpaired": 12,
+          "expected_queue_kinds": {
+            "orphan_out": 1,
+            "unpaired_punch": 12
+          },
+          "expected_cleaning": {
+            "collapsed_duplicate_rows": [
+              1476,
+              1471,
+              1464,
+              1456,
+              1447
+            ],
+            "discarded_noise_rows": [],
+            "noise_pair_rows": []
+          }
+        },
+        "QP1-E06": {
+          "raw": 58,
+          "kept": 39,
+          "pairs": 16,
+          "orphans": 0,
+          "unpaired": 7,
+          "expected_queue_kinds": {
+            "unpaired_punch": 7
+          },
+          "expected_cleaning": {
+            "collapsed_duplicate_rows": [
+              409,
+              406,
+              403,
+              401,
+              399,
+              397,
+              392,
+              389,
+              385,
+              382,
+              380,
+              374,
+              370,
+              366,
+              364,
+              362,
+              359,
+              358,
+              353
+            ],
+            "discarded_noise_rows": [],
+            "noise_pair_rows": []
+          }
+        }
+      }
+    },
+    "batch2": {
+      "worksheet_rows": 16,
+      "punch_rows": 8,
+      "source_cases": [
+        "QP1-D-MIDNIGHT-PH-WORKDAY-TO-PH",
+        "QP1-D-MIDNIGHT-PH-PH-TO-WORKDAY",
+        "QP1-D-MIDNIGHT-PH-REST",
+        "QP1-D-OVER20H-DATE-ONLY"
+      ]
+    },
+    "calculation_note": "Expectations were copied from the independent oracle before opening the import UI; no product result has been read.",
+    "fixture_correction": "QB02 changed structural worksheet rows only; source punch/event and oracle arithmetic values unchanged."
+  },
+  "observations": {
+    "QP1-T5-BATCH1": {
+      "caseId": "QP1-T5-BATCH1",
+      "alias": "QP1-E01…E06",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804: 774–805, 1002–1042, 1043–1086, 1670–1708, 1422–1479, 347–412",
+      "expected": {
+        "punchRows": 250,
+        "perAlias": {
+          "QP1-E01": {
+            "raw": 28,
+            "pairs": 14
+          },
+          "QP1-E02": {
+            "raw": 35,
+            "pairs": 17
+          },
+          "QP1-E03": {
+            "raw": 40,
+            "pairs": 20
+          },
+          "QP1-E04": {
+            "raw": 37,
+            "pairs": 16
+          },
+          "QP1-E05": {
+            "raw": 52,
+            "pairs": 17
+          },
+          "QP1-E06": {
+            "raw": 58,
+            "pairs": 16
+          }
+        }
+      },
+      "observed": {
+        "preview": {
+          "rows": 250,
+          "valid": 250,
+          "invalid": 0,
+          "canConfirm": true,
+          "errors": []
+        },
+        "confirmation": {
+          "httpStatus": 200,
+          "result": "accepted",
+          "batchId": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+          "batchStatus": "completed",
+          "sourceFileName": "QP1-batch-1-july.xlsx",
+          "rowCount": 250,
+          "insertedCount": 249,
+          "quarantinedCount": 47,
+          "visibleAfterConfirm": true
+        },
+        "reportTotals": {
+          "parsed_rows": 250,
+          "physical_rows": 264,
+          "rows_rejected": 0,
+          "punch_events_inserted": 249,
+          "punch_events_already_present": 1,
+          "kept": 222,
+          "duplicates_collapsed": 25,
+          "noise_punches_discarded": 2,
+          "noise_pairs_discarded": 1,
+          "pairs_created": 100,
+          "unpaired_punches_queued": 20,
+          "orphan_outs_queued": 3,
+          "over_20h_spans_flagged": 0,
+          "punch_state_breaches_monitored": 23,
+          "filo_night_repairs": 0,
+          "punches_quarantined": 47,
+          "foreign_candidates": 0,
+          "department_string_mismatches": 0,
+          "parse_warnings": 0
+        },
+        "perAlias": {
+          "QP1-E01": {
+            "raw": 28,
+            "states": {
+              "kept": 28
+            },
+            "pairs": 14,
+            "unresolvedBadges": 0
+          },
+          "QP1-E02": {
+            "raw": 35,
+            "states": {
+              "kept": 35
+            },
+            "pairs": 17,
+            "unresolvedBadges": 0
+          },
+          "QP1-E03": {
+            "raw": 40,
+            "states": {
+              "kept": 40
+            },
+            "pairs": 20,
+            "unresolvedBadges": 0
+          },
+          "QP1-E04": {
+            "raw": 35,
+            "states": {
+              "discarded_noise": 2,
+              "kept": 33
+            },
+            "pairs": 17,
+            "unresolvedBadges": 0
+          },
+          "QP1-E06": {
+            "raw": 39,
+            "states": {
+              "kept": 39
+            },
+            "pairs": 15,
+            "unresolvedBadges": 0
+          },
+          "QP1-E05": {
+            "raw": 72,
+            "states": {
+              "collapsed_duplicate": 25,
+              "kept": 47
+            },
+            "pairs": 17,
+            "unresolvedBadges": 3
+          }
+        },
+        "unknownE05DeferredUntilMapping": true,
+        "download": {
+          "offered": true,
+          "downloaded": false,
+          "suggestedFilename": null,
+          "visibleMessage": null
+        }
+      },
+      "difference": "Frozen E06 two-pair expectation corrected by phase-3 §2.6: first OUT clears pending and second OUT is orphan; product one pair and queued residue match. Other alias import counts match.",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/import",
+      "action": "preview and confirm July BioTime batch 1; read cleaning report, attempt download, reload",
+      "evidence": [
+        "screenshots/QB02-T5-batch1-result.png",
+        "screenshots/QB02-T5-batch1-cleaning.png",
+        "data/QB02-T5-batch1-readonly-verification.txt",
+        "data/QB42-E06-July17-diagnostic-readonly-verification.txt"
+      ]
+    },
+    "QP1-T5-CLEAN-E04": {
+      "caseId": "QP1-T5-CLEAN-E04",
+      "alias": "QP1-E04",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804: 1670–1708",
+      "expected": {
+        "raw": 37,
+        "kept": 33,
+        "pairs": 16,
+        "unpaired": 1,
+        "duplicateRows": 2,
+        "noiseRows": 2
+      },
+      "observed": {
+        "alias": {
+          "raw": 35,
+          "states": {
+            "discarded_noise": 2,
+            "kept": 33
+          },
+          "pairs": 17,
+          "unresolvedBadges": 0
+        },
+        "reportTotals": {
+          "parsed_rows": 250,
+          "physical_rows": 264,
+          "rows_rejected": 0,
+          "punch_events_inserted": 249,
+          "punch_events_already_present": 1,
+          "kept": 222,
+          "duplicates_collapsed": 25,
+          "noise_punches_discarded": 2,
+          "noise_pairs_discarded": 1,
+          "pairs_created": 100,
+          "unpaired_punches_queued": 20,
+          "orphan_outs_queued": 3,
+          "over_20h_spans_flagged": 0,
+          "punch_state_breaches_monitored": 23,
+          "filo_night_repairs": 0,
+          "punches_quarantined": 47,
+          "foreign_candidates": 0,
+          "department_string_mismatches": 0,
+          "parse_warnings": 0
+        },
+        "reportRules": [
+          {
+            "rule": "noise_pair",
+            "action": "discarded",
+            "actionCount": 1,
+            "punchCount": 2
+          },
+          {
+            "rule": "orphan",
+            "action": "queued",
+            "actionCount": 1,
+            "punchCount": 24
+          },
+          {
+            "rule": "punch_state_breach",
+            "action": "monitored",
+            "actionCount": 1,
+            "punchCount": 23
+          },
+          {
+            "rule": "roster_aware_pair",
+            "action": "paired",
+            "actionCount": 1,
+            "punchCount": 2
+          },
+          {
+            "rule": "same_state_duplicate",
+            "action": "collapsed",
+            "actionCount": 1,
+            "punchCount": 25
+          }
+        ]
+      },
+      "difference": "Roster-window rescue of the available OUT is permitted by phase-3 §2.6 / PD-342; no manual pair offered.",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/import",
+      "action": "read E04 cleaning outcome",
+      "evidence": [
+        "screenshots/QB02-T5-batch1-cleaning.png",
+        "data/QB02-T5-batch1-readonly-verification.txt"
+      ]
+    },
+    "QP1-T5-DUPLICATE": {
+      "caseId": "QP1-T5-DUPLICATE",
+      "alias": "QP1-E01…E06",
+      "sourceType": "REAL",
+      "sourceRows": "same batch-1 pseudonymised workbook",
+      "expected": {
+        "duplicateRefused": true,
+        "batchCount": 1
+      },
+      "observed": {
+        "warning": true,
+        "refusedAtPreview": true,
+        "confirmationResult": null,
+        "batchCount": 1
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/import",
+      "action": "re-upload identical file once and observe duplicate refusal",
+      "evidence": [
+        "screenshots/QB03-T5-duplicate-refusal.png",
+        "data/QB03-T5-duplicate-readonly-verification.txt"
+      ]
+    },
+    "QP1-T5-BATCH2": {
+      "caseId": "QP1-T5-BATCH2",
+      "alias": "QP1-E01/E02/E06",
+      "sourceType": "DERIVED",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804: 799/798, 1021/1020, 1019/1018, 356/354 (date-only June shift)",
+      "expected": {
+        "punchRows": 8,
+        "batchCount": 1,
+        "June17Recognized": true
+      },
+      "observed": {
+        "preview": {
+          "rows": 8,
+          "valid": 8,
+          "invalid": 0,
+          "canConfirm": true,
+          "errors": []
+        },
+        "confirmation": {
+          "httpStatus": 200,
+          "result": "accepted",
+          "batchId": "01M3Q29ETAC18SVEQQ2V068H8N",
+          "batchStatus": "completed",
+          "sourceFileName": "QP1-batch-2-derived-june.xlsx",
+          "rowCount": 8,
+          "insertedCount": 8,
+          "quarantinedCount": 0,
+          "visibleAfterConfirm": true
+        },
+        "reportTotals": {
+          "parsed_rows": 8,
+          "physical_rows": 16,
+          "rows_rejected": 0,
+          "punch_events_inserted": 8,
+          "punch_events_already_present": 0,
+          "kept": 8,
+          "duplicates_collapsed": 0,
+          "noise_punches_discarded": 0,
+          "noise_pairs_discarded": 0,
+          "pairs_created": 4,
+          "unpaired_punches_queued": 0,
+          "orphan_outs_queued": 0,
+          "over_20h_spans_flagged": 1,
+          "punch_state_breaches_monitored": 0,
+          "filo_night_repairs": 0,
+          "punches_quarantined": 0,
+          "foreign_candidates": 0,
+          "department_string_mismatches": 0,
+          "parse_warnings": 0
+        },
+        "batchCount": 1,
+        "queue": [
+          {
+            "alias": "QP1-E04",
+            "kind": "unauthorised_overtime",
+            "status": "open",
+            "item_count": 5,
+            "close_blocking_count": 5
+          },
+          {
+            "alias": "UNRESOLVED",
+            "kind": "unpaired_punch",
+            "status": "open",
+            "item_count": 12,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "UNRESOLVED",
+            "kind": "orphan_out",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E04",
+            "kind": "roster_mismatch",
+            "status": "open",
+            "item_count": 2,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E04",
+            "kind": "over_16h_person_day",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E02",
+            "kind": "roster_mismatch",
+            "status": "open",
+            "item_count": 2,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E02",
+            "kind": "midnight_ph_choice",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "roster_mismatch",
+            "status": "open",
+            "item_count": 3,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "over_16h_person_day",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E03",
+            "kind": "over_16h_person_day",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E02",
+            "kind": "unauthorised_overtime",
+            "status": "open",
+            "item_count": 15,
+            "close_blocking_count": 15
+          },
+          {
+            "alias": "QP1-E01",
+            "kind": "unauthorised_overtime",
+            "status": "open",
+            "item_count": 14,
+            "close_blocking_count": 14
+          },
+          {
+            "alias": "QP1-E02",
+            "kind": "orphan_out",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E01",
+            "kind": "roster_mismatch",
+            "status": "open",
+            "item_count": 2,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "UNRESOLVED",
+            "kind": "unknown_badge",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "unpaired_punch",
+            "status": "open",
+            "item_count": 8,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "orphan_out",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "unauthorised_overtime",
+            "status": "open",
+            "item_count": 13,
+            "close_blocking_count": 13
+          },
+          {
+            "alias": "QP1-E03",
+            "kind": "unauthorised_overtime",
+            "status": "open",
+            "item_count": 9,
+            "close_blocking_count": 9
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "over_24h_person_day",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E03",
+            "kind": "roster_mismatch",
+            "status": "open",
+            "item_count": 2,
+            "close_blocking_count": 0
+          },
+          {
+            "alias": "QP1-E06",
+            "kind": "over_20h_span",
+            "status": "open",
+            "item_count": 1,
+            "close_blocking_count": 0
+          }
+        ]
+      },
+      "difference": "none for import count; case classifications judged in later QB stages",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/import",
+      "action": "preview and confirm derived June batch 2; reload cleaning report",
+      "evidence": [
+        "screenshots/QB04-T5-batch2-result.png",
+        "screenshots/QB04-T5-batch2-cleaning.png",
+        "data/QB04-T5-batch2-readonly-verification.txt"
+      ]
+    },
+    "QP1-D-MIDNIGHT-PH-WORKDAY-TO-PH": {
+      "caseId": "QP1-D-MIDNIGHT-PH-WORKDAY-TO-PH",
+      "alias": "QP1-E02",
+      "sourceType": "DERIVED",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 1021/1020, date shifted to 16–17 June",
+      "expected": {
+        "actualSeconds": 46800,
+        "holidaySeconds": 22980,
+        "basicFirst": {
+          "basicSeconds": 20220,
+          "overtimeSeconds": 3600
+        },
+        "queueCleared": false,
+        "queueResolved": true
+      },
+      "observed": {
+        "before": {
+          "id": "01M3Q29EYY9P9WW2M9AD2PDRYV",
+          "evidence": {
+            "firstPass": {
+              "buckets": {
+                "basic": 43200,
+                "holiday": 0,
+                "restDay": 0,
+                "overtime": 3600,
+                "phAllowance": 0
+              },
+              "actualSeconds": 46800
+            },
+            "first_pass": {
+              "buckets": {
+                "basic": 43200,
+                "holiday": 0,
+                "restDay": 0,
+                "overtime": 3600,
+                "phAllowance": 0
+              },
+              "actualSeconds": 46800
+            },
+            "defaultSource": "overtime_first",
+            "default_source": "overtime_first",
+            "computedBasicFirst": {
+              "basic": 20220,
+              "holiday": 22980,
+              "restDay": 0,
+              "overtime": 3600,
+              "phAllowance": 0
+            },
+            "weightedHoursDelta": {
+              "basic_first": "-3.1916666666666666667",
+              "overtime_first": "3.1916666666666666667"
+            },
+            "computed_basic_first": {
+              "basic": 20220,
+              "holiday": 22980,
+              "restDay": 0,
+              "overtime": 3600,
+              "phAllowance": 0
+            },
+            "weighted_hours_delta": {
+              "basic_first": "-3.1916666666666666667",
+              "overtime_first": "3.1916666666666666667"
+            },
+            "computedOvertimeFirst": {
+              "basic": 23820,
+              "holiday": 22980,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            },
+            "computed_overtime_first": {
+              "basic": 23820,
+              "holiday": 22980,
+              "restDay": 0,
+              "overtime": 0,
+              "phAllowance": 0
+            }
+          },
+          "status": "open"
+        },
+        "decision": {
+          "status": 200,
+          "json": {
+            "decision": {
+              "id": "01M3Q3C25JQPD6XJ53VH2M31YP",
+              "legal_entity_id": "00000000000000000000000000",
+              "day_classification_id": "01M3Q29EYM8RZZ5ZVYQKJK0KMK",
+              "review_item_id": "01M3Q29EYY9P9WW2M9AD2PDRYV",
+              "first_pass": {
+                "actualSeconds": 46800,
+                "buckets": {
+                  "basic": 43200,
+                  "overtime": 3600,
+                  "restDay": 0,
+                  "holiday": 0,
+                  "phAllowance": 0
+                }
+              },
+              "computed_overtime_first": {
+                "basic": 23820,
+                "overtime": 0,
+                "restDay": 0,
+                "holiday": 22980,
+                "phAllowance": 0
+              },
+              "computed_basic_first": {
+                "basic": 20220,
+                "overtime": 3600,
+                "restDay": 0,
+                "holiday": 22980,
+                "phAllowance": 0
+              },
+              "weighted_hours_delta": {
+                "overtime_first": "3.1916666666666666667",
+                "basic_first": "-3.1916666666666666667"
+              },
+              "priced_delta": null,
+              "default_source": "overtime_first",
+              "chosen_source": "basic_first",
+              "decided_by": "8818d448799e42f594562a6219",
+              "decided_at": "2026-09-29T17:28:33.714Z",
+              "reason_code_id": "a8739bb77614b42228645fc7ee",
+              "note": null,
+              "superseded_at": null,
+              "superseded_by": null
+            },
+            "day_classification": {
+              "id": "01M3Q29EYM8RZZ5ZVYQKJK0KMK",
+              "legal_entity_id": "00000000000000000000000000",
+              "attendance_record_id": "01M3Q29EVW270F5W1ABB24QE7Q",
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+              "entry_date": "2026-06-16",
+              "roster_seconds": 43200,
+              "roster_day_kind": "work",
+              "actual_seconds": 46800,
+              "basic_seconds": 20220,
+              "overtime_seconds": 3600,
+              "rest_day_seconds": 0,
+              "holiday_seconds": 22980,
+              "ph_allowance_seconds": 0,
+              "authorised_overtime_seconds": 0,
+              "unauthorised_overtime_seconds": 3600,
+              "midnight_split_applied": true,
+              "midnight_split_source": "basic_first",
+              "rule_set_id": "bb972d7eb886d0b68320bf2da8",
+              "rule_set_version": 1,
+              "trace_id": "01M3Q29EYNM0Y9KF57183Y0W4V",
+              "classification_source": "roster_comparison",
+              "standard_day_applied": false,
+              "qualifies_as_worked_day": true,
+              "resolved_multipliers": {
+                "ot": {
+                  "rule_id": "b4bb7e939a21752b561813028d",
+                  "kind": "ot_rule",
+                  "scope": "system",
+                  "because": "scope=system",
+                  "value": "1.0000"
+                },
+                "rest_day": {
+                  "rule_id": "44c8924ea2baf2e0975102374d",
+                  "kind": "rest_day_multiplier",
+                  "scope": "system",
+                  "because": "scope=system",
+                  "value": "1.5000"
+                },
+                "ph": {
+                  "rule_id": "c76668f770a6f9fa61751c2e17",
+                  "kind": "ph_multiplier",
+                  "scope": "system",
+                  "because": "scope=system",
+                  "value": "1.5000"
+                }
+              },
+              "midnight_decision_id": "01M3Q3C25JQPD6XJ53VH2M31YP",
+              "input_hash": "47342f07d107cabe54ef37ff531769029126ff98ca23afb71ef17b469d133f65",
+              "computed_at": "2026-09-29T17:09:39.898Z",
+              "computed_by_run_id": "01M3Q29EXRZQJ6W81KEJXNAVXG"
+            }
+          }
+        },
+        "day": {
+          "entry_date": "2026-06-16",
+          "actual_seconds": 46800,
+          "basic_seconds": 20220,
+          "overtime_seconds": 3600,
+          "holiday_seconds": 22980,
+          "midnight_split_source": "basic_first",
+          "midnight_split_applied": true
+        },
+        "queueAfter": [
+          {
+            "id": "01M3Q29EYY9P9WW2M9AD2PDRYV",
+            "status": "resolved"
+          }
+        ]
+      },
+      "difference": "none: API list includes the resolved row; SQL status is resolved and day buckets match",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/queues",
+      "action": "choose basic_first with RC-13; reload",
+      "evidence": [
+        "screenshots/QB06-midnight-before-1.png",
+        "traces/QB07-midnight-basic-first.zip",
+        "data/QB07-midnight-after-readonly-verification.txt"
+      ]
+    },
+    "QP1-T5-CLEANING-DOWNLOAD": {
+      "caseId": "QP1-T5-CLEANING-DOWNLOAD",
+      "alias": "QP1-E01..E06",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 cohort rows 355–1708",
+      "expected": "Visible download action yields a cleaning report file",
+      "observed": {
+        "offered": true,
+        "downloaded": false,
+        "suggestedFilename": null,
+        "visibleMessage": null
+      },
+      "difference": "12-second browser/network diagnostic confirms no download event, response, blob URL or anchor click; product failure retained",
+      "verdict": "FAIL",
+      "failureClass": "product",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/import",
+      "action": "click cleaning-report download and wait for browser file",
+      "evidence": [
+        "traces/QB08-cleaning-download-repro.zip",
+        "screenshots/QB08-cleaning-download-repro-after.png",
+        "data/QB08-cleaning-download-repro.json",
+        "data/QB61-cleaning-download-diagnostic.json",
+        "traces/qb61-cleaning-download-product-harness.zip"
+      ]
+    },
+    "QP1-C-T6-PAIR": {
+      "caseId": "QP1-C-T6-PAIR",
+      "alias": "QP1-E04",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 1684/1682",
+      "expected": "Automated roster-window rescue may pair the IN with formerly noisy OUT under spec §2.6; if already paired, no manual repair is admissible",
+      "observed": {
+        "rows": [
+          {
+            "sourceRow": 240,
+            "cleaning": "kept",
+            "state": "check_in",
+            "paired": true
+          },
+          {
+            "sourceRow": 239,
+            "cleaning": "discarded_noise",
+            "state": "check_in",
+            "paired": false
+          },
+          {
+            "sourceRow": 238,
+            "cleaning": "discarded_noise",
+            "state": "check_out",
+            "paired": true
+          }
+        ],
+        "pairs": [
+          {
+            "method": "roster_window",
+            "duration": 43020
+          }
+        ],
+        "availableIn": 0,
+        "availableOut": 0,
+        "sql": {
+          "pairs": 1,
+          "roster_window": 1,
+          "hours": 43200
+        }
+      },
+      "difference": "automatic roster-window pairing already completed; manual repair has no selectable OUT",
+      "verdict": "BLOCKED",
+      "failureClass": "environment",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/punches",
+      "action": "read July 22 punches; do not synthesize a repair if OUT is already paired",
+      "evidence": [
+        "data/QB09-T6-E04.json",
+        "data/QB09-T6-E04-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T8-DISCRETION": {
+      "caseId": "QP1-C-T8-DISCRETION",
+      "alias": "QP1-E01",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 E01 July 8",
+      "expected": {
+        "payableSeconds": 48600,
+        "adjustmentHours": "1.0000",
+        "reason": "RC-13",
+        "effectiveDate": "2026-07-08"
+      },
+      "observed": {
+        "saved": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q296ZP6M81FDJBYBADGE9V",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-07-08",
+              "device_seconds": {
+                "seconds": 45240
+              },
+              "payable_seconds": {
+                "seconds": 48600
+              },
+              "source_flag": "آلي",
+              "corrected": true,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": false,
+              "out_of_roster_accepted_by": null,
+              "out_of_roster_accepted_at": null,
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:31.761Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:31.761Z",
+              "updated_at": "2026-09-29T17:41:02.750Z"
+            },
+            "adjustment": {
+              "id": "01M3Q42XNXF56BXK26G7KJT54E",
+              "attendance_record_id": "01M3Q296ZP6M81FDJBYBADGE9V",
+              "kind": "discretion",
+              "from_seconds": {
+                "seconds": 45000
+              },
+              "to_seconds": {
+                "seconds": 48600
+              },
+              "reason_code_id": "a8739bb77614b42228645fc7ee",
+              "note": "QP1 synthetic attendance discretion after source review",
+              "override_id": null,
+              "rule_id": null,
+              "trace_id": null,
+              "actor_id": "8818d448799e42f594562a6219",
+              "approved_by": null,
+              "at": "2026-09-29T17:41:02.750Z"
+            },
+            "payable": {
+              "attendance_record_id": "01M3Q296ZP6M81FDJBYBADGE9V",
+              "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "entry_date": "2026-07-08",
+              "device_seconds": {
+                "seconds": 45240
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 45240
+                },
+                "to": {
+                  "seconds": 45000
+                },
+                "delta": {
+                  "seconds": -240
+                }
+              },
+              "adjustments": [
+                {
+                  "attendance_adjustment_id": "01M3Q42XNXF56BXK26G7KJT54E",
+                  "ordinal": 1,
+                  "kind": "discretion",
+                  "from_seconds": {
+                    "seconds": 45000
+                  },
+                  "to_seconds": {
+                    "seconds": 48600
+                  },
+                  "delta": {
+                    "seconds": 3600
+                  },
+                  "running_seconds": {
+                    "seconds": 48600
+                  },
+                  "reason_code_id": "a8739bb77614b42228645fc7ee",
+                  "reason_code_ar": "تصحيح إداري",
+                  "note": "QP1 synthetic attendance discretion after source review",
+                  "rule_id": null,
+                  "override_id": null,
+                  "actor_id": "8818d448799e42f594562a6219",
+                  "actor_name_ar": "U-140",
+                  "approved_by": null,
+                  "at": "2026-09-29T17:41:02.750Z",
+                  "ceiling": null,
+                  "above_ceiling": false
+                }
+              ],
+              "out_of_roster_gate": {
+                "out_of_roster": false,
+                "accepted_by": null,
+                "accepted_at": null,
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 48600
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T17:41:02.794Z",
+              "trace_id": "01M3Q42XPA58ACQ6Y00ZMFZ4BE"
+            },
+            "trace_id": "01M3Q42XPA58ACQ6Y00ZMFZ4BE"
+          },
+          "visibleAudit": "سجل التعديلات\nG2\n#\tالنوع\tمن ← إلى\tالسبب\tالفاعل\tالوقت\tالملاحظة\tالسقف\n1\tتقدير (BR-16)\t\n12.5\n←\n13.5\n\tتصحيح إداري\tU-140\t29/09/2026 20:41\t\nQP1 synthetic attendance discretion after source review\n\tضمن السقف\nالإجمالي عن 1 خطوة\t\t\t\t\t\t\t\nالسجل الكامل يظهر بعد إنشاء واجهة GET /attendance/{id} (PD-145) — ما يظهر هنا هو تتبّع آخر كتابة ناجحة في هذه الجلسة، بخطواته السابقة كاملةً."
+        },
+        "day": {
+          "entry_date": "2026-07-08",
+          "device_seconds": 45240,
+          "payable_seconds": 48600,
+          "version": 1
+        },
+        "classification": {
+          "actual_seconds": 48600,
+          "basic_seconds": 43200,
+          "overtime_seconds": 5400,
+          "rest_day_seconds": 0,
+          "holiday_seconds": 0
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/adjustments",
+      "action": "save +1 hour discretion, reload",
+      "evidence": [
+        "screenshots/QB10-T8-E01-result.png",
+        "data/QB10-T8-E01-after-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T8-CAP": {
+      "caseId": "QP1-C-T8-CAP",
+      "alias": "QP1-E01",
+      "sourceType": "REAL",
+      "sourceRows": "same July 8 device day",
+      "expected": "422 and retained 13.5 h",
+      "observed": {
+        "cap": {
+          "status": 422,
+          "message": "تعذّر حفظ التعديل\nتجاوز الطلب سقف السماح بالتقدير (1.0000 ساعة)"
+        },
+        "readback": {
+          "payable": 48600,
+          "version": 1
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/adjustments",
+      "action": "attempt +1.25 h discretion",
+      "evidence": [
+        "screenshots/QB11-T8-E01-cap-refusal.png",
+        "data/QB11-T8-E01-cap-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T1-MANUAL": {
+      "caseId": "QP1-C-T1-MANUAL",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 E02 rows 1002–1042; no July 29 punch",
+      "expected": {
+        "clock": "06:00–18:00",
+        "hours": 12,
+        "basicHours": 12
+      },
+      "observed": {
+        "savedStatus": 201,
+        "after": {
+          "contractId": "01M3PRECHFRB5XCEZH3A6XCKGP",
+          "cellText": "12",
+          "recordId": "01M3Q4GG926G3DX0XT32R9NK1R",
+          "gridCell": {
+            "day": 29,
+            "date": "2026-07-29",
+            "hours": "12",
+            "kind": "عمل",
+            "adjusted": false,
+            "corrected": false,
+            "source": "يدوي",
+            "crosses_midnight": false,
+            "locked": false,
+            "out_of_roster": false,
+            "out_of_roster_accepted_at": null,
+            "record_id": "01M3Q4GG926G3DX0XT32R9NK1R",
+            "version": 1,
+            "suggested_hours": null,
+            "times_unknown": false,
+            "midnight_split": null,
+            "note": null
+          }
+        },
+        "sql": {
+          "record": {
+            "entry_date": "2026-07-29",
+            "source_flag": "يدوي",
+            "manual_in_at": "2026-07-29T03:00:00+00:00",
+            "manual_out_at": "2026-07-29T15:00:00+00:00",
+            "payable_seconds": 43200,
+            "version": 1
+          },
+          "classification": {
+            "actual_seconds": 43200,
+            "basic_seconds": 43200,
+            "overtime_seconds": 0,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0
+          }
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/monthly-grid",
+      "action": "create missed-punch correction RC-11; reload",
+      "evidence": [
+        "screenshots/QB12-T1-E02-result.png",
+        "data/QB12-T1-E02-final-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-ORPHAN-OUT": {
+      "caseId": "QP1-C-ORPHAN-OUT",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 row 1024",
+      "expected": "Reject orphan OUT; its contribution is 0, while the independent 1023/1022 pair leaves 13 h (46,800 s) on July 15",
+      "observed": {
+        "before": {
+          "kind": "orphan_out",
+          "status": "open",
+          "admissible": [
+            "paired",
+            "discarded"
+          ],
+          "evidence": {}
+        },
+        "decision": {
+          "status": 201,
+          "json": {
+            "item": {
+              "id": "01M3Q296F04101N115AYWBMCZS",
+              "legal_entity_id": "00000000000000000000000000",
+              "kind": "orphan_out",
+              "severity": "normal",
+              "subject_ref": {
+                "punch_event_id": "01M3Q2961KB71V69BVGAGEQVDR"
+              },
+              "subject": "موظف QP1-E02 تجريبي · 88162 · 2026-07",
+              "subject_key": "003ab836f4275534a16d956e0763982b",
+              "evidence": {},
+              "candidates": null,
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "site_name_ar": "الفوسفات — الشيدية",
+              "department_id": null,
+              "department_name_ar": null,
+              "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+              "person_name_ar": "موظف QP1-E02 تجريبي",
+              "job_no": "88162",
+              "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+              "detected_at": "2026-09-29T17:09:31.150Z",
+              "aged_since": "2026-09-29T17:09:31.150Z",
+              "due_at": "2026-10-01T17:09:31.150Z",
+              "age": {
+                "seconds": 2446
+              },
+              "overdue": false,
+              "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+              "escalates_to_role_name_ar": "رئيس القسم",
+              "escalated_at": null,
+              "blocks_close": false,
+              "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+              "status": "resolved",
+              "assigned_to": null,
+              "assigned_to_name_ar": null,
+              "assigned_at": null,
+              "deferred_until": null,
+              "defer_reason_code_id": null,
+              "resolution_kind": "discarded",
+              "resolution_ref": null,
+              "resolution_note": null,
+              "resolved_by": "8818d448799e42f594562a6219",
+              "resolved_by_name_ar": null,
+              "resolved_at": "2026-09-29T17:50:17.423Z",
+              "reason_code_id": null,
+              "created_at": "2026-09-29T17:09:31.150Z",
+              "updated_at": "2026-09-29T17:50:17.423Z",
+              "period_closed": false
+            },
+            "audit_event_id": "01M3Q4KVAPAG2WB1X0K4ZCQQX1"
+          }
+        },
+        "sql": {
+          "item": {
+            "kind": "orphan_out",
+            "status": "resolved",
+            "resolution_kind": "discarded",
+            "resolved_at": "2026-09-29T17:50:17.423761+00:00"
+          },
+          "dayHours": 46800
+        }
+      },
+      "difference": "none; initial case comparison incorrectly expected the whole day to be zero",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/queues",
+      "action": "discard orphan OUT and reload",
+      "evidence": [
+        "screenshots/QB13-T7-E02-orphan-reject.png",
+        "data/QB13-T7-orphan-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-UNPAIRED-AMBIGUOUS-PAIR": {
+      "caseId": "QP1-C-UNPAIRED-AMBIGUOUS-PAIR",
+      "alias": "QP1-E06",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 369/368/367; target extra IN row368",
+      "expected": "After defer then escalate, final status escalated with deferred_until retained; no pair for row368",
+      "observed": {
+        "before": {
+          "kind": "unpaired_punch",
+          "status": "open",
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "due_at": "2026-10-01T17:09:31.150Z",
+          "overdue": false
+        },
+        "deferred": {
+          "status": 201,
+          "json": {
+            "item": {
+              "id": "01M3Q296F0MGSMTZEZ3SH2K3JX",
+              "legal_entity_id": "00000000000000000000000000",
+              "kind": "unpaired_punch",
+              "severity": "normal",
+              "subject_ref": {
+                "punch_event_id": "01M3Q2961JHE7Q65RTV0J189KA"
+              },
+              "subject": "موظف QP1-E06 تجريبي · 88166 · 2026-07",
+              "subject_key": "9203d58662201c19d4b2d4f3d7a8f379",
+              "evidence": {
+                "suggested_out": "18:00:00",
+                "suggested_out_crosses_midnight": false
+              },
+              "candidates": null,
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "site_name_ar": "الفوسفات — الشيدية",
+              "department_id": null,
+              "department_name_ar": null,
+              "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+              "person_name_ar": "موظف QP1-E06 تجريبي",
+              "job_no": "88166",
+              "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+              "detected_at": "2026-09-29T17:09:31.150Z",
+              "aged_since": "2026-09-29T17:09:31.150Z",
+              "due_at": "2026-10-01T17:09:31.150Z",
+              "age": {
+                "seconds": 2671
+              },
+              "overdue": false,
+              "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+              "escalates_to_role_name_ar": "رئيس القسم",
+              "escalated_at": null,
+              "blocks_close": false,
+              "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+              "status": "deferred",
+              "assigned_to": null,
+              "assigned_to_name_ar": null,
+              "assigned_at": null,
+              "deferred_until": "2026-10-02T09:00:00.000Z",
+              "defer_reason_code_id": "a8739bb77614b42228645fc7ee",
+              "resolution_kind": null,
+              "resolution_ref": null,
+              "resolution_note": null,
+              "resolved_by": null,
+              "resolved_by_name_ar": null,
+              "resolved_at": null,
+              "reason_code_id": null,
+              "created_at": "2026-09-29T17:09:31.150Z",
+              "updated_at": "2026-09-29T17:54:02.756Z",
+              "period_closed": false
+            },
+            "audit_event_id": "01M3Q4TQC860QEQ67W5BQ10FWH"
+          }
+        },
+        "escalated": {
+          "status": 201,
+          "json": {
+            "item": {
+              "id": "01M3Q296F0MGSMTZEZ3SH2K3JX",
+              "legal_entity_id": "00000000000000000000000000",
+              "kind": "unpaired_punch",
+              "severity": "normal",
+              "subject_ref": {
+                "punch_event_id": "01M3Q2961JHE7Q65RTV0J189KA"
+              },
+              "subject": "موظف QP1-E06 تجريبي · 88166 · 2026-07",
+              "subject_key": "9203d58662201c19d4b2d4f3d7a8f379",
+              "evidence": {
+                "suggested_out": "18:00:00",
+                "suggested_out_crosses_midnight": false
+              },
+              "candidates": null,
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "site_name_ar": "الفوسفات — الشيدية",
+              "department_id": null,
+              "department_name_ar": null,
+              "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+              "person_name_ar": "موظف QP1-E06 تجريبي",
+              "job_no": "88166",
+              "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+              "detected_at": "2026-09-29T17:09:31.150Z",
+              "aged_since": "2026-09-29T17:09:31.150Z",
+              "due_at": "2026-10-01T17:09:31.150Z",
+              "age": {
+                "seconds": 2672
+              },
+              "overdue": false,
+              "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+              "escalates_to_role_name_ar": "رئيس القسم",
+              "escalated_at": "2026-09-29T17:54:03.810Z",
+              "blocks_close": false,
+              "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+              "status": "escalated",
+              "assigned_to": null,
+              "assigned_to_name_ar": null,
+              "assigned_at": null,
+              "deferred_until": "2026-10-02T09:00:00.000Z",
+              "defer_reason_code_id": "a8739bb77614b42228645fc7ee",
+              "resolution_kind": null,
+              "resolution_ref": null,
+              "resolution_note": null,
+              "resolved_by": null,
+              "resolved_by_name_ar": null,
+              "resolved_at": null,
+              "reason_code_id": null,
+              "created_at": "2026-09-29T17:09:31.150Z",
+              "updated_at": "2026-09-29T17:54:03.810Z",
+              "period_closed": false
+            },
+            "audit_event_id": "01M3Q4TRD5TPFTM55FXE8H1XGX"
+          }
+        },
+        "sql": {
+          "item": {
+            "kind": "unpaired_punch",
+            "status": "escalated",
+            "deferred_until": "2026-10-02T09:00:00+00:00",
+            "escalated_at": "2026-09-29T17:54:03.810907+00:00",
+            "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+            "due_at": "2026-10-01T17:09:31.150064+00:00",
+            "blocks_close": false
+          },
+          "pair": 0
+        }
+      },
+      "difference": "none; initial comparison incorrectly expected status deferred after escalation",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/queues",
+      "action": "defer RC-13 then escalate unpaired row368; reload",
+      "evidence": [
+        "screenshots/QB15-T7-E06-deferred.png",
+        "screenshots/QB16-T7-E06-escalated.png",
+        "data/QB16-E06-defer-escalate-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-OVER20H-DATE-ONLY": {
+      "caseId": "QP1-C-OVER20H-DATE-ONLY",
+      "alias": "QP1-E06",
+      "sourceType": "DERIVED",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 356/354 re-dated to June 15–16",
+      "expected": ">20 h item, defer and escalate, no acceptance decision",
+      "observed": {
+        "before": {
+          "kind": "over_20h_span",
+          "status": "open",
+          "evidence": {
+            "duration_seconds": 131640
+          },
+          "escalates_to_role_name_ar": "رئيس القسم",
+          "due_at": "2026-10-01T17:09:39.821Z"
+        },
+        "deferred": {
+          "status": 201,
+          "json": {
+            "item": {
+              "id": "01M3Q29EVPK4GTQM6FJMRTMNR5",
+              "legal_entity_id": "00000000000000000000000000",
+              "kind": "over_20h_span",
+              "severity": "normal",
+              "subject_ref": {
+                "punch_pair_id": "01M3Q29EVHYBFCWG0F920SK2M1"
+              },
+              "subject": "موظف QP1-E06 تجريبي · 88166 · 2026-06",
+              "subject_key": "19c226d64de1233f9fec6f61e4c62d19",
+              "evidence": {
+                "duration_seconds": 131640
+              },
+              "candidates": null,
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "site_name_ar": "الفوسفات — الشيدية",
+              "department_id": null,
+              "department_name_ar": null,
+              "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+              "person_name_ar": "موظف QP1-E06 تجريبي",
+              "job_no": "88166",
+              "import_batch_id": "01M3Q29ETAC18SVEQQ2V068H8N",
+              "detected_at": "2026-09-29T17:09:39.821Z",
+              "aged_since": "2026-09-29T17:09:39.821Z",
+              "due_at": "2026-10-01T17:09:39.821Z",
+              "age": {
+                "seconds": 2714
+              },
+              "overdue": false,
+              "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+              "escalates_to_role_name_ar": "رئيس القسم",
+              "escalated_at": null,
+              "blocks_close": false,
+              "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+              "status": "deferred",
+              "assigned_to": null,
+              "assigned_to_name_ar": null,
+              "assigned_at": null,
+              "deferred_until": "2026-10-03T09:00:00.000Z",
+              "defer_reason_code_id": "a8739bb77614b42228645fc7ee",
+              "resolution_kind": null,
+              "resolution_ref": null,
+              "resolution_note": null,
+              "resolved_by": null,
+              "resolved_by_name_ar": null,
+              "resolved_at": null,
+              "reason_code_id": null,
+              "created_at": "2026-09-29T17:09:39.821Z",
+              "updated_at": "2026-09-29T17:54:54.238Z",
+              "period_closed": false
+            },
+            "audit_event_id": "01M3Q4W9N5ZBMCMSYD6FA5DEKB"
+          }
+        },
+        "escalated": {
+          "status": 201,
+          "json": {
+            "item": {
+              "id": "01M3Q29EVPK4GTQM6FJMRTMNR5",
+              "legal_entity_id": "00000000000000000000000000",
+              "kind": "over_20h_span",
+              "severity": "normal",
+              "subject_ref": {
+                "punch_pair_id": "01M3Q29EVHYBFCWG0F920SK2M1"
+              },
+              "subject": "موظف QP1-E06 تجريبي · 88166 · 2026-06",
+              "subject_key": "19c226d64de1233f9fec6f61e4c62d19",
+              "evidence": {
+                "duration_seconds": 131640
+              },
+              "candidates": null,
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "site_name_ar": "الفوسفات — الشيدية",
+              "department_id": null,
+              "department_name_ar": null,
+              "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+              "person_name_ar": "موظف QP1-E06 تجريبي",
+              "job_no": "88166",
+              "import_batch_id": "01M3Q29ETAC18SVEQQ2V068H8N",
+              "detected_at": "2026-09-29T17:09:39.821Z",
+              "aged_since": "2026-09-29T17:09:39.821Z",
+              "due_at": "2026-10-01T17:09:39.821Z",
+              "age": {
+                "seconds": 2715
+              },
+              "overdue": false,
+              "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+              "escalates_to_role_name_ar": "رئيس القسم",
+              "escalated_at": "2026-09-29T17:54:55.200Z",
+              "blocks_close": false,
+              "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+              "status": "escalated",
+              "assigned_to": null,
+              "assigned_to_name_ar": null,
+              "assigned_at": null,
+              "deferred_until": "2026-10-03T09:00:00.000Z",
+              "defer_reason_code_id": "a8739bb77614b42228645fc7ee",
+              "resolution_kind": null,
+              "resolution_ref": null,
+              "resolution_note": null,
+              "resolved_by": null,
+              "resolved_by_name_ar": null,
+              "resolved_at": null,
+              "reason_code_id": null,
+              "created_at": "2026-09-29T17:09:39.821Z",
+              "updated_at": "2026-09-29T17:54:55.200Z",
+              "period_closed": false
+            },
+            "audit_event_id": "01M3Q4WAK4ZC6X4C06KADRE8W1"
+          }
+        },
+        "sql": {
+          "item": {
+            "kind": "over_20h_span",
+            "status": "escalated",
+            "deferred_until": "2026-10-03T09:00:00+00:00",
+            "escalated_at": "2026-09-29T17:54:55.200563+00:00",
+            "blocks_close": false
+          },
+          "day": {
+            "actual_seconds": 131400,
+            "basic_seconds": 43200,
+            "overtime_seconds": 88200,
+            "holiday_seconds": 0
+          }
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/queues",
+      "action": "defer RC-13 then escalate >20h item",
+      "evidence": [
+        "screenshots/QB17-T7-over20-deferred.png",
+        "screenshots/QB18-T7-over20-escalated.png",
+        "data/QB18-over20-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-UNKNOWN-BADGE": {
+      "caseId": "QP1-C-UNKNOWN-BADGE",
+      "alias": "QP1-E05",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 1422–1479",
+      "expected": "Map badge to E05, auto-reprocess 47 quarantined events, resolve unknown-badge queue; no payroll contract",
+      "observed": {
+        "map": {
+          "status": 201,
+          "sightingId": "01M3Q296C3873R6W7ZN4J74W1A",
+          "personAlias": "QP1-E05",
+          "reprocess": {
+            "punches_resolved": 47,
+            "batches_reprocessed": [
+              "01M3Q2961FF4Y21DYPT6ZW1Y7G"
+            ],
+            "batches_pending": []
+          },
+          "visibleSuccess": "رُبطت البطاقة 9105"
+        },
+        "sql": {
+          "resolvedPunches": 47,
+          "quarantined": 0,
+          "unknownQueue": [
+            {
+              "status": "resolved",
+              "resolution_kind": "mapped_identifier"
+            }
+          ],
+          "contracts": 0
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-133 hr",
+      "route": "/employee/id-mapping",
+      "action": "map unknown badge to E05 and reload",
+      "evidence": [
+        "screenshots/QB19-E4-E05-mapped.png",
+        "data/QB19-E4-E05-readonly-verification.txt"
+      ]
+    },
+    "QP1-D-MIDNIGHT-PH-REST": {
+      "caseId": "QP1-D-MIDNIGHT-PH-REST",
+      "alias": "QP1-E01",
+      "sourceType": "DERIVED",
+      "sourceRows": "rows 799/798 re-dated to June 17–18",
+      "expected": {
+        "accepted": true,
+        "payablePositive": true,
+        "oracleRoundedSeconds": 47700
+      },
+      "observed": {
+        "accept": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q29EVV31W4AW960R31ZCBX",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-06-17",
+              "device_seconds": {
+                "seconds": 47400
+              },
+              "payable_seconds": {
+                "seconds": 47700
+              },
+              "source_flag": "آلي",
+              "corrected": false,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": true,
+              "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+              "out_of_roster_accepted_at": "2026-09-29T18:00:59.123Z",
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:39.831Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:39.831Z",
+              "updated_at": "2026-09-29T18:00:59.123Z"
+            },
+            "adjustment": null,
+            "payable": {
+              "attendance_record_id": "01M3Q29EVV31W4AW960R31ZCBX",
+              "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "entry_date": "2026-06-17",
+              "device_seconds": {
+                "seconds": 47400
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 47400
+                },
+                "to": {
+                  "seconds": 47700
+                },
+                "delta": {
+                  "seconds": 300
+                }
+              },
+              "adjustments": [],
+              "out_of_roster_gate": {
+                "out_of_roster": true,
+                "accepted_by": "8818d448799e42f594562a6219",
+                "accepted_at": "2026-09-29T18:00:59.123Z",
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 47700
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T18:00:59.151Z",
+              "trace_id": "01M3Q57E0FR1V5HC34NHSQZ4JP"
+            },
+            "trace_id": "01M3Q57E0FR1V5HC34NHSQZ4JP"
+          },
+          "acceptedVisible": false
+        },
+        "record": {
+          "entry_date": "2026-06-17",
+          "device_seconds": 47400,
+          "payable_seconds": 47700,
+          "out_of_roster": true,
+          "out_of_roster_accepted_at": "2026-09-29T18:00:59.123999+00:00"
+        },
+        "classification": {
+          "actual_seconds": 47700,
+          "basic_seconds": 0,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 47700,
+          "holiday_seconds": 0,
+          "ph_allowance_seconds": 0
+        }
+      },
+      "difference": "positive acceptance and auto-reclassification; exact buckets judged separately",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/daily-sheet",
+      "action": "positive out-of-roster acceptance, reload",
+      "evidence": [
+        "screenshots/QB20-T2-QP1-E01-2026-06-17-accepted.png",
+        "data/QB20-accept-QP1-E01-2026-06-17-readonly-verification.txt"
+      ]
+    },
+    "QP1-D-MIDNIGHT-PH-PH-TO-WORKDAY": {
+      "caseId": "QP1-D-MIDNIGHT-PH-PH-TO-WORKDAY",
+      "alias": "QP1-E02",
+      "sourceType": "DERIVED",
+      "sourceRows": "rows 1019/1018 re-dated to June 17–18",
+      "expected": {
+        "accepted": true,
+        "payablePositive": true,
+        "oracleRoundedSeconds": 45900
+      },
+      "observed": {
+        "accept": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q29EWH0PR2QZ2PJ49P5DWZ",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-06-17",
+              "device_seconds": {
+                "seconds": 45960
+              },
+              "payable_seconds": {
+                "seconds": 45900
+              },
+              "source_flag": "آلي",
+              "corrected": false,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": true,
+              "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+              "out_of_roster_accepted_at": "2026-09-29T18:01:00.056Z",
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:39.852Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:39.852Z",
+              "updated_at": "2026-09-29T18:01:00.056Z"
+            },
+            "adjustment": null,
+            "payable": {
+              "attendance_record_id": "01M3Q29EWH0PR2QZ2PJ49P5DWZ",
+              "person_id": "01M3PQPP0NB6ZHGSMBTBEV3ZJM",
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "entry_date": "2026-06-17",
+              "device_seconds": {
+                "seconds": 45960
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 45960
+                },
+                "to": {
+                  "seconds": 45900
+                },
+                "delta": {
+                  "seconds": -60
+                }
+              },
+              "adjustments": [],
+              "out_of_roster_gate": {
+                "out_of_roster": true,
+                "accepted_by": "8818d448799e42f594562a6219",
+                "accepted_at": "2026-09-29T18:01:00.056Z",
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 45900
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T18:01:00.081Z",
+              "trace_id": "01M3Q57EXHEGQQM0PZ4E91YZCD"
+            },
+            "trace_id": "01M3Q57EXHEGQQM0PZ4E91YZCD"
+          },
+          "acceptedVisible": false
+        },
+        "record": {
+          "entry_date": "2026-06-17",
+          "device_seconds": 45960,
+          "payable_seconds": 45900,
+          "out_of_roster": true,
+          "out_of_roster_accepted_at": "2026-09-29T18:01:00.056414+00:00"
+        },
+        "classification": {
+          "actual_seconds": 45900,
+          "basic_seconds": 22920,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 0,
+          "holiday_seconds": 22980,
+          "ph_allowance_seconds": 0
+        }
+      },
+      "difference": "positive acceptance and auto-reclassification; exact buckets judged separately",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/daily-sheet",
+      "action": "positive out-of-roster acceptance, reload",
+      "evidence": [
+        "screenshots/QB21-T2-QP1-E02-2026-06-17-accepted.png",
+        "data/QB21-accept-QP1-E02-2026-06-17-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-REST-ACCEPT-1": {
+      "caseId": "QP1-C-REST-ACCEPT-1",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 E03 2026-07-13",
+      "expected": {
+        "accepted": true,
+        "payablePositive": true,
+        "oracleRoundedSeconds": 44100
+      },
+      "observed": {
+        "accept": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q296QB2BYTEZJ5YAMWHV5D",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-07-13",
+              "device_seconds": {
+                "seconds": 44220
+              },
+              "payable_seconds": {
+                "seconds": 44100
+              },
+              "source_flag": "آلي",
+              "corrected": false,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": true,
+              "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+              "out_of_roster_accepted_at": "2026-09-29T18:01:00.972Z",
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:31.491Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:31.491Z",
+              "updated_at": "2026-09-29T18:01:00.972Z"
+            },
+            "adjustment": null,
+            "payable": {
+              "attendance_record_id": "01M3Q296QB2BYTEZJ5YAMWHV5D",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "entry_date": "2026-07-13",
+              "device_seconds": {
+                "seconds": 44220
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 44220
+                },
+                "to": {
+                  "seconds": 44100
+                },
+                "delta": {
+                  "seconds": -120
+                }
+              },
+              "adjustments": [],
+              "out_of_roster_gate": {
+                "out_of_roster": true,
+                "accepted_by": "8818d448799e42f594562a6219",
+                "accepted_at": "2026-09-29T18:01:00.972Z",
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 44100
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T18:01:01.004Z",
+              "trace_id": "01M3Q57FTCRWG2ME9W7S0ACKG3"
+            },
+            "trace_id": "01M3Q57FTCRWG2ME9W7S0ACKG3"
+          },
+          "acceptedVisible": false
+        },
+        "record": {
+          "entry_date": "2026-07-13",
+          "device_seconds": 44220,
+          "payable_seconds": 44100,
+          "out_of_roster": true,
+          "out_of_roster_accepted_at": "2026-09-29T18:01:00.972999+00:00"
+        },
+        "classification": {
+          "actual_seconds": 44100,
+          "basic_seconds": 0,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 44100,
+          "holiday_seconds": 0,
+          "ph_allowance_seconds": 0
+        }
+      },
+      "difference": "positive acceptance and auto-reclassification; exact buckets judged separately",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/daily-sheet",
+      "action": "positive out-of-roster acceptance, reload",
+      "evidence": [
+        "screenshots/QB22-T2-QP1-E03-2026-07-13-accepted.png",
+        "data/QB22-accept-QP1-E03-2026-07-13-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-REST-ACCEPT-2": {
+      "caseId": "QP1-C-REST-ACCEPT-2",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 E03 2026-07-14",
+      "expected": {
+        "accepted": true,
+        "payablePositive": true,
+        "oracleRoundedSeconds": 44100
+      },
+      "observed": {
+        "accept": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q296RJT1W7WQXCP50B9JD6",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-07-14",
+              "device_seconds": {
+                "seconds": 43980
+              },
+              "payable_seconds": {
+                "seconds": 44100
+              },
+              "source_flag": "آلي",
+              "corrected": false,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": true,
+              "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+              "out_of_roster_accepted_at": "2026-09-29T18:01:01.872Z",
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:31.531Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:31.531Z",
+              "updated_at": "2026-09-29T18:01:01.872Z"
+            },
+            "adjustment": null,
+            "payable": {
+              "attendance_record_id": "01M3Q296RJT1W7WQXCP50B9JD6",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "entry_date": "2026-07-14",
+              "device_seconds": {
+                "seconds": 43980
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 43980
+                },
+                "to": {
+                  "seconds": 44100
+                },
+                "delta": {
+                  "seconds": 120
+                }
+              },
+              "adjustments": [],
+              "out_of_roster_gate": {
+                "out_of_roster": true,
+                "accepted_by": "8818d448799e42f594562a6219",
+                "accepted_at": "2026-09-29T18:01:01.872Z",
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 44100
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T18:01:01.895Z",
+              "trace_id": "01M3Q57GP7GNNMQ3DDK2YF53FJ"
+            },
+            "trace_id": "01M3Q57GP7GNNMQ3DDK2YF53FJ"
+          },
+          "acceptedVisible": false
+        },
+        "record": {
+          "entry_date": "2026-07-14",
+          "device_seconds": 43980,
+          "payable_seconds": 44100,
+          "out_of_roster": true,
+          "out_of_roster_accepted_at": "2026-09-29T18:01:01.872079+00:00"
+        },
+        "classification": {
+          "actual_seconds": 44100,
+          "basic_seconds": 0,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 44100,
+          "holiday_seconds": 0,
+          "ph_allowance_seconds": 0
+        }
+      },
+      "difference": "positive acceptance and auto-reclassification; exact buckets judged separately",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/daily-sheet",
+      "action": "positive out-of-roster acceptance, reload",
+      "evidence": [
+        "screenshots/QB23-T2-QP1-E03-2026-07-14-accepted.png",
+        "data/QB23-accept-QP1-E03-2026-07-14-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-REST-ACCEPT-3": {
+      "caseId": "QP1-C-REST-ACCEPT-3",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 E03 2026-07-27",
+      "expected": {
+        "accepted": true,
+        "payablePositive": true,
+        "oracleRoundedSeconds": 44100
+      },
+      "observed": {
+        "accept": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q2970F3WYVMDA27K88W0WD",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-07-27",
+              "device_seconds": {
+                "seconds": 44340
+              },
+              "payable_seconds": {
+                "seconds": 44100
+              },
+              "source_flag": "آلي",
+              "corrected": false,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": true,
+              "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+              "out_of_roster_accepted_at": "2026-09-29T18:01:02.790Z",
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:31.786Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:31.786Z",
+              "updated_at": "2026-09-29T18:01:02.790Z"
+            },
+            "adjustment": null,
+            "payable": {
+              "attendance_record_id": "01M3Q2970F3WYVMDA27K88W0WD",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "entry_date": "2026-07-27",
+              "device_seconds": {
+                "seconds": 44340
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 44340
+                },
+                "to": {
+                  "seconds": 44100
+                },
+                "delta": {
+                  "seconds": -240
+                }
+              },
+              "adjustments": [],
+              "out_of_roster_gate": {
+                "out_of_roster": true,
+                "accepted_by": "8818d448799e42f594562a6219",
+                "accepted_at": "2026-09-29T18:01:02.790Z",
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 44100
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T18:01:02.813Z",
+              "trace_id": "01M3Q57HJXDF70T1S9FVS2FJQF"
+            },
+            "trace_id": "01M3Q57HJXDF70T1S9FVS2FJQF"
+          },
+          "acceptedVisible": false
+        },
+        "record": {
+          "entry_date": "2026-07-27",
+          "device_seconds": 44340,
+          "payable_seconds": 44100,
+          "out_of_roster": true,
+          "out_of_roster_accepted_at": "2026-09-29T18:01:02.790259+00:00"
+        },
+        "classification": {
+          "actual_seconds": 44100,
+          "basic_seconds": 0,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 44100,
+          "holiday_seconds": 0,
+          "ph_allowance_seconds": 0
+        }
+      },
+      "difference": "positive acceptance and auto-reclassification; exact buckets judged separately",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/daily-sheet",
+      "action": "positive out-of-roster acceptance, reload",
+      "evidence": [
+        "screenshots/QB24-T2-QP1-E03-2026-07-27-accepted.png",
+        "data/QB24-accept-QP1-E03-2026-07-27-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-REST-ACCEPT-4": {
+      "caseId": "QP1-C-REST-ACCEPT-4",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 E03 2026-07-28",
+      "expected": {
+        "accepted": true,
+        "payablePositive": true,
+        "oracleRoundedSeconds": 42600
+      },
+      "observed": {
+        "accept": {
+          "status": 200,
+          "json": {
+            "record": {
+              "id": "01M3Q2971F3C7B8VXP3JR3B8P9",
+              "legal_entity_id": "00000000000000000000000000",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "site_id": "dd8151159a25fc5ea014d085e3",
+              "department_id": "89972f9bac0ea523cfb6ab9d47",
+              "work_package_id": null,
+              "entry_date": "2026-07-28",
+              "device_seconds": {
+                "seconds": 42660
+              },
+              "payable_seconds": {
+                "seconds": 42300
+              },
+              "source_flag": "آلي",
+              "corrected": false,
+              "billable": true,
+              "cost_charged_to_department_id": null,
+              "out_of_roster": true,
+              "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+              "out_of_roster_accepted_at": "2026-09-29T18:01:03.709Z",
+              "suggested_seconds": null,
+              "punch_pair_id": null,
+              "manual_in_at": null,
+              "manual_out_at": null,
+              "times_unknown": false,
+              "captured_at": "2026-09-29T17:09:31.817Z",
+              "synced_at": null,
+              "captured_offline": false,
+              "reference_slice_id": null,
+              "stale_reference": false,
+              "status": "captured",
+              "current_station_id": null,
+              "version": 1,
+              "trace_id": null,
+              "created_by": null,
+              "created_at": "2026-09-29T17:09:31.817Z",
+              "updated_at": "2026-09-29T18:01:03.709Z"
+            },
+            "adjustment": null,
+            "payable": {
+              "attendance_record_id": "01M3Q2971F3C7B8VXP3JR3B8P9",
+              "person_id": "01M3PQPRXCSARJRTNSTHRWYS50",
+              "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J",
+              "entry_date": "2026-07-28",
+              "device_seconds": {
+                "seconds": 42660
+              },
+              "rounding": {
+                "rule_id": "34c2eb6212deac6c3800bcc6a7",
+                "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+                "granularity": "nearest_quarter",
+                "applied_at": "per_day",
+                "applied": true,
+                "from": {
+                  "seconds": 42660
+                },
+                "to": {
+                  "seconds": 42300
+                },
+                "delta": {
+                  "seconds": -360
+                }
+              },
+              "adjustments": [],
+              "out_of_roster_gate": {
+                "out_of_roster": true,
+                "accepted_by": "8818d448799e42f594562a6219",
+                "accepted_at": "2026-09-29T18:01:03.709Z",
+                "withheld_seconds": {
+                  "seconds": 0
+                }
+              },
+              "payable_seconds": {
+                "seconds": 42300
+              },
+              "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+              "provisional": true,
+              "computed_at": "2026-09-29T18:01:03.750Z",
+              "trace_id": "01M3Q57JG66SGPFGDGJN8RK84C"
+            },
+            "trace_id": "01M3Q57JG66SGPFGDGJN8RK84C"
+          },
+          "acceptedVisible": false
+        },
+        "record": {
+          "entry_date": "2026-07-28",
+          "device_seconds": 42660,
+          "payable_seconds": 42300,
+          "out_of_roster": true,
+          "out_of_roster_accepted_at": "2026-09-29T18:01:03.709902+00:00"
+        },
+        "classification": {
+          "actual_seconds": 42300,
+          "basic_seconds": 0,
+          "overtime_seconds": 0,
+          "rest_day_seconds": 42300,
+          "holiday_seconds": 0,
+          "ph_allowance_seconds": 0
+        }
+      },
+      "difference": "positive acceptance and auto-reclassification; exact buckets judged separately",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "/attendance/daily-sheet",
+      "action": "positive out-of-roster acceptance, reload",
+      "evidence": [
+        "screenshots/QB25-T2-QP1-E03-2026-07-28-accepted.png",
+        "data/QB25-accept-QP1-E03-2026-07-28-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-A17-OT-AUTH": {
+      "caseId": "QP1-C-A17-OT-AUTH",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 1052/1051 (Jul25)",
+      "expected": "6.25 h person-day OT authorized; requester U-140 distinct from authorizer U-152; premium JOD64.6902 after payroll",
+      "observed": {
+        "created": {
+          "status": 201,
+          "id": "01M3Q5EV74C8QM7GDYYHSSBWW2",
+          "scopeKind": "person_day",
+          "fromDate": "2026-07-25",
+          "toDate": "2026-07-25",
+          "hoursCeiling": "6.25",
+          "requestedBy": "8818d448799e42f594562a6219",
+          "authorisedBy": "e51d1bddc5f511ad5b96fae0c3"
+        },
+        "sql": {
+          "authorization": {
+            "id": "01M3Q5EV74C8QM7GDYYHSSBWW2",
+            "scope_kind": "person_day",
+            "from_date": "2026-07-25",
+            "to_date": "2026-07-25",
+            "hours_ceiling": 6.25,
+            "requested_by": "8818d448799e42f594562a6219",
+            "authorised_by": "e51d1bddc5f511ad5b96fae0c3"
+          },
+          "classification": {
+            "overtime_seconds": 22500,
+            "authorised_overtime_seconds": 22500,
+            "unauthorised_overtime_seconds": 0
+          },
+          "queue": [
+            {
+              "id": "01M3Q297FH6GDFAB132430QSWR",
+              "status": "resolved",
+              "kind": "unauthorised_overtime"
+            }
+          ]
+        }
+      },
+      "difference": "authorization coverage and segregation pass; payroll premium judged later",
+      "verdict": "PASS",
+      "actor": "U-152 super_admin, requester U-140",
+      "route": "/admin/ot-authorisations",
+      "action": "create authorization with synthetic PDF fixture",
+      "evidence": [
+        "screenshots/QB26-A17-E03-authorized.png",
+        "data/QB26-A17-E03-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T7-ATTACH-AUTH": {
+      "caseId": "QP1-C-T7-ATTACH-AUTH",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction July rows 1052/1051",
+      "expected": "U-140 attaches distinct U-152 A-17 grant through T-7 and item resolves",
+      "observed": {
+        "before": {
+          "status": "resolved",
+          "kind": "unauthorised_overtime",
+          "resolution_kind": "authorisation_attached"
+        },
+        "error": "The POST request returned HTTP 409.",
+        "sql": {
+          "status": "resolved",
+          "resolution_kind": "authorisation_attached",
+          "resolution_ref": {
+            "overtime_authorization_id": "01M3Q5EV74C8QM7GDYYHSSBWW2"
+          }
+        }
+      },
+      "difference": "A-17 creation automatically attached the grant and resolved the queue item with resolution_kind=authorisation_attached and matching reference. A second explicit T-7 attach returned 409 because the item was already resolved; no duplicate mutation.",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "T-7",
+      "action": "attempt إرفاق تفويض using the A-17 grant and reload/read back",
+      "evidence": [
+        "screenshots/QB43-T7-authorisation-attach-result.png",
+        "data/QB43-T7-authorisation-attach-readonly-verification.txt"
+      ]
+    },
+    "QP1-PERM-T1": {
+      "caseId": "QP1-PERM-T1",
+      "alias": "U-104",
+      "sourceType": "MIXED",
+      "sourceRows": "permission matrix",
+      "expected": {
+        "control": "hidden",
+        "directStatus": 403,
+        "permission": "attendance.attendance_record.manage"
+      },
+      "observed": {
+        "ui": "hidden",
+        "status": 403,
+        "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.attendance_record.manage\",\"details\":{\"required\":[\"attendance.attendance_record.manage\"]},\"trace_id\":\"01M3Q5WKA7RB6RECR2T98J51HF\"}",
+        "sql": {
+          "count": 1
+        },
+        "error": ""
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "T-1",
+      "action": "inspect control and one direct write request",
+      "evidence": [
+        "screenshots/QB32-QP1-PERM-T1.png",
+        "data/QB32-QP1-PERM-T1-readonly-verification.txt"
+      ]
+    },
+    "QP1-PERM-T6": {
+      "caseId": "QP1-PERM-T6",
+      "alias": "U-104",
+      "sourceType": "MIXED",
+      "sourceRows": "permission matrix",
+      "expected": {
+        "control": "hidden",
+        "directStatus": 403,
+        "permission": "attendance.punch.manage"
+      },
+      "observed": {
+        "ui": "hidden",
+        "status": 403,
+        "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.punch.manage\",\"details\":{\"required\":[\"attendance.punch.manage\"]},\"trace_id\":\"01M3Q5WKG8CZZ92750YX1RX10P\"}",
+        "sql": {
+          "count": 0
+        },
+        "error": ""
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "T-6",
+      "action": "inspect control and one direct write request",
+      "evidence": [
+        "screenshots/QB33-QP1-PERM-T6.png",
+        "data/QB33-QP1-PERM-T6-readonly-verification.txt"
+      ]
+    },
+    "QP1-PERM-T8": {
+      "caseId": "QP1-PERM-T8",
+      "alias": "U-104",
+      "sourceType": "MIXED",
+      "sourceRows": "permission matrix",
+      "expected": {
+        "control": "hidden",
+        "directStatus": 403,
+        "permission": "attendance.adjustment.create"
+      },
+      "observed": {
+        "ui": "hidden",
+        "status": 403,
+        "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.adjustment.create\",\"details\":{\"required\":[\"attendance.adjustment.create\"]},\"trace_id\":\"01M3Q5WKPEJN7D3FPP5GS62T1V\"}",
+        "sql": {
+          "attendance_record_rows_at_48600_seconds": 2
+        },
+        "error": ""
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "T-8",
+      "action": "inspect control and one direct write request",
+      "evidence": [
+        "screenshots/QB34-QP1-PERM-T8.png",
+        "data/QB34-QP1-PERM-T8-readonly-verification.txt"
+      ]
+    },
+    "QP1-PERM-T7": {
+      "caseId": "QP1-PERM-T7",
+      "alias": "U-104",
+      "sourceType": "MIXED",
+      "sourceRows": "permission matrix",
+      "expected": {
+        "control": "hidden",
+        "directStatus": 403,
+        "permission": "attendance.queue.manage"
+      },
+      "observed": {
+        "ui": "hidden",
+        "status": 403,
+        "response": "{\"code\":\"PermissionDenied\",\"message_ar\":\"ليست لديك صلاحية لهذا الإجراء\",\"message_en\":\"this action requires one of: attendance.queue.manage\",\"details\":{\"required\":[\"attendance.queue.manage\"]},\"trace_id\":\"01M3Q5WKW702F3F7C21Z4WDHZS\"}",
+        "sql": {
+          "count": 9
+        },
+        "error": ""
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "T-7",
+      "action": "inspect control and one direct write request",
+      "evidence": [
+        "screenshots/QB35-QP1-PERM-T7.png",
+        "data/QB35-QP1-PERM-T7-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T1-DUPLICATE": {
+      "caseId": "QP1-C-T1-DUPLICATE",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "existing QP1-E02 manual day",
+      "expected": {
+        "status": 409,
+        "recordCount": 1
+      },
+      "observed": {
+        "case": "QP1-C-T1-DUPLICATE",
+        "status": 409,
+        "response": "{\"code\":\"AttendanceRecordExists\",\"message_ar\":\"يوجد سجل حضور بتاريخ 2026-07-29 — افتح السجل لتعديله\",\"message_en\":\"attendance already exists on 2026-07-29; adjust the existing record\",\"details\":{\"attendance_record_id\":\"01M3Q4GG926G3DX0XT32R9NK1R\",\"person_id\":\"01M3PQPP0NB6ZHGSMBTBEV3ZJM\",\"employment_contract_id\":\"01M3PRECHFRB5XCEZH3A6XCKGP\",\"entry_date\":\"2026-07-29\",\"version\":1,\"payable_seconds\":{\"seconds\":43200}},\"trace_id\":\"01M3Q60X6W8MSZ63XKVDQ4AHNH\"}",
+        "uiRecordId": "01M3Q4GG926G3DX0XT32R9NK1R",
+        "sql": {
+          "count": 1,
+          "payable_seconds": 43200
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "T-1 and labelled direct API probe",
+      "action": "try invalid manual create without altering day",
+      "evidence": [
+        "screenshots/QB36-QP1-C-T1-DUPLICATE.png",
+        "data/QB36-QP1-C-T1-DUPLICATE-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T1-PRECONTRACT": {
+      "caseId": "QP1-C-T1-PRECONTRACT",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "synthetic precontract date",
+      "expected": {
+        "status": 422,
+        "recordCount": 1
+      },
+      "observed": {
+        "case": "QP1-C-T1-PRECONTRACT",
+        "status": 422,
+        "response": "{\"code\":\"ContractNotEffective\",\"message_ar\":\"العقد غير ساري في هذا التاريخ أو معلّق\",\"message_en\":\"the contract is not effective on this date or is suspended\",\"details\":{\"contract_id\":\"01M3PRECHFRB5XCEZH3A6XCKGP\",\"entry_date\":\"2025-12-31\",\"effective_from\":\"2026-01-01\",\"effective_to\":null,\"status\":\"active\"},\"trace_id\":\"01M3Q60XBY19FBH9ND01P9NDPV\"}",
+        "uiRecordId": "01M3Q4GG926G3DX0XT32R9NK1R",
+        "sql": {
+          "count": 1,
+          "payable_seconds": 43200
+        }
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "T-1 and labelled direct API probe",
+      "action": "try invalid manual create without altering day",
+      "evidence": [
+        "screenshots/QB37-QP1-C-T1-PRECONTRACT.png",
+        "data/QB37-QP1-C-T1-PRECONTRACT-readonly-verification.txt"
+      ]
+    },
+    "QP1-P4-QP1-E01-2026-06": {
+      "caseId": "QP1-P4-QP1-E01-2026-06",
+      "alias": "QP1-E01",
+      "sourceType": "DERIVED",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_hours": "0.0000",
+        "overtime_hours": "0.0000",
+        "rest_hours": "6.6000",
+        "holiday_hours": "6.6500",
+        "lines_jod": {
+          "basic": "0.0000",
+          "authorized_overtime_premium": "0.0000",
+          "unauthorized_overtime_premium": "0.0000",
+          "rest_day_premium": "44.9625",
+          "holiday_work_premium": "45.3031",
+          "holiday_allowance": "0.0000",
+          "allowances": "0.0000"
+        }
+      },
+      "observed": {
+        "basic": {
+          "seconds": 0,
+          "jod": 0
+        },
+        "rest": {
+          "seconds": 47700,
+          "jod": 90.2656
+        },
+        "ss": {
+          "seconds": 0,
+          "jod": 57.225
+        }
+      },
+      "difference": "money matches owner ruling; label split is spec gap",
+      "verdict": "PASS",
+      "failureClass": null,
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-06-qp1-e01.png",
+        "data/QB31-PH-phantom-scan-readonly-verification.txt"
+      ]
+    },
+    "QP1-P4-QP1-E02-2026-06": {
+      "caseId": "QP1-P4-QP1-E02-2026-06",
+      "alias": "QP1-E02",
+      "sourceType": "DERIVED",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_hours": "12.9834",
+        "overtime_hours": "0.0000",
+        "rest_hours": "0.0000",
+        "holiday_hours": "12.7666",
+        "lines_jod": {
+          "basic": "75.3634",
+          "authorized_overtime_premium": "0.0000",
+          "unauthorized_overtime_premium": "0.0000",
+          "rest_day_premium": "0.0000",
+          "holiday_work_premium": "111.1574",
+          "holiday_allowance": "0.0000",
+          "allowances": "0.0000"
+        }
+      },
+      "observed": {
+        "basic": {
+          "seconds": 43140,
+          "jod": 69.5584
+        },
+        "overtime": {
+          "seconds": 3600,
+          "jod": 0
+        },
+        "holiday": {
+          "seconds": 45960,
+          "jod": 111.158
+        },
+        "ss": {
+          "seconds": 0,
+          "jod": 75.75
+        }
+      },
+      "difference": "PH seconds and money match exact second calculation after chosen basic_first",
+      "verdict": "PASS",
+      "failureClass": null,
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-06-qp1-e02.png",
+        "data/QB31-PH-phantom-scan-readonly-verification.txt"
+      ]
+    },
+    "QP1-P4-QP1-E01-2026-07": {
+      "caseId": "QP1-P4-QP1-E01-2026-07",
+      "alias": "QP1-E01",
+      "sourceType": "REAL",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_hours": "168.0000",
+        "overtime_hours": "12.2500",
+        "rest_hours": "0.0000",
+        "holiday_hours": "0.0000",
+        "lines_jod": {
+          "basic": "763.0000",
+          "authorized_overtime_premium": "0.0000",
+          "unauthorized_overtime_premium": "0.0000",
+          "rest_day_premium": "0.0000",
+          "holiday_work_premium": "0.0000",
+          "holiday_allowance": "0.0000",
+          "allowances": "0.0000"
+        }
+      },
+      "observed": {
+        "basic": {
+          "seconds": 604800,
+          "jod": 763
+        },
+        "overtime": {
+          "seconds": 44100,
+          "jod": 0
+        },
+        "ss": {
+          "seconds": 0,
+          "jod": 57.225
+        }
+      },
+      "difference": "matches independent after-action lines",
+      "verdict": "PASS",
+      "failureClass": null,
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-07-qp1-e01.png",
+        "data/QB39-oracle-day-diagnostic-readonly-verification.txt"
+      ]
+    },
+    "QP1-P4-QP1-E02-2026-07": {
+      "caseId": "QP1-P4-QP1-E02-2026-07",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_seconds": 714600,
+        "overtime_seconds": 63900,
+        "basic_jod": "982.7696",
+        "overtime_jod": "0.0000",
+        "ss_employee_jod": "75.7500",
+        "net_before_tax_jod": "907.0196"
+      },
+      "observed": {
+        "basic_seconds": 714600,
+        "overtime_seconds": 63900,
+        "basic_jod": "982.7696",
+        "overtime_jod": "0.0000",
+        "ss_employee_jod": "75.7500"
+      },
+      "difference": "none against the actually assigned R-5 pattern; original monthly-pattern setup divergence retained as an environment finding",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-07-qp1-e02.png",
+        "data/QB39-oracle-day-diagnostic-readonly-verification.txt",
+        "data/QB40-roster-diagnostic-readonly-verification.txt",
+        "data/QB41-pattern-diagnostic-readonly-verification.txt",
+        "data/QB50-assigned-roster-oracle.json",
+        "data/QB50-assigned-roster-comparison.json"
+      ]
+    },
+    "QP1-P4-QP1-E03-2026-07": {
+      "caseId": "QP1-P4-QP1-E03-2026-07",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_hours": "167.2500",
+        "overtime_hours": "19.7500",
+        "rest_hours": "48.5000",
+        "holiday_hours": "0.0000",
+        "lines_jod": {
+          "basic": "1384.8897",
+          "authorized_overtime_premium": "64.6902",
+          "unauthorized_overtime_premium": "0.0000",
+          "rest_day_premium": "602.3959",
+          "holiday_work_premium": "0.0000",
+          "holiday_allowance": "0.0000",
+          "allowances": "0.0000"
+        }
+      },
+      "observed": {
+        "basic": {
+          "seconds": 602100,
+          "jod": 1384.8897
+        },
+        "overtime": {
+          "seconds": 71100,
+          "jod": 64.6902
+        },
+        "rest": {
+          "seconds": 174600,
+          "jod": 602.3959
+        },
+        "ss": {
+          "seconds": 0,
+          "jod": 104.3325
+        }
+      },
+      "difference": "matches independent after-action lines",
+      "verdict": "PASS",
+      "failureClass": null,
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-07-qp1-e03.png",
+        "data/QB39-oracle-day-diagnostic-readonly-verification.txt"
+      ]
+    },
+    "QP1-P4-QP1-E04-2026-07": {
+      "caseId": "QP1-P4-QP1-E04-2026-07",
+      "alias": "QP1-E04",
+      "sourceType": "REAL",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_seconds": 562500,
+        "overtime_seconds": 92700,
+        "basic_jod": "1110.6770",
+        "overtime_jod": "0.0000",
+        "ss_employee_jod": "89.5650",
+        "net_before_tax_jod": "1021.1120"
+      },
+      "observed": {
+        "basic_seconds": 562500,
+        "overtime_seconds": 92700,
+        "basic_jod": "1110.6770",
+        "overtime_jod": "0.0000",
+        "ss_employee_jod": "89.5650"
+      },
+      "difference": "none against the actually assigned R-5 pattern; original monthly-pattern setup divergence retained as an environment finding",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-07-qp1-e04.png",
+        "data/QB39-oracle-day-diagnostic-readonly-verification.txt",
+        "data/QB40-roster-diagnostic-readonly-verification.txt",
+        "data/QB41-pattern-diagnostic-readonly-verification.txt",
+        "data/QB50-assigned-roster-oracle.json",
+        "data/QB50-assigned-roster-comparison.json"
+      ]
+    },
+    "QP1-P4-QP1-E06-2026-07": {
+      "caseId": "QP1-P4-QP1-E06-2026-07",
+      "alias": "QP1-E06",
+      "sourceType": "REAL",
+      "sourceRows": "oracle-qp1.json per-alias day rows",
+      "expected": {
+        "basic_hours": "159.5000",
+        "overtime_hours": "25.7500",
+        "rest_hours": "0.0000",
+        "holiday_hours": "0.0000",
+        "lines_jod": {
+          "basic": "1035.6553",
+          "authorized_overtime_premium": "0.0000",
+          "unauthorized_overtime_premium": "0.0000",
+          "rest_day_premium": "0.0000",
+          "holiday_work_premium": "0.0000",
+          "holiday_allowance": "0.0000",
+          "allowances": "0.0000"
+        }
+      },
+      "observed": {
+        "basic": {
+          "seconds": 552600,
+          "jod": 996.6965
+        },
+        "overtime": {
+          "seconds": 68400,
+          "jod": 0
+        },
+        "ss": {
+          "seconds": 0,
+          "jod": 99.345
+        }
+      },
+      "difference": "Frozen oracle assumed an invalid second overlapping pair and a different B4 roster phase. Re-derived under phase-3 §2.6 and assigned pattern: 153.5 basic + 19 unauthorized OT, product matches.",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-4",
+      "action": "read payslip after P-2 audit and compare lines",
+      "evidence": [
+        "screenshots/qb30-p4-2026-07-qp1-e06.png",
+        "data/QB39-oracle-day-diagnostic-readonly-verification.txt",
+        "data/QB41-pattern-diagnostic-readonly-verification.txt",
+        "data/QB42-E06-July17-diagnostic-readonly-verification.txt"
+      ]
+    },
+    "QP1-C-T1-NO-REASON": {
+      "caseId": "QP1-C-T1-NO-REASON",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "2026-07-29 existing day",
+      "expected": {
+        "status": 422,
+        "rule": "manual entry requires reason_code_id"
+      },
+      "observed": {
+        "status": 422,
+        "code": "ValidationFailed",
+        "field": "reason_code_id"
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "T-1 labelled direct API probe",
+      "action": "omit reason from invalid manual request",
+      "evidence": [
+        "data/QB36-QB38-T1-guards.json",
+        "data/QB36-QP1-C-T1-DUPLICATE-readonly-verification.txt"
+      ]
+    },
+    "QP1-D-OVER20H": {
+      "caseId": "QP1-D-OVER20H",
+      "alias": "QP1-E06",
+      "sourceType": "DERIVED",
+      "sourceRows": "Transaction July source rows 356/354, dates shifted to 2026-06-15/16",
+      "expected": {
+        "pair_seconds": 131640,
+        "rounded_seconds": 131400,
+        "queue": "over_20h_span",
+        "decision": "defer then escalate"
+      },
+      "observed": {
+        "pair_seconds": 131640,
+        "payable_seconds": 131400,
+        "basic_seconds": 43200,
+        "overtime_seconds": 88200,
+        "queue_status": "escalated"
+      },
+      "difference": "source matrix/oracle non-payable claim unsupported by phase-3 §2.5 and M4-R-D5; pair is created and flagged",
+      "verdict": "PASS",
+      "actor": "U-140 project_manager",
+      "route": "T-7 / T-4",
+      "action": "defer and escalate over-20h item",
+      "evidence": [
+        "data/QB18-over20-readonly-verification.txt",
+        "screenshots/QB17-T7-over20-deferred.png",
+        "screenshots/QB18-T7-over20-escalated.png"
+      ]
+    },
+    "QP1-P2-2026-06": {
+      "caseId": "QP1-P2-2026-06",
+      "alias": "cohort",
+      "sourceType": "MIXED",
+      "sourceRows": "QP1 batches 1/2",
+      "expected": "P-2 audit computes scoped case lines; readiness reflects A-19 blockers",
+      "observed": {
+        "run_status": "محجوب",
+        "halts": 18,
+        "readiness_status": null,
+        "readiness_blockers": null,
+        "readiness_error": {
+          "failureClass": "harness",
+          "message": "No P-11 period for التعدين — شفت A 2026-06."
+        }
+      },
+      "difference": "P-2 blocked by broader seeded scope SS wage and negative-net rows; scoped P-4 lines exist; June P-11 scope lookup failed",
+      "verdict": "UNVERIFIED",
+      "failureClass": "environment",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2/P-11",
+      "action": "audit and read readiness, no propose/close",
+      "evidence": [
+        "data/QB28-QB29-payroll-audit.json"
+      ]
+    },
+    "QP1-P2-2026-07": {
+      "caseId": "QP1-P2-2026-07",
+      "alias": "cohort",
+      "sourceType": "MIXED",
+      "sourceRows": "QP1 batches 1/2",
+      "expected": "P-2 audit computes scoped case lines; readiness reflects A-19 blockers",
+      "observed": {
+        "run_status": "محجوب",
+        "halts": 15,
+        "readiness_status": "مفتوح",
+        "readiness_blockers": [
+          {
+            "key": "unauthorised_overtime:department_head",
+            "text": "عمل إضافي غير مفوَّض— المالك: رئيس القسم— —55حل في T-7"
+          }
+        ],
+        "readiness_error": null
+      },
+      "difference": "P-11 shows unauthorised overtime blocker count 55; no close attempted",
+      "verdict": "BLOCKED",
+      "failureClass": "environment",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2/P-11",
+      "action": "audit and read readiness, no propose/close",
+      "evidence": [
+        "data/QB28-QB29-payroll-audit.json",
+        "screenshots/qb28-p11-2026-07-readiness.png"
+      ]
+    },
+    "QP1-E2E-004-PHANTOM-SCAN": {
+      "caseId": "QP1-E2E-004-PHANTOM-SCAN",
+      "alias": "QP1-E01/E02/E03/E04/E06",
+      "sourceType": "MIXED",
+      "sourceRows": "June derived rows and July real cohort source sections",
+      "expected": {
+        "nonHolidayTouchingRowsWithHolidayBucket": 0,
+        "julyHolidayRows": 0,
+        "June17HolidaySecondsMaxPhysical": true
+      },
+      "observed": {
+        "classifiedCohortDays": 87,
+        "nonHolidayTouchingRowsWithHolidayBucket": 0,
+        "julyHolidayRows": 0,
+        "June17HolidaySeconds": 45960,
+        "June17PhysicalHolidaySeconds": 45960
+      },
+      "difference": "none",
+      "verdict": "PASS",
+      "actor": "U-140 readback",
+      "route": "T-4/T-1 and guarded SQL",
+      "action": "scan every cohort day after UI corrections",
+      "evidence": [
+        "data/QB31-PH-phantom-scan.json",
+        "data/QB31-PH-phantom-scan-readonly-verification.txt"
+      ]
+    },
+    "QP1-AUTO-RECLASSIFICATION": {
+      "caseId": "QP1-AUTO-RECLASSIFICATION",
+      "alias": "QP1-E01/E02/E03",
+      "sourceType": "MIXED",
+      "sourceRows": "T-1 Jul29, T-8 Jul8, T-2 June17/July rest dates, A-17 Jul25",
+      "expected": "day buckets and queue status update after UI writes without hidden job; payroll inputs update on next P-2 audit",
+      "observed": "Immediate day and queue readbacks plus isolated after-import P-2/P-4 baseline versus main after-action P-4: E01 +1 unpaid OT h; E02 +12 basic h; E03 +48.5 rest h and +6.25 authorised OT h; E04 unchanged. Every line delta matches the documented correction.",
+      "difference": "none for day/queue reclassification and downstream P-4 lines; a transient banner was not observed",
+      "verdict": "PASS",
+      "actor": "U-140/U-152 owners",
+      "route": "T-1/T-2/T-4/T-7/T-8/P-2/P-4",
+      "action": "read after each correction and reload, then audit",
+      "evidence": [
+        "data/QB12-T1-E02-final.json",
+        "data/QB10-QB11-T8-E01.json",
+        "data/QB20-QB25-out-of-roster-accept.json",
+        "data/QB26-A17-E03.json",
+        "data/QB30-P4-comparison.json",
+        "data/QB56-baseline-vs-after.json"
+      ]
+    },
+    "QP1-P11-JULY-READINESS": {
+      "caseId": "QP1-P11-JULY-READINESS",
+      "alias": "cohort + seeded scope",
+      "sourceType": "MIXED",
+      "sourceRows": "July imported cohort and seeded scope",
+      "expected": "open while A-19 close blockers remain; do not propose or close",
+      "observed": {
+        "status": "مفتوح",
+        "blocker": "unauthorised_overtime:department_head",
+        "count": 55,
+        "paymentRun": "no closable version"
+      },
+      "difference": "expected open; blocker includes broader seeded scope, not just cohort",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-11",
+      "action": "read readiness only",
+      "evidence": [
+        "data/QB28-QB29-payroll-audit.json",
+        "screenshots/qb28-p11-2026-07-readiness.png"
+      ]
+    },
+    "QP1-C-T1-CLOSED-MONTH": {
+      "caseId": "QP1-C-T1-CLOSED-MONTH",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "2026-07-29 correction target",
+      "expected": "manual correction refused after month close",
+      "observed": "July was intentionally not closed; no closed-month write probe performed",
+      "difference": "precondition unavailable without closing July, which brief forbids",
+      "verdict": "UNVERIFIED",
+      "failureClass": "environment",
+      "actor": "U-140 project_manager",
+      "route": "T-1",
+      "action": "closed-month restriction probe deferred per brief",
+      "evidence": [
+        "data/QB12-T1-E02-final.json"
+      ]
+    },
+    "QP1-P2-JULY-BASELINE": {
+      "caseId": "QP1-P2-JULY-BASELINE",
+      "alias": "cohort",
+      "sourceType": "REAL",
+      "sourceRows": "batch 1 July cohort",
+      "expected": "P-2 audit on after-import clone before corrections, then P-4 cohort slips",
+      "observed": {
+        "auditStatus": "محجوب",
+        "cohortSlips": "E01–E04 readable before corrections",
+        "deltaVerdicts": {
+          "QP1-E01": "PASS",
+          "QP1-E02": "PASS",
+          "QP1-E03": "PASS",
+          "QP1-E04": "PASS"
+        }
+      },
+      "difference": "baseline captured on isolated after-import clone; broader scope audit halts do not prevent cohort P-4 reads",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2",
+      "action": "baseline audit checkpoint",
+      "evidence": [
+        "data/QB56-baseline-ui.json",
+        "data/QB56-baseline-vs-after.json",
+        "data/QB56-baseline-vs-after.md"
+      ]
+    },
+    "QP1-T8-AUDIT-RELOAD": {
+      "caseId": "QP1-T8-AUDIT-RELOAD",
+      "alias": "QP1-E01",
+      "sourceType": "REAL",
+      "sourceRows": "2026-07-08 paired punches",
+      "expected": "persisted adjustment reason/effective date visible in audit after reload",
+      "observed": "write response and same-session audit showed one step; fresh T-8 read returned zero rows. UI states full audit GET is future PD-145 work. SQL record/classification persisted.",
+      "difference": "UI audit history unavailable after reload; known PD-145 scope gap",
+      "verdict": "UNVERIFIED",
+      "failureClass": "environment",
+      "actor": "U-140 project_manager",
+      "route": "T-8",
+      "action": "read adjustment history in fresh session",
+      "evidence": [
+        "data/QB10-QB11-T8-E01.json",
+        "data/QB44-T8-audit-read.json",
+        "improvements/QP1-IMP-003-t8-audit-after-reload.md"
+      ]
+    },
+    "QP1-C-T6-REAL-CANDIDATE": {
+      "caseId": "QP1-C-T6-REAL-CANDIDATE",
+      "alias": "QP1-E06",
+      "sourceType": "REAL",
+      "sourceRows": "Transaction_July_2026.xlsx/20260804 rows 378 IN and 376 OUT",
+      "expected": {
+        "manualPairDurationSeconds": 46560,
+        "dayPayableSecondsAfterRepair": 92700,
+        "basicSeconds": 43200,
+        "overtimeSeconds": 49500,
+        "queue": "both residual items resolve"
+      },
+      "observed": {
+        "sqlSearch": "only unused same-alias IN→OUT candidate among 232 imported events",
+        "uiJuly17": "IN offered; OUT absent",
+        "uiJuly18": "OUT offered; IN absent",
+        "unpairAutomaticPairControl": false,
+        "manualPairs": 0,
+        "daySeconds": 46800
+      },
+      "difference": "cross-date real counterpart cannot be selected in a single T-6 day view; no unpair control exists; manual repair NOT EXERCISABLE on this build",
+      "verdict": "BLOCKED",
+      "failureClass": "environment",
+      "actor": "U-140 project_manager",
+      "route": "T-6",
+      "action": "search all cohort punches and attempt real manual pairing on both dates; inspect E04 unpair controls",
+      "evidence": [
+        "data/QB51-unpaired-search.json",
+        "data/QB54-T6-E06-attempt.json",
+        "data/QB54-T6-search-conclusion.md",
+        "screenshots/QB62-T6-cross-date-choice-unavailable.png"
+      ]
+    },
+    "QP1-P2-DELTA-QP1-E01": {
+      "caseId": "QP1-P2-DELTA-QP1-E01",
+      "alias": "QP1-E01",
+      "sourceType": "REAL",
+      "sourceRows": "July cohort source section; corrections per scenario matrix",
+      "expected": {
+        "basic_seconds": 0,
+        "ot_seconds": 3600,
+        "rest_seconds": 0,
+        "ot_paid_jod": "0",
+        "rest_jod": "0",
+        "basic_jod": "0"
+      },
+      "observed": {
+        "basic_seconds": 0,
+        "ot_seconds": 3600,
+        "rest_seconds": 0,
+        "basic_jod": "0.0000",
+        "ot_paid_jod": "0",
+        "rest_jod": "0"
+      },
+      "difference": "none; tax delta observed only, not independently asserted",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2/P-4 on isolated baseline and main stack",
+      "action": "compare pre-correction P-4 with after-action P-4",
+      "evidence": [
+        "data/QB56-baseline-vs-after.json",
+        "baseline/screenshots/qb56-baseline-p4-qp1-e01.png",
+        "screenshots/qb30-p4-2026-07-qp1-e01.png"
+      ]
+    },
+    "QP1-P2-DELTA-QP1-E02": {
+      "caseId": "QP1-P2-DELTA-QP1-E02",
+      "alias": "QP1-E02",
+      "sourceType": "REAL",
+      "sourceRows": "July cohort source section; corrections per scenario matrix",
+      "expected": {
+        "basic_seconds": 43200,
+        "ot_seconds": 0,
+        "rest_seconds": 0,
+        "ot_paid_jod": "0",
+        "rest_jod": "0",
+        "basic_jod": "59.4118"
+      },
+      "observed": {
+        "basic_seconds": 43200,
+        "ot_seconds": 0,
+        "rest_seconds": 0,
+        "basic_jod": "59.4118",
+        "ot_paid_jod": "0",
+        "rest_jod": "0"
+      },
+      "difference": "none; tax delta observed only, not independently asserted",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2/P-4 on isolated baseline and main stack",
+      "action": "compare pre-correction P-4 with after-action P-4",
+      "evidence": [
+        "data/QB56-baseline-vs-after.json",
+        "baseline/screenshots/qb56-baseline-p4-qp1-e02.png",
+        "screenshots/qb30-p4-2026-07-qp1-e02.png"
+      ]
+    },
+    "QP1-P2-DELTA-QP1-E03": {
+      "caseId": "QP1-P2-DELTA-QP1-E03",
+      "alias": "QP1-E03",
+      "sourceType": "REAL",
+      "sourceRows": "July cohort source section; corrections per scenario matrix",
+      "expected": {
+        "basic_seconds": 0,
+        "ot_seconds": 0,
+        "rest_seconds": 174600,
+        "ot_paid_jod": "64.6902",
+        "rest_jod": "602.3959",
+        "basic_jod": "0"
+      },
+      "observed": {
+        "basic_seconds": 0,
+        "ot_seconds": 0,
+        "rest_seconds": 174600,
+        "basic_jod": "0.0000",
+        "ot_paid_jod": "64.6902",
+        "rest_jod": "602.3959"
+      },
+      "difference": "none; tax delta observed only, not independently asserted",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2/P-4 on isolated baseline and main stack",
+      "action": "compare pre-correction P-4 with after-action P-4",
+      "evidence": [
+        "data/QB56-baseline-vs-after.json",
+        "baseline/screenshots/qb56-baseline-p4-qp1-e03.png",
+        "screenshots/qb30-p4-2026-07-qp1-e03.png"
+      ]
+    },
+    "QP1-P2-DELTA-QP1-E04": {
+      "caseId": "QP1-P2-DELTA-QP1-E04",
+      "alias": "QP1-E04",
+      "sourceType": "REAL",
+      "sourceRows": "July cohort source section; corrections per scenario matrix",
+      "expected": {
+        "basic_seconds": 0,
+        "ot_seconds": 0,
+        "rest_seconds": 0,
+        "ot_paid_jod": "0",
+        "rest_jod": "0",
+        "basic_jod": "0"
+      },
+      "observed": {
+        "basic_seconds": 0,
+        "ot_seconds": 0,
+        "rest_seconds": 0,
+        "basic_jod": "0.0000",
+        "ot_paid_jod": "0",
+        "rest_jod": "0"
+      },
+      "difference": "none; tax delta observed only, not independently asserted",
+      "verdict": "PASS",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-2/P-4 on isolated baseline and main stack",
+      "action": "compare pre-correction P-4 with after-action P-4",
+      "evidence": [
+        "data/QB56-baseline-vs-after.json",
+        "baseline/screenshots/qb56-baseline-p4-qp1-e04.png",
+        "screenshots/qb30-p4-2026-07-qp1-e04.png"
+      ]
+    },
+    "QP1-P11-JUNE-UNDECIDED": {
+      "caseId": "QP1-P11-JUNE-UNDECIDED",
+      "alias": "QP1-E02/cohort scope",
+      "sourceType": "DERIVED",
+      "sourceRows": "June derived batch 2; one open midnight_ph_choice item",
+      "expected": "A-19 blocks_close=false means undecided midnight choice absent from close blockers",
+      "observed": {
+        "openMidnightChoices": 1,
+        "itemBlocksClose": false,
+        "P11UI": "June absent from July–September period range",
+        "readOnlyApiStatus": 200,
+        "JuneBlockers": {
+          "negative_net": 19,
+          "unauthorised_overtime": 1,
+          "midnight_ph_choice": 0
+        }
+      },
+      "difference": "API readiness agrees with A-19; June P-11 UI read remains unavailable because the screen offers only July–September",
+      "verdict": "UNVERIFIED",
+      "failureClass": "environment",
+      "actor": "U-104 payroll_accountant",
+      "route": "P-11 plus labelled read-only GET",
+      "action": "inspect June readiness before midnight decision on isolated after-import clone",
+      "evidence": [
+        "data/QB57-baseline-undecided.json",
+        "data/QB60-baseline-readiness-API-evidence.json",
+        "data/QB60-undecided-readiness.md",
+        "baseline/screenshots/QB56-June-undecided-readiness-unavailable.png"
+      ]
+    }
+  },
+  "verdict": "PENDING",
+  "fixture_correction_status": "Validated by both UI previews and confirmed import cleaning reports"
+}

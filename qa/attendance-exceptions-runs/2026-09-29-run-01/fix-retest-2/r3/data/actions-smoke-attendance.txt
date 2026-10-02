@@ -1,0 +1,11 @@
+$ tsx actions/smoke-attendance.ts
+PASS t1 1726ms
+PASS t4 708ms
+PASS t5 1154ms
+PASS t6 1379ms
+PASS t7 806ms
+PASS t8 15692ms
+PASS e4 1141ms
+PASS a17 509ms
+PASS t2 1324ms
+SUMMARY 9/9 PASS

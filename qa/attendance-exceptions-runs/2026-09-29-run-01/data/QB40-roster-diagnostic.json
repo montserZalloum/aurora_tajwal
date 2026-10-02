@@ -1,0 +1,191 @@
+[
+  {
+    "alias": "QP1-E02",
+    "entry_date": "2026-07-05",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 26100,
+    "basic_seconds": 26100,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E02",
+    "entry_date": "2026-07-12",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 45900,
+    "basic_seconds": 43200,
+    "overtime_seconds": 2700
+  },
+  {
+    "alias": "QP1-E02",
+    "entry_date": "2026-07-17",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 45900,
+    "basic_seconds": 43200,
+    "overtime_seconds": 2700
+  },
+  {
+    "alias": "QP1-E02",
+    "entry_date": "2026-07-26",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 23400,
+    "basic_seconds": 21600,
+    "overtime_seconds": 1800
+  },
+  {
+    "alias": "QP1-E02",
+    "entry_date": "2026-07-27",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 46800,
+    "basic_seconds": 21600,
+    "overtime_seconds": 25200
+  },
+  {
+    "alias": "QP1-E03",
+    "entry_date": "2026-07-05",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 20700,
+    "basic_seconds": 20700,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E03",
+    "entry_date": "2026-07-06",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 43200,
+    "basic_seconds": 21600,
+    "overtime_seconds": 21600
+  },
+  {
+    "alias": "QP1-E03",
+    "entry_date": "2026-07-12",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 44100,
+    "basic_seconds": 43200,
+    "overtime_seconds": 900
+  },
+  {
+    "alias": "QP1-E03",
+    "entry_date": "2026-07-20",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 43200,
+    "basic_seconds": 21600,
+    "overtime_seconds": 21600
+  },
+  {
+    "alias": "QP1-E03",
+    "entry_date": "2026-07-26",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 44100,
+    "basic_seconds": 43200,
+    "overtime_seconds": 900
+  },
+  {
+    "alias": "QP1-E03",
+    "entry_date": "2026-07-27",
+    "roster_day_kind": "rest",
+    "roster_seconds": 0,
+    "actual_seconds": 44100,
+    "basic_seconds": 0,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E04",
+    "entry_date": "2026-07-05",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 19800,
+    "basic_seconds": 19800,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E04",
+    "entry_date": "2026-07-06",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 43200,
+    "basic_seconds": 21600,
+    "overtime_seconds": 21600
+  },
+  {
+    "alias": "QP1-E04",
+    "entry_date": "2026-07-12",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 23400,
+    "basic_seconds": 23400,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E04",
+    "entry_date": "2026-07-20",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 57600,
+    "basic_seconds": 21600,
+    "overtime_seconds": 36000
+  },
+  {
+    "alias": "QP1-E04",
+    "entry_date": "2026-07-26",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 23400,
+    "basic_seconds": 23400,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E06",
+    "entry_date": "2026-07-05",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 17100,
+    "basic_seconds": 17100,
+    "overtime_seconds": 0
+  },
+  {
+    "alias": "QP1-E06",
+    "entry_date": "2026-07-12",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 47700,
+    "basic_seconds": 43200,
+    "overtime_seconds": 4500
+  },
+  {
+    "alias": "QP1-E06",
+    "entry_date": "2026-07-17",
+    "roster_day_kind": "work",
+    "roster_seconds": 43200,
+    "actual_seconds": 46800,
+    "basic_seconds": 43200,
+    "overtime_seconds": 3600
+  },
+  {
+    "alias": "QP1-E06",
+    "entry_date": "2026-07-26",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 25200,
+    "basic_seconds": 21600,
+    "overtime_seconds": 3600
+  },
+  {
+    "alias": "QP1-E06",
+    "entry_date": "2026-07-27",
+    "roster_day_kind": "work",
+    "roster_seconds": 21600,
+    "actual_seconds": 45000,
+    "basic_seconds": 21600,
+    "overtime_seconds": 23400
+  }
+]

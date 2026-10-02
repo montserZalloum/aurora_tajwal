@@ -1,0 +1,541 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "cases": [
+    {
+      "alias": "QA-E01",
+      "date": "2026-07-05",
+      "rows": [
+        {
+          "id": "01M3SBNY82GEE7FRHV4XFMBVHM",
+          "punched_at": "2026-07-05T14:47:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 32,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9301",
+          "punch_state": "check_in",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E01 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-05",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        },
+        {
+          "id": "01M3SBNY82HC0EPQZFJY8D0R90",
+          "punched_at": "2026-07-06T03:30:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 31,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9301",
+          "punch_state": "check_out",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E01 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-05",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M3SBNYF0MZ6R9DCCRDNMNEYC",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M3SBNY82GEE7FRHV4XFMBVHM",
+          "in_event_punched_at": "2026-07-05T14:47:00.000Z",
+          "out_event_id": "01M3SBNY82HC0EPQZFJY8D0R90",
+          "out_event_punched_at": "2026-07-06T03:30:00.000Z",
+          "in_at": "2026-07-05T14:47:00.000Z",
+          "out_at": "2026-07-06T03:30:00.000Z",
+          "entry_date": "2026-07-05",
+          "duration_seconds": 45780,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M3S8972FC8D4K6BW0QR7BVQD",
+          "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-09-30T14:32:15.035Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 45780
+        }
+      },
+      "availableIn": [],
+      "availableOut": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟"
+      ],
+      "unpairReplaceControls": []
+    },
+    {
+      "alias": "QA-E02",
+      "date": "2026-07-15",
+      "rows": [
+        {
+          "id": "01M3SBNY834QNZC73ZFAG9174H",
+          "punched_at": "2026-07-15T03:39:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 56,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9302",
+          "punch_state": "check_out",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E02 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-15",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": false
+        },
+        {
+          "id": "01M3SBNY839WC1ZSYXFQ79ZPPJ",
+          "punched_at": "2026-07-15T14:21:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 55,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9302",
+          "punch_state": "check_in",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E02 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-15",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        },
+        {
+          "id": "01M3SBNY836PD2B35MGW0VR1SB",
+          "punched_at": "2026-07-16T03:24:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 54,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9302",
+          "punch_state": "check_out",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E02 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-15",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M3SBNYE8PYQSBZTHP3AMS190",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M3SBNY839WC1ZSYXFQ79ZPPJ",
+          "in_event_punched_at": "2026-07-15T14:21:00.000Z",
+          "out_event_id": "01M3SBNY836PD2B35MGW0VR1SB",
+          "out_event_punched_at": "2026-07-16T03:24:00.000Z",
+          "in_at": "2026-07-15T14:21:00.000Z",
+          "out_at": "2026-07-16T03:24:00.000Z",
+          "entry_date": "2026-07-15",
+          "duration_seconds": 46980,
+          "crosses_midnight": true,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M3S8HV6DA18YKWCHS1RHK5ET",
+          "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-09-30T14:32:15.035Z"
+        }
+      ],
+      "totals": {
+        "kept": 3,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 1,
+        "device_time": {
+          "seconds": 46980
+        }
+      },
+      "availableIn": [],
+      "availableOut": [
+        "01M3SBNY834QNZC73ZFAG9174H"
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…06:39 — معتمدة",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟"
+      ],
+      "unpairReplaceControls": []
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-13",
+      "rows": [
+        {
+          "id": "01M3SBNY837WCDVQWK5TXG918E",
+          "punched_at": "2026-07-13T03:07:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 99,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9303",
+          "punch_state": "check_in",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E03 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-13",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        },
+        {
+          "id": "01M3SBNY838QRSZ9WH4KYW8NYH",
+          "punched_at": "2026-07-13T15:24:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 98,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9303",
+          "punch_state": "check_out",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E03 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-13",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M3SBNYEH1D29K1PJRKF86641",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M3SBNY837WCDVQWK5TXG918E",
+          "in_event_punched_at": "2026-07-13T03:07:00.000Z",
+          "out_event_id": "01M3SBNY838QRSZ9WH4KYW8NYH",
+          "out_event_punched_at": "2026-07-13T15:24:00.000Z",
+          "in_at": "2026-07-13T03:07:00.000Z",
+          "out_at": "2026-07-13T15:24:00.000Z",
+          "entry_date": "2026-07-13",
+          "duration_seconds": 44220,
+          "crosses_midnight": false,
+          "pairing_method": "state_machine",
+          "confidence": "machine",
+          "person_id": "01M3S8SKY4C6MKVMTAQY5N8V4W",
+          "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-09-30T14:32:15.035Z"
+        }
+      ],
+      "totals": {
+        "kept": 2,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 0,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 44220
+        }
+      },
+      "availableIn": [],
+      "availableOut": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟"
+      ],
+      "unpairReplaceControls": []
+    },
+    {
+      "alias": "QA-E04",
+      "date": "2026-07-22",
+      "rows": [
+        {
+          "id": "01M3SBNY83BPDG9684VZPZF879",
+          "punched_at": "2026-07-22T03:10:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 131,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9304",
+          "punch_state": "check_in",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E04 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-22",
+          "cleaning_state": "kept",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        },
+        {
+          "id": "01M3SBNY83V0GX4Q0WEKEQZCQK",
+          "punched_at": "2026-07-22T15:04:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 130,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9304",
+          "punch_state": "check_in",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E04 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-22",
+          "cleaning_state": "discarded_noise",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": false
+        },
+        {
+          "id": "01M3SBNY83YF62JRMKE76683J8",
+          "punched_at": "2026-07-22T15:07:00.000Z",
+          "legal_entity_id": "00000000000000000000000000",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "source_row_no": 129,
+          "device_serial": "QA-PHX-R03-D1",
+          "device_name": "QA Phoenix BioTime Device R03",
+          "raw_badge": "R03-9304",
+          "punch_state": "check_out",
+          "work_code": "0",
+          "work_code_alias": null,
+          "temperature": "N/A",
+          "mask": "No",
+          "data_source": "Device",
+          "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+          "resolution_status": "resolved",
+          "resolution_reason": "matched_identifier",
+          "foreign_evidence": {
+            "name": "موظف QA-E04 تجريبي",
+            "position": "QA Worker",
+            "department": "QA-PHX-R03-D1",
+            "department_id": "QA-DEPT-01"
+          },
+          "entry_date_provisional": "2026-07-22",
+          "cleaning_state": "discarded_noise",
+          "created_at": "2026-09-30T14:32:14.846Z",
+          "paired": true
+        }
+      ],
+      "pairs": [
+        {
+          "id": "01M3SBS1G013X5NJGMPFBJAVR0",
+          "legal_entity_id": "00000000000000000000000000",
+          "in_event_id": "01M3SBNY83BPDG9684VZPZF879",
+          "in_event_punched_at": "2026-07-22T03:10:00.000Z",
+          "out_event_id": "01M3SBNY83YF62JRMKE76683J8",
+          "out_event_punched_at": "2026-07-22T15:07:00.000Z",
+          "in_at": "2026-07-22T03:10:00.000Z",
+          "out_at": "2026-07-22T15:07:00.000Z",
+          "entry_date": "2026-07-22",
+          "duration_seconds": 43020,
+          "crosses_midnight": false,
+          "pairing_method": "roster_window",
+          "confidence": "roster_assisted",
+          "person_id": "01M3S8TTQZZMZMRYX8YQX8JWEK",
+          "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4",
+          "import_batch_id": "01M3SBNY80F3HKD9SS5TA17RH7",
+          "review_item_id": null,
+          "reason_code_id": null,
+          "reason_code": null,
+          "reason_name_ar": null,
+          "note": null,
+          "created_by": null,
+          "created_by_name_ar": null,
+          "created_at": "2026-09-30T14:33:56.469Z"
+        }
+      ],
+      "totals": {
+        "kept": 1,
+        "collapsed_duplicate": 0,
+        "discarded_noise": 2,
+        "unpaired": 0,
+        "device_time": {
+          "seconds": 43020
+        }
+      },
+      "availableIn": [],
+      "availableOut": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ],
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟"
+      ],
+      "unpairReplaceControls": []
+    }
+  ]
+}

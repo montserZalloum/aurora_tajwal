@@ -1,0 +1,595 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_open",
+  "actor": "QA-R03-OT-REQ",
+  "ownerRole": "department_head",
+  "resolutionRule": "No source authorization document exists; accepted_unauthorised preserves the source-backed unpaid OT rule.",
+  "candidateCount": 40,
+  "reviewedCount": 40,
+  "reviewed": [
+    {
+      "id": "01M3V1ZBH6QK1GTXW54M8TKEBQ",
+      "alias": "QA-E02",
+      "date": "2026-07-01",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6PBARCRY10H09HDBV",
+      "alias": "QA-E02",
+      "date": "2026-07-02",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6WZACNQD9BEX76B7Q",
+      "alias": "QA-E02",
+      "date": "2026-07-03",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6G4PRX9GHQ3F5C0PN",
+      "alias": "QA-E01",
+      "date": "2026-07-05",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6N86JD33KE3MS9207",
+      "alias": "QA-E02",
+      "date": "2026-07-05",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6VR51R1SWCM5W61Y3",
+      "alias": "QA-E01",
+      "date": "2026-07-06",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6FVZF7NW9971X15S8",
+      "alias": "QA-E01",
+      "date": "2026-07-07",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6KWZPTCTP151WH4J9",
+      "alias": "QA-E01",
+      "date": "2026-07-08",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6ZZBDNJ52BFESBB77",
+      "alias": "QA-E03",
+      "date": "2026-07-08",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6HDYJF2X61KPJBNHV",
+      "alias": "QA-E01",
+      "date": "2026-07-11",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6X88YC9K2JMJ1P4ZY",
+      "alias": "QA-E02",
+      "date": "2026-07-12",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6W2D5T9ZP80BCEEQ8",
+      "alias": "QA-E03",
+      "date": "2026-07-12",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6FKGG78P9HJPZT7H5",
+      "alias": "QA-E04",
+      "date": "2026-07-12",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6V7E4WFHAMCF6JHM9",
+      "alias": "QA-E02",
+      "date": "2026-07-13",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6JXFDA387NQ5VK2PE",
+      "alias": "QA-E02",
+      "date": "2026-07-14",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6XGZ5C1YR3JEJX7Z7",
+      "alias": "QA-E02",
+      "date": "2026-07-15",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6VGJ0R9QM293VHVEG",
+      "alias": "QA-E02",
+      "date": "2026-07-16",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH64Z813WCBK7YY8H31",
+      "alias": "QA-E02",
+      "date": "2026-07-17",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH69ST14VKE5CC7AEQT",
+      "alias": "QA-E02",
+      "date": "2026-07-18",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6N8MHHDTF5662GRJ7",
+      "alias": "QA-E01",
+      "date": "2026-07-19",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH65R21TNNWW96VG4J5",
+      "alias": "QA-E01",
+      "date": "2026-07-20",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6Z1HPSDK63Y3QH7KK",
+      "alias": "QA-E04",
+      "date": "2026-07-20",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6179GFV5727302Y16",
+      "alias": "QA-E01",
+      "date": "2026-07-21",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH643W1PD4M6YQ9796B",
+      "alias": "QA-E04",
+      "date": "2026-07-21",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH64ZT63VW1YC5MKRJ1",
+      "alias": "QA-E01",
+      "date": "2026-07-22",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6SYH18NTHQJ3F4ZX8",
+      "alias": "QA-E03",
+      "date": "2026-07-22",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH62ZVD7YY4BYYPWW25",
+      "alias": "QA-E01",
+      "date": "2026-07-23",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH60865MN273N9Q9NMT",
+      "alias": "QA-E03",
+      "date": "2026-07-23",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH67FM570G1TG3TGZ55",
+      "alias": "QA-E01",
+      "date": "2026-07-24",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6JPPQRFYA5ZJH15FY",
+      "alias": "QA-E03",
+      "date": "2026-07-24",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6DFM52DS6P4PTZ85R",
+      "alias": "QA-E04",
+      "date": "2026-07-24",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6C9P3MT0JFFC3JC3G",
+      "alias": "QA-E01",
+      "date": "2026-07-25",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6G7YYANC0W85XGJ5W",
+      "alias": "QA-E04",
+      "date": "2026-07-25",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6315J7A06S57Y90WD",
+      "alias": "QA-E02",
+      "date": "2026-07-26",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH67P0T194C0GXMPDYM",
+      "alias": "QA-E03",
+      "date": "2026-07-26",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6WT0YB80TQH8W7WNW",
+      "alias": "QA-E04",
+      "date": "2026-07-26",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH63CW1THMPE6AGR8N8",
+      "alias": "QA-E02",
+      "date": "2026-07-27",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH61X1YCPA3S7KCQTZG",
+      "alias": "QA-E02",
+      "date": "2026-07-28",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6REV5KVSR849WWSH2",
+      "alias": "QA-E02",
+      "date": "2026-07-30",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    },
+    {
+      "id": "01M3V1ZBH6B809GK3THRAX4JJM",
+      "alias": "QA-E02",
+      "date": "2026-07-31",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "outcome": "resolved-via-UI-action",
+      "status": 201
+    }
+  ],
+  "stopped": null,
+  "readOnlySqlReadback": [
+    {
+      "id": "01M3V206F7YYB6GX0KFZTPYNSW",
+      "kind": "orphan_out",
+      "status": "open"
+    },
+    {
+      "id": "01M3V2074NJ499RAK4WXJE35MJ",
+      "kind": "roster_mismatch",
+      "status": "open"
+    },
+    {
+      "id": "01M3V1ZBH60865MN273N9Q9NMT",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6179GFV5727302Y16",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH61X1YCPA3S7KCQTZG",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH62ZVD7YY4BYYPWW25",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6315J7A06S57Y90WD",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH63CW1THMPE6AGR8N8",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH643W1PD4M6YQ9796B",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH64Z813WCBK7YY8H31",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH64ZT63VW1YC5MKRJ1",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH65R21TNNWW96VG4J5",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH67FM570G1TG3TGZ55",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH67P0T194C0GXMPDYM",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH69ST14VKE5CC7AEQT",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6B809GK3THRAX4JJM",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6C9P3MT0JFFC3JC3G",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6DFM52DS6P4PTZ85R",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6FKGG78P9HJPZT7H5",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6FVZF7NW9971X15S8",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6G4PRX9GHQ3F5C0PN",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6G7YYANC0W85XGJ5W",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6HDYJF2X61KPJBNHV",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6JPPQRFYA5ZJH15FY",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6JXFDA387NQ5VK2PE",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6KWZPTCTP151WH4J9",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6N86JD33KE3MS9207",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6N8MHHDTF5662GRJ7",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6PBARCRY10H09HDBV",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6QK1GTXW54M8TKEBQ",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6REV5KVSR849WWSH2",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6SYH18NTHQJ3F4ZX8",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6V7E4WFHAMCF6JHM9",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6VGJ0R9QM293VHVEG",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6VR51R1SWCM5W61Y3",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6W2D5T9ZP80BCEEQ8",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6WT0YB80TQH8W7WNW",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6WZACNQD9BEX76B7Q",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6X88YC9K2JMJ1P4ZY",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6XGZ5C1YR3JEJX7Z7",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6Z1HPSDK63Y3QH7KK",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    },
+    {
+      "id": "01M3V1ZBH6ZZBDNJ52BFESBB77",
+      "kind": "unauthorised_overtime",
+      "status": "resolved"
+    }
+  ],
+  "protectedQueueRowsStillOpen": [
+    {
+      "id": "01M3V206F7YYB6GX0KFZTPYNSW",
+      "kind": "orphan_out",
+      "status": "open"
+    },
+    {
+      "id": "01M3V2074NJ499RAK4WXJE35MJ",
+      "kind": "roster_mismatch",
+      "status": "open"
+    }
+  ]
+}

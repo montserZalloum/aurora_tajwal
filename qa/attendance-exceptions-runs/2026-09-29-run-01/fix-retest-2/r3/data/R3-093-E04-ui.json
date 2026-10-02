@@ -1,0 +1,66 @@
+{
+  "date": "2026-07-25",
+  "rows": [
+    {
+      "id": "01M3Q2961MMD66D24ZYCWT0A0Z",
+      "punched_at": "2026-07-25T03:06:00.000Z",
+      "legal_entity_id": "00000000000000000000000000",
+      "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+      "source_row_no": 231,
+      "device_serial": "QP1-PHX-DEV-01",
+      "device_name": "QP1 BioTime Export Device",
+      "raw_badge": "9104",
+      "punch_state": "check_in",
+      "work_code": "0",
+      "work_code_alias": null,
+      "temperature": "N/A",
+      "mask": "No",
+      "data_source": "Device",
+      "person_id": "01M3PQPVVH3MXAAJPM2YBG5PG9",
+      "resolution_status": "resolved",
+      "resolution_reason": "matched_identifier",
+      "foreign_evidence": {
+        "name": "موظف QP1-E04 تجريبي",
+        "position": "QA Worker",
+        "department": "QP1-PHX-D1",
+        "department_id": "1"
+      },
+      "entry_date_provisional": "2026-07-25",
+      "cleaning_state": "kept",
+      "created_at": "2026-09-29T17:09:30.798Z",
+      "paired": true
+    },
+    {
+      "id": "01M3Q2961MEFN0TT2868F9S7SF",
+      "punched_at": "2026-07-25T21:19:00.000Z",
+      "legal_entity_id": "00000000000000000000000000",
+      "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+      "source_row_no": 230,
+      "device_serial": "QP1-PHX-DEV-01",
+      "device_name": "QP1 BioTime Export Device",
+      "raw_badge": "9104",
+      "punch_state": "check_out",
+      "work_code": "0",
+      "work_code_alias": null,
+      "temperature": "N/A",
+      "mask": "No",
+      "data_source": "Device",
+      "person_id": "01M3PQPVVH3MXAAJPM2YBG5PG9",
+      "resolution_status": "resolved",
+      "resolution_reason": "matched_identifier",
+      "foreign_evidence": {
+        "name": "موظف QP1-E04 تجريبي",
+        "position": "QA Worker",
+        "department": "QP1-PHX-D1",
+        "department_id": "1"
+      },
+      "entry_date_provisional": "2026-07-25",
+      "cleaning_state": "kept",
+      "created_at": "2026-09-29T17:09:30.798Z",
+      "paired": true
+    }
+  ],
+  "oldOutOffered": false,
+  "allOldEventsPreserved": true,
+  "availableOut": []
+}

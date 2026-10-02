@@ -1,0 +1,1073 @@
+[
+  {
+    "kind": "unpaired_punch",
+    "total": 22,
+    "targets": [
+      {
+        "id": "01M3Q296F06Y373JX64YRW3G51",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JBDC5WXG4QF3AFWT5"
+        },
+        "evidence": {
+          "suggested_out": "06:00:00",
+          "suggested_out_crosses_midnight": true
+        }
+      },
+      {
+        "id": "01M3Q296F0DS8X0G0SPEVGGSRC",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961J09QEKF7ENTBXBBZP"
+        },
+        "evidence": {
+          "suggested_out": "18:00:00",
+          "suggested_out_crosses_midnight": false
+        }
+      },
+      {
+        "id": "01M3Q296F0DZYWCCZ6F77ZYWHJ",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JCME4A54JD38JSQ4R"
+        },
+        "evidence": {
+          "suggested_out": "18:00:00",
+          "suggested_out_crosses_midnight": false
+        }
+      },
+      {
+        "id": "01M3Q296F0EYAJ2KQTXRJ1MS31",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JD804CAH6ZNHBE2XM"
+        },
+        "evidence": {
+          "suggested_out": "18:00:00",
+          "suggested_out_crosses_midnight": false
+        }
+      },
+      {
+        "id": "01M3Q296F0JZ0MT8BGTJ13Z7HQ",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961J52DJM894K8G1376E"
+        },
+        "evidence": {
+          "suggested_out": "06:00:00",
+          "suggested_out_crosses_midnight": true
+        }
+      },
+      {
+        "id": "01M3Q296F0MGSMTZEZ3SH2K3JX",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JHE7Q65RTV0J189KA"
+        },
+        "evidence": {
+          "suggested_out": "18:00:00",
+          "suggested_out_crosses_midnight": false
+        }
+      },
+      {
+        "id": "01M3Q296F0ZJXH4HSDTW8QR8F2",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JPVAAPJPNBRKYTY1V"
+        },
+        "evidence": {
+          "suggested_out": "06:00:00",
+          "suggested_out_crosses_midnight": true
+        }
+      },
+      {
+        "id": "01M3Q296F0ZNPQ2HXPH1KF71GJ",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JY98T55RKAX899HD0"
+        },
+        "evidence": {
+          "suggested_out": "06:00:00",
+          "suggested_out_crosses_midnight": true
+        }
+      }
+    ]
+  },
+  {
+    "kind": "orphan_out",
+    "total": 6,
+    "targets": [
+      {
+        "id": "01M3Q296F04101N115AYWBMCZS",
+        "alias": "QP1-E02",
+        "status": "resolved",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961KB71V69BVGAGEQVDR"
+        },
+        "evidence": {}
+      },
+      {
+        "id": "01M3Q296F0V3WE82DSH9EZATPG",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JR4GE4V2Y7ZZS4X3S"
+        },
+        "evidence": {}
+      }
+    ]
+  },
+  {
+    "kind": "over_20h_span",
+    "total": 12,
+    "targets": [
+      {
+        "id": "01M3Q29EVPK4GTQM6FJMRTMNR5",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "punch_pair_id": "01M3Q29EVHYBFCWG0F920SK2M1"
+        },
+        "evidence": {
+          "duration_seconds": 131640
+        }
+      }
+    ]
+  },
+  {
+    "kind": "over_16h_person_day",
+    "total": 2,
+    "targets": []
+  },
+  {
+    "kind": "over_24h_person_day",
+    "total": 2,
+    "targets": []
+  },
+  {
+    "kind": "unknown_badge",
+    "total": 3,
+    "targets": []
+  },
+  {
+    "kind": "unauthorised_overtime",
+    "total": 50,
+    "targets": [
+      {
+        "id": "01M3Q29EYYFST2EAKMM4HTZ7XT",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-06-15",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q29EVWN96NAF656HWA9DS0",
+          "unauthorised_seconds": 88200
+        }
+      },
+      {
+        "id": "01M3Q297FH0JNA14CK3WM7SPMJ",
+        "alias": "QP1-E04",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-06",
+          "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296H2047MBSBQE799F2T0",
+          "unauthorised_seconds": 21600
+        }
+      },
+      {
+        "id": "01M3Q297FH0VGAEQC685GC75HJ",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-02",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296H3MVGAFE45Q8SMV2HX",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FH0ZXAR27MN1XFHJC0",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-22",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q2974BTRKG7XZNDMC0G36E",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FH1AD3VGHCYQRB3219",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-31",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296YBH0D2EKB1KC2GXWJ0",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FH1P24TDVV14EH11RE",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-24",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q2975MPG6JKKE6RQTD7NS2",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH1VQN87N87XYATRA7",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-12",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296KVN9VJE6J9Y5NEJ4GM",
+          "unauthorised_seconds": 4500
+        }
+      },
+      {
+        "id": "01M3Q297FH20T9FE6HSCE9MD1A",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-26",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296TYPAFXQD3RP8MP69B5",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH2PNWJ3TEYBFN5DT8",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-03",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296HZJ07GFE7DZT44XRD3",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH37ZHM6KC98Q16SEN",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-11",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q2971T43S13SMPNR5B194W",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH3EWAMQM4TTQBM2C6",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-13",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296NGTW8RARVD6RZ3KY7T",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FH3R3WFSV3D0C5E3QD",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-24",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296Y56E8FZX4N5XNV4MFB",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FH509EYCPCR3GC2WW3",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-28",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296TY1KD3BZ225PC8Z124",
+          "unauthorised_seconds": 4500
+        }
+      },
+      {
+        "id": "01M3Q297FH5V476M9SRRH9YTQJ",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-09",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q2970FHA9DWR0BNZFZRVSS",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FH5W5DWZNNHRGJN5TC",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-28",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296WNQ9011WZTY51B1ED4",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH6GDFAB132430QSWR",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-25",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296YZN55CCMC2HD1SJ9M4",
+          "unauthorised_seconds": 22500
+        }
+      },
+      {
+        "id": "01M3Q297FH72TCXA54MGSQ8ZX2",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-26",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296S4RTYQBXK49C364ANE",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FH75MCHKNKBFJR3Q0R",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-08",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296ZP6M81FDJBYBADGE9V",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH7E3D06J77SWXPEEH",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-04",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296J0EKD94564PGR5FYMR",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FH8D7VRMATFW5VYXZC",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-26",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296ZNMJ9T8BDC9T99MQ3S",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FH8ZZ7ZCGC4PBYF8RD",
+        "alias": "QP1-E04",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-24",
+          "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296WRCVRRCNM6Y0NKV8EE",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FH9MZXVFQ28HJJXPV3",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-16",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296PDTMQNRDNW7QRRPNB8",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FHASVP0KNS835VWQRY",
+        "alias": "QP1-E04",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-20",
+          "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296R562SW37QED0PHD7QT",
+          "unauthorised_seconds": 36000
+        }
+      },
+      {
+        "id": "01M3Q297FHE105TEXJJ90EPCR0",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-29",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296VTP66MYTP0RFB0F9EH",
+          "unauthorised_seconds": 1800
+        }
+      },
+      {
+        "id": "01M3Q297FHEYGJA52ZX5F453ZT",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-20",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296TRFH8ZXD8MMB7FJWPF",
+          "unauthorised_seconds": 21600
+        }
+      },
+      {
+        "id": "01M3Q297FHFACSZ7DFJ5K3KG6H",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-22",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296WCDRDJARMJPR586QMJ",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FHFEHG2V4HE9BGA88Q",
+        "alias": "QP1-E04",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-21",
+          "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296S4XW21KA2DJSHR279E",
+          "unauthorised_seconds": 10800
+        }
+      },
+      {
+        "id": "01M3Q297FHG02V8AFXH35K0PZ9",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-23",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q29750DGRXRG1T6EYGDYR8",
+          "unauthorised_seconds": 4500
+        }
+      },
+      {
+        "id": "01M3Q297FHHG9QM78YY6X7JAK4",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-20",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q297337JZZMQ86QX469W28",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FHHYMPBDME4JZS0NBF",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-02",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296FGJRS32JXGC3WKQ279",
+          "unauthorised_seconds": 5400
+        }
+      },
+      {
+        "id": "01M3Q297FHKBHA85NCV3K4ME91",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-13",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296MKKXH4CCS68HCJ68ND",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FHKCE9YRJM6FKVP0KT",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-08",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296K2BJJTZHJ9MK7SDDQ8",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FHMBMQ59WVC8N3BSDG",
+        "alias": "QP1-E04",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-25",
+          "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296XJD77V07KYGX6YTSTG",
+          "unauthorised_seconds": 22500
+        }
+      },
+      {
+        "id": "01M3Q297FHMPVXMC6X506PW4TG",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-18",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296T37FX9SEES1R9R6TBF",
+          "unauthorised_seconds": 4500
+        }
+      },
+      {
+        "id": "01M3Q297FHN1PJZ9SZYM54ZEGB",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-16",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296R577MG90VRG5QDEP2Y",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FHP532B0DHSB9CA5RK",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-17",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296S41C9Y60QC9KA82YJB",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FHQ9D3HFP6D9961ZYQ",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-01",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296FCAHX0SJXB1PBR2BWX",
+          "unauthorised_seconds": 2700
+        }
+      },
+      {
+        "id": "01M3Q297FHQDVCNS81X0YNXNMD",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-19",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q2972HBC9Y40SY085GXEJM",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FHQXVN6ADHF7MDXKHP",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-23",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296XAHPGSBK6XBYNBP8V2",
+          "unauthorised_seconds": 900
+        }
+      },
+      {
+        "id": "01M3Q297FHR1N37M2M7T75M15A",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-27",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296T269AQZJWKJWJQQTSA",
+          "unauthorised_seconds": 23400
+        }
+      },
+      {
+        "id": "01M3Q297FHR53DRKDQM73MXM33",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-18",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296R5ZQAXTBD2J8S4G4Y0",
+          "unauthorised_seconds": 9000
+        }
+      },
+      {
+        "id": "01M3Q297FHRPQDR0ZCFWE8F7H5",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-21",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q2973RBTMPKMH0W0Q9Z1HR",
+          "unauthorised_seconds": 4500
+        }
+      },
+      {
+        "id": "01M3Q297FHRPVV3CECFFF06TZF",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-15",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296Q999PQVPR9RW1CWR5Q",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FHS2YCMJRC66J3AHZK",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-27",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296VTXJ5KVRJAV2Q2QMZ4",
+          "unauthorised_seconds": 25200
+        }
+      },
+      {
+        "id": "01M3Q297FHSX5D53ZDKE14NGDE",
+        "alias": "QP1-E03",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-06",
+          "employment_contract_id": "01M3PRF3K59PH9PCVVVWVKEZ6J"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296H2SX06E3GJJG62VFA2",
+          "unauthorised_seconds": 21600
+        }
+      },
+      {
+        "id": "01M3Q297FHT771RP3VZTNSWXZF",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-17",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296Q8JHXCCEYNZNE1MR8X",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FHV2CC0XJX7063AST3",
+        "alias": "QP1-E02",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-14",
+          "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296PD0JV2G9Q6EZ2QBZFT",
+          "unauthorised_seconds": 4500
+        }
+      },
+      {
+        "id": "01M3Q297FHV4A643REWS1PQRBK",
+        "alias": "QP1-E06",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-14",
+          "employment_contract_id": "01M3PRFEHKD2ES2B04N3DWQDW2"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296NGCW25C71W8FVK3X6S",
+          "unauthorised_seconds": 3600
+        }
+      },
+      {
+        "id": "01M3Q297FHWQK2NB7FT8VCS9K6",
+        "alias": "QP1-E01",
+        "status": "open",
+        "subject_ref": {
+          "entry_date": "2026-07-06",
+          "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ"
+        },
+        "evidence": {
+          "policy": "required",
+          "policy_note": "no_authorisation",
+          "authorization_id": null,
+          "authorised_seconds": 0,
+          "attendance_record_id": "01M3Q296YC0ZV84EZYM78GK132",
+          "unauthorised_seconds": 2700
+        }
+      }
+    ]
+  },
+  {
+    "kind": "midnight_ph_choice",
+    "total": 1,
+    "targets": [
+      {
+        "id": "01M3Q29EYY9P9WW2M9AD2PDRYV",
+        "alias": "QP1-E02",
+        "status": "resolved",
+        "subject_ref": {
+          "attendance_record_id": "01M3Q29EVW270F5W1ABB24QE7Q"
+        },
+        "evidence": {
+          "firstPass": {
+            "buckets": {
+              "basic": 43200,
+              "holiday": 0,
+              "restDay": 0,
+              "overtime": 3600,
+              "phAllowance": 0
+            },
+            "actualSeconds": 46800
+          },
+          "first_pass": {
+            "buckets": {
+              "basic": 43200,
+              "holiday": 0,
+              "restDay": 0,
+              "overtime": 3600,
+              "phAllowance": 0
+            },
+            "actualSeconds": 46800
+          },
+          "defaultSource": "overtime_first",
+          "default_source": "overtime_first",
+          "computedBasicFirst": {
+            "basic": 20220,
+            "holiday": 22980,
+            "restDay": 0,
+            "overtime": 3600,
+            "phAllowance": 0
+          },
+          "weightedHoursDelta": {
+            "basic_first": "-3.1916666666666666667",
+            "overtime_first": "3.1916666666666666667"
+          },
+          "computed_basic_first": {
+            "basic": 20220,
+            "holiday": 22980,
+            "restDay": 0,
+            "overtime": 3600,
+            "phAllowance": 0
+          },
+          "weighted_hours_delta": {
+            "basic_first": "-3.1916666666666666667",
+            "overtime_first": "3.1916666666666666667"
+          },
+          "computedOvertimeFirst": {
+            "basic": 23820,
+            "holiday": 22980,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          },
+          "computed_overtime_first": {
+            "basic": 23820,
+            "holiday": 22980,
+            "restDay": 0,
+            "overtime": 0,
+            "phAllowance": 0
+          }
+        }
+      }
+    ]
+  }
+]

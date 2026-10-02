@@ -1,0 +1,7 @@
+database=tajwal_qa_qp1rt2_att
+api_port=3832
+api_pid=71365
+app_port=5006
+app_pid=71367
+api_health=200
+app_health=200

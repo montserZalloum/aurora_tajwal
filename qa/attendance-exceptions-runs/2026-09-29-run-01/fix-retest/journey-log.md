@@ -1,0 +1,15 @@
+# Journey log — Tajwal UI QA
+
+| Time (Asia/Amman) | Actor | Screen | Action | Expected | Observed | Evidence | Verdict |
+|---|---|---|---|---|---|---|---|
+| 2026-09-30T08:22:06+03:00 – 2026-09-30T08:22:08+03:00 | U-104 | P-1 | readCycleDashboard | readCycleDashboard completed on P-1 | Action completed. | before: not captured<br>after: screenshots/smoke-p1.png<br>trace: not captured | PASS |
+| 2026-09-30T08:35:38+03:00 – 2026-09-30T08:35:39+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Harness failure (SELECTOR_NOT_FOUND). | before: not captured<br>after: screenshots/rt-001-c7-1.png<br>trace: not captured | HARNESS-RETRY |
+| 2026-09-30T08:38:02+03:00 – 2026-09-30T08:38:04+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Action completed. | before: not captured<br>after: screenshots/rt-001-c7-1.png<br>trace: not captured | PASS |
+| 2026-09-30T08:38:04+03:00 – 2026-09-30T08:38:05+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Action completed. | before: not captured<br>after: screenshots/rt-001-c1-1.png<br>trace: not captured | PASS |
+| 2026-09-30T08:38:05+03:00 – 2026-09-30T08:38:05+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Action completed. | before: not captured<br>after: screenshots/rt-001-c1-2.png<br>trace: not captured | PASS |
+| 2026-09-30T08:38:05+03:00 – 2026-09-30T08:38:07+03:00 | U-104 | P-10 | holdInstruction | holdInstruction completed on P-10 | Product response or visible error (API_NON_2XX). | before: not captured<br>after: screenshots/rt-090-zero-hold-refusal.png<br>trace: not captured | FAIL |
+| 2026-09-30T08:43:23+03:00 – 2026-09-30T08:43:25+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Action completed. | before: not captured<br>after: screenshots/rt-001-c7-1.png<br>trace: not captured | PASS |
+| 2026-09-30T08:43:25+03:00 – 2026-09-30T08:43:26+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Action completed. | before: not captured<br>after: screenshots/rt-001-c1-1.png<br>trace: not captured | PASS |
+| 2026-09-30T08:43:26+03:00 – 2026-09-30T08:43:26+03:00 | U-104 | P-4 | readLineTrace | The selected payslip line trace is visible and readable. | Action completed. | before: not captured<br>after: screenshots/rt-001-c1-2.png<br>trace: not captured | PASS |
+| 2026-09-30T08:43:26+03:00 – 2026-09-30T08:43:28+03:00 | U-104 | P-10 | holdInstruction | holdInstruction completed on P-10 | Product response or visible error (API_NON_2XX). | before: not captured<br>after: screenshots/rt-090-zero-hold-refusal.png<br>trace: not captured | FAIL |
+| 2026-09-30T08:44:17+03:00 – 2026-09-30T08:44:18+03:00 | U-104 | P-1 | readCycleDashboard | readCycleDashboard completed on P-1 | Action completed. | before: not captured<br>after: screenshots/smoke-p1.png<br>trace: not captured | PASS |

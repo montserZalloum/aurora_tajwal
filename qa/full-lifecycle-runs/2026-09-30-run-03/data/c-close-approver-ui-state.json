@@ -1,0 +1,16 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-CLOSE-APP",
+  "readiness": {
+    "status": "مقترح للإقفال",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "approveControl": {
+    "visible": true,
+    "enabled": false,
+    "disabledAttr": "",
+    "ariaDisabled": null,
+    "text": "اعتماد الإقفال"
+  }
+}

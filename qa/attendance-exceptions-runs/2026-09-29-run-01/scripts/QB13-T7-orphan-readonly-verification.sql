@@ -1,0 +1,1 @@
+SELECT json_build_object('item',(SELECT row_to_json(x) FROM (SELECT r.kind,r.status,r.resolution_kind,r.resolved_at FROM review_queue_item r WHERE r.id='01M3Q296F04101N115AYWBMCZS') x),'dayHours',(SELECT COALESCE(sum(ar.payable_seconds),0) FROM attendance_record ar JOIN person p ON p.id=ar.person_id WHERE p.name_ar LIKE '%QP1-E02%' AND ar.entry_date='2026-07-15'));

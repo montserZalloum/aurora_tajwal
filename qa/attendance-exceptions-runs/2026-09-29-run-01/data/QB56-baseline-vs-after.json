@@ -1,0 +1,330 @@
+{
+  "QP1-E01": {
+    "expected_delta": {
+      "basic_seconds": 0,
+      "ot_seconds": 3600,
+      "rest_seconds": 0,
+      "ot_paid_jod": "0",
+      "rest_jod": "0",
+      "basic_jod": "0"
+    },
+    "observed_delta": {
+      "basic_seconds": 0,
+      "ot_seconds": 3600,
+      "rest_seconds": 0,
+      "basic_jod": "0.0000",
+      "ot_paid_jod": "0",
+      "rest_jod": "0"
+    },
+    "baseline_lines": {
+      "basic": {
+        "seconds": 604800,
+        "jod": "763.0000"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 40500,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "57.2250"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "0.6500"
+      }
+    },
+    "after_lines": {
+      "basic": {
+        "seconds": 604800,
+        "jod": "763.0000"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 44100,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "57.2250"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "0.6500"
+      }
+    },
+    "baseline_net_display": "صافي الشخص (المُجمَّع) 705.1250",
+    "after_net_display": "صافي الشخص (المُجمَّع) 705.1250",
+    "tax_delta_observed": "0.0000",
+    "verdict": "PASS"
+  },
+  "QP1-E02": {
+    "expected_delta": {
+      "basic_seconds": 43200,
+      "ot_seconds": 0,
+      "rest_seconds": 0,
+      "ot_paid_jod": "0",
+      "rest_jod": "0",
+      "basic_jod": "59.4118"
+    },
+    "observed_delta": {
+      "basic_seconds": 43200,
+      "ot_seconds": 0,
+      "rest_seconds": 0,
+      "basic_jod": "59.4118",
+      "ot_paid_jod": "0",
+      "rest_jod": "0"
+    },
+    "baseline_lines": {
+      "basic": {
+        "seconds": 671400,
+        "jod": "923.3578"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 63900,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "75.7500"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "8.6678"
+      }
+    },
+    "after_lines": {
+      "basic": {
+        "seconds": 714600,
+        "jod": "982.7696"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 63900,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "75.7500"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "11.6384"
+      }
+    },
+    "baseline_net_display": "صافي الشخص (المُجمَّع) 838.9400",
+    "after_net_display": "صافي الشخص (المُجمَّع) 895.3812",
+    "tax_delta_observed": "2.9706",
+    "verdict": "PASS"
+  },
+  "QP1-E03": {
+    "expected_delta": {
+      "basic_seconds": 0,
+      "ot_seconds": 0,
+      "rest_seconds": 174600,
+      "ot_paid_jod": "64.6902",
+      "rest_jod": "602.3959",
+      "basic_jod": "0"
+    },
+    "observed_delta": {
+      "basic_seconds": 0,
+      "ot_seconds": 0,
+      "rest_seconds": 174600,
+      "basic_jod": "0.0000",
+      "ot_paid_jod": "64.6902",
+      "rest_jod": "602.3959"
+    },
+    "baseline_lines": {
+      "basic": {
+        "seconds": 602100,
+        "jod": "1384.8897"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 71100,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "104.3325"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "42.6556"
+      }
+    },
+    "after_lines": {
+      "basic": {
+        "seconds": 602100,
+        "jod": "1384.8897"
+      },
+      "ot_paid": {
+        "seconds": 22500,
+        "jod": "64.6902"
+      },
+      "ot_unpaid": {
+        "seconds": 48600,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 174600,
+        "jod": "602.3959"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "104.3325"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "135.3951"
+      }
+    },
+    "baseline_net_display": "صافي الشخص (المُجمَّع) 1,237.9016",
+    "after_net_display": "صافي الشخص (المُجمَّع) 1,812.2482",
+    "tax_delta_observed": "92.7395",
+    "verdict": "PASS"
+  },
+  "QP1-E04": {
+    "expected_delta": {
+      "basic_seconds": 0,
+      "ot_seconds": 0,
+      "rest_seconds": 0,
+      "ot_paid_jod": "0",
+      "rest_jod": "0",
+      "basic_jod": "0"
+    },
+    "observed_delta": {
+      "basic_seconds": 0,
+      "ot_seconds": 0,
+      "rest_seconds": 0,
+      "basic_jod": "0.0000",
+      "ot_paid_jod": "0",
+      "rest_jod": "0"
+    },
+    "baseline_lines": {
+      "basic": {
+        "seconds": 562500,
+        "jod": "1110.6770"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 92700,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "89.5650"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "18.0338"
+      }
+    },
+    "after_lines": {
+      "basic": {
+        "seconds": 562500,
+        "jod": "1110.6770"
+      },
+      "ot_paid": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ot_unpaid": {
+        "seconds": 92700,
+        "jod": "0.0000"
+      },
+      "rest": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "holiday": {
+        "seconds": 0,
+        "jod": "0"
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": "89.5650"
+      },
+      "tax": {
+        "seconds": 0,
+        "jod": "18.0338"
+      }
+    },
+    "baseline_net_display": "صافي الشخص (المُجمَّع) 1,003.0782",
+    "after_net_display": "صافي الشخص (المُجمَّع) 1,003.0782",
+    "tax_delta_observed": "0.0000",
+    "verdict": "PASS"
+  }
+}

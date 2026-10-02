@@ -1,0 +1,4 @@
+DB guard FAILED: DATABASE_URL targets tajwal_dev; expected tajwal_qa_e2e_qp8s; refused before connecting
+target=tajwal_dev refused_exit_code=1 psql_invoked=false connection_made=false
+DB guard FAILED: DATABASE_URL targets tajwal_fresh; expected tajwal_qa_e2e_qp8s; refused before connecting
+target=tajwal_fresh refused_exit_code=1 psql_invoked=false connection_made=false

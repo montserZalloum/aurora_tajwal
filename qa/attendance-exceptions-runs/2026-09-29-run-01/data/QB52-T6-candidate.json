@@ -1,0 +1,39 @@
+{
+  "alias": "QP1-E06",
+  "date": "2026-07-17",
+  "rows": [
+    {
+      "id": "01M3Q2961JAGPJ36Q5C7FKXJ71",
+      "sourceRow": 31,
+      "state": "check_in",
+      "cleaning": "kept",
+      "time": "2026-07-17T14:36:00.000Z"
+    },
+    {
+      "id": "01M3Q2961J52DJM894K8G1376E",
+      "sourceRow": 30,
+      "state": "check_in",
+      "cleaning": "kept",
+      "time": "2026-07-17T14:40:00.000Z"
+    },
+    {
+      "id": "01M3Q2961JY5YMRKZTYW8MW144",
+      "sourceRow": 29,
+      "state": "check_out",
+      "cleaning": "kept",
+      "time": "2026-07-18T03:32:00.000Z"
+    }
+  ],
+  "pairs": [
+    {
+      "in": "01M3Q2961JAGPJ36Q5C7FKXJ71",
+      "out": "01M3Q2961JY5YMRKZTYW8MW144",
+      "duration": 46560,
+      "method": "state_machine"
+    }
+  ],
+  "availableIn": [
+    "01M3Q2961J52DJM894K8G1376E"
+  ],
+  "availableOut": []
+}

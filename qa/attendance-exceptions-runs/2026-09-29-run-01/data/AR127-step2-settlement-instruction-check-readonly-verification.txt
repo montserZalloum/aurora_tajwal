@@ -1,0 +1,3 @@
+A2	CEM-D04	3	completed	2	439.1249	30.8014	408.3235	30.8014	0	settled	408.3235	408.32	normal	408.32	cash	no_file
+B2	CEM-D03	4	completed	2	402.9783	26.8608	376.1175	26.8608	0	settled	376.1175	376.11	incomplete	376.11	exchange_house	no_file
+B4	CEM-D03	4	completed	1	500.1209	35.6611	464.4598	35.6611	0	settled	464.4598	464.45	normal	464.45	wallet	transmitted

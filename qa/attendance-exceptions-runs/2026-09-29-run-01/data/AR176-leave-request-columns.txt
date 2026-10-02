@@ -1,0 +1,16 @@
+id|text
+legal_entity_id|text
+person_id|text
+employment_contract_id|text
+leave_type_id|text
+from_date|date
+to_date|date
+days|numeric
+status|text
+document_key|text
+approved_by|text
+capped_at_balance|boolean
+tier_applied|jsonb
+requested_at|timestamp with time zone
+decided_at|timestamp with time zone
+counts_toward_rest_week|boolean

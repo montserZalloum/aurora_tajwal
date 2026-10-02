@@ -1,0 +1,369 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-OT-AUTH",
+  "reviewed": [
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "date": "2026-07-12",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-05",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "date": "2026-07-24",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "date": "2026-07-20",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "date": "2026-07-21",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "date": "2026-07-06",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E04",
+      "date": "2026-07-25",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-08",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-23",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-26",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-22",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-12",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-06",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-24",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E03",
+      "date": "2026-07-20",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-18",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-03",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-14",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-26",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-13",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-30",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-28",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-12",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-31",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-15",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-01",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-27",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-02",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-17",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-07-16",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-05",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-06",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-11",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-21",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-19",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-08",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-25",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-23",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-24",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-22",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-07",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E01",
+      "date": "2026-07-20",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "kind": "orphan_out",
+      "alias": null,
+      "date": "",
+      "resolution": "discarded",
+      "status": 201,
+      "sourceDecision": "no source time supports repair; keep unpaid absence"
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E03",
+      "period": "2026-07",
+      "resolution": "acknowledged_after_R5_source_match",
+      "status": 201
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E04",
+      "period": "2026-07",
+      "resolution": "acknowledged_after_R5_source_match",
+      "status": 201
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E02",
+      "period": "2026-07",
+      "resolution": "acknowledged_after_R5_source_match",
+      "status": 201
+    }
+  ],
+  "leftForAugustReview": [
+    {
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "date": "2026-08-01",
+      "status": "left_open_for_august"
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E03",
+      "period": "2026-08",
+      "status": "left_open_for_august_source_review"
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E02",
+      "period": "2026-08",
+      "status": "left_open_for_august_source_review"
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E04",
+      "period": "2026-08",
+      "status": "left_open_for_august_source_review"
+    },
+    {
+      "kind": "roster_mismatch",
+      "alias": "QA-E01",
+      "period": "2026-08",
+      "status": "left_open_for_august_source_review"
+    }
+  ],
+  "intentionallyOpen": [
+    {
+      "kind": "unpaired_punch",
+      "alias": "QA-E04",
+      "date": "2026-07-22",
+      "reason": "R03-002; no safe T-6 UI repair exists for the discarded-noise pair."
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+post_boundary_leave_request_count=0
+No leave requests start on or after the tested amendment boundaries for B2, C7, or C4. The UI read is UNVERIFIED because there is no request to open in E-3/P-5; no leave was created.

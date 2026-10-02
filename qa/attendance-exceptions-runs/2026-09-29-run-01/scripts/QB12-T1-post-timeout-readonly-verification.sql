@@ -1,0 +1,1 @@
+SELECT json_build_object('rows',(SELECT count(*) FROM attendance_record ar JOIN person p ON p.id=ar.person_id WHERE p.name_ar LIKE '%QP1-E02%' AND ar.entry_date='2026-07-29'),'manual',(SELECT count(*) FROM attendance_record ar JOIN person p ON p.id=ar.person_id WHERE p.name_ar LIKE '%QP1-E02%' AND ar.entry_date='2026-07-29' AND ar.source_flag='manual'));

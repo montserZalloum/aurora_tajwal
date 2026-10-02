@@ -1,0 +1,11 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "requester": "QA-R03-OT-REQ",
+  "requesterDifferentFromAuthoriser": true,
+  "authorizationId": "01M3SDQ6QQEBKEFK7K95QAVA7P",
+  "status": 201,
+  "scopeKind": "person_day",
+  "fromDate": "2026-07-25",
+  "toDate": "2026-07-25",
+  "hoursCeiling": "6.25"
+}

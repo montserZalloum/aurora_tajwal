@@ -1,0 +1,152 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "decisions": [
+    {
+      "alias": "QA-E01",
+      "date": "2026-07-10",
+      "basis": "DERIVED synthetic public holiday; real source punches",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 46380,
+        "payableSeconds": 46800,
+        "rosterDayKind": "public_holiday",
+        "basicSeconds": 23880,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 0,
+        "holidaySeconds": 22920
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-10",
+      "basis": "DERIVED synthetic public holiday; real source punches",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 43020,
+        "payableSeconds": 43200,
+        "rosterDayKind": "public_holiday",
+        "basicSeconds": 0,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 0,
+        "holidaySeconds": 43200
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-13",
+      "basis": "REAL source work on rest day",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 44220,
+        "payableSeconds": 44100,
+        "rosterDayKind": "rest",
+        "basicSeconds": 0,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 44100,
+        "holidaySeconds": 0
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-14",
+      "basis": "REAL source work on rest day",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 43980,
+        "payableSeconds": 44100,
+        "rosterDayKind": "rest",
+        "basicSeconds": 0,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 44100,
+        "holidaySeconds": 0
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-27",
+      "basis": "REAL source work on rest day",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 44340,
+        "payableSeconds": 44100,
+        "rosterDayKind": "rest",
+        "basicSeconds": 0,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 44100,
+        "holidaySeconds": 0
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-28",
+      "basis": "REAL source work on rest day",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 42660,
+        "payableSeconds": 42300,
+        "rosterDayKind": "rest",
+        "basicSeconds": 0,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 42300,
+        "holidaySeconds": 0
+      }
+    },
+    {
+      "alias": "QA-E04",
+      "date": "2026-07-10",
+      "basis": "DERIVED synthetic public holiday; real source punches",
+      "result": "accepted",
+      "httpStatus": 200,
+      "acceptedVisible": false,
+      "readback": {
+        "recordCount": 1,
+        "outOfRoster": true,
+        "accepted": true,
+        "deviceSeconds": 43560,
+        "payableSeconds": 43200,
+        "rosterDayKind": "public_holiday",
+        "basicSeconds": 0,
+        "authorisedOtSeconds": 0,
+        "unauthorisedOtSeconds": 0,
+        "restSeconds": 0,
+        "holidaySeconds": 43200
+      }
+    }
+  ]
+}

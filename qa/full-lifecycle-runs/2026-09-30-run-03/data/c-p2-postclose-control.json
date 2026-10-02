@@ -1,0 +1,9 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-PAYROLL-PROP",
+  "period": "2026-07",
+  "buttonVisible": true,
+  "buttonEnabled": false,
+  "buttonText": "احتساب الرواتب",
+  "statusText": ""
+}

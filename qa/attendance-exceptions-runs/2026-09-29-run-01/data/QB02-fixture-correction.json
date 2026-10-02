@@ -1,0 +1,56 @@
+{
+  "stage": "QB02",
+  "failureClass": "harness",
+  "reason": "Lane A compact XLSX omitted selected employee column-header rows and retained one unselected header; initial T-5 UI preview returned template_structure_mismatch, zero valid rows.",
+  "ui_preview_attempts_before_fix": 2,
+  "business_oracle_changed": false,
+  "punch_rows_before_after": {
+    "batch1": [
+      250,
+      250
+    ],
+    "batch2": [
+      8,
+      8
+    ]
+  },
+  "physical_worksheet_rows_before_after": {
+    "batch1": [
+      259,
+      264
+    ],
+    "batch2": [
+      14,
+      16
+    ]
+  },
+  "file_hash_before_after": {
+    "batch1": [
+      "108707550e4092202b6fac2cf53f0c7f80fb41739f7a5d9bf000eeeb553f7278",
+      "357f11f833fdc01038bb20739db6cdd2fd77e75b18f371006afe2b6c5112a448"
+    ],
+    "batch2": [
+      "8ee9964db98bae1fd3284e88e2103b0094f07c92a4a3c3a1d0d08294290c96c8",
+      "4b7a9b0dac52df710f9d3444b8c2c88f8e0b5fc27a500140798ce0b77e260924"
+    ]
+  },
+  "offline_parser_diagnosis": "The product BioTime reader diagnosed a punch before employee header, then missing employee column header; both corrected in the import preparation script without changing source event rows.",
+  "offline_parser_after_fix": {
+    "batch1": {
+      "physical_rows": 264,
+      "parsed_events": 250,
+      "batch_error": null
+    },
+    "batch2": {
+      "physical_rows": 16,
+      "parsed_events": 8,
+      "batch_error": null
+    }
+  },
+  "ui_repreview": "pending",
+  "evidence": [
+    "data/QB02-T5-preview-diagnostic.json",
+    "screenshots/QB02-T5-preview-refusal.png",
+    "scripts/qa04_prepare_imports_and_events.py"
+  ]
+}

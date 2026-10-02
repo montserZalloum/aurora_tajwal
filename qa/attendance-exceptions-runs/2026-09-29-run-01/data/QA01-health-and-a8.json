@@ -1,0 +1,14 @@
+{
+  "actor": "U-152",
+  "role": "super_admin",
+  "appHealthStatus": 200,
+  "apiHealthStatus": 200,
+  "loginStatus": 201,
+  "loginPath": "/api/auth/login",
+  "route": "/admin/holidays",
+  "june17Before": "غير مؤكدة",
+  "june17After": "مؤكدة",
+  "verdict": "PASS",
+  "expectedLoginStatus": 201,
+  "issueDisposition": "QP1-020 withdrawn; 201 Created accepted by orchestrator review"
+}

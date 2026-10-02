@@ -1,0 +1,1 @@
+{"clients" : 1, "commercial_contracts" : 1, "sites" : 1, "departments" : 1, "price_lists" : 1, "holiday_date" : 1, "profile_applied" : 1, "employees" : 0, "attendance" : 0}

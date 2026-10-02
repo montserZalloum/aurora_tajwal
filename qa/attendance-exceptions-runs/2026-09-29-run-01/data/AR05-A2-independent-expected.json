@@ -1,0 +1,112 @@
+{
+  "scope": "A2 / CEM-D04 / August 2026",
+  "formula": "monthly basic = rate ÷ (8 nominal h × 31 calendar days) × (classified basic h + BR-6a paid-rest h + holiday allowance h), truncating money to 4 decimals",
+  "sources": [
+    "phase-5-payroll/spec.md §2.3",
+    "phase-5-payroll/spec.md §2.5",
+    "PRD.md §5.5.2–5.5.3",
+    "DECISIONS.md PD-593"
+  ],
+  "seq1_reproduction": {
+    "rate": "468.0000",
+    "denominator_hours": 248,
+    "classified_basic_seconds": 659700,
+    "roster_seconds": 777600,
+    "gap_seconds": 115200,
+    "weekly_worked_available": [
+      {
+        "worked": 5,
+        "available": 6
+      },
+      {
+        "worked": 6,
+        "available": 6
+      },
+      {
+        "worked": 5,
+        "available": 6
+      },
+      {
+        "worked": 4,
+        "available": 5
+      },
+      {
+        "worked": 3,
+        "available": 3
+      }
+    ],
+    "completion_ratio": "23/26",
+    "paid_rest_exact_hours": "32 × 23/26 = 368/13",
+    "paid_rest_trace_seconds": 101907,
+    "holiday_allowance_seconds": 28800,
+    "expected_basic": "414.3266",
+    "observed_basic_from_prior_seq1": "414.3266",
+    "matches": true
+  },
+  "predecessor": {
+    "live_dates": "[2026-08-01, 2026-08-16)",
+    "employed_days": 15,
+    "calendar_days": 31,
+    "rate": "468.0000",
+    "nominal_hours": 8,
+    "roster_hours": 104,
+    "gap_hours": 16,
+    "week_fragments": [
+      {
+        "worked": 5,
+        "available": 6
+      },
+      {
+        "worked": 6,
+        "available": 6
+      },
+      {
+        "worked": 0,
+        "available": 1
+      }
+    ],
+    "completion_ratio": "11/13",
+    "paid_rest_exact_hours": "16 × 11/13 = 176/13",
+    "paid_rest_trace_seconds": 48738,
+    "classified_basic_hours": "87.7500",
+    "holiday_allowance_hours": "0.0000",
+    "expected_basic": "191.1411"
+  },
+  "successor": {
+    "live_dates": "[2026-08-16, 2026-09-01)",
+    "employed_days": 16,
+    "calendar_days": 31,
+    "rate": "520.0000",
+    "nominal_hours": 8,
+    "roster_hours": 112,
+    "gap_hours": 16,
+    "week_fragments": [
+      {
+        "worked": 5,
+        "available": 5
+      },
+      {
+        "worked": 4,
+        "available": 5
+      },
+      {
+        "worked": 3,
+        "available": 3
+      }
+    ],
+    "completion_ratio": "12/13",
+    "paid_rest_exact_hours": "16 × 12/13 = 192/13",
+    "paid_rest_trace_seconds": 53169,
+    "classified_basic_hours": "95.5000",
+    "holiday_allowance_hours": "8.0000",
+    "expected_basic": "247.9838"
+  },
+  "expected_total_basic": "439.1249",
+  "expected_person_deductions": {
+    "ss_employee_once_on_primary_successor": "30.8014",
+    "income_tax": "0.0000",
+    "advances": "0.0000"
+  },
+  "expected_combined_net": "408.3235",
+  "status": "EXPECTED-COMPUTED-BEFORE-NEW-BUILD-PAYMENT-RUN"
+}

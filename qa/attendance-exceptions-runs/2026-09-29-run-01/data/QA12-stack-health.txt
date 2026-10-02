@@ -1,0 +1,6 @@
+DB guard OK: database=tajwal_qa_att_r01 API_PORT=3700 APP_PORT=4873
+direct_api_health=200
+proxied_app_health=200
+proxy_upstream_port=3700
+api_pid=45921
+app_pid=48890

@@ -1,0 +1,44 @@
+{
+    "database": "tajwal_qa_e2e_r03",
+    "interpretation": "After guarded UI actions and smoke fixtures. Configuration rows below were created through @tajwal/e2e/actions; no target employees, employment contracts, attendance, T-5 batch, payroll, payslip, settlement, or payment instruction exists. Seed reference/attendance fixtures remain in the full database counts.",
+    "captured_at_utc": "2026-09-30T12:09:00Z",
+    "full_database_counts": {
+        "sites": 11,
+        "people": 261,
+        "clients": 13,
+        "payslips": 0,
+        "departments": 35,
+        "settlements": 0,
+        "payroll_runs": 0,
+        "punch_events": 9268,
+        "import_batches": 13,
+        "attendance_records": 5873,
+        "commercial_contracts": 11,
+        "employment_contracts": 286,
+        "payment_instructions": 0
+    },
+    "action_smoke_fixtures": {
+        "sites": 2,
+        "clients": 5,
+        "job_titles": 2,
+        "departments": 1,
+        "price_lists": 1,
+        "commercial_contracts": 3
+    },
+    "run03_target_configuration": {
+        "sites": 1,
+        "grades": 1,
+        "clients": 1,
+        "employees": 0,
+        "attendance": 0,
+        "job_titles": 1,
+        "departments": 1,
+        "price_lists": 1,
+        "derived_holiday": 1,
+        "price_list_items": 1,
+        "commercial_contracts": 1,
+        "employment_contracts": 0,
+        "site_profile_assigned": 1,
+        "derived_holiday_confirmed": 1
+    }
+}

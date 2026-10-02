@@ -1,0 +1,138 @@
+{
+  "correctError": "T-1 from-to 06:30→00:30 returned 409 AttendanceOverlap; no correction accepted",
+  "sql": {
+    "pairs": [
+      {
+        "id": "01M3Q296E4GF9GJ1ACDCHSQQHJ",
+        "entry_date": "2026-07-25",
+        "in_at": "2026-07-25T03:06:00+00:00",
+        "out_at": "2026-07-25T21:19:00+00:00",
+        "duration_seconds": 65580,
+        "pairing_method": "state_machine",
+        "in_event_id": "01M3Q2961MMD66D24ZYCWT0A0Z",
+        "out_event_id": "01M3Q2961MEFN0TT2868F9S7SF",
+        "superseded_by_pair_id": null,
+        "created_at": "2026-09-29T17:09:31.150064+00:00"
+      }
+    ],
+    "record": {
+      "entry_date": "2026-07-25",
+      "version": 1,
+      "device_seconds": 65580,
+      "payable_seconds": 65700,
+      "punch_pair_id": null,
+      "manual_in_at": null,
+      "manual_out_at": null,
+      "source_flag": "آلي"
+    },
+    "day": {
+      "actual_seconds": 65700,
+      "basic_seconds": 43200,
+      "overtime_seconds": 22500,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 0
+    },
+    "punches": 2,
+    "cohortLinkedAutoRecords": {
+      "withPairId": 0,
+      "withoutPairId": 82
+    }
+  },
+  "t6": {
+    "rows": 2,
+    "pairs": 1,
+    "inPresent": true,
+    "outPresent": true
+  },
+  "t1": {
+    "cellText": "18.3",
+    "gridCell": {
+      "day": 25,
+      "date": "2026-07-25",
+      "hours": "18.3",
+      "kind": "عمل",
+      "adjusted": false,
+      "corrected": false,
+      "source": "آلي",
+      "crosses_midnight": true,
+      "locked": false,
+      "out_of_roster": false,
+      "out_of_roster_accepted_at": null,
+      "record_id": "01M3Q296XJD77V07KYGX6YTSTG",
+      "version": 1,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": null,
+      "note": null
+    }
+  },
+  "t4": {
+    "day": {
+      "day": 25,
+      "date": "2026-07-25",
+      "attendance_record_id": "01M3Q296XJD77V07KYGX6YTSTG",
+      "payable_seconds": {
+        "seconds": 65700
+      },
+      "hours": "18.3",
+      "day_kind": "عمل",
+      "source": "آلي",
+      "corrected": false,
+      "adjusted": false,
+      "crosses_midnight": true,
+      "out_of_roster": false,
+      "out_of_roster_accepted": false,
+      "times_unknown": false,
+      "locked": false,
+      "suggested_seconds": null,
+      "attendance": {
+        "employment_contract_id": "01M3PRF93P9C30FY9P6A9D18FB",
+        "date": "2026-07-25",
+        "status": "present",
+        "absence_rule_id": null,
+        "pending_reasons": [],
+        "lateness": {
+          "expected_start": "06:00",
+          "first_in_at": "2026-07-25T03:06:00.000Z",
+          "late_seconds": 360,
+          "counted_seconds": 0,
+          "within_grace": true,
+          "grace_minutes": 15,
+          "count_mode": "from_shift_start",
+          "lateness_rule_id": "736c6f1e9c685a22d19438bf39",
+          "grace_rule_id": "2d967173b083d290fb0c714dfd"
+        },
+        "lateness_not_assessed": null
+      }
+    }
+  },
+  "run": {
+    "id": "01M3RGSJZ92QT2P31NYAMKMZAC",
+    "status": "محجوب",
+    "haltCount": 15
+  },
+  "slip": {
+    "status": "محسوبة",
+    "lines": [
+      {
+        "type": "الأجر الأساسيعدد: 562,500 ثانية",
+        "quantity": "562,500",
+        "amount": "1,110.6770"
+      },
+      {
+        "type": "العمل الإضافيعدد: 92,700 ثانية",
+        "quantity": "92,700",
+        "amount": "0.0000"
+      }
+    ]
+  },
+  "paySql": {
+    "run": {
+      "sequence": 2,
+      "status": "halted",
+      "version_kind": "audit"
+    },
+    "slipCount": 1,
+    "dayCount": 1
+  }
+}

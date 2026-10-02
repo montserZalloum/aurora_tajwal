@@ -1,0 +1,80 @@
+{
+  "stage": "E-4 after first import exposed unknown badge sightings",
+  "actor": "QA-R03-ONBOARD-APP",
+  "mapped": [
+    {
+      "alias": "QA-E01",
+      "punchCount": 28,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 28,
+        "batches_reprocessed": [
+          "01M3SBNY80F3HKD9SS5TA17RH7"
+        ],
+        "batches_pending": []
+      },
+      "visibleSuccess": "رُبطت البطاقة R03-9301"
+    },
+    {
+      "alias": "QA-E02",
+      "punchCount": 37,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 37,
+        "batches_reprocessed": [
+          "01M3SBNY80F3HKD9SS5TA17RH7"
+        ],
+        "batches_pending": []
+      },
+      "visibleSuccess": "رُبطت البطاقة R03-9302"
+    },
+    {
+      "alias": "QA-E03",
+      "punchCount": 40,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 40,
+        "batches_reprocessed": [
+          "01M3SBNY80F3HKD9SS5TA17RH7"
+        ],
+        "batches_pending": []
+      },
+      "visibleSuccess": "رُبطت البطاقة R03-9303"
+    },
+    {
+      "alias": "QA-E04",
+      "punchCount": 35,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 35,
+        "batches_reprocessed": [
+          "01M3SBNY80F3HKD9SS5TA17RH7"
+        ],
+        "batches_pending": []
+      },
+      "visibleSuccess": "رُبطت البطاقة R03-9304"
+    }
+  ],
+  "readback": [
+    {
+      "alias": "موظف اختبار QA-E01",
+      "status": "mapped",
+      "punchCount": 28
+    },
+    {
+      "alias": "موظف اختبار QA-E02",
+      "status": "mapped",
+      "punchCount": 37
+    },
+    {
+      "alias": "موظف اختبار QA-E03",
+      "status": "mapped",
+      "punchCount": 40
+    },
+    {
+      "alias": "موظف اختبار QA-E04",
+      "status": "mapped",
+      "punchCount": 35
+    }
+  ]
+}

@@ -1,0 +1,496 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "siteCode": "QA-PHX-R03-S1",
+  "siteId": "01M3S26QMQRDQSC4ZNH7E9JZQN",
+  "kindCountsAreEntityWide": true,
+  "inventory": [
+    {
+      "kind": "unpaired_punch",
+      "uiRows": [
+        {
+          "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+          "status": "open"
+        }
+      ],
+      "sqlRows": [
+        {
+          "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+          "kind": "unpaired_punch",
+          "alias": "QA-E04",
+          "status": "open",
+          "date": "2026-07-22",
+          "source_row_no": 131,
+          "event_cleaning_state": "kept",
+          "event_paired": true
+        }
+      ],
+      "itemDetails": [
+        {
+          "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+          "kind": "unpaired_punch",
+          "status": "open",
+          "alias": null,
+          "subject": "2026-07",
+          "subject_ref": {
+            "punch_event_id": "01M3SBNY83BPDG9684VZPZF879"
+          },
+          "evidence": {
+            "suggested_out": null,
+            "suggested_out_crosses_midnight": null
+          },
+          "candidates": null,
+          "admissible_resolutions": [
+            "paired",
+            "discarded"
+          ],
+          "resolution_buttons": [
+            "اقتران",
+            "استبعاد"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "orphan_out",
+      "uiRows": [
+        {
+          "id": "01M3SBNYFB6ETE0EWPVQTQSKNE",
+          "status": "resolved"
+        }
+      ],
+      "sqlRows": [],
+      "itemDetails": []
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "uiRows": [
+        {
+          "id": "01M3SPAGC746VVK9GCJWV3BX7B",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SPAGC7RNYXG4120X3GWC0C",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SPACWGQ47ZHFFGZJJ2BS7T",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS1XPBPW2S31TRZZDBE2E",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS1XPD66G27SQ69Q96ZXX",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS1XPEN5A2AW18NYKT1QQ",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS1XPWY2RAJTA9D3TWDW1",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS1XPYD10JBBPR5XZSHWJ",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJ12R37GRB1NHMBGEB",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJ2M232TSAACS4629M",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJ6ZTRT6K91DWP3SVD",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJ9A1YF403ECWRPZZG",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJFQ771CBAYFF902S7",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJJNH7MY5KPBVKC8BM",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJSKM8943ZZAPVX3C4",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJTV63S1ETK5CKNXK9",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBS0MJZK5MED3GWZ4EN4Z7",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ9RG6SFPR5NHV7YT08N",
+          "status": "open"
+        },
+        {
+          "id": "01M3SBRZ8A0Y6NP6ABHAJT16CB",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8A1PDJBRKECDBFKDRD",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8A217QCZVM4ZZWW0DF",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8A2M2R28JVV5AYKWXC",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8A51MMTBCD0MZBA16E",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8A8FXTMCV9ERQ2KZ0X",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8AA0KXFXZR7CREETBN",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8AAKVWWTS7QZERY27F",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8ACD6F2VHD7HF0G7K7",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8AE0Q5QCHDF28GZ7KN",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8AK56XH64FF5FN8CQH",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8AP2X7W9K3VX813H40",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8APX14FWBC538YF971",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8ASRG5J91ZYDWM40TG",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRZ8AYFY71NSS32KTEYGY",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYE9KFFRCZSQ03V3KBX",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYEV9DBK6845SJZXPN4",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYF8XPDG58WFV49RYDQ",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYF9GX3KF3RB9DZD23Z",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFB2W3YHA9QJXJYPZY",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFD8F0GSPDF8ZY8Y5X",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFDMR2V9PJSSZBBW4B",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFFCHGSKZNDAMDC0EV",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFS907KSB5QTX52QGT",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFT6PGBECRXAZDQBBS",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFVY3269R89V9SE37R",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFZVTWJKE45XDHAH2K",
+          "status": "resolved"
+        }
+      ],
+      "sqlRows": [
+        {
+          "id": "01M3SBRZ9RG6SFPR5NHV7YT08N",
+          "kind": "unauthorised_overtime",
+          "alias": "QA-E02",
+          "status": "open",
+          "date": "2026-08-01",
+          "source_row_no": null,
+          "event_cleaning_state": null,
+          "event_paired": null
+        }
+      ],
+      "itemDetails": [
+        {
+          "id": "01M3SBRZ9RG6SFPR5NHV7YT08N",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "alias": "QA-E02",
+          "subject": "موظف اختبار QA-E02 · 88162 · 01/08/2026 · QA Phosphate R03 Operations",
+          "subject_ref": {
+            "entry_date": "2026-08-01",
+            "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+          },
+          "evidence": {
+            "policy": "required",
+            "policy_note": "no_authorisation",
+            "authorization_id": null,
+            "authorised_seconds": 0,
+            "attendance_record_id": "01M3SBRZ5113WC5ENE1DF99VVK",
+            "unauthorised_seconds": 3600
+          },
+          "candidates": null,
+          "admissible_resolutions": [
+            "authorisation_attached",
+            "accepted_unauthorised"
+          ],
+          "resolution_buttons": [
+            "إرفاق تفويض",
+            "قبول غير مفوَّض"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "roster_mismatch",
+      "uiRows": [
+        {
+          "id": "01M3SBRZHD7XBMKJY9TMAEKD9K",
+          "status": "open"
+        },
+        {
+          "id": "01M3SBRZHDCB41XXSYNK28QZRQ",
+          "status": "open"
+        },
+        {
+          "id": "01M3SBRZHDKYKGM1Y2VPF8QP9V",
+          "status": "open"
+        },
+        {
+          "id": "01M3SBRY3GC9B1DAA5F1BB9Q15",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRY3GCWX1YW8HNKS7YV7A",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRY3GF0J8F8X391KRZ6FD",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBA5FYKYX5ZWTSZG8C69KC",
+          "status": "open"
+        }
+      ],
+      "sqlRows": [
+        {
+          "id": "01M3SBA5FYKYX5ZWTSZG8C69KC",
+          "kind": "roster_mismatch",
+          "alias": "QA-E01",
+          "status": "open",
+          "date": null,
+          "source_row_no": null,
+          "event_cleaning_state": null,
+          "event_paired": null
+        },
+        {
+          "id": "01M3SBRZHDCB41XXSYNK28QZRQ",
+          "kind": "roster_mismatch",
+          "alias": "QA-E02",
+          "status": "open",
+          "date": null,
+          "source_row_no": null,
+          "event_cleaning_state": null,
+          "event_paired": null
+        },
+        {
+          "id": "01M3SBRZHD7XBMKJY9TMAEKD9K",
+          "kind": "roster_mismatch",
+          "alias": "QA-E03",
+          "status": "open",
+          "date": null,
+          "source_row_no": null,
+          "event_cleaning_state": null,
+          "event_paired": null
+        },
+        {
+          "id": "01M3SBRZHDKYKGM1Y2VPF8QP9V",
+          "kind": "roster_mismatch",
+          "alias": "QA-E04",
+          "status": "open",
+          "date": null,
+          "source_row_no": null,
+          "event_cleaning_state": null,
+          "event_paired": null
+        }
+      ],
+      "itemDetails": [
+        {
+          "id": "01M3SBRZHD7XBMKJY9TMAEKD9K",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "alias": "QA-E03",
+          "subject": "موظف اختبار QA-E03 · 88163 · 2026-08 · QA Phosphate R03 Operations",
+          "subject_ref": {
+            "period": "2026-08",
+            "employment_contract_id": "01M3S9Q8GSFQJYYB07NA2BZC4V"
+          },
+          "evidence": {
+            "actual_seconds": 0,
+            "roster_seconds": 604800,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -604800,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "admissible_resolutions": [
+            "acknowledged",
+            "corrected"
+          ],
+          "resolution_buttons": [
+            "إقرار",
+            "تصحيح"
+          ]
+        },
+        {
+          "id": "01M3SBRZHDCB41XXSYNK28QZRQ",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "alias": "QA-E02",
+          "subject": "موظف اختبار QA-E02 · 88162 · 2026-08 · QA Phosphate R03 Operations",
+          "subject_ref": {
+            "period": "2026-08",
+            "employment_contract_id": "01M3S9Q5QQQQ3BZESJWA783RXP"
+          },
+          "evidence": {
+            "actual_seconds": 46800,
+            "roster_seconds": 734400,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -687600,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "admissible_resolutions": [
+            "acknowledged",
+            "corrected"
+          ],
+          "resolution_buttons": [
+            "إقرار",
+            "تصحيح"
+          ]
+        },
+        {
+          "id": "01M3SBRZHDKYKGM1Y2VPF8QP9V",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "alias": "QA-E04",
+          "subject": "موظف اختبار QA-E04 · 88164 · 2026-08 · QA Phosphate R03 Operations",
+          "subject_ref": {
+            "period": "2026-08",
+            "employment_contract_id": "01M3S98Y57PY6J1EF2XFA89WD4"
+          },
+          "evidence": {
+            "actual_seconds": 0,
+            "roster_seconds": 604800,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -604800,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "admissible_resolutions": [
+            "acknowledged",
+            "corrected"
+          ],
+          "resolution_buttons": [
+            "إقرار",
+            "تصحيح"
+          ]
+        },
+        {
+          "id": "01M3SBA5FYKYX5ZWTSZG8C69KC",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "alias": "QA-E01",
+          "subject": "موظف اختبار QA-E01 · 88161 · 2026-08 · QA Phosphate R03 Operations",
+          "subject_ref": {
+            "period": "2026-08",
+            "employment_contract_id": "01M3S9P9M1AZS0Q7GEY8NMY1W0"
+          },
+          "evidence": {
+            "actual_seconds": 0,
+            "roster_seconds": 604800,
+            "declared_seconds": null,
+            "tolerance_seconds": 86400,
+            "deviation_vs_roster": -604800,
+            "deviation_vs_declared": null
+          },
+          "candidates": null,
+          "admissible_resolutions": [
+            "acknowledged",
+            "corrected"
+          ],
+          "resolution_buttons": [
+            "إقرار",
+            "تصحيح"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "midnight_ph_choice",
+      "uiRows": [
+        {
+          "id": "01M3SFB4MWPRGRZQJ59FMM16B2",
+          "status": "resolved"
+        },
+        {
+          "id": "01M3SBRXYFGDEDHYPAGRAN6Q0F",
+          "status": "resolved"
+        }
+      ],
+      "sqlRows": [],
+      "itemDetails": []
+    }
+  ]
+}

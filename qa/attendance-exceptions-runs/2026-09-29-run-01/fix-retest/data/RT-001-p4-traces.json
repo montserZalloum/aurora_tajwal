@@ -1,0 +1,52 @@
+{
+  "preparedFreshPaymentRun": true,
+  "runStatus": "completed",
+  "runStartedAt": "2026-09-30 05:35:35.44203+00",
+  "amountsUnchanged": true,
+  "before": [
+    [
+      "14.5161"
+    ],
+    [
+      "14.5161",
+      "20.6451"
+    ]
+  ],
+  "after": [
+    {
+      "alias": "C7",
+      "slip": "sibling",
+      "amounts": [
+        "14.5161"
+      ]
+    },
+    {
+      "alias": "C1",
+      "slip": "primary",
+      "amounts": [
+        "14.5161",
+        "20.6451"
+      ]
+    }
+  ],
+  "traces": [
+    {
+      "alias": "C7",
+      "slip": "sibling",
+      "lineAmount": "14.5161",
+      "trace": "لماذا هذا الرقم؟\n§4.5 · G1\nمدخل\nallowance_window\ncontract_allowance#[record]\nمدخل\nallowance_amount\ncontract_allowance#[record]\nاستهداف\ncalendar_days\nPD-594: days covered by this allowance segment\n15.000\nاستهداف\nsegment_days\nPD-594: calendar days across contiguous allowance segments\n31.000\nأولوية\nallowance_share\n30 * 15/31\nناتج\nline_amount\nINV-6: exact allowance amount truncated toward zero to 4 dp by the line builder\nالناتج النهائي\n14.5161"
+    },
+    {
+      "alias": "C1",
+      "slip": "primary",
+      "lineAmount": "14.5161",
+      "trace": "لماذا هذا الرقم؟\n§4.5 · G1\nمدخل\nallowance_window\ncontract_allowance#[record]\nمدخل\nallowance_amount\ncontract_allowance#[record]\nاستهداف\ncalendar_days\nPD-594: days covered by this allowance segment\n15.000\nاستهداف\nsegment_days\nPD-594: calendar days across contiguous allowance segments\n31.000\nأولوية\nallowance_share\n30 * 15/31\nناتج\nline_amount\nINV-6: exact allowance amount truncated toward zero to 4 dp by the line builder\nالناتج النهائي\n14.5161"
+    },
+    {
+      "alias": "C1",
+      "slip": "primary",
+      "lineAmount": "20.6451",
+      "trace": "لماذا هذا الرقم؟\n§4.5 · G1\nمدخل\nallowance_window\ncontract_allowance#[record]\nمدخل\nallowance_amount\ncontract_allowance#[record]\nاستهداف\ncalendar_days\nPD-594: days covered by this allowance segment\n16.000\nاستهداف\nsegment_days\nPD-594: calendar days across contiguous allowance segments\n31.000\nأولوية\nallowance_share\n40 * 16/31\nناتج\nline_amount\nINV-6: exact allowance amount truncated toward zero to 4 dp by the line builder\nالناتج النهائي\n20.6451"
+    }
+  ]
+}

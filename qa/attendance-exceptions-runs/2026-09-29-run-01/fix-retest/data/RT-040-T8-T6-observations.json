@@ -1,0 +1,206 @@
+{
+  "RT040": {
+    "ui": {
+      "status": "completed",
+      "totals": {
+        "parsed_rows": 250,
+        "physical_rows": 264,
+        "rows_rejected": 0,
+        "punch_events_inserted": 249,
+        "punch_events_already_present": 1,
+        "kept": 222,
+        "duplicates_collapsed": 25,
+        "noise_punches_discarded": 2,
+        "noise_pairs_discarded": 1,
+        "pairs_created": 100,
+        "unpaired_punches_queued": 20,
+        "orphan_outs_queued": 3,
+        "over_20h_spans_flagged": 0,
+        "punch_state_breaches_monitored": 23,
+        "filo_night_repairs": 0,
+        "punches_quarantined": 0,
+        "foreign_candidates": 0,
+        "department_string_mismatches": 0,
+        "parse_warnings": 0
+      }
+    },
+    "download": {
+      "offered": true,
+      "downloaded": true,
+      "suggestedFilename": "تقرير-التنظيف-QP1-batch-1-july.csv",
+      "bytes": 1072,
+      "hasBom": true,
+      "hasArabic": true,
+      "containsLongRawId": false,
+      "savedCopy": "data/RT-040-cleaning-report-redacted.csv"
+    },
+    "sql": {
+      "parsed": 250,
+      "inserted": 249,
+      "kept": 222,
+      "duplicates_collapsed": 25,
+      "noise_pairs_discarded": 1,
+      "pairs_created": 100,
+      "e04_stored_events": 35,
+      "e04_kept": 33,
+      "e04_discarded_noise": 2
+    }
+  },
+  "RTT8": {
+    "ui": {
+      "alias": "QP1-E01",
+      "date": "2026-07-08",
+      "rows": [
+        "1 | تقدير (BR-16) | 12.5←13.5 | تصحيح إداري | [actor recorded] | 29/09/2026 20:41 | QP1 synthetic attendance discretion after source review"
+      ],
+      "limitation": ""
+    },
+    "sql": [
+      {
+        "from_hours": 12.5,
+        "to_hours": 13.5,
+        "reason": "RC-13",
+        "effective_date": "2026-07-08",
+        "actor_recorded": true,
+        "at_amman": "2026-09-29 20:41:02"
+      }
+    ]
+  },
+  "RT092": {
+    "e01": {
+      "rows": 0,
+      "pairs": []
+    },
+    "exampleE06": {
+      "july17": {
+        "rows": [
+          {
+            "time": "2026-07-17T14:36:00.000Z",
+            "state": "check_in",
+            "cleaning": "kept"
+          },
+          {
+            "time": "2026-07-17T14:40:00.000Z",
+            "state": "check_in",
+            "cleaning": "kept"
+          },
+          {
+            "time": "2026-07-18T03:32:00.000Z",
+            "state": "check_out",
+            "cleaning": "kept"
+          }
+        ],
+        "pairs": 1,
+        "availableIn": 1,
+        "availableOut": 0
+      },
+      "july18": {
+        "rows": [
+          {
+            "time": "2026-07-18T03:36:00.000Z",
+            "state": "check_out",
+            "cleaning": "kept"
+          },
+          {
+            "time": "2026-07-18T14:38:00.000Z",
+            "state": "check_in",
+            "cleaning": "kept"
+          },
+          {
+            "time": "2026-07-19T05:15:00.000Z",
+            "state": "check_out",
+            "cleaning": "kept"
+          }
+        ],
+        "pairs": 1,
+        "availableIn": 0,
+        "availableOut": 1
+      }
+    },
+    "e04": {
+      "rows": 3,
+      "pairs": [
+        {
+          "in": "2026-07-22T03:10:00.000Z",
+          "out": "2026-07-22T15:07:00.000Z",
+          "method": "roster_window",
+          "crosses_midnight": false
+        }
+      ],
+      "unpairedOutAvailable": 0,
+      "pairRowButtons": [
+        "لماذا هذا الاقتران؟"
+      ],
+      "unpairReplaceControls": []
+    },
+    "repairModes": [
+      "اقتران بصمتين موجودتين",
+      "إكمال الخروج المفقود",
+      "إكمال الدخول المفقود"
+    ],
+    "completeIn": {
+      "mode": "complete-in",
+      "fields": [
+        "بصمة الخروجاختر…",
+        "وقت الدخول",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    "completeOut": {
+      "mode": "complete-out",
+      "fields": [
+        "بصمة الدخولاختر…",
+        "وقت الخروج",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    "sql": {
+      "pairs": [
+        {
+          "alias": "QP1-E06",
+          "entry_date": "2026-07-17",
+          "in_at": "2026-07-17 17:36",
+          "out_at": "2026-07-18 06:32",
+          "crosses_midnight": true,
+          "method": "state_machine",
+          "confidence": "machine"
+        },
+        {
+          "alias": "QP1-E06",
+          "entry_date": "2026-07-18",
+          "in_at": "2026-07-18 17:38",
+          "out_at": "2026-07-19 08:15",
+          "crosses_midnight": true,
+          "method": "state_machine",
+          "confidence": "machine"
+        },
+        {
+          "alias": "QP1-E04",
+          "entry_date": "2026-07-22",
+          "in_at": "2026-07-22 06:10",
+          "out_at": "2026-07-22 18:07",
+          "crosses_midnight": false,
+          "method": "roster_window",
+          "confidence": "roster_assisted"
+        }
+      ],
+      "e01_event_days": [],
+      "example_rows": [
+        {
+          "local_at": "2026-07-17 17:40",
+          "state": "check_in",
+          "resolved_alias": "QP1-E06",
+          "resolution": "resolved"
+        },
+        {
+          "local_at": "2026-07-18 06:36",
+          "state": "check_out",
+          "resolved_alias": "QP1-E06",
+          "resolution": "resolved"
+        }
+      ]
+    }
+  }
+}

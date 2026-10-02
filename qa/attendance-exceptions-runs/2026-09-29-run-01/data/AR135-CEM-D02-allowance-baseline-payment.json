@@ -1,0 +1,22 @@
+{
+  "department": "CEM-D02",
+  "period": "2026-08",
+  "purpose": "baseline personal allowance 30 on C7/C4/C1 before amendments",
+  "versions": {
+    "audit": {
+      "versionKind": "audit",
+      "http": 201,
+      "terminalStatus": "مكتمل"
+    },
+    "post_audit": {
+      "versionKind": "post_audit",
+      "http": 201,
+      "terminalStatus": "مكتمل"
+    },
+    "payment": {
+      "versionKind": "payment",
+      "http": 201,
+      "terminalStatus": "مكتمل"
+    }
+  }
+}

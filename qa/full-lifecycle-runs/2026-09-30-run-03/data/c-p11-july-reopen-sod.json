@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-CLOSE-APP",
+  "period": "2026-07",
+  "reopenHttpStatus": 200,
+  "readiness": {
+    "status": "معاد فتحه",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "reason": "إعادة فتح شهر مقفل",
+  "purpose": "temporary UI reopen to validate close SoD with the policy-matching HR role; re-close immediately after test"
+}

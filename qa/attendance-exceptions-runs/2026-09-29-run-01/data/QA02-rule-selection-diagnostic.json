@@ -1,0 +1,34 @@
+{
+  "key": "rounding",
+  "label": "قاعدة التقريب",
+  "selectedKind": "pay_model",
+  "cardMeta": {
+    "tag": "DIV",
+    "role": null,
+    "tabIndex": -1,
+    "onclick": null,
+    "children": [
+      {
+        "tag": "SPAN",
+        "role": null,
+        "tabIndex": -1,
+        "text": "نظام",
+        "className": "inline-flex items-center gap-1 border rounded-full px-2 py-0.5 text-[9px] font-b"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "tabIndex": -1,
+        "text": "0",
+        "className": "num text-xs font-bold text-slate-700 w-6 shrink-0"
+      },
+      {
+        "tag": "SPAN",
+        "role": null,
+        "tabIndex": -1,
+        "text": "قاعدة التقريب 34c2eb6212deac6c3800bcc6a7",
+        "className": "num text-[9px] font-semibold text-slate-400 bg-slate-50 border border-slate-200 "
+      }
+    ]
+  }
+}

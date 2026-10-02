@@ -1,0 +1,75 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_closed",
+  "actor": "QA-R03-OT-AUTH",
+  "sqlOpenItemsBeforeUi": [
+    {
+      "id": "01M3SBRZ9RG6SFPR5NHV7YT08N",
+      "kind": "unauthorised_overtime",
+      "alias": "QA-E02",
+      "status": "open",
+      "queue_date": "2026-08-01",
+      "event_paired": null,
+      "source_row_no": null,
+      "cleaning_state": null
+    }
+  ],
+  "sqlOpenJulyCount": 0,
+  "sqlOpenAugust01Count": 1,
+  "julyOpenItemDetails": [],
+  "e04Jul22PriorRunItem": {
+    "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+    "kind": "unpaired_punch",
+    "alias": "QA-E04",
+    "date": "2026-07-22",
+    "status": "resolved",
+    "periodClosed": true,
+    "controls": [
+      {
+        "text": "استبعاد",
+        "enabled": false
+      }
+    ],
+    "closedMessageVisible": true,
+    "wasOpenAtTestStart": false
+  },
+  "directAttempt": {
+    "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+    "resolution": "discarded",
+    "channel": "browser-session-direct",
+    "status": 409,
+    "json": {
+      "code": "DatedRowStarted",
+      "message_ar": "العنصر 2026-07 محلول بالفعل — لا يمكن تنفيذ الإجراء عليه",
+      "message_en": "the review item 2026-07 is already resolved — 'resolve' is not admissible once an item is resolved",
+      "details": {
+        "queue_item_id": "01M3SBNYFB7P91YZDDH6G54PK5",
+        "status": "resolved",
+        "action": "resolve"
+      },
+      "trace_id": "01M3V1FVEQ2D6BRD6JJZT8J6HS"
+    }
+  },
+  "sqlAfterDirectAttempt": [
+    {
+      "id": "01M3SBNYFB7P91YZDDH6G54PK5",
+      "kind": "unpaired_punch",
+      "status": "resolved"
+    }
+  ],
+  "august01Detail": {
+    "id": "01M3SBRZ9RG6SFPR5NHV7YT08N",
+    "kind": "unauthorised_overtime",
+    "alias": "QA-E02",
+    "date": "2026-08-01",
+    "status": "open",
+    "periodClosed": false,
+    "controls": [
+      {
+        "text": "قبول غير مفوَّض",
+        "enabled": true
+      }
+    ],
+    "closedMessageVisible": false,
+    "decisionSubmitted": false
+  }
+}

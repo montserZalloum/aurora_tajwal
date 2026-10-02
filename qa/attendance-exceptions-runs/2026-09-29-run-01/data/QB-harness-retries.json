@@ -1,0 +1,60 @@
+{
+  "total_retries": 14,
+  "by_cause": [
+    {
+      "cause": "BioTime workbook header/section structure",
+      "count": 2,
+      "resolution": "both fixtures rebuilt; UI previews and import confirmed"
+    },
+    {
+      "cause": "Cleaning download repro lacked batch key",
+      "count": 1,
+      "resolution": "T-5 action used confirmed batch ID"
+    },
+    {
+      "cause": "T-7 active-kind filter wait",
+      "count": 1,
+      "resolution": "queue action toggles filter before waiting"
+    },
+    {
+      "cause": "T-6 toolbar selector",
+      "count": 1,
+      "resolution": "T-6 action uses visible global select/date controls"
+    },
+    {
+      "cause": "T-1 editor save response/viewport",
+      "count": 2,
+      "resolution": "T-1 action saves through clock field Enter shortcut"
+    },
+    {
+      "cause": "E-4 masked unresolved row/button label",
+      "count": 2,
+      "resolution": "UI masking exception for synthetic device; E-4 action selects Arabic mapping button"
+    },
+    {
+      "cause": "A-17 reason selector used code instead of displayed label",
+      "count": 1,
+      "resolution": "scenario uses visible reason label"
+    },
+    {
+      "cause": "P-11 scope/period lookup",
+      "count": 2,
+      "resolution": "June readiness remains unverified; July visible scope read succeeded"
+    },
+    {
+      "cause": "permission readback used nonexistent adjustment table",
+      "count": 1,
+      "resolution": "readback changed to attendance record without a second direct request"
+    },
+    {
+      "cause": "baseline guard script was invoked without bash before executable mode was set",
+      "count": 1,
+      "resolution": "invoked guarded script with bash; clone stack started and was dropped after readback"
+    }
+  ],
+  "delta2_environment_restarts": {
+    "main_API_previous_session_ended": 1,
+    "failed_launchctl_jobs_cleaned": 2,
+    "final_detached_job": "com.corex.tajwal.qp1.api3"
+  }
+}

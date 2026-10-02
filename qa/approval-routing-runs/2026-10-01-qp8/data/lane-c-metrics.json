@@ -1,0 +1,65 @@
+{
+  "label": "QP-8 Lane C: U1/U5/U6 workflow cases",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 0,
+  "failedCommands": 0,
+  "scriptReruns": 0,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 4,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 17,
+  "sharedActionNames": [
+    "b2.previewInvoice",
+    "c1.approveSheet",
+    "c1.readHistory",
+    "c1.rejectSheet",
+    "p11.readReadiness",
+    "t16.approve",
+    "t16.editOnReturn",
+    "t16.openSheet",
+    "t16.readChanges",
+    "t16.readInbox",
+    "t16.readPath",
+    "t16.resubmit",
+    "t2.readApprovalStrip",
+    "t2.readDailySheet",
+    "t2.resubmit",
+    "t2.signAndSend",
+    "t8.createAdjustment"
+  ],
+  "evidence": {
+    "screenshots": 35,
+    "traces": 13,
+    "dataFiles": 0,
+    "total": 48
+  },
+  "businessCases": 3,
+  "commandsPerCase": 0,
+  "manualAudit": {
+    "changedActionFiles": [
+      "tools/e2e/actions/c1.ts",
+      "tools/e2e/actions/t2.ts",
+      "tools/e2e/actions/t8.ts",
+      "tools/e2e/actions/smoke-approval-routing.ts",
+      "tools/e2e/actions/smoke.ts"
+    ],
+    "appDataTestIdFiles": [
+      "app/src/testids.ts",
+      "app/src/pages/attendance/T08Adjustments.tsx"
+    ],
+    "additionalSmokeEvidence": [
+      "screenshots/c1-edit-api-403.png",
+      "screenshots/c1-reject-without-reason.png",
+      "screenshots/t2-origin-no-reject.png"
+    ],
+    "additionalSmokeActions": [
+      "c1.probeEditApiForbidden",
+      "c1.probeRejectWithoutReason",
+      "t2.assertOriginCannotReject"
+    ],
+    "note": "event-derived zeros reflect the empty interactive event stream; manual file review confirms five shared action files and two permitted app data-testid files changed."
+  }
+}

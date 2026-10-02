@@ -1,0 +1,25 @@
+BEGIN
+database_name
+tajwal_qa_att_r01
+(1 row)
+migrations_applied|migration_head
+123|0751
+(1 row)
+entity|rows
+attendance_records|5873
+clients|7
+device_client_rows|2
+employment_contracts|291
+holidays|15
+import_batches|13
+payroll_runs|0
+people|267
+punch_events|9268
+punch_pairs|5705
+rule_sets|6
+sites|8
+timesheet_import_rows|0
+timesheet_imports|0
+unresolved_badge_sightings|5
+(15 rows)
+COMMIT

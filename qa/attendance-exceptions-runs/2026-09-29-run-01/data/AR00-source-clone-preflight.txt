@@ -1,0 +1,3 @@
+source_database=tajwal_qa_e2e_r02_retest2
+other_source_connections=0
+target_database=tajwal_qa_amend_rt01

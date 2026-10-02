@@ -1,0 +1,28 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "attemptedThrough": "@tajwal/e2e/actions t5.probeDuplicateRefusal; confirmation control exercised when enabled",
+  "preview": {
+    "httpStatus": 200,
+    "rows": 142,
+    "duplicateWarning": true,
+    "duplicateOfBatchId": "01M3SBNY80F3HKD9SS5TA17RH7",
+    "canConfirm": true
+  },
+  "refusedAtPreview": false,
+  "refusedAtConfirm": false,
+  "duplicateReusedExisting": true,
+  "refusalHttpStatus": null,
+  "confirmation": {
+    "httpStatus": 200,
+    "batchId": "01M3SBNY80F3HKD9SS5TA17RH7",
+    "result": "duplicate",
+    "insertedCount": 142
+  },
+  "matchingBatchReadback": {
+    "database": "tajwal_qa_e2e_r03",
+    "count": 1,
+    "batchIds": [
+      "01M3SBNY80F3HKD9SS5TA17RH7"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "actor": "U-152",
+  "role": "super_admin",
+  "route": "/admin/holidays",
+  "holiday_date": "2026-06-17",
+  "treatment": "recognized as holiday; billing_treatment=as_holiday",
+  "prior_explicit_row": true,
+  "explicit_ui_change": false,
+  "persisted_after_reload": true,
+  "source_status": "test assumption; customer July workbook has no holiday and no June payroll file establishes treatment; ask customer to confirm",
+  "read_only_verification": {
+    "count": 1,
+    "recognised": true,
+    "billing_treatment": "as_holiday"
+  }
+}

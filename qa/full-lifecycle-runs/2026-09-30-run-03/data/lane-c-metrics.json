@@ -1,0 +1,19 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal/qa/full-lifecycle-runs/2026-09-30-run-03/data/lane-c-metrics",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 0,
+  "failedCommands": 0,
+  "scriptReruns": 0,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 25,
+  "runSqlFilesInFolder": 0,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 26,
+  "sharedActionNames": ["a13.grantRole", "a17.createPersonDayAuthorization", "e3.amendContract", "e3.readContracts", "p1.readCycleDashboard", "p10.readInstructions", "p11.approve", "p11.propose", "p11.readReadiness", "p11.reopen", "p11.withdraw", "p12.settle", "p2.readRuns", "p2.runPayroll", "p2.selectPeriod", "p3.readComparison", "p4.applyOverride", "p4.approveOverride", "p4.openPayslip", "p4.proposeOverride", "p4.readPayslip", "t1.correctManualEntry", "t5.probeDuplicateRefusal", "t7.listQueueByKind", "t7.openItem", "t7.resolveItem"],
+  "evidence": { "screenshots": 20, "traces": 0, "dataFiles": 0, "total": 20 },
+  "businessCases": 4,
+  "commandsPerCase": 0,
+  "interpretation": "events.jsonl was empty because the lane was driven interactively; event-derived command, failure, rerun and wall-time counters are unavailable execution totals, not total actual work."
+}

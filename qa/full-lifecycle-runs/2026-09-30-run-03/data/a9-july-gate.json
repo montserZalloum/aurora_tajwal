@@ -1,0 +1,19 @@
+{
+  "actor": "U-140",
+  "ruleSet": "Tajwal — system rule set v1",
+  "ruleSetId": "01M3S302G4X3105H1FBQY7TM6S",
+  "period": "2026-07",
+  "dryRunStatus": 201,
+  "dryRunRowCount": 68,
+  "periodBeforeEffective": true,
+  "effectiveFrom": "2026-09-30",
+  "completenessStatus": 201,
+  "julyActivationPreview": {
+    "ruleSet": "Tajwal — system rule set v1",
+    "effectiveFrom": "2026-07-01",
+    "allowed": true,
+    "confirmDisabled": true,
+    "message": "سيُعاد احتساب: تموز ٢٠٢٦، آب ٢٠٢٦"
+  },
+  "activationSubmitted": false
+}

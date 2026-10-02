@@ -1,0 +1,276 @@
+{
+  "shape": {
+    "inDate": "2026-06-20",
+    "inTime": "17:32",
+    "outDate": "2026-06-21",
+    "outTime": "06:30",
+    "durationSeconds": 46680
+  },
+  "source": "Transaction_July_2026.xlsx/20260804 rows 795 IN and 794 OUT; dates only shifted",
+  "repair": {
+    "status": 200,
+    "json": {
+      "pair": {
+        "id": "01M3RFXFYR1DB36X5AB4KEJNT9",
+        "legal_entity_id": "00000000000000000000000000",
+        "in_event_id": "01M3RFK4Z35YGY3ZG520KXVJQQ",
+        "in_event_punched_at": "2026-06-20 14:32:00+00",
+        "out_event_id": "01M3RFK6MYDJGQZMFPXEY06KT7",
+        "out_event_punched_at": "2026-06-21 03:30:00+00",
+        "in_at": "2026-06-20 14:32:00+00",
+        "out_at": "2026-06-21 03:30:00+00",
+        "entry_date": "2026-06-20",
+        "duration_seconds": 46680,
+        "crosses_midnight": true,
+        "pairing_method": "manual_pair",
+        "confidence": "manual",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": null,
+        "import_batch_id": "01M3RFK4Z0AERF472R7QYXTD0T",
+        "review_item_id": null,
+        "reason_code_id": "a8739bb77614b42228645fc7ee",
+        "reason_code": "RC-13",
+        "reason_name_ar": "تصحيح إداري",
+        "note": "QP1-R2 DERIVED: join actual overnight IN and next-day OUT",
+        "created_by": "8818d448799e42f594562a6219",
+        "created_at": "2026-09-30 06:27:02.218902+00"
+      },
+      "cleaning_action": {
+        "id": "01M3RFXFYTG9WYMZJ9NP6ABXT7",
+        "import_batch_id": "01M3RFK4Z0AERF472R7QYXTD0T",
+        "run_no": 1,
+        "rule": "manual_pair",
+        "action": "paired",
+        "parameter_value": null,
+        "rule_id": null,
+        "punch_event_ids": [
+          "01M3RFK4Z35YGY3ZG520KXVJQQ",
+          "01M3RFK6MYDJGQZMFPXEY06KT7"
+        ],
+        "detail": {},
+        "actor_id": "8818d448799e42f594562a6219",
+        "at": "2026-09-30 06:27:02.218902+00"
+      },
+      "attribution": {
+        "outcome": "attributed",
+        "record_id": "01M3RFXFZ3320EG64GZ83QEVES"
+      },
+      "record": {
+        "id": "01M3RFXFZ3320EG64GZ83QEVES",
+        "source_flag": "مصلح",
+        "device_seconds": 46680,
+        "payable_seconds": 0
+      },
+      "resolved_review_item_ids": [
+        "01M3RFK51DH0Q60X0BJXCF9F62",
+        "01M3RFK6PB29ZJRM8KW90V86GB"
+      ]
+    }
+  },
+  "afterRepair": {
+    "pair": {
+      "id": "01M3RFXFYR1DB36X5AB4KEJNT9",
+      "entry_date": "2026-06-20",
+      "duration_seconds": 46680,
+      "pairing_method": "manual_pair",
+      "in_event_id": "01M3RFK4Z35YGY3ZG520KXVJQQ",
+      "out_event_id": "01M3RFK6MYDJGQZMFPXEY06KT7",
+      "reason_code_id": "a8739bb77614b42228645fc7ee",
+      "superseded_by_pair_id": null
+    },
+    "eventUse": [
+      {
+        "punched_at": "2026-06-20T14:32:00+00:00",
+        "punch_state": "check_in",
+        "effective_pair_count": 1
+      },
+      {
+        "punched_at": "2026-06-21T03:30:00+00:00",
+        "punch_state": "check_out",
+        "effective_pair_count": 1
+      }
+    ],
+    "record": {
+      "entry_date": "2026-06-20",
+      "device_seconds": 46680,
+      "payable_seconds": 0,
+      "out_of_roster": true,
+      "out_of_roster_accepted_at": null,
+      "punch_pair_id": null
+    },
+    "items": [
+      {
+        "kind": "unpaired_punch",
+        "status": "resolved"
+      },
+      {
+        "kind": "orphan_out",
+        "status": "resolved"
+      }
+    ]
+  },
+  "accept": {
+    "status": 200,
+    "json": {
+      "record": {
+        "id": "01M3RFXFZ3320EG64GZ83QEVES",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "department_id": "89972f9bac0ea523cfb6ab9d47",
+        "work_package_id": null,
+        "entry_date": "2026-06-20",
+        "device_seconds": {
+          "seconds": 46680
+        },
+        "payable_seconds": {
+          "seconds": 46800
+        },
+        "source_flag": "مصلح",
+        "corrected": false,
+        "billable": true,
+        "cost_charged_to_department_id": null,
+        "out_of_roster": true,
+        "out_of_roster_accepted_by": "e51d1bddc5f511ad5b96fae0c3",
+        "out_of_roster_accepted_at": "2026-09-30T06:27:04.322Z",
+        "suggested_seconds": null,
+        "punch_pair_id": null,
+        "manual_in_at": null,
+        "manual_out_at": null,
+        "times_unknown": false,
+        "captured_at": "2026-09-30T06:27:02.218Z",
+        "synced_at": null,
+        "captured_offline": false,
+        "reference_slice_id": null,
+        "stale_reference": false,
+        "status": "captured",
+        "current_station_id": null,
+        "version": 1,
+        "trace_id": null,
+        "created_by": null,
+        "created_at": "2026-09-30T06:27:02.218Z",
+        "updated_at": "2026-09-30T06:27:04.322Z"
+      },
+      "adjustment": null,
+      "payable": {
+        "attendance_record_id": "01M3RFXFZ3320EG64GZ83QEVES",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "entry_date": "2026-06-20",
+        "device_seconds": {
+          "seconds": 46680
+        },
+        "rounding": {
+          "rule_id": "34c2eb6212deac6c3800bcc6a7",
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "granularity": "nearest_quarter",
+          "applied_at": "per_day",
+          "applied": true,
+          "from": {
+            "seconds": 46680
+          },
+          "to": {
+            "seconds": 46800
+          },
+          "delta": {
+            "seconds": 120
+          }
+        },
+        "adjustments": [],
+        "out_of_roster_gate": {
+          "out_of_roster": true,
+          "accepted_by": "e51d1bddc5f511ad5b96fae0c3",
+          "accepted_at": "2026-09-30T06:27:04.322Z",
+          "withheld_seconds": {
+            "seconds": 0
+          }
+        },
+        "payable_seconds": {
+          "seconds": 46800
+        },
+        "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+        "provisional": true,
+        "computed_at": "2026-09-30T06:27:04.346Z",
+        "trace_id": "01M3RFXJ0TJJ3KZH0WEDTARDD5"
+      },
+      "trace_id": "01M3RFXJ0TJJ3KZH0WEDTARDD5"
+    },
+    "acceptedVisible": false
+  },
+  "guard": {
+    "availableOut": 1,
+    "pairedOutNotOffered": false
+  },
+  "guardAttempt": "ProductError: T-6 selected punch is already paired",
+  "t1": {
+    "recordId": "01M3RFXFZ3320EG64GZ83QEVES",
+    "cellText": "13",
+    "gridCell": {
+      "day": 20,
+      "date": "2026-06-20",
+      "hours": "13",
+      "kind": "خارج الروستر",
+      "adjusted": false,
+      "corrected": false,
+      "source": "مصلح",
+      "crosses_midnight": true,
+      "locked": false,
+      "out_of_roster": true,
+      "out_of_roster_accepted_at": "2026-09-30T06:27:04.322Z",
+      "record_id": "01M3RFXFZ3320EG64GZ83QEVES",
+      "version": 1,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": null,
+      "note": null
+    }
+  },
+  "t4": {
+    "visibleTotals": "البصمات (قبل التقريب)\n38.7\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n38.7\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n168\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n0\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nراحة\n25.5\nعطلة\n13.1",
+    "day": {
+      "day": 20,
+      "date": "2026-06-20",
+      "attendance_record_id": "01M3RFXFZ3320EG64GZ83QEVES",
+      "payable_seconds": {
+        "seconds": 46800
+      },
+      "hours": "13",
+      "day_kind": "خارج الروستر",
+      "source": "مصلح",
+      "corrected": false,
+      "adjusted": false,
+      "crosses_midnight": true,
+      "out_of_roster": true,
+      "out_of_roster_accepted": true,
+      "times_unknown": false,
+      "locked": false,
+      "suggested_seconds": null,
+      "attendance": {
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "date": "2026-06-20",
+        "status": "rest",
+        "absence_rule_id": null,
+        "pending_reasons": [],
+        "lateness": null,
+        "lateness_not_assessed": null
+      }
+    }
+  },
+  "final": {
+    "record": {
+      "entry_date": "2026-06-20",
+      "device_seconds": 46680,
+      "payable_seconds": 46800,
+      "out_of_roster_accepted_at": "2026-09-30T06:27:04.322246+00:00",
+      "punch_pair_id": null
+    },
+    "day": {
+      "actual_seconds": 46800,
+      "basic_seconds": 0,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 46800,
+      "holiday_seconds": 0
+    }
+  }
+}

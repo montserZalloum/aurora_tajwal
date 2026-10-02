@@ -1,0 +1,11 @@
+database=tajwal_qa_amend_rt01
+api_port=3600
+api_pid=78645
+api_health=200
+app_port=4773
+app_pid=78817
+app_proxy_health=200
+worktree=e4e84ab0
+managed_foreground_sessions=true
+api_exec_session=13053
+app_exec_session=18164

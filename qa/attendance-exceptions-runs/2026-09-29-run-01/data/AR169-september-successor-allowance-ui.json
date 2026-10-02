@@ -1,0 +1,30 @@
+{
+  "alias": "C4",
+  "period": "2026-09",
+  "contractScope": "CEM-D02",
+  "allowanceExpected": "30.0000",
+  "status": "UNVERIFIED",
+  "versions": {
+    "audit": {
+      "versionKind": "audit",
+      "http": 201,
+      "terminalStatus": "محجوب"
+    },
+    "post_audit": {
+      "versionKind": "post_audit",
+      "http": 201,
+      "terminalStatus": "محجوب"
+    },
+    "payment": {
+      "versionKind": "payment",
+      "http": 201,
+      "terminalStatus": "محجوب"
+    }
+  },
+  "p4": null,
+  "availability": {
+    "monthAvailable": true,
+    "periodAvailable": true,
+    "outcome": "September CEM-D02 period is selectable without closing August."
+  }
+}

@@ -1,0 +1,1 @@
+{"record" : {"entry_date":"2026-07-08","device_seconds":45240,"payable_seconds":48600,"version":1}, "classification" : {"actual_seconds":48600,"basic_seconds":43200,"overtime_seconds":5400,"rest_day_seconds":0,"holiday_seconds":0}}

@@ -1,0 +1,22 @@
+{
+  "alias": "A2",
+  "department": "CEM-D04",
+  "period": "2026-08",
+  "versions": {
+    "audit": {
+      "versionKind": "audit",
+      "http": 201,
+      "terminalStatus": "مكتمل"
+    },
+    "post_audit": {
+      "versionKind": "post_audit",
+      "http": 201,
+      "terminalStatus": "مكتمل"
+    },
+    "payment": {
+      "versionKind": "payment",
+      "http": 201,
+      "terminalStatus": "مكتمل"
+    }
+  }
+}

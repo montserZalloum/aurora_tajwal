@@ -1,0 +1,7 @@
+stage=AR80
+actor=U-133
+route=login
+result=HARNESS-RETRY
+reason=identifier-redaction observer rewrote unchanged DOM text, leaving the page busy and strict trace sanitation refused the capture
+business_write=none
+retry_stage=AR82

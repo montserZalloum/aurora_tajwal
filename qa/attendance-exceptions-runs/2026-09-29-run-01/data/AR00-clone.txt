@@ -1,0 +1,1 @@
+CREATE DATABASE tajwal_qa_amend_rt01 TEMPLATE tajwal_qa_e2e_r02_retest2: completed

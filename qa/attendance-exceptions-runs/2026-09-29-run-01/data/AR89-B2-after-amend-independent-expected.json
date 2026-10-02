@@ -1,0 +1,74 @@
+{
+  "case": "B2 post-amend split inputs before new P2 run",
+  "formula": "basic = trunc4(rate ÷ (8×31) × (classified basic hours + exact BR-6a paid-rest hours + PH allowance hours)); BR-6a=(8×live days−PH-inclusive roster hours)×worked/available scheduled days",
+  "source": "phase-5-payroll/spec.md §§2.3,2.5; PD-593",
+  "contracts": [
+    {
+      "side": "predecessor",
+      "rate": "390.0000",
+      "effFrom": "2016-02-01",
+      "effTo": "2026-08-16",
+      "status": "ended",
+      "attendanceRows": 13,
+      "attendanceSpan": "2026-08-01,2026-08-02,2026-08-03,2026-08-04,2026-08-05,2026-08-06,2026-08-08,2026-08-09,2026-08-10,2026-08-11,2026-08-12,2026-08-13,2026-08-15",
+      "liveDays": 15,
+      "basicHours": "103.5000",
+      "rosterHours": "104.0000",
+      "gapHours": "16.0000",
+      "phHours": "0.0000",
+      "weekFragments": [
+        {
+          "weekStart": "2026-08-01",
+          "worked": 6,
+          "available": 6
+        },
+        {
+          "weekStart": "2026-08-08",
+          "worked": 6,
+          "available": 6
+        },
+        {
+          "weekStart": "2026-08-15",
+          "worked": 1,
+          "available": 1
+        }
+      ],
+      "ratio": "13/13",
+      "expectedBasic": "187.9233"
+    },
+    {
+      "side": "successor",
+      "rate": "450.0000",
+      "effFrom": "2026-08-16",
+      "effTo": "open",
+      "status": "active",
+      "attendanceRows": 12,
+      "attendanceSpan": "2026-08-16,2026-08-17,2026-08-18,2026-08-19,2026-08-20,2026-08-23,2026-08-24,2026-08-25,2026-08-27,2026-08-29,2026-08-30,2026-08-31",
+      "liveDays": 16,
+      "basicHours": "95.7500",
+      "rosterHours": "112.0000",
+      "gapHours": "16.0000",
+      "phHours": "8.0000",
+      "weekFragments": [
+        {
+          "weekStart": "2026-08-15",
+          "worked": 5,
+          "available": 5
+        },
+        {
+          "weekStart": "2026-08-22",
+          "worked": 4,
+          "available": 5
+        },
+        {
+          "weekStart": "2026-08-29",
+          "worked": 3,
+          "available": 3
+        }
+      ],
+      "ratio": "12/13",
+      "expectedBasic": "215.0550"
+    }
+  ],
+  "status": "EXPECTED-COMPUTED-BEFORE-NEW-PAYMENT-RUN"
+}

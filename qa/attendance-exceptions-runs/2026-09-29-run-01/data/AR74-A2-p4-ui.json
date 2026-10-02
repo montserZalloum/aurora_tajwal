@@ -1,0 +1,85 @@
+{
+  "alias": "A2",
+  "period": "2026-08",
+  "overview": {
+    "version": "الصرف · التشغيل 3 · مكتمل · الصافي 408.3235 (الحالي)",
+    "contractSlipTabCount": 2,
+    "assembledTabVisible": true,
+    "primarySlipTabCount": 1,
+    "slipCards": [
+      {
+        "primary": true,
+        "amounts": [
+          "247.9838",
+          "217.1824"
+        ]
+      },
+      {
+        "primary": false,
+        "amounts": [
+          "191.1411",
+          "191.1411"
+        ]
+      }
+    ]
+  },
+  "contracts": {
+    "predecessor": {
+      "side": "predecessor",
+      "contractTabIndex": 1,
+      "primary": false,
+      "status": "مُسوّاة",
+      "basicLine": "الأجر الأساسي عدد: 315,900 ثانية · 87.75 ساعة · السعر: 1.88709677419354838709 191.1411 تجاوز",
+      "basicTraceSteps": [
+        "قالب pay_model scope=system [redacted-id]",
+        "استهداف calendar_days computed(period) 31.000",
+        "استهداف employed_days employment_contract#[redacted-id] live for 15 of 31 days 15.000",
+        "استهداف salary employment_contract#[redacted-id]",
+        "مدخل basic_hours day_classification rollup (phase 4) 87.750",
+        "مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.846153 13.538",
+        "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 0.000",
+        "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000",
+        "أولوية formula 468 ÷ (8 × 31) × (87.75 + 13.53846153846153846153846153846153846153 + 0)",
+        "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+        "تجاوز override no override applied — none proposed for this subject and period"
+      ],
+      "employeeSsLine": null,
+      "allLineRows": [
+        "الأجر الأساسي عدد: 315,900 ثانية · 87.75 ساعة · السعر: 1.88709677419354838709 191.1411 لماذا هذا الرقم؟ §4.5 · G1 قالب pay_model scope=system [redacted-id] استهداف calendar_days computed(period) 31.000 استهداف employed_days employment_contract#[redacted-id] live for 15 of 31 days 15.000 استهداف salary employment_contract#[redacted-id] مدخل basic_hours day_classification rollup (phase 4) 87.750 مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.846153 13.538 مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 0.000 مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000 أولوية formula 468 ÷ (8 × 31) × (87.75 + 13.53846153846153846153846153846153846153 + 0) ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding تجاوز override no override applied — none proposed for this subject and period الناتج النهائي 191.1411 تجاوز",
+        "استحقاق يوم الراحة عدد: 48,738 ثانية · 13.53833333333333333333333333333333333333 ساعة · السعر: 1.88709677419354838709 0.0000 تجاوز",
+        "بدل العطلة الرسمية عدد: 0 ثانية · 0 ساعة · السعر: 1.88709677419354838709 0.0000 تجاوز",
+        "العمل الإضافي عدد: 4,500 ثانية · 1.25 ساعة 0.0000 تجاوز"
+      ]
+    },
+    "successor": {
+      "side": "successor",
+      "contractTabIndex": 0,
+      "primary": true,
+      "status": "مُسوّاة",
+      "basicLine": "الأجر الأساسي عدد: 343,800 ثانية · 95.5 ساعة · السعر: 2.09677419354838709677 247.9838 تجاوز",
+      "basicTraceSteps": [
+        "قالب pay_model scope=system [redacted-id]",
+        "استهداف calendar_days computed(period) 31.000",
+        "استهداف employed_days employment_contract#[redacted-id] live for 16 of 31 days 16.000",
+        "استهداف salary employment_contract#[redacted-id]",
+        "مدخل basic_hours day_classification rollup (phase 4) 95.500",
+        "مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.923076 14.769",
+        "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000",
+        "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000",
+        "أولوية formula 520 ÷ (8 × 31) × (95.5 + 14.76923076923076923076923076923076923076 + 8)",
+        "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+        "تجاوز override no override applied — none proposed for this subject and period"
+      ],
+      "employeeSsLine": "الضمان الاجتماعي — حصة العامل 30.8014 تجاوز",
+      "allLineRows": [
+        "الأجر الأساسي عدد: 343,800 ثانية · 95.5 ساعة · السعر: 2.09677419354838709677 247.9838 لماذا هذا الرقم؟ §4.5 · G1 قالب pay_model scope=system [redacted-id] استهداف calendar_days computed(period) 31.000 استهداف employed_days employment_contract#[redacted-id] live for 16 of 31 days 16.000 استهداف salary employment_contract#[redacted-id] مدخل basic_hours day_classification rollup (phase 4) 95.500 مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.923076 14.769 مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000 مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000 أولوية formula 520 ÷ (8 × 31) × (95.5 + 14.76923076923076923076923076923076923076 + 8) ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding تجاوز override no override applied — none proposed for this subject and period الناتج النهائي 247.9838 تجاوز",
+        "استحقاق يوم الراحة عدد: 53,169 ثانية · 14.76916666666666666666666666666666666666 ساعة · السعر: 2.09677419354838709677 0.0000 تجاوز",
+        "بدل العطلة الرسمية عدد: 28,800 ثانية · 8 ساعة · السعر: 2.09677419354838709677 0.0000 تجاوز",
+        "العمل الإضافي عدد: 900 ثانية · 0.25 ساعة 0.0000 تجاوز",
+        "الضمان الاجتماعي — حصة العامل 30.8014 تجاوز",
+        "الضمان الاجتماعي — حصة صاحب العمل معلوماتي — لا تُخصم من الصافي 58.5227 تجاوز",
+        "ضريبة الدخل 0.0000 تجاوز"
+      ]
+    }
+  }
+}

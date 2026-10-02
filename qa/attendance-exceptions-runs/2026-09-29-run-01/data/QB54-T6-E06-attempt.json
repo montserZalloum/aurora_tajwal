@@ -1,0 +1,32 @@
+{
+  "sourceRows": [
+    378,
+    376
+  ],
+  "expected": {
+    "durationSeconds": 46560,
+    "combinedDeviceSeconds": 93120,
+    "roundedDaySeconds": 92700,
+    "basicSeconds": 43200,
+    "overtimeSeconds": 49500
+  },
+  "2026-07-17": {
+    "availableIn": true,
+    "availableOut": false,
+    "error": "T-6 selected pair events are not offered"
+  },
+  "2026-07-18": {
+    "availableIn": false,
+    "availableOut": true,
+    "error": "T-6 selected pair events are not offered"
+  },
+  "sql": {
+    "pairs": 1,
+    "manualPairs": 0,
+    "classification": {
+      "actual_seconds": 46800,
+      "basic_seconds": 43200,
+      "overtime_seconds": 3600
+    }
+  }
+}

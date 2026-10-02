@@ -1,0 +1,1217 @@
+{
+  "QP1-E02": {
+    "method": "Source-derived rounded payable days from frozen oracle + actually assigned R-5 pattern_day rows; per-day basic=min(payable,roster), OT=max(payable-roster,0); no July holiday; unaccepted rest is withheld.",
+    "rules": [
+      "docs/requirements.md §4.4 BR-1/BR-5; docs/phases/phase-3-attendance/spec.md §§2.8,2.10",
+      "docs/phases/phase-4-classification/spec.md §§2.2–2.3; qa/modules/M5-classification/RULES.md §A",
+      "docs/phases/phase-5-payroll/spec.md §§2.3–2.6; active A-10 nearest-quarter, authorisation, multipliers"
+    ],
+    "salary_rate_jod": "1010.00",
+    "required_hours_denominator": "204.0000",
+    "hourly_jod_exact": "4.950980392156862745098039216",
+    "days": [
+      {
+        "date": "2026-07-01",
+        "source_rows": [
+          1040,
+          1039
+        ],
+        "device_seconds": 45480,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.7500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.7500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-02",
+        "source_rows": [
+          1038,
+          1037
+        ],
+        "device_seconds": 46080,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.7500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.7500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-03",
+        "source_rows": [
+          1036,
+          1035
+        ],
+        "device_seconds": 44700,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.5000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.5000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-04",
+        "source_rows": [
+          1034,
+          1033
+        ],
+        "device_seconds": 40440,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "11.2500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "11.2500",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-05",
+        "source_rows": [
+          1032,
+          1031
+        ],
+        "device_seconds": 26340,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "7.2500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "7.2500",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-06",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-07",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-08",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-09",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-10",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-11",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-12",
+        "source_rows": [
+          1030,
+          1029
+        ],
+        "device_seconds": 46020,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.7500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.7500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-13",
+        "source_rows": [
+          1028,
+          1027
+        ],
+        "device_seconds": 45840,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.7500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.7500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-14",
+        "source_rows": [
+          1026,
+          1025
+        ],
+        "device_seconds": 47340,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "13.2500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "1.2500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-15",
+        "source_rows": [
+          1023,
+          1022
+        ],
+        "device_seconds": 46980,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "13.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "1.0000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-16",
+        "source_rows": [
+          1021,
+          1020
+        ],
+        "device_seconds": 46860,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "13.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "1.0000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-17",
+        "source_rows": [
+          1019,
+          1018
+        ],
+        "device_seconds": 45960,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.7500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.7500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-18",
+        "source_rows": [
+          1017,
+          1016
+        ],
+        "device_seconds": 48000,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "13.2500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "1.2500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-19",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-20",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-21",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-22",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-23",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-24",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-25",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-26",
+        "source_rows": [
+          1015,
+          1014
+        ],
+        "device_seconds": 23160,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "6.5000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "6",
+        "classification_hours": {
+          "basic": "6",
+          "overtime": "0.5000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-27",
+        "source_rows": [
+          1013,
+          1012
+        ],
+        "device_seconds": 46440,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "13.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "6",
+        "classification_hours": {
+          "basic": "6",
+          "overtime": "7.0000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-28",
+        "source_rows": [
+          1011,
+          1010
+        ],
+        "device_seconds": 45180,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.5000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.5000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-29",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 43200,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-30",
+        "source_rows": [
+          1009,
+          1008
+        ],
+        "device_seconds": 46140,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.7500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.7500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-31",
+        "source_rows": [
+          1007,
+          1006
+        ],
+        "device_seconds": 44220,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.2500",
+        "assigned_pattern": "QP1-C-B4",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.2500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      }
+    ],
+    "totals_hours": {
+      "basic": "198.5000",
+      "overtime": "17.7500",
+      "rest": "0",
+      "holiday": "0",
+      "withheld": "0.0000",
+      "payable": "216.2500"
+    },
+    "lines_jod": {
+      "basic": "982.7696",
+      "unauthorised_overtime_premium": "0.0000",
+      "rest": "0.0000",
+      "holiday": "0.0000",
+      "allowances": "0.0000",
+      "ss_employee": "75.7500",
+      "net_before_tax": "907.0196"
+    }
+  },
+  "QP1-E04": {
+    "method": "Source-derived rounded payable days from frozen oracle + actually assigned R-5 pattern_day rows; per-day basic=min(payable,roster), OT=max(payable-roster,0); no July holiday; unaccepted rest is withheld.",
+    "rules": [
+      "docs/requirements.md §4.4 BR-1/BR-5; docs/phases/phase-3-attendance/spec.md §§2.8,2.10",
+      "docs/phases/phase-4-classification/spec.md §§2.2–2.3; qa/modules/M5-classification/RULES.md §A",
+      "docs/phases/phase-5-payroll/spec.md §§2.3–2.6; active A-10 nearest-quarter, authorisation, multipliers"
+    ],
+    "salary_rate_jod": "1194.20",
+    "required_hours_denominator": "168.0000",
+    "hourly_jod_exact": "7.108333333333333333333333333",
+    "days": [
+      {
+        "date": "2026-07-01",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-02",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-03",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-04",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-05",
+        "source_rows": [
+          1708,
+          1707
+        ],
+        "device_seconds": 19800,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "5.5000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "6",
+        "classification_hours": {
+          "basic": "5.5000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-06",
+        "source_rows": [
+          1706,
+          1705
+        ],
+        "device_seconds": 42960,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "6",
+        "classification_hours": {
+          "basic": "6",
+          "overtime": "6.0000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-07",
+        "source_rows": [
+          1704,
+          1703
+        ],
+        "device_seconds": 42780,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-08",
+        "source_rows": [
+          1702,
+          1701
+        ],
+        "device_seconds": 43200,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-09",
+        "source_rows": [
+          1700,
+          1699
+        ],
+        "device_seconds": 42960,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-10",
+        "source_rows": [
+          1698,
+          1697
+        ],
+        "device_seconds": 43560,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-11",
+        "source_rows": [
+          1696,
+          1695
+        ],
+        "device_seconds": 43320,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-12",
+        "source_rows": [
+          1694,
+          1693
+        ],
+        "device_seconds": 23280,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "6.5000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "6.5000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-13",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-14",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-15",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-16",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-17",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-18",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-19",
+        "source_rows": [
+          1692,
+          1691
+        ],
+        "device_seconds": 20400,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "5.7500",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "6",
+        "classification_hours": {
+          "basic": "5.7500",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-20",
+        "source_rows": [
+          1690,
+          1689
+        ],
+        "device_seconds": 58020,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "16.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "6",
+        "classification_hours": {
+          "basic": "6",
+          "overtime": "10.0000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-21",
+        "source_rows": [
+          1688,
+          1687,
+          1686,
+          1685
+        ],
+        "device_seconds": 53880,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "15.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "3.0000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-22",
+        "source_rows": [
+          1684,
+          1682
+        ],
+        "device_seconds": 43020,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-23",
+        "source_rows": [
+          1681,
+          1680
+        ],
+        "device_seconds": 43020,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12.0000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-24",
+        "source_rows": [
+          1679,
+          1677
+        ],
+        "device_seconds": 44760,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "12.5000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "0.5000",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-25",
+        "source_rows": [
+          1675,
+          1674
+        ],
+        "device_seconds": 65580,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "18.2500",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "12",
+          "overtime": "6.2500",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-26",
+        "source_rows": [
+          1673,
+          1672
+        ],
+        "device_seconds": 23580,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "6.5000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "work",
+        "roster_hours": "12",
+        "classification_hours": {
+          "basic": "6.5000",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0"
+        }
+      },
+      {
+        "date": "2026-07-27",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-28",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-29",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-30",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      },
+      {
+        "date": "2026-07-31",
+        "source_rows": [],
+        "device_seconds": 0,
+        "manual_seconds": 0,
+        "rounded_payable_hours": "0.0000",
+        "assigned_pattern": "QP1-C-A1",
+        "roster_kind": "rest",
+        "roster_hours": "0",
+        "classification_hours": {
+          "basic": "0",
+          "overtime": "0",
+          "rest": "0",
+          "holiday": "0",
+          "withheld": "0.0000"
+        }
+      }
+    ],
+    "totals_hours": {
+      "basic": "156.2500",
+      "overtime": "25.7500",
+      "rest": "0",
+      "holiday": "0",
+      "withheld": "0.0000",
+      "payable": "182.0000"
+    },
+    "lines_jod": {
+      "basic": "1110.6770",
+      "unauthorised_overtime_premium": "0.0000",
+      "rest": "0.0000",
+      "holiday": "0.0000",
+      "allowances": "0.0000",
+      "ss_employee": "89.5650",
+      "net_before_tax": "1021.1120"
+    }
+  }
+}

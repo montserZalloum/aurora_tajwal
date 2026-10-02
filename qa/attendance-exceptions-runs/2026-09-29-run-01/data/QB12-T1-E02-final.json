@@ -1,0 +1,45 @@
+{
+  "savedStatus": 201,
+  "after": {
+    "contractId": "01M3PRECHFRB5XCEZH3A6XCKGP",
+    "cellText": "12",
+    "recordId": "01M3Q4GG926G3DX0XT32R9NK1R",
+    "gridCell": {
+      "day": 29,
+      "date": "2026-07-29",
+      "hours": "12",
+      "kind": "عمل",
+      "adjusted": false,
+      "corrected": false,
+      "source": "يدوي",
+      "crosses_midnight": false,
+      "locked": false,
+      "out_of_roster": false,
+      "out_of_roster_accepted_at": null,
+      "record_id": "01M3Q4GG926G3DX0XT32R9NK1R",
+      "version": 1,
+      "suggested_hours": null,
+      "times_unknown": false,
+      "midnight_split": null,
+      "note": null
+    }
+  },
+  "sql": {
+    "record": {
+      "entry_date": "2026-07-29",
+      "source_flag": "يدوي",
+      "manual_in_at": "2026-07-29T03:00:00+00:00",
+      "manual_out_at": "2026-07-29T15:00:00+00:00",
+      "payable_seconds": 43200,
+      "version": 1
+    },
+    "classification": {
+      "actual_seconds": 43200,
+      "basic_seconds": 43200,
+      "overtime_seconds": 0,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 0
+    }
+  },
+  "pass": true
+}

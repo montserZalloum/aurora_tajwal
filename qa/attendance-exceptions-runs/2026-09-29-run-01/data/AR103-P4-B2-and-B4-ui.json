@@ -1,0 +1,105 @@
+{
+  "period": "2026-08",
+  "people": {
+    "B2": {
+      "overview": {
+        "version": "الصرف · التشغيل 4 · مكتمل · الصافي 376.1175 (الحالي)",
+        "contractSlipTabCount": 2,
+        "primarySlipTabCount": 1,
+        "assembledTabVisible": true,
+        "slipCards": [
+          {
+            "primary": true,
+            "amounts": [
+              "215.0550",
+              "188.1942"
+            ]
+          },
+          {
+            "primary": false,
+            "amounts": [
+              "187.9233",
+              "187.9233"
+            ]
+          }
+        ]
+      },
+      "predecessor": {
+        "alias": "B2",
+        "side": "predecessor",
+        "contractTabIndex": 1,
+        "primary": false,
+        "status": "مُسوّاة",
+        "basicLine": "الأجر الأساسي عدد: 372,600 ثانية · 103.5 ساعة · السعر: 1.57258064516129032258 187.9233 تجاوز",
+        "basicTraceSteps": [
+          "قالب pay_model scope=system [redacted-id]",
+          "استهداف calendar_days computed(period) 31.000",
+          "استهداف employed_days employment_contract#[redacted-id] live for 15 of 31 days 15.000",
+          "استهداف salary employment_contract#[redacted-id]",
+          "مدخل basic_hours day_classification rollup (phase 4) 103.500",
+          "مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 1 16.000",
+          "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 0.000",
+          "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000",
+          "أولوية formula 390 ÷ (8 × 31) × (103.5 + 16 + 0)",
+          "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+          "تجاوز override no override applied — none proposed for this subject and period"
+        ],
+        "employeeSsLine": null,
+        "allowanceLines": [
+          "بدل العطلة الرسمية عدد: 0 ثانية · 0 ساعة · السعر: 1.57258064516129032258 0.0000 تجاوز"
+        ],
+        "allLineRows": [
+          "الأجر الأساسي عدد: 372,600 ثانية · 103.5 ساعة · السعر: 1.57258064516129032258 187.9233 لماذا هذا الرقم؟ §4.5 · G1 قالب pay_model scope=system [redacted-id] استهداف calendar_days computed(period) 31.000 استهداف employed_days employment_contract#[redacted-id] live for 15 of 31 days 15.000 استهداف salary employment_contract#[redacted-id] مدخل basic_hours day_classification rollup (phase 4) 103.500 مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 1 16.000 مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 0.000 مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000 أولوية formula 390 ÷ (8 × 31) × (103.5 + 16 + 0) ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding تجاوز override no override applied — none proposed for this subject and period الناتج النهائي 187.9233 تجاوز",
+          "استحقاق يوم الراحة عدد: 57,600 ثانية · 16 ساعة · السعر: 1.57258064516129032258 0.0000 تجاوز",
+          "بدل العطلة الرسمية عدد: 0 ثانية · 0 ساعة · السعر: 1.57258064516129032258 0.0000 تجاوز",
+          "العمل الإضافي عدد: 900 ثانية · 0.25 ساعة 0.0000 تجاوز"
+        ]
+      },
+      "successor": {
+        "alias": "B2",
+        "side": "successor",
+        "contractTabIndex": 0,
+        "primary": true,
+        "status": "مُسوّاة",
+        "basicLine": "الأجر الأساسي عدد: 344,700 ثانية · 95.75 ساعة · السعر: 1.81451612903225806451 215.0550 تجاوز",
+        "basicTraceSteps": [
+          "قالب pay_model scope=system [redacted-id]",
+          "استهداف calendar_days computed(period) 31.000",
+          "استهداف employed_days employment_contract#[redacted-id] live for 16 of 31 days 16.000",
+          "استهداف salary employment_contract#[redacted-id]",
+          "مدخل basic_hours day_classification rollup (phase 4) 95.750",
+          "مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.923076 14.769",
+          "مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000",
+          "مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000",
+          "أولوية formula 450 ÷ (8 × 31) × (95.75 + 14.76923076923076923076923076923076923076 + 8)",
+          "ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding",
+          "تجاوز override no override applied — none proposed for this subject and period"
+        ],
+        "employeeSsLine": "الضمان الاجتماعي — حصة العامل 26.8608 تجاوز",
+        "allowanceLines": [
+          "بدل العطلة الرسمية عدد: 28,800 ثانية · 8 ساعة · السعر: 1.81451612903225806451 0.0000 تجاوز"
+        ],
+        "allLineRows": [
+          "الأجر الأساسي عدد: 344,700 ثانية · 95.75 ساعة · السعر: 1.81451612903225806451 215.0550 لماذا هذا الرقم؟ §4.5 · G1 قالب pay_model scope=system [redacted-id] استهداف calendar_days computed(period) 31.000 استهداف employed_days employment_contract#[redacted-id] live for 16 of 31 days 16.000 استهداف salary employment_contract#[redacted-id] مدخل basic_hours day_classification rollup (phase 4) 95.750 مدخل rest_entitlement BR-6a weekly proration: gap 16h × ratio 0.923076 14.769 مدخل holiday_allowance BR-8 + FR-FRI-11: this contract's holiday calendar recognises no PH inside the period. NOT an assertion that the month has none. 8.000 مدخل authorised_overtime_hours FR-ATT-6: the authorised out-of-roster hours this period 0.000 أولوية formula 450 ÷ (8 × 31) × (95.75 + 14.76923076923076923076923076923076923076 + 8) ناتج line_amount INV-6: the line truncates to its NUMERIC(18,4) scale — toward zero, never rounding تجاوز override no override applied — none proposed for this subject and period الناتج النهائي 215.0550 تجاوز",
+          "استحقاق يوم الراحة عدد: 53,169 ثانية · 14.76916666666666666666666666666666666666 ساعة · السعر: 1.81451612903225806451 0.0000 تجاوز",
+          "بدل العطلة الرسمية عدد: 28,800 ثانية · 8 ساعة · السعر: 1.81451612903225806451 0.0000 تجاوز",
+          "العمل الإضافي عدد: 1,800 ثانية · 0.5 ساعة 0.0000 تجاوز",
+          "الضمان الاجتماعي — حصة العامل 26.8608 تجاوز",
+          "الضمان الاجتماعي — حصة صاحب العمل معلوماتي — لا تُخصم من الصافي 51.0355 تجاوز",
+          "ضريبة الدخل 0.0000 تجاوز"
+        ]
+      }
+    },
+    "B4": {
+      "alias": "B4",
+      "versionTabCount": 1,
+      "primary": true,
+      "status": "محسوبة",
+      "basicLine": "الأجر الأساسي عدد: 719,100 ثانية · 199.75 ساعة · السعر: 2.09677419354838709677 500.1209 تجاوز",
+      "allowanceLines": [
+        "بدل العطلة الرسمية عدد: 28,800 ثانية · 8 ساعة · السعر: 2.09677419354838709677 0.0000 تجاوز"
+      ],
+      "employeeSsLine": "الضمان الاجتماعي — حصة العامل 35.6611 تجاوز"
+    }
+  }
+}

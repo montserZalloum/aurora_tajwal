@@ -1,0 +1,138 @@
+{
+  "before": {
+    "kind": "unpaired_punch",
+    "status": "open",
+    "escalates_to_role_name_ar": "رئيس القسم",
+    "due_at": "2026-10-01T17:09:31.150Z",
+    "overdue": false
+  },
+  "deferred": {
+    "status": 201,
+    "json": {
+      "item": {
+        "id": "01M3Q296F0MGSMTZEZ3SH2K3JX",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "unpaired_punch",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JHE7Q65RTV0J189KA"
+        },
+        "subject": "موظف QP1-E06 تجريبي · 88166 · 2026-07",
+        "subject_key": "9203d58662201c19d4b2d4f3d7a8f379",
+        "evidence": {
+          "suggested_out": "18:00:00",
+          "suggested_out_crosses_midnight": false
+        },
+        "candidates": null,
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "site_name_ar": "الفوسفات — الشيدية",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+        "person_name_ar": "موظف QP1-E06 تجريبي",
+        "job_no": "88166",
+        "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+        "detected_at": "2026-09-29T17:09:31.150Z",
+        "aged_since": "2026-09-29T17:09:31.150Z",
+        "due_at": "2026-10-01T17:09:31.150Z",
+        "age": {
+          "seconds": 2671
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": null,
+        "blocks_close": false,
+        "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+        "status": "deferred",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": "2026-10-02T09:00:00.000Z",
+        "defer_reason_code_id": "a8739bb77614b42228645fc7ee",
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-09-29T17:09:31.150Z",
+        "updated_at": "2026-09-29T17:54:02.756Z",
+        "period_closed": false
+      },
+      "audit_event_id": "01M3Q4TQC860QEQ67W5BQ10FWH"
+    }
+  },
+  "escalated": {
+    "status": 201,
+    "json": {
+      "item": {
+        "id": "01M3Q296F0MGSMTZEZ3SH2K3JX",
+        "legal_entity_id": "00000000000000000000000000",
+        "kind": "unpaired_punch",
+        "severity": "normal",
+        "subject_ref": {
+          "punch_event_id": "01M3Q2961JHE7Q65RTV0J189KA"
+        },
+        "subject": "موظف QP1-E06 تجريبي · 88166 · 2026-07",
+        "subject_key": "9203d58662201c19d4b2d4f3d7a8f379",
+        "evidence": {
+          "suggested_out": "18:00:00",
+          "suggested_out_crosses_midnight": false
+        },
+        "candidates": null,
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "site_name_ar": "الفوسفات — الشيدية",
+        "department_id": null,
+        "department_name_ar": null,
+        "person_id": "01M3PQQ1PEZCGZA93HJ1MX545G",
+        "person_name_ar": "موظف QP1-E06 تجريبي",
+        "job_no": "88166",
+        "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+        "detected_at": "2026-09-29T17:09:31.150Z",
+        "aged_since": "2026-09-29T17:09:31.150Z",
+        "due_at": "2026-10-01T17:09:31.150Z",
+        "age": {
+          "seconds": 2672
+        },
+        "overdue": false,
+        "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+        "escalates_to_role_name_ar": "رئيس القسم",
+        "escalated_at": "2026-09-29T17:54:03.810Z",
+        "blocks_close": false,
+        "queue_sla_rule_id": "65747390b14a92d0cb5dc3898c",
+        "status": "escalated",
+        "assigned_to": null,
+        "assigned_to_name_ar": null,
+        "assigned_at": null,
+        "deferred_until": "2026-10-02T09:00:00.000Z",
+        "defer_reason_code_id": "a8739bb77614b42228645fc7ee",
+        "resolution_kind": null,
+        "resolution_ref": null,
+        "resolution_note": null,
+        "resolved_by": null,
+        "resolved_by_name_ar": null,
+        "resolved_at": null,
+        "reason_code_id": null,
+        "created_at": "2026-09-29T17:09:31.150Z",
+        "updated_at": "2026-09-29T17:54:03.810Z",
+        "period_closed": false
+      },
+      "audit_event_id": "01M3Q4TRD5TPFTM55FXE8H1XGX"
+    }
+  },
+  "sql": {
+    "item": {
+      "kind": "unpaired_punch",
+      "status": "escalated",
+      "deferred_until": "2026-10-02T09:00:00+00:00",
+      "escalated_at": "2026-09-29T17:54:03.810907+00:00",
+      "escalates_to_role_id": "630bccfb943f7adf6e071de318",
+      "due_at": "2026-10-01T17:09:31.150064+00:00",
+      "blocks_close": false
+    },
+    "pair": 0
+  },
+  "oracleCorrection": "PASS: escalation changes status to escalated while preserving deferred_until; row368 remains unpaired"
+}

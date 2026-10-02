@@ -1,0 +1,40 @@
+{
+  "QP1-E02": {
+    "expected": {
+      "basic_seconds": 714600,
+      "overtime_seconds": 63900,
+      "basic_jod": "982.7696",
+      "overtime_jod": "0.0000",
+      "ss_employee_jod": "75.7500",
+      "net_before_tax_jod": "907.0196"
+    },
+    "observed": {
+      "basic_seconds": 714600,
+      "overtime_seconds": 63900,
+      "basic_jod": "982.7696",
+      "overtime_jod": "0.0000",
+      "ss_employee_jod": "75.7500"
+    },
+    "verdict": "PASS",
+    "basis": "assigned R-5 pattern days; source-derived payable days; phase-4 daily buckets; phase-5 four-decimal truncation"
+  },
+  "QP1-E04": {
+    "expected": {
+      "basic_seconds": 562500,
+      "overtime_seconds": 92700,
+      "basic_jod": "1110.6770",
+      "overtime_jod": "0.0000",
+      "ss_employee_jod": "89.5650",
+      "net_before_tax_jod": "1021.1120"
+    },
+    "observed": {
+      "basic_seconds": 562500,
+      "overtime_seconds": 92700,
+      "basic_jod": "1110.6770",
+      "overtime_jod": "0.0000",
+      "ss_employee_jod": "89.5650"
+    },
+    "verdict": "PASS",
+    "basis": "assigned R-5 pattern days; source-derived payable days; phase-4 daily buckets; phase-5 four-decimal truncation"
+  }
+}

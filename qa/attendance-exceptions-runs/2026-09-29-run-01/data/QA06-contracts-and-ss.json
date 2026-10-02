@@ -1,0 +1,167 @@
+{
+  "actor": "U-133",
+  "role": "hr",
+  "route": [
+    "/employee/contracts",
+    "/employee/file"
+  ],
+  "reused_seeded_config": {
+    "client_code": "CL-02",
+    "site_code": "JPMC",
+    "site_profile": "PHOSPHATE",
+    "department_code": "JPMC-D01",
+    "job_title_code": "JT-01"
+  },
+  "source_rate_unit_read_from_ui": "JOD/month for pay types شهري and شفتات",
+  "contract_start": "2026-01-01 (synthetic; workbook has no start date)",
+  "contracts": [
+    {
+      "alias": "QP1-E01",
+      "contract_action": "reused exact existing UI contract",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate_jod": "763.00",
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "primary": true,
+      "ss_enrolled": true,
+      "ss_action": "reused exact existing UI values",
+      "ss_registered_wage_jod": "763.0000"
+    },
+    {
+      "alias": "QP1-E02",
+      "contract_action": "reused exact existing UI contract",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate_jod": "1010.00",
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "primary": true,
+      "ss_enrolled": true,
+      "ss_action": "reused exact existing UI values",
+      "ss_registered_wage_jod": "1010.0000"
+    },
+    {
+      "alias": "QP1-E03",
+      "contract_action": "reused exact existing UI contract",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate_jod": "1391.10",
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "primary": true,
+      "ss_enrolled": true,
+      "ss_action": "reused exact existing UI values",
+      "ss_registered_wage_jod": "1391.1000"
+    },
+    {
+      "alias": "QP1-E04",
+      "contract_action": "reused exact existing UI contract",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate_jod": "1194.20",
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "primary": true,
+      "ss_enrolled": true,
+      "ss_action": "reused exact existing UI values",
+      "ss_registered_wage_jod": "1194.2000"
+    },
+    {
+      "alias": "QP1-E06",
+      "contract_action": "reused exact existing UI contract",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate_jod": "1324.60",
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "primary": true,
+      "ss_enrolled": true,
+      "ss_action": "reused exact existing UI values",
+      "ss_registered_wage_jod": "1324.6000"
+    }
+  ],
+  "read_only_verification": [
+    {
+      "alias": "QP1-E01",
+      "site_code": "JPMC",
+      "client_code": "CL-02",
+      "department_code": "JPMC-D01",
+      "job_title_code": "JT-01",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate": 763,
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "is_primary": true,
+      "ss_enrolled": true,
+      "ss_registered_wage": 763
+    },
+    {
+      "alias": "QP1-E02",
+      "site_code": "JPMC",
+      "client_code": "CL-02",
+      "department_code": "JPMC-D01",
+      "job_title_code": "JT-01",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate": 1010,
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "is_primary": true,
+      "ss_enrolled": true,
+      "ss_registered_wage": 1010
+    },
+    {
+      "alias": "QP1-E03",
+      "site_code": "JPMC",
+      "client_code": "CL-02",
+      "department_code": "JPMC-D01",
+      "job_title_code": "JT-01",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate": 1391.1,
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "is_primary": true,
+      "ss_enrolled": true,
+      "ss_registered_wage": 1391.1
+    },
+    {
+      "alias": "QP1-E04",
+      "site_code": "JPMC",
+      "client_code": "CL-02",
+      "department_code": "JPMC-D01",
+      "job_title_code": "JT-01",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate": 1194.2,
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "is_primary": true,
+      "ss_enrolled": true,
+      "ss_registered_wage": 1194.2
+    },
+    {
+      "alias": "QP1-E06",
+      "site_code": "JPMC",
+      "client_code": "CL-02",
+      "department_code": "JPMC-D01",
+      "job_title_code": "JT-01",
+      "attendance_type": "شفتات",
+      "pay_rate_kind": "monthly",
+      "pay_rate": 1324.6,
+      "effective_from": "2026-01-01",
+      "overtime_eligible": true,
+      "is_primary": true,
+      "ss_enrolled": true,
+      "ss_registered_wage": 1324.6
+    }
+  ],
+  "evidence": [
+    "screenshots/QA06-E3-contract-form.png",
+    "screenshots/QA06-E3-contract-after-reload.png",
+    "screenshots/QA06-E2-ss-form.png",
+    "screenshots/QA06-E2-ss-after-reload.png"
+  ]
+}

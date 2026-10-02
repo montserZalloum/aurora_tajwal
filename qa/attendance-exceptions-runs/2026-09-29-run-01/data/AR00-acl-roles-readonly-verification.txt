@@ -1,0 +1,12 @@
+data_entry
+department_head
+employee_self_service
+external_client_admin
+external_client_rep
+hr
+internal_auditor
+payroll_accountant
+project_manager
+site_manager
+site_supervisor
+super_admin

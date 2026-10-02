@@ -1,0 +1,50 @@
+{
+  "july": {
+    "status": "مفتوح",
+    "blockers": [
+      {
+        "key": "unauthorised_overtime:department_head",
+        "text": "عمل إضافي غير مفوَّض— المالك: رئيس القسم— —56حل في T-7"
+      }
+    ],
+    "paymentRun": "لا نسخة دفع لهذه الفترة بعد — لا يمكن اعتماد الإقفال قبل تشغيل نسخة الدفع\n§2.17"
+  },
+  "seen": [
+    {
+      "url": "/api/payroll/periods?from=2026-07&to=2026-09&page=1&limit=50",
+      "status": 200
+    },
+    {
+      "url": "/api/payroll/periods/2026-07/close-blockers",
+      "status": 404
+    },
+    {
+      "url": "/api/payroll/periods?from=2026-07&to=2026-09&page=2&limit=50",
+      "status": 200
+    },
+    {
+      "url": "/api/payroll/periods/2026-09/close-blockers",
+      "status": 404
+    },
+    {
+      "url": "/api/payroll/periods/01M3Q7C8RX4EKCTBMX99RCBV8P/close-blockers",
+      "status": 200
+    }
+  ],
+  "junePeriod": {
+    "id": "01M3Q7C5VBYDWYW3KWECZ6R4YK",
+    "status": "open",
+    "month": "2026-06"
+  },
+  "juneApi": {
+    "url": "/api/payroll/periods/01M3Q7C5VBYDWYW3KWECZ6R4YK/close-blockers",
+    "status": 200,
+    "kindCounts": {
+      "unauthorised_overtime": 1,
+      "negative_net": 19
+    },
+    "total": 20,
+    "midnightChoiceCount": 0
+  },
+  "uiJuneUnavailable": true
+}

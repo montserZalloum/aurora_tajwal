@@ -1,0 +1,8 @@
+database=tajwal_qa_qp1rt_att
+api_port=3830
+api_pid=38568
+api_health=200
+app_port=5003
+app_pid=38570
+app_proxy_health=200
+worktree=702aea5b

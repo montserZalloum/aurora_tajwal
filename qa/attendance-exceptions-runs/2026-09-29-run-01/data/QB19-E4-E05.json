@@ -1,0 +1,26 @@
+{
+  "map": {
+    "status": 201,
+    "sightingId": "01M3Q296C3873R6W7ZN4J74W1A",
+    "personAlias": "QP1-E05",
+    "reprocess": {
+      "punches_resolved": 47,
+      "batches_reprocessed": [
+        "01M3Q2961FF4Y21DYPT6ZW1Y7G"
+      ],
+      "batches_pending": []
+    },
+    "visibleSuccess": "رُبطت البطاقة 9105"
+  },
+  "sql": {
+    "resolvedPunches": 47,
+    "quarantined": 0,
+    "unknownQueue": [
+      {
+        "status": "resolved",
+        "resolution_kind": "mapped_identifier"
+      }
+    ],
+    "contracts": 0
+  }
+}

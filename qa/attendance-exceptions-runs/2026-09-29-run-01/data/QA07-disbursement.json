@@ -1,0 +1,52 @@
+{
+  "actor": "U-104",
+  "role": "payroll_accountant",
+  "route": "/employee/file",
+  "effective_from": "2026-01-01",
+  "reason_for_start": "synthetic disbursement effective date carried from the QA employment start; source provides channel only",
+  "source_channel": "bank for all five payroll-backed aliases",
+  "account_and_iban": "synthetic values; source identifiers were not copied",
+  "bank": "first active seeded bank selected through the E-2 UI; no bank/account identity asserted as customer source",
+  "profiles": [
+    {
+      "alias": "QP1-E01",
+      "source_channel": "bank",
+      "source_sheet": "بنك",
+      "source_row": 54,
+      "action": "created through E-2 UI and verified after reload",
+      "synthetic_bank_details": true
+    },
+    {
+      "alias": "QP1-E02",
+      "source_channel": "bank",
+      "source_sheet": "بنك",
+      "source_row": 48,
+      "action": "created through E-2 UI and verified after reload",
+      "synthetic_bank_details": true
+    },
+    {
+      "alias": "QP1-E03",
+      "source_channel": "bank",
+      "source_sheet": "بنك",
+      "source_row": 40,
+      "action": "created through E-2 UI and verified after reload",
+      "synthetic_bank_details": true
+    },
+    {
+      "alias": "QP1-E04",
+      "source_channel": "bank",
+      "source_sheet": "بنك",
+      "source_row": 41,
+      "action": "created through E-2 UI and verified after reload",
+      "synthetic_bank_details": true
+    },
+    {
+      "alias": "QP1-E06",
+      "source_channel": "bank",
+      "source_sheet": "بنك",
+      "source_row": 45,
+      "action": "created through E-2 UI and verified after reload",
+      "synthetic_bank_details": true
+    }
+  ]
+}

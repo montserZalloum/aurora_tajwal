@@ -1,0 +1,17 @@
+matrix_source=wt-qp1/api/test/authz/matrix.ts
+matrix_roles=12;db_roles=12
+matrix_permissions=253;db_permissions=253
+matrix_allowed_role_permission_pairs=929;db_role_permission_pairs=929
+matrix_field_visibility_rows=300;db_field_visibility_rows=300
+roles_missing=none
+roles_extra=none
+permissions_missing_or_sensitive_mismatch=none
+permissions_extra_or_sensitive_mismatch=none
+role_permissions_missing=none
+role_permissions_extra=none
+field_visibility_missing=none
+field_visibility_extra=none
+active_actor_roles=U-104|payroll_accountant,U-133|hr
+required_ui_grants_missing=none
+acl_exact_matrix_match=PASS
+ui_permissions_ready=YES

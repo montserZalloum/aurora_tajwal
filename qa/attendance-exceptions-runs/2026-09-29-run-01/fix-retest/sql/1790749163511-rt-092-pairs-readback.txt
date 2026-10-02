@@ -1,0 +1,1 @@
+{"pairs" : [{"alias" : "QP1-E04", "entry_date" : "2026-07-22", "in_at" : "2026-07-22 06:10", "out_at" : "2026-07-22 18:07", "crosses_midnight" : false, "method" : "roster_window", "confidence" : "roster_assisted"}], "e01_event_days" : [], "exact_example_global" : {"in17_1740" : 1, "out18_0636" : 1}}

@@ -1,0 +1,15 @@
+{
+  "before": {
+    "status": "resolved",
+    "kind": "unauthorised_overtime",
+    "resolution_kind": "authorisation_attached"
+  },
+  "error": "The POST request returned HTTP 409.",
+  "sql": {
+    "status": "resolved",
+    "resolution_kind": "authorisation_attached",
+    "resolution_ref": {
+      "overtime_authorization_id": "01M3Q5EV74C8QM7GDYYHSSBWW2"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "case": {
+    "kind": "unauthorised_overtime",
+    "alias": "QA-E04",
+    "date": "2026-07-26"
+  },
+  "firstSubmission": {
+    "status": 200,
+    "resolution": "accepted_unauthorised"
+  },
+  "staleDuplicate": {
+    "status": 409,
+    "code": "DatedRowStarted",
+    "classification": "PASS — stale submission refused"
+  },
+  "readback": {
+    "status": "resolved",
+    "resolution_kind": "accepted_unauthorised",
+    "resolved_once": true
+  }
+}

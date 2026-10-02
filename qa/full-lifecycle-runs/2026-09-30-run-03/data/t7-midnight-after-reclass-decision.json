@@ -1,0 +1,16 @@
+{
+  "actor": "QA-R03-OT-AUTH",
+  "alias": "QA-E01",
+  "boundaryDate": "2026-07-10",
+  "reclassificationTriggered": true,
+  "itemId": "01M3SFB4MWPRGRZQJ59FMM16B2",
+  "choice": "overtime_first",
+  "reasonCode": "RC-13",
+  "httpStatus": 200,
+  "sqlReadback": {
+    "status": "resolved",
+    "resolution_kind": "candidate_chosen",
+    "resolved": true,
+    "actor_is_qa_ot_authoriser": true
+  }
+}

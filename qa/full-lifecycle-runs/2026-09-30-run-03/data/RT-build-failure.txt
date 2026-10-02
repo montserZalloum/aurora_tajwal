@@ -1,0 +1,10 @@
+Guard: tajwal_qa_e2e_r03rt_open (qa-run-rt.sh); command: pnpm build
+Build script: tsc -b && pnpm -C api build && pnpm -C app build
+Exit: 1 at the first tsc -b step; API/app build steps did not run through this command.
+
+api/src/operations/attendance/grid/grid.service.ts:349:5 - error TS2322
+Type '{ alerts: readonly PersonDayAlert[]; person_id: string; job_no: string | null; name_ar: string; site_id: string | null; contract_count: number; totals: GridTotals; rows: readonly GridContractRow[]; }[]' is not assignable to type 'readonly GridPersonGroup[]'.
+The alerts property type `readonly PersonDayAlert[]` is not assignable to `readonly GridPersonAlert[]`; PersonDayAlert is missing `days` and `review_queue_item_ids`.
+The expected `GridResponse` type comes from packages/contracts/dist/attendance/grid.d.ts:379.
+
+Classification: product/build. No source code was changed. The API runtime was separately produced with Nest SWC (621 files) and the app with Vite; those compilation paths completed.

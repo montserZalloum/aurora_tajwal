@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-ONBOARD-APP",
+  "alias": "QA-E01",
+  "month": "2026-07",
+  "action": "amendContract effective 2026-07-31; same monthly value",
+  "contractRowsRead": 1,
+  "outcome": "server refusal",
+  "classification": "product response",
+  "status": 409,
+  "kind": "API_NON_2XX"
+}

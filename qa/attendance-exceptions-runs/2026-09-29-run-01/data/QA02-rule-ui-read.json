@@ -1,0 +1,438 @@
+{
+  "actor": "U-104",
+  "role": "payroll_accountant",
+  "route": "/admin/rule-sets",
+  "listText": "الإصدار النشط v1 ساري من 01/01/2026 مسودات قيد المراجعة 5 يتطلب تشغيل جاف قبل التفعيل صافي تغيير آخر تشغيل جاف مرفق — لا يوجد تقرير محمَّل عدد الإصدارات 6 لكل مجموعات القواعد الضمانتان 2 و3 — نسخ لا يُحرَّر، وتشغيل جاف قبل أي تفعيل §4.4 G2–G3 كل تعديل على القواعد يُفرّع مسوّدة جديدة عن الإصدار النشط (PRD-INV-15) — لا تحرير في مكانه أبداً. ولا يمكن تفعيل مسوّدة قبل إرفاق تقرير تشغيل جاف وتقرير اكتمال بلا أخطاء لنفس النسخة — هذا ما يمنع تعديل قاعدة من أن يعيد تسعير كشف رواتب بصمت. قائمة الإصدارات 6 الإصدار الاسم الحالة مدى السريان النوع المؤلف فعّله v1 Site profile — CHECKOUT مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — SHUTDOWN مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — GOLDEN مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — MAINT مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — PHOSPHATE مسوّدة — بروفايل موقع QA staff account QA staff account v1 Tajwal — system rule set v1 نشط 01/01/2026 مستمر نظام QA staff account QA staff account الإجمالي عن 6 إصدار محسوب عن 6 إصدار الإصدار v1 — مسوّدة كانون الثاني شباط آذار نيسان أيار حزيران تموز آب أيلول تشرين الأول تشرين الثاني كانون الأول 2026 تشغيل جاف حذف المسودة §4.4 G2–G3 ساري من — لم يُفعَّل بعد المؤلف … فعّله — لم يُفعَّل بعد مُفرَّع عن — إصدار تأسيسي الفرق عن السابق (0) التشغيل الجاف لا يوجد إصدار سابق للمقارنة هذا هو الإصدار التأسيسي لمجموعة القواعد.",
+  "activeSystemRow": "v1 Tajwal — system rule set v1 نشط 01/01/2026 مستمر نظام QA staff account QA staff account",
+  "detailText": "الإصدار النشط v1 ساري من 01/01/2026 مسودات قيد المراجعة 5 يتطلب تشغيل جاف قبل التفعيل صافي تغيير آخر تشغيل جاف مرفق لا أثر — الفترة قبل تاريخ السريان لا أثر لهذا التغيير على هذه الفترة لأنه يسري اعتباراً من 2026-09-29 عدد الإصدارات 6 لكل مجموعات القواعد الضمانتان 2 و3 — نسخ لا يُحرَّر، وتشغيل جاف قبل أي تفعيل §4.4 G2–G3 كل تعديل على القواعد يُفرّع مسوّدة جديدة عن الإصدار النشط (PRD-INV-15) — لا تحرير في مكانه أبداً. ولا يمكن تفعيل مسوّدة قبل إرفاق تقرير تشغيل جاف وتقرير اكتمال بلا أخطاء لنفس النسخة — هذا ما يمنع تعديل قاعدة من أن يعيد تسعير كشف رواتب بصمت. قائمة الإصدارات 6 الإصدار الاسم الحالة مدى السريان النوع المؤلف فعّله v1 Site profile — CHECKOUT مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — SHUTDOWN مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — GOLDEN مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — MAINT مسوّدة — بروفايل موقع QA staff account QA staff account v1 Site profile — PHOSPHATE مسوّدة — بروفايل موقع QA staff account QA staff account v1 Tajwal — system rule set v1 نشط 01/01/2026 مستمر نظام QA staff account QA staff account الإجمالي عن 6 إصدار محسوب عن 6 إصدار الإصدار v1 — نشط نشط الآن §4.4 G2–G3 ساري من 01/01/2026 المؤلف … فعّله … مُفرَّع عن — إصدار تأسيسي الفرق عن السابق (0) التشغيل الجاف لا يوجد إصدار سابق للمقارنة هذا هو الإصدار التأسيسي لمجموعة القواعد.",
+  "controls": [
+    "الفرق عن السابق (0)",
+    "التشغيل الجاف"
+  ],
+  "activeSystemEditor": {
+    "text": "الطبقة 1 — بنّاء الاستهداف مقفل §4.1 و — AND أو — OR تجمع الشروط أدناه لا توجد شروط — أضف شرطاً إضافة شرط إضافة مجموعة فرعية الطبقة 3 — القالب والمعاملات §4.3 نوع القاعدة نموذج الأجر تحاصص الراحة مضاعف العطل الرسمية مضاعف يوم الراحة بدل العطلة قاعدة العمل الإضافي تفويض العمل الإضافي التقريب تحاصص البدلات سياسة الضمان الاجتماعي توزيع اشتراك الضمان سياسة الإجازات يوم الاستحقاق سياسة السماحية يوم الانتقال عطلة تمتد بعد منتصف الليل احتساب الفوترة فوترة العمل الإضافي إعفاء البصمة مدة الطابور سياسة التصحيح ضريبة الدخل مكافأة نهاية الخدمة مصدر التصنيف سياسة التأخير سياسة الغياب قالب الاحتساب — اختر — all_or_prorate · v1 daily_wage · v1 flat_cycle · v1 lump_sum · v1 monthly · v1 shifts · v1 اختر قالب احتساب لعرض معاملاته. ملاحظات الطبقة 2 — الأولوية والنطاق §4.2 الأولوية مستوى النطاق نظام محسوب تلقائياً من شروط الاستهداف — spec §2.1 قواعد أخرى بنفس مجموعة القواعد — الأعلى نطاقاً ثم الأعلى أولوية يفوز (§4.2) نظام 1 قاعدة نموذج الأجر 9dede9297125dd1fb3c7bd55c4 نظام 1 قاعدة نموذج الأجر babd94593d28ea006581b1d53b نظام 1 قاعدة نموذج الأجر e26e19fd835cf38fe411f3ca36 نظام 0 قاعدة تفويض العمل الإضافي 0232737cd26cd5e27102300e73 نظام 0 قاعدة تحاصص الراحة 093ca428fc2a0fc759634e36a6 نظام 0 قاعدة عطلة تمتد بعد منتصف الليل 124a65c39ad713b6327c230e5b نظام 0 قاعدة فوترة العمل الإضافي 1d41dacb9c02404cba8f865e31 نظام 0 قاعدة يوم الانتقال 24eec078162d67952e5f6a2689 نظام 0 قاعدة سياسة السماحية 2d967173b083d290fb0c714dfd نظام 0 قاعدة التقريب 34c2eb6212deac6c3800bcc6a7 نظام 0 قاعدة تحاصص البدلات 35d67b1f853b640d9a26da4551 نظام 0 قاعدة مضاعف يوم الراحة 44c8924ea2baf2e0975102374d نظام 0 قاعدة ضريبة الدخل 4a7cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ",
+    "controls": [
+      {
+        "tag": "select",
+        "type": "",
+        "name": "kind",
+        "ariaLabel": "نوع القاعدة",
+        "label": "",
+        "value": "pay_model",
+        "disabled": true,
+        "options": [
+          {
+            "value": "pay_model",
+            "label": "نموذج الأجر"
+          },
+          {
+            "value": "rest_proration",
+            "label": "تحاصص الراحة"
+          },
+          {
+            "value": "ph_multiplier",
+            "label": "مضاعف العطل الرسمية"
+          },
+          {
+            "value": "rest_day_multiplier",
+            "label": "مضاعف يوم الراحة"
+          },
+          {
+            "value": "holiday_allowance",
+            "label": "بدل العطلة"
+          },
+          {
+            "value": "ot_rule",
+            "label": "قاعدة العمل الإضافي"
+          },
+          {
+            "value": "ot_authorization",
+            "label": "تفويض العمل الإضافي"
+          },
+          {
+            "value": "rounding",
+            "label": "التقريب"
+          },
+          {
+            "value": "allowance_proration",
+            "label": "تحاصص البدلات"
+          },
+          {
+            "value": "ss_policy",
+            "label": "سياسة الضمان الاجتماعي"
+          },
+          {
+            "value": "ss_allocation",
+            "label": "توزيع اشتراك الضمان"
+          },
+          {
+            "value": "leave_policy",
+            "label": "سياسة الإجازات"
+          },
+          {
+            "value": "qualifying_day",
+            "label": "يوم الاستحقاق"
+          },
+          {
+            "value": "grace_policy",
+            "label": "سياسة السماحية"
+          },
+          {
+            "value": "transition_day",
+            "label": "يوم الانتقال"
+          },
+          {
+            "value": "midnight_ph",
+            "label": "عطلة تمتد بعد منتصف الليل"
+          },
+          {
+            "value": "billing_recognition",
+            "label": "احتساب الفوترة"
+          },
+          {
+            "value": "billing_ot",
+            "label": "فوترة العمل الإضافي"
+          },
+          {
+            "value": "fingerprint_exempt_policy",
+            "label": "إعفاء البصمة"
+          },
+          {
+            "value": "queue_sla",
+            "label": "مدة الطابور"
+          },
+          {
+            "value": "correction_policy",
+            "label": "سياسة التصحيح"
+          },
+          {
+            "value": "income_tax",
+            "label": "ضريبة الدخل"
+          },
+          {
+            "value": "eos",
+            "label": "مكافأة نهاية الخدمة"
+          },
+          {
+            "value": "classification_source",
+            "label": "مصدر التصنيف"
+          },
+          {
+            "value": "lateness_policy",
+            "label": "سياسة التأخير"
+          },
+          {
+            "value": "absence_policy",
+            "label": "سياسة الغياب"
+          }
+        ]
+      },
+      {
+        "tag": "select",
+        "type": "",
+        "name": "",
+        "ariaLabel": "قالب الاحتساب",
+        "label": "",
+        "value": "",
+        "disabled": true,
+        "options": [
+          {
+            "value": "",
+            "label": "— اختر —"
+          },
+          {
+            "value": "4c85814fb4fda14e37d03301e7",
+            "label": "all_or_prorate · v1"
+          },
+          {
+            "value": "8458bd5cec2d4db64c69eded92",
+            "label": "daily_wage · v1"
+          },
+          {
+            "value": "152e7a4d61724e832182dea80f",
+            "label": "flat_cycle · v1"
+          },
+          {
+            "value": "e12630de4f558857d5633ba397",
+            "label": "lump_sum · v1"
+          },
+          {
+            "value": "a3afd454b47f9b5480e1c04a3b",
+            "label": "monthly · v1"
+          },
+          {
+            "value": "28a41bbd216a32823be7b6fe04",
+            "label": "shifts · v1"
+          }
+        ]
+      },
+      {
+        "tag": "textarea",
+        "type": "",
+        "name": "notes",
+        "ariaLabel": "ملاحظات",
+        "label": "",
+        "value": "",
+        "disabled": true
+      },
+      {
+        "tag": "input",
+        "type": "number",
+        "name": "priority",
+        "ariaLabel": "الأولوية",
+        "label": "",
+        "value": "10",
+        "disabled": true
+      }
+    ]
+  },
+  "activeRules": [
+    {
+      "key": "rounding",
+      "kind": "rounding",
+      "controls": [
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.applied_at",
+          "type": "input",
+          "value": "per_day",
+          "disabled": true
+        },
+        {
+          "name": "parameters.granularity",
+          "type": "input",
+          "value": "nearest_quarter",
+          "disabled": true
+        }
+      ],
+      "summary": "cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    },
+    {
+      "key": "grace_policy",
+      "kind": "grace_policy",
+      "controls": [
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.max_span_hours",
+          "type": "number",
+          "value": "20",
+          "disabled": true
+        },
+        {
+          "name": "parameters.noise_pair_minutes",
+          "type": "number",
+          "value": "5",
+          "disabled": true
+        },
+        {
+          "name": "parameters.pairing_window_hours",
+          "type": "number",
+          "value": "20",
+          "disabled": true
+        },
+        {
+          "name": "parameters.lateness_grace_minutes",
+          "type": "number",
+          "value": "15",
+          "disabled": true
+        },
+        {
+          "name": "parameters.discretion_ceiling_hours",
+          "type": "input",
+          "value": "1.0000",
+          "disabled": true
+        },
+        {
+          "name": "parameters.duplicate_window_minutes",
+          "type": "number",
+          "value": "3",
+          "disabled": true
+        },
+        {
+          "name": "parameters.roster_mismatch_tolerance_hours",
+          "type": "number",
+          "value": "24",
+          "disabled": true
+        },
+        {
+          "name": "parameters.first_day_back_allowance_enabled",
+          "type": "checkbox",
+          "value": false,
+          "disabled": true
+        }
+      ],
+      "summary": "cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    },
+    {
+      "key": "ot_rule",
+      "kind": "ot_rule",
+      "controls": [
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.variant",
+          "type": "input",
+          "value": "multiplier",
+          "disabled": true
+        },
+        {
+          "name": "parameters.multiplier",
+          "type": "input",
+          "value": "1.2500",
+          "disabled": true
+        },
+        {
+          "name": "parameters.basic_hourly",
+          "type": "input",
+          "value": "1.0000",
+          "disabled": true
+        },
+        {
+          "name": "parameters.base_override",
+          "type": "input",
+          "value": "",
+          "disabled": true
+        },
+        {
+          "name": "parameters.basic_denominator",
+          "type": "input",
+          "value": "1.0000",
+          "disabled": true
+        },
+        {
+          "name": "parameters.premium_denominator",
+          "type": "input",
+          "value": "1.0000",
+          "disabled": true
+        },
+        {
+          "name": "parameters.premium_flat_hourly",
+          "type": "input",
+          "value": "1.7500",
+          "disabled": true
+        },
+        {
+          "name": "parameters.ot_base_includes_allowances",
+          "type": "checkbox",
+          "value": false,
+          "disabled": true
+        }
+      ],
+      "summary": "راحة 44c8924ea2baf2e0975102374d نظام 0 قاعدة ضريبة الدخل 4a7cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    },
+    {
+      "key": "ot_authorization",
+      "kind": "ot_authorization",
+      "controls": [
+        {
+          "name": "parameters.mode",
+          "type": "input",
+          "value": "required",
+          "disabled": true
+        },
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.threshold_hours_per_period",
+          "type": "input",
+          "value": "0.0000",
+          "disabled": true
+        }
+      ],
+      "summary": "cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    },
+    {
+      "key": "rest_day_multiplier",
+      "kind": "rest_day_multiplier",
+      "controls": [
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.multiplier",
+          "type": "input",
+          "value": "1.5000",
+          "disabled": true
+        }
+      ],
+      "summary": "cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    },
+    {
+      "key": "ph_multiplier",
+      "kind": "ph_multiplier",
+      "controls": [
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.multiplier",
+          "type": "input",
+          "value": "1.5000",
+          "disabled": true
+        }
+      ],
+      "summary": "راحة 44c8924ea2baf2e0975102374d نظام 0 قاعدة ضريبة الدخل 4a7cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    },
+    {
+      "key": "midnight_ph",
+      "kind": "midnight_ph",
+      "controls": [
+        {
+          "name": "parameters.split",
+          "type": "input",
+          "value": "split_at_midnight",
+          "disabled": true
+        },
+        {
+          "name": "parameters.enabled",
+          "type": "checkbox",
+          "value": true,
+          "disabled": true
+        },
+        {
+          "name": "parameters.bucket_source",
+          "type": "input",
+          "value": "overtime_first",
+          "disabled": true
+        }
+      ],
+      "summary": "cc3ebe90e29dbd6e1d82735 نظام 0 قاعدة مدة الطابور 65747390b14a92d0cb5dc3898c نظام 0 قاعدة سياسة التأخير 736c6f1e9c685a22d19438bf39 نظام 0 قاعدة مصدر التصنيف 77319fe8487d31ffad5abe2f06 نظام 0 قاعدة بدل العطلة 84197c19df8459f8d36a383286 نظام 0 قاعدة نموذج الأجر a009ed5d65df560db342fc04fa نظام 0 قاعدة سياسة الغياب a3c6b0b6c54643fc93d832e15f نظام 0 قاعدة يوم الاستحقاق a54780ebbe359c202590cf433a نظام 0 قاعدة احتساب الفوترة ade3cc4b915850a133443c6783 نظام 0 قاعدة سياسة الضمان الاجتماعي aef78f26d66708b312d0381141 نظام 0 قاعدة قاعدة العمل الإضافي b4bb7e939a21752b561813028d نظام 0 قاعدة سياسة الإجازات c04b5bede634e63b55adeced43 نظام 0 قاعدة مضاعف العطل الرسمية c76668f770a6f9fa61751c2e17 نظام 0 قاعدة إعفاء البصمة d6d7c93ec25892641aa1eb1afe نظام 0 قاعدة توزيع اشتراك الضمان e094b57160f0b262e8935f45a3 نظام 0 قاعدة مكافأة نهاية الخدمة e6e0b8138364811206f6f70580 نظام 0 قاعدة سياسة التصحيح ed1bfb986f37a4496eefb5b5ac نسخة غير قابلة للتعديل هذه النسخة ليست مسودة — الحقول للاطلاع فقط (DS-59). لتعديل قاعدة، فرّع مسودة جديدة من A-9. الحفظ سيُحفظ هذا التعديل ضمن نسخة مسودة (Draft) — لن يُطبَّق على أي كشف حتى تُعتمد وتُفعَّل من A-9، بعد اجتياز فحص الاكتمال (A-12) وتشغيل تجريبي.PRD-INV-15 · §4.4 (2, 3) حفظ"
+    }
+  ],
+  "evidence": [
+    "screenshots/QA02-A9-rule-sets.png",
+    "screenshots/QA02-A9-active-system-detail.png",
+    "screenshots/QA02-A10-active-system-editor.png",
+    "screenshots/QA02-A10-rounding.png",
+    "screenshots/QA02-A10-grace_policy.png",
+    "screenshots/QA02-A10-ot_rule.png",
+    "screenshots/QA02-A10-ot_authorization.png",
+    "screenshots/QA02-A10-rest_day_multiplier.png",
+    "screenshots/QA02-A10-ph_multiplier.png",
+    "screenshots/QA02-A10-midnight_ph.png"
+  ]
+}

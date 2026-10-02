@@ -1,0 +1,1 @@
+[{"pattern" : "QA-R03-A1", "validFrom" : "2026-07-01"}]

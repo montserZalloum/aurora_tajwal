@@ -1,0 +1,50 @@
+{
+  "t8_shared_action_smoke": {
+    "result": "PASS",
+    "assertion": "fresh no-history fixture saved a correction below device time and read it back"
+  },
+  "U5": {
+    "decision": "edit-while-waiting",
+    "editStatus": 200,
+    "hasDiff": true,
+    "stillAtCurrentStation": true
+  },
+  "U6": {
+    "decision": "post-completion-correction",
+    "editStatus": 200,
+    "t2Status": "مقفل",
+    "t2HasChangeText": false,
+    "p11ApprovalRowsForPeriod": 0,
+    "invoiceApprovalBlockers": [
+      {
+        "kind": "approval_chain_incomplete",
+        "message": "اعتماد الكشوف اليومية لم يكتمل لكل السجلات المصدرية",
+        "dayAttribution": "not established; other incomplete seed days remain"
+      }
+    ],
+    "databaseReadback": {
+      "dailySheetStatus": "supervisor_signed",
+      "approvalInstanceState": "completed",
+      "cycle": 1,
+      "adjustmentKinds": ["correction", "grace"]
+    },
+    "resubmit": "could not reach sign-off while T-2 still showed the sheet locked"
+  },
+  "P2_audit_run": {
+    "status": "مكتمل",
+    "blockerCount": 0
+  },
+  "C1_external_edit_permission": {
+    "editControls": 0,
+    "editApiStatus": 403,
+    "writeAccepted": false
+  },
+  "origin_and_reason_refusals": {
+    "T2_originRejectControls": 0,
+    "C1_rejectWithoutReason": {
+      "refused": true,
+      "via": "ui-disabled",
+      "confirmEnabledWithoutReason": false
+    }
+  }
+}

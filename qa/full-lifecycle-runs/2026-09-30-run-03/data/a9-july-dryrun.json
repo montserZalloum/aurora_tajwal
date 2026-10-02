@@ -1,0 +1,17 @@
+{
+  "actor": "U-104",
+  "path": "A-11 QA site profile applied to QA-PHX-R03-S1; A-9 dry-run selected the resulting site-scoped system draft by row id",
+  "period": "2026-07",
+  "status": 201,
+  "rowCount": 68,
+  "summary": {
+    "evaluated_subjects": 68,
+    "changed_subjects": 0,
+    "effective_from": "2026-09-30",
+    "period_before_effective": true,
+    "evaluated_contracts": 0,
+    "affected_contracts": 0,
+    "not_previewable_count": 0
+  },
+  "identitiesOmitted": true
+}

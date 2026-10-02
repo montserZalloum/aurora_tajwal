@@ -1,0 +1,17 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "stage": "C3 close approval",
+  "originalProposer": "QA-R03-SOD",
+  "policyRequiredApproverRole": "hr (shipped default)",
+  "initialWrongRoleActor": "QA-R03-CLOSE-APP (project_manager; control disabled by policy)",
+  "actor": "QA-R03-ONBOARD-APP",
+  "distinctApproval": {
+    "httpStatus": 200
+  },
+  "readinessAfter": {
+    "status": "مقفل",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "finalVerdict": "closed with distinct HR approver"
+}

@@ -1,0 +1,95 @@
+{
+  "actor": "U-133",
+  "route": "/employee/file",
+  "read_only": true,
+  "evidence": {
+    "labels": [
+      {
+        "text": "خاضع للضمان الاجتماعي",
+        "next": null,
+        "nextText": "",
+        "nextInputs": 0
+      },
+      {
+        "text": "رقم الضمان الاجتماعي",
+        "next": "INPUT",
+        "nextText": "",
+        "nextInputs": 0
+      },
+      {
+        "text": "راتب الاشتراك المعتمد (JOD)",
+        "next": "INPUT",
+        "nextText": "",
+        "nextInputs": 0
+      },
+      {
+        "text": "تاريخ الاشتراك في الضمان",
+        "next": "INPUT",
+        "nextText": "",
+        "nextInputs": 0
+      },
+      {
+        "text": "اعتماد هذا الموظف ضمن فئة «معفى من البصمة»",
+        "next": "P",
+        "nextText": "راتب شهري ثابت، بدون احتساب عمل إضافي، بدون استحقاق بدل راحة أسبوعية، ",
+        "nextInputs": 0
+      }
+    ],
+    "controls": [
+      {
+        "tag": "SELECT",
+        "type": "select-one",
+        "aria": "حالة الحساب",
+        "placeholder": null,
+        "disabled": false
+      },
+      {
+        "tag": "INPUT",
+        "type": "checkbox",
+        "aria": null,
+        "placeholder": null,
+        "disabled": false,
+        "readOnly": false
+      },
+      {
+        "tag": "INPUT",
+        "type": "text",
+        "aria": null,
+        "placeholder": null,
+        "disabled": false,
+        "readOnly": false
+      },
+      {
+        "tag": "INPUT",
+        "type": "text",
+        "aria": null,
+        "placeholder": null,
+        "disabled": false,
+        "readOnly": false
+      },
+      {
+        "tag": "INPUT",
+        "type": "date",
+        "aria": null,
+        "placeholder": null,
+        "disabled": false,
+        "readOnly": false
+      },
+      {
+        "tag": "INPUT",
+        "type": "checkbox",
+        "aria": null,
+        "placeholder": null,
+        "disabled": false,
+        "readOnly": false
+      }
+    ],
+    "buttons": [
+      "البيانات الأساسية",
+      "الضمان والامتثال BR-9",
+      "قنوات الصرف والمالية",
+      "معرّفات الأجهزة والبصمة 1",
+      "الوثائق والتاغات 2"
+    ]
+  }
+}

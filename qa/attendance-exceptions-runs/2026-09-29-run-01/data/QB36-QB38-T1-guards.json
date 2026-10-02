@@ -1,0 +1,14 @@
+[
+  {
+    "case": "QP1-C-T1-DUPLICATE",
+    "status": 409,
+    "response": "{\"code\":\"AttendanceRecordExists\",\"message_ar\":\"يوجد سجل حضور بتاريخ 2026-07-29 — افتح السجل لتعديله\",\"message_en\":\"attendance already exists on 2026-07-29; adjust the existing record\",\"details\":{\"attendance_record_id\":\"01M3Q4GG926G3DX0XT32R9NK1R\",\"person_id\":\"01M3PQPP0NB6ZHGSMBTBEV3ZJM\",\"employment_contract_id\":\"01M3PRECHFRB5XCEZH3A6XCKGP\",\"entry_date\":\"2026-07-29\",\"version\":1,\"payable_seconds\":{\"seconds\":43200}},\"trace_id\":\"01M3Q60X6W8MSZ63XKVDQ4AHNH\"}",
+    "uiRecordId": "01M3Q4GG926G3DX0XT32R9NK1R"
+  },
+  {
+    "case": "QP1-C-T1-PRECONTRACT",
+    "status": 422,
+    "response": "{\"code\":\"ContractNotEffective\",\"message_ar\":\"العقد غير ساري في هذا التاريخ أو معلّق\",\"message_en\":\"the contract is not effective on this date or is suspended\",\"details\":{\"contract_id\":\"01M3PRECHFRB5XCEZH3A6XCKGP\",\"entry_date\":\"2025-12-31\",\"effective_from\":\"2026-01-01\",\"effective_to\":null,\"status\":\"active\"},\"trace_id\":\"01M3Q60XBY19FBH9ND01P9NDPV\"}",
+    "uiRecordId": "01M3Q4GG926G3DX0XT32R9NK1R"
+  }
+]

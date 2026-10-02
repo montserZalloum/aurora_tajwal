@@ -1,0 +1,17 @@
+{
+  "actor": "U-152",
+  "role": "super_admin",
+  "app_route": "/admin/holidays",
+  "login_status": 201,
+  "expected_login_status": 201,
+  "api_health_status": 200,
+  "proxied_app_health_status": 200,
+  "app_upstream_port": "3700",
+  "verdict": "PASS",
+  "issue": null,
+  "evidence": [
+    "screenshots/QA12-after-login.png"
+  ],
+  "note": "No login request body, response body, or cookie is saved.",
+  "issue_disposition": "QP1-020 withdrawn; 201 Created accepted by orchestrator review"
+}

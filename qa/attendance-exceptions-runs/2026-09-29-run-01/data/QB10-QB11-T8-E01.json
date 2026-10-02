@@ -1,0 +1,161 @@
+{
+  "saved": {
+    "status": 200,
+    "json": {
+      "record": {
+        "id": "01M3Q296ZP6M81FDJBYBADGE9V",
+        "legal_entity_id": "00000000000000000000000000",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "site_id": "dd8151159a25fc5ea014d085e3",
+        "department_id": "89972f9bac0ea523cfb6ab9d47",
+        "work_package_id": null,
+        "entry_date": "2026-07-08",
+        "device_seconds": {
+          "seconds": 45240
+        },
+        "payable_seconds": {
+          "seconds": 48600
+        },
+        "source_flag": "آلي",
+        "corrected": true,
+        "billable": true,
+        "cost_charged_to_department_id": null,
+        "out_of_roster": false,
+        "out_of_roster_accepted_by": null,
+        "out_of_roster_accepted_at": null,
+        "suggested_seconds": null,
+        "punch_pair_id": null,
+        "manual_in_at": null,
+        "manual_out_at": null,
+        "times_unknown": false,
+        "captured_at": "2026-09-29T17:09:31.761Z",
+        "synced_at": null,
+        "captured_offline": false,
+        "reference_slice_id": null,
+        "stale_reference": false,
+        "status": "captured",
+        "current_station_id": null,
+        "version": 1,
+        "trace_id": null,
+        "created_by": null,
+        "created_at": "2026-09-29T17:09:31.761Z",
+        "updated_at": "2026-09-29T17:41:02.750Z"
+      },
+      "adjustment": {
+        "id": "01M3Q42XNXF56BXK26G7KJT54E",
+        "attendance_record_id": "01M3Q296ZP6M81FDJBYBADGE9V",
+        "kind": "discretion",
+        "from_seconds": {
+          "seconds": 45000
+        },
+        "to_seconds": {
+          "seconds": 48600
+        },
+        "reason_code_id": "a8739bb77614b42228645fc7ee",
+        "note": "QP1 synthetic attendance discretion after source review",
+        "override_id": null,
+        "rule_id": null,
+        "trace_id": null,
+        "actor_id": "8818d448799e42f594562a6219",
+        "approved_by": null,
+        "at": "2026-09-29T17:41:02.750Z"
+      },
+      "payable": {
+        "attendance_record_id": "01M3Q296ZP6M81FDJBYBADGE9V",
+        "person_id": "01M3PQPK079HF4QSEBBMGX8E8Z",
+        "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "entry_date": "2026-07-08",
+        "device_seconds": {
+          "seconds": 45240
+        },
+        "rounding": {
+          "rule_id": "34c2eb6212deac6c3800bcc6a7",
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "granularity": "nearest_quarter",
+          "applied_at": "per_day",
+          "applied": true,
+          "from": {
+            "seconds": 45240
+          },
+          "to": {
+            "seconds": 45000
+          },
+          "delta": {
+            "seconds": -240
+          }
+        },
+        "adjustments": [
+          {
+            "attendance_adjustment_id": "01M3Q42XNXF56BXK26G7KJT54E",
+            "ordinal": 1,
+            "kind": "discretion",
+            "from_seconds": {
+              "seconds": 45000
+            },
+            "to_seconds": {
+              "seconds": 48600
+            },
+            "delta": {
+              "seconds": 3600
+            },
+            "running_seconds": {
+              "seconds": 48600
+            },
+            "reason_code_id": "a8739bb77614b42228645fc7ee",
+            "reason_code_ar": "تصحيح إداري",
+            "note": "QP1 synthetic attendance discretion after source review",
+            "rule_id": null,
+            "override_id": null,
+            "actor_id": "8818d448799e42f594562a6219",
+            "actor_name_ar": "U-140",
+            "approved_by": null,
+            "at": "2026-09-29T17:41:02.750Z",
+            "ceiling": null,
+            "above_ceiling": false
+          }
+        ],
+        "out_of_roster_gate": {
+          "out_of_roster": false,
+          "accepted_by": null,
+          "accepted_at": null,
+          "withheld_seconds": {
+            "seconds": 0
+          }
+        },
+        "payable_seconds": {
+          "seconds": 48600
+        },
+        "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+        "provisional": true,
+        "computed_at": "2026-09-29T17:41:02.794Z",
+        "trace_id": "01M3Q42XPA58ACQ6Y00ZMFZ4BE"
+      },
+      "trace_id": "01M3Q42XPA58ACQ6Y00ZMFZ4BE"
+    },
+    "visibleAudit": "سجل التعديلات\nG2\n#\tالنوع\tمن ← إلى\tالسبب\tالفاعل\tالوقت\tالملاحظة\tالسقف\n1\tتقدير (BR-16)\t\n12.5\n←\n13.5\n\tتصحيح إداري\tU-140\t29/09/2026 20:41\t\nQP1 synthetic attendance discretion after source review\n\tضمن السقف\nالإجمالي عن 1 خطوة\t\t\t\t\t\t\t\nالسجل الكامل يظهر بعد إنشاء واجهة GET /attendance/{id} (PD-145) — ما يظهر هنا هو تتبّع آخر كتابة ناجحة في هذه الجلسة، بخطواته السابقة كاملةً."
+  },
+  "after": {
+    "record": {
+      "entry_date": "2026-07-08",
+      "device_seconds": 45240,
+      "payable_seconds": 48600,
+      "version": 1
+    },
+    "classification": {
+      "actual_seconds": 48600,
+      "basic_seconds": 43200,
+      "overtime_seconds": 5400,
+      "rest_day_seconds": 0,
+      "holiday_seconds": 0
+    }
+  },
+  "cap": {
+    "status": 422,
+    "message": "تعذّر حفظ التعديل\nتجاوز الطلب سقف السماح بالتقدير (1.0000 ساعة)"
+  },
+  "capRead": {
+    "payable": 48600,
+    "version": 1
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "targetId": "01M3Q296C3873R6W7ZN4J74W1A",
+  "targetCount": 47,
+  "rowCount": 7,
+  "rows": [
+    {
+      "key": null,
+      "buttons": 0,
+      "masked": false
+    },
+    {
+      "key": "92900106e0ad7874f729b7162c",
+      "buttons": 3,
+      "masked": false
+    },
+    {
+      "key": "01M3Q296C3873R6W7ZN4J74W1A",
+      "buttons": 3,
+      "masked": false
+    },
+    {
+      "key": "09bdf91972e5dae139f695dee5",
+      "buttons": 3,
+      "masked": false
+    },
+    {
+      "key": "7fb4de9aeeff7a8f4fa2671d6d",
+      "buttons": 3,
+      "masked": false
+    },
+    {
+      "key": "5a825727e7623a6bd9a09c4828",
+      "buttons": 3,
+      "masked": false
+    },
+    {
+      "key": "778767338e37de6ea416824722",
+      "buttons": 3,
+      "masked": false
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "entry": {
+    "pairedInOffered": false,
+    "pairedOutOffered": false
+  },
+  "following": {
+    "pairedOutOffered": true,
+    "selectedPairedOut": true,
+    "outCount": 1
+  }
+}

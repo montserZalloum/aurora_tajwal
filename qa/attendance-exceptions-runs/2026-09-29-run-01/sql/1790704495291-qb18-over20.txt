@@ -1,0 +1,1 @@
+{"item" : {"kind":"over_20h_span","status":"escalated","deferred_until":"2026-10-03T09:00:00+00:00","escalated_at":"2026-09-29T17:54:55.200563+00:00","blocks_close":false}, "day" : {"actual_seconds":131400,"basic_seconds":43200,"overtime_seconds":88200,"holiday_seconds":0}}

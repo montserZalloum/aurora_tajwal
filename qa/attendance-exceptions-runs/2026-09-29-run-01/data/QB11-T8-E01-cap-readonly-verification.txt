@@ -1,0 +1,1 @@
+{"payable" : 48600, "version" : 1}

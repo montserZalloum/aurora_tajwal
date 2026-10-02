@@ -1,0 +1,37 @@
+{
+  "observed": {
+    "rows": [
+      {
+        "sourceRow": 240,
+        "cleaning": "kept",
+        "state": "check_in",
+        "paired": true
+      },
+      {
+        "sourceRow": 239,
+        "cleaning": "discarded_noise",
+        "state": "check_in",
+        "paired": false
+      },
+      {
+        "sourceRow": 238,
+        "cleaning": "discarded_noise",
+        "state": "check_out",
+        "paired": true
+      }
+    ],
+    "pairs": [
+      {
+        "method": "roster_window",
+        "duration": 43020
+      }
+    ],
+    "availableIn": 0,
+    "availableOut": 0
+  },
+  "sql": {
+    "pairs": 1,
+    "roster_window": 1,
+    "hours": 43200
+  }
+}

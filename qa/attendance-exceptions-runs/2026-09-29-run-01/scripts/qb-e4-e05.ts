@@ -1,0 +1,12 @@
+import*as e4 from'/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-e2elib/tools/e2e/actions/e4.ts'
+import{openActor,readSql,updateCase,writeJson,classifyFailure}from'./qb-lib.ts'
+const s=await openActor('U-133');const progress:Record<string,unknown>={}
+try{
+  progress.map=await e4.mapUnknownBadge(s.page,{deviceSerial:'QP1-PHX-DEV-01',punchCount:47,personAlias:'QP1-E05',validFrom:'2026-01-01'},{config:s.config,evidence:'shot',evidenceKey:'QB19-E4-E05-mapped'})
+  await s.page.reload({waitUntil:'domcontentloaded'})
+  progress.sql=readSql('QB19-E4-E05',`SELECT json_build_object('resolvedPunches',(SELECT count(*) FROM punch_event pe JOIN import_batch b ON b.id=pe.import_batch_id JOIN person p ON p.id=pe.person_id WHERE b.source_file_name='QP1-batch-1-july.xlsx' AND p.name_ar LIKE '%QP1-E05%' AND pe.resolution_status='resolved'),'quarantined',(SELECT count(*) FROM punch_event pe JOIN import_batch b ON b.id=pe.import_batch_id WHERE b.source_file_name='QP1-batch-1-july.xlsx' AND pe.resolution_reason='unknown_badge' AND pe.resolution_status='quarantined'),'unknownQueue',(SELECT json_agg(row_to_json(x)) FROM (SELECT r.status,r.resolution_kind FROM review_queue_item r JOIN import_batch b ON b.id=r.import_batch_id WHERE b.source_file_name='QP1-batch-1-july.xlsx' AND r.kind='unknown_badge') x),'contracts',(SELECT count(*) FROM employment_contract c JOIN person p ON p.id=c.person_id WHERE p.name_ar LIKE '%QP1-E05%'))`,s.config)
+  const sql=progress.sql as any;const pass=sql.resolvedPunches===47&&sql.quarantined===0&&sql.unknownQueue?.every((x:any)=>x.status==='resolved')
+  writeJson('QB19-E4-E05.json',progress)
+  updateCase({caseId:'QP1-C-UNKNOWN-BADGE',alias:'QP1-E05',sourceType:'REAL',sourceRows:'Transaction_July_2026.xlsx/20260804 rows 1422–1479',expected:'Map badge to E05, auto-reprocess 47 quarantined events, resolve unknown-badge queue; no payroll contract',observed:progress,difference:pass?'none':'mapping or auto-reprocess differs',verdict:pass?'PASS':'FAIL',failureClass:pass?undefined:'product',actor:'U-133 hr',route:'/employee/id-mapping',action:'map unknown badge to E05 and reload',evidence:['screenshots/QB19-E4-E05-mapped.png','data/QB19-E4-E05-readonly-verification.txt']})
+  console.log(JSON.stringify({pass,sql}))
+}catch(e){progress.error={failureClass:classifyFailure(e),message:e instanceof Error?e.message:String(e)};writeJson('QB19-E4-E05.json',progress);throw e}finally{await s.close()}

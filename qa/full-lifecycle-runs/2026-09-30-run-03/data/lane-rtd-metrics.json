@@ -1,0 +1,35 @@
+{
+  "label": "/Users/montaser/projects/corex-customers/tajwal/qa/full-lifecycle-runs/2026-09-30-run-03/data/lane-rt-metrics",
+  "models": "unavailable",
+  "wallMinutes": "unavailable",
+  "shellCommands": 0,
+  "failedCommands": 0,
+  "scriptReruns": 0,
+  "runScriptsCreated": 0,
+  "runScriptFilesInFolder": 11,
+  "runSqlFilesInFolder": 1,
+  "runScriptsEditedAfterCreate": 0,
+  "sharedActionFilesTouched": 0,
+  "sharedActionsUsed": 11,
+  "sharedActionNames": [
+    "p1.readCycleDashboard",
+    "p11.propose",
+    "p11.readReadiness",
+    "p2.runPayroll",
+    "p2.selectPeriod",
+    "t5.readCleaningReport",
+    "t5.rerunImportBatch",
+    "t7.listQueueByKind",
+    "t7.openItem",
+    "t7.resolveItem",
+    "t7.submitResolutionViaBrowserSession"
+  ],
+  "evidence": {
+    "screenshots": 7,
+    "traces": 0,
+    "dataFiles": 16,
+    "total": 23
+  },
+  "businessCases": 4,
+  "commandsPerCase": 0
+}

@@ -1,0 +1,441 @@
+{
+  "database": "tajwal_qa_e2e_r03rt_open",
+  "period": "2026-07",
+  "scope": "QA Phosphate R03 Operations",
+  "actor": "QA-R03-SOD",
+  "distinctApprovalActor": "QA-R03-ONBOARD-APP",
+  "readiness": {
+    "status": "مفتوح",
+    "blockers": [],
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "proposal": {
+    "outcome": "refused",
+    "status": 409,
+    "kind": "API_NON_2XX",
+    "message": "The POST request returned HTTP 409.",
+    "payload": {
+      "code": "BlockingItems",
+      "message_ar": "لا يمكن إقفال الفترة — 1 بنداً حاجباً مفتوحاً",
+      "message_en": "the period cannot close while 1 blocking item(s) are open",
+      "details": {
+        "items": [
+          {
+            "kind": "unapproved_days",
+            "owner_role": "payroll_accountant",
+            "owner_role_name_ar": "محاسب رواتب",
+            "subject": "67 يوم عمل بانتظار الاعتماد عن شهر 2026-07",
+            "queue_item_id": "unapproved_days:01M3S26RHCWPVWE3P008EWRHBP:2026-07",
+            "halt_reason": null,
+            "day_count": 67,
+            "days": [
+              {
+                "attendance_record_id": "01M3SBRYTPAGG3VZJN35ZSBSHK",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-01",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYVAQ3Q5M25Q919J9PG5",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-02",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYVWBHV145CG1VR7CC0Y",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-03",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYWD4P77S3FGCSBKWSN1",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-04",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXK9N0CEPZMADAY83BGE",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYWZ2K3KESX3MABTNJQZ",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS04G3KFQTEVSEX8P4VXE",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1GD34C2SP653KQ0DVH9",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-05",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXM7YA177D0JP8XR0QVY",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-06",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS054QXG9Z5B7N4E85RSX",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-06",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1H2RFRXTBENKH94DCN1",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-06",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXMV97FQH7SCEP3RGWCH",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-07",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS05Q87NV7JXZDCYW249V",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-07",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1HNV2HVG19N3947JTK8",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-07",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXNE98FRN237ZGB7F012",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-08",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS06AC1KPHR7HBEZCGJHE",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-08",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1J7F1Z0CK0MGAN22T7N",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-08",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXP0S6ZT1T4YTKN0175H",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-09",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS06XRTEP1K032VPS75K0",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-09",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1JSMV57DPK2F4HJ0E16",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-09",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXPKKB71VPG5E61WN4W0",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-10",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS07FNDJWBGFD9JQ6QX4V",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-10",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1KAGB8Q0PKPG3M7GN33",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-10",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXQFG3MSD2HBNX8509A1",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-11",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS08BQF7JE14AXBYJ83MV",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-11",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1M6PH8J3W6X2TVPKW1B",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-11",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYXH5XWSH4VKXJZEPAXT",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-12",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS08YFE3H3V2DN6KFFGRS",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-12",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1MQ26BW5ZKM3G0844MB",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-12",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYY3W5FBJP0H5KJEMTR6",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-13",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS09FBEESCG06TKQN747J",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-13",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYYRJ36Q0QMH2CS0N7EK",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-14",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0AA1191J6Z5DT5VX0EM",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-14",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRYZDC0KXPJWH4RWVV665",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-15",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRZ02MSC6MBYE8ZGVYKTZ",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-16",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRZ0QMGASX49EKDNNNDYD",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-17",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRZ1DWWZP4T9GSZ8T9JKM",
+                "person_name_ar": "موظف اختبار QA-E02",
+                "job_no": "88162",
+                "entry_date": "2026-07-18",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXR0DXHC160E7SX611MH",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-19",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0B6P3FD30XM9B2Q8F6A",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-19",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1NBGYKE2JP01WRCHTPP",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-19",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXRJH2G3PBVPWJPDVW26",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-20",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0BQKW9N0M14X3322BTJ",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-20",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1P17EWACAW6SDG3C606",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-20",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXS4WHGSGAJZH8RCC17P",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-21",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0CAD8JJZQTDQADEYT5E",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-21",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1PNJ0FYQT9M5YE5B5H0",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-21",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXSPW08VK0945A9PHKN4",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-22",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS0CVB4W9VSZXWJBWG13Z",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "job_no": "88163",
+                "entry_date": "2026-07-22",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBS1QRAT8SVH3XZTXF989K",
+                "person_name_ar": "موظف اختبار QA-E04",
+                "job_no": "88164",
+                "entry_date": "2026-07-22",
+                "status": "captured",
+                "station_name_ar": null
+              },
+              {
+                "attendance_record_id": "01M3SBRXT8G0DN4M1AZPVDGNSM",
+                "person_name_ar": "موظف اختبار QA-E01",
+                "job_no": "88161",
+                "entry_date": "2026-07-23",
+                "status": "captured",
+                "station_name_ar": null
+              }
+            ]
+          }
+        ]
+      },
+      "trace_id": "01M3V4SSTPWBC07A06NDADYWDK"
+    }
+  },
+  "overrideControls": [],
+  "visibleGateText": "فترات الإقفال §5.5.9 القسم الشهر الحالة التشغيل 2026-07 مفتوح QA Phosphate R03 Operations 2026-07 مفتوح QA قسم اختبار A2 2026-07 مفتوح المغاسل 2026-07 مفتوح الخدمات المساندة 2026-07 مفتوح الصيانة الكهربائية 2026-07 مفتوح 1b7c79885dbeafb2863c64f531 2026-07 مفتوح الإشراف 2026-07 مفتوح خط الإنتاج 2 2026-07 مفتوح 3970bc2a85796fe5d780b61016 2026-07 مفتوح السقالات 2026-07 مفتوح خط الإنتاج 1 2026-07 مفتوح المختبر 2026-07 مفتوح المستودعات 2026-07 مفتوح السلامة العامة 2026-07 مفتوح الجودة 2026-07 مفتوح الشافطة 2026-07 مفتوح الصيانة 2026-07 مفتوح التعبئة 2026-07 مفتوح الصيانة المركزية 2026-07 مفتوح الصيانة الميكانيكية 2026-07 مفتوح الأمن الصناعي 2026-07 مفتوح التعدين — شفت A 2026-07 مفتوح الخدمات الفندقية 2026-07 مفتوح الخدمات الفندقية 2026-07 مفتوح الإنتاج 2026-07 مفتوح الإعاشة 2026-07 مفتوح التنظيف الصناعي 2026-07 مفتوح التشغيل 2026-07 مفتوح المناولة 2026-07 مفتوح اللحام 2026-07 مفتوح الحراريات 2026-07 مفتوح الصيانة 2026-07 مفتوح النقل الداخلي 2026-07 مفتوح التعدين — شفت B 2026-07 مفتوح محسوب عن 35 فترة مفتوح — راجع القائمة الحاجبة قبل الاقتراح الإقفال بمستوى القسم، يقترحه محاسب الرواتب ويعتمده فاعل آخر — سلسلة اعتماد من محطتين (§5.5.9). اليوم المستهدف تنبيه لا قفل تلقائي. حالة القسم مفتوح بنود حاجبة معلَنة 0 محسوب عن 0 نوع حاجب اليوم المستهدف 3 تنبيه لا قفل — close_policy (§5.5.9) التأخير عن اليوم المستهدف 57 تنبيه مُعلَن (§5.5.9) قائمة التحقق قبل الاقتراح §5.6 البنود الحاجبة للإقفال — 1 بند A-19 نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد §2.17 التأخير عن اليوم المستهدف — 57 يوم §5.5.9 سلسلة الاعتماد من محطتين — المُعتمِد فاعل آخر §7.3 · INV-14 جاهزية التصنيف 2026-07 التصنيف محدَّث سجلات 67 مصنَّفة 67 ناقصة 0 قديمة 0 متوقفة 0 آخر تشغيل: 01/10/2026 09:21 أحدث طلبات التصنيف مكتمل 01/10/2026 09:21 مكتمل 01/10/2026 09:21 مكتمل 30/09/2026 17:33 مكتمل 30/09/2026 17:33 مكتمل 30/09/2026 17:33 عناصر الطابور الحاجبة للإقفال — بالنوع ومالكها A-19 نوع الطابور المالك (الدور) بند الطابور الحل أيام بانتظار الاعتماد محاسب رواتب 67 يوم عمل بانتظار الاعتماد عن شهر 2026-07 افتح شبكة الدوام محسوب عن 1 بند حاجب من الخادم عناصر الطابور الحاجبة — من القراءة المخصّصة (بلا حاجة إلى 409) PD-458 · PD-460 أيام بانتظار الاعتماد — المالك: محاسب رواتب — 67 يوم عمل بانتظار الاعتماد عن شهر 2026-07 افتح شبكة الدوام 67 يوم عمل لم يكتمل اعتماده — تُعتمد عبر سلسلة الاعتماد ثم يُعاد الاقتراح. (أول 50 يوماً معروضة) موظف اختبار QA-E02 (88162) 01/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 02/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 03/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 04/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 05/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 05/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 05/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 05/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 06/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 06/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 06/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 07/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 07/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 07/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 08/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 08/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 08/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 09/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 09/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 09/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 10/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 10/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 10/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 11/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 11/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 11/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 12/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 12/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 12/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 13/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 13/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 14/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 14/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 15/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 16/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 17/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E02 (88162) 18/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 19/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 19/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 19/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 20/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 20/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 20/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 21/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 21/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 21/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 22/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E03 (88163) 22/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E04 (88164) 22/07/2026 — لم تُرسَل للاعتماد موظف اختبار QA-E01 (88161) 23/07/2026 — لم تُرسَل للاعتماد محسوب عن 1 بند حاجب من GET /close-blockers اقتراح الإقفال اعتماد الإقفال إعادة الفتح النسخة المجمَّدة عند الإقفال §5.5.9 لا نسخة صرف مجمَّدة بعد — تُقرأ من GET /payroll/runs?period= بعد الإقفال. المجمَّد: نسخة الصرف، عدد الموظفين، الصافي، وحالة الطوابير — أي تعديل لاحق يمر عبر فروقات أو إعادة فتح مسبَّبة، لا تحريراً مباشراً (PD-374). سجل الحالة (من سجل التدقيق) GET /audit لا أحداث تدقيق لهذه الفترة بعد. محسوب عن 0 حدث تدقيق"
+}

@@ -1,0 +1,4 @@
+database=tajwal_qa_amend_rt01_after_ar04
+template=tajwal_qa_amend_rt01
+api_port_3600_stopped=true
+created_after_read_only_baseline_before_business_writes=true

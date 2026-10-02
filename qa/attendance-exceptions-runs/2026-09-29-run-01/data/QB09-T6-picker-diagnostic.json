@@ -1,0 +1,36 @@
+{
+  "inputs": [
+    {
+      "type": null,
+      "placeholder": "اختياري"
+    }
+  ],
+  "before": [
+    {
+      "options": 1,
+      "aliases": []
+    },
+    {
+      "options": 1,
+      "aliases": []
+    },
+    {
+      "options": 10,
+      "aliases": []
+    }
+  ],
+  "after": [
+    {
+      "options": 1,
+      "aliases": []
+    },
+    {
+      "options": 1,
+      "aliases": []
+    },
+    {
+      "options": 10,
+      "aliases": []
+    }
+  ]
+}

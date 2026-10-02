@@ -1,0 +1,14 @@
+{
+  "alias": "B2",
+  "period": "2026-08",
+  "contractRows": [
+    {
+      "required": "104.0",
+      "roster": "112.0"
+    },
+    {
+      "required": "104.0",
+      "roster": "104.0"
+    }
+  ]
+}

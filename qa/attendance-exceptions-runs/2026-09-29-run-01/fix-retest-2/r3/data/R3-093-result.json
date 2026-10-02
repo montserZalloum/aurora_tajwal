@@ -1,0 +1,207 @@
+{
+  "case": "R3-093",
+  "expected": {
+    "b1RepairedOutOffered": false,
+    "e01JulyAutomaticOutOffered": false,
+    "e04SupersededPunchesOffered": false,
+    "genuinelyUnpairedControlOffered": true
+  },
+  "b1": {
+    "date": "2026-06-21",
+    "pairedOutId": "01M3RFK6MYDJGQZMFPXEY06KT7",
+    "offered": false,
+    "offeredOutCount": 0
+  },
+  "julyE01": {
+    "entryDate": "2026-07-05",
+    "outDate": "2026-07-06",
+    "outTime": "06:30",
+    "pairId": "01M3Q296E5K1DCC294W9KAJZDW",
+    "pairingMethod": "state_machine",
+    "outEventId": "01M3Q2961KP6TYTFW5V35QXDVB",
+    "offered": false,
+    "selected": null
+  },
+  "e04": {
+    "date": "2026-07-25",
+    "oldEventIds": [
+      "01M3Q2961MMD66D24ZYCWT0A0Z",
+      "01M3Q2961MEFN0TT2868F9S7SF"
+    ],
+    "rows": [
+      {
+        "id": "01M3Q2961MMD66D24ZYCWT0A0Z",
+        "punched_at": "2026-07-25T03:06:00.000Z",
+        "legal_entity_id": "00000000000000000000000000",
+        "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+        "source_row_no": 231,
+        "device_serial": "QP1-PHX-DEV-01",
+        "device_name": "QP1 BioTime Export Device",
+        "raw_badge": "9104",
+        "punch_state": "check_in",
+        "work_code": "0",
+        "work_code_alias": null,
+        "temperature": "N/A",
+        "mask": "No",
+        "data_source": "Device",
+        "person_id": "01M3PQPVVH3MXAAJPM2YBG5PG9",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "foreign_evidence": {
+          "name": "موظف QP1-E04 تجريبي",
+          "position": "QA Worker",
+          "department": "QP1-PHX-D1",
+          "department_id": "1"
+        },
+        "entry_date_provisional": "2026-07-25",
+        "cleaning_state": "kept",
+        "created_at": "2026-09-29T17:09:30.798Z",
+        "paired": true
+      },
+      {
+        "id": "01M3Q2961MEFN0TT2868F9S7SF",
+        "punched_at": "2026-07-25T21:19:00.000Z",
+        "legal_entity_id": "00000000000000000000000000",
+        "import_batch_id": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+        "source_row_no": 230,
+        "device_serial": "QP1-PHX-DEV-01",
+        "device_name": "QP1 BioTime Export Device",
+        "raw_badge": "9104",
+        "punch_state": "check_out",
+        "work_code": "0",
+        "work_code_alias": null,
+        "temperature": "N/A",
+        "mask": "No",
+        "data_source": "Device",
+        "person_id": "01M3PQPVVH3MXAAJPM2YBG5PG9",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "foreign_evidence": {
+          "name": "موظف QP1-E04 تجريبي",
+          "position": "QA Worker",
+          "department": "QP1-PHX-D1",
+          "department_id": "1"
+        },
+        "entry_date_provisional": "2026-07-25",
+        "cleaning_state": "kept",
+        "created_at": "2026-09-29T17:09:30.798Z",
+        "paired": true
+      }
+    ],
+    "oldOutOffered": false,
+    "allOldEventsPreserved": true,
+    "availableOut": [],
+    "sqlSupersededBy": "01M3RMR2C1PN98QK51S11E1BPF"
+  },
+  "control": {
+    "date": "2026-07-01",
+    "eventId": "01M3Q2961JD804CAH6ZNHBE2XM",
+    "punchState": "check_in",
+    "cleaningState": "kept",
+    "paired": false,
+    "offered": true,
+    "submitted": false
+  },
+  "sql": {
+    "b1Pair": {
+      "id": "01M3RFXFYR1DB36X5AB4KEJNT9",
+      "entry_date": "2026-06-20",
+      "pairing_method": "manual_pair",
+      "in_event_id": "01M3RFK4Z35YGY3ZG520KXVJQQ",
+      "out_event_id": "01M3RFK6MYDJGQZMFPXEY06KT7",
+      "superseded_by_pair_id": null
+    },
+    "julyPair": {
+      "id": "01M3Q296E5K1DCC294W9KAJZDW",
+      "entry_date": "2026-07-05",
+      "pairing_method": "state_machine",
+      "in_event_id": "01M3Q2961K06XYQ0XR4ZJSM2RK",
+      "out_event_id": "01M3Q2961KP6TYTFW5V35QXDVB",
+      "superseded_by_pair_id": null
+    },
+    "e04DevicePair": {
+      "id": "01M3Q296E4GF9GJ1ACDCHSQQHJ",
+      "entry_date": "2026-07-25",
+      "pairing_method": "state_machine",
+      "in_event_id": "01M3Q2961MMD66D24ZYCWT0A0Z",
+      "out_event_id": "01M3Q2961MEFN0TT2868F9S7SF",
+      "superseded_by_pair_id": "01M3RMR2C1PN98QK51S11E1BPF"
+    },
+    "events": [
+      {
+        "id": "01M3RFK4Z35YGY3ZG520KXVJQQ",
+        "punched_at": "2026-06-20T14:32:00+00:00",
+        "punch_state": "check_in",
+        "cleaning_state": "kept"
+      },
+      {
+        "id": "01M3RFK6MYDJGQZMFPXEY06KT7",
+        "punched_at": "2026-06-21T03:30:00+00:00",
+        "punch_state": "check_out",
+        "cleaning_state": "kept"
+      },
+      {
+        "id": "01M3Q2961JD804CAH6ZNHBE2XM",
+        "punched_at": "2026-07-01T02:39:00+00:00",
+        "punch_state": "check_in",
+        "cleaning_state": "kept"
+      },
+      {
+        "id": "01M3Q2961K06XYQ0XR4ZJSM2RK",
+        "punched_at": "2026-07-05T14:47:00+00:00",
+        "punch_state": "check_in",
+        "cleaning_state": "kept"
+      },
+      {
+        "id": "01M3Q2961KP6TYTFW5V35QXDVB",
+        "punched_at": "2026-07-06T03:30:00+00:00",
+        "punch_state": "check_out",
+        "cleaning_state": "kept"
+      },
+      {
+        "id": "01M3Q2961MMD66D24ZYCWT0A0Z",
+        "punched_at": "2026-07-25T03:06:00+00:00",
+        "punch_state": "check_in",
+        "cleaning_state": "kept"
+      },
+      {
+        "id": "01M3Q2961MEFN0TT2868F9S7SF",
+        "punched_at": "2026-07-25T21:19:00+00:00",
+        "punch_state": "check_out",
+        "cleaning_state": "kept"
+      }
+    ],
+    "effectiveUse": [
+      {
+        "event_id": "01M3Q2961JD804CAH6ZNHBE2XM",
+        "effective_pair_count": 0
+      },
+      {
+        "event_id": "01M3Q2961K06XYQ0XR4ZJSM2RK",
+        "effective_pair_count": 1
+      },
+      {
+        "event_id": "01M3Q2961KP6TYTFW5V35QXDVB",
+        "effective_pair_count": 1
+      },
+      {
+        "event_id": "01M3Q2961MEFN0TT2868F9S7SF",
+        "effective_pair_count": 0
+      },
+      {
+        "event_id": "01M3Q2961MMD66D24ZYCWT0A0Z",
+        "effective_pair_count": 0
+      },
+      {
+        "event_id": "01M3RFK4Z35YGY3ZG520KXVJQQ",
+        "effective_pair_count": 1
+      },
+      {
+        "event_id": "01M3RFK6MYDJGQZMFPXEY06KT7",
+        "effective_pair_count": 1
+      }
+    ]
+  },
+  "verdict": "PASS",
+  "harnessRetry": "The initial T-6 lookup used the OUT calendar date; repeated on the UI entry date 2026-07-25. No mutation."
+}

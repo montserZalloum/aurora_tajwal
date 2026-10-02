@@ -1,0 +1,6 @@
+DB guard OK: database=tajwal_qa_att_r01 API_PORT=3700 APP_PORT=4873
+BEGIN
+datname
+tajwal_qa_att_r01_after_setup
+(1 row)
+COMMIT

@@ -1,0 +1,34 @@
+{
+  "businessWrites": "E-7 UI actions only",
+  "approved": [
+    {
+      "alias": "QA-E01",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E01"
+    },
+    {
+      "alias": "QA-E02",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E02"
+    },
+    {
+      "alias": "QA-E03",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E03"
+    },
+    {
+      "alias": "QA-E04",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E04"
+    }
+  ],
+  "harnessRejectedInvalidIdentityDraft": true
+}

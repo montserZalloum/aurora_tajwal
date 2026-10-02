@@ -1,0 +1,56 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "closedPeriod": "2026-07",
+  "snapshot": "payment#1 frozen",
+  "probes": [
+    {
+      "stage": "P-2 new audit run for closed July",
+      "expected": "block a new payroll run after close",
+      "observed": "Run control visible and disabled; no POST response matched because the shared action timed out.",
+      "classification": "product guard PASS; harness timeout",
+      "evidence": ["data/c-p2-postclose-control.json", "screenshots/C-POSTCLOSE-P2-control.png"]
+    },
+    {
+      "stage": "T-1 correction in closed July",
+      "expected": "refuse the attendance edit unless July is reopened",
+      "observed": "The T-1 day view displayed the closed-month lock; the action timed out before any write.",
+      "classification": "product guard PASS; harness timeout",
+      "evidence": ["screenshots/C-POSTCLOSE-T1-edit.png"]
+    },
+    {
+      "stage": "T-7 decision for QA-E04 2026-07-22 after close",
+      "expected": "refuse a decision and retain the item for the reopen/correction path",
+      "observed": "Detail incorrectly reported period_closed=false; discard control enabled; UI action returned HTTP 201. The queue item is resolved/discarded, while the false 11.95 h roster_window pair remains and payment#1 stays frozen.",
+      "classification": "product FAIL — R03-003",
+      "evidence": ["data/c-postclose-t7.json", "data/c-postclose-t7-readback.json", "data/c-postclose-readback.json", "screenshots/C-POSTCLOSE-T7-detail.png", "screenshots/C-POSTCLOSE-T7-decision.png"]
+    },
+    {
+      "stage": "E-3 amendment effective 2026-07-31 after close",
+      "expected": "refuse a July contract amendment",
+      "observed": "UI action reached server and returned HTTP 409.",
+      "classification": "product guard PASS",
+      "evidence": ["data/c-postclose-e3.json"]
+    },
+    {
+      "stage": "P-4 override against frozen payment#1",
+      "expected": "disable or refuse an override against the frozen snapshot",
+      "observed": "Override control visible but disabled; the shared action timed out without a write.",
+      "classification": "product guard PASS; harness timeout",
+      "evidence": ["data/c-postclose-p4-state.json", "screenshots/C-POSTCLOSE-P4-override.png"]
+    },
+    {
+      "stage": "T-5 rerun of the July workbook after close",
+      "expected": "duplicate is idempotent and does not create another batch",
+      "observed": "UI returned HTTP 200 with the original batch selected; read-only SQL shows one 142-row batch.",
+      "classification": "product/idempotency PASS",
+      "evidence": ["data/c-postclose-readback.json", "screenshots/C-POSTCLOSE-T5-rerun.png"]
+    },
+    {
+      "stage": "A-17 authorization dated 2026-07-05 after close",
+      "expected": "refuse a new authorization for closed July",
+      "observed": "UI action reached server and returned HTTP 409.",
+      "classification": "product guard PASS",
+      "evidence": ["data/c-postclose-probes.json", "screenshots/C-POSTCLOSE-A17-auth.png"]
+    }
+  ]
+}

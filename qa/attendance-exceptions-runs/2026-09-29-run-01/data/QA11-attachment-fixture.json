@@ -1,0 +1,7 @@
+{
+  "file": "data/fixtures/QP1-synthetic-authorisation-attachment.txt",
+  "sha256": "f7d2c37095e11b859713e160dd3ae726459c62b40c1856d06d328ff372e55833",
+  "bytes": 384,
+  "purpose": "synthetic QA attachment only; explicitly not a real customer authorization or approval",
+  "planned_flow": "U-140 requests; U-152 authorizes as a distinct actor; U-140 attaches to T-7"
+}

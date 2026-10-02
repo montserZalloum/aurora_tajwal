@@ -1,0 +1,61 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "readonly": true,
+  "source": "frozen payment#1 payslip and lines",
+  "payslips": [
+    {
+      "alias": "QA-E04",
+      "period": "2026-07",
+      "version_kind": "payment",
+      "run_status": "frozen",
+      "payslip_status": "computed",
+      "gross": "1326.2509",
+      "net": "1199.8942",
+      "lines": [
+        {
+          "line_type": "basic",
+          "hour_class": "basic",
+          "amount": "1188.4586",
+          "quantity": null,
+          "quantity_seconds": 558900
+        },
+        {
+          "line_type": "overtime",
+          "hour_class": "unauthorised_overtime",
+          "amount": "0.0000",
+          "quantity": null,
+          "quantity_seconds": 53100
+        },
+        {
+          "line_type": "holiday_work",
+          "hour_class": "holiday",
+          "amount": "137.7923",
+          "quantity": null,
+          "quantity_seconds": 43200
+        },
+        {
+          "line_type": "ss_employee",
+          "hour_class": null,
+          "amount": "89.5650",
+          "quantity": null,
+          "quantity_seconds": null
+        },
+        {
+          "line_type": "ss_employer_display",
+          "hour_class": null,
+          "amount": "170.1735",
+          "quantity": null,
+          "quantity_seconds": null
+        },
+        {
+          "line_type": "income_tax",
+          "hour_class": null,
+          "amount": "36.7917",
+          "quantity": null,
+          "quantity_seconds": null
+        }
+      ]
+    }
+  ],
+  "evidence": "/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-r03/.e2e-artifacts/run-56106-2026-10-01T06-27-43-550Z/sql/1790836063593-rt3-e04-payment-payslip-readback.txt"
+}

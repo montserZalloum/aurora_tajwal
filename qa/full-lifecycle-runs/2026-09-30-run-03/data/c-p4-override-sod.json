@@ -1,0 +1,80 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "period": "2026-07",
+  "case": "DERIVED — QA-E02 basic-hours quantity +0.25 h; no source-supported payroll correction is asserted.",
+  "actors": {
+    "proposer": "QA-R03-SOD",
+    "approver": "QA-R03-PAYROLL-APP",
+    "dualCapabilitySoDProbe": "QA-R03-SOD"
+  },
+  "lineBefore": {
+    "type": "basic hours",
+    "amount": "948.1127",
+    "quantity": "689,400"
+  },
+  "lineAfterRequested": "191.75 h",
+  "proposal": {
+    "id": "01M3SSQTK8CFWQDAFJM9CYED93"
+  },
+  "selfApproval": {
+    "httpStatus": 409,
+    "message": "The POST request returned HTTP 409.",
+    "classification": "PASS — refused in UI/API"
+  },
+  "distinctApproval": {
+    "id": "01M3SSQTK8CFWQDAFJM9CYED93"
+  },
+  "application": {
+    "id": "01M3SSQTK8CFWQDAFJM9CYED93"
+  },
+  "after": {
+    "person": "QA-E02",
+    "month": "2026-07",
+    "slip": "current",
+    "version": "",
+    "status": "محسوبة",
+    "net": "صافي الشخص (المُجمَّع) 863.6948",
+    "lines": [
+      {
+        "id": "01M3SRKRQV70FC3EGDB5Q4D63Y",
+        "type": "الأجر الأساسيتجاوزعدد: 690,300 ثانية",
+        "quantity": "690,300",
+        "rate": "4.95098039215686274509949.3504",
+        "amount": "949.3504",
+        "text": "الأجر الأساسيتجاوزعدد: 690,300 ثانية · 191.75 ساعة · السعر: 4.95098039215686274509949.3504تجاوزالتجاوزات — §2.18 · BR-16الحالةالكلبانتظار الاعتمادمعتمدمطبّقمرفوضملغىالنوعالكلبند قسيمةضمان اجتماعييوم راحةمُطبَّقالمقترحQA Run03 SoD Pair Probe·المعتمدQA Run03 Payroll Approver·القيمة المطبَّقة191.75·الأثر1.2377محسوب عن 1 تجاوز"
+      },
+      {
+        "id": "01M3SRKRQVB8FC8TQFH73684FF",
+        "type": "العمل الإضافيعدد: 46,800 ثانية",
+        "quantity": "46,800",
+        "rate": null,
+        "amount": "0.0000",
+        "text": "العمل الإضافيعدد: 46,800 ثانية · 13 ساعة0.0000تجاوز"
+      },
+      {
+        "id": "01M3SRKRSA9R9VABW2FDJZENQF",
+        "type": "الضمان الاجتماعي — حصة العامل75.7500تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "75.7500",
+        "text": "الضمان الاجتماعي — حصة العامل75.7500تجاوز"
+      },
+      {
+        "id": "01M3SRKRSCD65KWKEGKJRSX01J",
+        "type": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي143.9250تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "143.9250",
+        "text": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي143.9250تجاوز"
+      },
+      {
+        "id": "01M3SRKRSFHHFTEBDWESGG7YEX",
+        "type": "ضريبة الدخل9.9056تجاوز",
+        "quantity": null,
+        "rate": null,
+        "amount": "9.9056",
+        "text": "ضريبة الدخل9.9056تجاوز"
+      }
+    ]
+  }
+}

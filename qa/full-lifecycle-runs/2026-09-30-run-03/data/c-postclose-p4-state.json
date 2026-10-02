@@ -1,0 +1,10 @@
+{
+  "database": "tajwal_qa_e2e_r03",
+  "actor": "QA-R03-SOD",
+  "alias": "QA-E01",
+  "month": "2026-07",
+  "rowVisible": true,
+  "overrideVisible": true,
+  "overrideEnabled": false,
+  "overrideDisabled": ""
+}

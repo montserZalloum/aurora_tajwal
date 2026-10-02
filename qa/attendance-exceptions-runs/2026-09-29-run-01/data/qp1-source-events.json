@@ -1,0 +1,3333 @@
+{
+  "workbook": "Transaction_July_2026.xlsx",
+  "sheet": "20260804",
+  "events": [
+    {
+      "alias": "QP1-E01",
+      "source_row": 776,
+      "date": "2026-07-26",
+      "time": "05:58:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 777,
+      "date": "2026-07-25",
+      "time": "17:15:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 778,
+      "date": "2026-07-25",
+      "time": "06:17:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 779,
+      "date": "2026-07-24",
+      "time": "17:53:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 780,
+      "date": "2026-07-24",
+      "time": "06:28:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 781,
+      "date": "2026-07-23",
+      "time": "17:19:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 782,
+      "date": "2026-07-23",
+      "time": "06:29:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 783,
+      "date": "2026-07-22",
+      "time": "17:50:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 784,
+      "date": "2026-07-22",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 785,
+      "date": "2026-07-21",
+      "time": "17:20:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 786,
+      "date": "2026-07-21",
+      "time": "06:27:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 787,
+      "date": "2026-07-20",
+      "time": "17:39:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 788,
+      "date": "2026-07-20",
+      "time": "06:22:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 789,
+      "date": "2026-07-19",
+      "time": "18:00:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 790,
+      "date": "2026-07-12",
+      "time": "05:57:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 791,
+      "date": "2026-07-11",
+      "time": "17:28:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 792,
+      "date": "2026-07-11",
+      "time": "06:31:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 793,
+      "date": "2026-07-10",
+      "time": "17:38:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 794,
+      "date": "2026-07-10",
+      "time": "06:30:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 795,
+      "date": "2026-07-09",
+      "time": "17:32:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 796,
+      "date": "2026-07-09",
+      "time": "06:31:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 797,
+      "date": "2026-07-08",
+      "time": "17:57:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 798,
+      "date": "2026-07-08",
+      "time": "06:31:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 799,
+      "date": "2026-07-07",
+      "time": "17:21:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 800,
+      "date": "2026-07-07",
+      "time": "06:20:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 801,
+      "date": "2026-07-06",
+      "time": "17:42:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 802,
+      "date": "2026-07-06",
+      "time": "06:30:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E01",
+      "source_row": 803,
+      "date": "2026-07-05",
+      "time": "17:47:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1004,
+      "date": "2026-08-01",
+      "time": "18:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1005,
+      "date": "2026-08-01",
+      "time": "05:37:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1006,
+      "date": "2026-07-31",
+      "time": "18:04:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1007,
+      "date": "2026-07-31",
+      "time": "05:47:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1008,
+      "date": "2026-07-30",
+      "time": "18:25:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1009,
+      "date": "2026-07-30",
+      "time": "05:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1010,
+      "date": "2026-07-28",
+      "time": "18:08:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1011,
+      "date": "2026-07-28",
+      "time": "05:35:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1012,
+      "date": "2026-07-27",
+      "time": "18:30:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1013,
+      "date": "2026-07-27",
+      "time": "05:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1014,
+      "date": "2026-07-26",
+      "time": "18:23:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1015,
+      "date": "2026-07-26",
+      "time": "11:57:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1016,
+      "date": "2026-07-19",
+      "time": "06:26:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1017,
+      "date": "2026-07-18",
+      "time": "17:06:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1018,
+      "date": "2026-07-18",
+      "time": "06:23:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1019,
+      "date": "2026-07-17",
+      "time": "17:37:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1020,
+      "date": "2026-07-17",
+      "time": "06:23:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1021,
+      "date": "2026-07-16",
+      "time": "17:22:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1022,
+      "date": "2026-07-16",
+      "time": "06:24:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1023,
+      "date": "2026-07-15",
+      "time": "17:21:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1024,
+      "date": "2026-07-15",
+      "time": "06:39:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1025,
+      "date": "2026-07-15",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1026,
+      "date": "2026-07-14",
+      "time": "17:26:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1027,
+      "date": "2026-07-14",
+      "time": "06:20:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1028,
+      "date": "2026-07-13",
+      "time": "17:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1029,
+      "date": "2026-07-13",
+      "time": "06:31:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1030,
+      "date": "2026-07-12",
+      "time": "17:44:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1031,
+      "date": "2026-07-05",
+      "time": "12:52:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1032,
+      "date": "2026-07-05",
+      "time": "05:33:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1033,
+      "date": "2026-07-04",
+      "time": "17:55:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1034,
+      "date": "2026-07-04",
+      "time": "06:41:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1035,
+      "date": "2026-07-03",
+      "time": "18:21:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1036,
+      "date": "2026-07-03",
+      "time": "05:56:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1037,
+      "date": "2026-07-02",
+      "time": "18:19:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1038,
+      "date": "2026-07-02",
+      "time": "05:31:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1039,
+      "date": "2026-07-01",
+      "time": "18:11:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E02",
+      "source_row": 1040,
+      "date": "2026-07-01",
+      "time": "05:33:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1045,
+      "date": "2026-07-28",
+      "time": "18:02:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1046,
+      "date": "2026-07-28",
+      "time": "06:11:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1047,
+      "date": "2026-07-27",
+      "time": "18:30:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1048,
+      "date": "2026-07-27",
+      "time": "06:11:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1049,
+      "date": "2026-07-26",
+      "time": "18:19:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1050,
+      "date": "2026-07-26",
+      "time": "06:06:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1051,
+      "date": "2026-07-26",
+      "time": "00:20:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1052,
+      "date": "2026-07-25",
+      "time": "06:10:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1053,
+      "date": "2026-07-24",
+      "time": "18:18:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1054,
+      "date": "2026-07-24",
+      "time": "06:09:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1055,
+      "date": "2026-07-23",
+      "time": "18:24:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1056,
+      "date": "2026-07-23",
+      "time": "06:14:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1057,
+      "date": "2026-07-22",
+      "time": "18:30:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1058,
+      "date": "2026-07-22",
+      "time": "06:13:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1059,
+      "date": "2026-07-21",
+      "time": "18:11:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1060,
+      "date": "2026-07-21",
+      "time": "06:09:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1061,
+      "date": "2026-07-20",
+      "time": "18:12:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1062,
+      "date": "2026-07-20",
+      "time": "06:10:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1063,
+      "date": "2026-07-19",
+      "time": "18:15:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1064,
+      "date": "2026-07-19",
+      "time": "12:44:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1065,
+      "date": "2026-07-14",
+      "time": "18:01:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1066,
+      "date": "2026-07-14",
+      "time": "05:48:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1067,
+      "date": "2026-07-13",
+      "time": "18:24:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1068,
+      "date": "2026-07-13",
+      "time": "06:07:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1069,
+      "date": "2026-07-12",
+      "time": "18:15:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1070,
+      "date": "2026-07-12",
+      "time": "06:07:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1071,
+      "date": "2026-07-11",
+      "time": "18:07:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1072,
+      "date": "2026-07-11",
+      "time": "06:11:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1073,
+      "date": "2026-07-10",
+      "time": "18:08:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1074,
+      "date": "2026-07-10",
+      "time": "06:11:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1075,
+      "date": "2026-07-09",
+      "time": "18:15:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1076,
+      "date": "2026-07-09",
+      "time": "06:13:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1077,
+      "date": "2026-07-08",
+      "time": "18:19:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1078,
+      "date": "2026-07-08",
+      "time": "06:08:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1079,
+      "date": "2026-07-07",
+      "time": "18:11:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1080,
+      "date": "2026-07-07",
+      "time": "06:07:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1081,
+      "date": "2026-07-06",
+      "time": "18:16:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1082,
+      "date": "2026-07-06",
+      "time": "06:10:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1083,
+      "date": "2026-07-05",
+      "time": "18:10:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E03",
+      "source_row": 1084,
+      "date": "2026-07-05",
+      "time": "12:31:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1672,
+      "date": "2026-07-26",
+      "time": "12:28:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1673,
+      "date": "2026-07-26",
+      "time": "05:55:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1674,
+      "date": "2026-07-26",
+      "time": "00:19:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1675,
+      "date": "2026-07-25",
+      "time": "06:06:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1676,
+      "date": "2026-07-24",
+      "time": "18:36:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1677,
+      "date": "2026-07-24",
+      "time": "18:34:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1678,
+      "date": "2026-07-24",
+      "time": "06:10:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1679,
+      "date": "2026-07-24",
+      "time": "06:08:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1680,
+      "date": "2026-07-23",
+      "time": "18:01:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1681,
+      "date": "2026-07-23",
+      "time": "06:04:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1682,
+      "date": "2026-07-22",
+      "time": "18:07:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1683,
+      "date": "2026-07-22",
+      "time": "18:04:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1684,
+      "date": "2026-07-22",
+      "time": "06:10:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1685,
+      "date": "2026-07-21",
+      "time": "22:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1686,
+      "date": "2026-07-21",
+      "time": "19:34:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1687,
+      "date": "2026-07-21",
+      "time": "18:04:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1688,
+      "date": "2026-07-21",
+      "time": "06:07:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1689,
+      "date": "2026-07-20",
+      "time": "22:12:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1690,
+      "date": "2026-07-20",
+      "time": "06:05:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1691,
+      "date": "2026-07-19",
+      "time": "18:13:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1692,
+      "date": "2026-07-19",
+      "time": "12:33:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1693,
+      "date": "2026-07-12",
+      "time": "12:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1694,
+      "date": "2026-07-12",
+      "time": "06:05:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1695,
+      "date": "2026-07-11",
+      "time": "18:07:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1696,
+      "date": "2026-07-11",
+      "time": "06:05:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1697,
+      "date": "2026-07-10",
+      "time": "18:12:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1698,
+      "date": "2026-07-10",
+      "time": "06:06:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1699,
+      "date": "2026-07-09",
+      "time": "18:08:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1700,
+      "date": "2026-07-09",
+      "time": "06:12:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1701,
+      "date": "2026-07-08",
+      "time": "18:05:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1702,
+      "date": "2026-07-08",
+      "time": "06:05:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1703,
+      "date": "2026-07-07",
+      "time": "17:58:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1704,
+      "date": "2026-07-07",
+      "time": "06:05:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1705,
+      "date": "2026-07-06",
+      "time": "18:00:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1706,
+      "date": "2026-07-06",
+      "time": "06:04:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1707,
+      "date": "2026-07-05",
+      "time": "18:18:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E04",
+      "source_row": 1708,
+      "date": "2026-07-05",
+      "time": "12:48:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1424,
+      "date": "2026-08-01",
+      "time": "17:48:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1425,
+      "date": "2026-08-01",
+      "time": "17:21:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1426,
+      "date": "2026-08-01",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1427,
+      "date": "2026-07-31",
+      "time": "17:11:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1428,
+      "date": "2026-07-31",
+      "time": "06:40:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1429,
+      "date": "2026-07-30",
+      "time": "17:08:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1430,
+      "date": "2026-07-30",
+      "time": "06:34:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1431,
+      "date": "2026-07-29",
+      "time": "17:40:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1432,
+      "date": "2026-07-29",
+      "time": "17:27:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1433,
+      "date": "2026-07-29",
+      "time": "06:40:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1434,
+      "date": "2026-07-28",
+      "time": "17:31:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1435,
+      "date": "2026-07-28",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1436,
+      "date": "2026-07-27",
+      "time": "17:47:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1437,
+      "date": "2026-07-27",
+      "time": "17:28:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1438,
+      "date": "2026-07-27",
+      "time": "06:38:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1439,
+      "date": "2026-07-26",
+      "time": "17:28:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1440,
+      "date": "2026-07-19",
+      "time": "06:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1441,
+      "date": "2026-07-18",
+      "time": "17:30:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1442,
+      "date": "2026-07-18",
+      "time": "17:10:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1443,
+      "date": "2026-07-18",
+      "time": "17:05:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1444,
+      "date": "2026-07-18",
+      "time": "06:34:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1445,
+      "date": "2026-07-17",
+      "time": "17:43:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1446,
+      "date": "2026-07-17",
+      "time": "17:38:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1447,
+      "date": "2026-07-17",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1448,
+      "date": "2026-07-17",
+      "time": "06:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1449,
+      "date": "2026-07-16",
+      "time": "17:47:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1450,
+      "date": "2026-07-16",
+      "time": "17:35:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1451,
+      "date": "2026-07-16",
+      "time": "06:28:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1452,
+      "date": "2026-07-15",
+      "time": "17:25:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1453,
+      "date": "2026-07-15",
+      "time": "06:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1454,
+      "date": "2026-07-14",
+      "time": "17:35:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1455,
+      "date": "2026-07-14",
+      "time": "17:28:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1456,
+      "date": "2026-07-14",
+      "time": "06:38:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1457,
+      "date": "2026-07-14",
+      "time": "06:36:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1458,
+      "date": "2026-07-13",
+      "time": "17:42:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1459,
+      "date": "2026-07-13",
+      "time": "17:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1460,
+      "date": "2026-07-13",
+      "time": "06:31:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1461,
+      "date": "2026-07-12",
+      "time": "17:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1462,
+      "date": "2026-07-12",
+      "time": "17:11:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1463,
+      "date": "2026-07-05",
+      "time": "06:27:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1464,
+      "date": "2026-07-04",
+      "time": "17:16:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1465,
+      "date": "2026-07-04",
+      "time": "17:14:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1466,
+      "date": "2026-07-04",
+      "time": "06:36:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1467,
+      "date": "2026-07-03",
+      "time": "17:28:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1468,
+      "date": "2026-07-03",
+      "time": "17:08:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1469,
+      "date": "2026-07-03",
+      "time": "16:47:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1470,
+      "date": "2026-07-03",
+      "time": "06:47:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1471,
+      "date": "2026-07-03",
+      "time": "06:47:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1472,
+      "date": "2026-07-02",
+      "time": "17:41:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1473,
+      "date": "2026-07-02",
+      "time": "17:16:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1474,
+      "date": "2026-07-02",
+      "time": "06:31:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1475,
+      "date": "2026-07-01",
+      "time": "17:12:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1476,
+      "date": "2026-07-01",
+      "time": "06:34:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E05",
+      "source_row": 1477,
+      "date": "2026-07-01",
+      "time": "06:32:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 349,
+      "date": "2026-08-01",
+      "time": "18:57:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 350,
+      "date": "2026-08-01",
+      "time": "18:54:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 351,
+      "date": "2026-08-01",
+      "time": "05:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 352,
+      "date": "2026-08-01",
+      "time": "05:35:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 353,
+      "date": "2026-07-31",
+      "time": "18:20:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 354,
+      "date": "2026-07-31",
+      "time": "18:18:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 355,
+      "date": "2026-07-31",
+      "time": "07:03:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 356,
+      "date": "2026-07-30",
+      "time": "05:44:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 357,
+      "date": "2026-07-30",
+      "time": "05:40:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 358,
+      "date": "2026-07-29",
+      "time": "18:23:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 359,
+      "date": "2026-07-29",
+      "time": "18:21:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 360,
+      "date": "2026-07-29",
+      "time": "18:19:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 361,
+      "date": "2026-07-29",
+      "time": "05:48:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 362,
+      "date": "2026-07-28",
+      "time": "18:56:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 363,
+      "date": "2026-07-28",
+      "time": "18:54:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 364,
+      "date": "2026-07-28",
+      "time": "05:44:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 365,
+      "date": "2026-07-28",
+      "time": "05:42:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 366,
+      "date": "2026-07-27",
+      "time": "18:17:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 367,
+      "date": "2026-07-27",
+      "time": "18:15:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 368,
+      "date": "2026-07-27",
+      "time": "05:45:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 369,
+      "date": "2026-07-27",
+      "time": "05:41:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 370,
+      "date": "2026-07-26",
+      "time": "18:13:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 371,
+      "date": "2026-07-26",
+      "time": "18:12:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 372,
+      "date": "2026-07-26",
+      "time": "11:18:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 373,
+      "date": "2026-07-19",
+      "time": "08:15:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 374,
+      "date": "2026-07-18",
+      "time": "17:41:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 375,
+      "date": "2026-07-18",
+      "time": "17:38:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 376,
+      "date": "2026-07-18",
+      "time": "06:36:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 377,
+      "date": "2026-07-18",
+      "time": "06:32:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 378,
+      "date": "2026-07-17",
+      "time": "17:40:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 379,
+      "date": "2026-07-17",
+      "time": "17:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 380,
+      "date": "2026-07-17",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 381,
+      "date": "2026-07-17",
+      "time": "06:32:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 382,
+      "date": "2026-07-16",
+      "time": "17:47:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 383,
+      "date": "2026-07-16",
+      "time": "17:44:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 384,
+      "date": "2026-07-15",
+      "time": "17:12:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 385,
+      "date": "2026-07-15",
+      "time": "06:36:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 386,
+      "date": "2026-07-15",
+      "time": "06:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 387,
+      "date": "2026-07-14",
+      "time": "17:35:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 388,
+      "date": "2026-07-14",
+      "time": "17:31:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 389,
+      "date": "2026-07-14",
+      "time": "06:38:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 390,
+      "date": "2026-07-14",
+      "time": "06:35:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 391,
+      "date": "2026-07-13",
+      "time": "17:46:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 392,
+      "date": "2026-07-13",
+      "time": "06:33:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 393,
+      "date": "2026-07-13",
+      "time": "06:30:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 394,
+      "date": "2026-07-12",
+      "time": "17:36:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 395,
+      "date": "2026-07-12",
+      "time": "17:21:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 396,
+      "date": "2026-07-05",
+      "time": "10:38:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 397,
+      "date": "2026-07-05",
+      "time": "05:57:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 398,
+      "date": "2026-07-05",
+      "time": "05:55:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 399,
+      "date": "2026-07-04",
+      "time": "18:51:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 400,
+      "date": "2026-07-04",
+      "time": "18:49:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 401,
+      "date": "2026-07-04",
+      "time": "05:45:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 402,
+      "date": "2026-07-04",
+      "time": "05:43:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 403,
+      "date": "2026-07-03",
+      "time": "18:02:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 404,
+      "date": "2026-07-03",
+      "time": "18:01:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 405,
+      "date": "2026-07-03",
+      "time": "12:35:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 406,
+      "date": "2026-07-02",
+      "time": "19:04:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 407,
+      "date": "2026-07-02",
+      "time": "19:02:00",
+      "state": "OUT"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 408,
+      "date": "2026-07-02",
+      "time": "05:38:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 409,
+      "date": "2026-07-01",
+      "time": "05:40:00",
+      "state": "IN"
+    },
+    {
+      "alias": "QP1-E06",
+      "source_row": 410,
+      "date": "2026-07-01",
+      "time": "05:39:00",
+      "state": "IN"
+    }
+  ],
+  "roster": {
+    "QP1-E01": [
+      {
+        "date": "2026-06-01",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-02",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-03",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-04",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-05",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-06",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-07",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-08",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-09",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-10",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-11",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-12",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-13",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-14",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-15",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-16",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-17",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-18",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-19",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-20",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-21",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-22",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-23",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-24",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-25",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-26",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-27",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-28",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-29",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-30",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-01",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-02",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-03",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-04",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-05",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-06",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-07",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-08",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-09",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-10",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-11",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-12",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-13",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-14",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-15",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-16",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-17",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-18",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-19",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-20",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-21",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-22",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-23",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-24",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-25",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-26",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-27",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-28",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-29",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-30",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-31",
+        "hours": 0.0
+      }
+    ],
+    "QP1-E02": [
+      {
+        "date": "2026-06-01",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-02",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-03",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-04",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-05",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-06",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-07",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-08",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-09",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-10",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-11",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-12",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-13",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-14",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-15",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-16",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-17",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-18",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-19",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-20",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-21",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-22",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-23",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-24",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-25",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-26",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-27",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-28",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-29",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-30",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-01",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-02",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-03",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-04",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-05",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-06",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-07",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-08",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-09",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-10",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-11",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-12",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-13",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-14",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-15",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-16",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-17",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-18",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-19",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-20",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-21",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-22",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-23",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-24",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-25",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-26",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-27",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-28",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-29",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-30",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-31",
+        "hours": 12.0
+      }
+    ],
+    "QP1-E03": [
+      {
+        "date": "2026-06-01",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-02",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-03",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-04",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-05",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-06",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-07",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-08",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-09",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-10",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-11",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-12",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-13",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-14",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-15",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-16",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-17",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-18",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-19",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-20",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-21",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-22",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-23",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-24",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-25",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-26",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-27",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-28",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-29",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-30",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-01",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-02",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-03",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-04",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-05",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-06",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-07",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-08",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-09",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-10",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-11",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-12",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-13",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-14",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-15",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-16",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-17",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-18",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-19",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-20",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-21",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-22",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-23",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-24",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-25",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-26",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-27",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-28",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-29",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-30",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-31",
+        "hours": 0.0
+      }
+    ],
+    "QP1-E04": [
+      {
+        "date": "2026-06-01",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-02",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-03",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-04",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-05",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-06",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-07",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-08",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-09",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-10",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-11",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-12",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-13",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-14",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-15",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-16",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-17",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-18",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-19",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-20",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-21",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-22",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-23",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-24",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-25",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-26",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-27",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-28",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-29",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-30",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-01",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-02",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-03",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-04",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-05",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-06",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-07",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-08",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-09",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-10",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-11",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-12",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-13",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-14",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-15",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-16",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-17",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-18",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-19",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-20",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-21",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-22",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-23",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-24",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-25",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-26",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-27",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-28",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-29",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-30",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-31",
+        "hours": 0.0
+      }
+    ],
+    "QP1-E06": [
+      {
+        "date": "2026-06-01",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-02",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-03",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-04",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-05",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-06",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-07",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-08",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-09",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-10",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-11",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-12",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-13",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-14",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-15",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-16",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-17",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-18",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-19",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-20",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-21",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-22",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-23",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-24",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-25",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-26",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-27",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-06-28",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-06-29",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-06-30",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-01",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-02",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-03",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-04",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-05",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-06",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-07",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-08",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-09",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-10",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-11",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-12",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-13",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-14",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-15",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-16",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-17",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-18",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-19",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-20",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-21",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-22",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-23",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-24",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-25",
+        "hours": 0.0
+      },
+      {
+        "date": "2026-07-26",
+        "hours": 6.0
+      },
+      {
+        "date": "2026-07-27",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-28",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-29",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-30",
+        "hours": 12.0
+      },
+      {
+        "date": "2026-07-31",
+        "hours": 12.0
+      }
+    ]
+  },
+  "customer_attendance": {
+    "QP1-E01": {
+      "2026-07-01": 0.0,
+      "2026-07-02": 0.0,
+      "2026-07-03": 0.0,
+      "2026-07-04": 0.0,
+      "2026-07-05": 12.0,
+      "2026-07-06": 12.0,
+      "2026-07-07": 12.0,
+      "2026-07-08": 12.0,
+      "2026-07-09": 12.0,
+      "2026-07-10": 12.0,
+      "2026-07-11": 12.0,
+      "2026-07-12": 0.0,
+      "2026-07-13": 0.0,
+      "2026-07-14": 0.0,
+      "2026-07-15": 0.0,
+      "2026-07-16": 0.0,
+      "2026-07-17": 0.0,
+      "2026-07-18": 0.0,
+      "2026-07-19": 12.0,
+      "2026-07-20": 12.0,
+      "2026-07-21": 12.0,
+      "2026-07-22": 12.0,
+      "2026-07-23": 12.0,
+      "2026-07-24": 12.0,
+      "2026-07-25": 12.0,
+      "2026-07-26": 0.0,
+      "2026-07-27": 0.0,
+      "2026-07-28": 0.0,
+      "2026-07-29": 0.0,
+      "2026-07-30": 0.0,
+      "2026-07-31": 0.0
+    },
+    "QP1-E02": {
+      "2026-07-01": 12.0,
+      "2026-07-02": 12.0,
+      "2026-07-03": 12.0,
+      "2026-07-04": 11.5,
+      "2026-07-05": 6.0,
+      "2026-07-06": 0.0,
+      "2026-07-07": 0.0,
+      "2026-07-08": 0.0,
+      "2026-07-09": 0.0,
+      "2026-07-10": 0.0,
+      "2026-07-11": 0.0,
+      "2026-07-12": 12.0,
+      "2026-07-13": 12.0,
+      "2026-07-14": 12.0,
+      "2026-07-15": 12.0,
+      "2026-07-16": 12.0,
+      "2026-07-17": 12.0,
+      "2026-07-18": 12.0,
+      "2026-07-19": 0.0,
+      "2026-07-20": 0.0,
+      "2026-07-21": 0.0,
+      "2026-07-22": 0.0,
+      "2026-07-23": 0.0,
+      "2026-07-24": 0.0,
+      "2026-07-25": 0.0,
+      "2026-07-26": 6.0,
+      "2026-07-27": 12.0,
+      "2026-07-28": 12.0,
+      "2026-07-29": 0.0,
+      "2026-07-30": 12.0,
+      "2026-07-31": 12.0
+    },
+    "QP1-E03": {
+      "2026-07-01": 0.0,
+      "2026-07-02": 0.0,
+      "2026-07-03": 0.0,
+      "2026-07-04": 0.0,
+      "2026-07-05": 5.5,
+      "2026-07-06": 12.0,
+      "2026-07-07": 12.0,
+      "2026-07-08": 12.0,
+      "2026-07-09": 12.0,
+      "2026-07-10": 12.0,
+      "2026-07-11": 12.0,
+      "2026-07-12": 6.0,
+      "2026-07-13": 12.0,
+      "2026-07-14": 12.0,
+      "2026-07-15": 0.0,
+      "2026-07-16": 0.0,
+      "2026-07-17": 0.0,
+      "2026-07-18": 0.0,
+      "2026-07-19": 5.5,
+      "2026-07-20": 12.0,
+      "2026-07-21": 12.0,
+      "2026-07-22": 12.0,
+      "2026-07-23": 12.0,
+      "2026-07-24": 12.0,
+      "2026-07-25": 18.0,
+      "2026-07-26": 6.0,
+      "2026-07-27": 12.0,
+      "2026-07-28": 12.0,
+      "2026-07-29": 0.0,
+      "2026-07-30": 0.0,
+      "2026-07-31": 0.0
+    },
+    "QP1-E04": {
+      "2026-07-01": 0.0,
+      "2026-07-02": 0.0,
+      "2026-07-03": 0.0,
+      "2026-07-04": 0.0,
+      "2026-07-05": 6.0,
+      "2026-07-06": 12.0,
+      "2026-07-07": 12.0,
+      "2026-07-08": 12.0,
+      "2026-07-09": 12.0,
+      "2026-07-10": 12.0,
+      "2026-07-11": 12.0,
+      "2026-07-12": 6.0,
+      "2026-07-13": 0.0,
+      "2026-07-14": 0.0,
+      "2026-07-15": 0.0,
+      "2026-07-16": 0.0,
+      "2026-07-17": 0.0,
+      "2026-07-18": 0.0,
+      "2026-07-19": 6.0,
+      "2026-07-20": 16.0,
+      "2026-07-21": 15.0,
+      "2026-07-22": 12.0,
+      "2026-07-23": 12.0,
+      "2026-07-24": 12.0,
+      "2026-07-25": 18.0,
+      "2026-07-26": 6.0,
+      "2026-07-27": 0.0,
+      "2026-07-28": 0.0,
+      "2026-07-29": 0.0,
+      "2026-07-30": 0.0,
+      "2026-07-31": 0.0
+    },
+    "QP1-E06": {
+      "2026-07-01": 12.0,
+      "2026-07-02": 12.0,
+      "2026-07-03": 6.0,
+      "2026-07-04": 12.0,
+      "2026-07-05": 5.0,
+      "2026-07-06": 0.0,
+      "2026-07-07": 0.0,
+      "2026-07-08": 0.0,
+      "2026-07-09": 0.0,
+      "2026-07-10": 0.0,
+      "2026-07-11": 0.0,
+      "2026-07-12": 12.0,
+      "2026-07-13": 12.0,
+      "2026-07-14": 12.0,
+      "2026-07-15": 12.0,
+      "2026-07-16": 12.0,
+      "2026-07-17": 12.0,
+      "2026-07-18": 12.0,
+      "2026-07-19": 0.0,
+      "2026-07-20": 0.0,
+      "2026-07-21": 0.0,
+      "2026-07-22": 0.0,
+      "2026-07-23": 0.0,
+      "2026-07-24": 0.0,
+      "2026-07-25": 0.0,
+      "2026-07-26": 6.0,
+      "2026-07-27": 12.0,
+      "2026-07-28": 12.0,
+      "2026-07-29": 12.0,
+      "2026-07-30": 0.0,
+      "2026-07-31": 11.0
+    }
+  },
+  "customer_salary_lines": {
+    "QP1-E01": {
+      "customer_attendance_hours": 168.0,
+      "customer_required_hours": 168.0,
+      "customer_basic_hours": 168.0,
+      "customer_ot_125_hours": 0.0,
+      "customer_holiday_hours": 0.0,
+      "customer_rest_day_hours": 0.0,
+      "customer_basic_jod": 763.0,
+      "customer_ot_125_jod": 0.0,
+      "customer_holiday_allowance_jod": 0.0,
+      "customer_ot15_or_rest_jod": 0.0,
+      "customer_overtime_total_jod": 0.0,
+      "customer_allowances_jod": 0.0,
+      "customer_gross_jod": 763.0,
+      "customer_ss_employee_jod": 57.225,
+      "customer_other_deductions_jod": 0.0,
+      "customer_total_deductions_jod": 57.225,
+      "customer_net_jod": 705.775,
+      "customer_displayed_bank_jod": 705.77,
+      "source_salary_rate_jod": 763.0,
+      "source_attendance_type": "شفتات",
+      "customer_advance_total_jod": 0.0,
+      "salary_row": 57
+    },
+    "QP1-E02": {
+      "customer_attendance_hours": 191.5,
+      "customer_required_hours": 204.0,
+      "customer_basic_hours": 191.5,
+      "customer_ot_125_hours": 0.0,
+      "customer_holiday_hours": 0.0,
+      "customer_rest_day_hours": 0.0,
+      "customer_basic_jod": 948.1127,
+      "customer_ot_125_jod": 0.0,
+      "customer_holiday_allowance_jod": 0.0,
+      "customer_ot15_or_rest_jod": 0.0,
+      "customer_overtime_total_jod": 0.0,
+      "customer_allowances_jod": 0.0,
+      "customer_gross_jod": 948.1127,
+      "customer_ss_employee_jod": 75.75,
+      "customer_other_deductions_jod": 0.0,
+      "customer_total_deductions_jod": 75.75,
+      "customer_net_jod": 872.3627,
+      "customer_displayed_bank_jod": 872.36,
+      "source_salary_rate_jod": 1010.0,
+      "source_attendance_type": "شفتات",
+      "customer_advance_total_jod": 0.0,
+      "salary_row": 50
+    },
+    "QP1-E03": {
+      "customer_attendance_hours": 221.0,
+      "customer_required_hours": 168.0,
+      "customer_basic_hours": 167.0,
+      "customer_ot_125_hours": 6.0,
+      "customer_holiday_hours": 0.0,
+      "customer_rest_day_hours": 48.0,
+      "customer_basic_jod": 1382.8196,
+      "customer_ot_125_jod": 42.0696,
+      "customer_holiday_allowance_jod": 0.0,
+      "customer_ot15_or_rest_jod": 336.5565,
+      "customer_overtime_total_jod": 378.626,
+      "customer_allowances_jod": 0.0,
+      "customer_gross_jod": 1761.4457,
+      "customer_ss_employee_jod": 104.3325,
+      "customer_other_deductions_jod": 0.0,
+      "customer_total_deductions_jod": 104.3325,
+      "customer_net_jod": 1657.1132,
+      "customer_displayed_bank_jod": 1657.11,
+      "source_salary_rate_jod": 1391.1,
+      "source_attendance_type": "شفتات",
+      "customer_advance_total_jod": 0.0,
+      "salary_row": 41
+    },
+    "QP1-E04": {
+      "customer_attendance_hours": 181.0,
+      "customer_required_hours": 168.0,
+      "customer_basic_hours": 168.0,
+      "customer_ot_125_hours": 13.0,
+      "customer_holiday_hours": 0.0,
+      "customer_rest_day_hours": 0.0,
+      "customer_basic_jod": 1194.2,
+      "customer_ot_125_jod": 78.249,
+      "customer_holiday_allowance_jod": 0.0,
+      "customer_ot15_or_rest_jod": 0.0,
+      "customer_overtime_total_jod": 78.249,
+      "customer_allowances_jod": 0.0,
+      "customer_gross_jod": 1272.449,
+      "customer_ss_employee_jod": 89.565,
+      "customer_other_deductions_jod": 0.0,
+      "customer_total_deductions_jod": 89.565,
+      "customer_net_jod": 1182.884,
+      "customer_displayed_bank_jod": 1182.88,
+      "source_salary_rate_jod": 1194.2,
+      "source_attendance_type": "شفتات",
+      "customer_advance_total_jod": 0.0,
+      "salary_row": 43
+    },
+    "QP1-E06": {
+      "customer_attendance_hours": 184.0,
+      "customer_required_hours": 204.0,
+      "customer_basic_hours": 184.0,
+      "customer_ot_125_hours": 0.0,
+      "customer_holiday_hours": 0.0,
+      "customer_rest_day_hours": 0.0,
+      "customer_basic_jod": 1194.7373,
+      "customer_ot_125_jod": 0.0,
+      "customer_holiday_allowance_jod": 0.0,
+      "customer_ot15_or_rest_jod": 0.0,
+      "customer_overtime_total_jod": 0.0,
+      "customer_allowances_jod": 0.0,
+      "customer_gross_jod": 1194.7373,
+      "customer_ss_employee_jod": 99.345,
+      "customer_other_deductions_jod": 0.0,
+      "customer_total_deductions_jod": 349.345,
+      "customer_net_jod": 845.3923,
+      "customer_displayed_bank_jod": 845.39,
+      "source_salary_rate_jod": 1324.6,
+      "source_attendance_type": "شفتات",
+      "customer_advance_total_jod": 250.0,
+      "salary_row": 47
+    }
+  }
+}

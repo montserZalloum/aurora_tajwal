@@ -1,0 +1,310 @@
+[
+  {
+    "alias": "QP1-E01",
+    "totals": {
+      "device": {
+        "seconds": 47400
+      },
+      "payable": {
+        "seconds": 0
+      },
+      "required": {
+        "seconds": 604800
+      },
+      "basic": {
+        "seconds": 0
+      },
+      "ot_authorised": {
+        "seconds": 0
+      },
+      "ot_unauthorised": {
+        "seconds": 0
+      },
+      "rest": {
+        "seconds": 0
+      },
+      "holiday": {
+        "seconds": 0
+      },
+      "recorded_days": 1,
+      "zero_days": 1,
+      "out_of_roster_days": 1,
+      "unaccepted_out_of_roster_days": 1,
+      "adjusted_days": 0
+    },
+    "days": [
+      {
+        "contract": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+        "cells": [
+          {
+            "day": 15,
+            "date": "2026-06-15",
+            "attendance_record_id": null,
+            "payable_seconds": null,
+            "hours": null,
+            "day_kind": "راحة",
+            "source": null,
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": false,
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "date": "2026-06-15",
+              "status": "rest",
+              "absence_rule_id": null,
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          },
+          {
+            "day": 16,
+            "date": "2026-06-16",
+            "attendance_record_id": null,
+            "payable_seconds": null,
+            "hours": null,
+            "day_kind": "راحة",
+            "source": null,
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": false,
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "date": "2026-06-16",
+              "status": "rest",
+              "absence_rule_id": null,
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          },
+          {
+            "day": 17,
+            "date": "2026-06-17",
+            "attendance_record_id": "01M3Q29EVV31W4AW960R31ZCBX",
+            "payable_seconds": {
+              "seconds": 0
+            },
+            "hours": "0",
+            "day_kind": "خارج الروستر",
+            "source": "آلي",
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": true,
+            "out_of_roster": true,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "date": "2026-06-17",
+              "status": "rest",
+              "absence_rule_id": null,
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          },
+          {
+            "day": 18,
+            "date": "2026-06-18",
+            "attendance_record_id": null,
+            "payable_seconds": null,
+            "hours": null,
+            "day_kind": "راحة",
+            "source": null,
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": false,
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PR8CM4ZYVB6S5F2WQP5EAZ",
+              "date": "2026-06-18",
+              "status": "rest",
+              "absence_rule_id": null,
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          }
+        ]
+      }
+    ],
+    "visibleTotals": "البصمات (قبل التقريب)\n13.1\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n0\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n168\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n0\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n0\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nراحة\n0\nعطلة\n0"
+  },
+  {
+    "alias": "QP1-E02",
+    "totals": {
+      "device": {
+        "seconds": 92820
+      },
+      "payable": {
+        "seconds": 46800
+      },
+      "required": {
+        "seconds": 626400
+      },
+      "basic": {
+        "seconds": 20220
+      },
+      "ot_authorised": {
+        "seconds": 0
+      },
+      "ot_unauthorised": {
+        "seconds": 3600
+      },
+      "rest": {
+        "seconds": 0
+      },
+      "holiday": {
+        "seconds": 22980
+      },
+      "recorded_days": 2,
+      "zero_days": 1,
+      "out_of_roster_days": 1,
+      "unaccepted_out_of_roster_days": 1,
+      "adjusted_days": 0
+    },
+    "days": [
+      {
+        "contract": "01M3PRECHFRB5XCEZH3A6XCKGP",
+        "cells": [
+          {
+            "day": 15,
+            "date": "2026-06-15",
+            "attendance_record_id": null,
+            "payable_seconds": null,
+            "hours": null,
+            "day_kind": "عمل",
+            "source": null,
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": false,
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "date": "2026-06-15",
+              "status": "absent",
+              "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          },
+          {
+            "day": 16,
+            "date": "2026-06-16",
+            "attendance_record_id": "01M3Q29EVW270F5W1ABB24QE7Q",
+            "payable_seconds": {
+              "seconds": 46800
+            },
+            "hours": "13",
+            "day_kind": "عمل",
+            "source": "آلي",
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": true,
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "date": "2026-06-16",
+              "status": "present",
+              "absence_rule_id": null,
+              "pending_reasons": [],
+              "lateness": {
+                "expected_start": "18:00",
+                "first_in_at": "2026-06-16T14:22:00.000Z",
+                "late_seconds": 0,
+                "counted_seconds": 0,
+                "within_grace": false,
+                "grace_minutes": 15,
+                "count_mode": "from_shift_start",
+                "lateness_rule_id": "736c6f1e9c685a22d19438bf39",
+                "grace_rule_id": "2d967173b083d290fb0c714dfd"
+              },
+              "lateness_not_assessed": null
+            }
+          },
+          {
+            "day": 17,
+            "date": "2026-06-17",
+            "attendance_record_id": "01M3Q29EWH0PR2QZ2PJ49P5DWZ",
+            "payable_seconds": {
+              "seconds": 0
+            },
+            "hours": "0",
+            "day_kind": "خارج الروستر",
+            "source": "آلي",
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": true,
+            "out_of_roster": true,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "date": "2026-06-17",
+              "status": "public_holiday",
+              "absence_rule_id": null,
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          },
+          {
+            "day": 18,
+            "date": "2026-06-18",
+            "attendance_record_id": null,
+            "payable_seconds": null,
+            "hours": null,
+            "day_kind": "عمل",
+            "source": null,
+            "corrected": false,
+            "adjusted": false,
+            "crosses_midnight": false,
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "times_unknown": false,
+            "locked": false,
+            "suggested_seconds": null,
+            "attendance": {
+              "employment_contract_id": "01M3PRECHFRB5XCEZH3A6XCKGP",
+              "date": "2026-06-18",
+              "status": "absent",
+              "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+              "pending_reasons": [],
+              "lateness": null,
+              "lateness_not_assessed": null
+            }
+          }
+        ]
+      }
+    ],
+    "visibleTotals": "البصمات (قبل التقريب)\n25.7\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n13\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n174\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n5.6\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n1\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nراحة\n0\nعطلة\n6.3"
+  }
+]

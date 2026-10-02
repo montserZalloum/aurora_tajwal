@@ -1,0 +1,2 @@
+A2	settled	408.3235	408.32	normal	217.18	cash	generated
+B2	settled	376.1175	376.11	incomplete	376.11	exchange_house	no_file

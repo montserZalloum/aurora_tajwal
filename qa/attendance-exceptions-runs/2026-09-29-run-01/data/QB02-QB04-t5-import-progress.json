@@ -1,0 +1,3063 @@
+{
+  "before": {
+    "sourceFileName": "QP1-batch-1-july.xlsx",
+    "matchingVisibleRows": 0,
+    "visibleRowTexts": [],
+    "importTotalText": "دفعات الاستيراد\n13"
+  },
+  "preview1": {
+    "fileName": "QP1-batch-1-july.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "QP1-PHX-DEV-01",
+    "httpStatus": 200,
+    "previewId": "01M3Q295TWKPPPKY1KX1F377FQ",
+    "summary": {
+      "rows": 250,
+      "valid": 250,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 10,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmed1": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+    "batchStatus": "completed",
+    "sourceFileName": "QP1-batch-1-july.xlsx",
+    "rowCount": 250,
+    "insertedCount": 249,
+    "quarantinedCount": 47,
+    "visibleAfterConfirm": true
+  },
+  "report1": {
+    "sourceFileName": "QP1-batch-1-july.xlsx",
+    "batchId": "01M3Q2961FF4Y21DYPT6ZW1Y7G",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 250,
+      "physical_rows": 264,
+      "rows_rejected": 0,
+      "punch_events_inserted": 249,
+      "punch_events_already_present": 1,
+      "kept": 222,
+      "duplicates_collapsed": 25,
+      "noise_punches_discarded": 2,
+      "noise_pairs_discarded": 1,
+      "pairs_created": 100,
+      "unpaired_punches_queued": 20,
+      "orphan_outs_queued": 3,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 23,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 47,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "noise_pair",
+        "action": "discarded",
+        "actionCount": 1,
+        "punchCount": 2
+      },
+      {
+        "rule": "orphan",
+        "action": "queued",
+        "actionCount": 1,
+        "punchCount": 24
+      },
+      {
+        "rule": "punch_state_breach",
+        "action": "monitored",
+        "actionCount": 1,
+        "punchCount": 23
+      },
+      {
+        "rule": "roster_aware_pair",
+        "action": "paired",
+        "actionCount": 1,
+        "punchCount": 2
+      },
+      {
+        "rule": "same_state_duplicate",
+        "action": "collapsed",
+        "actionCount": 1,
+        "punchCount": 25
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n25",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n1",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n1",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n100",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n20",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n3",
+      "بصمات محجوزة": "بصمات محجوزة\n47",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 47,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: مكتمل"
+  },
+  "download1": {
+    "offered": true,
+    "downloaded": false,
+    "suggestedFilename": null,
+    "visibleMessage": null
+  },
+  "reload1": {
+    "sourceFileName": "QP1-batch-1-july.xlsx",
+    "matchingVisibleRows": 1,
+    "visibleRowTexts": [
+      "QP1-batch-1-july.xlsx QP1-batch-1-july.xlsx تصدير BioTime مكتملة التصنيف: مكتمل 29/09/2026 20:09 250 249 47 0"
+    ],
+    "importTotalText": "دفعات الاستيراد\n14"
+  },
+  "sql1": {
+    "batches": [
+      {
+        "file": "QP1-batch-1-july.xlsx",
+        "status": "completed",
+        "row_count": 250,
+        "physical_rows": 264,
+        "inserted_count": 249,
+        "quarantined_count": 47,
+        "source_kind": "biotime_export",
+        "report_totals": null
+      }
+    ],
+    "events": [
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 28,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 35,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E03",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 40,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "discarded_noise",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 2,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 33,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 39,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "collapsed_duplicate",
+        "resolution_status": "unresolved",
+        "resolution_reason": null,
+        "event_count": 25,
+        "distinct_badges": 3
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "quarantined",
+        "resolution_reason": "unknown_badge",
+        "event_count": 47,
+        "distinct_badges": 1
+      }
+    ],
+    "pairs": [
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      },
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 14
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 15
+      },
+      {
+        "alias": "QP1-E03",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 20
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      }
+    ],
+    "queue": [
+      {
+        "alias": "QP1-E04",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 5,
+        "close_blocking_count": 5
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "unpaired_punch",
+        "status": "open",
+        "item_count": 12,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 2,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 15,
+        "close_blocking_count": 15
+      },
+      {
+        "alias": "QP1-E01",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 14,
+        "close_blocking_count": 14
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E01",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "unknown_badge",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "unpaired_punch",
+        "status": "open",
+        "item_count": 8,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 12,
+        "close_blocking_count": 12
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 9,
+        "close_blocking_count": 9
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      }
+    ],
+    "days": [
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 45780,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 45480,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 47400,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 45240,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 46680,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 46380,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 44940,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 44520,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 47700,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 45540,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 44640,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 45780,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-01",
+        "record_count": 1,
+        "device_seconds": 45480,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-02",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-03",
+        "record_count": 1,
+        "device_seconds": 44700,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-04",
+        "record_count": 1,
+        "device_seconds": 40440,
+        "payable_seconds": 40500,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 26340,
+        "payable_seconds": 26100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 46020,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 45840,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-15",
+        "record_count": 1,
+        "device_seconds": 46980,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-16",
+        "record_count": 1,
+        "device_seconds": 46860,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-17",
+        "record_count": 1,
+        "device_seconds": 45960,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-18",
+        "record_count": 1,
+        "device_seconds": 48000,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 23160,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 46440,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 45180,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-30",
+        "record_count": 1,
+        "device_seconds": 46140,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-31",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 20340,
+        "payable_seconds": 20700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 43560,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 43440,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 43860,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 43680,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 43980,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 19860,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 43800,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 43740,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 65400,
+        "payable_seconds": 65700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 43980,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 44340,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 42660,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 19800,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 42780,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 43200,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 43560,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 23280,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 20400,
+        "payable_seconds": 20700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 58020,
+        "payable_seconds": 57600,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 53880,
+        "payable_seconds": 54000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 44760,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 65580,
+        "payable_seconds": 65700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 23580,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-02",
+        "record_count": 1,
+        "device_seconds": 48240,
+        "payable_seconds": 48600,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-03",
+        "record_count": 1,
+        "device_seconds": 19560,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-04",
+        "record_count": 1,
+        "device_seconds": 47160,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 16980,
+        "payable_seconds": 17100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 46140,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 46920,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-16",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-17",
+        "record_count": 1,
+        "device_seconds": 46560,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-18",
+        "record_count": 1,
+        "device_seconds": 52620,
+        "payable_seconds": 52200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 24840,
+        "payable_seconds": 25200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 45240,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 47520,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-29",
+        "record_count": 1,
+        "device_seconds": 45060,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-31",
+        "record_count": 1,
+        "device_seconds": 40500,
+        "payable_seconds": 40500,
+        "statuses": "captured"
+      }
+    ]
+  },
+  "duplicate": {
+    "preview": {
+      "fileName": "QP1-batch-1-july.xlsx",
+      "templateName": "BioTime export — نظامي · XLSX",
+      "deviceSerial": "QP1-PHX-DEV-01",
+      "httpStatus": 200,
+      "previewId": "01M3Q29D3FEJTHE62DGWCBP7E9",
+      "summary": {
+        "rows": 250,
+        "valid": 250,
+        "invalid": 0,
+        "canConfirm": true,
+        "errors": []
+      },
+      "visiblePreviewRows": 10,
+      "duplicateWarning": true,
+      "duplicateOfBatchId": "01M3Q2961FF4Y21DYPT6ZW1Y7G"
+    },
+    "refusedAtPreview": true,
+    "confirmation": null
+  },
+  "reloadDuplicate": {
+    "sourceFileName": "QP1-batch-1-july.xlsx",
+    "matchingVisibleRows": 1,
+    "visibleRowTexts": [
+      "QP1-batch-1-july.xlsx QP1-batch-1-july.xlsx تصدير BioTime مكتملة التصنيف: مكتمل 29/09/2026 20:09 250 249 47 0"
+    ],
+    "importTotalText": "دفعات الاستيراد\n14"
+  },
+  "sqlDuplicate": {
+    "batches": [
+      {
+        "file": "QP1-batch-1-july.xlsx",
+        "status": "completed",
+        "row_count": 250,
+        "physical_rows": 264,
+        "inserted_count": 249,
+        "quarantined_count": 47,
+        "source_kind": "biotime_export",
+        "report_totals": null
+      }
+    ],
+    "events": [
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 28,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 35,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E03",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 40,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "discarded_noise",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 2,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 33,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 39,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "collapsed_duplicate",
+        "resolution_status": "unresolved",
+        "resolution_reason": null,
+        "event_count": 25,
+        "distinct_badges": 3
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "quarantined",
+        "resolution_reason": "unknown_badge",
+        "event_count": 47,
+        "distinct_badges": 1
+      }
+    ],
+    "pairs": [
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      },
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 14
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 15
+      },
+      {
+        "alias": "QP1-E03",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 20
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      }
+    ],
+    "queue": [
+      {
+        "alias": "QP1-E04",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 5,
+        "close_blocking_count": 5
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "unpaired_punch",
+        "status": "open",
+        "item_count": 12,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 2,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 15,
+        "close_blocking_count": 15
+      },
+      {
+        "alias": "QP1-E01",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 14,
+        "close_blocking_count": 14
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E01",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "unknown_badge",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "unpaired_punch",
+        "status": "open",
+        "item_count": 8,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 12,
+        "close_blocking_count": 12
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 9,
+        "close_blocking_count": 9
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      }
+    ],
+    "days": [
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 45780,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 45480,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 47400,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 45240,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 46680,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 46380,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 44940,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 44520,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 47700,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 45540,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 44640,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 45780,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-01",
+        "record_count": 1,
+        "device_seconds": 45480,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-02",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-03",
+        "record_count": 1,
+        "device_seconds": 44700,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-04",
+        "record_count": 1,
+        "device_seconds": 40440,
+        "payable_seconds": 40500,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 26340,
+        "payable_seconds": 26100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 46020,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 45840,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-15",
+        "record_count": 1,
+        "device_seconds": 46980,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-16",
+        "record_count": 1,
+        "device_seconds": 46860,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-17",
+        "record_count": 1,
+        "device_seconds": 45960,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-18",
+        "record_count": 1,
+        "device_seconds": 48000,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 23160,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 46440,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 45180,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-30",
+        "record_count": 1,
+        "device_seconds": 46140,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-31",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 20340,
+        "payable_seconds": 20700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 43560,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 43440,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 43860,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 43680,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 43980,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 19860,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 43800,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 43740,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 65400,
+        "payable_seconds": 65700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 43980,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 44340,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 42660,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 19800,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 42780,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 43200,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 43560,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 23280,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 20400,
+        "payable_seconds": 20700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 58020,
+        "payable_seconds": 57600,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 53880,
+        "payable_seconds": 54000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 44760,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 65580,
+        "payable_seconds": 65700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 23580,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-02",
+        "record_count": 1,
+        "device_seconds": 48240,
+        "payable_seconds": 48600,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-03",
+        "record_count": 1,
+        "device_seconds": 19560,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-04",
+        "record_count": 1,
+        "device_seconds": 47160,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 16980,
+        "payable_seconds": 17100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 46140,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 46920,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-16",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-17",
+        "record_count": 1,
+        "device_seconds": 46560,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-18",
+        "record_count": 1,
+        "device_seconds": 52620,
+        "payable_seconds": 52200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 24840,
+        "payable_seconds": 25200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 45240,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 47520,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-29",
+        "record_count": 1,
+        "device_seconds": 45060,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-31",
+        "record_count": 1,
+        "device_seconds": 40500,
+        "payable_seconds": 40500,
+        "statuses": "captured"
+      }
+    ]
+  },
+  "preview2": {
+    "fileName": "QP1-batch-2-derived-june.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "QP1-PHX-DEV-01",
+    "httpStatus": 200,
+    "previewId": "01M3Q29EMA63E0YCBQTR8J4JH0",
+    "summary": {
+      "rows": 8,
+      "valid": 8,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 8,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmed2": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M3Q29ETAC18SVEQQ2V068H8N",
+    "batchStatus": "completed",
+    "sourceFileName": "QP1-batch-2-derived-june.xlsx",
+    "rowCount": 8,
+    "insertedCount": 8,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "report2": {
+    "sourceFileName": "QP1-batch-2-derived-june.xlsx",
+    "batchId": "01M3Q29ETAC18SVEQQ2V068H8N",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 8,
+      "physical_rows": 16,
+      "rows_rejected": 0,
+      "punch_events_inserted": 8,
+      "punch_events_already_present": 0,
+      "kept": 8,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 4,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 0,
+      "over_20h_spans_flagged": 1,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "over_20h_span",
+        "action": "flagged",
+        "actionCount": 1,
+        "punchCount": 2
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n0",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n4",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n0",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: مكتمل"
+  },
+  "reload2": {
+    "sourceFileName": "QP1-batch-2-derived-june.xlsx",
+    "matchingVisibleRows": 1,
+    "visibleRowTexts": [
+      "QP1-batch-2-derived-june.xlsx QP1-batch-2-derived-june.xlsx تصدير BioTime مكتملة التصنيف: مكتمل 29/09/2026 20:09 8 8 0 0"
+    ],
+    "importTotalText": "دفعات الاستيراد\n15"
+  },
+  "sql2": {
+    "batches": [
+      {
+        "file": "QP1-batch-1-july.xlsx",
+        "status": "completed",
+        "row_count": 250,
+        "physical_rows": 264,
+        "inserted_count": 249,
+        "quarantined_count": 47,
+        "source_kind": "biotime_export",
+        "report_totals": null
+      },
+      {
+        "file": "QP1-batch-2-derived-june.xlsx",
+        "status": "completed",
+        "row_count": 8,
+        "physical_rows": 16,
+        "inserted_count": 8,
+        "quarantined_count": 0,
+        "source_kind": "biotime_export",
+        "report_totals": null
+      }
+    ],
+    "events": [
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 28,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-2-derived-june.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 2,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 35,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-2-derived-june.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 4,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E03",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 40,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "discarded_noise",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 2,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 33,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 39,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-2-derived-june.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "resolved",
+        "resolution_reason": "matched_identifier",
+        "event_count": 2,
+        "distinct_badges": 1
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "collapsed_duplicate",
+        "resolution_status": "unresolved",
+        "resolution_reason": null,
+        "event_count": 25,
+        "distinct_badges": 3
+      },
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "cleaning_state": "kept",
+        "resolution_status": "quarantined",
+        "resolution_reason": "unknown_badge",
+        "event_count": 47,
+        "distinct_badges": 1
+      }
+    ],
+    "pairs": [
+      {
+        "alias": "UNRESOLVED",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 15
+      },
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-2-derived-june.xlsx",
+        "pair_count": 1
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-2-derived-june.xlsx",
+        "pair_count": 2
+      },
+      {
+        "alias": "QP1-E06",
+        "source_file_name": "QP1-batch-2-derived-june.xlsx",
+        "pair_count": 1
+      },
+      {
+        "alias": "QP1-E04",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      },
+      {
+        "alias": "QP1-E01",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 14
+      },
+      {
+        "alias": "QP1-E03",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 20
+      },
+      {
+        "alias": "QP1-E02",
+        "source_file_name": "QP1-batch-1-july.xlsx",
+        "pair_count": 17
+      }
+    ],
+    "queue": [
+      {
+        "alias": "QP1-E04",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 5,
+        "close_blocking_count": 5
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "unpaired_punch",
+        "status": "open",
+        "item_count": 12,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 2,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E04",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 2,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "midnight_ph_choice",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 3,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "over_16h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 15,
+        "close_blocking_count": 15
+      },
+      {
+        "alias": "QP1-E01",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 14,
+        "close_blocking_count": 14
+      },
+      {
+        "alias": "QP1-E02",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E01",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 2,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "UNRESOLVED",
+        "kind": "unknown_badge",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "unpaired_punch",
+        "status": "open",
+        "item_count": 8,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "orphan_out",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 13,
+        "close_blocking_count": 13
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "unauthorised_overtime",
+        "status": "open",
+        "item_count": 9,
+        "close_blocking_count": 9
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "over_24h_person_day",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E03",
+        "kind": "roster_mismatch",
+        "status": "open",
+        "item_count": 2,
+        "close_blocking_count": 0
+      },
+      {
+        "alias": "QP1-E06",
+        "kind": "over_20h_span",
+        "status": "open",
+        "item_count": 1,
+        "close_blocking_count": 0
+      }
+    ],
+    "days": [
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-06-17",
+        "record_count": 1,
+        "device_seconds": 47400,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 45780,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 45480,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 47400,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 45240,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 46680,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 46380,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 44940,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 44520,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 47700,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 45540,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 44640,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E01",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 45780,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-06-16",
+        "record_count": 1,
+        "device_seconds": 46860,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-06-17",
+        "record_count": 1,
+        "device_seconds": 45960,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-01",
+        "record_count": 1,
+        "device_seconds": 45480,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-02",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-03",
+        "record_count": 1,
+        "device_seconds": 44700,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-04",
+        "record_count": 1,
+        "device_seconds": 40440,
+        "payable_seconds": 40500,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 26340,
+        "payable_seconds": 26100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 46020,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 45840,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-15",
+        "record_count": 1,
+        "device_seconds": 46980,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-16",
+        "record_count": 1,
+        "device_seconds": 46860,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-17",
+        "record_count": 1,
+        "device_seconds": 45960,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-18",
+        "record_count": 1,
+        "device_seconds": 48000,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 23160,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 46440,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 45180,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-30",
+        "record_count": 1,
+        "device_seconds": 46140,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E02",
+        "entry_date": "2026-07-31",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 20340,
+        "payable_seconds": 20700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 43560,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 43440,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 43860,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 43680,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 43980,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 19860,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 44220,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 43800,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 43740,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 65400,
+        "payable_seconds": 65700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 43980,
+        "payable_seconds": 44100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 44340,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E03",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 42660,
+        "payable_seconds": 0,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 19800,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-06",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-07",
+        "record_count": 1,
+        "device_seconds": 42780,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-08",
+        "record_count": 1,
+        "device_seconds": 43200,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-09",
+        "record_count": 1,
+        "device_seconds": 42960,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-10",
+        "record_count": 1,
+        "device_seconds": 43560,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-11",
+        "record_count": 1,
+        "device_seconds": 43320,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 23280,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-19",
+        "record_count": 1,
+        "device_seconds": 20400,
+        "payable_seconds": 20700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-20",
+        "record_count": 1,
+        "device_seconds": 58020,
+        "payable_seconds": 57600,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-21",
+        "record_count": 1,
+        "device_seconds": 53880,
+        "payable_seconds": 54000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-22",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-23",
+        "record_count": 1,
+        "device_seconds": 43020,
+        "payable_seconds": 43200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-24",
+        "record_count": 1,
+        "device_seconds": 44760,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-25",
+        "record_count": 1,
+        "device_seconds": 65580,
+        "payable_seconds": 65700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E04",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 23580,
+        "payable_seconds": 23400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-06-15",
+        "record_count": 1,
+        "device_seconds": 131640,
+        "payable_seconds": 131400,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-02",
+        "record_count": 1,
+        "device_seconds": 48240,
+        "payable_seconds": 48600,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-03",
+        "record_count": 1,
+        "device_seconds": 19560,
+        "payable_seconds": 19800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-04",
+        "record_count": 1,
+        "device_seconds": 47160,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-05",
+        "record_count": 1,
+        "device_seconds": 16980,
+        "payable_seconds": 17100,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-12",
+        "record_count": 1,
+        "device_seconds": 47340,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-13",
+        "record_count": 1,
+        "device_seconds": 46140,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-14",
+        "record_count": 1,
+        "device_seconds": 46920,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-16",
+        "record_count": 1,
+        "device_seconds": 46080,
+        "payable_seconds": 45900,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-17",
+        "record_count": 1,
+        "device_seconds": 46560,
+        "payable_seconds": 46800,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-18",
+        "record_count": 1,
+        "device_seconds": 52620,
+        "payable_seconds": 52200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-26",
+        "record_count": 1,
+        "device_seconds": 24840,
+        "payable_seconds": 25200,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-27",
+        "record_count": 1,
+        "device_seconds": 45240,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-28",
+        "record_count": 1,
+        "device_seconds": 47520,
+        "payable_seconds": 47700,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-29",
+        "record_count": 1,
+        "device_seconds": 45060,
+        "payable_seconds": 45000,
+        "statuses": "captured"
+      },
+      {
+        "alias": "QP1-E06",
+        "entry_date": "2026-07-31",
+        "record_count": 1,
+        "device_seconds": 40500,
+        "payable_seconds": 40500,
+        "statuses": "captured"
+      }
+    ]
+  }
+}

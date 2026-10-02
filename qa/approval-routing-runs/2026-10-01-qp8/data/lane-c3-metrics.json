@@ -1,0 +1,57 @@
+{
+  "lane": "QP-8 Lane C3 U6/X6 retest",
+  "requestedModelEffort": "gpt-6-luna/high",
+  "metricTool": "tools/e2e/bench/lane-metrics.mjs",
+  "metricToolOutput": {
+    "models": "unavailable",
+    "wallMinutes": "unavailable",
+    "shellCommands": 49,
+    "failedCommands": 15,
+    "scriptReruns": 11,
+    "runScriptsCreated": 0,
+    "runScriptFilesInFolder": 1,
+    "runSqlFilesInFolder": 0,
+    "sharedActionFilesTouched": 0,
+    "sharedActionsUsed": 3,
+    "sharedActionNamesForU6Prefix": [
+      "b2.previewInvoice",
+      "p11.readReadiness",
+      "t2.readApprovalStrip"
+    ],
+    "evidenceForU6Prefix": {
+      "screenshots": 26,
+      "traces": 13,
+      "dataFiles": 0
+    },
+    "businessCases": 2,
+    "commandsPerCase": 25
+  },
+  "manualLaneAudit": {
+    "sharedActionsUsed": 10,
+    "sharedActionNames": [
+      "b2.previewInvoice",
+      "c1.approveSheet",
+      "p11.readReadiness",
+      "t16.approve",
+      "t16.readChanges",
+      "t16.readInbox",
+      "t2.readApprovalStrip",
+      "t2.resubmit",
+      "t2.signAndSend",
+      "t8.createAdjustment"
+    ],
+    "evidence": {
+      "screenshots": 28,
+      "traces": 13,
+      "dataFiles": 0
+    },
+    "evidenceNote": "The metric tool takes one filename prefix. It counted U6 artifacts with prefix u6; two X6 screenshots with prefix x6 were added manually. Action references were read from the existing scripts/u5-u6.ts using its u5-u6 filename prefix.",
+    "nonPassClass": "harness/environment only; no product failure",
+    "harnessNotes": [
+      "Initial tsx invocation used the wrong pnpm package context.",
+      "C2 had already completed U5, so a waiting-inbox read was not applicable.",
+      "T-2 uses Arabic decimal digits/separator and one-decimal display; assertion normalized the presentation.",
+      "P-11 and invoice preview identify an invalidated day as returned; invoice preview is month-wide and retains unrelated approval blockers."
+    ]
+  }
+}

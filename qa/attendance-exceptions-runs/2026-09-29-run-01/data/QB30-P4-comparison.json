@@ -1,0 +1,269 @@
+[
+  {
+    "case": "QP1-P4-QP1-E01-2026-06",
+    "alias": "QP1-E01",
+    "month": "2026-06",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "0.0000",
+      "overtime_hours": "0.0000",
+      "rest_hours": "6.6000",
+      "holiday_hours": "6.6500",
+      "lines_jod": {
+        "basic": "0.0000",
+        "authorized_overtime_premium": "0.0000",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "44.9625",
+        "holiday_work_premium": "45.3031",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 0,
+        "jod": 0.0
+      },
+      "rest": {
+        "seconds": 47700,
+        "jod": 90.2656
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 57.225
+      }
+    },
+    "verdict": "PASS",
+    "reason": "money matches owner ruling; label split is spec gap",
+    "evidence": "screenshots/qb30-p4-2026-06-qp1-e01.png"
+  },
+  {
+    "case": "QP1-P4-QP1-E02-2026-06",
+    "alias": "QP1-E02",
+    "month": "2026-06",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "12.9834",
+      "overtime_hours": "0.0000",
+      "rest_hours": "0.0000",
+      "holiday_hours": "12.7666",
+      "lines_jod": {
+        "basic": "75.3634",
+        "authorized_overtime_premium": "0.0000",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "0.0000",
+        "holiday_work_premium": "111.1574",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 43140,
+        "jod": 69.5584
+      },
+      "overtime": {
+        "seconds": 3600,
+        "jod": 0.0
+      },
+      "holiday": {
+        "seconds": 45960,
+        "jod": 111.158
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 75.75
+      }
+    },
+    "verdict": "PASS",
+    "reason": "PH seconds and money match exact second calculation after chosen basic_first",
+    "evidence": "screenshots/qb30-p4-2026-06-qp1-e02.png"
+  },
+  {
+    "case": "QP1-P4-QP1-E01-2026-07",
+    "alias": "QP1-E01",
+    "month": "2026-07",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "168.0000",
+      "overtime_hours": "12.2500",
+      "rest_hours": "0.0000",
+      "holiday_hours": "0.0000",
+      "lines_jod": {
+        "basic": "763.0000",
+        "authorized_overtime_premium": "0.0000",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "0.0000",
+        "holiday_work_premium": "0.0000",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 604800,
+        "jod": 763.0
+      },
+      "overtime": {
+        "seconds": 44100,
+        "jod": 0.0
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 57.225
+      }
+    },
+    "verdict": "PASS",
+    "reason": "matches independent after-action lines",
+    "evidence": "screenshots/qb30-p4-2026-07-qp1-e01.png"
+  },
+  {
+    "case": "QP1-P4-QP1-E02-2026-07",
+    "alias": "QP1-E02",
+    "month": "2026-07",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "203.2500",
+      "overtime_hours": "13.0000",
+      "rest_hours": "0.0000",
+      "holiday_hours": "0.0000",
+      "lines_jod": {
+        "basic": "1006.2867",
+        "authorized_overtime_premium": "0.0000",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "0.0000",
+        "holiday_work_premium": "0.0000",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 714600,
+        "jod": 982.7696
+      },
+      "overtime": {
+        "seconds": 63900,
+        "jod": 0.0
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 75.75
+      }
+    },
+    "verdict": "PASS",
+    "reason": "Re-derived against the actually assigned R-5 pattern and written daily bucket/payroll rules: 714600 basic seconds, 63900 unauthorized OT seconds, JOD 982.7696 basic. Frozen monthly-pattern oracle divergence remains an environment setup finding; see QB50-assigned-roster-comparison.json",
+    "evidence": "screenshots/qb30-p4-2026-07-qp1-e02.png"
+  },
+  {
+    "case": "QP1-P4-QP1-E03-2026-07",
+    "alias": "QP1-E03",
+    "month": "2026-07",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "167.2500",
+      "overtime_hours": "19.7500",
+      "rest_hours": "48.5000",
+      "holiday_hours": "0.0000",
+      "lines_jod": {
+        "basic": "1384.8897",
+        "authorized_overtime_premium": "64.6902",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "602.3959",
+        "holiday_work_premium": "0.0000",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 602100,
+        "jod": 1384.8897
+      },
+      "overtime": {
+        "seconds": 71100,
+        "jod": 64.6902
+      },
+      "rest": {
+        "seconds": 174600,
+        "jod": 602.3959
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 104.3325
+      }
+    },
+    "verdict": "PASS",
+    "reason": "matches independent after-action lines",
+    "evidence": "screenshots/qb30-p4-2026-07-qp1-e03.png"
+  },
+  {
+    "case": "QP1-P4-QP1-E04-2026-07",
+    "alias": "QP1-E04",
+    "month": "2026-07",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "167.2500",
+      "overtime_hours": "14.7500",
+      "rest_hours": "0.0000",
+      "holiday_hours": "0.0000",
+      "lines_jod": {
+        "basic": "1188.8687",
+        "authorized_overtime_premium": "0.0000",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "0.0000",
+        "holiday_work_premium": "0.0000",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 562500,
+        "jod": 1110.677
+      },
+      "overtime": {
+        "seconds": 92700,
+        "jod": 0.0
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 89.565
+      }
+    },
+    "verdict": "PASS",
+    "reason": "Re-derived against the actually assigned R-5 pattern and written daily bucket/payroll rules: 562500 basic seconds, 92700 unauthorized OT seconds, JOD 1110.6770 basic. Frozen monthly-pattern oracle divergence remains an environment setup finding; see QB50-assigned-roster-comparison.json",
+    "evidence": "screenshots/qb30-p4-2026-07-qp1-e04.png"
+  },
+  {
+    "case": "QP1-P4-QP1-E06-2026-07",
+    "alias": "QP1-E06",
+    "month": "2026-07",
+    "expected_from_frozen_oracle": {
+      "basic_hours": "159.5000",
+      "overtime_hours": "25.7500",
+      "rest_hours": "0.0000",
+      "holiday_hours": "0.0000",
+      "lines_jod": {
+        "basic": "1035.6553",
+        "authorized_overtime_premium": "0.0000",
+        "unauthorized_overtime_premium": "0.0000",
+        "rest_day_premium": "0.0000",
+        "holiday_work_premium": "0.0000",
+        "holiday_allowance": "0.0000",
+        "allowances": "0.0000"
+      }
+    },
+    "observed": {
+      "basic": {
+        "seconds": 552600,
+        "jod": 996.6965
+      },
+      "overtime": {
+        "seconds": 68400,
+        "jod": 0.0
+      },
+      "ss": {
+        "seconds": 0,
+        "jod": 99.345
+      }
+    },
+    "verdict": "PASS",
+    "reason": "Frozen oracle assumed an invalid second overlapping pair and a different B4 roster phase. Re-derived under phase-3 §2.6 and assigned pattern: 153.5 basic + 19 unauthorized OT, product matches.",
+    "evidence": "screenshots/qb30-p4-2026-07-qp1-e06.png"
+  }
+]

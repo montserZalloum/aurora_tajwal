@@ -1,0 +1,1 @@
+[{"from_hours" : 12.5000000000000000, "to_hours" : 13.5000000000000000, "reason" : "RC-13", "effective_date" : "2026-07-08", "actor_recorded" : true, "at_amman" : "2026-09-29 20:41:02"}]
