@@ -35,3 +35,21 @@ packages/*/dist/
 !.env.example
 .data/
 .e2e-artifacts/
+
+# QA run outputs (local only, never pushed)
+qa/full-lifecycle-runs/2026-09-25-run-01/verification-2026-09-26/
+qa/full-lifecycle-runs/2026-09-27-run-02/
+qa/gap-retests/
+qa/rules-engine-runs/
+
+# QA run binary evidence (traces/screenshots stay local; reports and scripts are committed)
+qa/approval-routing-runs/**/*.zip
+qa/approval-routing-runs/**/*.png
+qa/attendance-exceptions-runs/**/*.zip
+qa/attendance-exceptions-runs/**/*.png
+qa/full-lifecycle-runs/2026-09-30-run-03/**/*.zip
+qa/full-lifecycle-runs/2026-09-30-run-03/**/*.png
+
+# Obsidian vault state
+docs/**/.obsidian/
+docs/**/.smart-env/

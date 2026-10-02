@@ -14,11 +14,12 @@ Choose the cheapest configuration that is still adequate for THAT task; decide i
 | Config | Use for |
 |---|---|
 | `gpt-6-luna` / `high` | **Default for routine work:** deterministic UI flows, running existing `@tajwal/e2e` actions, scenario execution where the actions exist, evidence collection, porting a flow into the action library following an existing pattern, simple fixes, repetitive QA. |
-| `gpt-6-sol` / `medium` | Stronger debugging: designing a NEW Playwright flow/action for a screen nobody automated, understanding unfamiliar code/UI behaviour, investigating product-vs-harness failures, ambiguous results, adjudicating a mismatch against the oracle, implementation fixes with real reasoning. |
-| `gpt-6-luna` / `max` | **Exceptional only** — when deeper reasoning is genuinely needed and sol/medium is insufficient (e.g. a subtle payroll-rule oracle nobody can reproduce). Never because the task is "important". |
+| `gpt-6-luna` / `max` | Stronger debugging: designing a NEW Playwright flow/action for a screen nobody automated, understanding unfamiliar code/UI behaviour, investigating product-vs-harness failures, ambiguous results, adjudicating a mismatch against the oracle, implementation fixes with real reasoning. |
 
-- **Escalate, don't grind:** if a luna/high lane fails the same step 3 times for a reasoning/debugging reason, or reports it cannot tell harness from product, resume it (same thread, `--session <threadId>`) on sol/medium. A lane already running is left on its model unless it is stuck.
-- Split a mixed job into lanes by difficulty (e.g. sol/medium builds the first action for a new screen; luna/high then runs the 20 cases with it).
+No sol models (owner, 30 Sep): neither `gpt-6.1-sol` nor `gpt-6-sol`.
+
+- **Escalate, don't grind:** if a luna/high lane fails the same step 3 times for a reasoning/debugging reason, or reports it cannot tell harness from product, resume it (same thread, `--session <threadId>`) on luna/max. A lane already running is left on its model unless it is stuck.
+- Split a mixed job into lanes by difficulty (e.g. luna/max builds the first action for a new screen; luna/high then runs the 20 cases with it).
 - Dispatch mechanics: `node ~/.codex/skills/codex-delegate/scripts/relay.mjs --brief <file> --cd <dir> --model <m> --effort <e> --sandbox danger-full-access --timeout <t> --out-dir <lane>` under `nohup … & disown` (localhost DB/API needs danger-full-access).
 
 ## 2. Business actions, not one-off scripts

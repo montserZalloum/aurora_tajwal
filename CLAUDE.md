@@ -43,20 +43,11 @@ This project is indexed by GitNexus as **aurora_tajwal** (62283 symbols, 142290 
 
 <!-- gitnexus:end -->
 
-# Code lookup order (owner, 30 Sep 2026)
-
-For a plain-language "where is X handled / defined / enforced" question, this order overrides the GitNexus block's `query` rule above (benchmark: GitNexus `query` found 1 of 10 such questions; see `.claude/skills/jev-explore/SKILL.md`):
-
-1. **Jev** — `node .claude/skills/jev-explore/jev-explore.mjs "<question>" --top 5`.
-2. **Read the top 5** and answer from them; never answer from the ranking alone.
-3. **Explore** agent if those files don't answer it.
-4. **GitNexus `context` / `impact`** once the symbol or area is known, and always before an edit, as the block above requires. Use GitNexus `query` only with keyword-style searches.
-
 GitNexus no longer rebuilds on a Stop hook; rebuild by hand with `node .gitnexus/run.cjs analyze --embeddings 0` when the index is stale.
 
-# QA orchestration — standing rules (owner, 29 Sep 2026)
+# QA orchestration — standing rules (owner, 29 Sep 2026; sol dropped for gpt-6-luna/max 30 Sep)
 
 When you plan, delegate or review Tajwal QA (lifecycle runs, QP-n programmes, fix retests), load `.claude/skills/tajwal-qa-orchestration/SKILL.md` first. Core rules:
-- **Choose the worker model per delegated task yourself:** `gpt-6-luna/high` for routine execution with existing actions, porting, evidence, simple fixes; `gpt-6-sol/medium` for new flows/actions, unfamiliar UI/code, product-vs-harness or oracle investigation; `gpt-6-luna/max` only when deeper reasoning is genuinely required. Escalate a luna/high lane that fails the same step 3× for reasoning reasons to sol/medium (same thread). State the choice and reason per lane.
+- **Choose the worker model per delegated task yourself:** `gpt-6-luna/high` for routine execution with existing actions, porting, evidence, simple fixes; `gpt-6-luna/max` for new flows/actions, unfamiliar UI/code, product-vs-harness or oracle investigation. No sol models (neither gpt-6.1-sol nor gpt-6-sol). Escalate a luna/high lane that fails the same step 3× for reasoning reasons to luna/max (same thread). State the choice and reason per lane.
 - **QA lanes use `@tajwal/e2e/actions`** (`tools/e2e/ACTIONS.md`); reuse before rewrite; missing reusable actions are added to the library and merged to main after review.
 - **Evidence proportionality**, **harness vs product classification**, and **no loss of business coverage** — as in the skill.

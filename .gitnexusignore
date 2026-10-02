@@ -1,0 +1,2 @@
+# GitNexus reads only root ignore files; mirror nested build outputs here.
+app/dist-print/
