@@ -108,18 +108,23 @@ async function seedBillableDay() {
 describe('PD-673 WS-C3 · an open segment_conflict holds the billing lines, and a rerun releases them', () => {
   it('holds the contested record’s lines with reason segment_conflict, and prices them again after the item is resolved', async () => {
     const { subject, record } = await seedBillableDay()
-    // Approve the day FIRST, then open the conflict. Opening it first makes the day
-    // un-approvable — the open item is part of fingerprint v2, and PD-656's gate then leaves the
-    // record unpriced, so the run emits no lines at all and the hold is never exercised. Approving
-    // first is also the real order: the company approved the day, and the device contradicted it
-    // afterwards.
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    // Open the conflict, THEN approve. The order matters and it is the product's own: the open
+    // item is part of fingerprint v2, so a day that collected a conflict after its approval is
+    // `changed_after_approval` and PD-656 leaves it unpriced — the run emits NO lines at all and
+    // the hold is never exercised. The supervisor therefore reviews and approves the contested day
+    // AS IT IS, conflict and all; that approval captures the conflict ids, the day becomes
+    // current, and billing prices the lines and HOLDS them. Approving first would test nothing:
+    // the run would simply refuse.
     const conflictId = await openConflictFor(
       subject.org.legalEntityId,
       subject.person.id,
       subject.org.openDepartmentId,
       subject.org.siteId,
     )
+    // Two passes, as everywhere else: the first re-checks and approves, the second captures the
+    // conflict ids the first pass's snapshot predates.
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
 
     // RUN 1 — the conflict is open.
     await createBillingRunService().start(
@@ -169,6 +174,13 @@ describe('PD-673 WS-C3 · an open segment_conflict holds the billing lines, and 
       [conflictId, resolverRows[0]!.id],
     )
 
+    // RESOLVING CHANGED THE DAY AGAIN — the conflict ids leave the fingerprint, so the approval
+    // is stale once more and the rerun needs the day's re-approval, exactly as it needed one when
+    // the conflict opened. A release that needed no re-approval would mean the run had never
+    // really been gated.
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+
     // RUN 2 — the release. There is no release service: the run's SNAPSHOT re-reads the open
     // items, the resolved one drops out, and the lines price. That is the whole story, and it is
     // why this asserts a rerun rather than a fix-up.
@@ -212,13 +224,14 @@ describe('PD-673 WS-C3 · an open segment_conflict holds the billing lines, and 
     // nothing in the payroll tables» — would stop holding.
     const before = await payrollRowHash()
     const { subject } = await seedBillableDay()
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await openConflictFor(
       subject.org.legalEntityId,
       subject.person.id,
       subject.org.openDepartmentId,
       subject.org.siteId,
     )
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),
