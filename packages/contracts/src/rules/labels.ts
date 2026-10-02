@@ -159,6 +159,10 @@ export const COMPLETENESS_PARAMETER_NAMES = [
   'to_year',
   'up_to',
   'work_class',
+  // PD-673: grace_policy's shift-grouping tolerances (WS-C2) and ss_policy's counted entitled states (WS-X1).
+  'shift_grouping_tolerance',
+  'split_break_max',
+  'counted_entitled_states',
 ] as const
 export type CompletenessParameterName = (typeof COMPLETENESS_PARAMETER_NAMES)[number]
 
@@ -185,6 +189,9 @@ export const COMPLETENESS_PARAMETER_LABEL_AR = {
   noise_pair_minutes: 'دقائق زوج الضجيج',
   max_span_hours: 'الحد الأقصى للامتداد بالساعات',
   pairing_window_hours: 'نافذة الاقتران بالساعات',
+  // PD-673 (WS-C2): the shift-grouping rule's two tolerances (study §16).
+  shift_grouping_tolerance: 'سماحية ضم الفترة إلى وردية اليوم بالساعات',
+  split_break_max: 'أقصى استراحة بين فترتي الوردية الواحدة بالساعات',
   roster_mismatch_tolerance_hours: 'حد تعارض الروستر الشهري بالساعات',
   bonus_multiplier: 'مضاعف البدل',
   fixed_hours_per_day: 'الساعات الثابتة في اليوم',
@@ -243,6 +250,8 @@ export const COMPLETENESS_PARAMETER_LABEL_AR = {
   fallback: 'البديل',
   min_distinct_days: 'أدنى أيام متميزة',
   day_threshold: 'حد الأيام',
+  // PD-673 (WS-X1): which entitled non-attended days count as SS days (study §12.3).
+  counted_entitled_states: 'الأيام المستحقة التي تُحسب في الضمان',
   first_month_threshold: 'حد الشهر الأول',
   threshold_operator: 'عامل المقارنة',
   employee_rate: 'معدل الموظف',
