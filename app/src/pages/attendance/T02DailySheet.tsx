@@ -858,6 +858,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             edit: TESTIDS.t2.segmentEdit,
                             exempt: TESTIDS.t2.exemptRow,
                             deviceLink: TESTIDS.t2.deviceLink,
+                            splitOpen: TESTIDS.t2.segmentSplitOpen,
                           }}
                           onAccept={(draft) => {
                             acceptSegments(entry, draft)

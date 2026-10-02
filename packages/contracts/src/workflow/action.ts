@@ -205,6 +205,24 @@ export const dailySheetWorkerApprovalRowSchema = z.strictObject({
    * `[]` for a legacy totals-only row, for the reason on `GridCell.segments`.
    */
   segments: z.array(attendanceSegmentSchema),
+  /**
+   * PD-673 R9, study §12.0/§12.1: is this worker FIXED-PAY EXEMPT on this day? A fixed-pay
+   * contract needs no segments (R1: attendance is not required of it), so it reaches the
+   * approval inbox with `segments: []` and real hours — the same shape as a legacy
+   * totals-only capture, and a supervisor reading two rows side by side cannot tell «his pay
+   * is not measured by the clock» from «nobody timed him». So the row says which one it is,
+   * and the screen prints «معفى من البصمة» (never a blank cell, never an enum key).
+   *
+   * THE SAME PREDICTED VERDICT T-9's print reads (`DailySheetPrintRow.contract_exempt`), read
+   * through §12.0's ONE dated per-contract predicate `isFixedPayExempt` — the person flag AND
+   * `pay_rate_kind = 'monthly'` AND the `fingerprint_exempt_policy` RESOLVED FOR THAT DATE.
+   * It is per CONTRACT: a person exempt on a monthly contract is attendance-based on a
+   * يوميات one, and the flag alone decides nothing.
+   *
+   * `false` is also «could not be proven»: the predicate never grants an exemption it could
+   * not establish, so absence from the verdict map reads as `false` rather than as unknown.
+   */
+  contract_exempt: z.boolean(),
 })
 export type DailySheetWorkerApprovalRow = z.infer<typeof dailySheetWorkerApprovalRowSchema>
 

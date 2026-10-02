@@ -393,10 +393,15 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
     // PD-673 R1: the rule's version LEADS the digest, so a stored value names the rule that
     // produced it. A bare 64-hex value is version 1 — the shape a tablet provisioned before the
     // segment model holds, and the one `rosterHashVersion` refuses to call current.
+    //
+    // The version is 3 as of WS-E6: R9's `contract_exempt` joined the canonical tuple, so a
+    // policy that changed whether a man needs clocks invalidates a queued capture even when the
+    // roster itself is untouched. Every slice stored under `v2` is now «must refresh» through
+    // the unchanged `rosterHashVersion` → `sliceHashIsCurrent` path.
     expect(
       one.roster_version_hash,
       'PD-673 R1: the hash is `<version>:<sha-256>`, never a bare digest',
-    ).toMatch(/^v2:[0-9a-f]{64}$/)
+    ).toMatch(/^v3:[0-9a-f]{64}$/)
     expect(two.roster_version_hash).toBe(one.roster_version_hash)
     expect(two.reference_slice_id).not.toBe(one.reference_slice_id)
 

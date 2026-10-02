@@ -157,7 +157,7 @@ export function sliceStaleness(
  * is the only place a disagreement can be reported. The alternative — treat the old copy as
  * authoritative — is the silent-trust failure the whole slice mechanism exists to prevent.
  */
-export const ROSTER_VERSION_HASH_VERSION = 2
+export const ROSTER_VERSION_HASH_VERSION = 3
 
 /**
  * PD-306's digest, carrying the rule's version, in the SPELLING THIS BRANCH ALREADY USED for
@@ -199,6 +199,19 @@ export function rosterVersionHashFor(rows: readonly SliceRosterDay[]): string {
       row.source,
       row.suggested_seconds?.seconds ?? null,
       row.suggested_segments?.map((segment) => `${segment.in_at}|${segment.out_at}`).join(';') ?? null,
+      // PD-673 R9, WS-E6: the exempt flag is HASHED, and this is why the version went to 3.
+      // A roster and a slice can be byte-identical in every field above while disagreeing about
+      // whether this man needs clocks at all: the flag lives in CONFIGURATION (the person flag,
+      // the contract's pay kind, the dated `fingerprint_exempt_policy` — §12.0), not in the
+      // roster. So a capture queued against a slice that called the day a normal one is
+      // re-validated once the policy says otherwise, which is the whole point of the version:
+      // an unplugged tablet must never file hours for a contract that does not need them.
+      //
+      // THE PRICE, PAID ONCE AND ON PURPOSE. Bumping makes every slice stored under `v2`
+      // «MUST REFRESH» through the path above — `rosterHashVersion` reads the version out of
+      // the value and `sliceHashIsCurrent` compares it, so an old hash is never «equal» and
+      // never silently trusted. It is re-fetched on next connect; nothing is migrated.
+      row.contract_exempt,
     ])
     .toSorted((a, b) =>
       a[0] === b[0]

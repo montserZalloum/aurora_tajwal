@@ -50,6 +50,7 @@ function row(over: Partial<SliceRosterDay> = {}): SliceRosterDay {
     date: DAY,
     version: null,
     suggested_segments: [segment('08:00', '16:00')],
+    contract_exempt: false,
     ...over,
   }
 }
@@ -97,13 +98,29 @@ describe('rosterVersionHashFor — PD-306 as amended by PD-673 R1', () => {
     expect(rosterVersionHashFor([row({ source: 'override' })])).not.toBe(base)
   })
 
+  it('changes when the EXEMPT flag moves — WS-E6 added `contract_exempt`, so the version went to 3', () => {
+    // PD-673 R9 / §12.0. The flag lives in CONFIGURATION, not in the roster: the person flag,
+    // the contract's pay kind and the dated `fingerprint_exempt_policy`. A slice can therefore
+    // be byte-identical in every other column and still disagree about whether this man needs
+    // clocks at all — and a capture queued against the one that said he does is re-validated,
+    // rather than the tablet filing hours for a contract that does not need them.
+    const ordinary = rosterVersionHashFor([row()])
+    const exempt = rosterVersionHashFor([row({ contract_exempt: true })])
+    expect(
+      ordinary,
+      'the exempt flag is not hashed — a policy that changed between two slice cuts produces ' +
+        'identical hashes, so the stale one is treated as current and the tablet files hours for ' +
+        'a fixed-pay exempt contract',
+    ).not.toBe(exempt)
+  })
+
   it('carries the rule version IN FRONT of the digest, so a stored hash names the rule that made it', () => {
     const hash = rosterVersionHashFor([row()])
     expect(
       hash,
       'the `v<N>:` prefix is the spelling this branch already uses for a versioned hash with ' +
         'no column for the version (`approved_fingerprint`), and the digest is still bare',
-    ).toMatch(/^v2:[0-9a-f]{64}$/)
+    ).toMatch(/^v3:[0-9a-f]{64}$/)
     expect(
       hash.slice(`v${ROSTER_VERSION_HASH_VERSION}:`.length),
       'the digest itself is still PD-306\'s bare sha-256 — 64 lowercase hex characters',
@@ -118,8 +135,8 @@ describe('rosterHashVersion — the old-version path, and what it may never be r
     expect(sliceHashIsCurrent(current)).toBe(true)
     // A future build's hash is a version this one can name and must not accept: equality
     // between two rules is not a thing, so «not mine» is the only honest answer.
-    expect(rosterHashVersion('v3:deadbeef')).toBe(3)
-    expect(sliceHashIsCurrent('v3:deadbeef')).toBe(false)
+    expect(rosterHashVersion('v4:deadbeef')).toBe(4)
+    expect(sliceHashIsCurrent('v4:deadbeef')).toBe(false)
   })
 
   it('reads a PRE-VERSION hash as undated, never as version 1 and never as current', () => {

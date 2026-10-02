@@ -311,6 +311,35 @@ const REASON_CODE_ROW: ReasonCodeRow = {
   retired_at: null,
 }
 
+// ── the session (`GET /api/auth/me`) — the «راجع البصمة» permission gate ─────
+//
+// T-6 is `attendance.punch.manage` (`nav/screens.ts:132`) and that one code guards all three
+// punch routes (`punches.controller.ts:29,41,62`), so the link into T-6 is offered only to a
+// caller who holds it (`matrix.ts`: `site_supervisor`/`site_manager`/`project_manager` do,
+// `department_head` does not — `WORKFLOWS.md:706`). Mirrors `MeResponse`
+// (`app/src/api/auth.ts`); the stubbed route is the shell's own bootstrap, never a new one.
+
+const ME_PUNCH_MANAGER = {
+  user: { id: '01USER000000000000T03PM1', login: 'pm@tajwal.jo', display_name: 'مدير المشروع' },
+  realm: 'staff',
+  roles: ['project_manager'],
+  // matrix.ts: project_manager holds `attendance.punch.manage` — T-6 is open to them.
+  permissions: ['attendance.punch.manage'],
+  scopes: [],
+  field_visibility: {},
+}
+
+/** matrix.ts: `department_head` is DENIED `attendance.punch.manage` — the gap the link must
+ *  not paper over: a supervisor who reads a week would only be refused at T-6's route. */
+const ME_WITHOUT_PUNCH_MANAGE = {
+  ...ME_PUNCH_MANAGER,
+  user: { id: '01USER000000000000T03DH1', login: 'dh@tajwal.jo', display_name: 'رئيس القسم' },
+  roles: ['department_head'],
+  permissions: [],
+}
+
+const ME_PATH = /^\/api\/auth\/me$/
+
 // ── the fetch stub (PD-164 / A.6) ────────────────────────────────────────────
 
 type Reply = { status?: number; body: unknown }
@@ -426,7 +455,7 @@ async function waitForGridRequest(): Promise<void> {
   )
 }
 
-function mount() {
+function mount(me: typeof ME_PUNCH_MANAGER = ME_PUNCH_MANAGER) {
   // PD-286 (see the header note) — the wired toolbar's catalogue, served BEFORE render:
   // the site/department pickers read GET /api/sites and /api/sites/{id}/departments, and
   // the cell editor's reason picker reads GET /api/reason-codes. `serve` unshifts, so
@@ -437,6 +466,10 @@ function mount() {
     body: { rows: [DEPARTMENT_ROW], total_row_count: 1, totals: {} },
   })
   serve('GET', /^\/api\/reason-codes/, { body: { rows: [REASON_CODE_ROW], total_row_count: 1, totals: {} } })
+  // The session the «راجع البصمة» gate reads. Served LAST so it answers ahead of anything a
+  // test registered before calling mount(); `/api/auth/me` overlaps none of the routes above,
+  // so this only decides WHICH caller T-3 sees — the default may open T-6, a test may not.
+  serve('GET', ME_PATH, { body: me })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <QueryClientProvider client={client}>
@@ -719,6 +752,9 @@ function serveWeekWithSegments() {
         source: 'آلي',
         segments: [segmentOf('PAIR-DEV-1', `${DEVICE_DAY}T06:00:00+03:00`, `${DEVICE_DAY}T15:30:00+03:00`, 'device')],
         segment_count: 1,
+        // The week T-2/T-3 point at T-6 for: the device's punch is still unreconciled against
+        // the approved day, so this is the cell whose «راجع البصمة» door matters.
+        has_open_evidence: true,
       },
       [dayOf(EXEMPT_DAY)]: { contract_exempt: true },
     }),
@@ -879,5 +915,85 @@ describe('PD-673 R1 — tapping a week cell corrects the day\'s SEGMENTS', () =>
     expect(link.textContent).toContain('راجع البصمة')
     expect(link.getAttribute('href')).toBe('/attendance/punch-inspector')
     expect(callsTo('POST', MANUAL_PATH), 'a device day wrote a manual entry').toHaveLength(0)
+  })
+})
+
+// ── who may be sent to T-6 (`attendance.punch.manage`) ──────────────────────
+//
+// §20's T-3 row is "same as T-2, weekly", and T-2 hands `SegmentCell` the T-6 route only for
+// a day it may offer. T-3 states the same rule on its own note: «راجع البصمة» is a door to a
+// screen that is `attendance.punch.manage` (`nav/screens.ts:132`) and whose three punch
+// routes carry that guard (`punches.controller.ts:29,41,62`). A caller without it must not
+// be shown a control whose only outcome is a refusal — and must not trigger a punch query
+// that would 403. Read from the shell's own `GET /auth/me`, the read every other attendance
+// screen uses (T-5, T-6, T-7, T-8); no new endpoint, no new permission string.
+
+describe('PD-673 R7 — «راجع البصمة» is offered only to a caller with `attendance.punch.manage`', () => {
+  /** Open the read-only note on the device day, the same way the test above does. */
+  async function openDeviceNote(): Promise<void> {
+    const deviceCell = await waitFor(() => {
+      const found = cellIn(DEVICE_DAY).querySelector(`[data-testid="${TESTIDS.t3.segmentCell}"]`)
+      if (!found) throw new Error(`the ${DEVICE_DAY} device day shows no IN–OUT on screen`)
+      return found
+    })
+    fireEvent.click(deviceCell)
+    // The note is a dialog; its cancel button is how every dialog in this file is recognised.
+    await screen.findByTestId(TESTIDS.dialog.cancel)
+  }
+
+  it('shows the link to a caller who HOLDS `attendance.punch.manage`, on a day with open evidence', async () => {
+    serveWeekWithSegments()
+    mount(ME_PUNCH_MANAGER)
+    await waitForGridRequest()
+
+    // The gate reads a REAL permission: a control that works without ever asking who the
+    // caller is would also work for someone T-6 refuses.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', ME_PATH).length,
+        'T-3 never asked for GET /api/auth/me — the link cannot be reading a permission it never fetched',
+      ).toBeGreaterThan(0),
+    )
+
+    await openDeviceNote()
+
+    // `findByTestId` WAITS: the link may only appear once the session has answered, so this
+    // passing is itself the proof that the permission decides it.
+    const link = await screen.findByTestId(T3_DEVICE_LINK)
+    expect(link.textContent).toContain('راجع البصمة')
+    expect(link.getAttribute('href')).toBe('/attendance/punch-inspector')
+  })
+
+  it('hides the link from a caller WITHOUT it — the note still reads, the door does not open', async () => {
+    serveWeekWithSegments()
+    mount(ME_WITHOUT_PUNCH_MANAGE)
+    await waitForGridRequest()
+
+    await waitFor(() =>
+      expect(
+        callsTo('GET', ME_PATH).length,
+        'T-3 never asked for GET /api/auth/me — the link cannot be hiding itself on a permission it never fetched',
+      ).toBeGreaterThan(0),
+    )
+
+    await openDeviceNote()
+
+    // R7 still stands for this caller: the clocks are evidence and are shown read-only. What
+    // is withheld is the way to T-6 — a screen this caller may not open, so a link here would
+    // only ever end in a refusal.
+    expect(
+      screen.queryByTestId(T3_DEVICE_LINK),
+      'a caller without attendance.punch.manage was offered the T-6 door',
+    ).toBeNull()
+    expect(
+      screen.queryByText('أوقات البصمة — لا تُكتب من هنا'),
+      'the device day\'s own read-only note disappeared with the link — R7 shows the evidence to everyone',
+    ).not.toBeNull()
+
+    // And nothing was asked for on the way: a punch query fired for this caller would 403.
+    expect(
+      callsTo('GET', /^\/api\/punches(\?|$)/),
+      'T-3 fired a punch query for a caller who may not read punches',
+    ).toHaveLength(0)
   })
 })

@@ -38,6 +38,11 @@ import {
   type SuggestedSegmentsForDay,
 } from '../../operations/attendance/index.js'
 import { rosterDays, suggestedSeconds } from '../../operations/rostering/index.js'
+// PD-673 R9: the offline slice's own exempt signal. The SAME batched predicate T-9's print
+// reads (`daily-sheet.service.ts:597-610`) and the grid reads (`grid.service.ts:209`), reached
+// through the attendance index — one predicate, three surfaces, no second spelling.
+import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
+import { segmentKey } from '../../operations/attendance/segments/effective-segments.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
@@ -1637,6 +1642,17 @@ export class PgSyncService implements SyncService {
       suggestedByDate.set(date, await suggestedSegmentsForDate(suggestionKeyed, date))
     }
 
+    // PD-673 R9, and the reason T-10 can grey a row out rather than offering it a clock: the
+    // slice now carries the same dated, per-contract verdict the grid and the signed print read.
+    // BATCHED over the same population, for the same reason as `grid.service.ts:209` — the naive
+    // spelling asks once per contract-day and re-reads the contract and the policy every time,
+    // which on a seven-day tablet slice is hundreds of round trips for a boolean.
+    const exemptVerdicts = await fixedPayExemptVerdicts(
+      contracts.map((contract) => contract.employment_contract_id),
+      dates[0] ?? '',
+      dates[dates.length - 1] ?? '',
+    )
+
     for (const contract of contracts) {
       for (const date of dates) {
         if (
@@ -1676,6 +1692,10 @@ export class PgSyncService implements SyncService {
           record_id: record?.id ?? null,
           date,
           version: record?.version ?? null,
+          // Absent from the map is NOT exempt: «could not prove it» reads as `false`, the same
+          // rule the grid and the print follow (`daily-sheet.service.ts:655-658`).
+          contract_exempt:
+            exemptVerdicts.get(segmentKey(contract.employment_contract_id, date))?.exempt ?? false,
         })
       }
     }

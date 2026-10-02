@@ -7,7 +7,9 @@ import {
   SEGMENT_ORIGIN_AR,
   ammanClockOf,
   emptyDraft,
+  inlineActionOf,
   isRowEditable,
+  isSplitDay,
   segmentRowModel,
   segmentSummaryAr,
   type SegmentDraft,
@@ -63,6 +65,8 @@ export function SegmentCell({
     edit: string
     exempt: string
     deviceLink: string
+    /** A split day (§16/D7): the read-only periods strip whose Enter/tap opens the sheet. */
+    splitOpen: string
   }
   /** Enter/tap on a prefilled pair — `POST /attendance/manual` with `accepted_suggestion`. */
   onAccept: (draft: SegmentDraft) => void
@@ -76,7 +80,27 @@ export function SegmentCell({
 }) {
   const model = segmentRowModel({ contractExempt, segments, suggestion, hasRecord, timesUnknown })
   const summary = segmentSummaryAr(model)
-  const editable = isRowEditable(model) && !locked && !pending
+  // §16/D7: a split day has no inline editor. The fast path writes ONE pair and the write
+  // REPLACES the day's segment set, so a two-period row that took that path would drop a
+  // period with no warning — the guard `isSplitDay` names, and the reason the row below renders
+  // its periods as text and sends Enter to the sheet instead.
+  const split = isSplitDay(model)
+  const editable = isRowEditable(model) && !split && !locked && !pending
+  const enterAction = inlineActionOf(model)
+
+  /**
+   * ENTER / TAP, routed rather than written twice.
+   *
+   * `open-sheet` is the whole contract of a split day: the sheet opens prefilled with EVERY
+   * period, and nothing is written until the supervisor saves it there. A day that fits one
+   * pair keeps the fast path — the tablet has no «حفظ» on the cell and a supervisor clearing
+   * 60 prefilled rows should never have to leave the one he is in.
+   */
+  function act(draft: SegmentDraft) {
+    if (locked || pending) return
+    if (enterAction === 'open-sheet') onEdit()
+    else onAccept(draft)
+  }
 
   // The prefilled pair a single Enter accepts: the cell's own segments when it has them, the
   // roster's proposal when it does not. NEVER a device's — those two states are read-only.
@@ -163,6 +187,41 @@ export function SegmentCell({
             </a>
           )}
         </div>
+      ) : split ? (
+        // A SPLIT DAY (§16/D7), and the one branch where the two clocks are NOT an editing
+        // target. The periods are shown as the fact they are — «08:00 – 12:00 · 14:00 – 18:00»
+        // — and the row's one act is the pencil/Enter, which opens the sheet holding both.
+        // Rendering an editable pair here is the data loss: the fast path sends ONE segment and
+        // the server REPLACES the day's set, so the afternoon would vanish on the next Enter.
+        <div className="flex flex-col items-center gap-1">
+          <button
+            type="button"
+            data-testid={testIds.splitOpen}
+            data-row-key={rowKey}
+            onClick={() => act(emptyDraft())}
+            onKeyDown={(e) => {
+              // The on-screen keyboard's Enter is not reliably a synthesized click on every
+              // tablet browser, and the fast path this row replaces handles Enter explicitly —
+              // so the sheet's own trigger does too. `Space` is the button's other native key.
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                act(emptyDraft())
+              }
+            }}
+            className="num flex min-h-[44px] items-center justify-center gap-1 rounded border border-dashed border-purple-300 bg-purple-50/40 px-1 text-[11px] font-bold text-slate-700"
+          >
+            {(model.segments.length > 0 ? model.segments : model.suggestion).map((period, i) => (
+              <span key={i} className="flex items-center gap-1">
+                {i > 0 && <span className="text-slate-400">·</span>}
+                {ammanClockOf(period.in_at)} – {ammanClockOf(period.out_at)}
+                {'crosses_midnight' in period && period.crosses_midnight && (
+                  <MoonStar className="w-3 h-3 text-indigo-500" />
+                )}
+              </span>
+            ))}
+          </button>
+          <span className="text-[10px] text-slate-500">فترات اليوم — عدّلها من شاشة الفترات</span>
+        </div>
       ) : draft !== null || model.state === 'blank' ? (
         <div className="flex items-center gap-1.5">
           <input
@@ -178,7 +237,7 @@ export function SegmentCell({
             onKeyDown={(e) => {
               // ENTER ON EITHER CLOCK IS THE SAME ACT. The tablet keyboard has no «حفظ», and a
               // supervisor moving down a column of 60 rows should never have to leave the cell.
-              if (e.key === 'Enter') { e.preventDefault(); if (editable) onAccept(current) }
+              if (e.key === 'Enter') { e.preventDefault(); act(current) }
             }}
             className="num w-[5.5rem] min-h-[44px] text-center text-sm font-bold border border-slate-300 rounded bg-white disabled:bg-slate-100 disabled:text-slate-400"
           />
@@ -192,7 +251,7 @@ export function SegmentCell({
             value={current.out_at}
             onChange={(e) => setTyped({ ...current, out_at: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); if (editable) onAccept(current) }
+              if (e.key === 'Enter') { e.preventDefault(); act(current) }
             }}
             className="num w-[5.5rem] min-h-[44px] text-center text-sm font-bold border border-slate-300 rounded bg-white disabled:bg-slate-100 disabled:text-slate-400"
           />
@@ -201,7 +260,16 @@ export function SegmentCell({
         <span data-testid={testIds.display} className="text-[11px] text-slate-400">—</span>
       )}
 
-      {editable && (
+      {split ? (
+        <IconButton
+          data-testid={testIds.edit}
+          icon={<Pencil className="w-3.5 h-3.5" />}
+          touch
+          disabled={locked || pending}
+          title="تعديل الفترات"
+          onClick={onEdit}
+        />
+      ) : editable ? (
         <IconButton
           data-testid={testIds.edit}
           icon={<Pencil className="w-3.5 h-3.5" />}
@@ -209,7 +277,7 @@ export function SegmentCell({
           title="تعديل الأوقات"
           onClick={onEdit}
         />
-      )}
+      ) : null}
 
       {summary !== null && (
         <span className="text-[10px] text-slate-500 text-center leading-tight">{summary}</span>

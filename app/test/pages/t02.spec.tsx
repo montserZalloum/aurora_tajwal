@@ -424,15 +424,42 @@ function totalsOf(actual: string): GridTotals {
  * (grid.ts:50-56 — «hours are strings with 1 dp», a server obligation), not the screen's —
  * nowhere in `T02DailySheet.tsx` itself does an hours value get parsed back into a number.
  */
+/**
+ * PD-673 R1 / §16 — the ONE switch that turns a cell into a two-period day, for the split-shift
+ * guard. A supervisor's own two segments (R1's `supervisor_typed`), because the case under test is
+ * the one where the inline fast path is most tempting: two stored periods, an existing record,
+ * and nothing locked. Reset in `beforeEach` alongside the other per-test state.
+ */
+let splitDayOnFirstRow = false
+const SPLIT_MORNING = { in_at: `${DEFAULT_DATE}T08:00:00+03:00`, out_at: `${DEFAULT_DATE}T12:00:00+03:00` }
+const SPLIT_AFTERNOON = { in_at: `${DEFAULT_DATE}T14:00:00+03:00`, out_at: `${DEFAULT_DATE}T18:00:00+03:00` }
+
 function gridFromSeed(dept: string, year: number, month: number): GridResponse {
   const rows = buildGridRows('JPMC', dept, year, month)
   const dim = daysInMonth(year, month)
 
   const groups = new Map<string, { jobNo: string; name: string; rows: GridContractRow[] }>()
+  const firstRowRef = { done: false }
   for (const row of rows) {
-    const cells: GridCell[] = row.days.map((d) => ({
-      segments: [],
-      segment_count: 0,
+    let splitPlaced = false
+    const cells: GridCell[] = row.days.map((d) => {
+      // The split lands on the FIRST row's copy of the sheet's own day only, and `splitPlaced`
+      // keeps it there: a guard that only fired on one row would pass while another still
+      // collapsed.
+      // T-2 is a DAILY sheet: it renders `cells[day - 1]`, so the split has to land on the one
+      // day on screen. Putting it on "the first unlocked day" would leave it on a column the
+      // sheet never shows, and the assertion would pass against nothing.
+      const isSplit = splitDayOnFirstRow && firstRowRef.done === false && !splitPlaced && !d.locked && d.date === DEFAULT_DATE
+      if (isSplit) splitPlaced = true
+      const segments = isSplit
+        ? [
+            { ...SPLIT_MORNING, pair_id: `PAIR-${row.contractId}-1`, origin: 'supervisor_typed' as const, crosses_midnight: false },
+            { ...SPLIT_AFTERNOON, pair_id: `PAIR-${row.contractId}-2`, origin: 'supervisor_typed' as const, crosses_midnight: false },
+          ]
+        : []
+      return {
+      segments,
+      segment_count: segments.length,
       has_open_evidence: false, contract_exempt: false,
       day: d.day,
       date: d.date,
@@ -451,7 +478,8 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
       times_unknown: false,
       midnight_split: null,
       note: null,
-    }))
+    }})
+    if (splitDayOnFirstRow && splitPlaced) firstRowRef.done = true
     const contractRow: GridContractRow = {
       employment_contract_id: row.contractId,
       site_id: row.siteId,
@@ -547,6 +575,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-08-18T09:00:00+03:00'))
   routes = []
   calls = []
+  splitDayOnFirstRow = false
   contractValidationFailures = []
   approvalReply = DAILY_SHEET_APPROVAL
   permissionsReply = []
@@ -1260,5 +1289,74 @@ describe('T-2 displays the completed-approval reconciliation diff on the restart
     const changes = await screen.findByTestId(TESTIDS.t2.changes)
     expect(changes.textContent).toContain('بلا سلسلة اعتماد')
     expect(screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' }).getAttribute('href')).toBe('/admin/approval-chains')
+  })
+})
+
+// ── split shifts: a two-period day is never the inline fast path (PD-673 R1, §16/D7) ──────────
+
+describe('T-2 never collapses a split day through the inline fast path', () => {
+  it('shows both periods read-only, and Enter opens the sheet instead of writing one pair', async () => {
+    // THE DATA LOSS. A day holding two periods rendered its FIRST pair into the two inline
+    // clocks, so the afternoon was invisible; the next Enter sent a one-segment body that
+    // REPLACES the day's set (`putRecordSegmentsSchema` replaces, never appends) and two
+    // periods silently became one. Nothing is written until the sheet is saved.
+    splitDayOnFirstRow = true
+    const writes: string[] = []
+    serve('POST', /^\/api\/attendance\/manual(?:\?|$)/, (match) => {
+      writes.push(`POST ${match.input}`)
+      return { status: 422, body: { error: { code: 'x', message_en: 'x', message_ar: 'x' } } }
+    })
+    serve('PUT', /^\/api\/attendance\/[^/]+\/segments(?:\?|$)/, (match) => {
+      writes.push(`PUT ${match.input}`)
+      return { status: 422, body: { error: { code: 'x', message_en: 'x', message_ar: 'x' } } }
+    })
+    mount()
+
+    const strip = await waitFor(() => {
+      const found = screen.queryAllByTestId(TESTIDS.t2.segmentSplitOpen)
+      if (found.length === 0) {
+        throw new Error(
+          'the two-period row never rendered its read-only period strip — a day with two ' +
+            'periods must not fall through to the one-pair inline editor',
+        )
+      }
+      return found[0]!
+    })
+
+    // BOTH periods are on screen. A two-clock form could only ever speak for the first one.
+    expect(
+      strip.textContent,
+      'the row shows only one of the two periods — the supervisor cannot see what he would be ' +
+        'about to overwrite',
+    ).toContain('08:00')
+    expect(strip.textContent, 'the afternoon period is not on the row').toContain('14:00')
+    expect(strip.textContent, 'the afternoon period is not on the row').toContain('18:00')
+    expect(
+      within(strip.closest('[data-row-key]') as HTMLElement).queryByTestId(TESTIDS.t2.segmentIn),
+      'a split day still renders the inline IN clock — that form carries one pair, and taking it ' +
+        'on a two-period day is the collapse this test exists to prevent',
+    ).toBeNull()
+
+    const before = writes.length
+    fireEvent.keyDown(strip, { key: 'Enter' })
+
+    // Enter OPENS the sheet, carrying every period…
+    const sheet = await screen.findByTestId(TESTIDS.t2.segmentSheet)
+    const sheetIns = within(sheet).getAllByTestId(TESTIDS.t2.segmentIn)
+    expect(
+      sheetIns.length,
+      'the sheet did not open with both periods — a split the server holds must arrive here in ' +
+        'full, or saving it writes back a shorter day',
+    ).toBe(2)
+    expect((sheetIns[0] as HTMLInputElement).value).toBe('08:00')
+    expect((sheetIns[1] as HTMLInputElement).value).toBe('14:00')
+
+    // …and nothing was written on the way: a day the supervisor has not confirmed leaves the
+    // server exactly as it was.
+    expect(
+      writes.length,
+      `opening the sheet wrote ${writes.length - before} request(s) (${writes.join(', ')}) — the ` +
+        'fast path filed the capture before the supervisor ever confirmed the second period',
+    ).toBe(before)
   })
 })

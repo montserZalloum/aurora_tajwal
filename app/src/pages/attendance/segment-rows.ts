@@ -174,6 +174,34 @@ export function isRowEditable(model: SegmentRowModel): boolean {
   return model.state === 'suggested' || model.state === 'blank' || model.state === 'accepted' || model.state === 'legacy'
 }
 
+/**
+ * A SPLIT DAY — §16/D7's `08:00–12:00 · 14:00–18:00`, and the one case where the inline pair is
+ * not an editing target at all.
+ *
+ * THE DATA LOSS THIS PREVENTS. The inline fast path accepts ONE pair. Before this rule, a day
+ * that already held two or more periods rendered its FIRST pair into the two clocks, so the
+ * supervisor's second period was invisible and the next Enter wrote a one-segment body that
+ * REPLACED the day (`putRecordSegmentsSchema` replaces rather than appends): two periods
+ * silently became one, on T-2 and on the tablet alike. The write is destructive, so the row
+ * cannot be allowed to offer the act that performs it.
+ *
+ * COUNTS THE PROPOSAL TOO, and not only the stored segments: an untouched row whose roster
+ * proposal carries two periods is the same trap one keystroke earlier — Enter would have
+ * accepted the first pair and dropped the second on the way to the server.
+ */
+export function isSplitDay(model: SegmentRowModel): boolean {
+  return model.segments.length > 1 || (model.segments.length === 0 && model.suggestion.length > 1)
+}
+
+/**
+ * What Enter / tap does on this row. A split day has ONE honest act — open the sheet, which
+ * carries every period — so the shared cell asks here instead of deciding inline, and a
+ * one-period row keeps the fast path.
+ */
+export function inlineActionOf(model: SegmentRowModel): 'accept' | 'open-sheet' {
+  return isSplitDay(model) ? 'open-sheet' : 'accept'
+}
+
 /** The one-line summary under the clocks, chosen by state — never an enum key. */
 export function segmentSummaryAr(model: SegmentRowModel): string | null {
   if (model.state === 'exempt') return EXEMPT_AR

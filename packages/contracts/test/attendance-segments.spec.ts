@@ -11,7 +11,10 @@ import {
   suggestedSegmentsSchema,
 } from '../src/attendance/segment.js'
 import { personMonthQuerySchema } from '../src/attendance/record.js'
-import { dailySheetWorkerApprovalRowSchema } from '../src/workflow/action.js'
+import {
+  dailySheetApprovalResponseSchema,
+  dailySheetWorkerApprovalRowSchema,
+} from '../src/workflow/action.js'
 
 /**
  * THE SEGMENT CONTRACT AT THE WIRE (PD-673 R1, R5; study §14).
@@ -213,9 +216,15 @@ describe('dailySheetWorkerApprovalRowSchema — the approval payload carries seg
       unauthorised_overtime_seconds: null,
       source_flag: 'آلي',
       version: 1,
+      // R9's verdict rides every row of this payload; the R9 cases below are where it is what
+      // is under test, so the `segments` cases only carry it as a value that is present.
+      contract_exempt: false,
     }
-    const without = { ...base } as Record<string, unknown>
-    expect(dailySheetWorkerApprovalRowSchema.safeParse(without).success).toBe(false)
+    const { segments: _absent, ...withoutSegments } = base
+    void _absent
+    expect(
+      dailySheetWorkerApprovalRowSchema.safeParse(withoutSegments as Record<string, unknown>).success,
+    ).toBe(false)
     expect(
       dailySheetWorkerApprovalRowSchema.safeParse({ ...base, segments: [] }).success,
     ).toBe(true)
@@ -242,5 +251,117 @@ describe('dailySheetWorkerApprovalRowSchema — the approval payload carries seg
         ],
       }).success,
     ).toBe(true)
+  })
+
+  /**
+   * PD-673 R9 on the T-16 read: a fixed-pay exempt contract needs no segments (R1), so its row
+   * reaches the approval inbox with `segments: []` — the very shape a legacy totals-only
+   * capture has, and the one a supervisor is about to sign. `contract_exempt` is what tells
+   * the two apart, so the field is REQUIRED: a payload that silently omitted it would parse as
+   * an ordinary row and print «بلا أوقت» over a worker whose pay is not measured by the clock.
+   */
+  it('requires `contract_exempt` beside `segments`, so an exempt row cannot be read as a totals-only one', () => {
+    const base = {
+      attendance_record_id: 'R1',
+      person_id: 'P1',
+      person_name_ar: 'عامل',
+      employment_contract_id: 'C1',
+      payable_seconds: 28_800,
+      manual_in_at: null,
+      manual_out_at: null,
+      first_in_at: null,
+      last_out_at: null,
+      times_unknown: false,
+      out_of_roster: false,
+      out_of_roster_accepted: false,
+      day_kind: 'work',
+      basic_seconds: null,
+      overtime_seconds: null,
+      rest_day_seconds: null,
+      holiday_seconds: null,
+      authorised_overtime_seconds: null,
+      unauthorised_overtime_seconds: null,
+      source_flag: 'آلي',
+      version: 1,
+      segments: [],
+    }
+    expect(dailySheetWorkerApprovalRowSchema.safeParse({ ...base } as Record<string, unknown>).success).toBe(false)
+    expect(dailySheetWorkerApprovalRowSchema.safeParse({ ...base, contract_exempt: true }).success).toBe(true)
+    // The screen reads it as a boolean, and «could not prove it» is spelled `false` — never a
+    // nullable third state the page would have to invent a word for.
+    const exempt = dailySheetWorkerApprovalRowSchema.parse({ ...base, contract_exempt: true })
+    expect(exempt.contract_exempt).toBe(true)
+    expect(dailySheetWorkerApprovalRowSchema.parse({ ...base, contract_exempt: false }).contract_exempt).toBe(false)
+    expect(
+      dailySheetWorkerApprovalRowSchema.safeParse({ ...base, contract_exempt: null }).success,
+    ).toBe(false)
+  })
+
+  /**
+   * …and the field survives the RESPONSE, which is where the screen actually reads it from:
+   * the T-16 detail fetch parses the whole envelope, so a row carrying the verdict on the wire
+   * and a row omitting it must be distinguishable at that level too.
+   */
+  it('carries `contract_exempt` through the whole approval RESPONSE, exempt row beside a timed one', () => {
+    const row = {
+      attendance_record_id: 'R1',
+      person_id: 'P1',
+      person_name_ar: 'عامل',
+      employment_contract_id: 'C1',
+      payable_seconds: 28_800,
+      manual_in_at: null,
+      manual_out_at: null,
+      first_in_at: null,
+      last_out_at: null,
+      times_unknown: false,
+      out_of_roster: false,
+      out_of_roster_accepted: false,
+      day_kind: 'work',
+      basic_seconds: null,
+      overtime_seconds: null,
+      rest_day_seconds: null,
+      holiday_seconds: null,
+      authorised_overtime_seconds: null,
+      unauthorised_overtime_seconds: null,
+      source_flag: 'آلي',
+      version: 1,
+      segments: [],
+    }
+    const envelope = {
+      daily_sheet_id: 'S1',
+      legal_entity_id: 'LE1',
+      client_id: 'CL1',
+      client_name_ar: 'عميل',
+      site_id: 'ST1',
+      site_name_ar: 'موقع',
+      department_id: 'D1',
+      department_name_ar: 'قسم',
+      sheet_date: '2026-07-06',
+      sheet_status: 'supervisor_signed',
+      instance_id: 'I1',
+      cycle: 1,
+      state: 'at_station',
+      chain_status: 'available',
+      chain_id: 'CH1',
+      chain_stations: [],
+      current_station_id: 'STN1',
+      action_station_id: 'STN1',
+      current_station_since: '2026-07-07T08:00:00.000+03:00',
+      can_edit_returned: false,
+      submitted_by: 'U1',
+      submitted_by_name_ar: 'مقدّم الكشف',
+      path: [],
+      allowed_next: [],
+      route_options: [],
+      dual_progress: null,
+      latest_rejection: null,
+      worker_count: 2,
+      payable_seconds: 28_800,
+      change_events: [],
+      // Same shape both rows — `segments: []` — and only the verdict tells them apart.
+      workers: [{ ...row, contract_exempt: true }, { ...row, attendance_record_id: 'R2', contract_exempt: false }],
+    }
+    const parsed = dailySheetApprovalResponseSchema.parse(envelope)
+    expect(parsed.workers.map((worker) => worker.contract_exempt)).toEqual([true, false])
   })
 })

@@ -11,7 +11,7 @@ import type {
   SyncReferenceSliceResponse,
 } from '@tajwal/contracts'
 import T10OfflineCapture from '../../src/pages/attendance/T10OfflineCapture'
-import { ENDS_NEXT_DAY_AR } from '../../src/pages/attendance/segment-rows'
+import { ENDS_NEXT_DAY_AR, EXEMPT_AR } from '../../src/pages/attendance/segment-rows'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { applyReceipts, enqueueCommands, listOutbox } from '../../src/pwa/outbox'
 import { TESTIDS } from '../../src/testids'
@@ -306,6 +306,7 @@ const MANUAL_REASON_ID = 'RC-T10-MANUAL'
 function buildSlice(
   scenario: SliceScenario,
   proposedSegments: readonly SuggestedSegment[] | null = [PROPOSAL],
+  exemptContractIds: readonly string[] = [],
 ): SyncReferenceSliceResponse {
   const employees = [EMP_A_EMPLOYEE, EMP_B_EMPLOYEE]
   const contracts = [EMP_A_CONTRACT, EMP_B_CONTRACT]
@@ -314,9 +315,24 @@ function buildSlice(
   // adds up to. EMP_A's is the 06:00 → 15:30 pair worth exactly the 34,200 s above; EMP_B's is
   // `null`, which is the honest value for a راحة day — the field is required precisely so a
   // client cannot confuse «no suggestion» with «a suggestion the server forgot to send».
+  // PD-673 R9 / §12.1: the slice carries the exempt verdict per contract-day, so T-10 greys
+  // the row instead of offering it clocks. It is a FIELD, not something to infer from «no
+  // proposal» — an exempt day the roster still proposes hours for is the case that catches it.
   const rosterDays = [
-    { ...EMP_A_WORK_ROW, date: TODAY, version: null, suggested_segments: proposedSegments },
-    { ...EMP_B_REST_ROW, date: TODAY, version: null, suggested_segments: null },
+    {
+      ...EMP_A_WORK_ROW,
+      date: TODAY,
+      version: null,
+      suggested_segments: proposedSegments,
+      contract_exempt: exemptContractIds.includes(EMP_A_CONTRACT.employment_contract_id),
+    },
+    {
+      ...EMP_B_REST_ROW,
+      date: TODAY,
+      version: null,
+      suggested_segments: null,
+      contract_exempt: exemptContractIds.includes(EMP_B_CONTRACT.employment_contract_id),
+    },
   ]
   return {
     reference_slice_id: 'SLICE-OFC-1',
@@ -427,9 +443,16 @@ function mount() {
  *  new tab" note declining to assert an unnamed mechanism). */
 const REFERENCE_DATA_PATTERN = /^\/api\/sync\/reference-data(?:\?.*)?$/
 
-function serveSlice(scenario: SliceScenario, proposedSegments?: readonly SuggestedSegment[] | null) {
+function serveSlice(
+  scenario: SliceScenario,
+  proposedSegments?: readonly SuggestedSegment[] | null,
+  exemptContractIds: readonly string[] = [],
+) {
   serve('GET', REFERENCE_DATA_PATTERN, () => ({
-    body: proposedSegments === undefined ? buildSlice(scenario) : buildSlice(scenario, proposedSegments),
+    body:
+      proposedSegments === undefined
+        ? buildSlice(scenario, [PROPOSAL], exemptContractIds)
+        : buildSlice(scenario, proposedSegments, exemptContractIds),
   }))
 }
 
@@ -708,17 +731,42 @@ describe('a stale reference degrades rather than refuses (PRD.md:2274-2276; sync
     ).toHaveLength(0)
   })
 
-  it('Enter on either clock is the accept — no «حفظ» button, and the row becomes the supervisor\'s own', async () => {
-    // A SPLIT day (§16, D7): the slice proposes two periods, and `SegmentCell` prefills the
-    // row with the FIRST pair and waits for one Enter. That Enter is the whole fast path — it
-    // is the same act on T-2, and here it records the row as that one pair, so the row stops
-    // being «المقترح» and becomes «يدوي» (the split stays in the sheet, where it was typed).
-    serveSlice(FRESH_SCENARIO, [PROPOSAL, SECOND_PERIOD])
+  it('a fixed-pay exempt contract-day renders «معفى من البصمة» with nothing to fill', async () => {
+    // PD-673 R9 / §12.1, named for T-10 alongside T-1/T-2/T-3: an exempt contract-day is greyed
+    // out and offered no clocks. The trap is that the ROSTER still proposes hours for him — the
+    // roster rosters everybody — so «no proposal» is not the signal and the row must not look
+    // like a normal working day that merely has nothing typed into it.
+    serveSlice(FRESH_SCENARIO, [PROPOSAL], [EMP_A_CONTRACT.employment_contract_id])
     mount()
     await waitForSliceRequest()
     const row = await waitFor(() => rowFor(EMP_A_NAME))
 
-    expect(clocksIn(row), 'the prefilled pair is not the proposal\'s own first period').toEqual({
+    expect(
+      within(row).getByTestId(TESTIDS.t10.exemptRow),
+      'the exempt contract-day never rendered «معفى من البصمة» — the row is offered to a ' +
+        'supervisor whose contract needs no attendance at all',
+    ).toBeTruthy()
+    expect(
+      within(row).getByTestId(TESTIDS.t10.exemptRow).textContent,
+      'the row is not labelled in the supervisor\'s own words — R9\'s label is «معفى من البصمة», ' +
+        'not an enum key and not a blank cell',
+    ).toContain(EXEMPT_AR)
+    expect(
+      clocksInOrNull(row),
+      'an exempt row still renders typable clocks — R9/§12.1 say there is nothing to fill, and ' +
+        'a supervisor offered two empty boxes on a contract that needs no times will fill them',
+    ).toBeNull()
+  })
+
+  it('Enter on either clock is the accept — no «حفظ» button, and the row becomes the supervisor\'s own', async () => {
+    // ONE period, so the fast path is the whole story: the slice proposes `08:00 – 12:00`,
+    // `SegmentCell` prefills it, and Enter on either clock records the row as that one pair.
+    serveSlice(FRESH_SCENARIO, [PROPOSAL])
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+
+    expect(clocksIn(row), 'the prefilled pair is not the proposal\'s own period').toEqual({
       inAt: PROPOSAL_CLOCKS.in_at,
       outAt: PROPOSAL_CLOCKS.out_at,
     })
@@ -733,25 +781,93 @@ describe('a stale reference degrades rather than refuses (PRD.md:2274-2276; sync
       // Document-scoped, not row-scoped: the dialog renders in a portal, so a `within(row)`
       // query would pass no matter what Enter did.
       screen.queryByTestId(TESTIDS.t10.segmentSheet),
-      'Enter opened the multi-segment dialog — the tablet has no «حفظ» on the cell, and a ' +
-        'supervisor clearing 60 rows must never have to leave the one he is in',
+      'Enter opened the multi-segment dialog on a ONE-period day — the tablet has no «حفظ» on ' +
+        'the cell, and a supervisor clearing 60 rows must never have to leave the one he is in',
     ).toBeNull()
+    // D2: accepting the roster's OWN pair is a roster-suggestion acceptance, not a typed day, so
+    // the row keeps «مقترح». It would read «يدوي» only if the supervisor had retyped a clock —
+    // and asserting that here instead would credit a retyped hour the test never retypes.
     expect(
-      within(row).getByText('يدوي'),
-      'Enter on the prefilled pair changed nothing — the accepted pair never reached the row\'s ' +
-        'own drafts, so it would be signed as whatever the slice proposed rather than as accepted',
+      within(row).getByText('مقترح'),
+      'an accepted proposal the supervisor never retyped is no longer the roster\'s own — D2 ' +
+        'hangs the origin on whether he changed a clock, and he changed nothing',
     ).toBeTruthy()
 
-    // …and the rule is visible on the wire: the fast path records the row's own first pair, so
-    // the queue carries ONE segment, not the two the slice proposed. Stated rather than hidden —
-    // the shared cell hands back a single draft, and the split stays in the sheet.
+    // …and the rule is visible on the wire: a one-period fast path records the row's own pair.
+    // No «سبب الإدخالات اليدوية» is asked for — the accepted pair IS the roster's own (D2), so
+    // the sign-off dialog reports zero manual deviations.
     const before = outboxDepth()
-    await chooseManualReason()
-    fireEvent.click(screen.getByRole('button', { name: 'توقيع وإضافة للصادر' }))
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'توقيع وإضافة للصادر' }))
     await waitFor(() => expect(outboxDepth()).toBeGreaterThan(before))
     const entry = await queuedEntry(EMP_A_CONTRACT.employment_contract_id)
     expect(entry?.payload.segments).toEqual([PROPOSAL_CLOCKS])
-    expect(entry?.payload.segments).not.toContainEqual(SECOND_PERIOD_CLOCKS)
+  })
+
+  it('a SPLIT day never takes the fast path: Enter opens the sheet with BOTH periods and writes nothing', async () => {
+    // §16/D7 — a two-period day, and the one row where the inline pair is not an editing
+    // target. The fast path sends ONE segment and the server REPLACES the day's segment set,
+    // so a split row that offered it would DROP the afternoon on the supervisor's next Enter:
+    // two periods silently collapsed into one, on the tablet exactly as on the desk.
+    serveSlice(FRESH_SCENARIO, [PROPOSAL, SECOND_PERIOD])
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+
+    // The row shows BOTH periods as one read-only strip — not a two-clock form that could
+    // only ever speak for the first one.
+    const strip = within(row).getByTestId(TESTIDS.t10.segmentSplitOpen)
+    expect(
+      within(row).queryByTestId(TESTIDS.t10.segmentIn),
+      'a split day still renders the inline IN clock — a two-clock form can only carry one ' +
+        'period, so offering it on a two-period day is the collapse this guard prevents',
+    ).toBeNull()
+    expect(strip.textContent, 'the row does not show both of the roster\'s periods').toContain(
+      PROPOSAL_CLOCKS.in_at,
+    )
+    expect(strip.textContent, 'the row does not show both of the roster\'s periods').toContain(
+      SECOND_PERIOD_CLOCKS.in_at,
+    )
+    expect(strip.textContent).toContain(SECOND_PERIOD_CLOCKS.out_at)
+
+    const outboxBefore = outboxDepth()
+    fireEvent.keyDown(strip, { key: 'Enter' })
+
+    // Enter OPENS the sheet…
+    const sheet = await screen.findByTestId(TESTIDS.t10.segmentSheet)
+    const clockIns = within(sheet).getAllByTestId(TESTIDS.t10.segmentIn)
+    expect(
+      clockIns.length,
+      'the sheet opened without both periods — the split the roster proposed must arrive here ' +
+        'in full, or saving it writes back a shorter day',
+    ).toBe(2)
+    expect((clockIns[0] as HTMLInputElement).value).toBe(PROPOSAL_CLOCKS.in_at)
+    expect((clockIns[1] as HTMLInputElement).value).toBe(SECOND_PERIOD_CLOCKS.in_at)
+
+    // …and nothing reached the outbox on the way. The row is still the roster's own until the
+    // sheet is saved: an Enter that both opens a dialog and files a capture is two acts behind
+    // one keystroke.
+    expect(
+      outboxDepth(),
+      'opening the sheet queued a command before it was saved — a period set the supervisor ' +
+        'has not confirmed yet must never leave the device',
+    ).toBe(outboxBefore)
+
+    // Saving the sheet is what records the day, and it records BOTH periods. The row is still
+    // the roster's own proposal after the save (D2), so no «سبب الإدخالات اليدوية» is asked for
+    // — a split the roster proposed is not a manual edit.
+    fireEvent.click(within(sheet).getByTestId(TESTIDS.dialog.confirm))
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.t10.segmentSheet)).toBeNull())
+
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'توقيع وإضافة للصادر' }))
+    await waitFor(() => expect(outboxDepth()).toBeGreaterThan(outboxBefore))
+    const entry = await queuedEntry(EMP_A_CONTRACT.employment_contract_id)
+    expect(
+      entry?.payload.segments,
+      'the queue does not carry both periods — a split day that loses its second period is the ' +
+        'silent data loss this test exists to prevent',
+    ).toEqual([PROPOSAL_CLOCKS, SECOND_PERIOD_CLOCKS])
   })
 })
 

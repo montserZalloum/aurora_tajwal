@@ -356,6 +356,26 @@ export type SliceRosterDay = Omit<SuggestedFillRow, 'segments' | 'reason'> & {
    * pair exists to make visible.
    */
   suggested_segments: readonly SuggestedSegment[] | null
+  /**
+   * PD-673 R9 / §12.1: is this contract-day FIXED-PAY EXEMPT, under the one dated, per-contract
+   * predicate (`isFixedPayExempt`)? ADDITIVE, and the answer to «why is there nothing to fill
+   * here».
+   *
+   * T-10 SHOWS IT, AND THE ROW IS GREYED. §12.1 names T-1/T-2/T-3/T-10 together: an exempt
+   * contract-day is «معفى من البصمة» with nothing to fill and no suggestion offered. On T-1,
+   * T-2 and T-3 that signal is `GridCell.contract_exempt`; the offline slice had no such field
+   * until now, and `T10OfflineCapture.tsx` therefore passed a hard `contractExempt={false}` —
+   * which is the honest-looking lie that greys out exactly the wrong rows. An exempt person who
+   * is not rostered that day proposes nothing anyway, so «no proposal» cannot stand in for
+   * «exempt», and neither can «no hours»: a tablet is holding a roster, not a payroll.
+   *
+   * IT IS NOT DERIVED FROM `suggested_segments`. An exempt contract-day may still carry roster
+   * clocks (the roster rosters everybody), and a stray punch may have paired into a segment
+   * that R9 keeps as evidence. The predicate is configuration — the person flag, the contract's
+   * pay kind, the resolved `fingerprint_exempt_policy` on THAT date — and nothing about this
+   * row's data can answer it.
+   */
+  contract_exempt: boolean
 }
 
 /**

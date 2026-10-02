@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { FileSignature, Printer, AlertTriangle, MoonStar } from 'lucide-react'
 import { Page, Control, ControlSelect, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
@@ -78,21 +79,6 @@ import { usePage } from '../../api/query-plumbing'
 
 const DEFAULT_DATE = '2026-08-18'
 
-/**
- * T-9's own selectors. `app/src/testids.ts` carries no `t9` block — this screen is
- * read-only and its selectors are quoted here rather than re-exported — so they
- * follow the house shape of a screen-local block: English business keys, values
- * prefixed with the screen token.
- */
-const T9 = {
-  row: 't9-row',
-  segment: 't9-segment',
-  exempt: 't9-exempt',
-  legacyNoTimes: 't9-legacy-no-times',
-  absent: 't9-absent',
-  adjustment: 't9-adjustment',
-} as const
-
 /** `daily_sheet.status` → Arabic label for the picker and the sheet's status line. */
 const STATUS_LABEL: Record<DailySheetStatus, string> = {
   open: 'مفتوح',
@@ -146,7 +132,7 @@ const NEXT_DAY_MARK = 'ينتهي في اليوم التالي'
 function TimesCell({ row }: { row: DailySheetPrintRow }) {
   if (row.contract_exempt) {
     return (
-      <span className="text-[10px] font-bold text-slate-600" data-testid={T9.exempt}>
+      <span className="text-[10px] font-bold text-slate-600" data-testid={TESTIDS.t9.exempt}>
         معفى من البصمة
       </span>
     )
@@ -158,7 +144,7 @@ function TimesCell({ row }: { row: DailySheetPrintRow }) {
           <div
             key={`${segment.in_at}-${segment.out_at}-${index}`}
             className="num whitespace-nowrap"
-            data-testid={T9.segment}
+            data-testid={TESTIDS.t9.segment}
           >
             <span className="font-bold text-slate-800">
               {segment.in_at} – {segment.out_at}
@@ -188,13 +174,13 @@ function TimesCell({ row }: { row: DailySheetPrintRow }) {
   // A record that carries totals and no instants — the only shape «بلا أوقات» describes.
   if (row.record_id !== null) {
     return (
-      <span className="text-[10px] text-slate-400" data-testid={T9.legacyNoTimes}>
+      <span className="text-[10px] text-slate-400" data-testid={TESTIDS.t9.legacyNoTimes}>
         بلا أوقات
       </span>
     )
   }
   return (
-    <span className="text-slate-300" data-testid={T9.absent}>
+    <span className="text-slate-300" data-testid={TESTIDS.t9.absent}>
       —
     </span>
   )
@@ -326,7 +312,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       // with `note: null` and `adjusted: true` still says «تسوية» rather than nothing.
       key: 'note', header: 'ملاحظة',
       render: (r) => (
-        <span className="text-[10px] text-slate-500" data-testid={r.adjusted ? T9.adjustment : undefined}>
+        <span className="text-[10px] text-slate-500" data-testid={r.adjusted ? TESTIDS.t9.adjustment : undefined}>
           {r.adjusted ? `تسوية${r.note ? `: ${r.note}` : ''}` : ''}
         </span>
       ),
@@ -441,8 +427,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   rowKey={(r) => r.employment_contract_id}
                   // `job_no` is the sheet's own business number (`person.master_job_number`)
                   // — a value the paper shows anyway, unlike the ULID the row is keyed by.
-                  rowTestId={(r) => `${T9.row}-${r.job_no}`}
-                  cellTestId={(r, col) => `${T9.row}-${r.job_no}-cell-${col.key}`}
+                  rowTestId={(r) => `${TESTIDS.t9.row}-${r.job_no}`}
+                  cellTestId={(r, col) => `${TESTIDS.t9.row}-${r.job_no}-cell-${col.key}`}
                   footer
                   countLabel="عقد"
                   empty="لا صفوف في هذا الكشف"

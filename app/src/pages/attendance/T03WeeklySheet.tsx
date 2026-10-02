@@ -22,6 +22,7 @@ import {
   type GridResponse,
 } from '../../api/attendance'
 import { ApiError } from '../../api/client'
+import { useMe } from '../../api/auth'
 import { KIND_TINT, SOURCE_UNDERLINE, NO_SOURCE_UNDERLINE } from './cell-styles'
 import { useReasonCatalogue } from './useReasonCatalogue'
 import { parseHoursDraft } from './hours-draft'
@@ -212,6 +213,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     catalogueError,
   } = useSiteDepartmentScope({ siteId, departmentId })
   const { rows: reasonRows, error: reasonCodesError } = useReasonCatalogue(ADJUST_REASON_DOMAIN)
+
+  /**
+   * WHO MAY BE SENT TO T-6 (PD-673 R7, §20). «راجع البصمة» is a door to T-6, and T-6 is
+   * `attendance.punch.manage` (`nav/screens.ts:132`) — the one code that guards all three
+   * punch routes (`punches.controller.ts:29,41,62`). A caller without it would be refused at
+   * the route, so the control is HIDDEN rather than shown and then refused: the same way
+   * T-2 and T-10 leave `deviceHref` unset. A visible control that can only fail is worse
+   * than an absent one, and the day itself stays readable — R7's evidence is the
+   * supervisor's to read whoever they are.
+   *
+   * `GET /auth/me` carries no permission code of its own (`api/auth.ts`'s header), so this
+   * read asks for nothing the caller may not ask; no punch query is fired from here.
+   */
+  const canOpenPunchInspector = useMe().data?.permissions.includes('attendance.punch.manage') === true
 
   // ── the week and its month(s) ────────────────────────────────────────────
   const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysIso(weekStart, i)), [weekStart])
@@ -789,14 +804,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  data-testid={T3_DEVICE_LINK}
-                  to="/attendance/punch-inspector"
-                  className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-[11px] font-bold text-blue-700 underline"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  راجع البصمة
-                </Link>
+                {/* R7 / §20: the door to T-6 exists only for a caller who may open it —
+                    `canOpenPunchInspector`, the same permission T-6 itself is gated on. Without
+                    it the note still reads (the clocks are evidence), and the repair simply is
+                    not offered here. */}
+                {canOpenPunchInspector && (
+                  <Link
+                    data-testid={T3_DEVICE_LINK}
+                    to="/attendance/punch-inspector"
+                    className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-[11px] font-bold text-blue-700 underline"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    راجع البصمة
+                  </Link>
+                )}
               </Callout>
             )}
             {editError && (
