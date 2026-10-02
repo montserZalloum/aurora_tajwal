@@ -120,9 +120,10 @@ export async function decideHeldOrEffective(
 
   // R7's LAST SENTENCE, via WS-X1's hook: a fixed-pay exempt contract gets no
   // `segment_conflict`, no halt and no hold from its stray punches, because R9 says its
-  // punches are evidence that never decide pay. `conflictExemptForPerson` is a stub on this
-  // branch (WS-X1 owns the dated predicate) and answers `false`, so the carve-out is
-  // unreachable here until the orchestrator wires it at merge.
+  // punches are evidence that never decide pay. `conflictExemptForPerson` is the §12.0
+  // predicate (wired at the WS-C1/WS-X1 merge).
+  // TODO(WS-C3): an exempt pair that OVERLAPS an effective segment must not become effective
+  // here — 1151's exclusion constraint would abort the import (23P01). C3 decides its shape.
   if (await conflictExemptForPerson(tx, arriving.personId, arriving.contractId, arriving.entryDate)) {
     return { held: false, conflictItemId: null }
   }
