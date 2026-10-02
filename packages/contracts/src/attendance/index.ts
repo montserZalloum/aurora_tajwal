@@ -23,6 +23,7 @@
 
 export * from './enums.js'
 export * from './punch.js'
+export * from './segment.js'
 export * from './import-templates.js'
 export * from './record.js'
 export * from './day-facts.js'

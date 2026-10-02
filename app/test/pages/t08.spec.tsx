@@ -551,12 +551,18 @@ function t8GridCell(day: number): GridCell {
   const date = `2026-08-${String(day).padStart(2, '0')}`
   if (day !== 1) {
     return {
+      segments: [],
+      segment_count: 0,
+      has_open_evidence: false,
       day, date, hours: null, kind: 'عمل', adjusted: false, corrected: false, source: null, crosses_midnight: false,
       locked: false, out_of_roster: false, out_of_roster_accepted_at: null, record_id: null, version: null,
       suggested_hours: null, times_unknown: false, midnight_split: null, note: null,
     }
   }
   return {
+    segments: [],
+    segment_count: 0,
+    has_open_evidence: false,
     day, date, hours: '8.0', kind: 'عمل', adjusted: false, corrected: false, source: 'آلي', crosses_midnight: false,
     locked: false, out_of_roster: false, out_of_roster_accepted_at: null, record_id: RECORD_ID, version: 2,
     suggested_hours: null, times_unknown: false, midnight_split: null, note: null,

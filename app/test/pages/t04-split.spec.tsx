@@ -66,6 +66,8 @@ function dateOf(day: number): string {
 }
 
 const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
+  segments: [],
+  superseded_segments: [],
   attendance_record_id: null,
   payable_seconds: null,
   hours: null,

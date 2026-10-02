@@ -135,6 +135,9 @@ function dateOf(day: number): string {
 }
 
 const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
+  segments: [],
+  segment_count: 0,
+  has_open_evidence: false,
   hours: null,
   kind: 'عمل',
   adjusted: false,

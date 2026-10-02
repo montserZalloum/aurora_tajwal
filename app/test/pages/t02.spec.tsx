@@ -431,6 +431,9 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
   const groups = new Map<string, { jobNo: string; name: string; rows: GridContractRow[] }>()
   for (const row of rows) {
     const cells: GridCell[] = row.days.map((d) => ({
+      segments: [],
+      segment_count: 0,
+      has_open_evidence: false,
       day: d.day,
       date: d.date,
       hours: d.hours === null ? null : d.hours.toFixed(1),
@@ -735,6 +738,8 @@ describe('T-2 pre-loads the suggested fill from the server, not from a manual cl
       date: DEFAULT_DATE,
       rows: [
         {
+          segments: null,
+          reason: null,
           employment_contract_id: contractId,
           person_id: `PERSON-${jobNo}`,
           name_ar: name,

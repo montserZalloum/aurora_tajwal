@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { dateString, id } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import { instantString } from '../attendance/enums.js'
+import { attendanceSegmentSchema } from '../attendance/segment.js'
 import { approvalStationRowSchema } from './chain.js'
 import { approvalDecision, approvalSubjectKind, subjectFlag } from './enums.js'
 
@@ -185,6 +186,25 @@ export const dailySheetWorkerApprovalRowSchema = z.strictObject({
   unauthorised_overtime_seconds: nonNegativeInt.nullable(),
   source_flag: z.string().min(1),
   version: nonNegativeInt,
+  /**
+   * PD-673 R1, study §14: «Approval / portal payloads (`workflow/action.ts`) — Add
+   * per-worker segments (or first-in/last-out plus count) for the sheet». READ-ONLY, and
+   * beside the hours rather than instead of them, because `first_in_at`/`last_out_at` above
+   * are the collapsed view and they cannot express a SPLIT SHIFT: a worker who worked
+   * `08:00–12:00 · 14:00–18:00` has a first IN and a last OUT that describe a ten-hour day
+   * in which he was absent for two. The sheet is signed by a person reading it, and
+   * «signing» a rendering that hides a four-hour break in the middle of the day is exactly
+   * the D5/R3 problem this model was written to end.
+   *
+   * SAME `AttendanceSegment` SHAPE as T-1 and T-4, so the approval chain and the grid can
+   * never disagree about one man's afternoon — and `origin` rides along, because this is
+   * the screen where «a supervisor accepted the roster's suggestion» has to stay visibly
+   * distinct from «the machine punched him in» (D2). A supervisor approving a sheet of
+   * 30 typed rows and one device row is signing two different kinds of fact.
+   *
+   * `[]` for a legacy totals-only row, for the reason on `GridCell.segments`.
+   */
+  segments: z.array(attendanceSegmentSchema),
 })
 export type DailySheetWorkerApprovalRow = z.infer<typeof dailySheetWorkerApprovalRowSchema>
 

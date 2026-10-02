@@ -28,6 +28,10 @@ import {
 } from '@tajwal/contracts'
 import { resolveActiveDelegations } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import {
+  loadEffectiveSegmentsForLegalEntity,
+  segmentKey,
+} from '../../operations/attendance/segments/effective-segments.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
@@ -1981,6 +1985,16 @@ export function createPgApprovalService(): ApprovalService {
         const state: DailySheetApprovalResponse['state'] = instance
           ? instance.state === 'superseded' ? 'no_chain' : instance.state
           : chainUnavailable || sheet.status !== 'open' ? 'no_chain' : 'unsigned'
+        // PD-673 R1: the sheet's per-worker segments, ONE batched read for the whole sheet.
+        // They are read HERE, beside the snapshot, and never inside `loadDailySheetSnapshots`
+        // — those rows feed `buildSheetFingerprint`, so a new field on them would change the
+        // hash of every already-signed sheet (PD-306/PD-308's lesson, in the place it applies).
+        const sheetSegments = await loadEffectiveSegmentsForLegalEntity(
+          sheet.legal_entity_id,
+          [...new Set(snapshot.rows.map((row) => row.employment_contract_id))],
+          sheet.sheet_date,
+          sheet.sheet_date,
+        )
         const workers: DailySheetWorkerApprovalRow[] = snapshot.rows.map((row) => ({
           attendance_record_id: row.attendance_record_id,
           person_id: row.person_id,
@@ -2003,6 +2017,7 @@ export function createPgApprovalService(): ApprovalService {
           unauthorised_overtime_seconds: row.unauthorised_overtime_seconds,
           source_flag: row.source_flag,
           version: versions.get(row.attendance_record_id)!,
+          segments: sheetSegments.get(segmentKey(row.employment_contract_id, sheet.sheet_date)) ?? [],
         }))
         return {
           daily_sheet_id: sheet.id,
@@ -2265,8 +2280,11 @@ export function createPgApprovalService(): ApprovalService {
           daily_sheet_id: string
           attendance_record_id: string
           version: number
+          legal_entity_id: string
+          sheet_date: string
         }>(
-          `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.version
+          `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.version,
+                  ds.legal_entity_id, ds.sheet_date
              FROM daily_sheet ds
              JOIN attendance_record ar
                ON ar.legal_entity_id = ds.legal_entity_id
@@ -2325,6 +2343,31 @@ export function createPgApprovalService(): ApprovalService {
           loadApprovalPaths(tx, pageInstanceIds),
           loadDailySheetSnapshots(tx, pageSheetIds),
         ])
+        // PD-673 R1, batched across the whole PAGE of sheets rather than per sheet: the inbox
+        // is the one place where an N+1 would be felt by every user, every time they open it.
+        // Keyed `${contract}|${date}` per sheet's own date, so two sheets of different dates
+        // sharing a contract cannot cross-contaminate.
+        const inboxContractIds = [
+          ...new Set(
+            pageSheetIds.flatMap(
+              (id) => snapshots.get(id)?.rows.map((row) => row.employment_contract_id) ?? [],
+            ),
+          ),
+        ]
+        const inboxDateByContract = new Map<string, string>()
+        for (const entry of pageEntries) {
+          for (const worker of snapshots.get(entry.daily_sheet_id)?.rows ?? []) {
+            inboxDateByContract.set(worker.employment_contract_id, entry.sheet_date)
+          }
+        }
+        const inboxEntityId = sheetRecords[0]?.legal_entity_id ?? ''
+        const inboxDates = [...inboxDateByContract.values()].sort()
+        const inboxSegments = await loadEffectiveSegmentsForLegalEntity(
+          inboxEntityId,
+          inboxContractIds,
+          inboxDates[0] ?? '',
+          inboxDates.at(-1) ?? '',
+        )
         const pageRows: ApprovalInboxResponse['rows'] = pageEntries.map((row) => ({
           daily_sheet_id: row.daily_sheet_id,
           instance_id: row.instance_id,
@@ -2381,6 +2424,9 @@ export function createPgApprovalService(): ApprovalService {
             source_flag: worker.source_flag,
             version: versionByRecord.get(worker.attendance_record_id)!,
             flags: flagsByRecord.get(worker.attendance_record_id) ?? [],
+            segments: inboxSegments.get(
+              segmentKey(worker.employment_contract_id, row.sheet_date),
+            ) ?? [],
           })),
         }))
         return {

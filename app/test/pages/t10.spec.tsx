@@ -210,6 +210,8 @@ const SUGGESTED_HOURS = Hours.fromSeconds(SUGGESTED_SECONDS).toDecimalHours().to
 
 /** A work day — sync.ts:248-250: "null IS AN ANSWER … T-10 pre-loads the fill." */
 const EMP_A_WORK_ROW: SuggestedFillRow = {
+  segments: null,
+  reason: null,
   employment_contract_id: EMP_A_CONTRACT.employment_contract_id,
   person_id: EMP_A_EMPLOYEE.person_id,
   name_ar: EMP_A_NAME,
@@ -224,6 +226,8 @@ const EMP_A_WORK_ROW: SuggestedFillRow = {
  *  SAME 'شفتات' branch as EMP_A's, so a heuristic that still ran (ignoring the slice) would
  *  suggest "12" here too; the slice says there is nothing to suggest at all. */
 const EMP_B_REST_ROW: SuggestedFillRow = {
+  segments: null,
+  reason: null,
   employment_contract_id: EMP_B_CONTRACT.employment_contract_id,
   person_id: EMP_B_EMPLOYEE.person_id,
   name_ar: EMP_B_NAME,

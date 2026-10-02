@@ -150,6 +150,9 @@ const [, NO_RECORD_DAY, RECORDED_ZERO_DAY] = WEEK_DATES
 /** Every field a real `GridCell` carries (grid.ts:119-239), defaulted to "no record". */
 function blankCell(day: number): GridCell {
   return {
+    segments: [],
+    segment_count: 0,
+    has_open_evidence: false,
     day,
     date: `${MONTH}-${String(day).padStart(2, '0')}`,
     hours: null,

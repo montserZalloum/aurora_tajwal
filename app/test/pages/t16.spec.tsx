@@ -213,6 +213,7 @@ function detailFor(sheetId: string, patch: Partial<DailySheetApprovalResponse> =
     worker_count: 1,
     payable_seconds: 28_800,
     workers: [{
+      segments: [],
       attendance_record_id: IDS.record,
       person_id: IDS.person,
       person_name_ar: 'العامل سامر',

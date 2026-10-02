@@ -343,7 +343,7 @@ describe('T-4 consumes the facts (G-21)', () => {
     const { org, contract } = await coveredContract()
     await presentDay(contract, org.openDepartmentId, DAY, '07:23')
 
-    const month = await createGridService().personMonth(ctx, { person: contract.personId, period: JULY })
+    const month = await createGridService().personMonth(ctx, { person: contract.personId, period: JULY, include_superseded: false })
     const strip = month.rows[0]
     expect(strip?.cells.find((cell) => cell.date === DAY)?.attendance).toMatchObject({
       status: 'present',
