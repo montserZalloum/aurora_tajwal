@@ -443,7 +443,7 @@ export function useForkRuleSet(): UseMutationResult<RuleSetDetail, ApiError, str
 export function useSaveRule(): UseMutationResult<
   RuleRow,
   ApiError,
-  { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string } }
+  { ruleSetId: string; rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string }; reasonCodeId?: string | null }
 > {
   const { client } = useAmbientClient()
   return useMutation(
@@ -451,9 +451,11 @@ export function useSaveRule(): UseMutationResult<
       mutationFn: ({
         ruleSetId,
         rule,
+        reasonCodeId,
       }: {
         ruleSetId: string
         rule: Omit<RuleRow, 'id' | 'ruleSetId'> & { id?: string }
+        reasonCodeId?: string | null
       }) =>
         api.post<RuleRow>(`/rule-sets/${ruleSetId}/rules`, {
           id: rule.id,
@@ -464,6 +466,18 @@ export function useSaveRule(): UseMutationResult<
           template_id: rule.templateId,
           parameters: rule.parameters,
           notes: rule.notes,
+          /*
+           * PD-673 R9 / §12.0b A-9/A-10: the MANDATORY reason for saving a
+           * `fingerprint_exempt_policy` of `standard` over the exempt cohort. The server
+           * reads it off the body (`rule-set.controller.ts`) and refuses the save without
+           * it (`ReasonRequired`) — and until this hook sent it, the one configuration
+           * that warning exists to permit was impossible to save at all: the operator was
+           * refused with a request to give a reason the screen had nowhere to give.
+           *
+           * Omitted rather than sent as `null` for every other rule, so a rule that needs
+           * no reason does not carry an empty one.
+           */
+          ...(reasonCodeId ? { reason_code_id: reasonCodeId } : {}),
         }),
       onSuccess: (_saved, { ruleSetId }) => {
         void client.invalidateQueries({ queryKey: KEYS.ruleSet(ruleSetId) })

@@ -37,6 +37,7 @@ import type {
   MapBadgeSightingResult,
 } from '@tajwal/contracts'
 import { PAY_RATE_KIND_LABEL_AR } from '@tajwal/contracts'
+import { exemptConflictListResponseSchema, type ExemptConflictListResponse } from '@tajwal/contracts'
 import { api, ApiError, type DownloadedFile } from './client'
 import { OPTION_PAGE, qs, truncatedOf, useAmbientClient, keepPreviousWithin } from './query-plumbing'
 import type { ListResponse } from './query-plumbing'
@@ -279,6 +280,7 @@ const KEYS = {
     ['persons', id, 'contracts', asOf ?? 'today', page.page, page.limit] as const,
   contractAllowances: (contractId: string | undefined) =>
     ['contracts', contractId, 'allowances'] as const,
+  exemptConflicts: (on: string) => ['contracts', 'exempt-conflicts', on] as const,
   disbursement: (id: string | undefined) => ['persons', id, 'disbursement'] as const,
   documents: (id: string | undefined, page: PageParams) =>
     ['persons', id, 'documents', page.page, page.limit] as const,
@@ -448,6 +450,46 @@ export function useContracts(
     client,
   )
   return { ...result, truncated: truncatedOf(result.data) }
+}
+
+/**
+ * `GET /contracts/exempt-conflicts?on=` — PD-673 R9 / study §12.0b **Detect**.
+ *
+ * ## Why E-3 fetches it rather than asking per contract
+ * The verdict is the server's ONE dated, per-contract predicate (§12.0): flag AND
+ * `pay_rate_kind = 'monthly'` AND a `fixed_salary_no_premiums` policy resolved ON the
+ * date. Two of the three clauses cannot be evaluated in the browser at all — the policy
+ * is a dated, rule-resolved lookup — so any client-side verdict would be a second
+ * implementation agreeing with the server only by luck. The list is also the screen's
+ * natural unit: §12.0b's remediation is per CONTRACT, which is why the endpoint sits
+ * under `/contracts` and not under a person.
+ *
+ * ## The date is a real parameter, not a decoration
+ * `on` is the same `as_of` the E-3 contract list is showing, so a row's badge and its
+ * contract cannot disagree about which day they describe. It is always SENT rather than
+ * left to the server's "today" default, because a screen and its spec disagreeing about
+ * the default is a screen whose meaning changes at midnight.
+ *
+ * ## Parsed, never cast
+ * `exemptConflictListResponseSchema` is a `strictObject`, so a row carrying an
+ * undeclared field fails HERE rather than rendering `undefined` into an operator's table.
+ */
+export function useExemptConflicts(
+  on: string,
+  enabled = true,
+): UseQueryResult<ExemptConflictListResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<ExemptConflictListResponse, ApiError>(
+    {
+      queryKey: KEYS.exemptConflicts(on),
+      queryFn: async () =>
+        exemptConflictListResponseSchema.parse(
+          await api.get<unknown>(`/contracts/exempt-conflicts${qs({ on })}`),
+        ),
+      enabled: hasProvider && enabled,
+    },
+    client,
+  )
 }
 
 /**

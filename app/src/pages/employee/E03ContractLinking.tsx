@@ -24,7 +24,7 @@ import {
   PAY_RATE_KIND_AR,
   useAmendContract, useAmendContractAllowance, useCloseContract, useContractAllowances,
   useContracts, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
-  usePerson, useReasonCodes, useSetPrimaryContract,
+  useExemptConflicts, usePerson, useReasonCodes, useSetPrimaryContract,
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
   type EmploymentContractRow,
 } from '../../api/identity'
@@ -33,6 +33,7 @@ import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
 import { useMe } from '../../api/auth'
 import { fieldErrorsOf, messageOf } from '../../lib/api-errors'
+import { exemptConflictReasonAr, exemptConflictVerdictAr, exemptRefusalAr } from '../../lib/exempt-conflicts'
 import { dayAfter, todayIso } from '../../lib/iso-date'
 import { SCREENS, type ScreenDef } from '../../nav/screens'
 import {
@@ -156,7 +157,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // shortcut that lands on a 403 is not a shortcut.
   const meQuery = useMe()
   const canReadAssignments = meQuery.data?.permissions.includes('rostering.assignment.read') ?? false
+  // PD-673 R9 / §12.0b: the data-quality list is `identity.contract.read`, the SAME
+  // permission the contract list above already requires — so a caller who can reach
+  // E-3 at all may read it, and a caller without it never fires a query that would 403.
+  const canReadContracts = meQuery.data?.permissions.includes('identity.contract.read') ?? false
   const contracts = useContracts(personId, asOf, { page, limit })
+  /**
+   * The exempt VERDICT, dated on the same `asOf` the list beside it is showing, so a
+   * row's badge and its contract can never describe two different days. It is the
+   * entity-wide report (§12.0b lists the remediation unit, which is the CONTRACT, not the
+   * person) narrowed here to the contracts of the person on screen.
+   */
+  const exemptConflicts = useExemptConflicts(asOf, canReadContracts)
+  const conflictByContract = useMemo(
+    () => new Map((exemptConflicts.data?.rows ?? []).map((row) => [row.employment_contract_id, row])),
+    [exemptConflicts.data],
+  )
+  const personConflicts = useMemo(
+    () => (exemptConflicts.data?.rows ?? []).filter((row) => row.person_id === personId),
+    [exemptConflicts.data, personId],
+  )
   const reasonCodes = useReasonCodes()
   const sites = useSites()
   const departments = useAllDepartments({ asOf })
@@ -454,6 +474,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const contractCols: Col<EmploymentContractRow>[] = [
     {
+      /*
+       * PD-673 R9 / §12.0b — the per-contract exempt VERDICT, read from the server's own
+       * dated predicate rather than recomputed here.
+       *
+       * It is a COLUMN and not a badge inside an existing cell because the verdict is the
+       * answer to «is this contract exempt or attendance-based?», which is the question
+       * an HR officer opens E-3 with; buried in a rate cell it would be read only by
+       * somebody already looking for it.
+       *
+       * ONLY a conflict is shown. A contract that passes needs no verdict: its absence of
+       * «تعارض» beside its rate already says the rates agree, and printing «معفى» on
+       * every passing row would make the exception column unreadable — the same reason a
+       * flags column stays empty when nothing is flagged.
+       */
+      key: 'exempt', header: 'الإعفاء من البصمة', width: '200px',
+      render: (c) => {
+        const conflict = conflictByContract.get(c.id)
+        if (!conflict) return <span className="text-slate-300">—</span>
+        return (
+          <span
+            data-testid={TESTIDS.e3.exemptVerdict}
+            data-row-key={c.id}
+            className="inline-flex flex-col gap-0.5"
+          >
+            <span className="text-amber-800 font-semibold">تعارض إعداد</span>
+            <span className="text-[10px] text-amber-700">{exemptConflictReasonAr(conflict.reason)}</span>
+          </span>
+        )
+      },
+    },
+    {
       key: 'primary', header: 'الأساسي', align: 'center', width: '54px',
       render: (c) => (
         <button
@@ -735,6 +786,66 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         />
       </Card>
 
+      {/*
+        PD-673 R9 / §12.0b **Detect** — the remediation list, on the one screen whose
+        unit is the CONTRACT. It lives here rather than on a new read screen because
+        §12.0b's remedy is «clear the flag, or move THIS contract to monthly fixed pay»:
+        both halves are actions on the two pages this one links to, and a list of
+        contracts with no way to act on them is a report nobody opens twice.
+
+        The COUNT comes from the server's own `total_row_count` and never from
+        `rows.length`, because the report is unpaged by design (a data-quality list
+        truncated by a client page size is a list you fix half of).
+      */}
+      {canReadContracts && (
+        <Card
+          className="shrink-0"
+          title="تعارضات إعداد الإعفاء من البصمة"
+          icon={<AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
+          refId="PD-673"
+          bodyClass="p-0"
+          footer={<RowCount n={exemptConflicts.data?.total_row_count ?? 0} label="تعارض" />}
+        >
+          {exemptConflicts.isError ? (
+            <div className="p-3">
+              <Callout tone="red" title="تعذّر تحميل قائمة التعارضات">
+                {messageOf(exemptConflicts.error)}
+              </Callout>
+            </div>
+          ) : personConflicts.length === 0 ? (
+            <p className="p-3 text-sm text-slate-500" data-testid={TESTIDS.e3.exemptConflictsEmpty}>
+              {exemptConflicts.isPending
+                ? 'جارٍ الفحص…'
+                : 'لا يوجد تعارض في إعداد الإعفاء من البصمة لهذا الموظف في التاريخ المحدد.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100" data-testid={TESTIDS.e3.exemptConflicts}>
+              {personConflicts.map((row) => (
+                <li
+                  key={row.employment_contract_id}
+                  data-testid={TESTIDS.e3.exemptConflictRow}
+                  data-row-key={row.employment_contract_id}
+                  className="px-3 py-2 text-sm flex flex-col gap-0.5"
+                >
+                  <span className="font-semibold text-amber-900">
+                    {exemptConflictVerdictAr(row.reason)}
+                  </span>
+                  <span className="text-xs text-slate-600">
+                    وحدة الأجر المعتمدة: {PAY_RATE_KIND_AR[row.pay_rate_kind] ?? 'غير محددة'} —
+                    ساري من {fmtDate(row.effective_from)}
+                    {row.effective_to ? ` إلى ${fmtDate(row.effective_to)}` : ''}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    المعالجة: امسح علامة «معفى من البصمة» من ملف الموظف، أو انقل هذا العقد إلى أجر شهري
+                    ثابت تحت سياسة الإعفاء بالراتب الثابت.
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
       <Card className="shrink-0" title="المخطط الزمني للعقود" icon={<CalendarRange className="w-3.5 h-3.5" />} refId="§6.2" actions={<YearStepper value={year} onChange={setYear} />}>
         <div className="space-y-2">
           {/* PRD §6.0(3): the month axis stays LTR — Jan leftmost, ascending rightwards. */}
@@ -798,7 +909,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             {createContract.isError && (
               <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم حفظ العقد">
                 <div className="space-y-1">
-                  <div>{messageOf(createContract.error)}</div>
+                  {/* PD-673 R9 / §12.0b — the same refusal E-2 shows, chosen BY CODE. A
+                      flagged person cannot be given a daily/hourly contract, and the two-step
+                      remedy (clear the flag on the person, then save the contract) is the ONLY
+                      route: this codebase's contract writes cannot also clear the flag in one
+                      request (`fingerprint-exempt-write-guard.ts` records that stopped item). */}
+                  <div>{exemptRefusalAr(createContract.error) ?? messageOf(createContract.error)}</div>
                   {overlappingContractId && (
                     <div className="flex items-center gap-1.5">
                       <span>العقد المتداخل:</span>
@@ -1030,7 +1146,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             {amendContract.isError && amendContract.error.code !== 'PeriodProposed' && (
               <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم التعديل">
-                {messageOf(amendContract.error)}
+                {exemptRefusalAr(amendContract.error) ?? messageOf(amendContract.error)}
                 {/* The reasons no box below can carry (`changes`, `pay_rate_kind`): without
                     them the operator reads only the envelope's generic «فشل التحقق». */}
                 {fieldErrorsOf(amendContract.error)

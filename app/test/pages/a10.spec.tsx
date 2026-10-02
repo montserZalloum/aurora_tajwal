@@ -918,3 +918,87 @@ describe('UX-002 — A-10 warns before an unsaved edit is discarded', () => {
     link.remove()
   })
 })
+
+/* ── PD-673 R9 / §12.0b: the exempt cohort's policy needs a reason to be saved ── */
+
+describe('PD-673 R9 · A-10 warns before saving a non-fixed policy over the exempt cohort', () => {
+  const RULE_REASONS = [
+    { id: 'RCR-01', code: 'CONFIG_CORRECTION', name_ar: 'تصحيح إعداد', domain: 'rules-reasons', requires_note: false },
+    { id: 'RCR-02', code: 'CLIENT_REQUEST', name_ar: 'طلب جهة', domain: 'rules-reasons', requires_note: false },
+  ]
+
+  /**
+   * Drives the form to the exact configuration §12.0b's A-9/A-10 row describes: a
+   * `fingerprint_exempt_policy` whose targeting names the exempt cohort.
+   *
+   * The `policy` parameter is left ABSENT rather than set to a value, and that is the
+   * honest fixture rather than a shortcut: the server returns early only on the exact
+   * `fixed_salary_no_premiums`, so an unset policy IS the non-fixed case the warning is
+   * about. A fixture that spelled out `standard` would test a path the screen cannot
+   * reach without a template this catalogue does not carry.
+   */
+  async function driveExemptCohortPolicy() {
+    renderEditor('?set=RS-V2')
+    change(await screen.findByLabelText('نوع القاعدة'), 'fingerprint_exempt_policy')
+    addCondition()
+    change(await screen.findByLabelText('الخاصية'), 'fingerprint_exempt')
+    change(await screen.findByLabelText('العملية'), 'eq')
+    change(await screen.findByLabelText('القيمة'), 'true')
+  }
+
+  it('shows the warning and refuses to save without a reason', async () => {
+    serveExtra(/^\/api\/reason-codes/, { rows: RULE_REASONS, total_row_count: RULE_REASONS.length })
+    await driveExemptCohortPolicy()
+
+    // RED PROOF: the warning is the `exemptPolicyWarning` branch on `TESTIDS.a10.exemptPolicyWarning`,
+    // computed by `exemptStandardPolicyWarning` from the rule kind, the policy parameter
+    // and the targeting tree. Revert the helper to `return false` and this fails with
+    // «Unable to find an element by: [data-testid="a10-exempt-policy-warning"]».
+    const warning = await screen.findByTestId('a10-exempt-policy-warning')
+    expect(warning.textContent ?? '').toContain('تُبقي المعفى من البصمة على احتساب ساعاته')
+    // The remedy is named in the warning itself, not left for the operator to infer.
+    expect(warning.textContent ?? '').toContain('سياسة الراتب الثابت')
+
+    // A reason is MANDATORY, so the save is gated — §12.0b refuses the save being silent,
+    // not the save itself.
+    const save = await screen.findByTestId('a10-save')
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('sends the chosen reason as reason_code_id once the save proceeds', async () => {
+    serveExtra(/^\/api\/reason-codes/, { rows: RULE_REASONS, total_row_count: RULE_REASONS.length })
+    await driveExemptCohortPolicy()
+
+    const reason = await screen.findByTestId('a10-exempt-policy-reason')
+    // A PICKER of referenceable reason codes, never a free-text box: the server's
+    // `assertReferenceable('rules-reasons', …)` rejects a typed string as a note.
+    expect([...(reason as HTMLSelectElement).options].map((o) => o.value)).toContain('RCR-01')
+    change(reason, 'RCR-01')
+
+    const save = await screen.findByTestId('a10-save')
+    await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(save)
+
+    // RED PROOF: `useSaveRule` only puts `reason_code_id` on the wire when
+    // `reasonCodeId` is passed (`app/src/api/rules.ts`). Drop that spread and the body
+    // has no reason at all — the server's `assertExemptPolicyConflictReasoned` would
+    // answer `ReasonRequired` and this configuration could never be saved.
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.body).toMatchObject({ reason_code_id: 'RCR-01' })
+  })
+
+  it('does not warn for a rule that does not target the exempt cohort', async () => {
+    serveExtra(/^\/api\/reason-codes/, { rows: RULE_REASONS, total_row_count: RULE_REASONS.length })
+    renderEditor('?set=RS-V2')
+    change(await screen.findByLabelText('نوع القاعدة'), 'fingerprint_exempt_policy')
+    addCondition()
+    change(await screen.findByLabelText('الخاصية'), 'site')
+    change(await screen.findByLabelText('القيمة'), 'JPMC')
+
+    // A warning that fires on configurations it should not describe is a warning
+    // operators learn to dismiss — which is how a real one gets missed.
+    // RED PROOF: `targetsExemptCohort` is the only place the `fingerprint_exempt` attr is
+    // recognised; make it match any attribute and this fails on the present warning.
+    expect(screen.queryByTestId('a10-exempt-policy-warning')).toBeNull()
+  })
+})

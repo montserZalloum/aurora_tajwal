@@ -1823,3 +1823,123 @@ describe('E2E-R02-003 · E-3 captures, amends and ends a contract’s recurring 
     expect(bodyOf(post).effective_to).toBe('2026-04-01')
   })
 })
+
+// ── PD-673 R9 / study §12.0b: the per-contract exempt verdict and its remediation list ──
+//
+// OD-6: a person flagged `fingerprint_exempt` whose contract is يوميات/hourly, or monthly
+// under a non-fixed policy, is a CONFIGURATION CONFLICT — attendance-based in fact, and a
+// data fault for HR to correct, never a business case. §12.0b splits that into a WRITE-time
+// refusal (E-2/E-3) and a DETECT list; these are the DETECT half as E-3 shows it. The
+// verdict column and the list are asserted SEPARATELY on purpose: the column is how a row
+// explains itself, the list is how the remediation is worked through, and a screen that
+// only had the list would leave a passing contract looking like an unexamined one.
+describe('PD-673 R9 · E-3 shows the per-contract exempt verdict', () => {
+  const EXEMPT_CONFLICTS_PATH = /^\/api\/contracts\/exempt-conflicts(\?|$)/
+  const ME_PATH = /^\/api\/auth\/me(\?|$)/
+
+  /**
+   * `GET /contracts/exempt-conflicts?on=` exactly as `ContractController.exemptConflicts`
+   * returns it: the date asked about, the rows, and the SERVER's own `total_row_count`
+   * (a data-quality report, not a paged table — `exemptConflictListResponseSchema`).
+   */
+  function conflictsBody(reason: 'pay_not_monthly' | 'policy_not_fixed' | 'policy_missing_on_date') {
+    return {
+      on: isoToday(),
+      rows: [
+        {
+          person_id: ZAID,
+          person_name_ar: 'زيد العطية',
+          master_job_number: '80042',
+          employment_contract_id: C_DAILY,
+          pay_rate_kind: 'daily',
+          reason,
+          effective_from: '2026-07-01',
+          effective_to: null,
+        },
+      ],
+      total_row_count: 1,
+    }
+  }
+
+  function serveHrSession() {
+    serve('GET', ME_PATH, { body: { permissions: ['identity.person.read', 'identity.contract.read'] } })
+  }
+
+  it('marks the conflicting contract row and leaves a passing contract unmarked', async () => {
+    serveSeededState()
+    serveHrSession()
+    serve('GET', EXEMPT_CONFLICTS_PATH, { body: conflictsBody('pay_not_monthly') })
+    mount(`?person=${ZAID}`)
+
+    // The verdict is the row's own answer to «exempt or attendance-based?».
+    // RED PROOF: the «الإعفاء من البصمة» column's `render` is the only place
+    // `conflictByContract` is read; delete the column and this fails on the missing
+    // `e3-exempt-verdict` testid.
+    const verdict = await screen.findByTestId('e3-exempt-verdict')
+    expect(verdict.textContent ?? '').toContain('تعارض إعداد')
+    // The reason is chosen by CODE, in the plan's plain Arabic.
+    expect(verdict.textContent ?? '').toContain('الأجر ليس شهريًا')
+
+    // Exactly ONE row is marked: `packing` is monthly and passes, so it carries the
+    // column's empty marker. A verdict on every row would make the exception unreadable.
+    expect(screen.getAllByTestId('e3-exempt-verdict')).toHaveLength(1)
+  })
+
+  it('renders the remediation list with the reason in Arabic and no internal references', async () => {
+    serveSeededState()
+    serveHrSession()
+    serve('GET', EXEMPT_CONFLICTS_PATH, { body: conflictsBody('policy_not_fixed') })
+    mount(`?person=${ZAID}`)
+
+    // RED PROOF: the conflicts `<ul>` is `TESTIDS.e3.exemptConflicts`; remove the card
+    // and this fails on the missing `e3-exempt-conflicts` testid.
+    const list = await screen.findByTestId('e3-exempt-conflicts')
+    const text = list.textContent ?? ''
+    expect(text).toContain('تعارض إعداد')
+    expect(text).toContain('سياسة الإعفاء ليست راتبًا ثابتًا')
+    // The pay-rate LABEL, never the contract id: a ULID on screen is unreadable.
+    expect(text).not.toContain(C_DAILY)
+    // Rendered text carries no enum key and no internal reference.
+    expect(text).not.toContain('policy_not_fixed')
+    expect(text).not.toContain('PD-673')
+  })
+
+  it('says plainly that there is no conflict rather than showing an empty table', async () => {
+    serveSeededState()
+    serveHrSession()
+    serve('GET', EXEMPT_CONFLICTS_PATH, { body: { on: isoToday(), rows: [], total_row_count: 0 } })
+    mount(`?person=${ZAID}`)
+
+    // RED PROOF: the empty branch is `personConflicts.length === 0` rendering
+    // `TESTIDS.e3.exemptConflictsEmpty`.
+    await screen.findByTestId('e3-exempt-conflicts-empty')
+    expect(screen.queryByTestId('e3-exempt-conflicts')).toBeNull()
+  })
+
+  it('asks the server for the verdict on the date the list is showing', async () => {
+    serveSeededState()
+    serveHrSession()
+    serve('GET', EXEMPT_CONFLICTS_PATH, { body: conflictsBody('pay_not_monthly') })
+    mount(`?person=${ZAID}`)
+    await screen.findByTestId('e3-exempt-conflicts')
+
+    // The verdict is DATED (§12.0), so the date is a real parameter and is always sent —
+    // a badge and its contract describing two different days is two answers to one question.
+    const [call] = calls.filter((c) => c.method === 'GET' && EXEMPT_CONFLICTS_PATH.test(c.url))
+    expect(call?.url).toContain(`on=${isoToday()}`)
+  })
+
+  it('does not fetch the list without identity.contract.read', async () => {
+    serveSeededState()
+    serve('GET', ME_PATH, { body: { permissions: ['identity.person.read'] } })
+    mount(`?person=${ZAID}`)
+
+    // The list is `identity.contract.read`. A screen that fires a query the caller cannot
+    // answer is a 403 in the console and nothing on the page.
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === 'GET' && CONTRACTS_PATH.test(c.url)).length).toBeGreaterThan(0),
+    )
+    expect(calls.filter((c) => c.method === 'GET' && EXEMPT_CONFLICTS_PATH.test(c.url))).toHaveLength(0)
+    expect(screen.queryByTestId('e3-exempt-conflicts')).toBeNull()
+  })
+})

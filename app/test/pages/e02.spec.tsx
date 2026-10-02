@@ -2171,3 +2171,99 @@ describe('employee-level tags in the documents tab', () => {
     expect((screen.getByRole('button', { name: 'إضافة تاغ للموظف' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+// ── PD-673 R9 / study §12.0b: the exempt flag's precondition and its refusal ────
+//
+// OD-6 made «fingerprint-exempt» a statement about PAY, not about punch hardware: it is
+// one dated, per-contract predicate (flag AND `pay_rate_kind = 'monthly'` AND a
+// `fixed_salary_no_premiums` policy resolved on the date). E-2 sets the flag, so it is
+// where an operator meets the first clause, and the two things below are what the screen
+// owes them: the precondition stated where the box is, and a refusal that says what to do
+// next rather than only what went wrong.
+describe('E-2 «معفى من البصمة» — the flag needs a monthly fixed pay (PD-673 R9)', () => {
+  /**
+   * The 422 exactly as `FingerprintExemptRequiresFixedPay` builds it
+   * (`packages/contracts/src/errors.ts`): one code, one Arabic sentence, and
+   * `details.contracts[]` naming the offending contracts by pay-rate kind.
+   */
+  const EXEMPT_REFUSAL = {
+    code: 'FingerprintExemptRequiresFixedPay',
+    message_ar: 'الإعفاء من البصمة يتطلب أجرًا شهريًا ثابتًا',
+    message_en: 'E-2: «fingerprint-exempt» is fixed monthly pay only (PD-673 R9).',
+    details: {
+      field: 'fingerprint_exempt',
+      refusal: 'E-2',
+      person_id: ATWIL,
+      contracts: [{ employment_contract_id: '01CONTRACT00000000000DAILY', pay_rate_kind: 'daily', relation: 'live' }],
+    },
+    trace_id: '01TRACE00000000000000E041',
+  }
+
+  function setupExempt(personOverrides: Partial<PersonRow> = {}, contractOverrides: Partial<EmploymentContractRow> = {}) {
+    serveAsHr()
+    serve('GET', PERSON, { body: { ...atwilForHr, fingerprint_exempt: false, ...personOverrides } })
+    serve('GET', CONTRACTS, {
+      body: listOf([contractOf({ id: '01CONTRACT00000000000DAILY', pay_rate_kind: 'daily', ...contractOverrides })]),
+    })
+    mount()
+    return waitForPerson()
+  }
+
+  it('states the monthly fixed-pay precondition beside the flag that sets it', async () => {
+    await setupExempt()
+    openTab('compliance')
+    // RED PROOF: the requirement paragraph is `TESTIDS.e2.exemptRequirement`
+    // (`app/src/pages/employee/E02EmployeeFile.tsx`). Revert that `<p>` and this fails
+    // with «Unable to find an element by: [data-testid="e2-exempt-requirement"]».
+    const requirement = await screen.findByTestId('e2-exempt-requirement')
+    expect(requirement.textContent ?? '').toContain('بأجر شهري ثابت')
+  })
+
+  it('warns BEFORE the save when the person holds a non-monthly contract', async () => {
+    await setupExempt()
+    openTab('compliance')
+    fireEvent.click(await screen.findByTestId('e2-fingerprint-exempt'))
+
+    // The warning names the contract's pay-rate LABEL, never an id: the operator's
+    // decision is about a rate, and a ULID on screen tells them nothing.
+    // RED PROOF: `nonMonthlyContracts` is the useMemo filtering `contractRows` by
+    // `pay_rate_kind !== 'monthly'`; drop the `Callout` and this fails on the missing
+    // `e2-exempt-warning` testid.
+    const warning = await screen.findByTestId('e2-exempt-warning')
+    expect(warning.textContent ?? '').toContain('أجر')
+    // The two-step remedy, because the contract write cannot clear the flag in one request.
+    expect(warning.textContent ?? '').toContain('صفحة عقوده')
+  })
+
+  it('does not warn while the flag is still off', async () => {
+    await setupExempt()
+    openTab('compliance')
+    await screen.findByTestId('e2-fingerprint-exempt')
+    expect(screen.queryByTestId('e2-exempt-warning')).toBeNull()
+  })
+
+  it('shows the refusal in Arabic by error code, with the two-step remedy', async () => {
+    await setupExempt()
+    serve('PUT', PERSON, { status: 422, body: EXEMPT_REFUSAL })
+    openTab('compliance')
+    fireEvent.click(await screen.findByTestId('e2-fingerprint-exempt'))
+    // `fingerprint_exempt` is a REASONED_PERSON_FIELD (`REASONED_PERSON_FIELDS`), so the
+    // form demands a change reason before it will send anything — with it left blank the
+    // save is refused client-side and the server is never asked, which would make this
+    // test pass for the wrong reason if the 422 envelope were ignored.
+    fireEvent.change(await screen.findByTestId('e2-change-reason'), { target: { value: 'اعتماد الموظف ضمن فئة الإعفاء' } })
+    save()
+
+    // RED PROOF: the callout renders `exemptRefusalAr(updatePerson.error)` (E-2
+    // save-refusal callout). Revert it to plain `messageOf` and this still finds the
+    // sentence but NOT the second half — the remedy — and fails on the «امسح علامة» text.
+    const callout = await screen.findByTestId('e2-error')
+    const text = callout.textContent ?? ''
+    expect(text).toContain('الإعفاء من البصمة يتطلب أجرًا شهريًا ثابتًا')
+    // The two-step path, in plain Arabic, with no internal reference beside it.
+    expect(text).toContain('امسح علامة')
+    // No English half of the envelope leaks into a rendered refusal.
+    expect(text).not.toContain('fingerprint-exempt')
+    expect(text).not.toContain('PD-673')
+  })
+})
