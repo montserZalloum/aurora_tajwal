@@ -565,6 +565,59 @@ export const adjustRecordSchema = z
 export type AdjustRecordInput = z.infer<typeof adjustRecordSchema>
 
 /**
+ * `POST /attendance/{id}/adjustments` (§14, PD-673 R8) — the endpoint R8 moves the hour
+ * changes to, and the one `PUT /attendance/{id}`'s `to_seconds` arm is superseded BY.
+ *
+ * **ONLY TWO KINDS, AND THE SERVER DECIDES WHICH ONE A RAISE IS.** `discretion` and
+ * `approved_reduction` are the two the decision defines; `correction` is «retired for new
+ * rows» because a correction of *what happened* is a segment change (R8), and `grace` is a
+ * 0-delta row the payable layer writes, never a person's click. A `discretion` is a RAISE and
+ * an `approved_reduction` is a cut, so the kind is a statement of intent the server CHECKS
+ * against the numbers rather than a label it trusts: sending `approved_reduction` for a
+ * number ABOVE the day's effective segment seconds is refused rather than silently folded,
+ * because a reduction that reduces nothing is a caller who has misunderstood what the field
+ * means.
+ *
+ * `to_seconds` IS THE PAYABLE TARGET, not a delta — the same `{ seconds }` shape
+ * `adjustRecordSchema` uses, so T-1's numeric cell and T-8's adjustment screen send one
+ * thing. The BR-16 ceiling is measured above the day's EFFECTIVE SEGMENT SECONDS on EVERY
+ * origin (R8 supersedes PD-615 and amends PD-270: «the ceiling and note apply to a raise on
+ * every origin, including `supervisor_typed` and `roster_suggestion_accepted`»).
+ */
+export const postAdjustmentSchema = z
+  .strictObject({
+    kind: z.enum(['discretion', 'approved_reduction']),
+    to_seconds: secondsObject,
+    reason_code_id: id,
+    /** Mandatory for a `discretion` (BR-16) and required by the `approved_reduction` CHECK. */
+    note: reasonText.nullable().default(null),
+    /** «refused unless attached to an override» has to be attachable in the refused request. */
+    override_id: id.nullable().default(null),
+    /** §2.15 optimistic concurrency — never optional, on money. */
+    expected_version: z.int().min(1),
+  })
+  .superRefine((body, ctx) => {
+    if (body.to_seconds.seconds < 0 || body.to_seconds.seconds > MANUAL_ENTRY_MAX_SECONDS) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'to_seconds must be between 0 and 86400 seconds — a day cannot pay more than a day',
+        path: ['to_seconds', 'seconds'],
+      })
+    }
+    if (body.kind === 'discretion' && body.note === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'a discretion needs a note as well as a reason code (BR-16) — the code is a dropdown, ' +
+          'the note is the sentence somebody has to defend',
+        path: ['note'],
+      })
+    }
+  })
+export type PostAdjustmentInput = z.infer<typeof postAdjustmentSchema>
+
+/**
  * The `422` body when a discretion exceeds BR-16's ceiling with no override attached.
  *
  * It names the ceiling AND the rule that produced it, because the operator's next question
@@ -583,6 +636,71 @@ export type DiscretionCeilingExceededDetails = {
   ceiling_rule_id: string | null
   /** The `grace_policy` parameter verbatim, as the decimal string the rule holds ("1.0"). */
   discretion_ceiling_hours: string
+}
+
+/**
+ * The `409` body when an adjustment (or a segment write) is refused because the record
+ * carries an OPEN `segment_conflict` — PD-673 R8's first rule.
+ *
+ * The item id is the load-bearing field: the operator's next move is «resolve it on T-6»,
+ * and a refusal that says only «there is a conflict» makes them find it on T-7 themselves.
+ * `entry_date` is here for the same reason the T-1/T-2/T-4 cells carry the day state — a
+ * person holding four open conflicts in four months needs to know which one this call hit.
+ */
+export type OpenSegmentConflictDetails = {
+  attendance_record_id: string
+  queue_item_id: string
+  person_id: string
+  entry_date: string
+  /** The held pair the conflict is ABOUT — `subject_ref.punch_pair_id`. */
+  punch_pair_id: string
+}
+
+/**
+ * The `409` body when a `segment_conflict` resolution would push an existing `discretion`
+ * above the resolved ceiling on the new base — PD-673 R8's second rule.
+ *
+ * It carries the ADJUSTMENT as well as the arithmetic, because «revise the discretion» is
+ * the instruction and an operator who cannot see WHICH raise is in the way cannot follow
+ * it. `previous_base_seconds` is the base the discretion was measured against when it was
+ * accepted, and `new_base_seconds` the one this resolution would create; the difference is
+ * the whole reason the same raise is legal today and refused tomorrow.
+ */
+export type DiscretionRecheckDetails = {
+  attendance_record_id: string
+  queue_item_id: string
+  /** The raise that would now breach — the adjustment the operator must revise. */
+  attendance_adjustment_id: string
+  reason_code_id: string | null
+  previous_base_seconds: SecondsObject
+  new_base_seconds: SecondsObject
+  /** `new_base + delta − previous_base` recomputed against the new base: the new excess. */
+  excess_seconds: SecondsObject
+  ceiling_seconds: SecondsObject
+  ceiling_rule_id: string | null
+  discretion_ceiling_hours: string
+}
+
+/**
+ * The `422` body when a typed replacement would make the day LONGER than the evidence
+ * behind it — PD-673 R8's third rule («A segment edit that lengthens time beyond its
+ * evidence … is refused and must be a `discretion`»).
+ *
+ * `evidence_in_at` / `evidence_out_at` are the span the check measured against, and
+ * `requested_in_at` / `requested_out_at` the replacement being written, so a QA run can
+ * say «typed 06:00→19:00 against a 06:00→14:00 device pair» from the response alone.
+ */
+export type EvidenceSpanDetails = {
+  attendance_record_id: string
+  punch_pair_id: string
+  evidence_in_at: string
+  evidence_out_at: string
+  requested_in_at: string
+  requested_out_at: string
+  evidence_seconds: SecondsObject
+  requested_seconds: SecondsObject
+  /** `requested − evidence`: how much past the machine the supervisor typed. */
+  excess_seconds: SecondsObject
 }
 
 // ──────────────────────────────────────────────────────── out-of-roster gate

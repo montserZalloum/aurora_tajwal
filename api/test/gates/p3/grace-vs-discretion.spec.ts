@@ -776,7 +776,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
     expect(storedKind.rows).toEqual([{ kind: 'discretion' }])
   })
 
-  it('BD-B13 Delta 1: raising a manual record remains a note-free correction', async () => {
+  it('BD-B13 Delta 1 (SUPERSEDED by PD-673 R8): a raise on a MANUAL record is a discretion, so it needs a note', async () => {
     await activateGraceAndRounding()
     const { contractId, departmentId } = await seedCoveredContract()
     const record = await seedAttendanceRecordFixture({
@@ -788,7 +788,13 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MANUAL_RAISE' })
     const requestedTo = NOMINAL_SHIFT_SECONDS + GATE_ROW_REQUESTED_DISCRETION_SECONDS
-    const response = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
+
+    // THE OLD ROW, KEPT AS ITS OWN ASSERTION: BD-B13 Delta 1 used to hold that a raise on
+    // `يدوي` stayed a note-free `correction`, because PD-615/PD-270 read the `آلي/مصلح/مرحّل`
+    // set as «only these are device-evidenced». PD-673 R8 SUPERSEDES that: the ceiling is
+    // measured above the day's EFFECTIVE SEGMENT SECONDS on EVERY origin, so a raise is a
+    // `discretion` here too — and BR-16's note is required with it.
+    const withoutNote = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
       kind: 'correction',
       to_seconds: { seconds: requestedTo },
       reason_code_id: reasonCodeId,
@@ -796,13 +802,58 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       override_id: null,
       expected_version: record.version,
     })
-    expect(response.status, response.text).toBe(200)
-    expect(response.body.adjustment.kind).toBe('correction')
-    const stored = await ownerPool().query<{ kind: string; to_seconds: number }>(
-      'SELECT kind, to_seconds FROM attendance_adjustment WHERE attendance_record_id = $1',
+    expect(
+      withoutNote.status,
+      'R8 — a raise on a typed origin is a discretion, so BR-16\'s note is mandatory on it too',
+    ).toBe(422)
+    expect(withoutNote.body.code).toBe('ValidationFailed')
+    expect(withoutNote.body.details?.field, 'the refusal names the field that is missing').toBe('note')
+
+    // WITH the note it is now governed, and the BR-16 CEILING bites on a `يدوي` origin — which
+    // is the half of R8 that has no equivalent in the old row: PD-615 read this origin as
+    // non-device-evidenced and applied no ceiling to it at all.
+    const overCeiling = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
+      kind: 'correction',
+      to_seconds: { seconds: requestedTo },
+      reason_code_id: reasonCodeId,
+      note: 'ساعة تقديرية على يوم مكتوب يدوياً',
+      override_id: null,
+      expected_version: record.version,
+    })
+    expect(overCeiling.status, 'R8 — the ceiling applies on a typed origin too').toBe(422)
+    expect(overCeiling.body.code).toBe('DiscretionCeilingExceeded')
+    expect(
+      overCeiling.body.details?.excess_seconds,
+      'the excess is the 90 min raise, measured above the day',
+    ).toEqual({ seconds: GATE_ROW_REQUESTED_DISCRETION_SECONDS })
+    expect(
+      overCeiling.body.details?.ceiling_seconds,
+      'the resolved 1.0000 h ceiling from the seeded grace_policy',
+    ).toEqual({ seconds: 3600 })
+
+    // UNDER the ceiling it lands, as a `discretion` — never as the `correction` the caller
+    // asked for. The arm is still accepted (deprecated); WS-F removes it.
+    const requestedToUnderCeiling = NOMINAL_SHIFT_SECONDS + 30 * 60
+    const withNote = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
+      kind: 'correction',
+      to_seconds: { seconds: requestedToUnderCeiling },
+      reason_code_id: reasonCodeId,
+      note: 'نصف ساعة تقديرية على يوم مكتوب يدوياً',
+      override_id: null,
+      expected_version: record.version,
+    })
+    expect(withNote.status, withNote.text).toBe(200)
+    expect(
+      withNote.body.adjustment.kind,
+      'R8 supersedes PD-615: the kind the caller sent is NOT the kind that is stored',
+    ).toBe('discretion')
+    const stored = await ownerPool().query<{ kind: string; to_seconds: number; note: string | null }>(
+      'SELECT kind, to_seconds, note FROM attendance_adjustment WHERE attendance_record_id = $1',
       [record.id],
     )
-    expect(stored.rows).toEqual([{ kind: 'correction', to_seconds: requestedTo }])
+    expect(stored.rows).toEqual([
+      { kind: 'discretion', to_seconds: requestedToUnderCeiling, note: 'نصف ساعة تقديرية على يوم مكتوب يدوياً' },
+    ])
   })
 
   it('BD-A29: record detail reads every persisted adjustment without a read audit', async () => {

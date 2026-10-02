@@ -433,6 +433,41 @@ export const DOMAIN_ERROR_CODES = {
   /** T-6 cannot replace an existing manual, suggested, or posted attendance source. */
   ManualRecordExists: 'ManualRecordExists',
   /**
+   * An adjustment, or a resolution that would move the base, on a record carrying an OPEN
+   * `segment_conflict`. 409, `details` = `OpenSegmentConflictDetails`.
+   *
+   * PD-673 R8: «No adjustment may be posted on a record with an open `segment_conflict`
+   * (409)». The hours the adjustment would add are computed on a base that the conflict is
+   * about to change, so posting first means re-deciding the raise against a different day
+   * than the supervisor was shown. The item id is in `details` because the operator's next
+   * move is to resolve it on T-6, and naming it is the whole of the refusal's usefulness.
+   */
+  SegmentConflictOpen: 'SegmentConflictOpen',
+  /**
+   * A `segment_conflict` resolution that would leave an existing `discretion` above the
+   * resolved BR-16 ceiling on the new base. 409, `details` = `DiscretionRecheckDetails`.
+   *
+   * PD-673 R8's second sentence: «a resolution that changes the effective seconds re-checks
+   * existing discretions against the new base and is refused while one would exceed the
+   * ceiling, until it is revised». This is NOT `DiscretionCeilingExceeded`: that code
+   * answers «this raise is too large» (422, the request itself), and this one answers
+   * «adopting the device would push a raise somebody already approved over the line» (409,
+   * the request is legal and its consequence is not). Collapsing them would make the
+   * operator hunt for an override to a decision they did not make.
+   */
+  DiscretionCeilingExceededOnResolution: 'DiscretionCeilingExceededOnResolution',
+  /**
+   * A typed replacement or an `edited` resolution that would make the day LONGER than the
+   * device evidence behind it. 422, `details` = `EvidenceSpanDetails`.
+   *
+   * PD-673 R8: «A segment edit that lengthens time beyond its evidence (the device span, or
+   * the originally accepted or typed segment) is refused and must be a `discretion`». The
+   * evidence is a real machine's span; typing past it is not a correction of what happened,
+   * it is a number somebody decided, and the model keeps that on the adjustment layer where
+   * the ceiling and the note apply. The message names the discretions path.
+   */
+  SegmentExceedsEvidence: 'SegmentExceedsEvidence',
+  /**
    * `propose-close` / `approve-close` while blocking review-queue items are open. 409,
    * `details` = `BlockingItems` (the items, each by kind WITH OWNER and its queue item id
    * — A-19). Spec §2.17.
