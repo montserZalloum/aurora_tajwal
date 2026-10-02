@@ -178,7 +178,7 @@ function UnapprovedDaysList({
   canReadApprovalChains: boolean
 }) {
   return (
-    <div data-testid={TESTIDS.p11.unapprovedDays} className="px-2.5 pb-2.5 text-[10px] text-slate-600">
+    <div id={TESTIDS.p11.unapprovedDays} data-testid={TESTIDS.p11.unapprovedDays} className="px-2.5 pb-2.5 text-[10px] text-slate-600">
       <div className="mb-1">
         <Num value={count} kind="int" bold tone="bad" /> كشف يومي لم يكتمل اعتماده — يُعتمد عبر السلسلة ثم يُعاد الاقتراح.
         {count > days.length && <span> (أول <Num value={days.length} kind="int" /> كشوف معروضة)</span>}
@@ -345,6 +345,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
   const closeBlockerItems = blockersQuery.data?.items ?? []
+  const approvalBlocker = closeBlockerItems.find((item) => item.kind === 'unapproved_days')
+  const noChainDays = approvalBlocker?.days?.filter((day) => day.reason === 'no_chain') ?? []
+  const noChainDayCount = approvalBlocker?.reason_counts?.no_chain ?? noChainDays.length
+  const noChainSummaryDays = noChainDays.slice(0, 3)
   // E2E-008: approve-close refuses 409 `no_payment_run` without a completed/frozen payment
   // run — overrides cannot make a halted run complete, so the checklist must say so itself.
   const paymentRunStatus = selectedRow?.payment_run_status ?? null
@@ -594,6 +598,46 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر التجاوز">{overrideBlocker.error.messageAr}</Callout>
         )}
       </Modal>
+
+      {noChainDayCount > 0 && (
+        <Callout
+          data-testid={TESTIDS.p11.noChainSummary}
+          tone="amber"
+          className="shrink-0"
+          icon={<AlertTriangle className="w-3.5 h-3.5" />}
+          title="أيام محجوبة: بلا سلسلة اعتماد سارية"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div>
+                <Num value={noChainDayCount} kind="int" bold /> {noChainDayCount === 1 ? 'يوم' : 'أيام'}
+                {noChainSummaryDays.length > 0 && ' — '}
+                {noChainSummaryDays.map((day, index) => (
+                  <span key={day.attendance_record_id}>
+                    {index > 0 && '، '}
+                    {day.client_name_ar ?? 'عميل غير محدد'} / {day.department_name_ar ?? 'بلا قسم'}: {fmtDate(day.entry_date)}
+                  </span>
+                ))}
+                {noChainDayCount > noChainSummaryDays.length && (
+                  <span>، و<Num value={noChainDayCount - noChainSummaryDays.length} kind="int" /> أيام أخرى</span>
+                )}
+              </div>
+              <div>على مسؤول سلاسل الاعتماد إعداد المسار قبل اعتماد الكشف أو بدء الرواتب.</div>
+              {canReadApprovalChains && (
+                <Link className="font-bold text-blue-700 underline" to="/admin/approval-chains">
+                  إعداد سلسلة الاعتماد
+                </Link>
+              )}
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => document.getElementById(TESTIDS.p11.unapprovedDays)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              عرض التفاصيل
+            </Button>
+          </div>
+        </Callout>
+      )}
 
       {!selectedRow && (
         <Card className="shrink-0" refId="§5.5.9">
