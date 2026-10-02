@@ -14,6 +14,12 @@ import type {
   PunchState,
   UnresolvedPunchListResponse,
 } from '@tajwal/contracts'
+import {
+  replacePunchPairSchema,
+  resolveSegmentConflictSchema,
+  type ReviewQueueItemRow,
+  type ReviewQueueListResponse,
+} from '@tajwal/contracts'
 import type { ReasonCodeRow } from '../../src/api/identity'
 import T06PunchInspector from '../../src/pages/attendance/T06PunchInspector'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -205,10 +211,13 @@ const T6 = screenDef('T-6')
 // ── the fetch stub (PD-164 / A.6) ────────────────────────────────────────────
 
 type Reply = { status?: number; body: unknown }
-type Route = { method: string; path: RegExp; reply: Reply | (() => Reply) }
+/** The call being answered, so a route can VALIDATE the body it was sent (PD-673: the new
+ *  acts are checked against the contracts schema, and a deprecated arm must 422). */
+type Call = { method: string; url: string; init: RequestInit }
+type Route = { method: string; path: RegExp; reply: Reply | ((call: Call) => Reply) }
 
 let routes: Route[] = []
-let calls: Array<{ method: string; url: string; init: RequestInit }> = []
+let calls: Call[] = []
 
 /** Later registrations win, so a test can override a default without unstubbing. */
 function serve(method: string, path: RegExp, reply: Route['reply']) {
@@ -231,7 +240,9 @@ beforeEach(() => {
 
     for (const route of routes) {
       if (route.method !== method || !route.path.test(url)) continue
-      const { status = 200, body } = typeof route.reply === 'function' ? route.reply() : route.reply
+      const { status = 200, body } = typeof route.reply === 'function'
+        ? route.reply({ method, url, init })
+        : route.reply
       // A response FACTORY, not a shared response — a body stream can be consumed
       // once (`app/test/api-client.spec.ts`).
       return Promise.resolve(
@@ -471,6 +482,11 @@ const NAJEH_PAIR: PunchPairRow = {
   out_at: NAJEH_OUT_AT,
   entry_date: NAJEH_DATE,
   duration_seconds: NAJEH_DURATION_SECONDS,
+  // PD-673 §14: the concurrency token `POST /punches/pairs/{id}/replace` demands. A screen
+  // cannot invent one, so the read carries it. Deliberately NOT 1: a fixture whose version
+  // happens to be 1 would let a hardcoded `expected_version: 1` pass this file's assertion,
+  // so the red proof for that assertion would be a lie.
+  version: 7,
   crosses_midnight: true,
   pairing_method: 'state_machine' as PairingMethod,
   // PD-673 R1: the WHO VOUCHES column, beside `pairing_method`'s HOW.
@@ -754,6 +770,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       out_at: UNPAIRED_OUT_AT,
       entry_date: UNPAIRED_DATE,
       duration_seconds: 43_980, // 08:02 → 20:15, quoted as a literal, not computed here
+      version: 1,
       crosses_midnight: false,
       pairing_method: 'manual_pair' as PairingMethod,
       // T-6 joined two real punches the state machine could not: a REPAIR (R6), not a typed one.
@@ -900,7 +917,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     ).toHaveLength(0)
   })
 
-  it('offers three explicit actions and a typed OUT rolls to the next day when needed', async () => {
+  it('offers three explicit actions and sends the typed OUT as a clock — the server composes the instant', async () => {
     serve('GET', PUNCHES_PATH, () => ({ body: unpairedResponse() }))
     serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
     mount()
@@ -924,10 +941,52 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     })
     const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
     expect(body.in_event_id).toBe(UNPAIRED_IN_ID)
-    expect(body.out_at).toBe('2026-08-19T03:00:00.000Z')
+    // PD-673 WS-D §20: the browser sends the CLOCK. Building the ISO itself is the thing
+    // this change removed — a tablet's timezone knowledge is what is under suspicion when a
+    // punch time is disputed, and the server owns the instant (PD-272's one composer).
+    expect(body.out_at).toBe('06:00')
+    expect(String(body.out_at)).not.toContain('T')
+    // An out that reads EARLIER than the in already means the next day by the ordering
+    // rule, so no day flag rides along: 06:00 after an 08:02 in is a real overnight shift.
+    // The flag is reserved for the equal-clocks 24 h completion R1 spells out.
+    expect(body.ends_next_day).toBeUndefined()
     expect(body.out_event_id).toBeUndefined()
     expect(screen.getByTestId('t6-typed-time').getAttribute('type')).toBe('time')
     await waitFor(() => expect(document.body.textContent).toContain('تم إنشاء سجل الدوام لهذا اليوم أو تحديثه'))
+  })
+
+  it('sends a 24-hour completion as equal clocks plus the ends_next_day flag, never an ISO', async () => {
+    // An OUT equal to the IN clock is the R-12 coverage completion: the ordering rule would
+    // compose a zero-length segment, so the flag is the ONLY way to say «ends tomorrow».
+    const equalIn = punch(
+      'EVT-EQUAL-IN', '2026-08-18T08:02:00+03:00', 'check_in', 'kept', UNPAIRED_DATE, UNPAIRED_PERSON_ID,
+    )
+    serve('GET', PUNCHES_PATH, () => ({
+      body: {
+        rows: [equalIn], total_row_count: 1,
+        totals: { kept: 1, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 1, device_time: { seconds: 0 } },
+        pairs: [],
+      },
+    }))
+    serve('POST', PAIR_PATH, () => ({ body: MANUAL_PAIR_RESULT }))
+    mount()
+    await waitForPunchesRequest(UNPAIRED_DATE)
+
+    fireEvent.click(screen.getByTestId('t6-complete-out'))
+    fireEvent.change(await selectNear('بصمة الدخول'), { target: { value: equalIn.id } })
+    fireEvent.change(screen.getByTestId('t6-typed-time'), { target: { value: '08:02' } })
+    fireEvent.click(screen.getByTestId('t6-typed-ends-next-day').querySelector('input')!)
+    fireEvent.change(screen.getByTestId('t6-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-submit'))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', PAIR_PATH)
+      if (posts.length === 0) throw new Error('no POST /api/punches/pair was sent for the 24h completion')
+      return posts
+    })
+    const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.out_at).toBe('08:02')
+    expect(body.ends_next_day).toBe(true)
   })
 
   it('types a missing IN on the day before a next-day OUT and links ambiguous attribution to T-7', async () => {
@@ -959,7 +1018,10 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
     })
     const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
     expect(body.out_event_id).toBe(nextDayOut.id)
-    expect(body.in_at).toBe('2026-08-18T19:00:00.000Z')
+    // The clock, not an instant: the real OUT carries the day, so the server composes the
+    // IN against it and the browser never has to know which day «22:00» fell on.
+    expect(body.in_at).toBe('22:00')
+    expect(String(body.in_at)).not.toContain('T')
     expect(body.in_event_id).toBeUndefined()
     await waitFor(() => expect(screen.getByTestId('t6-ambiguous-queue-link')).toBeTruthy())
     expect(document.body.textContent).toContain('إسناد الدوام غير واضح')
@@ -1164,8 +1226,6 @@ describe('G-12: the day opens on today or on the last day inspected — never a 
 })
 
 describe('T-6 hands the inspected person and month to T-4 «شهر الموظف»', () => {
-  const ME_PATH = /^\/api\/auth\/me(?:\?|$)/
-
   function LocationProbe() {
     const location = useLocation()
     return <div data-testid="location">{location.pathname + location.search}</div>
@@ -1208,5 +1268,337 @@ describe('T-6 hands the inspected person and month to T-4 «شهر الموظف�
     await waitForPunchesRequest(NAJEH_DATE)
     await waitFor(() => expect(callsTo('GET', ME_PATH).length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: /شهر الموظف/ })).toBeNull()
+  })
+})
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * PD-673 §15.2 / §15.3 — the conflict panel, and §14's pair replacement.
+ *
+ * The two new acts in this file, and the one payload change the old tests
+ * above had to accept: the browser no longer builds an ISO instant.
+ *
+ * The stub VALIDATES every mutating body with the contracts' own Zod schema
+ * and answers 422 when the body does not parse. A screen that sent a deprecated
+ * arm (`out_at` as an instant), a `seconds` body, or a resolution with
+ * someone else's `segments` would therefore fail on the wire rather than in a
+ * comment — which is the only way a "the spec validates bodies" claim is real.
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+const CONFLICT_ITEM_ID = 'RQ-CONFLICT-0001'
+const HELD_PAIR_ID = 'PAIR-HELD-0001'
+const APPROVED_PAIR_ID = 'PAIR-APPROVED-0001'
+
+/** The session route. Declared at module scope so both conflict blocks share it. */
+const ME_PATH = /^\/api\/auth\/me(?:\?|$)/
+
+/** The arrival path's own evidence shape (`segment-arrival.ts:288-309`), quoted. */
+const CONFLICT_EVIDENCE = {
+  conflict_with: 'effective_segment',
+  held_pair: {
+    punch_pair_id: HELD_PAIR_ID,
+    in_at: '2026-07-31T17:44:00.000Z',
+    out_at: '2026-07-31T21:00:00.000Z',
+    origin: 'device',
+    entry_date: NAJEH_DATE,
+    employment_contract_id: 'CT-NAJEH-1',
+  },
+  existing_segment: {
+    punch_pair_id: APPROVED_PAIR_ID,
+    in_at: '2026-07-31T17:30:00.000Z',
+    out_at: '2026-07-31T20:00:00.000Z',
+    origin: 'supervisor_typed',
+    entry_date: NAJEH_DATE,
+    employment_contract_id: 'CT-NAJEH-1',
+    duration_seconds: 9_000,
+  },
+  overlap_seconds: 9_000,
+  // The device span is 3h16m = 11_760s against the approved 9_000s.
+  hour_difference_seconds: 2_760,
+}
+
+const CONFLICT_ROW: ReviewQueueItemRow = {
+  id: CONFLICT_ITEM_ID,
+  legal_entity_id: 'TAJWAL',
+  kind: 'segment_conflict',
+  severity: 'critical',
+  subject_ref: { punch_pair_id: HELD_PAIR_ID, person_id: NAJEH_PERSON_ID, entry_date: NAJEH_DATE },
+  subject: 'ناجح — 2026-07-31',
+  subject_key: 'digest-not-a-real-md5',
+  evidence: CONFLICT_EVIDENCE,
+  candidates: null,
+  site_id: null,
+  site_name_ar: null,
+  department_id: 'DEPT-PHOS',
+  department_name_ar: 'الفوسفات',
+  person_id: NAJEH_PERSON_ID,
+  person_name_ar: 'ناجح',
+  job_no: '10',
+  import_batch_id: null,
+  detected_at: '2026-08-01T00:00:00.000Z',
+  aged_since: '2026-08-01T00:00:00.000Z',
+  due_at: null,
+  age: { seconds: 0 },
+  overdue: false,
+  escalates_to_role_id: null,
+  escalates_to_role_name_ar: null,
+  escalated_at: null,
+  blocks_close: true,
+  queue_sla_rule_id: null,
+  status: 'open',
+  assigned_to: null,
+  assigned_to_name_ar: null,
+  assigned_at: null,
+  deferred_until: null,
+  defer_reason_code_id: null,
+  resolution_kind: null,
+} as unknown as ReviewQueueItemRow
+
+const CONFLICT_LIST: ReviewQueueListResponse = {
+  rows: [CONFLICT_ROW],
+  total_row_count: 1,
+  totals: { open: 1, overdue: 0, deferred: 0, escalated: 0, blocks_close: 1, unassigned: 1 },
+  kinds: [],
+}
+
+/** A session that may settle a conflict: the same permission the repair uses. */
+const ME_PUNCH_MANAGER = {
+  user: { id: '01USER0000000000000SP01', login: 'sp@tajwal.jo', display_name: 'مشرف الموقع' },
+  realm: 'staff',
+  roles: ['site_manager'],
+  permissions: ['attendance.punch.manage', 'attendance.attendance_record.read'],
+  scopes: [],
+  field_visibility: {},
+}
+
+/**
+ * A route that VALIDATES its body with the contracts schema and answers 422 when it does
+ * not parse — the same discipline `wired-routes-exist.spec.ts` enforces on the server,
+ * applied to the client so a deprecated arm cannot pass unnoticed.
+ */
+function serveValidated(
+  method: string,
+  path: RegExp,
+  schema: { safeParse: (value: unknown) => { success: boolean; error?: unknown } },
+  reply: (body: unknown) => unknown,
+) {
+  serve(method, path, (call: { method: string; url: string; init: RequestInit }) => {
+    const parsed = JSON.parse(String(call?.init.body ?? '{}'))
+    const result = schema.safeParse(parsed)
+    if (!result.success) {
+      return {
+        status: 422,
+        body: {
+          code: 'ValidationFailed',
+          message_ar: 'صيغة الطلب غير صحيحة',
+          message_en: 'the request body did not match the contract',
+        },
+      }
+    }
+    return { body: reply(parsed) }
+  })
+}
+
+const RESOLVE_PATH = /^\/api\/punches\/conflicts\/[^/]+\/resolve$/
+const REPLACE_PATH = /^\/api\/punches\/pairs\/[^/]+\/replace$/
+
+const RESOLVE_OK = {
+  resolution: 'adopt_device' as const,
+  queue_item_id: CONFLICT_ITEM_ID,
+  segment: { punch_pair_id: HELD_PAIR_ID, in_at: '2026-07-31T17:44:00.000Z', out_at: '2026-07-31T21:00:00.000Z', origin: 'device' as const },
+  superseded_pair_id: APPROVED_PAIR_ID,
+  record: { id: 'AR-1', source_flag: 'device' as const, device_seconds: 11_760, payable_seconds: 11_760 },
+  hour_delta_seconds: 2_760,
+  rechecked: true,
+}
+
+function mountConflict() {
+  serve('GET', /^\/api\/review-queue(\?|$)/, { body: CONFLICT_LIST })
+  serve('GET', ME_PATH, { body: ME_PUNCH_MANAGER })
+  mount()
+}
+
+function conflictPanel() {
+  return screen.getByTestId('t6-conflict-panel')
+}
+
+describe('PD-673 §15.2 — the conflict panel shows both segments, the delta and the approval state', () => {
+  it('renders the device segment FIRST, pre-selects «اعتماد بصمة الجهاز», and never names the enum keys', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mountConflict()
+    await waitFor(() => expect(screen.getByTestId('t6-conflict-panel')).toBeTruthy())
+
+    const panel = conflictPanel()
+    // Device first: §15.2 puts the arriving fingerprint on the left of the pair, and the
+    // pre-selection is the DEVICE because the panel must not imply the approved hours win.
+    // Compared in the DOM, not by text index: the panel's own TITLE already names both
+    // sides, so an indexOf comparison would measure the heading rather than the order.
+    const device = screen.getByTestId('t6-conflict-device-segment')
+    const approved = screen.getByTestId('t6-conflict-approved-segment')
+    expect(device.compareDocumentPosition(approved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(device.textContent).toContain('20:44')
+    expect(approved.textContent).toContain('20:30')
+    expect(device.textContent).toContain('من الجهاز')
+    expect(approved.textContent).toContain('يدوي')
+
+    // Pre-selected, and the R1 reason field is offered for every act.
+    expect(screen.getByTestId('t6-conflict-choice-adopt_device').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('t6-conflict-choice-keep_approved').getAttribute('aria-pressed')).toBe('false')
+
+    // The hour delta and the approval state are stated, not left in the payload.
+    expect(screen.getByTestId('t6-conflict-hour-delta').textContent).toContain('فرق الساعات')
+    expect(screen.getByTestId('t6-conflict-approval-state').textContent).toContain('يدوي')
+
+    // No internal vocabulary on screen.
+    expect(panel.textContent).not.toMatch(/segment_conflict|adopt_device|keep_approved|effective_segment|supervisor_typed|PD-673|§15/)
+  })
+
+  it('posts adopt_device as the discriminated union member the contract accepts', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serveValidated('POST', RESOLVE_PATH, resolveSegmentConflictSchema, () => RESOLVE_OK)
+    mountConflict()
+    await waitFor(() => expect(screen.getByTestId('t6-conflict-panel')).toBeTruthy())
+
+    fireEvent.change(screen.getByTestId('t6-conflict-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-conflict-submit'))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', RESOLVE_PATH)
+      if (posts.length === 0) throw new Error('no POST /punches/conflicts/…/resolve was sent')
+      return posts
+    })
+    expect(post!.url).toContain(`/api/punches/conflicts/${CONFLICT_ITEM_ID}/resolve`)
+    const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.resolution).toBe('adopt_device')
+    expect(body.reason_code_id).toBe('RC-01')
+    // The union: `segments` belongs to `edited` and to nothing else.
+    expect(body.segments).toBeUndefined()
+    // §15.2 promised the reviewer the hour delta, so the toast STATES it — a resolution that
+    // moved the day and said only «تم» leaves the supervisor guessing. Asserted on the toast's
+    // OWN wording, not on «أكثر بـ», which the panel's hour-delta badge also contains.
+    await waitFor(() => expect(document.body.textContent).toContain('تم حسم التعارض — صار اليوم'))
+  })
+
+  it('posts edited as HH:mm segments — never an ISO the browser composed', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serveValidated('POST', RESOLVE_PATH, resolveSegmentConflictSchema, () => ({ ...RESOLVE_OK, resolution: 'edited' }))
+    mountConflict()
+    await waitFor(() => expect(screen.getByTestId('t6-conflict-panel')).toBeTruthy())
+
+    fireEvent.click(screen.getByTestId('t6-conflict-choice-edited'))
+    fireEvent.change(screen.getByTestId('t6-conflict-edited-in'), { target: { value: '18:00' } })
+    fireEvent.change(screen.getByTestId('t6-conflict-edited-out'), { target: { value: '22:00' } })
+    fireEvent.change(screen.getByTestId('t6-conflict-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-conflict-submit'))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', RESOLVE_PATH)
+      if (posts.length === 0) throw new Error('no resolve POST was sent for the edited choice')
+      return posts
+    })
+    const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.resolution).toBe('edited')
+    expect(body.segments).toEqual([{ in_at: '18:00', out_at: '22:00' }])
+    expect(String((body.segments as { in_at: string }[])[0]!.in_at)).not.toContain('T')
+  })
+
+  it('refuses to send without a reason, on every choice', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    mountConflict()
+    await waitFor(() => expect(screen.getByTestId('t6-conflict-panel')).toBeTruthy())
+
+    fireEvent.click(screen.getByTestId('t6-conflict-submit'))
+    expect(screen.getByTestId('t6-conflict-error').textContent).toContain('اختر سبب الحسم')
+    expect(callsTo('POST', RESOLVE_PATH)).toHaveLength(0)
+  })
+
+  it('explains a refusal by ERROR CODE in Arabic, never by messageEn', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serve('POST', RESOLVE_PATH, () => ({
+      status: 422,
+      body: {
+        code: 'DiscretionCeilingExceededOnResolution',
+        message_ar: '',
+        message_en: 'discretion ceiling exceeded on resolution (server english that must not render)',
+      },
+    }))
+    mountConflict()
+    await waitFor(() => expect(screen.getByTestId('t6-conflict-panel')).toBeTruthy())
+
+    fireEvent.change(screen.getByTestId('t6-conflict-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-conflict-submit'))
+
+    const text = await waitFor(() => {
+      const el = screen.getByTestId('t6-conflict-error')
+      expect(el.textContent).toContain('الحد المسموح للزيادة بالحكم')
+      return el.textContent!
+    })
+    expect(text).not.toContain('DiscretionCeilingExceeded')
+    expect(text).not.toContain('discretion ceiling')
+  })
+})
+
+describe('PD-673 §14 — «استبدال الزوج» supersedes a wrong AUTOMATIC pair from T-6', () => {
+  it('posts clocks, a reason, a note and the pair\'s OWN version', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serve('GET', /^\/api\/review-queue(\?|$)/, { body: CONFLICT_LIST })
+    serveValidated('POST', REPLACE_PATH, replacePunchPairSchema, () => ({
+      replaced: { punch_pair_id: NAJEH_PAIR.id, in_at: NAJEH_IN_AT, out_at: NAJEH_OUT_AT, origin: 'device' as const },
+      replacement: { punch_pair_id: 'PAIR-NEW', in_at: NAJEH_IN_AT, out_at: NAJEH_OUT_AT, origin: 'device_repaired' as const },
+      record: { id: 'AR-1', source_flag: 'device' as const, device_seconds: 44_160, payable_seconds: 44_160 },
+    }))
+    mountConflict()
+    fireEvent.change(dateInput(), { target: { value: NAJEH_DATE } })
+    await waitForPunchesRequest(NAJEH_DATE)
+
+    fireEvent.click(await waitFor(() => screen.getByTestId(`t6-replace-for-${NAJEH_PAIR.id}`)))
+    fireEvent.change(screen.getByTestId('t6-replace-in'), { target: { value: '18:00' } })
+    fireEvent.change(screen.getByTestId('t6-replace-out'), { target: { value: '20:00' } })
+    fireEvent.change(screen.getByTestId('t6-replace-reason'), { target: { value: 'RC-01' } })
+    fireEvent.change(screen.getByTestId('t6-replace-note'), { target: { value: 'الاقتران الآلي جمع بُرغمتَين لا تخصّان الوردية' } })
+    fireEvent.click(screen.getByTestId('t6-replace-submit'))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', REPLACE_PATH)
+      if (posts.length === 0) throw new Error('no POST /punches/pairs/…/replace was sent')
+      return posts
+    })
+    expect(post!.url).toContain(`/api/punches/pairs/${NAJEH_PAIR.id}/replace`)
+    const body = JSON.parse(String(post!.init.body ?? '{}')) as Record<string, unknown>
+    expect(body.segments).toEqual([{ in_at: '18:00', out_at: '20:00' }])
+    expect(body.reason_code_id).toBe('RC-01')
+    expect(body.note).toBe('الاقتران الآلي جمع بُرغمتَين لا تخصّان الوردية')
+    // §2.15: the pair's OWN version, never a client constant.
+    expect(body.expected_version).toBe(NAJEH_PAIR.version)
+  })
+
+  it('demands a note when the replacement keeps no real punch', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serve('GET', /^\/api\/review-queue(\?|$)/, { body: CONFLICT_LIST })
+    mountConflict()
+    fireEvent.change(dateInput(), { target: { value: NAJEH_DATE } })
+    await waitForPunchesRequest(NAJEH_DATE)
+
+    fireEvent.click(await waitFor(() => screen.getByTestId(`t6-replace-for-${NAJEH_PAIR.id}`)))
+    fireEvent.change(screen.getByTestId('t6-replace-reason'), { target: { value: 'RC-01' } })
+    fireEvent.click(screen.getByTestId('t6-replace-submit'))
+
+    expect(screen.getByTestId('t6-replace-error').textContent).toContain('اكتب ملاحظة تشرح سبب الاستبدال')
+    expect(callsTo('POST', REPLACE_PATH)).toHaveLength(0)
+  })
+
+  it('offers neither the replacement nor the conflict acts to a caller who may not settle punches', async () => {
+    serve('GET', PUNCHES_PATH, () => ({ body: najehResponse() }))
+    serve('GET', /^\/api\/review-queue(\?|$)/, { body: CONFLICT_LIST })
+    serve('GET', ME_PATH, { body: { ...ME_PUNCH_MANAGER, permissions: [] } })
+    mount()
+    fireEvent.change(dateInput(), { target: { value: NAJEH_DATE } })
+    await waitForPunchesRequest(NAJEH_DATE)
+    await waitFor(() => expect(screen.getByTestId('t6-conflict-panel')).toBeTruthy())
+
+    expect(screen.queryByTestId(`t6-replace-for-${NAJEH_PAIR.id}`)).toBeNull()
+    expect(screen.queryByTestId('t6-conflict-submit')).toBeNull()
+    // The panel still READS — hiding a conflict from the person who must escalate it is not
+    // the fix; the absence of the ACT is.
+    expect(screen.getByTestId('t6-conflict-panel').textContent).toContain('لا تملك صلاحية حسم التعارضات')
   })
 })

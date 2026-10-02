@@ -42,6 +42,7 @@ import {
 } from '../../api/queues'
 import { useUsers } from '../../api/users'
 import { useSites } from '../../api/org'
+import { useMe } from '../../api/auth'
 import { usePage } from '../../api/query-plumbing'
 import { useReasonCodes } from '../../api/identity'
 import { admissibleFromDetails, defaultDeferUntil, evidenceText, remainingHours, resolveAction } from './T07/logic'
@@ -162,6 +163,18 @@ function hasAttendanceDayForCorrection(item: ReviewQueueItemDetail): boolean {
   return recordId !== null || (personId !== null && entryDate !== null)
 }
 
+/**
+ * PD-673 R8 / study §15.3 — a `segment_conflict` is settled by ONE audited act on T-6's
+ * conflict panel: adopt the device evidence, keep what was approved, or edit the segment
+ * (`RESOLUTION_KINDS_BY_QUEUE_KIND`, enums.ts:550).
+ *
+ * So the three resolutions are NOT T-7's to post: each one names a `punch_pair_id` in its
+ * `resolution_ref` (queue.ts:526-532), and this screen's only way to supply one is to ask
+ * a person to type an internal id. They are therefore filtered out of the button row here
+ * and the item is ROUTED to T-6 instead.
+ */
+const SEGMENT_CONFLICT_RESOLUTIONS: readonly ResolutionKind[] = ['adopt_device', 'keep_approved', 'edited']
+
 export default function Screen({ screen }: { screen: ScreenDef }) {
   /** Null until the list answers — the rail's FIRST entry then becomes the selected kind
    *  (PD-146: the payload is in `QUEUE_KINDS` order, so that is `unpaired_punch`).
@@ -206,6 +219,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sites = sitesQuery.data?.rows ?? []
   const reasonCodesQuery = useReasonCodes(REASON_DOMAIN)
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
+
+  /** Every write and every read on this screen is `attendance.queue.manage` (which is also what
+   *  gates the screen itself, `screens.ts:133`), so nothing here needs a second gate. The links
+   *  that leave the screen DO: T-6 is `attendance.punch.manage` and T-1 is
+   *  `attendance.attendance_record.manage`, and a link offered to someone without either would
+   *  land them on a screen gate — or send them to a screen that then queries with 403. So each
+   *  cross-screen link is shown only to a caller who can actually open that screen. */
+  const permissions = useMe().data?.permissions ?? []
+  const canOpenPunchInspector = permissions.includes('attendance.punch.manage')
+  const canOpenGrid = permissions.includes('attendance.attendance_record.manage')
 
   // ── the queue list — one fetch, rail embedded (PD-146) ─────────────────────
   const blocksSelected = kindSel === 'blocks'
@@ -666,9 +689,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       a kind without a renderer keeps the generic priced-candidates card. */}
                   {detail.kind === 'cross_contract_overlap' && (
                     <Callout data-testid={TESTIDS.t7.overlapRepair} tone="red" icon={<Link2 className="w-3.5 h-3.5" />} title="صحّح وقت أحد العقدين ثم أعد التحقق">
-                      عدّل وقت الحضور من شاشة T-1 باستخدام «من-إلى»، أو أصلح زوج البصمات من شاشة T-6:
-                      {' '}<Link data-testid={TESTIDS.t7.overlapRepairT1} to="/attendance/monthly-grid" className="font-bold underline">T-1 — الدوام من-إلى</Link>
-                      {' '}أو{' '}<Link data-testid={TESTIDS.t7.overlapRepairT6} to="/attendance/punch-inspector" className="font-bold underline">T-6 — فاحص البصمات</Link>.
+                      عدّل وقت الحضور من شبكة الدوام، أو أصلح زوج البصمات من فاحص البصمات:
+                      {' '}{canOpenGrid
+                        ? <Link data-testid={TESTIDS.t7.overlapRepairT1} to="/attendance/monthly-grid" className="font-bold underline">شبكة الدوام</Link>
+                        : <span className="font-bold">شبكة الدوام</span>}
+                      {' '}أو{' '}{canOpenPunchInspector
+                        ? <Link data-testid={TESTIDS.t7.overlapRepairT6} to="/attendance/punch-inspector" className="font-bold underline">فاحص البصمات</Link>
+                        : <span className="font-bold">فاحص البصمات</span>}.
                       {' '}زر «تحقق من التصحيح» يعيد فحص الفترات الحية؛ لن يغلق البند ما دام التداخل قائماً.
                     </Callout>
                   )}
@@ -687,7 +714,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {(detail.kind === 'unpaired_punch' || detail.kind === 'orphan_out') && (
                     <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="إتمام الاقتران من فاحص البصمات">
                       اربط البصمة بنظيرها من شاشة{' '}
-                      <Link data-testid={TESTIDS.t7.repairRoute} to="/attendance/punch-inspector" className="font-bold underline">فاحص البصمات</Link>؛ يُغلق البند بعد حفظ الاقتران الفعلي.
+                      {canOpenPunchInspector
+                        ? <Link data-testid={TESTIDS.t7.repairRoute} to="/attendance/punch-inspector" className="font-bold underline">فاحص البصمات</Link>
+                        : <span className="font-bold">فاحص البصمات</span>}
+                      {' '}؛ يُغلق البند بعد حفظ الاقتران الفعلي.
                     </Callout>
                   )}
 
@@ -731,10 +761,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Callout>
                   )}
 
+                  {/* PD-673 R8 / §15.3 — a device segment held against approved attendance. The
+                      decision belongs to T-6's conflict panel (both sides of the conflict are
+                      shown there), and while the item is open no adjustment on the day is accepted
+                      (409 `SegmentConflictOpen`, `conflict-resolution.service.ts:1116`), so it also
+                      holds the month close (`segment-arrival.ts:400` raises it with blocks_close). */}
+                  {detail.kind === 'segment_conflict' && (
+                    <Callout
+                      data-testid={TESTIDS.t7.segmentConflict}
+                      tone="red" icon={<Link2 className="w-3.5 h-3.5" />}
+                      title={QUEUE_KIND_AR.segment_conflict}
+                    >
+                      الحضور المعتمد وبصمة الجهاز لا يتفقان على أوقات هذا اليوم. Decide by looking at both sides in{' '}
+                      {canOpenPunchInspector
+                        ? <Link data-testid={TESTIDS.t7.segmentConflictT6} to="/attendance/punch-inspector" className="font-bold underline">فاحص البصمات</Link>
+                        : <span className="font-bold">فاحص البصمات</span>}
+                      {' '}— تعتمد بصمة الجهاز، أو تُبقي الحضور المعتمد، أو تصحّح المقطع. لا يمكن رفع أو خفض ساعات هذا اليوم قبل حسمه.
+                    </Callout>
+                  )}
+
                   {detail.kind !== 'tax_brackets_missing' && hasAttendanceDayForCorrection(detail) && detail.admissible_resolutions.includes('corrected') && (
-                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="التصحيح يُسجّل من شاشة الدوام">
-                      أنشئ تعديل الحضور من{' '}
-                      <Link data-testid={TESTIDS.t7.repairRoute} to="/attendance/adjustments" className="font-bold underline">شاشة إدخال التعديلات والتجاوزات</Link>، ثم اربط البند بالتعديل المسجّل.
+                    <Callout tone="blue" icon={<Link2 className="w-3.5 h-3.5" />} title="صحّح حضور اليوم من فاحص البصمات">
+                      تصحيح ما حدث في حضور اليوم تغيير في مقاطع البصمة، وليس عدّاً جديداً للساعات. افتح اليوم في{' '}
+                      {canOpenPunchInspector
+                        ? <Link data-testid={TESTIDS.t7.segmentCorrectionT6} to="/attendance/punch-inspector" className="font-bold underline">فاحص البصمات</Link>
+                        : <span className="font-bold">فاحص البصمات</span>}
+                      {' '}، صحّح المقطع، ثم اضغط «تحقق من التصحيح».
                     </Callout>
                   )}
 
@@ -844,6 +896,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {detail.admissible_resolutions.filter((rk) => {
                         if (isPhase3Attribution && rk === 'assigned_contract') return false
                         if (rk === 'paired' || rk === 'mapped_identifier' || rk === 'authorisation_attached') return false
+                        // PD-673 §15.3 — a segment conflict's three acts are T-6's conflict
+                        // panel's, and each one would ask this screen for a `punch_pair_id`.
+                        if (SEGMENT_CONFLICT_RESOLUTIONS.includes(rk)) return false
                         if (rk === 'corrected' && detail.kind !== 'tax_brackets_missing' && detail.kind !== 'cross_contract_overlap' && !hasAttendanceDayForCorrection(detail)) return false
                         if (rk === 'candidate_chosen' && PayloadRenderer) return false
                         return true

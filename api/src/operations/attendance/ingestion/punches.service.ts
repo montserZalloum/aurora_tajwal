@@ -202,6 +202,7 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
       text: `SELECT pp.id, pp.legal_entity_id, pp.in_event_id, pp.in_event_punched_at, pp.out_event_id,
                     pp.out_event_punched_at, pp.in_at, pp.out_at, pp.entry_date::text AS entry_date,
                     pp.duration_seconds, pp.superseded_by_pair_id, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
+                    pp.version,
                     pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
                     rc.code AS reason_code, rc.name_ar AS reason_name_ar,
                     pp.note, pp.created_by, ua.display_name AS created_by_name_ar, pp.created_at
@@ -749,6 +750,7 @@ export async function manualPair(
               pp.out_event_id, pp.out_event_punched_at::text AS out_event_punched_at,
               pp.in_at::text AS in_at, pp.out_at::text AS out_at, pp.entry_date::text AS entry_date,
               pp.duration_seconds, pp.crosses_midnight, pp.pairing_method, pp.confidence, pp.person_id,
+              pp.version,
               pp.employment_contract_id, pp.import_batch_id, pp.review_item_id, pp.reason_code_id,
               rc.code AS reason_code, rc.name_ar AS reason_name_ar, pp.note, pp.created_by,
               ua.display_name AS created_by_name_ar, pp.created_at::text AS created_at

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Fingerprint, CalendarDays, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar } from 'lucide-react'
+import { Fingerprint, CalendarDays, Clock3, ArrowLeftRight, HelpCircle, Wrench, History as HistoryIcon, CheckCircle2, AlertTriangle, MoonStar, GitCompareArrows, Scale, RefreshCw } from 'lucide-react'
 import { Page, Control, Timeline } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
@@ -8,12 +8,14 @@ import { Pager } from '../../ui/Pager'
 import { Badge, type Tone } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import { Field, Input, Select } from '../../ui/Field'
+import { Field, Input, Select, Checkbox } from '../../ui/Field'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
 import { Hours } from '@tajwal/contracts'
-import type { CleaningState, PairConfidence, PairingMethod, PunchState } from '@tajwal/contracts'
-import { usePunches, useUnresolvedPunches, useManualPair, type PunchEventRow } from '../../api/punches'
+import type { CleaningState, PairConfidence, PairingMethod, PunchState, SegmentOrigin, SegmentInput } from '@tajwal/contracts'
+import { usePunches, useUnresolvedPunches, useManualPair, useResolveSegmentConflict, useReplacePunchPair, type PunchEventRow } from '../../api/punches'
+import { useReviewQueue } from '../../api/queues'
+import { useSuggest } from '../../api/attendance'
 import { usePersons } from '../../api/identity'
 import { ApiError } from '../../api/client'
 import type { ScreenDef } from '../../nav/screens'
@@ -58,19 +60,164 @@ function addDateDays(day: string, amount: number): string {
   date.setUTCDate(date.getUTCDate() + amount)
   return date.toISOString().slice(0, 10)
 }
-function ammanInstant(day: string, time: string): string {
-  const probe = new Date(`${day}T${time}:00Z`)
-  const zone = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Amman', timeZoneName: 'shortOffset' })
-    .formatToParts(probe).find((part) => part.type === 'timeZoneName')?.value ?? 'GMT+0'
-  const match = zone.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/)
-  const offsetMinutes = match
-    ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3] ?? 0))
-    : 0
-  return new Date(Date.parse(`${day}T${time}:00Z`) - offsetMinutes * 60_000).toISOString()
-}
 function minutesOfDay(iso: string): number {
   const [h, m] = hm(iso).split(':').map(Number)
   return (h ?? 0) * 60 + (m ?? 0)
+}
+
+/**
+ * PD-673 §15.3 — the conflict panel's Arabic refusals, CHOSEN BY ERROR CODE, never by
+ * `messageEn` (brief: «Arabic messages chosen by error CODE, never messageEn»).
+ *
+ * `SegmentExceedsEvidence` is the one that must not read as a scolding: the supervisor
+ * asked to adopt a device segment that claims hours the evidence does not carry, and the
+ * next action is to type the real figure rather than to retry.
+ * `DiscretionCeilingExceededOnResolution` is NOT the ordinary BR-16 ceiling — adopting a
+ * longer device segment can push the day past the discretion ceiling, and the code says so
+ * with its own wording rather than borrowing the plain raise's message.
+ * `PeriodClosed` sends them to the month, not back to the form.
+ */
+const CONFLICT_REFUSAL_AR: Record<string, string> = {
+  SegmentExceedsEvidence: 'الوقت المقترح من البصمة يتجاوز ما تدعمه البصمات المسجّلة — راجع الأوقات واكتب الوقت الصحيح',
+  DiscretionCeilingExceededOnResolution: 'اعتماد هذا الوقت يجعل ساعات اليوم تتجاوز الحد المسموح للزيادة بالحكم — راجع المشرف الأعلى',
+  PeriodClosed: 'الشهر مقفلة — لا يمكن حسم التعارض بعد إقفال الشهر',
+}
+function conflictRefusal(error: ApiError): string {
+  return CONFLICT_REFUSAL_AR[error.code] ?? error.messageAr ?? 'تعذّر حسم التعارض'
+}
+
+/** The same rule for the pair replacement (§14) — its own endpoint, its own refusals. */
+const REPLACE_REFUSAL_AR: Record<string, string> = {
+  SegmentExceedsEvidence: 'الأوقات الجديدة تتجاوز ما تدعمه البصمات المسجّلة لهذا اليوم',
+  PeriodClosed: 'الشهر مقفلة — لا يمكن استبدال الاقتران بعد إقفال الشهر',
+}
+function replaceRefusal(error: ApiError): string {
+  return REPLACE_REFUSAL_AR[error.code] ?? error.messageAr ?? 'تعذّر استبدال الاقتران'
+}
+
+/**
+ * PD-673 R1 — where a segment's time CAME FROM, in end-user Arabic. §15.2 asks the panel
+ * to show both sides side by side, and «device» / «supervisor_typed» / «manual» as raw
+ * words would be the enum keys the brief forbids on screen.
+ */
+const ORIGIN_AR: Record<SegmentOrigin, string> = {
+  device: 'من الجهاز',
+  device_repaired: 'مصلح',
+  supervisor_typed: 'يدوي',
+  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
+}
+function originLabel(origin: string): string {
+  return ORIGIN_AR[origin as SegmentOrigin] ?? 'مصدر آخر'
+}
+
+/** The queue's own words for the conflict, so T-6 and T-7 cannot disagree. */
+const CONFLICT_TITLE = 'تعارض بين الحضور المعتمد وبصمة الجهاز'
+
+/**
+ * The hours a queue item's evidence quotes, as a DISPLAY string through the contracts'
+ * own walk (`Hours.fromSeconds` → decimal) — never `seconds / 3600` (INV-5).
+ */
+function hoursDisplay(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return '—'
+  return Hours.fromSeconds(seconds).toDecimalHours().toDecimalPlaces(2).toString()
+}
+
+/**
+ * §15.2's evidence, as the arrival path writes it (`segment-arrival.ts:288-337`): BOTH
+ * segments side by side so the person deciding is not sent to look, plus the hour
+ * difference between them.
+ *
+ * `existing_segment` has NO clocks when the day is a pre-cut-over hours-only approval
+ * (`conflict_with = 'approved_total_without_clocks'`) — a total with no instants. The
+ * panel therefore renders absence («—») instead of inventing clocks, which is the whole
+ * point of §15.4: a fabricated 08:00-18:00 in front of a decider is worse than no clock.
+ */
+type ConflictSegmentSide = {
+  punch_pair_id: string | null
+  attendance_record_id: string | null
+  in_at: string | null
+  out_at: string | null
+  origin: string
+  duration_seconds: number | null
+}
+
+type ConflictEvidence = {
+  conflict_with: string
+  device: ConflictSegmentSide | null
+  approved: ConflictSegmentSide | null
+  hour_difference_seconds: number | null
+  overlap_seconds: number | null
+}
+
+function str(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+function num(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/**
+ * READ THE EVIDENCE, DON'T TRUST ITS SHAPE. `QueueEvidence` is deliberately open
+ * (`queue.ts:320-323`: «each detector writes what its own decision needs … it is rendered
+ * by kind-specific components»), so the panel narrows it field by field and answers `null`
+ * for anything it does not recognise. It never renders a raw value and never invents one.
+ */
+function readConflictEvidence(evidence: Record<string, unknown> | undefined): ConflictEvidence | null {
+  if (!evidence) return null
+  const side = (raw: unknown): ConflictSegmentSide | null => {
+    if (typeof raw !== 'object' || raw === null) return null
+    const r = raw as Record<string, unknown>
+    return {
+      punch_pair_id: str(r.punch_pair_id),
+      attendance_record_id: str(r.attendance_record_id),
+      in_at: str(r.in_at),
+      out_at: str(r.out_at),
+      origin: typeof r.origin === 'string' ? r.origin : 'device',
+      duration_seconds: num(r.duration_seconds),
+    }
+  }
+  const hourDelta = num(evidence.hour_difference_seconds)
+  return {
+    conflict_with: str(evidence.conflict_with) ?? 'effective_segment',
+    device: side(evidence.held_pair),
+    approved: side(evidence.existing_segment),
+    hour_difference_seconds: hourDelta,
+    overlap_seconds: num(evidence.overlap_seconds),
+  }
+}
+
+/** `HH:mm` from an ISO instant, for the typed side of a segment — formatting only. */
+function segmentClock(iso: string | null): string {
+  return iso ? hm(iso) : ''
+}
+
+/** The signed hours a resolution moved the day by, as a plain Arabic sentence. */
+function hourDeltaSentence(seconds: number | null): string {
+  if (seconds === null) return '—'
+  const magnitude = hoursDisplay(Math.abs(seconds))
+  if (seconds === 0) return 'لا فرق في الساعات'
+  return seconds > 0 ? `أكثر بـ ${magnitude} ساعة` : `أقل بـ ${magnitude} ساعة`
+}
+
+/**
+ * The device side's own length when the evidence does not spell it out. The arrival path
+ * writes `duration_seconds` for the APPROVED side and leaves the device side to its two
+ * instants, so this is the two clocks the panel already shows — not a second source.
+ */
+function deviceSeconds(evidence: ConflictEvidence): number | null {
+  const side = evidence.device
+  if (!side?.in_at || !side.out_at) return null
+  const ms = new Date(side.out_at).getTime() - new Date(side.in_at).getTime()
+  return Number.isFinite(ms) && ms > 0 ? Math.round(ms / 1000) : null
+}
+
+/**
+ * One typed segment, in the SHAPE THE CONTRACT ACCEPTS: two `HH:mm` clocks and the R1
+ * flag, never an ISO instant. The server composes the instant (PD-272), so the browser
+ * never has to know the plant's offset.
+ */
+function segmentInput(inAt: string, outAt: string, endsNextDay: boolean): SegmentInput {
+  return endsNextDay ? { in_at: inAt, out_at: outAt, ends_next_day: true } : { in_at: inAt, out_at: outAt }
 }
 
 const PUNCH_STATE_LABEL: Record<PunchState, string> = { check_in: 'دخول', check_out: 'خروج' }
@@ -124,10 +271,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [manualIn, setManualIn] = useState('')
   const [manualOut, setManualOut] = useState('')
   const [typedTime, setTypedTime] = useState('')
+  /** R1: the only way to spell 24 h. Defaults on when the typed clock EQUALS the device
+   *  clock it completes, because that completion is the case the ordering rule cannot
+   *  express and the contract would otherwise refuse it as a zero-length claim. */
+  const [typedEndsNextDay, setTypedEndsNextDay] = useState(false)
   const [manualReason, setManualReason] = useState('')
   const [manualNote, setManualNote] = useState('')
   const [manualError, setManualError] = useState<string | null>(null)
   const [ambiguousSuccess, setAmbiguousSuccess] = useState(false)
+
+  // PD-673 §15.3 — the conflict panel's own state. `conflictId` is the OPEN item this
+  // supervisor is settling; the choice is the three structural acts, and `edited` is the
+  // only one carrying clocks.
+  const [conflictId, setConflictId] = useState<string | null>(null)
+  const [conflictChoice, setConflictChoice] = useState<'adopt_device' | 'keep_approved' | 'edited'>('adopt_device')
+  const [conflictIn, setConflictIn] = useState('')
+  const [conflictOut, setConflictOut] = useState('')
+  const [conflictEndsNextDay, setConflictEndsNextDay] = useState(false)
+  const [conflictReason, setConflictReason] = useState('')
+  const [conflictNote, setConflictNote] = useState('')
+  const [conflictError, setConflictError] = useState<string | null>(null)
+
+  // §14 — the one act that supersedes a wrong AUTOMATIC pair (a T-6 act only, R7).
+  const [replaceFor, setReplaceFor] = useState<string | null>(null)
+  const [replaceIn, setReplaceIn] = useState('')
+  const [replaceOut, setReplaceOut] = useState('')
+  const [replaceEndsNextDay, setReplaceEndsNextDay] = useState(false)
+  const [replaceReason, setReplaceReason] = useState('')
+  const [replaceNote, setReplaceNote] = useState('')
+  const [replaceError, setReplaceError] = useState<string | null>(null)
 
   const { message: toast, flash } = useFlash()
   const { page, limit, setPage, resetPage } = usePage()
@@ -157,6 +329,62 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const totals = data?.totals ?? { kept: 0, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0, device_time: { seconds: 0 } }
 
   const manualPair = useManualPair()
+  const resolveConflict = useResolveSegmentConflict()
+  const replacePair = useReplacePunchPair()
+  const suggest = useSuggest()
+
+  /**
+   * PD-673 §15.3 — the OPEN conflicts for the inspected person. The list is read at the
+   * queue's own route and narrowed to this person here, because the review queue has no
+   * per-person filter: the panel is the conflict for THIS person on THIS day, and the
+   * queue screen is where a site-wide list belongs.
+   *
+   * The request is not fired for a caller who cannot settle a conflict at all — the
+   * permission that guards the ACT is the same one that guards the repair above
+   * (`attendance.punch.manage`, `punches.controller.ts:94-98`), and a query that would 403
+   * is worse than a panel that is simply absent.
+   */
+  const me = useMe().data
+  const canSettleConflict = me?.permissions.includes('attendance.punch.manage') === true
+  const conflictRows = useReviewQueue({ kind: 'segment_conflict' })
+  const openConflict = useMemo(() => {
+    const forPerson = (conflictRows.data?.rows ?? []).filter((item) => item.person_id === effectivePersonId)
+    return forPerson.find((item) => item.id === conflictId) ?? forPerson[0] ?? null
+  }, [conflictRows.data, effectivePersonId, conflictId])
+  const conflictEvidence = readConflictEvidence(openConflict?.evidence)
+  /** Whose contract the suggestion is asked about: the held pair's, falling back to the
+   *  department the queue item was raised against. */
+  const heldPairContractId = useMemo(() => {
+    const raw = (openConflict?.evidence as Record<string, unknown> | undefined)?.held_pair
+    return typeof raw === 'object' && raw !== null && typeof (raw as Record<string, unknown>).employment_contract_id === 'string'
+      ? ((raw as Record<string, unknown>).employment_contract_id as string)
+      : null
+  }, [openConflict])
+  const heldPairDepartmentId = openConflict?.department_id ?? null
+  /** `POST /attendance/suggest` is addressed by DEPARTMENT + date, with the contract when
+   *  the held pair names one. No department means the button stays disabled rather than
+   *  guessing a roster the person may not be on. */
+  const suggestParams = useMemo(() => {
+    if (!heldPairDepartmentId) return null
+    return heldPairContractId
+      ? { department: heldPairDepartmentId, date, contract: heldPairContractId }
+      : { department: heldPairDepartmentId, date }
+  }, [heldPairDepartmentId, heldPairContractId, date])
+
+  /**
+   * The prefill itself: the FIRST suggested segment's IN and OUT are the two clocks, and
+   * the R1 flag is copied from what the server suggested rather than guessed here — the
+   * server is the only thing that knows which side crosses midnight.
+   */
+  const prefillFromSuggestion = (segments: readonly SegmentInput[] | null | undefined) => {
+    const first = segments?.[0]
+    if (!first) {
+      setManualError('لا يوجد مقترح لهذا اليوم — اكتب الوقت يدويًا')
+      return
+    }
+    setTypedTime(repairMode === 'complete-in' ? first.in_at : first.out_at)
+    if (first.ends_next_day) setTypedEndsNextDay(true)
+  }
 
   // The API marks event claims across entry dates, so an overnight OUT is unavailable on its calendar day.
   const inCandidates = useMemo(() => rows.filter((p) => p.cleaning_state === 'kept' && p.punch_state === 'check_in' && !p.paired), [rows])
@@ -191,15 +419,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     } else if (repairMode === 'complete-out') {
       const punch = inCandidates.find((row) => row.id === manualIn)
       if (!punch) { setManualError('اختر بصمة دخول متاحة'); return }
-      const day = ammanDate(punch.punched_at)
-      const outDay = typedTime <= hm(punch.punched_at) ? addDateDays(day, 1) : day
-      repairInput = { in_event_id: manualIn, out_at: ammanInstant(outDay, typedTime), reason_code_id: reason, note: manualNote.trim() || null }
+      // PD-673 WS-D §20: the browser sends a CLOCK, never an ISO it composed itself. The
+      // server owns the instant (PD-272's one composer) because a tablet's timezone
+      // knowledge is exactly what is under suspicion when a punch time is disputed.
+      //
+      // `ends_next_day` is the ONLY spelling of 24 hours (R1): an out that reads EARLIER
+      // than the in already means the next day by the ordering rule, so the flag is sent
+      // only for the equal-clocks completion the operator cannot express otherwise — and it
+      // is never inferred, because equal clocks without it is a zero-length claim the
+      // contract refuses (`segment.ts:209-217`).
+      repairInput = {
+        in_event_id: manualIn,
+        out_at: typedTime,
+        ...(typedEndsNextDay ? { ends_next_day: true } : {}),
+        reason_code_id: reason,
+        note: manualNote.trim() || null,
+      }
     } else {
       const punch = outCandidates.find((row) => row.id === manualOut)
       if (!punch) { setManualError('اختر بصمة خروج متاحة'); return }
-      const day = ammanDate(punch.punched_at)
-      const inDay = typedTime >= hm(punch.punched_at) ? addDateDays(day, -1) : day
-      repairInput = { out_event_id: manualOut, in_at: ammanInstant(inDay, typedTime), reason_code_id: reason, note: manualNote.trim() || null }
+      repairInput = {
+        out_event_id: manualOut,
+        in_at: typedTime,
+        ...(typedEndsNextDay ? { ends_next_day: true } : {}),
+        reason_code_id: reason,
+        note: manualNote.trim() || null,
+      }
     }
     manualPair.mutate(
       repairInput,
@@ -216,6 +461,100 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             : 'تم إنشاء سجل الدوام لهذا اليوم أو تحديثه')
         },
         onError: (err) => setManualError(err.messageAr || err.messageEn || 'تعذّر تنفيذ الاقتران اليدوي'),
+      },
+    )
+  }
+
+  /**
+   * §15.3 — the ONE audited act, and the reason it is a discriminated union on the wire:
+   * the three choices are three different structural outcomes, so a body that mixed a
+   * `resolution` with someone else's `segments` has no honest reading and the contract
+   * makes it unrepresentable.
+   *
+   * `keep_approved` REQUIRES a reason (the contract's own CHECK, not a client convention),
+   * and the other two ask for one too because every act on money is attributed.
+   */
+  function submitConflictResolution() {
+    if (!openConflict || resolveConflict.isPending) return
+    if (!conflictReason) { setConflictError('اختر سبب الحسم'); return }
+    if (conflictChoice === 'edited' && (!conflictIn || !conflictOut)) {
+      setConflictError('اكتب وقت الدخول ووقت الخروج')
+      return
+    }
+    setConflictError(null)
+    const common = { reason_code_id: conflictReason, note: conflictNote.trim() || null }
+    const body =
+      conflictChoice === 'adopt_device'
+        ? { resolution: 'adopt_device' as const, ...common }
+        : conflictChoice === 'keep_approved'
+          ? { resolution: 'keep_approved' as const, ...common }
+          : {
+              resolution: 'edited' as const,
+              segments: [segmentInput(conflictIn, conflictOut, conflictEndsNextDay)],
+              ...common,
+            }
+    resolveConflict.mutate(
+      { itemId: openConflict.id, body },
+      {
+        onSuccess: (result) => {
+          setConflictIn('')
+          setConflictOut('')
+          setConflictNote('')
+          setConflictId(null)
+          // ONE flash, not two: the toast holds a single message, so a second call would
+          // replace the first and the operator would lose the confirmation.
+          //
+          // The hour delta is the number §15.2 promised the reviewer, so it is STATED rather
+          // than left in the response body — a resolution that moved the day by two hours and
+          // said only «تم» leaves the supervisor guessing.
+          flash(
+            result.hour_delta_seconds === 0
+              ? 'تم حسم التعارض وتسجيل السبب'
+              : `تم حسم التعارض — صار اليوم ${hourDeltaSentence(result.hour_delta_seconds)}`,
+          )
+        },
+        onError: (err) => setConflictError(conflictRefusal(err)),
+      },
+    )
+  }
+
+  /**
+   * §14 — supersede a wrong AUTOMATIC pair. The body is CLOCKS, never event ids: the
+   * server decides `device_repaired` vs `supervisor_typed` by whether the replacement
+   * lands on an instant this pair already recorded, and a replacement that keeps no real
+   * punch and carries no reason is refused there rather than written.
+   *
+   * The note is therefore not optional in the UI: it is the sentence that defends a
+   * replacement holding no device evidence at all.
+   */
+  function submitReplacePair() {
+    const target = pairs.find((p) => p.id === replaceFor)
+    if (!target || replacePair.isPending) return
+    if (!replaceIn || !replaceOut) { setReplaceError('اكتب وقت الدخول ووقت الخروج'); return }
+    if (!replaceReason) { setReplaceError('اختر سبب الاستبدال'); return }
+    if (!replaceNote.trim()) { setReplaceError('اكتب ملاحظة تشرح سبب الاستبدال'); return }
+    setReplaceError(null)
+    replacePair.mutate(
+      {
+        pairId: target.id,
+        body: {
+          segments: [segmentInput(replaceIn, replaceOut, replaceEndsNextDay)],
+          reason_code_id: replaceReason,
+          note: replaceNote.trim(),
+          // §2.15: never optional on money — the pair's OWN version, read with the day, so
+          // two supervisors replacing the same pair cannot silently overwrite each other.
+          expected_version: target.version,
+        },
+      },
+      {
+        onSuccess: () => {
+          setReplaceFor(null)
+          setReplaceIn('')
+          setReplaceOut('')
+          setReplaceNote('')
+          flash('تم استبدال الاقتران — البصمات الأصلية محفوظة كدليل')
+        },
+        onError: (err) => setReplaceError(replaceRefusal(err)),
       },
     )
   }
@@ -405,7 +744,58 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <button onClick={() => setOpenTrace((o) => o === pair.id ? null : pair.id)} className="mr-auto flex items-center gap-1 text-[10px] text-slate-400 hover:text-blue-600 transition">
                       <HelpCircle className="w-3.5 h-3.5" /> لماذا هذا الاقتران؟
                     </button>
+                    {canSettleConflict && (
+                      <Button
+                        data-testid={TESTIDS.t6.replaceFor(pair.id)}
+                        variant="secondary"
+                        icon={<GitCompareArrows className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          setReplaceFor((o) => (o === pair.id ? null : pair.id))
+                          setReplaceError(null)
+                          setReplaceIn(segmentClock(pair.in_at))
+                          setReplaceOut(pair.out_at ? segmentClock(pair.out_at) : '')
+                        }}
+                      >
+                        استبدال الزوج
+                      </Button>
+                    )}
                   </div>
+                  {replaceFor === pair.id && (
+                    <div className="mt-2 border border-amber-300 bg-amber-50/40 rounded p-2">
+                      <p className="text-[10px] text-slate-600 mb-2">
+                        استبدال الاقتران الآلي — البصمات الأصلية تبقى محفوظة كدليل، ولا يُحذف شيء.
+                      </p>
+                      <div className="flex flex-wrap items-end gap-2">
+                        <Field label="وقت الدخول" className="w-36">
+                          <Input data-testid={TESTIDS.t6.replaceIn} type="time" value={replaceIn} onChange={(e) => setReplaceIn(e.target.value)} />
+                        </Field>
+                        <Field label="وقت الخروج" className="w-36">
+                          <Input data-testid={TESTIDS.t6.replaceOut} type="time" value={replaceOut} onChange={(e) => setReplaceOut(e.target.value)} />
+                        </Field>
+                        <label className="flex items-center gap-1.5 text-[11px] text-slate-700 h-9" data-testid={TESTIDS.t6.replaceEndsNextDay}>
+                          <Checkbox checked={replaceEndsNextDay} onChange={(e) => setReplaceEndsNextDay(e.target.checked)} />
+                          دوام 24 ساعة
+                        </label>
+                        <Field label="سبب الاستبدال" className="w-52">
+                          <Select data-testid={TESTIDS.t6.replaceReason} value={replaceReason} onChange={(e) => setReplaceReason(e.target.value)}>
+                            <option value="">اختر السبب…</option>
+                            {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+                          </Select>
+                        </Field>
+                        <Field label="ملاحظة" className="w-52">
+                          <Input data-testid={TESTIDS.t6.replaceNote} value={replaceNote} onChange={(e) => setReplaceNote(e.target.value)} placeholder="مطلوبة — تشرح سبب الاستبدال" />
+                        </Field>
+                        <Button data-testid={TESTIDS.t6.replaceSubmit} variant="primary" onClick={submitReplacePair} disabled={replacePair.isPending}>
+                          {replacePair.isPending ? 'جارٍ الاستبدال…' : 'حفظ الاستبدال'}
+                        </Button>
+                      </div>
+                      {replaceError && (
+                        <Callout tone="red" title="تعذّر استبدال الاقتران" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2" data-testid={TESTIDS.t6.replaceError}>
+                          {replaceError}
+                        </Callout>
+                      )}
+                    </div>
+                  )}
                   <div className="mt-2 flex items-center gap-2 flex-wrap text-[10px] text-slate-600">
                     <span>الدخول: {pair.in_event_id ? 'من الجهاز' : 'مُدخل يدويًا'}</span>
                     <span>الخروج: {pair.out_event_id ? 'من الجهاز' : 'مُدخل يدويًا'}</span>
@@ -424,6 +814,143 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               ))}
             </div>
           </Card>
+          {/* PD-673 §15.2 — THE CONFLICT PANEL. Both sides side by side, the hour delta
+              between them, and the three audited acts. It is absent when nothing is open
+              rather than showing an empty card, because an empty panel reads as «nothing
+              to decide» and a pending read is not that answer (INV-7). */}
+          {conflictRows.isError && (
+            <Callout tone="red" title="تعذّر تحميل التعارضات" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+              {conflictRows.error.messageAr || 'تعذّر الاتصال بالخادم'}
+            </Callout>
+          )}
+          {openConflict && conflictEvidence && (
+            <Card
+              className="shrink-0 border-red-300"
+              data-testid={TESTIDS.t6.conflictPanel}
+              title={CONFLICT_TITLE}
+              icon={<AlertTriangle className="w-4 h-4" />}
+              refId="FR-ATT-3"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* DEVICE FIRST, per §15.2: the arriving fingerprint is the side that
+                    opened the conflict, and «اعتماد بصمة الجهاز» is pre-selected because
+                    the panel must never imply the approved hours are the default answer. */}
+                <div
+                  data-testid={TESTIDS.t6.conflictDeviceSegment}
+                  className={cn('border rounded p-3', conflictChoice === 'adopt_device' ? 'border-blue-400 bg-blue-50/50' : 'border-slate-200')}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge tone="blue">بصمة الجهاز</Badge>
+                    <span className="text-[10px] text-slate-500">{originLabel(conflictEvidence.device?.origin ?? 'device')}</span>
+                  </div>
+                  <p className="num text-[15px] font-bold text-slate-800" dir="ltr">
+                    {segmentClock(conflictEvidence.device?.in_at ?? null) || '—'} ← {segmentClock(conflictEvidence.device?.out_at ?? null) || '—'}
+                  </p>
+                  <p className="text-[10px] text-slate-500">المدة: {hoursDisplay(conflictEvidence.device?.duration_seconds ?? deviceSeconds(conflictEvidence))} ساعة</p>
+                </div>
+
+                <div
+                  data-testid={TESTIDS.t6.conflictApprovedSegment}
+                  className={cn('border rounded p-3', conflictChoice === 'keep_approved' ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-200')}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge tone="emerald">الحضور المعتمد</Badge>
+                    <span className="text-[10px] text-slate-500">{originLabel(conflictEvidence.approved?.origin ?? 'device')}</span>
+                  </div>
+                  <p className="num text-[15px] font-bold text-slate-800" dir="ltr">
+                    {segmentClock(conflictEvidence.approved?.in_at ?? null) || '—'} ← {segmentClock(conflictEvidence.approved?.out_at ?? null) || '—'}
+                  </p>
+                  <p className="text-[10px] text-slate-500">المدة: {hoursDisplay(conflictEvidence.approved?.duration_seconds ?? null)} ساعة</p>
+                </div>
+              </div>
+
+              {/* The hour delta is the number §15.2 promised the reviewer, and the approval
+                  state is the record's own origin rollup — quoted, never re-derived. */}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Badge tone="amber" data-testid={TESTIDS.t6.conflictHourDelta}>
+                  <Scale className="w-3 h-3" />
+                  فرق الساعات: {hourDeltaSentence(conflictEvidence.hour_difference_seconds)}
+                </Badge>
+                <Badge tone="slate" data-testid={TESTIDS.t6.conflictApprovalState}>
+                  حالة الحضور المعتمد: {originLabel(conflictEvidence.approved?.origin ?? 'device')}
+                </Badge>
+                {conflictEvidence.overlap_seconds !== null && (
+                  <Badge tone="slate">مدة التداخل: {hoursDisplay(conflictEvidence.overlap_seconds)} ساعة</Badge>
+                )}
+              </div>
+
+              {canSettleConflict ? (
+                <>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      data-testid={TESTIDS.t6.conflictChoice('adopt_device')}
+                      aria-pressed={conflictChoice === 'adopt_device'}
+                      variant={conflictChoice === 'adopt_device' ? 'primary' : 'secondary'}
+                      onClick={() => { setConflictChoice('adopt_device'); setConflictError(null) }}
+                    >
+                      اعتماد بصمة الجهاز
+                    </Button>
+                    <Button
+                      data-testid={TESTIDS.t6.conflictChoice('keep_approved')}
+                      aria-pressed={conflictChoice === 'keep_approved'}
+                      variant={conflictChoice === 'keep_approved' ? 'primary' : 'secondary'}
+                      onClick={() => { setConflictChoice('keep_approved'); setConflictError(null) }}
+                    >
+                      الإبقاء على الحضور المعتمد
+                    </Button>
+                    <Button
+                      data-testid={TESTIDS.t6.conflictChoice('edited')}
+                      aria-pressed={conflictChoice === 'edited'}
+                      variant={conflictChoice === 'edited' ? 'primary' : 'secondary'}
+                      onClick={() => { setConflictChoice('edited'); setConflictError(null) }}
+                    >
+                      إدخال وقت آخر
+                    </Button>
+                  </div>
+
+                  {conflictChoice === 'edited' && (
+                    <div className="mt-3 flex flex-wrap items-end gap-2">
+                      <Field label="وقت الدخول" className="w-36">
+                        <Input data-testid={TESTIDS.t6.conflictEditedIn} type="time" value={conflictIn} onChange={(e) => setConflictIn(e.target.value)} />
+                      </Field>
+                      <Field label="وقت الخروج" className="w-36">
+                        <Input data-testid={TESTIDS.t6.conflictEditedOut} type="time" value={conflictOut} onChange={(e) => setConflictOut(e.target.value)} />
+                      </Field>
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-700 h-9" data-testid={TESTIDS.t6.conflictEditedEndsNextDay}>
+                        <Checkbox checked={conflictEndsNextDay} onChange={(e) => setConflictEndsNextDay(e.target.checked)} />
+                        دوام 24 ساعة
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <Field label="سبب الحسم" className="w-56">
+                      <Select data-testid={TESTIDS.t6.conflictReason} value={conflictReason} onChange={(e) => setConflictReason(e.target.value)}>
+                        <option value="">اختر السبب…</option>
+                        {reasonRows.map((r) => <option key={r.id} value={r.id}>{r.name_ar}</option>)}
+                      </Select>
+                    </Field>
+                    <Field label="ملاحظة" className="w-56">
+                      <Input data-testid={TESTIDS.t6.conflictNote} value={conflictNote} onChange={(e) => setConflictNote(e.target.value)} placeholder={conflictChoice === 'keep_approved' ? 'لماذا نُبقي الحضور المعتمد؟' : 'اختياري'} />
+                    </Field>
+                    <Button data-testid={TESTIDS.t6.conflictSubmit} variant="primary" onClick={submitConflictResolution} disabled={resolveConflict.isPending}>
+                      {resolveConflict.isPending ? 'جارٍ الحسم…' : 'حسم التعارض'}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <Callout tone="amber" className="mt-3">
+                  لا تملك صلاحية حسم التعارضات — يستطيع المشرف المراجعتها في <Link className="font-semibold text-blue-700 underline" to="/attendance/queues">قائمة التحقق</Link>.
+                </Callout>
+              )}
+
+              {conflictError && (
+                <Callout tone="red" title="تعذّر حسم التعارض" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="mt-2" data-testid={TESTIDS.t6.conflictError}>
+                  {conflictError}
+                </Callout>
+              )}
+            </Card>
+          )}
       </>)}
 
           <Card className="shrink-0" title="إصلاح الاقتران" icon={<Wrench className="w-4 h-4" />} refId="FR-ATT-3 · PD-135">
@@ -448,6 +975,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {repairMode !== 'existing' && <Field label={repairMode === 'complete-out' ? 'وقت الخروج' : 'وقت الدخول'} className="w-36">
                 <Input data-testid={TESTIDS.t6.typedTime} type="time" value={typedTime} onChange={(e) => setTypedTime(e.target.value)} />
               </Field>}
+              {repairMode !== 'existing' && (
+                <label className="flex items-center gap-1.5 text-[11px] text-slate-700 h-9" data-testid={TESTIDS.t6.typedEndsNextDay}>
+                  <Checkbox
+                    checked={typedEndsNextDay}
+                    onChange={(e) => setTypedEndsNextDay(e.target.checked)}
+                  />
+                  دوام 24 ساعة (ينتهي في اليوم التالي)
+                </label>
+              )}
+              {repairMode !== 'existing' && canSettleConflict && (
+                <Button
+                  data-testid={TESTIDS.t6.suggestPrefill}
+                  variant="secondary"
+                  icon={<RefreshCw className="w-3.5 h-3.5" />}
+                  disabled={suggest.isPending || !suggestParams}
+                  onClick={() => {
+                    if (!suggestParams) return
+                    setManualError(null)
+                    suggest.mutate(suggestParams, {
+                      // The suggestion is REFUSED rather than guessed: §2.10 answers `null`
+                      // on a rest day or a window whose length disagrees with the roster
+                      // (74/74 boundary work days), and typing a wrong hour is worse than
+                      // asking the supervisor to write it.
+                      onSuccess: (result) => prefillFromSuggestion(result.rows?.[0]?.segments),
+                      onError: (err) => setManualError(err.messageAr || 'تعذّر جلب المقترح'),
+                    })
+                  }}
+                >
+                  {suggest.isPending ? 'جارٍ جلب المقترح…' : 'اقتراح وقت من الروستر'}
+                </Button>
+              )}
               <Field label="سبب التعديل" className="w-56">
                 <Select data-testid={TESTIDS.t6.reason} value={manualReason} onChange={(e) => setManualReason(e.target.value)}>
                   <option value="">اختر السبب…</option>
