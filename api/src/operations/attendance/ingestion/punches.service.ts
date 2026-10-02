@@ -18,12 +18,14 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { appPool } from '../../../platform/db/pool.js'
+import { BUSINESS_TIMEZONE, toBusinessDate } from '../../../platform/time.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { pageOf, pagedList } from '../../../platform/http/pagination.js'
 import { scopedByLegalEntity } from './import-support.js'
 import { assertContractInWriteScope } from '../write-scope.js'
 import { resolveCleaningParameters } from '../cleaning/parameters.js'
+import { composeFromTo } from '../offline/offline-capture.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { queueItemSlaFor, legalEntityCodeById } from '../records/records-support.js'
 import { instantWithinWindow, shiftWindowFor } from '../records/shift-window.js'
@@ -496,6 +498,74 @@ async function possibleRepairContracts(
   return rows
 }
 
+/** A bare `HH:mm` — what the WS-D typed side sends, as opposed to the deprecated ISO arm. */
+const CLOCK_ONLY = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/**
+ * WS-D §20: turn the T-6 typed side into an instant, on the server.
+ *
+ * **THE DAY IS THE COUNTERPART PUNCH'S, AND THE ORDERING RULE DECIDES THE REST.** A clock
+ * alone says «six o'clock»; it cannot say WHICH day. The device punch on the other side is the
+ * only party to the repair with a real timestamp, so it anchors the clock's day — a 22:00
+ * check-in with a typed `06:00` OUT is the next morning, and `composeFromTo`'s `out <= in`
+ * rule is what decides that, not a second guess here. T-6 therefore keeps the SAME midnight
+ * arithmetic the manual segment arm uses, which is the point: one rule, three writers.
+ *
+ * **`ends_next_day` IS R1's 24-HOUR SPELLING AND IS NOT INFERRED.** A typed `06:00` OUT
+ * against a `06:00` check-in is a full day's cover (the R-12 coverage case), which is the
+ * counterpart instant plus exactly 24 h. Without the flag the same clocks are an out that
+ * reads earlier than the in, the ordering rule rolls them forward, and the result is checked
+ * by the caller's own span validation — the server never guesses which one a supervisor meant.
+ */
+function resolveTypedInstant(args: {
+  clock: string | null
+  instant: string | null
+  endsNextDay: boolean
+  side: 'in' | 'out' | null
+  counterpartAt: string | null
+}): string | null {
+  if (args.instant !== null) return args.instant
+  if (args.clock === null) return null
+  const rawCounterpart = args.counterpartAt
+  if (rawCounterpart === null) {
+    // No counterpart to anchor the day — refuse rather than invent a date. `manualPair` only
+    // reaches a typed side when exactly one device punch is missing, so this is unreachable in
+    // practice; it is here so the function is total rather than returning a wrong answer.
+    throw repairValidationError(
+      args.side === 'in' ? 'in_at' : 'out_at',
+      'unresolved_punch',
+      'تعذّر تحديد تاريخ هذه الساعة',
+      'a typed clock needs a device punch on the other side to say which day it belongs to',
+    )
+  }
+  const counterpart = new Date(rawCounterpart)
+  if (args.endsNextDay) {
+    return new Date(counterpart.getTime() + 24 * 3_600_000).toISOString()
+  }
+  // The counterpart's own wall clock is the far end of the pair, so the ordering rule in
+  // `composeFromTo` reads a typed OUT earlier than the IN as «the next morning» — exactly what
+  // a night shift's completion means.
+  const baseDate = toBusinessDate(counterpart)
+  const counterpartClock = ammanClockOf(counterpart)
+  const composed =
+    args.side === 'out'
+      ? composeFromTo(baseDate, counterpartClock, args.clock)
+      : composeFromTo(baseDate, args.clock, counterpartClock)
+  // The TYPED side is the one being resolved, so the answer is the end of the pair that the
+  // clock actually named: the OUT of a completion, the IN of a retro-typed check-in. Returning
+  // the far end instead composes a span whose two ends are the same instant, which the caller's
+  // own `out > in` check then refuses as a 0 s pair — a refusal that looks like the clock was
+  // unparseable when the composition was simply answering about the wrong end.
+  return args.side === 'out' ? composed.outAt : composed.inAt
+}
+
+/** The Amman wall clock of an instant, as `HH:mm` — the shape `composeFromTo` takes. */
+function ammanClockOf(instant: Date): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: BUSINESS_TIMEZONE, hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(instant)
+}
+
 /**
  * `POST /punches/pair` — the three T-6 repairs. Every durable write and downstream action
  * shares one ambient transaction; service factories use `inTransaction()`, which joins it.
@@ -523,12 +593,17 @@ export async function manualPair(
     // person to anchor a repair to.
     await assertNotPaired(tx, { in_event_id: inEventId, out_event_id: outEventId })
     const typedSide: 'in' | 'out' | null = inPunch === null ? 'in' : outPunch === null ? 'out' : null
-    const typedAt = typedSide === 'in' && 'in_at' in input
+    const rawTypedAt = typedSide === 'in' && 'in_at' in input
       ? input.in_at
       : typedSide === 'out' && 'out_at' in input
         ? input.out_at
         : null
-    if (typedSide !== null && typedAt === null) throw new Error('manualPair: a typed side must carry its instant')
+    // WS-D: the typed side may now be a CLOCK, and the flag is the 24 h spelling (R1). Both are
+    // resolved to an instant below, once the device punch they hang off is known — a clock has
+    // no meaning without the day it belongs to, and the day is the ANCHOR punch's.
+    const typedIsClock = rawTypedAt !== null && CLOCK_ONLY.test(rawTypedAt)
+    const typedEndsNextDay = 'ends_next_day' in input && input.ends_next_day === true
+    if (typedSide !== null && rawTypedAt === null) throw new Error('manualPair: a typed side must carry its instant')
 
     const actualIn = inPunch
     const actualOut = outPunch
@@ -547,8 +622,22 @@ export async function manualPair(
         throw repairValidationError(punch === actualIn ? 'in_event_id' : 'out_event_id', 'punch_not_available', 'لا يمكن إصلاح بصمة غير معتمدة أو غير محسومة', 'only kept, resolved device punches can be repaired')
       }
     }
-    const inAt = actualIn?.punched_at ?? typedAt
-    const outAt = actualOut?.punched_at ?? typedAt
+    // WS-D: a CLOCK typed on T-6 becomes an instant here, on the server, through the one
+    // composer (PD-272). The day it belongs to is the COUNTERPART punch's day — the device
+    // check-in that opened the shift is what says which day a `06:00` completion belongs to,
+    // and it is the only party to this repair that carries a real timestamp.
+    const typedInstant = resolveTypedInstant({
+      clock: typedIsClock ? rawTypedAt! : null,
+      instant: typedIsClock ? null : rawTypedAt,
+      endsNextDay: typedEndsNextDay,
+      side: typedSide,
+      counterpartAt: (actualIn ?? actualOut)?.punched_at ?? null,
+    })
+    // The composed clock is a STRING here, exactly like the deprecated ISO arm it replaces, so
+    // the typed side and the device side keep the same downstream type and nothing after this
+    // point has to learn that one arm was composed rather than received.
+    const inAt = actualIn?.punched_at ?? typedInstant
+    const outAt = actualOut?.punched_at ?? typedInstant
     if (!inAt || !outAt || new Date(outAt).getTime() <= new Date(inAt).getTime()) {
       throw repairValidationError(typedSide === 'in' ? 'in_at' : 'out_at', 'invalid_span', 'وقت الخروج يجب أن يأتي بعد وقت الدخول', 'the OUT instant must be later than the IN instant')
     }
@@ -784,7 +873,7 @@ export async function manualPair(
         pairing_method: method, person_id: anchor.person_id,
         employment_contract_id: attribution.outcome === 'attributed' ? attribution.employment_contract_id : null,
         attendance_record_id: recordId, in_event_id: inPunch?.id ?? null, out_event_id: outPunch?.id ?? null,
-        typed_side: typedSide, typed_at: typedAt, in_at: inAt, out_at: outAt,
+        typed_side: typedSide, typed_at: typedInstant ?? rawTypedAt, in_at: inAt, out_at: outAt,
         duration_seconds: Math.round(durationSeconds), attribution_outcome: attribution.outcome,
         resolved_review_item_ids: resolvedReviewItemIds,
       },

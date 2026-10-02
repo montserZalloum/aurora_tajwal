@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateString, id, periodString, reasonText } from '../common.js'
+import { dateString, id, periodString, reasonText, timeString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import type { SecondsObject } from '../common.js'
 import { importSourceKind, importStatus, instantString } from './enums.js'
@@ -867,8 +867,33 @@ const manualRepairFields = {
 /** T-6 joins two device events, or completes exactly one missing side with an ISO instant. */
 export const manualPairSchema = z.union([
   z.strictObject({ in_event_id: id, out_event_id: id, ...manualRepairFields }),
+  // The two DEPRECATED arms: a browser that built the ISO itself. They stay accepted so a
+  // client built against the old contract keeps working (WS-F removes them), and the
+  // deprecation is a server-side concern, not a reason to refuse a working repair.
   z.strictObject({ in_event_id: id, out_at: instantString, ...manualRepairFields }),
   z.strictObject({ out_event_id: id, in_at: instantString, ...manualRepairFields }),
+  // WS-D §20: the typed side takes a CLOCK and the SERVER composes the instant, through the one
+  // composer (PD-272). The browser was building an ISO with its own timezone knowledge, on a
+  // tablet whose clock is the thing under suspicion, and a daylight-saving or offset mistake in
+  // that string was indistinguishable from a real punch time. A supervisor typing `06:00` means
+  // six in the morning in the plant's own timezone; the server is the only thing that knows
+  // which instant that is.
+  //
+  // `ends_next_day` IS THE 24-HOUR SPELLING, on the same R1 terms as every other segment: an
+  // early OUT already means the next day by the ordering rule, so a 06:00 → 06:00 coverage
+  // completion — the R-12 case — is equal clocks PLUS this flag and is never inferred.
+  z.strictObject({
+    in_event_id: id,
+    out_at: timeString,
+    ends_next_day: z.boolean().optional(),
+    ...manualRepairFields,
+  }),
+  z.strictObject({
+    out_event_id: id,
+    in_at: timeString,
+    ends_next_day: z.boolean().optional(),
+    ...manualRepairFields,
+  }),
 ])
 export type ManualPairInput = z.infer<typeof manualPairSchema>
 

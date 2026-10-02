@@ -613,3 +613,155 @@ describe('T-6 manual punch repair', () => {
     await noRepairWrites(world, userAccountId)
   })
 })
+
+/**
+ * WS-D §20: the T-6 TYPED SIDE TAKES A CLOCK, and the SERVER composes the instant.
+ *
+ * ## Why the browser must stop building the ISO
+ * The old arm took `out_at` as a full ISO instant, which meant the CLIENT decided which day
+ * and which offset a supervisor's `15:00` meant. That is a second timezone implementation in
+ * TypeScript (CONVENTIONS §3), and it ran on a tablet whose own clock is the thing under
+ * suspicion in the first place: an offset mistake in that string is indistinguishable, in the
+ * stored row, from a real punch time. The supervisor typed a clock; the server is the only
+ * party that knows which instant it is.
+ *
+ * The ISO arms stay accepted (deprecated, removed in WS-F) so a client built against the old
+ * contract keeps working — the witnesses above pin that path, this block pins the new one.
+ */
+describe('T-6 · WS-D — a typed CLOCK is composed by the server', () => {
+  let clockApp: TestApp
+
+  beforeAll(async () => {
+    clockApp = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await clockApp.close()
+  })
+
+  it('a typed `HH:mm` OUT becomes the Amman instant the roster day implies — the same instant the ISO arm produced', async () => {
+    // The world's roster cover is the 07:00 → 15:00 office shift, so `15:00` is the OUT this
+    // day is entitled to and the composed instant is checkable against the roster rather than
+    // against a constant someone chose.
+    const world = await seedRepairWorld([{ state: 'check_in', time: '07:00' }])
+    const inPunch = world.punches[0]
+    if (!inPunch) throw new Error('the repair fixture must have one IN punch')
+    const reasonCodeId = await reason(`T6_CLOCK_OUT_${fixtureN}`)
+    const { agent } = await clockApp.asStaff()
+
+    const response = await postRepair(clockApp, {
+      in_event_id: inPunch.id,
+      // A BARE CLOCK — no ISO, no offset, no date. The server composes it.
+      out_at: '15:00',
+      reason_code_id: reasonCodeId,
+      note: null,
+    }, agent)
+
+    expect(response.status, response.text).toBe(200)
+    const result = response.body as ManualPairResult
+    expect(result.pair.pairing_method).toBe('manual_completion')
+    expect(result.attribution.outcome).toBe('attributed')
+
+    // The composed OUT is the Amman instant for 15:00 on the day the 07:00 check-in opened —
+    // byte-for-byte what the deprecated ISO arm wrote, which is the whole compatibility claim.
+    const { rows: pairs } = await ownerPool().query<{ in_at: Date; out_at: Date; duration_seconds: number }>(
+      'SELECT in_at, out_at, duration_seconds FROM punch_pair WHERE in_event_id = $1', [inPunch.id],
+    )
+    expect(
+      pairs[0]?.out_at.toISOString(),
+      'a typed `15:00` composes to exactly the instant the browser used to build by hand',
+    ).toBe(new Date(ammanInstant(DAY, '15:00')).toISOString())
+    expect(
+      pairs[0]?.duration_seconds,
+      'the day is the rostered 8 h — a wrong day or a wrong offset would not land here',
+    ).toBe(8 * 3600)
+  })
+
+  it('a typed clock EARLIER than the check-in is the next morning, by the one midnight rule', async () => {
+    // A night shift: the 22:00 check-in, completed at `02:00`. The clock reads earlier than the
+    // IN, and the SAME ordering rule every other segment writer uses (`composeFromTo`'s
+    // `out <= in`) is what says «the next morning». T-6 therefore cannot disagree with the
+    // manual segment arm about where midnight is.
+    const nightDay = '2026-09-26'
+    const world = await seedRepairWorld([{ state: 'check_in', time: '22:00', day: nightDay }])
+    const inPunch = world.punches[0]
+    if (!inPunch) throw new Error('the repair fixture must have one IN punch')
+    const reasonCodeId = await reason(`T6_CLOCK_NIGHT_${fixtureN}`)
+    const { agent } = await clockApp.asStaff()
+
+    const response = await postRepair(clockApp, {
+      in_event_id: inPunch.id,
+      out_at: '02:00',
+      reason_code_id: reasonCodeId,
+      note: null,
+    }, agent)
+
+    expect(response.status, response.text).toBe(200)
+    const { rows: pairs } = await ownerPool().query<{ out_at: Date; duration_seconds: number }>(
+      'SELECT out_at, duration_seconds FROM punch_pair WHERE in_event_id = $1', [inPunch.id],
+    )
+    expect(
+      pairs[0]?.out_at.toISOString(),
+      'a typed `02:00` after a `22:00` check-in is 02:00 the NEXT morning — the ordering rule, ' +
+        'not a second opinion local to T-6',
+    ).toBe(new Date(ammanInstant('2026-09-27', '02:00')).toISOString())
+    expect(pairs[0]?.duration_seconds, '22:00 → 02:00 across midnight is four hours').toBe(4 * 3600)
+  })
+
+  it('`ends_next_day` composes a full day, and on an ORDINARY rostered day the span guard still refuses it', async () => {
+    // This world's roster cover is 07:00 → 15:00 — an eight-hour day. The flag DOES compose a
+    // 24-hour span, and the span guard then judges it, which is the honest place to pin this:
+    // the composition is not what refuses it, the roster is.
+    const world = await seedRepairWorld([{ state: 'check_in', time: '07:00' }])
+    const inPunch = world.punches[0]
+    if (!inPunch) throw new Error('the repair fixture must have one IN punch')
+    const reasonCodeId = await reason(`T6_CLOCK_24H_${fixtureN}`)
+    const { agent } = await clockApp.asStaff()
+
+    const response = await postRepair(clockApp, {
+      in_event_id: inPunch.id,
+      out_at: '07:00',
+      ends_next_day: true,
+      reason_code_id: reasonCodeId,
+      note: null,
+    }, agent)
+
+    // R1's flag composes equal clocks into exactly 24 h, and `max_span_exceeded` then refuses it
+    // on a day the roster covers for eight. The same completion is legal on a 24-hour COVERAGE
+    // day — the approved coverage exception's own 06:00 → 06:00 window is what stands the span
+    // guard down, and that path is witnessed in `roster-coverage-exception.spec.ts`.
+    expect(
+      response.status,
+      'a 24 h completion is refused on an ordinary 8 h rostered day — the span guard is a ' +
+        'function of the ROSTER, not of the flag, and the flag is not what refuses it',
+    ).toBe(422)
+    expect(
+      (response.body as { details?: { fields?: { code?: string }[] } }).details?.fields?.[0]?.code,
+      'and it is refused as a SPAN, not as an unparseable clock — a 24 h pair on an 8 h day is a ' +
+        'different wrong answer from a malformed one',
+    ).toBe('max_span_exceeded')
+
+    // THE FLAG IS EXPLICIT HERE, NOT LOAD-BEARING — and the difference from the segment arm is
+    // worth stating rather than papering over. A typed T-6 side has only ONE typed end: the
+    // device punch supplies the other, so there is never a «zero-length pair» to refuse, and
+    // the midnight ordering rule reads equal clocks as the next day exactly as it does
+    // everywhere else. On a day the roster covers for eight hours, BOTH spellings are refused
+    // by the same guard. The flag still earns its place: it is how the supervisor SAYS «this is
+    // twenty-four hours» instead of relying on two clocks happening to match.
+    const noFlag = await postRepair(clockApp, {
+      in_event_id: inPunch.id,
+      out_at: '07:00',
+      reason_code_id: reasonCodeId,
+      note: null,
+    }, agent)
+    expect(
+      noFlag.status,
+      'the same equal clocks without the flag are refused on this 8 h day too — the ordering ' +
+        'rule already read them as the next day, so both spellings land on the span guard',
+    ).toBe(422)
+    expect(
+      (noFlag.body as { details?: { fields?: { code?: string }[] } }).details?.fields?.[0]?.code,
+      'refused as a SPAN on both spellings — which is the honest shape of this rule on T-6',
+    ).toBe('max_span_exceeded')
+  })
+})

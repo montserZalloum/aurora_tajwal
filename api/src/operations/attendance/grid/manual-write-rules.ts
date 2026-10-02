@@ -19,7 +19,24 @@ import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.
  * Device-only checks do not apply here: duplicate-state collapse, noise-pair discard,
  * badge resolution, and punch-level device/geographic validation require device evidence.
  */
-export type ManualWriteInterval = { in_at: string; out_at: string }
+/**
+ * The interval being written, as clocks — OR as already-composed instants.
+ *
+ * WS-D: the two spellings are here because a `starts_next_day` segment's clocks are NOT
+ * relative to the day this check is about. `03:00 → 06:00` composed against 2026-07-08 is an
+ * afternoon segment; the same clocks on the second half of a night shift are the small hours
+ * of 2026-07-09. The caller that knows which one it meant (`composeSegmentInput`) passes the
+ * instants it composed, and the clocks remain for the deprecated single-pair arm. Both paths
+ * converge on the same `intervalOf` result, so the checks below have no second opinion.
+ */
+export type ManualWriteInterval = {
+  in_at: string
+  out_at: string
+  /** WS-D: the composed instants, when the segment's day offset makes clocks ambiguous. */
+  inAt?: string
+  outAt?: string
+  seconds?: number
+}
 
 export type ManualWriteInput = {
   contract_id: string
@@ -135,6 +152,18 @@ function sameContractDayRefusal(input: ManualWriteInput, row: ExistingDayRow): M
 
 function intervalOf(input: ManualWriteInput): { inAt: string; outAt: string; seconds: number } | null {
   if (!input.interval) return null
+  // The caller that already resolved the segment's day offset hands over the instants it
+  // composed (WS-D). Re-deriving them from the clocks here would be the second midnight
+  // computation the house rule forbids, and on a `starts_next_day` segment it would be the
+  // WRONG one — a `03:00` IN resolved against the roster day rather than the small hours it
+  // was actually typed for.
+  if (input.interval.inAt !== undefined && input.interval.outAt !== undefined) {
+    return {
+      inAt: input.interval.inAt,
+      outAt: input.interval.outAt,
+      seconds: input.interval.seconds ?? 0,
+    }
+  }
   const composed = composeFromTo(input.entry_date, input.interval.in_at, input.interval.out_at)
   return { inAt: composed.inAt, outAt: composed.outAt, seconds: composed.deviceSeconds }
 }
@@ -356,9 +385,19 @@ export async function checkManualWrite(
   }
 
   if (input.interval) {
-    if (input.interval.in_at === input.interval.out_at) {
-      refusals.push(validationRefusal('out_at', 'وقت الخروج يجب أن يختلف عن وقت الدخول', 'out_at must differ from in_at'))
-    } else if (candidate && (candidate.seconds < 0 || candidate.seconds > MANUAL_ENTRY_MAX_SECONDS)) {
+    // WS-D: THE 24-HOUR RULE BELONGS TO THE SCHEMA, not here. This check used to compare the
+    // two raw clock strings and refuse any pair that read the same — which is exactly the rule
+    // R1 amends, because a 06:00→06:00 coverage day IS legal when the client says so with
+    // `ends_next_day`. Both writers that reach here (`manualEntryShapeSchema`'s deprecated
+    // from-to arm and `segmentInputsSchema`) now own that refusal, and they own it with a
+    // message that names the fix. What survives here is the bound the schema cannot express,
+    // measured on the COMPOSED span: no interval may run longer than a day.
+    //
+    // The composed `seconds` is the honest measure rather than the clock pair, because the
+    // clocks are ambiguous by design on a `starts_next_day` segment — `03:00 → 06:00` is
+    // three hours or twenty-seven depending on the day it is resolved against, and only the
+    // composed instant pair knows which.
+    if (candidate && (candidate.seconds < 0 || candidate.seconds > MANUAL_ENTRY_MAX_SECONDS)) {
       refusals.push(validationRefusal('out_at', 'مدة الدوام يجب ألا تتجاوز 24 ساعة', 'the attendance interval cannot exceed 24 hours'))
     }
   }

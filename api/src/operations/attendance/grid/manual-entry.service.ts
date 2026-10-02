@@ -45,6 +45,8 @@ import { suggestedSeconds } from '../../rostering/index.js'
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { assertManualWrite, type ManualWriteInterval } from './manual-write-rules.js'
 import { hasFullDayWindowFor } from '../segments/entry-date.js'
+import { composeSegmentInput } from '../segments/segment-compose.js'
+import { suggestedSegmentsForDate } from './suggested-segments.js'
 
 /**
  * P3-T11b owns this file: the grid's WRITE surface (`POST /attendance/manual`,
@@ -574,6 +576,50 @@ function attendanceRecordExistsError(
 }
 
 /**
+ * WS-D: does the submitted segment set EQUAL what the server would suggest for this day?
+ *
+ * **THE COMPARISON IS ON INSTANTS, NOT ON CLOCKS.** A suggestion comes back as composed
+ * instants (§14), and a submitted segment is clocks plus a day offset — so the only way to ask
+ * «is this the same shift?» is to compose the submission the same way the suggestion was
+ * composed and compare the resulting instants. Comparing `HH:mm` strings instead would call a
+ * `22:00 → 02:00` night shift different from the identical shift written as `10:00 → 02:00⁺¹`,
+ * and it would make `starts_next_day` — the flag that exists precisely because the clocks are
+ * ambiguous — invisible to the check that decides whether the roster vouched for this day.
+ *
+ * ORDER MATTERS AND IS CHECKED, because the suggestion is an ordered set and a reordering is
+ * a different claim: the segments are compared pairwise in the order they were sent.
+ *
+ * A day the roster has nothing to offer (`reason !== null`) cannot be accepted by anyone, so
+ * it answers `false` and the write lands `supervisor_typed` with a mandatory reason — the
+ * same outcome a moved suggestion has.
+ */
+async function segmentsEqualFreshSuggestion(tx: Tx, input: ManualEntryInput): Promise<boolean> {
+  const { rows } = await tx.query<{ person_id: string }>(
+    'SELECT person_id FROM employment_contract WHERE id = $1',
+    [input.contract_id],
+  )
+  const personId = rows[0]?.person_id
+  if (!personId || input.segments === undefined) return false
+
+  const answers = await suggestedSegmentsForDate(
+    [{ employment_contract_id: input.contract_id, person_id: personId }],
+    input.entry_date,
+  )
+  const offered = answers.get(input.contract_id)
+  if (!offered || offered.segments === null) return false
+
+  // The suggestion is composable from the same composer, so compare on the axis that decides
+  // equality: the ordered instant pairs. Off-by-a-minute and overnight-ambiguous clocks are
+  // therefore both judged on what they actually mean.
+  const submitted = input.segments.map((segment) => {
+    const composed = composeSegmentInput(input.entry_date, segment)
+    return `${composed.inAt}|${composed.outAt}`
+  })
+  const proposed = offered.segments.map((segment) => `${segment.in_at}|${segment.out_at}`)
+  return submitted.length === proposed.length && submitted.every((value, i) => value === proposed[i])
+}
+
+/**
  * `POST /attendance/manual` (PD-12, PD-126/PD-140, PD-208). Both body shapes run through
  * `applyOfflineManualEntry` with `channel: 'online'` — the SAME composition
  * `surfaces/sync/sync.service.ts` calls with `channel: 'offline'` (PD-180) — so the two
@@ -595,29 +641,69 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
     let effectiveInput = input
     let staleReference = false
     if (input.accepted_suggestion) {
-      const currentSuggestion = await suggestedSeconds(input.contract_id, input.entry_date, tx)
-      const unchangedFreshSuggestion =
-        currentSuggestion !== null &&
-        input.seconds?.seconds === currentSuggestion &&
-        input.suggested_seconds?.seconds === currentSuggestion
-      staleReference = !unchangedFreshSuggestion
+      // WS-D: the SEGMENT arm compares SEGMENTS, because that is the grain the roster
+      // proposes at now (§14's `suggestedSegments`). A totals arm compares seconds, and a
+      // client that sends `segments` with `accepted_suggestion` is claiming it accepted what
+      // T-1 was shown — so what has to match is the set of instants the server would offer,
+      // not a number. The freshness walk is still a REAL re-walk: a suggestion that has moved
+      // since the screen loaded leaves the day `supervisor_typed` and the reason mandatory,
+      // which is the same outcome `stale_reference` has always produced.
+      if (input.segments !== undefined) {
+        const unchangedFreshSegments = await segmentsEqualFreshSuggestion(tx, input)
+        staleReference = !unchangedFreshSegments
+      } else {
+        const currentSuggestion = await suggestedSeconds(input.contract_id, input.entry_date, tx)
+        const unchangedFreshSuggestion =
+          currentSuggestion !== null &&
+          input.seconds?.seconds === currentSuggestion &&
+          input.suggested_seconds?.seconds === currentSuggestion
+        staleReference = !unchangedFreshSuggestion
+      }
       if (staleReference) effectiveInput = { ...input, accepted_suggestion: false }
     }
-    const interval: ManualWriteInterval | undefined =
-      effectiveInput.in_at !== undefined && effectiveInput.out_at !== undefined
-        ? { in_at: effectiveInput.in_at, out_at: effectiveInput.out_at }
-        : undefined
-    await assertManualWrite(tx, ctx.scope, {
-      contract_id: effectiveInput.contract_id,
-      entry_date: effectiveInput.entry_date,
-      mode: 'create',
-      interval,
-      seconds: effectiveInput.seconds?.seconds,
-      reason_code_id: effectiveInput.reason_code_id,
-      note: effectiveInput.note,
-      accepted_suggestion: effectiveInput.accepted_suggestion,
-      stale_reference: staleReference,
-    })
+    if (effectiveInput.segments !== undefined) {
+      // EVERY segment is admitted on its OWN, because admissibility is a per-interval
+      // question: the day's contract, period and reason gates are one call's worth, but the
+      // overlap question is asked of each segment, and a device afternoon must refuse the one
+      // typed morning that touches it (C4b's 409) rather than the call being judged as a whole.
+      // `create` + an interval is the mixed-origin arm WS-C2 opened: the day may already hold
+      // attendance, so the refusal is the NON-OVERLAP one, not «a record already exists».
+      for (const segment of effectiveInput.segments) {
+        const composed = composeSegmentInput(effectiveInput.entry_date, segment)
+        await assertManualWrite(tx, ctx.scope, {
+          contract_id: effectiveInput.contract_id,
+          entry_date: effectiveInput.entry_date,
+          mode: 'create',
+          interval: {
+            in_at: segment.in_at,
+            out_at: segment.out_at,
+            inAt: composed.inAt,
+            outAt: composed.outAt,
+            seconds: composed.deviceSeconds,
+          },
+          reason_code_id: effectiveInput.reason_code_id,
+          note: effectiveInput.note,
+          accepted_suggestion: effectiveInput.accepted_suggestion,
+          stale_reference: staleReference,
+        })
+      }
+    } else {
+      const interval: ManualWriteInterval | undefined =
+        effectiveInput.in_at !== undefined && effectiveInput.out_at !== undefined
+          ? { in_at: effectiveInput.in_at, out_at: effectiveInput.out_at }
+          : undefined
+      await assertManualWrite(tx, ctx.scope, {
+        contract_id: effectiveInput.contract_id,
+        entry_date: effectiveInput.entry_date,
+        mode: 'create',
+        interval,
+        seconds: effectiveInput.seconds?.seconds,
+        reason_code_id: effectiveInput.reason_code_id,
+        note: effectiveInput.note,
+        accepted_suggestion: effectiveInput.accepted_suggestion,
+        stale_reference: staleReference,
+      })
+    }
     const existing = await selectExistingRecordForContractDay(
       tx,
       effectiveInput.contract_id,

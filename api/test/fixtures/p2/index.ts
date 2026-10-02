@@ -735,6 +735,15 @@ export type SeedRosterCoverOptions = {
   restDates?: readonly string[]
   /** Defaults to the contracts' own site, which they all have to share. */
   siteId?: string
+  /**
+   * An EXPLICIT shift type, for the witnesses whose claim is about a window that
+   * `hours` cannot express. `COVER_SHIFT_BY_HOURS` picks by LENGTH, and two twelve-hour shifts
+   * are the same length and opposite windows — `dailyId` is 06:00→18:00 and `eveningId` is
+   * 18:00→06:00. A night-shift witness cannot be written against the day one: §16's rule 1
+   * only groups a small-hours check-in onto the previous roster day when a window CROSSING
+   * MIDNIGHT covers it, so «which twelve-hour shift» is the whole claim under test.
+   */
+  shiftTypeKey?: keyof ShiftTypesFixture
 }
 
 /**
@@ -808,13 +817,13 @@ export async function seedRosterCoverFixture(
   if (contractIds.length === 0) throw new Error('seedRosterCoverFixture: no contracts to cover')
 
   const hours = options.hours ?? 8
-  const shiftKey = COVER_SHIFT_BY_HOURS[hours]
+  const shiftKey = options.shiftTypeKey ?? COVER_SHIFT_BY_HOURS[hours]
   if (!shiftKey) {
     throw new Error(
       `seedRosterCoverFixture: hours must be one of ${Object.keys(COVER_SHIFT_BY_HOURS).join(', ')} ` +
         `— ${hours} has no shift type whose nominal_seconds match, and a pattern day under a ` +
         'shift type of another length is a row that lies. Add the shift type to ' +
-        'seedShiftTypesFixture first.',
+        'seedShiftTypesFixture first, or pass `shiftTypeKey` for a shift `hours` cannot name.',
     )
   }
 
