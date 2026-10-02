@@ -168,12 +168,14 @@ function UnapprovedDaysList({
   reasonCounts,
   reasonOwners,
   reasonPermissions,
+  canReadApprovalChains,
 }: {
   count: number
   days: UnapprovedDay[]
   reasonCounts?: Record<string, number>
   reasonOwners?: Record<string, string>
   reasonPermissions?: Record<string, string>
+  canReadApprovalChains: boolean
 }) {
   return (
     <div data-testid={TESTIDS.p11.unapprovedDays} className="px-2.5 pb-2.5 text-[10px] text-slate-600">
@@ -193,18 +195,40 @@ function UnapprovedDaysList({
       )}
       <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5">
         {days.map((day) => (
-          <li key={day.attendance_record_id} data-testid={TESTIDS.p11.unapprovedDay} data-row-key={day.attendance_record_id} className="flex items-center gap-2">
-            {typeof day.worker_count === 'number' && <span className="font-bold text-slate-800">{day.worker_count} عامل</span>}
-            <span className="font-semibold text-slate-700">{day.department_name_ar ?? 'بلا قسم'}</span>
-            <span>{fmtDate(day.entry_date)}</span>
-            <span className="text-slate-500">— {UNAPPROVED_DAY_STATUS_AR[day.reason] ?? day.reason}</span>
-            {day.current_station_name_ar && (
-              <span className="text-slate-500">
-                عند {day.current_station_name_ar}
-                {day.current_station_since && ` منذ ${fmtDateTime(day.current_station_since)}`}
-              </span>
+          <li
+            key={day.attendance_record_id}
+            data-testid={TESTIDS.p11.unapprovedDay}
+            data-row-key={day.attendance_record_id}
+            data-entry-date={day.entry_date}
+            data-client-name-ar={day.client_name_ar ?? ''}
+            data-department-name-ar={day.department_name_ar ?? ''}
+            data-structural-reason={day.reason}
+            className="rounded border border-slate-100 px-2 py-1"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {typeof day.worker_count === 'number' && <span className="font-bold text-slate-800"><Num value={day.worker_count} kind="int" /> عامل</span>}
+              <span className="font-semibold text-slate-700">العميل: {day.client_name_ar ?? 'غير محدد'}</span>
+              <span className="font-semibold text-slate-700">القسم: {day.department_name_ar ?? 'بلا قسم'}</span>
+              <span>اليوم: {fmtDate(day.entry_date)}</span>
+              <span className="text-slate-500">— {UNAPPROVED_DAY_STATUS_AR[day.reason] ?? day.reason}</span>
+              {day.current_station_name_ar && (
+                <span className="text-slate-500">
+                  عند {day.current_station_name_ar}
+                  {day.current_station_since && ` منذ ${fmtDateTime(day.current_station_since)}`}
+                </span>
+              )}
+              {day.reason_owner_permission === 'workflow.approval_chain.update' && <span className="text-slate-500">المالك: مسؤول سلاسل الاعتماد</span>}
+            </div>
+            {day.reason === 'no_chain' && (
+              <div className="mt-1 flex flex-wrap items-center gap-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px]">
+                <span>على مسؤول سلاسل الاعتماد إعداد المسار قبل اعتماد الكشف أو بدء الرواتب.</span>
+                {canReadApprovalChains && (
+                  <Link className="font-semibold text-blue-700 underline" to="/admin/approval-chains">
+                    إعداد سلسلة الاعتماد
+                  </Link>
+                )}
+              </div>
             )}
-            {day.reason_owner_permission === 'workflow.approval_chain.update' && <span className="text-slate-500">المالك: مسؤول سلاسل الاعتماد</span>}
           </li>
         ))}
       </ul>
@@ -317,6 +341,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const proposeDisabledByRole = roleKnown && policy !== null && !myRoleIds.has(policy.proposer_role_id)
   const approveDisabledByRole = roleKnown && policy !== null && !myRoleIds.has(policy.approver_role_id)
   const canOverride = (me?.permissions ?? []).includes('payroll.period.override_blocker')
+  const canReadApprovalChains = (me?.permissions ?? []).includes('workflow.approval_chain.read')
 
   const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
   const closeBlockerItems = blockersQuery.data?.items ?? []
@@ -840,6 +865,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       reasonCounts={item.reason_counts}
                       reasonOwners={item.reason_owners}
                       reasonPermissions={item.reason_permissions}
+                      canReadApprovalChains={canReadApprovalChains}
                     />
                   )}
                   </div>

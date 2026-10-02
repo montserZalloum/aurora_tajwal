@@ -365,6 +365,19 @@ async function makeUnapprovedDaysBlocker(
   args: { queueItemId: string; periodLabel: string },
 ): Promise<BlockingItem | null> {
   if (result.count === 0) return null
+  const departmentIds = [...new Set(result.days.flatMap((day) => day.department_id ? [day.department_id] : []))]
+  const clientNameByDepartment = new Map<string, string>()
+  if (departmentIds.length > 0) {
+    const { rows } = await tx.query<{ department_id: string; client_name_ar: string }>(
+      `SELECT d.id AS department_id, c.name_ar AS client_name_ar
+         FROM department d
+         JOIN site s ON s.id = d.site_id
+         JOIN client c ON c.id = s.client_id
+        WHERE d.id = ANY($1::text[])`,
+      [departmentIds],
+    )
+    for (const row of rows) clientNameByDepartment.set(row.department_id, row.client_name_ar)
+  }
   const hasMissingChain = (result.reasonCounts.no_chain ?? 0) > 0
   const ownerRole = hasMissingChain ? NO_CHAIN_OWNER_ROLE : CLASSIFICATION_MISSING_DEFAULTS.ownerRole
   const roleName = (await tx.query<{ name_ar: string }>(
@@ -374,6 +387,10 @@ async function makeUnapprovedDaysBlocker(
   const breakdown = (Object.entries(result.reasonCounts) as Array<[keyof typeof UNAPPROVED_REASON_LABEL_AR, number]>)
     .map(([reason, count]) => `${UNAPPROVED_REASON_LABEL_AR[reason]}: ${count}`)
     .join('، ')
+  const days = result.days.map((day) => ({
+    ...day,
+    client_name_ar: day.department_id ? clientNameByDepartment.get(day.department_id) ?? null : null,
+  }))
   return {
     kind: UNAPPROVED_DAYS_BLOCKER,
     owner_role: ownerRole,
@@ -386,7 +403,7 @@ async function makeUnapprovedDaysBlocker(
     reason_counts: result.reasonCounts,
     reason_owners: result.reasonOwners,
     reason_permissions: result.reasonPermissions,
-    days: result.days,
+    days,
   }
 }
 

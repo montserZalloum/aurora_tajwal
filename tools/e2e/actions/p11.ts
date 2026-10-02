@@ -66,11 +66,30 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
       const text = (row as HTMLElement).innerText.replace(/\s+/g, ' ').trim()
       const workerCount = text.match(/(?:^|\s)(\d+)\s*عامل(?:\s|$)/)?.[1]
       const station = text.match(/عند\s+(.+?)(?:\s+منذ\s+|$)/)?.[1]?.trim() ?? null
-      return { stateText: text, station, workerCount: workerCount ? Number(workerCount) : null }
+      return {
+        stateText: text,
+        station,
+        workerCount: workerCount ? Number(workerCount) : null,
+        entryDate: row.getAttribute('data-entry-date'),
+        clientNameAr: row.getAttribute('data-client-name-ar'),
+        departmentNameAr: row.getAttribute('data-department-name-ar'),
+        structuralReason: row.getAttribute('data-structural-reason'),
+      }
     }))
     const withStates = approvalBlockers.map((row) => {
       const state = Object.entries(stateLabels).find(([label]) => row.stateText.includes(label))?.[1] ?? 'unknown'
-      return { state, station: row.station, workerCount: row.workerCount, reasons: state === 'unknown' ? [] : [state], text: row.stateText }
+      const structuralReason = row.structuralReason ?? (state === 'unknown' ? null : state)
+      return {
+        state,
+        entryDate: row.entryDate,
+        clientNameAr: row.clientNameAr,
+        departmentNameAr: row.departmentNameAr,
+        structuralReason,
+        station: row.station,
+        workerCount: row.workerCount,
+        reasons: state === 'unknown' ? [] : [state],
+        text: row.stateText,
+      }
     })
     return {
       status: (await page.getByTestId('p11-status').innerText()).trim(),
