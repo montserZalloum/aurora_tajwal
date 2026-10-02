@@ -485,20 +485,46 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
     })
   })
 
-  it('BD-B13 Delta 1: a pasted raise on a manual record remains a note-free correction', async () => {
+  it('BD-B13 Delta 1 (SUPERSEDED by PD-673 R8): a pasted raise on a MANUAL record is a discretion, so it needs a note', async () => {
     const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false, sourceFlag: 'يدوي' })
-    const diff = await previewOk(agent, pasteOf(world, [['9.5']], D_A, null))
+    // 8.5 h on an 8 h day: a +30 min raise, INSIDE the resolved 1 h ceiling. The old row used
+    // 9.5 h, which under PD-615 was an ungoverned `correction` on this origin and is now a
+    // +90 min discretion — over the ceiling, and refused for a reason the old row never gave.
+    const diff = await previewOk(agent, pasteOf(world, [['8.5']], D_A, null))
     expect(diff.totals.change).toBe(1)
     expect(diff.rows[0]?.note).toBe('قيمة جديدة من اللصق')
-    const response = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(
+
+    // THE OLD ROW, KEPT AS ITS OWN ASSERTION. BD-B13 Delta 1 pinned «a pasted raise on a
+    // manual record remains a note-free correction», which followed from PD-615/PD-270
+    // reading the `آلي/مصلح/مرحّل` set as the device-evidenced ones. PD-673 R8 SUPERSEDES it:
+    // a raise is a `discretion` on EVERY origin, so the paste carries BR-16's note with it —
+    // and the paste reaches the same arm, so the rule cannot be a property of the screen.
+    const withoutNote = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send(
       applyBodyFor(diff, world.reasonCodeId, null),
     )
-    expect(response.status, response.text).toBe(200)
+    expect(
+      withoutNote.status,
+      'R8 — a pasted raise on a typed origin is governed as a discretion, note required',
+    ).toBe(422)
+    expect(withoutNote.body.code).toBe('ValidationFailed')
+
+    // A paste binds the reason and note at PREVIEW (`PreviewStale` on a mismatch), so the
+    // successful apply needs its own preview carrying the note — which is the point of R8 on
+    // this screen: the note is part of the change the operator sees before applying it.
+    const noted = await previewOk(agent, pasteOf(world, [['8.5']], D_A, 'ساعة تقديرية من اللصق'))
+    expect(noted.totals.change).toBe(1)
+    const withNote = await agent.post(`/api/attendance/paste/${noted.diff_id}/apply`).send(
+      applyBodyFor(noted, world.reasonCodeId, 'ساعة تقديرية من اللصق'),
+    )
+    expect(withNote.status, withNote.text).toBe(200)
     const stored = await ownerPool().query<{ kind: string; to_seconds: number; note: string | null }>(
       'SELECT kind, to_seconds, note FROM attendance_adjustment WHERE attendance_record_id = $1',
       [world.recordA.id],
     )
-    expect(stored.rows).toEqual([{ kind: 'correction', to_seconds: 34_200, note: null }])
+    expect(
+      stored.rows,
+      'R8 — stored as a `discretion`, never as the `correction` the caller asked for',
+    ).toEqual([{ kind: 'discretion', to_seconds: 30_600, note: 'ساعة تقديرية من اللصق' }])
   })
 
   describe('FAL-C3b-04 (PD-266) — a mixed diff needs BOTH codes, each checked on its own', () => {

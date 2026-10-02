@@ -42,6 +42,7 @@ import {
   type QueueItemWrite,
 } from '../index.js'
 import { suggestedSeconds } from '../../rostering/index.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { assertManualWrite, type ManualWriteInterval } from './manual-write-rules.js'
 
 /**
@@ -141,6 +142,38 @@ async function selectExistingRecordForContractDay(
  */
 async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryDate: string): Promise<void> {
   await assertNoFrozenPeriod(tx, { contractIds: [contractId], from: entryDate, to: entryDate })
+}
+
+/**
+ * THE BR-16 BASE AFTER PD-673 R8 — Σ EFFECTIVE SEGMENTS, falling back to the stored column
+ * only when the day has no segment at all.
+ *
+ * R8 measures the ceiling above «the day's effective segment seconds» on EVERY origin, so
+ * the base cannot keep coming from the stored `device_seconds` on a row whose segments say
+ * otherwise. The `effectiveSegmentPredicateForDay` clause is the SAME one the grid, the
+ * pairing reconciliation and the T-4 read use, which is what makes a held or superseded pair
+ * invisible to the money layer for a structural reason instead of because this function
+ * remembered to skip it (§15.5).
+ *
+ * The fallback matters and is not a convenience: a day typed entirely through a pre-PD-673
+ * `PUT /attendance/{id}` `to_seconds` call has an adjustment and no segment, and refusing to
+ * measure a ceiling against it would leave `0` as the base and refuse every raise on it. A
+ * zero is wrong in the other direction — a day can carry a positive total with no segment —
+ * so the stored column stands in exactly there and nowhere else.
+ */
+async function effectiveSegmentSecondsOfDay(
+  tx: Tx,
+  before: { personId: string; employmentContractId: string; entryDate: string; deviceSeconds: number },
+): Promise<number> {
+  const { rows } = await tx.query<{ total: number | null }>(
+    `SELECT SUM(duration_seconds)::int AS total
+       FROM punch_pair
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        AND ${effectiveSegmentPredicateForDay('punch_pair')}`,
+    [before.personId, before.employmentContractId, before.entryDate],
+  )
+  const total = rows[0]?.total
+  return total === null || total === undefined ? before.deviceSeconds : total
 }
 
 type FullRecordDbRow = {
@@ -735,9 +768,16 @@ async function adjust(
       // device_seconds into discretion. On يدوي/مقترح, that column holds typed or
       // suggested hours, so a raise remains a correction (PD-588). From-to capture
       // fixes run through the separate branch below.
-      const hasDeviceEvidence = before.sourceFlag === 'آلي' ||
-        before.sourceFlag === 'مصلح' || before.sourceFlag === 'مرحّل'
-      const effectiveKind = hasDeviceEvidence && requestedTo > before.deviceSeconds ? 'discretion' : input.kind
+      // ── PD-673 R8 SUPERSEDES PD-615 HERE, AND THIS ARM IS THE ONLY PLACE THAT CHANGES. ──
+      //
+      // PD-615/PD-270/BD-B13 turned a numeric target above `device_seconds` into a
+      // `discretion` ONLY on a device-evidenced source (PD-588's آلي/مصلح/مرحّل test), and
+      // left it a `correction` on the typed and suggested origins. R8 inverts the premise:
+      // the ceiling is measured above the day's EFFECTIVE SEGMENT SECONDS on EVERY origin, so
+      // a raise is a `discretion` wherever the row is sourced from — a `correction` is a
+      // change to WHAT HAPPENED, and hours past the segments are not that. A from-to capture
+      // fix still keeps its requested kind; that is the branch below.
+      const effectiveKind = requestedTo > before.deviceSeconds ? 'discretion' : input.kind
 
       if (effectiveKind === 'discretion') {
         if (input.note === null) {
@@ -756,7 +796,13 @@ async function adjust(
         const resolution = await createResolver().resolve('grace_policy', subject, before.entryDate)
         const ceilingParams = gracePolicyParameters.parse(resolution.parameters)
         const ceilingSeconds = Hours.fromDecimalHours(ceilingParams.discretion_ceiling_hours).seconds
-        const excessSeconds = requestedTo - before.deviceSeconds
+        // The base is the day's EFFECTIVE SEGMENT SECONDS (R8), not the stored column: a
+        // stored `device_seconds` on a legacy total, or one that still counts a held or
+        // superseded pair, is not what the ceiling should be measured against. The predicate
+        // is the same one every reader uses, so a held pair is outside the base for the same
+        // structural reason it is invisible to the grid.
+        const baseSeconds = await effectiveSegmentSecondsOfDay(tx, before)
+        const excessSeconds = requestedTo - baseSeconds
         const aboveCeiling = excessSeconds > ceilingSeconds
         const overrideApproved =
           input.override_id !== null && (await isOverrideApproved(tx, input.override_id, ctx.legalEntityId))
@@ -772,7 +818,7 @@ async function adjust(
             details: {
               attendance_record_id: recordId,
               kind: effectiveKind,
-              device_seconds: { seconds: before.deviceSeconds },
+              device_seconds: { seconds: baseSeconds },
               requested_to_seconds: { seconds: requestedTo },
               excess_seconds: { seconds: excessSeconds },
               ceiling_seconds: { seconds: ceilingSeconds },

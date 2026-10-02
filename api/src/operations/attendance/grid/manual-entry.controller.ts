@@ -3,10 +3,12 @@ import {
   acceptOutOfRosterSchema,
   adjustRecordSchema,
   manualEntrySchema,
+  postAdjustmentSchema,
   type AcceptOutOfRosterInput,
   type AdjustRecordInput,
   type AttendanceWriteResult,
   type ManualEntryInput,
+  type PostAdjustmentInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../../platform/http/http-request.js'
 import { RequirePermission } from '../../../platform/http/permission.guard.js'
@@ -14,6 +16,10 @@ import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
 import { createGridService } from '../index.js'
 import { notFoundOn404 } from './grid-support.js'
+import {
+  postAdjustment,
+  type PostAdjustmentResult,
+} from '../segments/conflict-resolution.service.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
 
 /**
@@ -66,6 +72,37 @@ export class ManualEntryController {
     @Req() request: HttpRequest,
   ): Promise<AttendanceWriteResult> {
     return await notFoundOn404(() => createGridService().adjust(id, body, writeContext(request)))
+  }
+
+  /**
+   * `POST /attendance/{id}/adjustments` — PD-673 R8's endpoint, and the one
+   * `PUT /attendance/{id}`'s `to_seconds` arm is superseded BY.
+   *
+   * THE `PUT` ARM STAYS. R8 supersedes PD-615's RULE, not the route: the arm is still
+   * accepted (deprecated) so a client built against the old contract keeps working, and WS-F
+   * removes it. What changed is what a raise MEANS inside it — see
+   * `manual-entry.service.ts`'s own header for the two sentences that moved.
+   *
+   * `attendance.adjustment.create` is the SAME permission the `PUT` arm carries, because
+   * R8 moves the rule and not the authority: a discretion and a correction-of-typed-hours
+   * were always the same act on the same screen (T-8), and splitting the permission would
+   * mean an operator who may raise hours under the old contract may not raise them under the
+   * new one.
+   *
+   * `@HttpCode(200)` is explicit for the reason `idempotency.interceptor.ts:30-40` gives on
+   * `accept-out-of-roster`: a retry must replay 200, not Nest's 201 default.
+   */
+  @RequirePermission('attendance.adjustment.create', 'workflow.approval.act')
+  @HttpCode(200)
+  @Post(':id/adjustments')
+  async postAdjustment(
+    @Param('id') id: string,
+    @Body(zodBody(postAdjustmentSchema)) body: PostAdjustmentInput,
+    @Req() request: HttpRequest,
+  ): Promise<PostAdjustmentResult> {
+    return await notFoundOn404(() =>
+      postAdjustment(id, body, writeContext(request), requestScope(request)),
+    )
   }
 
   @RequirePermission('attendance.attendance_record.manage', 'workflow.approval.act')
