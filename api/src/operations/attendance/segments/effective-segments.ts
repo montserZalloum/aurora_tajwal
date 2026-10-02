@@ -1,9 +1,8 @@
-import type { AttendanceSegment, PairingMethod, SourceFlag } from '@tajwal/contracts'
+import type { AttendanceSegment, SegmentOrigin } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { toBusinessDate } from '../../../platform/time.js'
 import { scopedByLegalEntity } from '../grid/grid-support.js'
-import { segmentOrigin } from './origin.js'
 
 /**
  * EFFECTIVE SEGMENTS (PD-673 R3, R7, study §10 and §15).
@@ -19,10 +18,11 @@ import { segmentOrigin } from './origin.js'
  *   · NOT SUPERSEDED: a correction of what happened supersedes a segment (R2). The
  *     superseded row and its events stay readable AS EVIDENCE — forever, not for a week —
  *     and T-4 returns them only when the caller asks with `include_superseded=true`.
- *   · NOT HELD: `held_by_item_id IS NULL` is the WS-B half. It is written here as a
- *     commented-out predicate with its landing site named, rather than omitted, because the
- *     temptation to add it later is exactly the kind of edit that has to be made in ELEVEN
- *     other readers (§15.5 counts them) instead of ONE.
+ *   · NOT HELD: `held_by_item_id IS NULL` (WS-B). A held segment is stored evidence that
+ *     never counts (R7) — the late device punch that collides with an approved segment is
+ *     kept and inert rather than refused and lost. The clause is LIVE in both predicates
+ *     above, because adding it later is exactly the kind of edit that has to be made in
+ *     ELEVEN other readers (§15.5 counts them) instead of ONE.
  *
  * The same `entry_date` predicate as every existing reader (`grid.service.ts:418`,
  * `person-month.service.ts:266`, `payable.service.ts:115`): the day a segment belongs to
@@ -39,7 +39,7 @@ export function effectiveSegmentPredicate(
   return [
     `${alias}.employment_contract_id = $${contractParam}`,
     `${alias}.superseded_by_pair_id IS NULL`,
-    // WS-B adds: `${alias}.held_by_item_id IS NULL`,
+    `${alias}.held_by_item_id IS NULL`,
   ].join(' AND ')
 }
 
@@ -54,14 +54,18 @@ export function effectiveSegmentPredicate(
  * is not a segment. It is also why this clause is load-bearing today rather than defensive:
  * `punch_pair.out_at` is nullable until WS-B's NOT NULL, and `groupSegments` composes
  * instants, so an open pair reaching it would throw on `null.toISOString()` and take the
- * whole grid down over one incomplete day. WS-B does not delete this line — it makes it
- * always true.
+ * whole grid down over one incomplete day. WS-B made it always true and did NOT delete
+ * this line: the same shape is how a held or an unattributed row must stay out.
  */
 export function effectiveSegmentPredicateForDay(alias = 'p'): string {
-  return [`${alias}.superseded_by_pair_id IS NULL`, `${alias}.out_at IS NOT NULL`].join(' AND ')
+  return [
+    `${alias}.superseded_by_pair_id IS NULL`,
+    `${alias}.held_by_item_id IS NULL`,
+    `${alias}.out_at IS NOT NULL`,
+  ].join(' AND ')
 }
 
-/** One row as the table holds it, before the origin is derived. */
+/** One row as the table holds it. `origin` is the COLUMN (WS-B), not a derivation. */
 type SegmentDbRow = {
   id: string
   employment_contract_id: string
@@ -69,8 +73,7 @@ type SegmentDbRow = {
   entry_date: string
   in_at: Date
   out_at: Date
-  pairing_method: PairingMethod
-  source_flag: SourceFlag | null
+  origin: SegmentOrigin
 }
 
 /**
@@ -107,9 +110,10 @@ export function segmentKey(employmentContractId: string, date: string): string {
  * (`roster-day.ts:176-181`: «N per-contract calls is the wrong shape»).
  *
  * The result is grouped IN MEMORY by `segmentKey` rather than returned as JSON per row:
- * a JSON aggregate would make the origin derivation impossible in SQL (it is TypeScript,
- * in `./origin.js`) and would hide the one row-per-segment shape a reader needs to count
- * and order them.
+ * a JSON aggregate would hide the one row-per-segment shape a reader needs to count and
+ * order them. Since WS-B the origin comes back as a column, so there is no derivation
+ * left in this file at all — the only place `pairing_method` becomes an origin is
+ * `./origin.js`, which the WRITERS and the migration's backfill share.
  */
 export async function loadEffectiveSegments(
   ctx: ScopeContext,
@@ -130,12 +134,8 @@ export async function loadEffectiveSegments(
       text: `
         SELECT p.id, p.employment_contract_id, p.person_id,
                to_char(p.entry_date, 'YYYY-MM-DD') AS entry_date,
-               p.in_at, p.out_at, p.pairing_method,
-               ar.source_flag
+               p.in_at, p.out_at, p.origin
           FROM punch_pair p
-          LEFT JOIN attendance_record ar
-                 ON ar.employment_contract_id = p.employment_contract_id
-                AND ar.entry_date = p.entry_date
           WHERE p.employment_contract_id = ANY($1::text[])
             AND p.entry_date BETWEEN $2::date AND $3::date
             AND ${effectiveSegmentPredicateForDay('p')}
@@ -160,7 +160,7 @@ function groupSegments(rows: readonly SegmentDbRow[]): Map<string, AttendanceSeg
       pair_id: row.id,
       in_at: row.in_at.toISOString(),
       out_at: row.out_at.toISOString(),
-      origin: segmentOrigin(row.pairing_method, row.source_flag),
+      origin: row.origin,
       crosses_midnight: crossesMidnightOf(row.out_at, row.entry_date),
     }
     const key = segmentKey(row.employment_contract_id, row.entry_date)
@@ -197,12 +197,8 @@ export async function loadEffectiveSegmentsForLegalEntity(
   const { rows } = await appPool().query<SegmentDbRow>(
     `SELECT p.id, p.employment_contract_id, p.person_id,
             to_char(p.entry_date, 'YYYY-MM-DD') AS entry_date,
-            p.in_at, p.out_at, p.pairing_method,
-            ar.source_flag
+            p.in_at, p.out_at, p.origin
        FROM punch_pair p
-       LEFT JOIN attendance_record ar
-              ON ar.employment_contract_id = p.employment_contract_id
-             AND ar.entry_date = p.entry_date
       WHERE p.employment_contract_id = ANY($1::text[])
         AND p.entry_date BETWEEN $2::date AND $3::date
         AND p.legal_entity_id = $4
@@ -237,12 +233,8 @@ export async function loadSupersededSegments(
       text: `
         SELECT p.id, p.employment_contract_id, p.person_id,
                to_char(p.entry_date, 'YYYY-MM-DD') AS entry_date,
-               p.in_at, p.out_at, p.pairing_method,
-               ar.source_flag
+               p.in_at, p.out_at, p.origin
           FROM punch_pair p
-          LEFT JOIN attendance_record ar
-                 ON ar.employment_contract_id = p.employment_contract_id
-                AND ar.entry_date = p.entry_date
          WHERE p.employment_contract_id = ANY($1::text[])
            AND p.entry_date BETWEEN $2::date AND $3::date
            AND p.superseded_by_pair_id IS NOT NULL

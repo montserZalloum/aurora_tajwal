@@ -105,6 +105,15 @@ export type SubjectRefByQueueKind = {
   attribution_ambiguous: { person_id: string; entry_date: string }
   /** PD-661: physical attendance intervals overlap across the person's contracts. */
   cross_contract_overlap: { person_id: string; entry_date: string }
+  /**
+   * PD-673 §15 / L-1: TWO segments, and the one that answers «what is this?» is the HELD
+   * one — the device segment that arrived after a supervisor approved another. It is the
+   * subject because it is the one with nowhere else to go: it is stored, not effective, and
+   * this id is what a resolution clears. The approved segment it collides with is carried in
+   * the item's evidence payload rather than as a second subject key, so the item stays
+   * about ONE thing and the pair is read together on the conflict screen.
+   */
+  segment_conflict: { punch_pair_id: string; person_id: string; entry_date: string }
   /** §2.4. The badge is the subject, not each punch behind it — E-4 sorts a badge queue by
    *  `punch_count`, and 40 punches from one unknown badge are ONE mapping decision.
    *
@@ -230,6 +239,9 @@ export const SUBJECT_REF_KEYS = {
   over_24h_person_day: ['person_id', 'entry_date'],
   attribution_ambiguous: ['person_id', 'entry_date'],
   cross_contract_overlap: ['person_id', 'entry_date'],
+  // The held segment is the subject; the person and the day are what the conflict is ABOUT
+  // and what the halt, the hold and the close block are all scoped by (§15.4).
+  segment_conflict: ['punch_pair_id', 'person_id', 'entry_date'],
   unknown_badge: ['raw_badge', 'device_serial', 'period'],
   ambiguous_badge: ['raw_badge', 'device_serial', 'period'],
   foreign_candidate: ['raw_badge', 'device_serial', 'period'],
@@ -516,6 +528,14 @@ export const RESOLUTION_REF_FIELD = {
   server_version_kept: null,
   offline_version_applied: null,
   override_applied: 'payroll_override_id',
+  // PD-673 §15.3: each of the three acts is audited WITH the segment it settled, so the ref
+  // is the `punch_pair_id` in every case — for `keep_approved` the held device segment
+  // (which stays held and visible, so the ref is the proof it was kept rather than dropped),
+  // and for `adopt_device`/`edited` the segment that is effective after the act. `null` would
+  // be allowed here; naming the row is what makes the audit answer «which segment?» later.
+  adopt_device: 'punch_pair_id',
+  keep_approved: 'punch_pair_id',
+  edited: 'punch_pair_id',
 } as const satisfies Record<ResolutionKind, keyof ResolutionRef | null>
 
 /**

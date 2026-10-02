@@ -981,6 +981,12 @@ function makeBuilders(pools: Pools): Record<QueueKind, (kindIndex: number, i: nu
     cross_contract_overlap: () => {
       throw new Error('review queue seed: cross_contract_overlap has no phase-3 seed builder')
     },
+    // PD-673 §15: a segment_conflict can only exist where a device segment OVERLAPS an
+    // approved one, which is WS-C's held-or-effective decision to create. There is nothing to
+    // seed before that, and a fabricated one would be an item no resolution could settle.
+    segment_conflict: () => {
+      throw new Error('review queue seed: segment_conflict has no phase-3 seed builder')
+    },
   }
 }
 

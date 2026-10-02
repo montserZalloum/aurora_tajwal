@@ -530,14 +530,19 @@ async function formFiloRowPair(
   // note), so `in_event_id` is the one named — `out_event_id` is unique too, but the same
   // row that already has an `in_event_id` pair already has the matching `out_event_id`.
   await tx.query(
+    // `origin` (PD-673 R1, WS-B) is a NOT NULL column, so the writer SETS it: `filo_row` is
+    // one of the four machine methods and maps to `device` with no human act behind it.
+    // The literal is `segmentOrigin('filo_row', null)`, and it is a literal rather than a
+    // call because the method is a SQL keyword argument here — the mapping that must not
+    // be re-derived is the one in `segments/origin.ts`, and this row's method is fixed.
     `INSERT INTO punch_pair
        (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
         out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
-        import_batch_id)
+        origin, import_batch_id)
      VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $4::timestamptz, $6::timestamptz,
              ($4::timestamptz AT TIME ZONE 'Asia/Amman')::date,
              EXTRACT(EPOCH FROM ($6::timestamptz - $4::timestamptz))::int,
-             'filo_row', $7)
+             'filo_row', 'device', $7)
      ON CONFLICT (in_event_id) WHERE in_event_id IS NOT NULL DO NOTHING`,
     [ulid(), legalEntityId, inEvent.id, inEvent.punched_at, outEvent.id, outEvent.punched_at, batchId],
   )

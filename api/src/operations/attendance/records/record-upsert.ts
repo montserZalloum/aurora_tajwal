@@ -136,6 +136,17 @@ export async function upsertAttributedRecord(
   let previousRecordId: string | null = null
   if (previousContractId !== null && previousContractId !== input.employmentContractId) {
     const { rows: previousRows } = await tx.query<{ id: string }>(
+      // `voided_by_reattribution` (PD-673 R10) IS THIS BRANCH'S PURPOSE. When a pair's
+      // last segment moves to another contract, the record it leaves behind is a SHELL at
+      // zero seconds — the person worked, the hours are on the other record, and this one
+      // is not a zero-hour attendance record. The flag is what lets the
+      // `attendance_record_has_effective_segment` trigger recognise it at commit instead
+      // of refusing the re-attribution, and what stops it ever being counted as
+      // attendance, presence or an SS day.
+      //
+      // It is set HERE AND NOWHERE ELSE in the codebase, which is why the column defaults
+      // to false: no other writer had to change, and an unflagged record still has to earn
+      // a segment.
       `UPDATE attendance_record ar
           SET device_seconds = (
             SELECT COALESCE(SUM(pp.duration_seconds), 0)
@@ -143,7 +154,8 @@ export async function upsertAttributedRecord(
              WHERE pp.person_id = $1 AND pp.employment_contract_id = $2
                AND pp.entry_date = $3::date AND pp.duration_seconds IS NOT NULL
                AND pp.superseded_by_pair_id IS NULL
-          )
+          ),
+          voided_by_reattribution = true
         WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date
         RETURNING ar.id`,
       [input.personId, previousContractId, input.entryDate],

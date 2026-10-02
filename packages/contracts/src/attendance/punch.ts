@@ -14,6 +14,7 @@ import type {
   PunchState,
   ResolutionReason,
   ResolutionStatus,
+  SegmentOrigin,
   SourceFlag,
 } from './enums.js'
 
@@ -834,6 +835,8 @@ export type PunchPairRow = {
    */
   crosses_midnight: boolean
   pairing_method: PairingMethod
+  /** PD-673 R1. WHO VOUCHES for the interval — beside `pairing_method` (the HOW). */
+  origin: SegmentOrigin
   confidence: PairConfidence
   person_id: string | null
   /** Set by attribution (§2.7), which runs after pairing. Null until it does. */

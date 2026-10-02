@@ -519,9 +519,20 @@ async function seedForeignPairOnUnpaired(secondEntityId: string): Promise<string
   if (!unpaired) throw new Error('seedForeignPairOnUnpaired: the pairing world has no 05 Aug 07:00 punch')
   const id = 'PPRF-T31E-FOREIGN-PAIR-0001'
   await ownerPool().query(
-    `INSERT INTO punch_pair (id, legal_entity_id, in_event_id, in_event_punched_at, in_at, entry_date, pairing_method)
-     VALUES ($1, $2, $3, $4, $4, '2026-08-05'::date, 'state_machine')`,
-    [id, secondEntityId, unpaired.id, unpaired.punched_at],
+    // PD-673 R1 (WS-B): `out_at`, `duration_seconds` and `origin` are all NOT NULL now, so the
+    // row is a COMPLETE interval — which costs this witness nothing. What it proves is WHICH
+    // entity a claim is scoped to, and a scoped subquery cannot tell a closed claim from a
+    // half-finished one. The out-clock is the pairing world's own 15:00 check-out
+    // (`seedRateWorld` above uses the same two clocks per day), and `duration_seconds` is the
+    // CHECK's own expression rather than a typed 28 800, for the reason
+    // `seedPunchPairFixture` computes it too (`punch_pair_duration_is_exact`, 0300:343).
+    // `'device'` is `state_machine`'s own answer in `segments/origin.ts` — R1's «who vouches».
+    `INSERT INTO punch_pair
+       (id, legal_entity_id, in_event_id, in_event_punched_at, in_at, out_at, entry_date,
+        duration_seconds, pairing_method, origin)
+     VALUES ($1, $2, $3, $4, $4, $5::timestamptz, '2026-08-05'::date,
+             EXTRACT(EPOCH FROM ($5::timestamptz - $4::timestamptz))::int, 'state_machine', 'device')`,
+    [id, secondEntityId, unpaired.id, unpaired.punched_at, amman('2026-08-05', '15:00')],
   )
   return id
 }
@@ -541,18 +552,30 @@ async function seedBoundaryWorld(): Promise<void> {
 }
 
 /**
- * The `0.9900` boundary. `'ninety_nine'`: 100 resolved kept punches, 49 closed pairs (98
- * punches) plus ONE OPEN pair naming the 99th punch as its in (an in with no out yet is a
- * paired punch — `punch_pair.out_event_id` is nullable, 0300:297) → 99/100 = `'0.9900'`,
- * `meets_target true` (`>=`). `'ninety_eight'`: 99 punches, 49 closed pairs → 98/99 =
- * 0.989898… → `'0.9898'`, false — one punch short of the target, and TRUNCATION keeps it
- * short (rounding half-up would still say 0.9899, also short; the kill is on `>` vs `>=`).
+ * The `0.9900` boundary.
+ *
+ * `'ninety_nine'`: 200 resolved kept punches, 99 closed pairs (198 punches) → 198/200 =
+ * `'0.9900'`, `meets_target true` (`>=`). `'ninety_eight'`: 99 punches, 49 closed pairs →
+ * 98/99 = 0.989898… → `'0.9898'`, false — one punch short of the target, and TRUNCATION keeps
+ * it short (rounding half-up would still say 0.9899, also short; the kill is on `>` vs `>=`).
+ *
+ * **THE 'ninety_nine' WORLD IS 200 PUNCHES, NOT 100, AND THAT IS A CONSTRAINT NOT A
+ * PREFERENCE.** It used to be 100 punches with 49 closed pairs plus ONE OPEN pair naming the
+ * 99th punch as its in — 99/100, an ODD number of paired punches, which only an incomplete
+ * interval can produce. PD-673 R1 made `punch_pair.out_at` NOT NULL: an IN with no OUT is
+ * evidence waiting for a supervisor, not a pair, and `punch_pair.out_event_id` being
+ * nullable is no longer reachable through this table. Every pair is two punches, so the
+ * paired count is always EVEN and 99/100 is unrepresentable. 198/200 is the nearest
+ * even-paired world sitting exactly on the `>=` boundary, and it pins the same comparison
+ * with 2 unpaired punches rather than 1.
  */
 async function seedRateWorld(variant: 'ninety_nine' | 'ninety_eight'): Promise<void> {
   const serial = variant === 'ninety_nine' ? 'T31E-DEV-R9' : 'T31E-DEV-R8'
   const device = await ensureDeviceFixture(serial)
   const batch = await seedImportBatchFixture({ deviceId: device.id })
-  const total = variant === 'ninety_nine' ? 100 : 99
+  // 200 / 99, not 100 / 50: the boundary is `paired_punches / punches >= target`, and
+  // 198/200 is the smallest even-paired world that lands exactly on 0.9900.
+  const total = variant === 'ninety_nine' ? 200 : 99
   const rows = []
   for (let index = 0; index < total; index += 1) {
     const day = Math.floor(index / 2)
@@ -567,9 +590,10 @@ async function seedRateWorld(variant: 'ninety_nine' | 'ninety_eight'): Promise<v
       resolutionReason: 'matched_identifier' as const,
     })
   }
+  const pairCount = variant === 'ninety_nine' ? 99 : 49
   const seeded = await seedPunchEventsFixture(batch.id, rows)
   expect(seeded.events, `${total} distinct natural keys`).toHaveLength(total)
-  for (let pair = 0; pair < 49; pair += 1) {
+  for (let pair = 0; pair < pairCount; pair += 1) {
     const inEvent = seeded.events[pair * 2]
     const outEvent = seeded.events[pair * 2 + 1]
     if (!inEvent || !outEvent) throw new Error('seedRateWorld: fewer events than expected')
@@ -581,18 +605,6 @@ async function seedRateWorld(variant: 'ninety_nine' | 'ninety_eight'): Promise<v
       inAt: inEvent.punchedAt,
       outAt: outEvent.punchedAt,
       entryDate: inEvent.punchedAt.slice(0, 10),
-      importBatchId: batch.id,
-    })
-  }
-  if (variant === 'ninety_nine') {
-    const open = seeded.events[98]
-    if (!open) throw new Error('seedRateWorld: no 99th event')
-    await seedPunchPairFixture({
-      inEventId: open.id,
-      inEventPunchedAt: open.punchedAt,
-      inAt: open.punchedAt,
-      outAt: null,
-      entryDate: open.punchedAt.slice(0, 10),
       importBatchId: batch.id,
     })
   }
@@ -1033,15 +1045,15 @@ describe('GET /api/metrics/attendance — P3-T31 (PD-179, PD-217; device.ts:780-
       expect((july.body as Body).quarantine.quarantined_punches).toBe(0)
     })
 
-    it('the 0.9900 boundary: 99 of 100 (one OPEN pair) meets the target; 98 of 99 → 0.9898 does not', async () => {
+    it('the 0.9900 boundary: 198 of 200 meets the target; 98 of 99 → 0.9898 does not', async () => {
       await seedRateWorld('ninety_nine')
       const { agent } = await app.asStaff()
       const nine = await agent.get(`/api/metrics/attendance?period=${AUGUST}`)
       expect(nine.status, nine.text).toBe(200)
       expect((nine.body as Body).pairing).toEqual({
-        punches: 100,
-        paired_punches: 99,
-        unpaired_punches: 1,
+        punches: 200,
+        paired_punches: 198,
+        unpaired_punches: 2,
         paired_rate: '0.9900',
         target_rate: PAIRED_RATE_TARGET,
         meets_target: true,

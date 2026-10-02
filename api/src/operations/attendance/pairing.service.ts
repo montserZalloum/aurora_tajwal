@@ -17,6 +17,7 @@ import {
   type RosterWindowLookup,
 } from './cleaning/state-machine.js'
 import { loadBatchStreams, type StreamPunch } from './cleaning/streams.js'
+import { segmentOrigin } from './segments/origin.js'
 import { resolvePairedUnpairedPunchItems } from './queues/paired-punch-queue-reconciliation.js'
 import type { BatchStreamScope, PairingRule, PairingService, PairingSummary } from './index.js'
 
@@ -234,11 +235,11 @@ export class PgPairingService implements PairingService {
           `INSERT INTO punch_pair
              (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
               out_event_punched_at, in_at, out_at, entry_date, duration_seconds,
-              pairing_method, confidence, person_id, import_batch_id)
+              pairing_method, origin, confidence, person_id, import_batch_id)
            VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $4::timestamptz,
                    $6::timestamptz, $7::date,
                    EXTRACT(EPOCH FROM ($6::timestamptz - $4::timestamptz))::int,
-                   $10, $11, $8, $9)
+                   $10, $12, $11, $8, $9)
            ON CONFLICT (in_event_id) WHERE in_event_id IS NOT NULL DO UPDATE SET
              out_event_id = EXCLUDED.out_event_id,
              out_event_punched_at = EXCLUDED.out_event_punched_at,
@@ -247,6 +248,7 @@ export class PgPairingService implements PairingService {
              entry_date = EXCLUDED.entry_date,
              person_id = EXCLUDED.person_id,
              pairing_method = EXCLUDED.pairing_method,
+             origin = EXCLUDED.origin,
              confidence = EXCLUDED.confidence
            RETURNING id`,
           [
@@ -261,6 +263,11 @@ export class PgPairingService implements PairingService {
             batchId,
             pairingMethod,
             confidence,
+            // PD-673 R1 / WS-B: BOTH pairing methods here are machine decisions — the roster
+            // rescue is a better guess, not a human vouching — so the origin is `device`
+            // for either, and it is refreshed on the DO UPDATE so a same-input rerun cannot
+            // leave a row whose origin disagrees with the method it now carries.
+            segmentOrigin(pairingMethod, null),
           ],
         )
         const persistedId = rows[0]?.id

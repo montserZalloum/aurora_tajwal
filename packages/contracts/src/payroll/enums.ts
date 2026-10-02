@@ -107,6 +107,10 @@ export const PAYSLIP_HALT_REASONS = [
   'ss_pot_missing',
   'override_unmatched',
   'negative_net_suspended',
+  // PD-673 §15.4 — an open segment_conflict on this person. Person-scoped on purpose:
+  // the PD-661 whole-run gate would stop a department over one conflict, and it has no
+  // override. This slip pays 0 in that run; the rest of the run proceeds.
+  'segment_conflict',
 ] as const
 export type PayslipHaltReason = (typeof PAYSLIP_HALT_REASONS)[number]
 

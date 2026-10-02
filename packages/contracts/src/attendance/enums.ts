@@ -251,7 +251,14 @@ export type AttendanceDayKind = (typeof ATTENDANCE_DAY_KINDS)[number]
  * its `to_seconds`, by CHECK). `discretion` is a human act under BR-16 with a
  * reason, a note and a ceiling.
  */
-export const ADJUSTMENT_KINDS = ['grace', 'discretion', 'correction', 'repair'] as const
+export const ADJUSTMENT_KINDS = [
+  'grace',
+  'discretion',
+  'correction',
+  'repair',
+  // PD-673 R8 — a reduction is an adjustment, not a correction of what happened.
+  'approved_reduction',
+] as const
 export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number]
 
 // ──────────────────────────────────────────────────────── review queue
@@ -304,6 +311,10 @@ export const QUEUE_KINDS = [
   'classification_missing',
   // PD-661 — physical attendance intervals overlap across employment contracts
   'cross_contract_overlap',
+  // PD-673 R7 / L-1 — a device segment arrived after an approved one and overlaps it.
+  // CRITICAL, and deliberately NOT presence-holding: the day stays present on its
+  // approved segments, so the item alone moves no pay (PD-545 amended).
+  'segment_conflict',
 ] as const
 export type QueueKind = (typeof QUEUE_KINDS)[number]
 
@@ -339,6 +350,7 @@ export const QUEUE_KIND_LABEL_AR = {
   billing_correction_choice: 'تصحيح فاتورة بانتظار اختيار العميل',
   classification_missing: 'تصنيف الشهر غير مكتمل',
   cross_contract_overlap: 'تداخل حضور بين عقود الشخص',
+  segment_conflict: 'تعارض بين الحضور المعتمد وبصمة الجهاز',
 } as const satisfies Record<QueueKind, string>
 
 // `PAYROLL_QUEUE_KINDS` (the six phase-5 kinds) lives in `payroll/enums.ts`, beside
@@ -419,6 +431,14 @@ export const RESOLUTION_KINDS = [
   'offline_version_applied',
   /** negative-net override approved and applied; `resolution_ref` = the override id */
   'override_applied',
+  /** PD-673 §15.3: the device segment is adopted — the approved one is SUPERSEDED (R2 keeps
+   *  it as evidence), payable and classification are recomputed, and the sheet re-opens. */
+  'adopt_device',
+  /** PD-673 §15.3: the approved segment stands, a reason is mandatory, and the device
+   *  segment stays HELD and visible. The device evidence is never deleted by this. */
+  'keep_approved',
+  /** PD-673 §15.3: a new typed segment supersedes both, and R8's ceiling applies to it. */
+  'edited',
 ] as const
 export type ResolutionKind = (typeof RESOLUTION_KINDS)[number]
 
@@ -438,6 +458,12 @@ export const RESOLUTION_KIND_LABEL_AR = {
   server_version_kept: 'إبقاء نسخة الخادم',
   offline_version_applied: 'تطبيق النسخة غير المتصلة',
   override_applied: 'تطبيق قرار صافي سالب',
+  // PD-673 §15.3 — the three audited acts that settle a device-vs-approved conflict. The
+  // wording is deliberately from the DECISION's point of view («اعتماد بصمة الجهاز» is the
+  // pre-selected one on the conflict screen) rather than the operation's.
+  adopt_device: 'اعتماد بصمة الجهاز',
+  keep_approved: 'الإبقاء على الحضور المعتمد',
+  edited: 'تعديل المقطع',
 } as const satisfies Record<ResolutionKind, string>
 
 /** The VERB an operator clicks for each resolution (T-7's action bar) — also how RP-4 names
@@ -457,6 +483,12 @@ export const RESOLUTION_ACTION_LABEL_AR = {
   server_version_kept: 'إبقاء نسخة الخادم',
   offline_version_applied: 'تطبيق النسخة غير المتصلة',
   override_applied: 'تطبيق قرار صافي سالب',
+  // PD-673 §15.3 — the three audited acts that settle a device-vs-approved conflict. The
+  // wording is deliberately from the DECISION's point of view («اعتماد بصمة الجهاز» is the
+  // pre-selected one on the conflict screen) rather than the operation's.
+  adopt_device: 'اعتماد بصمة الجهاز',
+  keep_approved: 'الإبقاء على الحضور المعتمد',
+  edited: 'تعديل المقطع',
 } as const satisfies Record<ResolutionKind, string>
 
 /**
@@ -509,6 +541,13 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   // PD-661: the operator may request a live interval re-check; it resolves only if the
   // attendance has already been repaired, and never assigns or accepts hours.
   cross_contract_overlap: ['corrected'],
+  // PD-673 §15.3 — the conflict is settled by ONE audited act, and the three acts are the
+  // whole of it: adopt the device evidence (the approved segment is SUPERSEDED, never
+  // deleted), keep what was approved (a reason is mandatory and the device segment stays
+  // held and visible), or edit — which writes a new typed segment and is R8's ceiling from
+  // there. Nothing here assigns or accepts hours; the money moves as a consequence of the
+  // recompute the chosen act triggers.
+  segment_conflict: ['adopt_device', 'keep_approved', 'edited'],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
 
 // ───────────────────────────────────────────────── overtime authorisation

@@ -280,8 +280,11 @@ describe('phase 5 · strict refusal of an unknown parameter', () => {
 })
 
 describe('queue kinds (PD-542)', () => {
-  it('QUEUE_KINDS has 30 entries, including payroll, billing, coverage, and overlap blockers', () => {
-    expect(QUEUE_KINDS).toHaveLength(30)
+  it('QUEUE_KINDS has 31 entries, including payroll, billing, coverage, and overlap blockers', () => {
+    // PD-673 R7 appended segment_conflict, the thirty-first. It is CRITICAL and blocks close,
+    // and it is deliberately NOT presence-holding: the day stays present on its approved
+    // segments, so the item alone moves no pay.
+    expect(QUEUE_KINDS).toHaveLength(31)
     expect([...PAYROLL_QUEUE_KINDS]).toEqual([
       'negative_net',
       'tax_brackets_missing',
@@ -292,10 +295,11 @@ describe('queue kinds (PD-542)', () => {
     ])
     // Phase 7 (spec §2.2 step 5, §2.7) appended the billing run's two, both non-blocking.
     expect([...BILLING_QUEUE_KINDS]).toEqual(['billing_no_rate', 'billing_correction_choice'])
-    expect([...QUEUE_KINDS].slice(-4)).toEqual([
+    expect([...QUEUE_KINDS].slice(-5)).toEqual([
       ...BILLING_QUEUE_KINDS,
       'classification_missing',
       'cross_contract_overlap',
+      'segment_conflict',
     ])
     expect(RESOLUTION_KINDS_BY_QUEUE_KIND.classification_missing).toEqual(['acknowledged'])
     expect(RESOLUTION_KINDS_BY_QUEUE_KIND.cross_contract_overlap).toEqual(['corrected'])

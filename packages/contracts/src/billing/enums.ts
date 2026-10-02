@@ -85,6 +85,10 @@ export const HOLD_REASONS = [
   'midnight_choice_pending',
   'no_punch_times',
   'roster_unassigned',
+  // PD-673 §15.4 — an open segment_conflict on this person holds the record's lines.
+  // The line KEEPS its rate and amount (`billing_line_no_rate_has_no_money` ties a
+  // null rate/amount to `no_rate` alone): visible money that is not moving.
+  'segment_conflict',
 ] as const
 export type HoldReason = (typeof HOLD_REASONS)[number]
 export const holdReason = z.enum(HOLD_REASONS)
@@ -94,6 +98,7 @@ export const HOLD_REASON_LABEL_AR = {
   midnight_choice_pending: 'قرار منتصف الليل معلّق',
   no_punch_times: 'بدون أوقات دخول وخروج',
   roster_unassigned: 'روستر غير مُسند',
+  segment_conflict: 'تعارض بين الحضور المعتمد وبصمة الجهاز',
 } as const satisfies Record<HoldReason, string>
 
 /** `billing_line.rate_source` (0703:100-102): which §2.2 precedence step produced the rate. */

@@ -168,11 +168,23 @@ async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
     // `crosses_midnight` is GENERATED (0300) — never written. NULL event ids and NULL
     // `*_event_punched_at` are PD-12/PD-108's manual pair; `created_at` is `out_at`, the
     // instant the supervisor's typed out-time closes it.
+    // origin (PD-673 R1, WS-B): every row here is a manual from-to with no record
+    // behind it yet -- these ARE the Cementra/JPMC historical witnesses, and none of them
+    // is an accepted roster suggestion, so the mapping's flag branch cannot fire and the
+    // origin is supervisor_typed without asking. Written through the same CASE as
+    // month.ts rather than hardcoded, so the seed and segments/origin.ts cannot drift.
     `INSERT INTO punch_pair
-       (id, in_at, out_at, entry_date, duration_seconds, pairing_method, confidence,
+       (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
         person_id, employment_contract_id, created_by, created_at)
      SELECT r.id, r.in_at::timestamptz, r.out_at::timestamptz, r.entry_date::date,
-            r.duration_seconds, 'manual', 'manual', r.person_id, r.contract_id, $8,
+            r.duration_seconds, 'manual',
+            CASE
+              WHEN EXISTS (SELECT 1 FROM attendance_record ar
+                            WHERE ar.punch_pair_id = r.id AND ar.source_flag = 'مقترح')
+                THEN 'roster_suggestion_accepted'
+              ELSE 'supervisor_typed'
+            END,
+            'manual', r.person_id, r.contract_id, $8,
             r.out_at::timestamptz
        FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[], $4::date[], $5::int[],
                    $6::text[], $7::text[])

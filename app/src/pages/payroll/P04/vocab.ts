@@ -23,6 +23,10 @@ export const PAYSLIP_STATUS_AR: Record<PayslipStatus, string> = {
 /** `PAYSLIP_HALT_REASONS` (spec §2.1) — the operator-facing sentence per reason. */
 export const PAYSLIP_HALT_REASON_AR: Record<PayslipHaltReason, string> = {
   negative_net: 'صافي سالب — محجوب هيكلياً',
+  // PD-673 §15.4: تعارض بين الحضور المعتمد وبصمة الجهاز. The slip is halted for the PERSON,
+  // not the run — one conflict must never stop a whole department the way the PD-661 gate
+  // would, and it carries no override.
+  segment_conflict: 'تعارض بين الحضور المعتمد وبصمة الجهاز — الكشوف موقوفة حتى الحسم',
   continuity: 'خرق استمرارية التصنيف',
   no_rule: 'قاعدة احتساب مفقودة',
   ambiguous_rule: 'قاعدة احتساب ملتبسة',

@@ -109,6 +109,10 @@ export const ADJUSTMENT_KIND_AR: Record<AdjustmentWriteKind, string> = {
   correction: 'تصحيح',
   discretion: 'تقدير (BR-16)',
   repair: 'إصلاح',
+  // PD-673 R8: an approved reduction is a reduction, with a reason and an approver, applied
+  // ON TOP of the day's segments. It is not a `correction` — a correction of what happened is
+  // a segment change — and the ceiling above it is a RAISE's, not this one's.
+  approved_reduction: 'تخفيض معتمد',
 }
 
 // ── query keys ───────────────────────────────────────────────────────────────

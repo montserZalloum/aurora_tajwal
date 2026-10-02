@@ -11,12 +11,14 @@ import {
   type ImportWarning,
   type PairConfidence,
   type PairingMethod,
+  type SegmentOrigin,
   type PunchPairRow,
   type PunchState,
   type ResolutionReason,
   type ResolutionStatus,
 } from '@tajwal/contracts'
 import { ownerPool } from '../../setup.js'
+import { segmentOrigin } from '../../../src/operations/attendance/segments/origin.js'
 import { placeholderSha256 } from '../../../db/seed/p3/placeholders.js'
 import { seedRuleTemplates } from '../../../db/seed/templates.js'
 import { seedSiteProfiles } from '../../../db/seed/site-profiles.js'
@@ -1298,8 +1300,20 @@ export type SeedPunchPairOptions = {
   outEventPunchedAt?: string | null
   /** Denormalised, and NOT NULL. The pair is the fact, even with no events behind it. */
   inAt: string
-  /** NULL while the pair is OPEN — an in with no out yet, which is not an orphan. */
+  /**
+   * NOT NULL since WS-B (PD-673 R1): a half interval is evidence waiting for a supervisor,
+   * not a segment, so an open `punch_pair` is no longer representable. The argument stays
+   * ALLOWED so a caller that wants one fails on the CONSTRAINT — which is the assertion —
+   * rather than on an `undefined` reaching the driver.
+   */
   outAt?: string | null
+  /**
+   * PD-673 R1. Defaults to `segmentOrigin(pairingMethod, null)` — the production mapping in
+   * `api/src/operations/attendance/segments/origin.ts`, so a fixture cannot invent a fifth
+   * meaning for the column. Override only to plant a row whose origin an assertion reads
+   * back, such as an accepted-suggestion segment.
+   */
+  origin?: SegmentOrigin
   /** BR-5: the day the shift STARTED, in Asia/Amman, across midnight and across month end. */
   entryDate: string
   personId?: string | null
@@ -1368,6 +1382,10 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
   // drift — and a digest that stops matching the row it names collides silently under
   // `ON CONFLICT (id) DO NOTHING`.
   const confidence = options.confidence ?? 'machine'
+  // PD-673 R1 / WS-B: `origin` is NOT NULL and every writer sets it, so the fixture sets it
+  // from the SAME mapping the product uses rather than from a second list. A fixture with
+  // its own origin table is how a test ends up asserting a value no writer can produce.
+  const origin = options.origin ?? segmentOrigin(pairingMethod, null)
 
   if ((inEventId === null) !== (inEventPunchedAt === null)) {
     throw new Error(
@@ -1445,18 +1463,18 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
     // will then check it; `crosses_midnight` is GENERATED and therefore absent from the list.
     `INSERT INTO punch_pair
        (id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
-        in_at, out_at, entry_date, duration_seconds, pairing_method, confidence,
+        in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
         person_id, employment_contract_id, import_batch_id, reason_code_id, note, created_by)
      VALUES ($1, $2, $3::timestamptz, $4, $5::timestamptz, $6::timestamptz, $7::timestamptz,
              $8::date,
              CASE WHEN $7::timestamptz IS NULL THEN NULL
                   ELSE EXTRACT(EPOCH FROM ($7::timestamptz - $6::timestamptz))::int END,
-             $9, $10, $11, $12, $13, $14, $15, $16)
+             $9, $17, $10, $11, $12, $13, $14, $15, $16)
      RETURNING id, legal_entity_id,
                in_event_id, in_event_punched_at::text AS in_event_punched_at,
                out_event_id, out_event_punched_at::text AS out_event_punched_at,
                in_at::text AS in_at, out_at::text AS out_at, entry_date::text AS entry_date,
-               duration_seconds, crosses_midnight, pairing_method, confidence,
+               duration_seconds, crosses_midnight, pairing_method, origin, confidence,
                person_id, employment_contract_id, import_batch_id, review_item_id,
                reason_code_id, note, created_by, created_at::text AS created_at`,
     [
@@ -1476,6 +1494,7 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
       options.reasonCodeId ?? null,
       options.note ?? null,
       FIXTURE_ACTOR,
+      origin,
     ],
   )
 

@@ -33,15 +33,16 @@ import { ammanInstant } from '../../fixtures/corpus/index.js'
  * predicate would show another man's afternoon on a grid row. The fixture writes one, and
  * asserts it is on no cell anywhere.
  *
- * ## `out_at IS NOT NULL` IS NOT ASSERTED HERE, AND THAT IS DELIBERATE
+ * ## `out_at IS NOT NULL` IS NOT A READER FILTER ANY MORE, AND THAT IS THE POINT
  *
- * `effectiveSegmentPredicateForDay` does not filter open segments, because `punch_pair.out_at`
- * carries no NOT NULL today (§10, the WS-B landing site) and writing a filter for a
- * constraint the database does not enforce would be a claim about the data that nothing
- * checks. The consequence is stated rather than hidden: the loader will return an open pair
- * as a segment with `out_at = null`, and `groupSegments` will read `null.toISOString()`.
- * WS-B makes the column NOT NULL; until then the gap is a schema fact, not a reader bug, and
- * inventing a filter here would hide it. It is called out in the report as work WS-B owns.
+ * `effectiveSegmentPredicateForDay` still carries the clause — WS-B made it always true and
+ * did NOT delete the line, because the same shape is how a held or an unattributed row must
+ * stay out — but `punch_pair.out_at` is NOT NULL now, so a case that planted an open pair to
+ * exercise the clause would be asserting a predicate the schema has made unreachable. What is
+ * left to prove is the RULING, and it is stronger stated as one: the half interval is REFUSED,
+ * so a lone IN leaves the day with no segment rather than a `null.toISOString()` in
+ * `groupSegments`. An IN with no OUT is evidence waiting for a supervisor — the open
+ * `unpaired_punch` item `loadOpenEvidence` reports below — and never a segment.
  */
 
 const DAY = dateOf(JULY, 6)
@@ -143,7 +144,7 @@ describe('loadEffectiveSegments — the effective predicate (R3)', () => {
 
   })
 
-  it('an OPEN pair is not a segment — R1 is a COMPLETE IN→OUT pair', async () => {
+  it('an IN with no OUT is not representable, so it is not a segment — R1 is a COMPLETE IN→OUT pair', async () => {
     const ctx = await scopeFor()
     const org = await seedOrgFixture()
     const contract = await seedContractFixture({
@@ -152,23 +153,26 @@ describe('loadEffectiveSegments — the effective predicate (R3)', () => {
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
     })
-    // An IN with no OUT. `punch_pair.out_at` is nullable until WS-B's NOT NULL, and this is
-    // the shape that would otherwise throw in `groupSegments` on `null.toISOString()` —
-    // taking a whole grid down over one incomplete day. It is excluded by the SAME predicate
-    // clause, and the exclusion is R1's definition rather than a schema workaround: an open
-    // pair is evidence waiting for a supervisor, and it is what `has_open_evidence` reports.
-    await seedPunchPairFixture({
-      inAt: ammanInstant(DAY, '06:00'),
-      outAt: null,
-      entryDate: DAY,
-      personId: contract.personId,
-      employmentContractId: contract.id,
-      // `state_machine`, not `manual_completion`: the latter is CHECKed to carry exactly one
-      // event (`punch_pair_manual_completion_has_one_event`), and this fixture builds the row
-      // from instants alone. What is under test is the SHAPE — an IN with no OUT — not the
-      // method that produced it.
-      pairingMethod: 'state_machine',
-    })
+    // PD-673 R1 / WS-B: `punch_pair.out_at` is NOT NULL, and `duration_seconds` is tied to it
+    // by `punch_pair_duration_is_exact` (0300:343), so a half interval cannot be stored at all.
+    // The refusal IS the assertion: what `effectiveSegmentPredicateForDay`'s `out_at IS NOT NULL`
+    // used to filter out is now refused before a reader ever sees it, and a day whose only
+    // evidence is a lone IN therefore has NO segment rather than a `null.toISOString()` in
+    // `groupSegments` taking a whole grid down over one incomplete day.
+    await expect(
+      seedPunchPairFixture({
+        inAt: ammanInstant(DAY, '06:00'),
+        outAt: null,
+        entryDate: DAY,
+        personId: contract.personId,
+        employmentContractId: contract.id,
+        // `state_machine`, not `manual_completion`: the latter is CHECKed to carry exactly one
+        // event (`punch_pair_manual_completion_has_one_event`), and this fixture builds the row
+        // from instants alone. What is under test is the SHAPE — an IN with no OUT — not the
+        // method that produced it.
+        pairingMethod: 'state_machine',
+      }),
+    ).rejects.toThrow(/out_at/)
     const segments = await loadEffectiveSegments(ctx, [contract.id], DAY, DAY)
     expect(segments.get(segmentKey(contract.id, DAY))).toBeUndefined()
   })

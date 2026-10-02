@@ -37,7 +37,9 @@ const ENUMS: Array<[string, readonly string[], readonly string[]]> = [
   [
     'HOLD_REASONS',
     HOLD_REASONS,
-    ['unauthorised_overtime', 'no_rate', 'midnight_choice_pending', 'no_punch_times', 'roster_unassigned'],
+    // PD-673 §15.4 appended segment_conflict: an open device-vs-approved conflict holds the
+    // record's billing lines while the approved segments keep their money on the statement.
+    ['unauthorised_overtime', 'no_rate', 'midnight_choice_pending', 'no_punch_times', 'roster_unassigned', 'segment_conflict'],
   ],
   ['RATE_SOURCES', RATE_SOURCES, ['person', 'contract_rate', 'department', 'price_list', 'non_labor_item', 'none']],
   ['UOMS', UOMS, ['hour', 'month', 'unit']],

@@ -34,6 +34,7 @@ import { resolvePairedUnpairedPunchItems } from '../queues/paired-punch-queue-re
 import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
 import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write-rules.js'
+import { segmentOrigin } from '../segments/origin.js'
 
 /**
  * `ingestion/punches.service.ts` — the two `punches.controller.ts` routes P3-T05 owes this
@@ -551,19 +552,24 @@ export async function manualPair(
     if (beforeRecord && ['يدوي', 'مقترح', 'مرحّل'].includes(beforeRecord.source_flag)) throw manualRecordExists()
 
     const pairId = ulid()
+    // PD-673 R1 / WS-B: `manual_pair` (T-6 joined two real events the state machine could
+    // not) and `manual_completion` (T-6 typed the missing side of a real punch) are BOTH
+    // `device_repaired` — real device evidence a human completed or re-paired. The origin
+    // is never `supervisor_typed` here, because there is always a real punch behind it.
+    const origin = segmentOrigin(method, null)
     const { rows: insertedPairRows } = await tx.query<{ id: string }>(
       `INSERT INTO punch_pair
          (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
           out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
-          confidence, person_id, import_batch_id, reason_code_id, note, created_by)
+          origin, confidence, person_id, import_batch_id, reason_code_id, note, created_by)
        VALUES ($1, $2, $3, $4::timestamptz, $5, $6::timestamptz, $7::timestamptz,
                $8::timestamptz, $9::date,
-               EXTRACT(EPOCH FROM ($8::timestamptz - $7::timestamptz))::int, $10,
+               EXTRACT(EPOCH FROM ($8::timestamptz - $7::timestamptz))::int, $10, $16,
                'manual', $11, $12, $13, $14, $15)
        RETURNING id`,
       [pairId, anchor.legal_entity_id, inPunch?.id ?? null, inPunch?.punched_at ?? null,
         outPunch?.id ?? null, outPunch?.punched_at ?? null, inAt, outAt, entryDate, method,
-        anchor.person_id, batchId, input.reason_code_id, input.note, writeCtx.actorId],
+        anchor.person_id, batchId, input.reason_code_id, input.note, writeCtx.actorId, origin],
     ).catch((error: unknown) => {
       const pg = error as { code?: string; constraint?: string }
       if (pg.code === '23505' && pg.constraint && PAIR_EVENT_UNIQUE.has(pg.constraint)) {

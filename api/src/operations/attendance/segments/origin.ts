@@ -3,6 +3,20 @@ import type { PairingMethod, SegmentOrigin, SourceFlag } from '@tajwal/contracts
 /**
  * `pairing_method` → `origin`. THE ONE MAPPING (PD-673 R1, study §10).
  *
+ * **SINCE WS-B THIS IS A WRITER-SIDE FUNCTION, NOT A READER-SIDE ONE.** `punch_pair.origin`
+ * is a NOT NULL column (`api/db/migrations/1150_attendance_segments.sql`), so a reader no
+ * longer derives anything: `segments/effective-segments.ts` selects the column. What this
+ * function is now for is the other half of the pair —
+ *
+ *   · EVERY `INSERT INTO punch_pair` writer calls it, so the eight machine methods and the
+ *     one flag branch are written down once instead of being re-typed as a SQL literal at
+ *     each of the nine call sites. A literal at each site is how `manual` would quietly
+ *     become `device` at one of them.
+ *   · THE MIGRATION'S BACKFILL REPRODUCES THIS TABLE IN SQL, and the migration raises if a
+ *     row comes out of that UPDATE with no origin. The two are written side by side on
+ *     purpose: this file is the specification, the backfill is the executor, and changing
+ *     one without the other is the only way they can disagree.
+ *
  * STUDY §10 SAYS THE TWO COLUMNS ANSWER DIFFERENT QUESTIONS, and this table is that claim
  * made executable:
  *

@@ -6,6 +6,7 @@ import {
   seedImportBatchFixture,
   seedPunchEventsFixture,
   seedPunchPairFixture,
+  seedReviewQueueItemFixture,
 } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -453,26 +454,31 @@ describe('GET /api/punches?person=&date=&include_cleaned= — P3-T32 (PD-179; pu
       })
     })
 
-    it('an OPEN pair (out_at null) is in `pairs` and adds nothing to `device_time` — Σ is over CLOSED pairs (punch.ts:507-508)', async () => {
+    it('an IN with no OUT is not a pair at all — it stays `unpaired` and waits in the queue, and Σ `device_time` is over COMPLETE pairs (PD-673 R1; punch.ts:507-508)', async () => {
       const day = await seedDay()
       const stray = day.ids.get(IN_STRAY)!
-      const open = await seedPunchPairFixture({
-        inEventId: stray.id,
-        inEventPunchedAt: stray.punchedAt,
-        inAt: IN_STRAY,
-        outAt: null,
-        entryDate: DAY,
+      // PD-673 R1 / WS-B: `punch_pair.out_at` and `duration_seconds` are NOT NULL, so the half
+      // interval this case used to plant is no longer representable — and that IS the ruling, not
+      // a lost witness. A lone IN is EVIDENCE waiting for a supervisor (R6), never a segment, so
+      // the row it produces is the open `unpaired_punch` item `pairing.service.ts:389` raises.
+      // That item is what `has_open_evidence` reports on a cell; THIS read never shows it.
+      await seedReviewQueueItemFixture({
+        kind: 'unpaired_punch',
+        subjectRef: { punch_event_id: stray.id },
         personId: day.personId,
         importBatchId: day.batchId,
+        period: DAY.slice(0, 7),
       })
-      expect(open.duration_seconds).toBeNull()
       const { agent } = await app.asStaff()
       const response = await agent.get(dayUrl(day.personId))
       assertSanity(response, [200])
       const body = response.body as PunchListResponse
-      expect(body.pairs.map((pair) => pair.id)).toEqual([day.pair.id, open.id])
-      // The 20:00 in-punch is now claimed by a pair: unpaired falls to 0.
-      expect(body.totals).toEqual({ ...DAY_TOTALS, unpaired: 0 })
+      // The queue is not `pairs`: the day's only pair is the complete 17:44 → 06:00 one, because
+      // an incomplete interval cannot be stored as a second claim on the 20:00 punch.
+      expect(body.pairs.map((pair) => pair.id)).toEqual([day.pair.id])
+      // The evidence is worth no hours AND is not hidden: `unpaired` stays 1, and `device_time`
+      // is the one complete pair's seconds and nothing else.
+      expect(body.totals).toEqual(DAY_TOTALS)
     })
   })
 

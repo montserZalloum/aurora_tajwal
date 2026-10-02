@@ -525,16 +525,36 @@ async function insertPunchPairs(rows: readonly PunchPairRow[]): Promise<void> {
     // manual row (PD-12/PD-108) has real `in_at`/`out_at` but no events behind them, and
     // `punch_pair_in_event_complete`/`punch_pair_out_event_complete` (0300) refuse a row
     // where one of a pair is set and the other is not.
+    // origin (PD-673 R1, WS-B) is NOT NULL, so the seed writes it with the SAME mapping
+    // every other writer uses -- segments/origin.ts, reproduced here in SQL because the
+    // rows arrive through unnest() and the mapping's one flag branch is a record lookup
+    // this seed can make itself. state_machine/roster_window/filo_* are device; a manual
+    // row is supervisor_typed unless the record it backs is مقترح (an accepted
+    // suggestion), which is the branch origin.ts exists to keep out of every call site.
     `INSERT INTO punch_pair
        (id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
-        in_at, out_at, entry_date, duration_seconds, pairing_method, confidence,
+        in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
         person_id, employment_contract_id, import_batch_id, created_by, created_at)
      SELECT r.id, r.in_event_id,
             CASE WHEN r.in_event_id IS NOT NULL THEN r.in_at::timestamptz END,
             r.out_event_id,
             CASE WHEN r.out_event_id IS NOT NULL THEN r.out_at::timestamptz END,
             r.in_at::timestamptz, r.out_at::timestamptz, r.entry_date::date, r.duration_seconds,
-            r.pairing_method, r.confidence, r.person_id, r.contract_id, r.batch_id, $13, r.out_at::timestamptz
+            r.pairing_method,
+            CASE
+              WHEN r.pairing_method IN ('manual', 'offline') AND EXISTS (
+                    SELECT 1 FROM attendance_record ar
+                     WHERE ar.punch_pair_id = r.id AND ar.source_flag = 'مقترح')
+                THEN 'roster_suggestion_accepted'
+              WHEN r.pairing_method IN ('state_machine', 'roster_window', 'filo_row', 'filo_night_repair')
+                THEN 'device'
+              WHEN r.pairing_method IN ('manual_completion', 'manual_pair')
+                THEN 'device_repaired'
+              WHEN r.pairing_method = 'suggested'
+                THEN 'roster_suggestion_accepted'
+              ELSE 'supervisor_typed'
+            END,
+            r.confidence, r.person_id, r.contract_id, r.batch_id, $13, r.out_at::timestamptz
        FROM unnest($1::text[], $2::text[], $3::timestamptz[], $4::text[], $5::timestamptz[],
                    $6::date[], $7::int[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[])
             AS r(id, in_event_id, in_at, out_event_id, out_at, entry_date, duration_seconds,

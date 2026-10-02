@@ -35,12 +35,18 @@ describe('0750 manual attendance source migration', () => {
       // Represent the pre-0750 legal row shape within a rollback-only transaction.
       await client.query('ALTER TABLE punch_pair DROP CONSTRAINT punch_pair_manual_pair_has_both_events')
       await client.query(
+        // `origin` (PD-673 R1, WS-B) is NOT NULL, and a `manual_pair` is a REPAIR — one real
+        // punch the state machine could not pair, with a human completing the other side — so
+        // the column is `device_repaired`, not `supervisor_typed`. The row below is a
+        // deliberately ILLEGAL shape (one event on a `manual_pair`), built by dropping the very
+        // constraint that forbids it, and the origin travels with it so the 0750 rewrite this
+        // test exercises is the only thing being asserted.
         `INSERT INTO punch_pair
            (id, in_event_id, in_event_punched_at, in_at, out_at, entry_date, duration_seconds,
-            pairing_method, confidence, person_id, import_batch_id)
+            pairing_method, origin, confidence, person_id, import_batch_id)
          VALUES ($1, $2, $3::timestamptz, $3::timestamptz, $4::timestamptz, $5::date,
                  EXTRACT(EPOCH FROM ($4::timestamptz - $3::timestamptz))::int,
-                 'manual_pair', 'manual', $6, $7)`,
+                 'manual_pair', 'device_repaired', 'manual', $6, $7)`,
         [pairId, inPunch.id, inPunch.punchedAt, ammanInstant(DAY, '15:00'), DAY, person.id, batch.id],
       )
 

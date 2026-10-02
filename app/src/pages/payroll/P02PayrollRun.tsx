@@ -95,6 +95,15 @@ const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
  * and this table must move together.
  */
 const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; meaning: string }> = {
+  // PD-673 §15.4 — the only halt reason that is about ATTENDANCE rather than about
+  // classification or payroll arithmetic, and the only one a supervisor resolves on T-6
+  // instead of on the rules screen. It halts ONE slip, not the run.
+  segment_conflict: {
+    label: 'تعارض بين الحضور المعتمد وبصمة الجهاز',
+    rule: 'PD-673 R7 · L-1',
+    meaning:
+      'وصلت بصمة جهاز تغطّي وقت حضور اعتمده المشرف. الكشف موقوف لهذا الموظف وحده حتى يُحسم التعارض في T-6؛ حضور اليوم المعتمد لم يتغيّر ولم تُزد الساعات.',
+  },
   negative_net: {
     label: 'صافي سالب',
     rule: 'BR-9e · INV-12',
@@ -161,6 +170,9 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
 }
 
 const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber' | 'cyan'> = {
+  // Red like `negative_net`: both are «money is on hold until a person decides», and both
+  // block the close. `amber` would read as a warning that does not stop anything.
+  segment_conflict: 'red',
   negative_net: 'red',
   continuity: 'orange',
   no_rule: 'purple',

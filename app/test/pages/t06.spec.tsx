@@ -473,6 +473,8 @@ const NAJEH_PAIR: PunchPairRow = {
   duration_seconds: NAJEH_DURATION_SECONDS,
   crosses_midnight: true,
   pairing_method: 'state_machine' as PairingMethod,
+  // PD-673 R1: the WHO VOUCHES column, beside `pairing_method`'s HOW.
+  origin: 'device' as const,
   confidence: 'machine' as PairConfidence,
   person_id: NAJEH_PERSON_ID,
   employment_contract_id: 'CT-NAJEH-1',
@@ -754,6 +756,8 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       duration_seconds: 43_980, // 08:02 → 20:15, quoted as a literal, not computed here
       crosses_midnight: false,
       pairing_method: 'manual_pair' as PairingMethod,
+      // T-6 joined two real punches the state machine could not: a REPAIR (R6), not a typed one.
+      origin: 'device_repaired' as const,
       confidence: 'manual' as PairConfidence,
       person_id: UNPAIRED_PERSON_ID,
       employment_contract_id: null,
@@ -980,6 +984,7 @@ describe('manual pairing of two existing punches writes manual_pair with a reaso
       out_event_id: null,
       out_event_punched_at: null,
       pairing_method: 'manual_completion',
+      origin: 'device_repaired' as const,
       reason_name_ar: 'تصحيح دوام معتمد',
       created_by_name_ar: 'مشرف الاختبار',
       note: 'ملاحظة موثقة للاختبار',

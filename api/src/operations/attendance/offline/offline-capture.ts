@@ -7,6 +7,7 @@ import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.j
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
 import { createPayableService } from '../records.factories.js'
+import { segmentOrigin } from '../segments/origin.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -324,6 +325,14 @@ export async function applyOfflineManualEntry(
     const capturedOffline = offline.channel === 'offline'
     const referenceSliceId = offline.channel === 'offline' ? offline.referenceSliceId : null
     const staleReference = offline.channel === 'offline' ? offline.staleReference : false
+    // PD-673 D2 / R1, WS-B: ONE answer to «did this supervisor type these clocks, or ACCEPT
+    // what the roster proposed?», computed BEFORE the pair insert because the pair's
+    // `origin` is written from it. It was previously computed further down, as part of the
+    // record's `source_flag`; the two are the same question asked at two grains (a segment's
+    // origin, a record's rollup), so they are derived from one value here instead of being
+    // re-decided. A STALE reference cannot have accepted anything, which is why the
+    // `!staleReference` half is not optional.
+    const acceptedSuggestion = !staleReference && input.accepted_suggestion === true
 
     if (input.in_at !== undefined && input.out_at !== undefined) {
       const composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
@@ -335,9 +344,9 @@ export async function applyOfflineManualEntry(
       await tx.query(
         `INSERT INTO punch_pair
            (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
-            confidence, person_id, employment_contract_id, created_by)
-         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', 'manual',
-                 $7, $8, $9)`,
+            origin, confidence, person_id, employment_contract_id, created_by)
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', $10,
+                 'manual', $7, $8, $9)`,
         [
           punchPairId,
           offline.legalEntityId,
@@ -348,6 +357,7 @@ export async function applyOfflineManualEntry(
           contract.personId,
           contract.id,
           ctx.actorId,
+          segmentOrigin('manual', acceptedSuggestion ? 'مقترح' : 'يدوي'),
         ],
       )
     } else if (input.seconds !== undefined) {
@@ -357,7 +367,7 @@ export async function applyOfflineManualEntry(
       throw new Error('applyOfflineManualEntry: manualEntrySchema guarantees seconds xor in_at/out_at')
     }
 
-    const sourceFlag: SourceFlag = !staleReference && input.accepted_suggestion ? 'مقترح' : 'يدوي'
+    const sourceFlag: SourceFlag = acceptedSuggestion ? 'مقترح' : 'يدوي'
     const suggestedSecondsValue = input.suggested_seconds?.seconds ?? null
     // D8: the online arm has no tablet capture instant distinct from the server's own — bind
     // the SAME value to both columns rather than letting `synced_at` read a second, separately
@@ -611,6 +621,14 @@ export async function applyOfflineAdjustment(
     if (reuseExistingPair && before.punch_pair_id !== null) {
       punchPairId = before.punch_pair_id
       await tx.query(
+        // `origin` IS DELIBERATELY NOT IN THIS UPDATE, and that is a deferral rather than an
+        // oversight. Today the ONLY writer of `roster_suggestion_accepted` is the create path
+        // above, and a from-to over such a record leaves the RECORD's rollup at مقترح — so
+        // relabelling the segment here would make the segment and the record disagree inside
+        // an ADDITIVE workstream whose whole guarantee is that nothing changes yet. R5's
+        // answer (an EDIT of an accepted suggestion is `supervisor_typed`, with
+        // `suggested_in_at`/`suggested_out_at` preserving what was accepted) belongs to
+        // WS-C's segment-editing endpoint, which is the act that records the difference.
         `UPDATE punch_pair
             SET in_at = $2::timestamptz, out_at = $3::timestamptz, duration_seconds = $4,
                 reason_code_id = $5, note = $6
@@ -627,12 +645,19 @@ export async function applyOfflineAdjustment(
       )
     } else {
       punchPairId = ulid()
+      // PD-673 R1 / WS-B: a from-to correction is a supervisor TYPING two clocks, so its
+      // origin is `supervisor_typed`. There is deliberately no accepted-suggestion arm here:
+      // accepting a roster suggestion is a different act with a different endpoint
+      // (`accepted_suggestion` on the create path above), and conflating the two is exactly
+      // the D2 confusion the origin column exists to end — the WS-A witness records that a
+      // from-to carrying `accepted_suggestion: true` lands `يدوي` today, and it still does.
+      const origin = segmentOrigin('manual', 'يدوي')
       await tx.query(
         `INSERT INTO punch_pair
            (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
-            confidence, person_id, employment_contract_id, reason_code_id, note, created_by)
-         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', 'manual',
-                 $7, $8, $9, $10, $11)`,
+            origin, confidence, person_id, employment_contract_id, reason_code_id, note, created_by)
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', $12,
+                 'manual', $7, $8, $9, $10, $11)`,
         [
           punchPairId,
           offline.legalEntityId,
@@ -645,6 +670,7 @@ export async function applyOfflineAdjustment(
           input.reason_code_id,
           input.note,
           ctx.actorId,
+          origin,
         ],
       )
       // A from-to correction replaces the effective day span. Keep its earlier pairs and
