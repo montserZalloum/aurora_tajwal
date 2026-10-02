@@ -33,6 +33,7 @@ import type {
 } from './index.js'
 import { assertNoClosedPeriodOver } from './closed-period-guard.js'
 import { contractChangeHooks } from './contract-change-hooks.js'
+import { assertPayKindAllowedForFlaggedPerson } from './fingerprint-exempt-write-guard.js'
 import {
   clearOtherPrimaries,
   closeContractAllowance,
@@ -515,6 +516,15 @@ export class PgContractService implements ContractService {
       if (status === undefined) throw new Error(`person ${personId} does not exist`)
       if (status === 'draft') throw draftPersonRefusal(personId)
       assertContractShape(input)
+      // PD-673 R9 / §12.0b E-3: a non-monthly contract for a person flagged exempt is a
+      // configuration conflict (§12.0), refused before the INSERT. «Unless the same request
+      // also clears the flag» is NOT expressible in this request shape — see the guard.
+      await assertPayKindAllowedForFlaggedPerson(
+        tx,
+        personId,
+        input.pay_rate_kind,
+        'being_created',
+      )
 
       // A contract may only link org rows in its person's legal entity. Otherwise
       // a B-owned contract can point at A's site and leak it through projections.
@@ -684,6 +694,17 @@ export class PgContractService implements ContractService {
         pay_rate_kind: fields.payRateKind,
         overtime_eligible: fields.overtimeEligible,
       })
+      // PD-673 R9 / §12.0b E-3, on the MERGED successor like the shape check above: an
+      // amendment that changes only `attendance_type` inherits the predecessor's rate
+      // kind, and a flagged person whose successor lands on daily/hourly is a
+      // configuration conflict. Checked before the close, so a refusal leaves the
+      // predecessor open rather than leaning on the rollback.
+      await assertPayKindAllowedForFlaggedPerson(
+        tx,
+        predecessor.person_id,
+        fields.payRateKind,
+        'being_amended',
+      )
       await assertNoClosedPeriodOver(
         tx,
         [predecessor.department_id, fields.departmentId],

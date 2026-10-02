@@ -15,6 +15,7 @@ import {
   scopeLevelOf,
   targetingSchema,
   type FieldError,
+  type Node as TargetingNode,
   type RuleKind,
   type ScopeLevel,
   type Targeting,
@@ -532,6 +533,73 @@ export function assertSetWritable(set: RuleSetRow): void {
 }
 
 /**
+ * Whether the cohort this rule MATCHES is the exempt cohort.
+ *
+ * It is a SEARCH over the matched set, with `not` INVERTED, because the question §12.0b
+ * asks is «who does this rule apply to», not «does the string appear anywhere»: a rule
+ * whose targeting is `{not: {fingerprint_exempt eq true}}` applies to NON-exempt people,
+ * and putting `standard` in front of them creates no conflict at all.
+ *
+ * Inside `all`/`any` the test is a `some` — a rule that mentions the cohort inside a
+ * wider condition still puts `standard` in front of flagged people, which is the
+ * configuration the warning exists for. A double `not` inverts twice and lands back on
+ * the cohort, which is correct: `not (not exempt)` IS exempt.
+ */
+function targetsExemptCohort(node: TargetingNode): boolean {
+  if ('all' in node) return node.all.some((child) => targetsExemptCohort(child))
+  if ('any' in node) return node.any.some((child) => targetsExemptCohort(child))
+  if ('not' in node) return !targetsExemptCohort(node.not)
+  return node.attr === 'fingerprint_exempt' && node.op === 'eq' && node.value === true
+}
+
+/**
+ * PD-673 R9 / study §12.0b A-9/A-10 — the rule-save half of the exempt predicate.
+ *
+ * A `fingerprint_exempt_policy` of `standard` that targets the exempt cohort is saved
+ * only against a MANDATORY REASON, because it creates a configuration conflict (§12.0)
+ * for EVERY flagged monthly contract on EVERY date the rule covers: the person is flagged
+ * exempt, the contract is monthly, and `standard` is not `fixed_salary_no_premiums`, so
+ * the predicate's third clause fails and the contract is attendance-based.
+ *
+ * ## Why a reason and not a refusal
+ * Unlike E-2/E-3 this is a legitimate configuration, not a broken one — §12.0b puts it in
+ * Prevent as a warning, and the operator may still intend it. So the save PROCEEDS and is
+ * recorded with its reason; what is refused is saving it SILENTLY. The shape is the SS pot
+ * warning's (`money/payroll/ss/assessment.service.ts:957-1009`): a missing
+ * `reason_code_id` raises a domain error carrying `details.field`, and the caller's
+ * `assertReferenceable('rules-reasons', …)` runs after this and is what makes the code a
+ * real referenceable row rather than a free-text note.
+ */
+function assertExemptPolicyConflictReasoned(
+  rule: Omit<RuleRow, 'ruleSetId'>,
+  targeting: Targeting,
+  reasonCodeId: string | null | undefined,
+): void {
+  if (rule.kind !== 'fingerprint_exempt_policy') return
+  if (rule.parameters['policy'] === 'fixed_salary_no_premiums') return
+  if (!targetsExemptCohort(targeting)) return
+  if (reasonCodeId && reasonCodeId.trim() !== '') return
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ReasonRequired,
+    status: 422,
+    messageAr:
+      'حفظ سياسة «standard» لفئة المعفى من البصمة يتطلب سبباً — فهي تُبقي كل عقد شهري معفى خارج شرط الأجر الشهري الثابت',
+    messageEn:
+      'saving a fingerprint_exempt_policy of `standard` for the exempt cohort requires a ' +
+      'reason_code_id (PD-673 R9, study §12.0b A-9/A-10): the person flag, a monthly pay ' +
+      'rate kind and a fixed_salary_no_premiums policy resolved on the date are ONE ' +
+      'predicate, so `standard` leaves every flagged monthly contract a configuration ' +
+      'conflict, attendance-based until corrected. Save it as fixed_salary_no_premiums, ' +
+      'or give the reason this cohort is deliberately on `standard`.',
+    details: {
+      field: 'reason_code_id',
+      kind: 'rules-reasons',
+      warning: 'fingerprint_exempt_standard_on_exempt_cohort',
+    },
+  })
+}
+
+/**
  * The whole save-time battery, in the order the failures should surface: a frozen
  * set refuses before any payload complaint (INV-15), then the kind, the targeting
  * grammar, the scope declaration, the template reference, and finally the
@@ -542,6 +610,7 @@ export function assertRuleSaveable(
   set: RuleSetRow,
   rule: Omit<RuleRow, 'ruleSetId'>,
   template: TemplateRow | undefined,
+  reasonCodeId?: string | null,
 ): Targeting {
   assertSetWritable(set)
   assertKnownKind(rule.kind)
@@ -572,5 +641,6 @@ export function assertRuleSaveable(
     ])
   }
   assertParametersValid(template, rule.parameters)
+  assertExemptPolicyConflictReasoned(rule, targeting, reasonCodeId)
   return targeting
 }

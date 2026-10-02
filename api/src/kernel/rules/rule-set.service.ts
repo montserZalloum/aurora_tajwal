@@ -4,6 +4,7 @@ import { ulid } from 'ulid'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { createAuditWriter } from '../audit/index.js'
+import { createLookupService } from '../lookups/index.js'
 import type {
   RebaseConflict,
   RebaseResult,
@@ -462,6 +463,7 @@ export class PgRuleSetService implements RuleSetService {
     ruleSetId: string,
     rule: Omit<RuleRow, 'ruleSetId'>,
     by = 'system',
+    reasonCodeId: string | null = null,
   ): Promise<RuleRow> {
     return inTransaction(async (tx) => {
       const set = await readSet(tx, ruleSetId)
@@ -490,7 +492,14 @@ export class PgRuleSetService implements RuleSetService {
           }
         : undefined
 
-      const targeting = assertRuleSaveable(set, rule, template)
+      const targeting = assertRuleSaveable(set, rule, template, reasonCodeId)
+      // PD-673 R9 / §12.0b A-9/A-10: the reason a `standard` exempt-cohort policy was
+      // saved against must be a real `rules-reasons` row, not a free-text note — the
+      // same discipline as the SS pot warning's `assertReferenceable('ss-reasons', …)`.
+      // Checked AFTER the battery so an unrelated bad payload is still refused first.
+      if (reasonCodeId) {
+        await createLookupService().assertReferenceable('rules-reasons', [reasonCodeId])
+      }
 
       const id = rule.id === '' ? ulid() : rule.id
       const { rows: existing } = await tx.query<{ rule_set_id: string; template_id: string; parameters: Record<string, unknown> }>(
@@ -605,7 +614,7 @@ export class PgRuleSetService implements RuleSetService {
         before: before ? { ruleSetId, parameters: before.parameters } : null,
         after: { ruleSetId, kind: rule.kind, templateId: rule.templateId, parameters: rule.parameters },
         reason: null,
-        reasonCodeId: null,
+        reasonCodeId,
         ip: null,
         station: null,
         requestId: null,

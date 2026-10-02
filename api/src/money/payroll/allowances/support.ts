@@ -129,6 +129,11 @@ export async function countPatternAndWorked(
   contractId: string,
   from: string,
   to: string,
+  /**
+   * PD-673 §12.2 item 4 — the fixed-pay exempt numerator. Absent for every attendance-based
+   * contract, which keeps the classification/record walk below unchanged.
+   */
+  fixedPayExempt?: { unpaidLeaveDates: readonly string[] },
 ): Promise<{ patternDays: number; workedDays: number }> {
   const pattern = await q.query<{ n: number }>(
     `SELECT count(*)::int AS n
@@ -157,6 +162,37 @@ export async function countPatternAndWorked(
       WHERE employment_contract_id = $1 AND entry_date BETWEEN $2::date AND $3::date`,
     [contractId, from, to],
   )
+  // PD-673 §12.2 item 4 — a fixed-pay exempt contract has NO segments, NO records and NO
+  // classification rows, because none is ever created for it (R9/D4: nothing is created to
+  // compensate for a missing punch, and its pay never comes from IN/OUT). The classified
+  // walk therefore returns 0 and the exempt slip is paid 0 of a general allowance it is
+  // plainly entitled to.
+  //
+  // The numerator for such a contract is its ENTITLED days, read from the same roster walk
+  // the denominator already uses: a pattern work day the contract was LIVE on, less the
+  // unpaid leave days. That is the day-state reading §12.2 item 4 asks for without a second
+  // walk of `day-facts` — for a fixed-pay exempt contract the only day states in play are
+  // `not_employed` (outside the employment window, excluded here), `exempt` (a rostered
+  // work day, counted) and `leave` (counted when PAID, excluded when the tier pays 0 %,
+  // which is what the caller resolved with `kernel/leave/tier-pct.ts`).
+  if (fixedPayExempt) {
+    const unpaid = new Set(fixedPayExempt.unpaidLeaveDates)
+    const { rows: entitled } = await q.query<{ date: string }>(
+      `SELECT rd.date::text AS date
+         FROM rostering_day(ARRAY[$1]::text[], $2::date, $3::date) rd
+         JOIN employment_contract ec ON ec.id = $1
+        WHERE rd.day_kind = 'work'
+          AND rd.date >= GREATEST($2::date, ec.effective_from)
+          AND rd.date < COALESCE(ec.effective_to, $3::date + 1)
+        ORDER BY rd.date`,
+      [contractId, from, to],
+    )
+    return {
+      patternDays: pattern.rows[0]?.n ?? 0,
+      workedDays: entitled.filter((row) => !unpaid.has(row.date)).length,
+    }
+  }
+
   const worked =
     (anyClassified.rows[0]?.n ?? 0) > 0
       ? classified

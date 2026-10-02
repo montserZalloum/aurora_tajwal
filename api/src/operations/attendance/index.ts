@@ -734,6 +734,29 @@ export { createGridService } from './grid.factories.js'
 // is judged present / absent / pending and lateness is counted, by the resolved policies.
 export { attendanceDayFacts, summariseAttendanceDays, sumAttendanceSummaries } from './facts/day-facts.js'
 export type { AttendanceDayFactsQuery } from './facts/day-facts.js'
+// PD-673 R9 / §12.0 — the ONE fingerprint-exempt predicate. Re-exported so every
+// exempt-aware caller (payroll, billing, SS, the data-quality report) reaches the same
+// dated, per-contract answer through this module rather than re-deriving one.
+export {
+  fixedPayExemptVerdict,
+  fixedPayExemptVerdicts,
+  isFixedPayExempt,
+  personIsFullyExempt,
+  fullyExemptPeople,
+} from './facts/fixed-pay-exempt.js'
+export type {
+  ExemptFailureReason,
+  FixedPayExemptVerdict,
+  PersonDate,
+} from './facts/fixed-pay-exempt.js'
+// PD-673 R3/R7 — the ONE effective-segment predicate (attributed, not superseded, not
+// held, complete). R3 says every reader asks this, so a second copy cannot drift.
+export {
+  effectiveSegmentPredicate,
+  effectiveSegmentPredicateForDay,
+  loadEffectiveSegments,
+  loadSupersededSegments,
+} from './segments/effective-segments.js'
 export { createPasteService } from './paste.factories.js'
 export { createSuggestService } from './suggest.factories.js'
 export { createDeviceService } from './devices.factories.js'

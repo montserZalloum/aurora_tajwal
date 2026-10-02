@@ -279,6 +279,7 @@ export type ReasonListItemRow = z.infer<typeof reasonListItemRowSchema>
 export const LOOKUP_REASON_DOMAIN_BY_KIND = {
   'ss-reasons': 'ss',
   'advance-reasons': 'advance',
+  'rules-reasons': 'rules',
 } as const
 export type ReasonLookupKind = keyof typeof LOOKUP_REASON_DOMAIN_BY_KIND
 
@@ -317,6 +318,7 @@ export const LOOKUP_KINDS = [
   'non-labor-kinds',
   'ss-reasons',
   'advance-reasons',
+  'rules-reasons',
 ] as const
 export type LookupKind = (typeof LOOKUP_KINDS)[number]
 
@@ -373,6 +375,7 @@ export const LOOKUP_ENTITY_BY_KIND: Record<LookupKind, string> = {
   'non-labor-kinds': 'non_labor_kind',
   'ss-reasons': 'reason_code',
   'advance-reasons': 'reason_code',
+  'rules-reasons': 'reason_code',
 }
 
 /** The POST body for each kind, so one controller and one A-6 form serve all six. */
@@ -386,6 +389,7 @@ export const LOOKUP_CREATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'non-labor-kinds': createNonLaborKindSchema,
   'ss-reasons': createReasonListItemSchema,
   'advance-reasons': createReasonListItemSchema,
+  'rules-reasons': createReasonListItemSchema,
 }
 
 /** The PUT body for each kind. `code` is absent from all six on purpose. */
@@ -399,6 +403,7 @@ export const LOOKUP_UPDATE_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'non-labor-kinds': updateNonLaborKindSchema,
   'ss-reasons': updateReasonListItemSchema,
   'advance-reasons': updateReasonListItemSchema,
+  'rules-reasons': updateReasonListItemSchema,
 }
 
 /** The list/read row for each kind, every one of them carrying `usage_count`. */
@@ -412,6 +417,7 @@ export const LOOKUP_ROW_SCHEMAS: Record<LookupKind, ZodTypeAny> = {
   'non-labor-kinds': nonLaborKindRowSchema,
   'ss-reasons': reasonListItemRowSchema,
   'advance-reasons': reasonListItemRowSchema,
+  'rules-reasons': reasonListItemRowSchema,
 }
 
 // --------------------------------------------------------------- job title

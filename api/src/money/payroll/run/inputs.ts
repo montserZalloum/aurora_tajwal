@@ -88,6 +88,12 @@ export type PayrollLeaveRequest = {
   toDate: string
   days: string
   leaveTypeCode: string
+  /**
+   * PD-673 §12.2 item 4 — the fixed-pay exempt path asks whether a leave day is PAID, and
+   * `leaveDayIsPaid` reads the type's own ladder by id (kernel/leave/tier-pct.ts), so the
+   * run hands the id along rather than re-deriving it.
+   */
+  leaveTypeId: string
   countsTowardRestWeek: boolean | null
   tierApplied: unknown
 }
@@ -960,12 +966,13 @@ async function readLeave(
     to_date: string
     days: string
     code: string
+    leave_type_id: string
     counts_toward_rest_week: boolean | null
     tier_applied: unknown
   }>(
     `SELECT lr.id, to_char(lr.from_date, 'YYYY-MM-DD') AS from_date,
             to_char(lr.to_date, 'YYYY-MM-DD') AS to_date, lr.days::text AS days,
-            lt.code, lr.counts_toward_rest_week, lr.tier_applied
+            lt.code, lr.leave_type_id, lr.counts_toward_rest_week, lr.tier_applied
        FROM leave_request lr
        JOIN leave_type lt ON lt.id = lr.leave_type_id
       WHERE lr.employment_contract_id = $1
@@ -981,6 +988,7 @@ async function readLeave(
     toDate: row.to_date,
     days: row.days,
     leaveTypeCode: row.code,
+    leaveTypeId: row.leave_type_id,
     countsTowardRestWeek: row.counts_toward_rest_week,
     tierApplied: row.tier_applied,
   }))

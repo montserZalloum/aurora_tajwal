@@ -331,6 +331,17 @@ export type PayModelEvaluationInput = {
   actualSeconds: number
   /** `fingerprint_exempt_policy.fixed_salary_no_premiums` resolved for this cohort (spec §2.3). */
   fingerprintExempt: boolean
+  /**
+   * PD-673 §12.2 item 4 — the UNPAID leave days inside the priced window, or `null` on
+   * every contract that is not a fixed-pay exempt one.
+   *
+   * `null` and `0` are different on purpose. `0` means «the fixed salary was measured and
+   * nothing is deducted»; `null` means «this contract is not priced as a fixed salary, so
+   * the figure is meaningless» — and the fixed branch that reads it is unreachable for
+   * those contracts anyway. Keeping them apart means a later caller cannot read a stale
+   * deduction off a contract that was never exempt.
+   */
+  fixedPayUnpaidLeaveDays?: number | null
   /** The resolver's `because` for the winning pay_model rule (`scope=site(…) > scope=system`), for the trace. */
   resolutionFrom: string | null
   /** T07's rest detail for the trace's `rest_entitlement` input step (weeks, gap, ratio); null until T07. */
@@ -642,6 +653,15 @@ export interface AllowanceCalculator {
       personId: string
       periodRef: string
       resolved?: { ruleId: string; parameters: Record<string, unknown> }
+      /**
+       * PD-673 §12.2 item 4 — the run's verdict for this contract on the run's decision
+       * date. When true the general allowance's numerator is the contract's ENTITLED days
+       * from day state, not classified/recorded worked days, which a fixed-pay exempt
+       * contract legitimately has none of (§12.2 item 4 reads 0 there today).
+       */
+      fixedPayExempt?: boolean
+      /** The unpaid leave days of the same window, excluded from the entitled count. */
+      unpaidLeaveDates?: readonly string[]
     },
     ctx: WriteContext,
   ): Promise<EvaluatedLine[]>

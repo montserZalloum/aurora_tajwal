@@ -57,6 +57,27 @@ export function createPayrollEvaluator(): PayrollEvaluator {
       let basicHours = new Dec(input.basicSeconds).div(3600)
 
       if (input.fingerprintExempt) {
+        // PD-673 §12.2 items 2 and 3 — the fixed salary is the CONTRACT's monthly pay, so
+        // it is measured against the period's calendar days and the days the contract was
+        // actually live in it. A hire on the 20th of a 31-day month on 600 is paid
+        // 600 × 12/31, exactly as the `شهري` path measures employment
+        // (`inputs.ts:652`'s `employedDays` — PD-436/PD-39, the same half-open window the
+        // rostering walk uses) instead of a full month's 600 for twelve days of work.
+        //
+        // UNPAID LEAVE DEDUCTS FROM THE SAME DENOMINATOR (§12.2 item 3), which is why it
+        // is one expression and not two adjustments: paid leave is inside the salary, so
+        // the only day that must come off is one whose tier pays 0 %. The monthly path
+        // reaches the same answer for free (an unpaid day carries no basic seconds, so
+        // `basic` shrinks); a fixed salary does not shrink by itself.
+        //
+        // ONE division, at full precision (BR-7/PD-380), for the same reason the monthly
+        // pricer has it: a full month must land on exactly `600.0000` and never 599.9999.
+        const unpaidLeaveDays = input.fixedPayUnpaidLeaveDays ?? 0
+        const paidEmployedDays = Math.max(0, input.employedDays - unpaidLeaveDays)
+        const prorated = input.calendarDays > 0
+          ? salary.mul(new Dec(paidEmployedDays)).div(new Dec(input.calendarDays))
+          : salary
+        const proratedExact = prorated.toString()
         const built = toPayslipLines([
           {
             lineType: 'basic',
@@ -64,11 +85,12 @@ export function createPayrollEvaluator(): PayrollEvaluator {
             quantitySeconds: input.basicSeconds,
             quantity: null,
             unitRate: null,
-            exactAmount: salary.toString(),
+            exactAmount: proratedExact,
             ruleId: input.ruleId,
             sequence: 0,
           },
         ])
+        const fullMonth = paidEmployedDays === input.calendarDays && unpaidLeaveDays === 0
         return {
           lines: built,
           trace: [
@@ -80,11 +102,33 @@ export function createPayrollEvaluator(): PayrollEvaluator {
               from: 'documentary (fingerprint_exempt_policy.fixed_salary_no_premiums)',
             },
             {
+              kind: 'parameter',
+              label: 'calendar_days',
+              value: String(input.calendarDays),
+              from: 'computed(period)',
+            },
+            {
+              kind: 'parameter',
+              label: 'employed_days',
+              value: String(input.employedDays),
+              from: `${source} live for ${input.employedDays} of ${input.calendarDays} days`,
+            },
+            {
+              kind: 'parameter',
+              label: 'unpaid_leave_days',
+              value: String(unpaidLeaveDays),
+              from: 'kernel/leave/tier-pct.ts: a leave day whose tier pays 0 %',
+            },
+            {
               kind: 'formula',
               label: 'formula',
-              expr: `${minimal(salary)} (fixed salary, hours documentary)`,
+              expr: fullMonth
+                ? `${minimal(salary)} (fixed salary, hours documentary)`
+                : `${minimal(salary)} × ${paidEmployedDays}/${input.calendarDays} ` +
+                  `(employed ${input.employedDays} − unpaid leave ${unpaidLeaveDays})`,
               value: built[0]?.amount ?? '0.0000',
-              from: 'fingerprint_exempt_policy.fixed_salary_no_premiums: basic = salary',
+              from: 'fingerprint_exempt_policy.fixed_salary_no_premiums: ' +
+                'basic = salary prorated over the days the contract was live and paid for',
               unit: 'money',
             },
             roundingStep(built[0]?.amount ?? '0.0000'),

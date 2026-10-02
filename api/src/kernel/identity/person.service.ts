@@ -14,6 +14,7 @@ import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { createAuditWriter, type AuditAction } from '../audit/index.js'
 import { project, type ScopeContext } from '../iam/index.js'
 import type { ListResult, PersonListQuery, PersonService } from './index.js'
+import { assertExemptFlagAllowed } from './fingerprint-exempt-write-guard.js'
 import {
   archivePerson,
   findLiveNationalIdHolder,
@@ -263,6 +264,13 @@ export class PgPersonService implements PersonService {
       }
 
       assertSensitiveFieldsWritable(input, ctx)
+      // PD-673 R9 / §12.0b E-2: the flag may only be turned ON for a person whose live
+      // contracts are all monthly. Refused BEFORE the write, so the person row is never
+      // touched — the same «nothing was written» contract `assertSensitiveFieldsWritable`
+      // and the reason check above keep.
+      await assertExemptFlagAllowed(tx, id, {
+        fingerprint_exempt: input.fingerprint_exempt,
+      })
       const patch = patchFrom(input)
       const reasoned = reasonedChanges(patch, before)
       const reason = input.reason?.trim() ?? ''

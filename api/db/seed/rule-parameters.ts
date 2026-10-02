@@ -1,4 +1,9 @@
-import { TEMPLATE_PARAMETER_SCHEMAS, type RuleKind } from '@tajwal/contracts'
+import {
+  TEMPLATE_PARAMETER_SCHEMAS,
+  fingerprintExemptPolicySeedParameters,
+  type RuleKind,
+  type Targeting,
+} from '@tajwal/contracts'
 
 /**
  * Per-kind rule parameters for the system rule set v1 and the four site profiles
@@ -194,7 +199,21 @@ function flavorOverride(kind: RuleKind, flavor: ProfileFlavor): Record<string, u
 export function buildRuleParameters(
   kind: RuleKind,
   flavor: ProfileFlavor,
+  /**
+   * PD-673 R9 / §12.0b: the seeded value of a `fingerprint_exempt_policy` depends on WHO
+   * the rule targets — the exempt cohort seeds `fixed_salary_no_premiums` (the only
+   * policy under which the flag means anything, §12.0), and `standard` stays the default
+   * for every other target. Optional so every existing caller keeps its behaviour; the
+   * seed passes its own targeting at each call site.
+   */
+  targeting?: Targeting,
 ): { parameters: Record<string, unknown>; notes: string | null } {
+  if (kind === 'fingerprint_exempt_policy' && targeting) {
+    return {
+      parameters: fingerprintExemptPolicySeedParameters(targeting) as Record<string, unknown>,
+      notes: DD_NOTE[kind] ?? null,
+    }
+  }
   const schema = TEMPLATE_PARAMETER_SCHEMAS[kind]
   const base = schema.parse({}) as Record<string, unknown>
   const parameters = { ...base, ...flavorOverride(kind, flavor) }

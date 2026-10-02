@@ -157,7 +157,7 @@ describe('PD-673 · a person passing the exempt predicate raises no attendance e
     ).toContain('unpaired_punch')
   })
 
-  it.fails('PD-673 xfail (flips in WS-X): an exempt monthly worker on the fixed-salary policy is PAID the salary with no attendance at all and no classification rows; today the run halts the slip instead', async () => {
+  it('PD-673 §12.2/§12.3: an exempt monthly worker on the fixed-salary policy is PAID the salary with no attendance at all and no classification rows; today the run halts the slip instead', async () => {
     await app.asStaff()
     await seedPayrollRuleLayer({ parameters: EXEMPT_RULES })
 
@@ -171,6 +171,7 @@ describe('PD-673 · a person passing the exempt predicate raises no attendance e
       payRate: '600.0000',
       workedDays: [],
       classify: false,
+      fingerprintExempt: true,
     })
 
     const period = await seedAccountingPeriodFixture({
@@ -189,15 +190,21 @@ describe('PD-673 · a person passing the exempt predicate raises no attendance e
     const slip = slips[0]
     expect(slip, 'an exempt monthly worker must still get a payslip').toBeDefined()
     // PD-673 §12.3 — the fixed-salary short-circuit is supposed to pay `basic = salary` with
-    // no attendance and no classification behind it. Today the run's coverage step halts the
-    // slip instead, so an exempt person is left unpaid for a month they were never required
-    // to work a measured day.
+    // no attendance and no classification behind it. Before WS-X the run HALTED the slip
+    // (`negative_net`: the fixed path never ran, so gross was 0 while the SS employee
+    // deduction stood, leaving the exempt person unpaid for a month they were never required
+    // to work a measured day).
+    //
+    // The status is asserted against the SCHEMA's vocabulary, not the run's
+    // (`0504_payslip.sql:58` — `payslip.status IN ('computed','halted','approved','settled',
+    // 'held')`; `completed` is a `payroll_run` status and can never be a slip's). After
+    // `start()` a non-halted slip is `computed`; approval and settlement are later acts.
     expect(
       slip!.status,
       'PD-673 §12.3 — under `fixed_salary_no_premiums` the salary is paid from the contract ' +
-        'with no attendance and no classification. Today the run halts the slip, so the ' +
-        'exempt worker is not paid at all',
-    ).toBe('completed')
+        'with no attendance and no classification. Before WS-X the run halted the slip, so ' +
+        'the exempt worker was not paid at all',
+    ).toBe('computed')
 
     const lines = await payslipLines(slip!.id)
     const basic = lines.find((line) => line.line_type === 'basic')
@@ -207,5 +214,16 @@ describe('PD-673 · a person passing the exempt predicate raises no attendance e
         'be written from the contract, not derived from attendance the exempt person never ' +
         'records',
     ).toBeDefined()
+    // The salary itself, so «not halted» cannot pass on a zero-valued slip.
+    expect(
+      basic!.amount,
+      'PD-673 §12.3 — the exempt worker is PAID the contracted monthly salary from the ' +
+        'contract alone',
+    ).toBe('600.0000')
+    expect(
+      lines.filter((line) => line.line_type === 'leave_pay'),
+      'PD-673 §12.2 item 3 — leave is inside the fixed salary; a fixed-pay exempt slip ' +
+        'carries no separate `leave_pay` on top of it',
+    ).toEqual([])
   })
 })

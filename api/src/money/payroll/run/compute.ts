@@ -10,11 +10,12 @@ import {
   type ResolutionTraceStep,
 } from '@tajwal/contracts'
 import { appPool } from '../../../platform/db/pool.js'
-import { withTransaction, type Tx } from '../../../platform/db/tx.js'
+import { withTransaction, currentTx, type Tx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
-import { raiseQueueItems, type QueueItemSla } from '../../../operations/attendance/index.js'
+import { leaveDayIsPaid } from '../../../kernel/leave/tier-pct.js'
+import { raiseQueueItems, fixedPayExemptVerdict, type QueueItemSla } from '../../../operations/attendance/index.js'
 import { payrollQueueSlaFor } from '../queue-sla.js'
 import { publishEvent } from '../../../platform/sse.js'
 import {
@@ -179,6 +180,48 @@ function payModelCodeFor(resolvedCode: string | null, contractId: string): PayMo
 }
 
 /** The approved leave inside the priced window, priced by T08's calculator over the run's values. */
+/**
+ * PD-673 §12.2 item 3 — the UNPAID leave days a fixed-pay exempt salary is reduced by.
+ *
+ * The paid/unpaid answer comes from `kernel/leave/tier-pct.ts`'s `leaveDayIsPaid`, which
+ * is the SAME call the `leave_pay` calculator makes for a day (it was extracted there for
+ * exactly this reason). Deciding «unpaid» anywhere else would create a second reading of
+ * the tier ladder, and the two would disagree the first time a sick-leave tier or a
+ * `tier_applied` ladder is involved.
+ *
+ * A day counts when it falls inside the priced window, carries roster seconds (a day with
+ * no roster is not a worked-or-leave day of this contract's pattern) and resolves UNPAID.
+ * Paid days are deliberately not counted: their money is already inside the salary.
+ */
+async function unpaidLeaveDates(input: PayrollInputs): Promise<string[]> {
+  if (input.leaveRequests.length === 0) return []
+  const rosterSecondsByDate: Record<string, number> = {}
+  for (const [date, day] of input.rosterByDate) rosterSecondsByDate[date] = day.rosterSeconds
+  const policyParameters = input.resolved.leave_policy?.parameters ?? {}
+  const unpaid: string[] = []
+  for (const request of input.leaveRequests) {
+    const from = Date.parse(`${request.fromDate}T00:00:00Z`)
+    const to = Date.parse(`${request.toDate}T00:00:00Z`)
+    let dayIndex = 0
+    for (let cursor = from; cursor <= to; cursor += 86_400_000) {
+      dayIndex += 1
+      const date = new Date(cursor).toISOString().slice(0, 10)
+      // A request may straddle a month; a day outside the window is another slip's.
+      if (date < input.periodStart || date > input.periodEnd) continue
+      if ((rosterSecondsByDate[date] ?? 0) <= 0) continue
+      const paid = await leaveDayIsPaid(currentTx() ?? appPool(), {
+        tierApplied: (request.tierApplied as Array<Record<string, unknown>> | null) ?? null,
+        leaveTypeId: request.leaveTypeId,
+        typeCode: request.leaveTypeCode,
+        policyParameters,
+        dayIndex,
+      })
+      if (!paid) unpaid.push(date)
+    }
+  }
+  return unpaid
+}
+
 async function leavePayLines(
   input: PayrollInputs,
   templateCode: PayModelCode,
@@ -216,7 +259,12 @@ async function leavePayLines(
 }
 
 /** T09's allowance lines under the run's resolved `allowance_proration` rule. */
-async function allowanceLines(input: PayrollInputs, ctx: WriteContext): Promise<EvaluatedLine[]> {
+async function allowanceLines(
+  input: PayrollInputs,
+  fingerprintExempt: boolean,
+  exemptUnpaidLeaveDates: readonly string[],
+  ctx: WriteContext,
+): Promise<EvaluatedLine[]> {
   const resolved = input.resolved.allowance_proration
   return createAllowanceCalculator().compute(
     {
@@ -225,6 +273,9 @@ async function allowanceLines(input: PayrollInputs, ctx: WriteContext): Promise<
       periodRef: input.periodRef,
       ...(resolved && resolved.ruleId
         ? { resolved: { ruleId: resolved.ruleId, parameters: resolved.parameters } }
+        : {}),
+      ...(fingerprintExempt
+        ? { fixedPayExempt: true, unpaidLeaveDates: [...exemptUnpaidLeaveDates] }
         : {}),
     },
     ctx,
@@ -339,6 +390,7 @@ function enabledParameter(parameters: Record<string, unknown> | undefined, key: 
 function buildEvaluatorInput(
   input: PayrollInputs,
   fingerprintExempt: boolean,
+  fixedPayUnpaidLeaveDays: number,
   restSeconds: number,
   holidaySeconds: number,
   restRational: { gapSeconds: number; workedSum: number; availableSum: number } | null,
@@ -391,6 +443,7 @@ function buildEvaluatorInput(
     overtimeSeconds: input.rollup.overtimeSeconds,
     actualSeconds: input.rollup.actualSeconds,
     fingerprintExempt,
+    fixedPayUnpaidLeaveDays,
     resolutionFrom: payModel.from,
     restEntitlementDetail: restDetail,
   }
@@ -416,9 +469,27 @@ async function evaluateAndPersist(
     return { slip, halts }
   }
 
-  const policy = input.resolved.fingerprint_exempt_policy?.parameters['policy']
-  const fingerprintExempt =
-    input.person.fingerprintExempt && policy === 'fixed_salary_no_premiums'
+  // PD-673 R9 / §12.2 item 1 — the ONE dated, per-contract predicate replaces the local
+  // flag+policy test that used to live here.
+  //
+  // The old two-clause read was `person.fingerprint_exempt && policy === 'fixed'`. It was
+  // wrong twice over, and both errors are the reason the predicate exists (§12.0):
+  //   · it never checked the CONTRACT's pay rate kind, so a person flagged exempt who
+  //     holds a `يوميات`/hourly contract ran the fixed-salary path and was paid ONE DAY's
+  //     `pay_rate` for the whole month (OD-6: such a contract is a configuration conflict
+  //     and is attendance-based until corrected);
+  //   · it ignored `parameters.enabled`, so a policy switched off still read as exempt.
+  // Both are now decided in one place, so payroll and every other exempt-aware path cannot
+  // disagree about the same contract on the same day.
+  //
+  // The date is `input.decisionDate` — the period end, which is the same anchor
+  // `resolveRules` already resolved this run's own rules at (`inputs.ts:513`, `:1262`).
+  const exemptVerdict = await fixedPayExemptVerdict(input.contract.id, input.decisionDate)
+  const fingerprintExempt = exemptVerdict.exempt
+  // Resolved ONCE and read by both consumers: the salary deduction (§12.2 item 3/4) and
+  // the general allowance's entitled-day numerator (§12.2 item 4). Two walks of the leave
+  // requests would be two chances to disagree about which day is unpaid.
+  const exemptUnpaidLeave = fingerprintExempt ? await unpaidLeaveDates(input) : []
 
   const monthly = input.contract.attendanceType === 'شهري' && !fingerprintExempt
   let restSeconds = 0
@@ -485,6 +556,7 @@ async function evaluateAndPersist(
   const evaluatorInput = buildEvaluatorInput(
     input,
     fingerprintExempt,
+    exemptUnpaidLeave.length,
     restSeconds,
     holidaySeconds,
     restRational,
@@ -510,8 +582,13 @@ async function evaluateAndPersist(
   // T08 / T09 through the run (PD-363): the leave-pay and allowance lines join the
   // contract's slip after the pricer's, each calculator handed the values the run
   // resolved from its snapshot (PD-377) — never the active set.
-  const leaveLines = await leavePayLines(input, templateCode, ctx)
-  const allowanceExtras = await allowanceLines(input, ctx)
+  // PD-673 §12.2 item 3 — PAID leave is INSIDE a fixed-pay exempt salary, so the line is
+  // suppressed there. Every other contract keeps it: the monthly `basic` is priced from
+  // classified basic seconds, which a paid leave day does not carry, so the monthly path
+  // genuinely owes this line on top. UNPAID leave deducts instead, through
+  // `fixedPayUnpaidLeaveDays` above.
+  const leaveLines = fingerprintExempt ? [] : await leavePayLines(input, templateCode, ctx)
+  const allowanceExtras = await allowanceLines(input, fingerprintExempt, exemptUnpaidLeave, ctx)
   let nextSequence = evaluated.lines.length + 1
   const allowanceSequences = new Set<number>()
   for (const extra of leaveLines) {

@@ -213,7 +213,13 @@ export interface RuleSetService {
   /** A new draft at version + 1 with every rule copied, pointing at the same template versions. */
   fork(id: string, by: string): Promise<RuleSetRow>
   diff(a: string, b: string): Promise<RuleSetDiff>
-  saveRule(ruleSetId: string, rule: Omit<RuleRow, 'ruleSetId'>, by?: string): Promise<RuleRow>
+  saveRule(
+    ruleSetId: string,
+    rule: Omit<RuleRow, 'ruleSetId'>,
+    by?: string,
+    /** PD-673 R9 / §12.0b A-9/A-10: the mandatory reason for a `standard` exempt-cohort policy. */
+    reasonCodeId?: string | null,
+  ): Promise<RuleRow>
   /** The hash activation reports are bound to. */
   versionHash(id: string): Promise<string>
   /**
