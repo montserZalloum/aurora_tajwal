@@ -521,6 +521,8 @@ let fetchMock: ReturnType<typeof vi.fn>
 let approvalReply: DailySheetApprovalResponse = DAILY_SHEET_APPROVAL
 let permissionsReply: string[] = []
 let unsignedDaysCount = 1
+let dailySheetRowsReply: Array<typeof DAILY_SHEET_ROW> = [DAILY_SHEET_ROW]
+let prepareMissingSheetOnT2Read = false
 
 /** Later registrations win, so one test can override a default without unstubbing. */
 function serve(method: string, path: RegExp, reply: Route['reply']) {
@@ -546,6 +548,8 @@ beforeEach(() => {
   approvalReply = DAILY_SHEET_APPROVAL
   permissionsReply = []
   unsignedDaysCount = 1
+  dailySheetRowsReply = [DAILY_SHEET_ROW]
+  prepareMissingSheetOnT2Read = false
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -626,19 +630,41 @@ function mount() {
     const [y, m] = period.split('-').map(Number)
     return { body: gridFromSeed(DEPT, y, m) }
   })
-  serve('GET', /^\/api\/daily-sheets(\?|$)/, {
-    body: {
-      rows: [approvalReply.sheet_status === 'open'
-        ? DAILY_SHEET_ROW
-        : { ...DAILY_SHEET_ROW, status: approvalReply.sheet_status }],
-      total_row_count: 1,
-      totals: {
-        by_status: { open: 1, supervisor_signed: 0, client_signed: 0, locked: 0 },
-        headcount: 1,
-        actual: { seconds: 0 },
-        exception_count: 0,
+  serve('GET', /^\/api\/daily-sheets(\?|$)/, (match) => {
+    const query = new URL(match.input, 'http://t02.test').searchParams
+    const isT2DepartmentDay = query.get('department') === DEPARTMENT_ID
+      && query.get('date') === DEFAULT_DATE
+      && query.get('site') === 'JPMC'
+      && query.get('page') === '1'
+      && query.get('limit') === '50'
+    if (prepareMissingSheetOnT2Read && isT2DepartmentDay) {
+      prepareMissingSheetOnT2Read = false
+      dailySheetRowsReply = [DAILY_SHEET_ROW]
+    }
+    const rows = dailySheetRowsReply.map((row) => approvalReply.sheet_status === 'open'
+      ? row
+      : { ...row, status: approvalReply.sheet_status })
+    const statusCounts = { open: 0, supervisor_signed: 0, client_signed: 0, locked: 0 }
+    for (const row of rows) {
+      switch (row.status) {
+        case 'open': statusCounts.open += 1; break
+        case 'supervisor_signed': statusCounts.supervisor_signed += 1; break
+        case 'client_signed': statusCounts.client_signed += 1; break
+        case 'locked': statusCounts.locked += 1; break
+      }
+    }
+    return {
+      body: {
+        rows,
+        total_row_count: rows.length,
+        totals: {
+          by_status: statusCounts,
+          headcount: rows.reduce((total, row) => total + row.headcount, 0),
+          actual: { seconds: rows.reduce((total, row) => total + row.actual.seconds, 0) },
+          exception_count: rows.reduce((total, row) => total + row.exception_count, 0),
+        },
       },
-    },
+    }
   })
   serve('GET', /^\/api\/daily-sheets\/[^/]+\/approval$/, { body: approvalReply })
   serve('GET', /^\/api\/daily-sheets\/unsigned-days(?:\?.*)?$/, {
@@ -672,7 +698,10 @@ function rowFor(jobNo: string): HTMLElement {
 // ── 1. suggested fill (spec.md §2.10 line 355, §5 line 464) ─────────────────────────────────
 
 describe('T-2 pre-loads the suggested fill from the server, not from a manual click', () => {
-  it('opens the department-day through the screen list request with department, date, site, page, and limit', async () => {
+  it('prepares a missing attendance day through T-2’s ordinary list request and enables sign/send for its preparer', async () => {
+    permissionsReply = ['attendance.attendance_record.manage', 'workflow.approval.act']
+    dailySheetRowsReply = []
+    prepareMissingSheetOnT2Read = true
     mount()
 
     const [listCall] = await waitFor(() => {
@@ -687,6 +716,12 @@ describe('T-2 pre-loads the suggested fill from the server, not from a manual cl
     expect(query.get('site')).toBe('JPMC')
     expect(query.get('page')).toBe('1')
     expect(query.get('limit')).toBe('50')
+
+    await waitFor(() => expect(dailySheetRowsReply).toHaveLength(1))
+    const status = await screen.findByTestId(TESTIDS.t2.status)
+    expect(status.textContent).toContain('مفتوح')
+    const sendButton = screen.getByTestId(TESTIDS.t2.signOff) as HTMLButtonElement
+    await waitFor(() => expect(sendButton.disabled).toBe(false))
   })
 
   it('asks POST /api/attendance/suggest for the sheet\'s own date on open, and renders its answer without anyone touching «تحميل المقترح التلقائي»', async () => {

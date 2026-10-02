@@ -500,6 +500,46 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       expect(await countSheets()).toBe(1)
     })
 
+    it('the ordinary T-2 request prepares an attendance day once across concurrent opens and returns the same id on repeat', async () => {
+      const org = await seedOrgFixture()
+      const departmentId = org.openDepartmentId
+      const contract = await seedContractFixture({ siteId: org.siteId, departmentId })
+      await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId,
+        entryDate: DAY,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+      })
+      const { agent } = await app.asStaff()
+      const path = `/api/daily-sheets?department=${departmentId}&date=${DAY}&site=${org.siteId}&page=1&limit=50`
+
+      expect(await countSheets(), 'attendance exists, but T-2 has not prepared its sheet yet').toBe(0)
+      const [first, second] = await Promise.all([agent.get(path), agent.get(path)])
+      assertSanity(first, [200])
+      assertSanity(second, [200])
+      const firstBody = first.body as ListDailySheetsResponse
+      const secondBody = second.body as ListDailySheetsResponse
+      expect(firstBody.rows).toHaveLength(1)
+      expect(secondBody.rows).toHaveLength(1)
+      const prepared = firstBody.rows[0] as DailySheetListRow
+      expect(secondBody.rows[0]?.id, 'concurrent screen opens resolve the unique department-day row').toBe(prepared.id)
+      expect(prepared).toMatchObject({
+        department_id: departmentId,
+        site_id: org.siteId,
+        sheet_date: DAY,
+        status: 'open',
+        headcount: 1,
+        actual: { seconds: 28_800 },
+      })
+      expect(await countSheets(), 'ON CONFLICT keeps concurrent requests at one row').toBe(1)
+
+      const repeated = await agent.get(path)
+      assertSanity(repeated, [200])
+      expect((repeated.body as ListDailySheetsResponse).rows.map((row) => row.id)).toEqual([prepared.id])
+      expect(await countSheets()).toBe(1)
+    })
+
     it('every shape without BOTH department and date is a pure read: site/date, a range, department/from_date and date alone write NOTHING', async () => {
       const org = await seedOrgFixture()
       const departmentId = org.openDepartmentId
@@ -525,16 +565,25 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
     it('a `signed_sheet.read`-ONLY session (T-9\'s code) asking T-2\'s shape gets the pure read — empty, zero totals, nothing written — and, once a row exists, that row', async () => {
       const org = await seedOrgFixture()
       const departmentId = org.openDepartmentId
+      const contract = await seedContractFixture({ siteId: org.siteId, departmentId })
+      await seedAttendanceRecordFixture({
+        employmentContractId: contract.id,
+        departmentId,
+        entryDate: DAY,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+      })
       const reader = await app.asStaffWith(['attendance.signed_sheet.read'])
+      const path = `/api/daily-sheets?department=${departmentId}&date=${DAY}&site=${org.siteId}&page=1&limit=50`
 
-      const before = await reader.agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      const before = await reader.agent.get(path)
       assertSanity(before, [200])
       expect((before.body as ListDailySheetsResponse).rows).toEqual([])
       expect((before.body as ListDailySheetsResponse).totals).toEqual(EMPTY.totals)
       expect(await countSheets(), 'a reader must not mint sheets (PD-323 a)').toBe(0)
 
       const seeded = await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: DAY })
-      const after = await reader.agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY}`)
+      const after = await reader.agent.get(path)
       assertSanity(after, [200])
       expect(idsOf(after.body as ListDailySheetsResponse)).toEqual([seeded.id])
       expect(await countSheets()).toBe(1)
@@ -797,7 +846,9 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
         // the table untouched — PD-305's shape (a write that names a foreign row), never an
         // empty 200 that minted a sheet in the wrong entity and never a 403 that leaks it.
         const before = await countSheets()
-        const created = await foreign.agent.get(`/api/daily-sheets?department=${departmentId}&date=${DAY_BEFORE}`)
+        const created = await foreign.agent.get(
+          `/api/daily-sheets?department=${departmentId}&date=${DAY_BEFORE}&site=${org.siteId}&page=1&limit=50`,
+        )
         expect(created.status, `never 403 (PD-164) — got ${created.status} (${created.text})`).not.toBe(403)
         expect(created.status, `a foreign department is one that does not exist — got ${created.status} (${created.text})`).toBe(404)
         const envelope = created.body as ErrorEnvelope

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { ListDailySheetsResponse } from '@tajwal/contracts'
 import { ownerPool } from '../../setup.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -67,6 +68,62 @@ describe('R · signed daily-sheet routing', () => {
       [sheet.id],
     )
     expect(afterCompletion[0]?.n).toBe(2)
+  })
+
+  it('prepares an attendance-backed sheet through T-2 and sends that same sheet into its configured chain', async () => {
+    const world = await seedRoutingWorld(app)
+    const previous = world.sheets[0]!
+    await ownerPool().query('DELETE FROM daily_sheet WHERE id = $1', [previous.id])
+    const { rows: before } = await ownerPool().query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+      [world.org.openDepartmentId, previous.entryDate],
+    )
+    expect(before[0]?.count, 'the attendance record exists without a daily sheet').toBe(0)
+
+    const path = `/api/daily-sheets?department=${world.org.openDepartmentId}&date=${previous.entryDate}` +
+      `&site=${world.org.siteId}&page=1&limit=50`
+    const firstRead = await world.preparer.agent.get(path)
+    expect(firstRead.status, firstRead.text).toBe(200)
+    const rows = (firstRead.body as ListDailySheetsResponse).rows
+    expect(rows).toHaveLength(1)
+    const sheet = rows[0]!
+    expect(sheet).toMatchObject({
+      department_id: world.org.openDepartmentId,
+      site_id: world.org.siteId,
+      sheet_date: previous.entryDate,
+      status: 'open',
+      actual: { seconds: 28_800 },
+    })
+
+    const secondRead = await world.preparer.agent.get(path)
+    expect((secondRead.body as ListDailySheetsResponse).rows.map((row) => row.id)).toEqual([sheet.id])
+    const { rows: stored } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+      [world.org.openDepartmentId, previous.entryDate],
+    )
+    expect(stored).toEqual([{ id: sheet.id }])
+
+    const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null,
+      note: null,
+      route: [world.final.id],
+    })
+    expect(sign.status, sign.text).toBe(200)
+    const { rows: instances } = await ownerPool().query<{
+      state: string
+      current_station_id: string | null
+      chain_id: string
+      cycle: number
+    }>(
+      'SELECT state, current_station_id, chain_id, cycle FROM approval_instance WHERE daily_sheet_id = $1',
+      [sheet.id],
+    )
+    expect(instances).toEqual([{
+      state: 'at_station',
+      current_station_id: world.final.id,
+      chain_id: world.chain.chainId,
+      cycle: 1,
+    }])
   })
 
   it('Re-pinned by PD-652: a rotating final station completes on its first approval', async () => {
