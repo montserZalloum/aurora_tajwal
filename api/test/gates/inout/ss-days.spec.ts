@@ -207,4 +207,24 @@ describe('PD-673 §12.3 · the exempt predicate and SS day counting', () => {
     ).toBe(0)
     expect(assessment.covered).toBe(false)
   })
+  it('PD-673 §12.3: an exempt person WITH attendance records counts each date once — the halves are a union, never a sum', async () => {
+    // Regression (orchestrator, WS-X2 review): ssDayCount added the record-rule count to the
+    // exempt half, so a month of 31 employed days plus a few records read > 31 and the
+    // ss_assessment_aggregated_days CHECK (0..31) aborted the run.
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES })
+    const month = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      fingerprintExempt: true,
+      hireDate: `${PERIOD}-01`,
+      workedDays: [3, 4, 5],
+    })
+
+    const assessment = await assess(month)
+
+    expect(assessment.aggregated_days, 'every employed May date, each counted once').toBe(31)
+    expect(assessment.covered).toBe(true)
+  })
 })

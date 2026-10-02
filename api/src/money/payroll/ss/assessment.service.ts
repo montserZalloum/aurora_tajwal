@@ -229,11 +229,11 @@ async function ssDayCount(
 
   // (a) the record rule, verbatim from the count this replaces.
   const { rows } = await queryable().query<{
-    days: string;
+    dates: string[] | null;
     contract_ids: string[] | null;
     statement_ids: string[] | null;
   }>(
-    `SELECT COUNT(DISTINCT ar.entry_date)::text AS days,
+    `SELECT array_agg(DISTINCT ar.entry_date::text) AS dates,
             array_agg(DISTINCT ar.employment_contract_id)
               FILTER (WHERE ar.employment_contract_id IS NOT NULL) AS contract_ids,
             array_agg(DISTINCT pp.import_batch_id)
@@ -279,7 +279,10 @@ async function ssDayCount(
         { employmentContractIds: exemptContractIds, from: start, to: end },
       );
       for (const fact of facts) {
-        // §12.3b — every employed day, rest and public holiday included, EXCEPT unpaid leave.
+        // §12.3b — every employed day, rest and public holiday included, EXCEPT unpaid leave —
+        // and only on a date where THIS contract passes the dated predicate (a policy change
+        // mid-month leaves the other dates attendance-based, counted by (a)).
+        if (verdicts.get(`${fact.employment_contract_id}|${fact.date}`)?.exempt !== true) continue;
         if (fact.status === "not_employed") continue;
         if (fact.status === "leave" && fact.leave_paid === false) continue;
         exemptDates.add(fact.date);
@@ -316,9 +319,11 @@ async function ssDayCount(
     }
   }
 
-  const all = new Set<string>([...exemptDates, ...entitledDates]);
+  // ONE set of distinct dates: a date counted by the record rule AND by the exempt or entitled
+  // half is one SS day, never two (the sum overflowed aggregated_days' 0..31 CHECK).
+  const all = new Set<string>([...(recordRow?.dates ?? []), ...exemptDates, ...entitledDates]);
   return {
-    days: Number(recordRow?.days ?? "0") + all.size,
+    days: all.size,
     contractIds: recordRow?.contract_ids ?? [],
     statementIds: [...statements].toSorted(),
   };
