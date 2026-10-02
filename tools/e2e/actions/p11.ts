@@ -91,10 +91,15 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
         text: row.stateText,
       }
     })
+    const noChainSummary = page.getByTestId('p11-no-chain-summary')
+    const noChainSummaryText = await noChainSummary.count()
+      ? (await noChainSummary.innerText()).replace(/\s+/g, ' ').trim()
+      : null
     return {
       status: (await page.getByTestId('p11-status').innerText()).trim(),
       blockers,
       approvalBlockers: withStates,
+      noChainSummaryText,
       paymentRun: (await page.getByTestId('p11-payment-run-readiness').innerText().catch(() => '')).trim(),
     }
   })
