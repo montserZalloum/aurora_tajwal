@@ -25,7 +25,8 @@ import { useMe } from '../../api/auth'
 import { useAllDepartments, useClients, useSites } from '../../api/org'
 import { useJobTitles, useLookup } from '../../api/lookups'
 import { useTags } from '../../api/tags'
-import { usePersons } from '../../api/identity'
+import { usePersons, useReasonCodes } from '../../api/identity'
+import { exemptStandardPolicyWarning } from '../../lib/exempt-conflicts'
 import { GroupBox } from './rule-editor/ConditionBuilder'
 import type { Catalogues } from './rule-editor/ConditionBuilder'
 import { ParamsForm } from './rule-editor/ParamsForm'
@@ -102,6 +103,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const kind = watch('kind')
   const templateId = watch('templateId')
   const watchedPriority = watch('priority')
+  const parameters = watch('parameters')
 
   const templatesQuery = useRuleTemplates(kind)
   const templates = templatesQuery.data?.rows ?? []
@@ -233,6 +235,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const scopeLevel = useMemo(() => scopeLevelOf(targeting), [targeting])
   const scopeName = SCOPE_NAME_BY_LEVEL[scopeLevel]
 
+  /**
+   * PD-673 R9 / study §12.0b — the A-9/A-10 half of the exempt predicate, the one clause
+   * the E-2/E-3 write guard deliberately cannot judge: a POLICY is dated and
+   * rule-resolved, so a person file cannot know it, but a rule editor is exactly the place
+   * it is being written.
+   *
+   * It is a WARNING and not a refusal, and the distinction is the owner's (§12.0b): saving
+   * `standard` over the exempt cohort is a legitimate configuration that the operator may
+   * genuinely intend. What is refused is saving it SILENTLY — so the reason is mandatory
+   * and the save is gated until one is chosen, which is also what the server demands
+   * (`assertExemptPolicyConflictReasoned` → `ReasonRequired`).
+   */
+  const exemptPolicyWarning = exemptStandardPolicyWarning(kind, parameters, targeting)
+  const [exemptPolicyReasonId, setExemptPolicyReasonId] = useState('')
+  const ruleReasonsQuery = useReasonCodes('rules-reasons')
+  const ruleReasons = ruleReasonsQuery.data?.rows ?? []
+
   // INV-15: only an ACTIVATED set (active, and whatever it became after — superseded,
   // retired) is frozen by the database trigger; draft and dry_run_ready still accept
   // writes. DS-59's job is to make that legible before anyone types.
@@ -301,7 +320,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       notes: values.notes.trim() || undefined,
     }
     saveRule.mutate(
-      { ruleSetId: setId, rule },
+      {
+        ruleSetId: setId,
+        rule,
+        // Sent only when the warning is up, so an unrelated rule never carries a reason
+        // the audit trail would then read as its justification.
+        ...(exemptPolicyWarning ? { reasonCodeId: exemptPolicyReasonId } : {}),
+      },
       {
         onSuccess: () => setTargetingDirty(false),
         onError: (err) => {
@@ -314,7 +339,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   })
 
-  const saveDisabled = isLocked || saveRule.isPending || conditions.length === 0 || !setId
+  // Gated on the reason ONLY while the warning is up, so every other rule saves exactly
+  // as it did before §12.0b existed.
+  const saveDisabled =
+    isLocked || saveRule.isPending || conditions.length === 0 || !setId
+    || (exemptPolicyWarning && exemptPolicyReasonId.trim() === '')
 
   return (
     <Page
@@ -537,6 +566,50 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Button>
               {conditions.length === 0 && !isLocked && (
                 <p className="text-[10px] text-slate-500 mt-1">أضف شرط استهداف واحداً على الأقل قبل الحفظ.</p>
+              )}
+              {/*
+                PD-673 R9 / §12.0b A-9/A-10. The warning is placed next to the save control
+                because it is a condition ON SAVING, not a note about the rule: it appears
+                the moment the three clauses align and it blocks the save until a reason is
+                chosen, which is the same shape as the SS-pot warning the plan names as its
+                precedent. The picker is a `Select` of referenceable reason codes, never a
+                free-text box — the server's `assertReferenceable('rules-reasons', …)` would
+                reject a typed string as a note while accepting it as a reference.
+              */}
+              {exemptPolicyWarning && !isLocked && (
+                <Callout
+                  tone="amber"
+                  icon={<AlertTriangle className="w-4 h-4" />}
+                  title="هذه السياسة تُبقي المعفى من البصمة على احتساب ساعاته"
+                  data-testid={TESTIDS.a10.exemptPolicyWarning}
+                >
+                  <p>
+                    حفظ سياسة غير «راتب ثابت بلا عمل إضافي» لفئة «معفى من البصمة» يجعل كل عقد شهري
+                    لدى هؤلاء الموظفين خارج شرط الأجر الشهري الثابت، فيُحسب أجره من ساعات حضوره.
+                    إن كان ذلك مقصودًا فاذكر السبب؛ وإن لم يكن فاختر سياسة الراتب الثابت.
+                  </p>
+                  <div className="mt-2">
+                    <Field label="سبب الحفظ" required hint="يُسجَّل في سجل التدقيق مع القاعدة">
+                      <Select
+                        data-testid={TESTIDS.a10.exemptPolicyReason}
+                        value={exemptPolicyReasonId}
+                        onChange={(e) => setExemptPolicyReasonId(e.target.value)}
+                        className="font-bold"
+                      >
+                        <option value="">— اختر السبب —</option>
+                        {ruleReasons.map((row) => (
+                          <option key={row.id} value={row.id}>{row.name_ar}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    {ruleReasonsQuery.truncated && (
+                      <p className="text-[10px] text-amber-700 mt-1">قائمة الأسباب مقتطعة — راجع الدليل المرجعي.</p>
+                    )}
+                    {ruleReasonsQuery.isError && (
+                      <p className="text-[10px] text-red-700 mt-1">تعذّر تحميل أسباب القواعد — لا تحفظ القاعدة قبل ظهورها.</p>
+                    )}
+                  </div>
+                </Callout>
               )}
             </Card>
           </div>

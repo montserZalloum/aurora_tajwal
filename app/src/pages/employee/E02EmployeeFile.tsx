@@ -27,6 +27,7 @@ import {
 } from '../../api/identity'
 import { useMe } from '../../api/auth'
 import { messageOf } from '../../lib/api-errors'
+import { exemptRefusalAr } from '../../lib/exempt-conflicts'
 import { todayIso } from '../../lib/iso-date'
 import { saveFile } from '../../lib/save-file'
 import { PersonTags } from './E02/PersonTags'
@@ -386,6 +387,32 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const loaded = person.data
+
+  /**
+   * PD-673 R9 / §12.0b — the write-time half of the exempt predicate, PREDICTED so the
+   * operator is warned before the save rather than only after the refusal.
+   *
+   * This is the same one clause the server judges (`pay_rate_kind = 'monthly'`, and only
+   * that clause: the resolved policy is dated and rule-resolved, so a file screen cannot
+   * know it — which is exactly why the policy half lives in the data-quality list and in
+   * the A-9/A-10 rule warning instead). Reading it off the contracts this screen ALREADY
+   * loads keeps the warning and the refusal in agreement about WHICH contracts are the
+   * problem, instead of two answers derived from two reads.
+   *
+   * ONLY the flag being switched ON is predicted, matching the guard
+   * (`fingerprint-exempt-write-guard.ts` returns early unless the write turns it on): a
+   * person already flagged and already in conflict must still be able to edit every other
+   * field, so a standing warning on an unchanged flag would forbid work the server allows.
+   */
+  const nonMonthlyContracts = useMemo(
+    () =>
+      form?.fingerprint_exempt === true && loaded?.fingerprint_exempt === false
+        ? (contracts.data?.rows ?? []).filter((c) => c.pay_rate_kind !== 'monthly')
+        : [],
+    // `contracts.data` rather than the `contractRows` shorthand: that is a fresh `[]` on
+    // every render the query is empty, so a dependency on it would defeat the memo.
+    [form?.fingerprint_exempt, loaded?.fingerprint_exempt, contracts.data],
+  )
   const contractLabel = (contract: EmploymentContractRow) => [
     contract.person_name_ar ?? loaded?.name_ar,
     contract.job_title_ar,
@@ -595,8 +622,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Callout tone="slate" title="جارٍ التحميل…">يُقرأ ملف الموظف من الخادم.</Callout>
           )}
           {updatePerson.isError && (
-            <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ">
-              {messageOf(updatePerson.error)}
+            <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="رفض الخادم الحفظ" data-testid={TESTIDS.e2.error}>
+              {/*
+                PD-673 R9 / §12.0b: the exempt refusal names the contracts that make it
+                impossible and states the two-step remedy, which the server's own one-line
+                Arabic does not. Chosen BY ERROR CODE, never by `messageEn` — and falling
+                back to the server's Arabic for every other code, so this callout stays
+                the one place a save refusal is rendered.
+              */}
+              {exemptRefusalAr(updatePerson.error) ?? messageOf(updatePerson.error)}
             </Callout>
           )}
           {changedReasoned.length > 0 && activeTab !== 'disbursement' && (
@@ -827,6 +861,40 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                         راتب شهري ثابت، <strong>بدون احتساب عمل إضافي</strong>، <strong>بدون استحقاق بدل راحة أسبوعية</strong>،
                         وتُعتبر أي ساعات مقترحة للتوثيق والفوترة فقط.
                       </p>
+                      {/*
+                        PD-673 R9 / §12.0b. The precondition the old copy never stated: the
+                        exemption is a statement about PAY, so it needs a monthly fixed
+                        contract underneath it. Stated here because the box is the control
+                        that sets it, and a refusal discovered only after pressing «حفظ»
+                        teaches the operator nothing about which of their contracts to fix.
+                      */}
+                      <p className="text-[11px] text-purple-900/80 leading-relaxed" data-testid={TESTIDS.e2.exemptRequirement}>
+                        لا يُعتمد هذا التصنيف إلا لمن يعمل بأجر شهري ثابت. من يعمل بأجر يومي أو بالساعة يُحسب أجره من
+                        ساعات حضوره، فلا ينطبق عليه الإعفاء من البصمة.
+                      </p>
+                      {nonMonthlyContracts.length > 0 && (
+                        <Callout
+                          tone="amber"
+                          icon={<AlertTriangle className="w-4 h-4" />}
+                          title="لن يُحفظ التغيير — التصنيف لا ينطبق على هذا الموظف"
+                          data-testid={TESTIDS.e2.exemptWarning}
+                        >
+                          <p>
+                            لدى الموظف عقد{' '}
+                            <strong>
+                              {nonMonthlyContracts
+                                .map((c) => PAY_RATE_KIND_AR[c.pay_rate_kind] ?? 'بأجر غير شهري')
+                                .filter((label, index, all) => all.indexOf(label) === index)
+                                .join('، ')}
+                            </strong>
+                            ، والإعفاء من البصمة يتطلب أجرًا شهريًا ثابتًا.
+                          </p>
+                          <p className="mt-1">
+                            إن كان الموظف يعمل بأجر غير شهري فعلًا: امسح هذه العلامة وأبقِه على الحضور بالبصمة.
+                            وإن كان يجب أن يكون معفى: عدّل أجره في صفحة عقوده أولًا، ثم عد إلى هنا.
+                          </p>
+                        </Callout>
+                      )}
                     </div>
                   </Card>
                 </>

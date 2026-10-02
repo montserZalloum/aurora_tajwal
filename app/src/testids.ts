@@ -96,6 +96,8 @@ export const TESTIDS = {
     parameterRow: 'a10-row', parameterCell: 'a10-cell', parameterValue: 'a10-parameter-value', parameterField: 'a10-parameter-field',
     addParameterRow: 'a10-add-parameter-row', removeParameterRow: 'a10-remove-parameter-row',
     archiveDialog: 'dialog-archive-rule',
+    // PD-673 R9 / §12.0b A-9/A-10 — the warning and the reason it makes mandatory.
+    exemptPolicyWarning: 'a10-exempt-policy-warning', exemptPolicyReason: 'a10-exempt-policy-reason',
   },
   a11: {
     row: 'a11-row', profileSearch: 'a11-profile-search', clone: 'a11-clone', parameters: 'a11-parameters',
@@ -173,6 +175,9 @@ export const TESTIDS = {
     documentTitle: 'e2-document-title', documentKind: 'e2-document-kind', documentExpires: 'e2-document-expires', error: 'e2-error',
     documentFile: 'e2-document-file', uploadDocument: 'e2-upload-document', documentsPager: 'e2-documents-pager',
     adminNotes: 'e2-admin-notes', tagSelect: 'e2-tag-select', tagDialog: 'dialog-employee-tag', downloadDocument: 'e2-download-document',
+    // PD-673 R9 / §12.0b — the exempt flag's precondition, stated where the box is, and
+    // the pre-save warning that predicts the 422 from the contracts this screen loads.
+    exemptRequirement: 'e2-exempt-requirement', exemptWarning: 'e2-exempt-warning',
   },
   e3: {
     personSearch: 'e3-person-search', contractSearch: 'e3-contract-search', row: 'e3-row', link: 'e3-link',
@@ -186,6 +191,10 @@ export const TESTIDS = {
     submitAdd: 'e3-submit-add', submitAmend: 'e3-submit-amend', confirmClose: 'e3-confirm-close',
     addDialog: 'dialog-add-contract', amendDialog: 'dialog-amend-contract', closeDialog: 'dialog-close-contract',
     error: 'e3-error',
+    // PD-673 R9 / §12.0b — the per-contract exempt verdict column and the data-quality
+    // remediation list, both read from GET /contracts/exempt-conflicts on the same as_of.
+    exemptVerdict: 'e3-exempt-verdict', exemptConflicts: 'e3-exempt-conflicts',
+    exemptConflictRow: 'e3-exempt-conflict-row', exemptConflictsEmpty: 'e3-exempt-conflicts-empty',
     // E2E-R02-003 — recurring contract allowances.
     allowances: 'e3-allowances', allowancesDialog: 'dialog-e3-allowances', allowanceRow: 'e3-allowance-row',
     addAllowance: 'e3-add-allowance', allowanceScope: 'e3-allowance-scope', allowanceAmount: 'e3-allowance-amount',
