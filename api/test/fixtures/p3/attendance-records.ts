@@ -937,7 +937,7 @@ async function resolveQueueSlaForFixture(
   const row = rows[0]
   // NO `48` LITERAL ANYWHERE (PD-122: `resolveQueueSla()` is the ONE place the fallback is
   // applied). With no rule layer seeded the fallback is the TEMPLATE SCHEMA'S OWN defaults,
-  // put through the same function — which is how `queue_sla`'s two blocking kinds keep their
+  // put through the same function — which is how `queue_sla`'s blocking kinds keep their
   // `blocks_close = true` even here. A spec asserting the RESOLVED SLA (queue-sla-escalation,
   // queue-actions, person-day-alerts) must call `seedAttendanceRuleLayer()` first, or it is
   // asserting against the contract's defaults rather than against a rule anybody activated.

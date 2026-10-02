@@ -92,7 +92,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * ## Boundary (PD-152, `DECISIONS.md:350`; R-40) — do not re-prove what is already landed or
  * already owned by a sibling in this same wave
  *
- * `queue-sla-per-kind.spec.ts` (LANDED, green) owns the full twenty-kind `blocks_close` table.
+ * `queue-sla-per-kind.spec.ts` (LANDED, green) owns the `blocks_close` table for every queue kind.
  * `queue-sla-escalation.spec.ts` (this same wave — read in full before writing this file) owns
  * `due_at`, `escalates_to_role_id`, `queue_sla_rule_id`, the hourly escalation JOB
  * (`escalateOverdueQueueItems`), and the ruling that a deferral never moves `due_at`. Neither

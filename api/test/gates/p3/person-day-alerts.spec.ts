@@ -85,10 +85,10 @@ import { ownerPool } from '../../setup.js'
  *
  * **PD-152/R-40 (`DECISIONS.md:350`) — two boundaries.**
  *   · This file READS `blocks_close` and never re-proves `queue-sla-per-kind.spec.ts` (landed),
- *     which owns the per-kind table for all twenty queue kinds
+ *     which owns the per-kind table for all queue kinds
  *     (`queue-sla-per-kind.spec.ts:74-84`) and already shows neither person-day kind is in
- *     `QUEUE_KINDS_BLOCKING_CLOSE` (`queue_sla.ts:76-79`: `unauthorised_overtime`,
- *     `negative_rest_gap` only).
+ *     `QUEUE_KINDS_BLOCKING_CLOSE` (`queue_sla.ts`): neither person-day kind is one of the
+ *     close blockers.
  *   · **"critical" is the alert's SEVERITY, never its effect on closing a month.**
  *     `record.ts:767-772` — moved from PD-152's own citation of `record.ts:666-671`, reported
  *     here rather than silently reused — defaults BOTH person-day kinds' `blocks_close` to

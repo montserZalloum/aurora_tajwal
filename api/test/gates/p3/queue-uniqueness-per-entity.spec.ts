@@ -14,7 +14,7 @@ import { seedSecondLegalEntity, type SecondLegalEntity } from '../../support/app
  * on `(kind, subject_key) WHERE status <> 'resolved'` — NO entity column — and
  * `cleaning/review-queue-writer.ts:85` INSERTs `ON CONFLICT (kind, subject_key) WHERE status
  * <> 'resolved' DO NOTHING` against it. `subject_key` is `md5(subject_ref::text)` (`0302:60`)
- * and `SUBJECT_REF_KEYS` carries no entity for any of the twenty kinds, so an open item in
+ * and `SUBJECT_REF_KEYS` carries no entity for any queue kind, so an open item in
  * entity 2 SUPPRESSES entity 1's INSERT, and a caller that re-reads by subject gets a FOREIGN
  * row id (PD-251's own words). The fix is an index on `(legal_entity_id, kind, subject_key)`
  * AND the matching `ON CONFLICT` target, in ONE commit — either alone is a 42P10 on every

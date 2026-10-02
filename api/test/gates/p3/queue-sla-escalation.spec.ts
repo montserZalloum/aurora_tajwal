@@ -68,8 +68,8 @@ import { ownerPool } from '../../setup.js'
  * ## Boundary (PD-152; the queue-and-authorisation wave's own R-40 principle)
  *
  * `queue-sla-per-kind.spec.ts` has landed and is green. It owns the per-kind `blocks_close`
- * table in full — that ONE resolved rule answers all twenty kinds, that exactly
- * `unauthorised_overtime` and `negative_rest_gap` block, and that `review_queue_kind` is not a
+ * table in full — that ONE resolved rule answers every queue kind, that the seven declared
+ * blockers stop close, and that `review_queue_kind` is not a
  * targeting attribute (`gate.md:70`, PD-122). This file reads `blocks_close` for gate.md:63's
  * own two named examples ONLY and never iterates `QUEUE_KINDS` or re-proves that table.
  *
@@ -213,7 +213,7 @@ describe('queue-sla-escalation · the clock on a review item, and the job that r
   })
 
   it('blocks_close reads true for unauthorised_overtime and false for unpaired_punch, by default (gate.md:63) — two examples, never the full table (PD-152 boundary)', async () => {
-    // `queue-sla-per-kind.spec.ts` (landed, green) owns the full twenty-kind table. This test
+    // `queue-sla-per-kind.spec.ts` (landed, green) owns the full queue-kind table. This test
     // reads gate.md:63's own two named kinds only, through the identical creation path, and
     // never iterates `QUEUE_KINDS`.
     const blocking = await seedReviewQueueItemFixture({

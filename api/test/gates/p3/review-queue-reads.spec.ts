@@ -37,11 +37,10 @@ import { expectPagedList } from '../../support/paging.js'
  * ## What this file is really guarding
  *
  *   1. **The rail's three properties** (`tasks.md` P3-T26; `queue.ts:670-696`): it counts
- *      ALL TWENTY `QUEUE_KINDS`, in that order; it is scoped by the CALLER and explicitly
+ *      every `QUEUE_KINDS` entry, in that order; it is scoped by the CALLER and explicitly
  *      NOT by the `?kind=` filter beside it («a rail that honoured its own selection would
- *      empty every bar but the one the user just clicked»); and the fifteen phase-3 kinds
- *      plus the two landed phase-4 classification kinds are drawn `detector_shipped: true`
- *      while the three not-yet-shipped kinds are `false`, rather than omitted (P4-FIX-07).
+ *      empty every bar but the one the user just clicked»); detector availability follows
+ *      the shipped-kind set, while undetected kinds remain visible grey (P4-FIX-07).
  *      Every SLA number on a rail entry comes from the RESOLVED `queue_sla` rule — asserted
  *      against what `seedReviewQueueItemFixture` itself resolved (`sla`, `queueSlaRuleId` —
  *      the fixture's own reader over the `rule` row, never `resolveQueueSla()`), and never
@@ -95,7 +94,7 @@ import { expectPagedList } from '../../support/paging.js'
  * ## Boundary (PD-152)
  *
  * `queue-actions.spec.ts` owns the four POST actions; `queue-sla-per-kind.spec.ts` owns the
- * twenty-kind `blocks_close` table; `queue-sla-escalation.spec.ts` owns `due_at` and the
+ * `blocks_close` table for every queue kind; `queue-sla-escalation.spec.ts` owns `due_at` and the
  * hourly job. None of that is re-proved here. This file owns the two READS and nothing else.
  *
  * ## `seedAttendanceRuleLayer()` is called INSIDE each test that reads a rail number
@@ -195,9 +194,8 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
         unassigned: 2,
       })
 
-      // The rail: all twenty, in QUEUE_KINDS order, the fifteen phase-3 kinds and the two
-      // landed phase-4 classification kinds shipped, the three not-yet-shipped kinds greyed
-      // (P4-FIX-07).
+      // The rail contains every registered queue kind in QUEUE_KINDS order. Detector
+      // availability comes from SHIPPED_QUEUE_KINDS, so undetected kinds remain visible grey.
       expect(body.kinds.map((entry) => entry.kind)).toEqual([...QUEUE_KINDS])
       for (const entry of body.kinds) {
         expect(entry.detector_shipped, entry.kind).toBe(SHIPPED_QUEUE_KINDS.has(entry.kind))

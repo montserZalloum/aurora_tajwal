@@ -72,7 +72,7 @@ describe('GET /api/review-queue — T-7 category availability (P4-FIX-07)', () =
     expect(response.status, response.text).toBe(200)
     const body = response.body as ReviewQueueListResponse
 
-    // The rail still draws all twenty, in `QUEUE_KINDS` order (P3-T26's own property).
+    // The rail still draws every registered kind in `QUEUE_KINDS` order (P3-T26's own property).
     expect(body.kinds.map((entry) => entry.kind)).toEqual([...QUEUE_KINDS])
 
     // THE FALSIFIER: the entire per-kind shipment state, compared as one mapping. The current
