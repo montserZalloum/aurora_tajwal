@@ -66,6 +66,33 @@ export const gracePolicyParameters = z.strictObject({
   /** §2.6: how far back the pairer will look for an open check-in. */
   pairing_window_hours: z.int().min(1).max(48).default(20),
   /**
+   * PD-673 R1 / study §16's SHIFT-GROUPING tolerance: how far past its own roster window a
+   * check-in may fall and still belong to that window's roster day. The rule is one
+   * deterministic function (`segments/shift-grouping.ts`) that every writer of a segment's
+   * `entry_date` uses — pairing, T-6 and manual capture — so a split shift and a night
+   * segment land on ONE entry date instead of each taking its own IN date (§16: today every
+   * pair takes its own, which splits `22:00–02:00 + 03:00–06:00` across two days).
+   *
+   * 2 h is a late arrival to a 02:00 night shift, not the start of another shift. It lives
+   * here beside the cleaning windows for the reason they do: it is a site-local tolerance a
+   * supervisor argues about, and this kind already resolves per contract through the system
+   * rule set. DEFAULTED, so every rule set seeded before this key existed keeps resolving —
+   * the omission falls back to the default rather than becoming a hole.
+   */
+  shift_grouping_tolerance: z.int().min(0).max(12).default(2),
+  /**
+   * PD-673 R1 / study §16's split-break ceiling: when no roster window claims a check-in, a
+   * segment joins the PREVIOUS segment's roster day when its check-in lands within this many
+   * hours of that segment's check-out. It is what carries a second, roster-less segment onto
+   * the day the first one opened.
+   *
+   * 4 h is the corpus's longest real break between two segments of one shift (a long lunch
+   * on a 12-hour day, a `22:00–02:00 + 03:00–06:00` night with a longer handover), and
+   * `pairing_window_hours` above it is deliberately NOT reused: a break that long is a
+   * different shift, and a default of 20 h would glue two separate days together.
+   */
+  split_break_max: z.int().min(0).max(12).default(4),
+  /**
    * §2.13/§2.17 (PD-546): how far a FINISHED contract-month's actual hours may sit from its
    * roster hours, or from its share of the client-declared hours, before the detector raises
    * a `roster_mismatch` item. Whole hours per contract-month, strict `>` (PD-311). T-13

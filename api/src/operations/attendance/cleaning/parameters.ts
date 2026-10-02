@@ -31,6 +31,15 @@ export type CleaningParameters = {
   noisePairMinutes: number
   maxSpanHours: number
   pairingWindowHours: number
+  /**
+   * PD-673 §16's shift-grouping tolerances, handed straight to the one grouping function.
+   * They live on this type rather than being re-resolved by the machine so a pairing run
+   * reads ONE rule set per batch — the same resolution that gave the windows the pairing
+   * window, so the segment's day and its span ceiling can never come from two different
+   * rule sets.
+   */
+  shiftGroupingToleranceHours: number
+  splitBreakMaxHours: number
   /** Null when the PRD default was used — `CleaningActionRow.rule_id`'s own doc. */
   ruleId: string | null
 }
@@ -61,6 +70,8 @@ function defaultCleaningParameters(): CleaningParameters {
     noisePairMinutes: defaults.noise_pair_minutes,
     maxSpanHours: defaults.max_span_hours,
     pairingWindowHours: defaults.pairing_window_hours,
+    shiftGroupingToleranceHours: defaults.shift_grouping_tolerance,
+    splitBreakMaxHours: defaults.split_break_max,
     ruleId: null,
   }
 }
@@ -90,6 +101,8 @@ export async function resolveCleaningParameters(batchId: string): Promise<Cleani
       noisePairMinutes: parsed.noise_pair_minutes,
       maxSpanHours: parsed.max_span_hours,
       pairingWindowHours: parsed.pairing_window_hours,
+      shiftGroupingToleranceHours: parsed.shift_grouping_tolerance,
+      splitBreakMaxHours: parsed.split_break_max,
       ruleId: resolution.rule.id,
     }
   } catch (error) {

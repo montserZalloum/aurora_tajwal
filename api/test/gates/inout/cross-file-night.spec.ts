@@ -13,7 +13,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
- * `gates/inout/cross-file-night.spec.ts` — PD-673 §17, the question the study flags as
+ * `gates/inout/cross-file-night.spec.ts` — PD-673 §17, the question the study flagged as
  * «inferred rather than observed».
  *
  * ## The question
@@ -62,7 +62,7 @@ describe('PD-673 · a night shift split across two device files still pairs (fli
     await seedAttendanceRuleLayer()
   })
 
-  it.fails('PD-673 xfail (flips in WS-C): an IN on file N and its OUT on file N+1 form ONE pair spanning midnight, with no open unpaired_punch left behind', async () => {
+  it('PD-673 §17 (flipped in WS-C): an IN on file N and its OUT on file N+1 form ONE pair spanning midnight, with no open unpaired_punch left behind', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
 
