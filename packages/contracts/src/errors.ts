@@ -333,6 +333,13 @@ export const DOMAIN_ERROR_CODES = {
   ContractNotEffective: 'ContractNotEffective',
   /** A from-to manual write intersects known attendance under another contract. 409. */
   AttendanceOverlap: 'AttendanceOverlap',
+  /**
+   * A typed or accepted segment overlaps an EFFECTIVE DEVICE segment (`device` or
+   * `device_repaired`) of the same person. 409, study R7 / PD-256 amended: a from-to
+   * correction no longer supersedes device evidence — superseding it is a T-6 act only, so the
+   * only admissible next move is the repair screen.
+   */
+  DeviceSegmentExists: 'DeviceSegmentExists',
   /** A manual write would put one person's same-day total above 24 hours. 422. */
   PersonDayOver24h: 'PersonDayOver24h',
   /**

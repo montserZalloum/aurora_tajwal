@@ -7,7 +7,8 @@ import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.j
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
 import { createPayableService } from '../records.factories.js'
-import { segmentOrigin } from '../segments/origin.js'
+import { segmentOrigin, originToSourceFlag } from '../segments/origin.js'
+import { entryDateForSegment } from '../segments/entry-date.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -335,18 +336,45 @@ export async function applyOfflineManualEntry(
     const acceptedSuggestion = !staleReference && input.accepted_suggestion === true
 
     if (input.in_at !== undefined && input.out_at !== undefined) {
-      const composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
+      let composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
+      // §16 (item 8): the typed segment's DAY is the grouping rule's answer, not the day the
+      // supervisor happened to open the dialog on. A `22:00` IN whose typed OUT is `06:00`
+      // belongs to the roster day the window opened even when the dialog was opened for the
+      // next day, and a segment typed after midnight inside that window JOINS the roster day
+      // rather than opening a second one — which is what makes a T-6 completion of the same
+      // night and this typed segment agree on `entry_date` instead of splitting one shift
+      // across two records.
+      //
+      // RECOMPOSING IS LOAD-BEARING. `composeFromTo` reads `out_at` RELATIVE to the day, so a
+      // `06:00` OUT is "next day" against 2026-08-02 and "same day" against 2026-08-01. When
+      // the rule moves the segment back one day, the clocks are re-resolved against that day so
+      // the supervisor's typed `22:00 → 06:00` keeps meaning the night they typed, instead of
+      // silently collapsing into a 8-hour same-day shift.
+      const grouping = await entryDateForSegment({ inAt: composed.inAt, personId: contract.personId })
+      const segmentEntryDate = grouping.entryDate
+      if (segmentEntryDate && segmentEntryDate !== input.entry_date) {
+        composed = composeFromTo(segmentEntryDate, input.in_at, input.out_at)
+      }
       manualInAt = composed.inAt
       manualOutAt = composed.outAt
       deviceSeconds = composed.deviceSeconds
 
       punchPairId = ulid()
       await tx.query(
+        // D2 (item 6): the origin of this row is ALWAYS one of the two human origins —
+        // `roster_suggestion_accepted` when the supervisor pressed «قبول», `supervisor_typed`
+        // when they typed the clocks — so `accepted_by`/`accepted_at` are written
+        // unconditionally, once WS-F arms 1150's `punch_pair_acceptance_is_recorded` for the
+        // cut-over day. `suggested_in_at`/`suggested_out_at` carry WHAT THE ROSTER PROPOSED:
+        // on an accepted suggestion they are the same clocks (acceptance requires the
+        // submitted segment to EQUAL the server's fresh suggestion), and on a typed write they
+        // stay NULL rather than claiming typed times were ever proposed.
         `INSERT INTO punch_pair
            (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
-            origin, confidence, person_id, employment_contract_id, created_by)
+            origin, confidence, person_id, employment_contract_id, created_by,
+            accepted_by, accepted_at, suggested_in_at, suggested_out_at)
          VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', $10,
-                 'manual', $7, $8, $9)`,
+                 'manual', $7, $8, $9, $9, now(), $11, $12)`,
         [
           punchPairId,
           offline.legalEntityId,
@@ -358,6 +386,8 @@ export async function applyOfflineManualEntry(
           contract.id,
           ctx.actorId,
           segmentOrigin('manual', acceptedSuggestion ? 'مقترح' : 'يدوي'),
+          acceptedSuggestion ? manualInAt : null,
+          acceptedSuggestion ? manualOutAt : null,
         ],
       )
     } else if (input.seconds !== undefined) {
@@ -621,17 +651,27 @@ export async function applyOfflineAdjustment(
     if (reuseExistingPair && before.punch_pair_id !== null) {
       punchPairId = before.punch_pair_id
       await tx.query(
-        // `origin` IS DELIBERATELY NOT IN THIS UPDATE, and that is a deferral rather than an
-        // oversight. Today the ONLY writer of `roster_suggestion_accepted` is the create path
-        // above, and a from-to over such a record leaves the RECORD's rollup at مقترح — so
-        // relabelling the segment here would make the segment and the record disagree inside
-        // an ADDITIVE workstream whose whole guarantee is that nothing changes yet. R5's
-        // answer (an EDIT of an accepted suggestion is `supervisor_typed`, with
-        // `suggested_in_at`/`suggested_out_at` preserving what was accepted) belongs to
-        // WS-C's segment-editing endpoint, which is the act that records the difference.
+        // R5 / PD-673 (item 7): the deferral comment that used to sit here is now RESOLVED.
+        // A from-to that lands on an ACCEPTED SUGGESTION is no longer a silent time change:
+        // the segment becomes `supervisor_typed` (the supervisor asserted times that differ
+        // from what the roster proposed) and `suggested_in_at`/`suggested_out_at` are PINNED to
+        // what was accepted, BEFORE `in_at`/`out_at` move — that second pair is the only place
+        // the difference stays readable, which is the whole reason it exists.
+        //
+        // `suggested_in_at`/`suggested_out_at` are pinned ONLY when the segment being edited
+        // was an ACCEPTED SUGGESTION — that is the one case where the roster proposed something
+        // and the supervisor is now asserting different clocks, and pinning is what keeps that
+        // difference readable. A pair that was `supervisor_typed` all along had nothing
+        // proposed, so the columns are set back to NULL rather than back-filling the pre-edit
+        // clocks and inventing a proposal that never happened.
         `UPDATE punch_pair
             SET in_at = $2::timestamptz, out_at = $3::timestamptz, duration_seconds = $4,
-                reason_code_id = $5, note = $6
+                reason_code_id = $5, note = $6,
+                origin = $8, accepted_by = $9, accepted_at = now(),
+                suggested_in_at = CASE WHEN punch_pair.origin = 'roster_suggestion_accepted'
+                  THEN COALESCE(punch_pair.suggested_in_at, punch_pair.in_at) ELSE NULL END,
+                suggested_out_at = CASE WHEN punch_pair.origin = 'roster_suggestion_accepted'
+                  THEN COALESCE(punch_pair.suggested_out_at, punch_pair.out_at) ELSE NULL END
           WHERE id = $1 AND legal_entity_id = $7`,
         [
           punchPairId,
@@ -641,7 +681,22 @@ export async function applyOfflineAdjustment(
           input.reason_code_id,
           input.note,
           offline.legalEntityId,
+          segmentOrigin('manual', 'يدوي'),
+          ctx.actorId,
         ],
+      )
+      // The RECORD's rollup follows the segment, or the two would disagree in the one place a
+      // reader looks for «what produced this day» (study §10: `attendance_record.source_flag`
+      // is the per-record rollup of the segment origins, and the only mapping is
+      // `originToSourceFlag`). The relabelled segment is `supervisor_typed`, so a day that
+      // was `مقترح` because a suggestion had been accepted is now `يدوي` — a supervisor
+      // asserted times that differ from the roster's proposal. `source_flag` is not in
+      // `attendance_record_touch`'s watch list, so this moves no second version bump.
+      await tx.query(
+        `UPDATE attendance_record
+            SET source_flag = $2
+          WHERE id = $1 AND legal_entity_id = $3`,
+        [recordId, originToSourceFlag([segmentOrigin('manual', 'يدوي')]), offline.legalEntityId],
       )
     } else {
       punchPairId = ulid()
@@ -653,11 +708,17 @@ export async function applyOfflineAdjustment(
       // from-to carrying `accepted_suggestion: true` lands `يدوي` today, and it still does.
       const origin = segmentOrigin('manual', 'يدوي')
       await tx.query(
+        // D2 (item 6): a fresh from-to pair is `supervisor_typed`, so it carries the same
+        // acceptance audit the reuse path does — `accepted_by` is the acting user, and
+        // `suggested_in_at`/`suggested_out_at` stay NULL because nothing was ever proposed
+        // here. This is what 1150's `punch_pair_acceptance_is_recorded` will demand from the
+        // cut-over day on.
         `INSERT INTO punch_pair
            (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
-            origin, confidence, person_id, employment_contract_id, reason_code_id, note, created_by)
+            origin, confidence, person_id, employment_contract_id, reason_code_id, note, created_by,
+            accepted_by, accepted_at)
          VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', $12,
-                 'manual', $7, $8, $9, $10, $11)`,
+                 'manual', $7, $8, $9, $10, $11, $11, now())`,
         [
           punchPairId,
           offline.legalEntityId,

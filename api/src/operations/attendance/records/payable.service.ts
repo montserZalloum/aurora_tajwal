@@ -19,7 +19,8 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
-import { instantIsLateWithinGrace, shiftWindowFor } from './shift-window.js'
+import { instantIsLateWithinGrace } from './shift-window.js'
+import { overrideAwareShiftWindowFor } from '../segments/entry-date.js'
 import { publishAttendanceSheetChange } from './sheet-change-hooks.js'
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 
@@ -177,7 +178,17 @@ async function maybeWriteGrace(
   if (!graceResolution) return
   if (record.inAt === null) return
 
-  const window = await shiftWindowFor(tx, record.employmentContractId, record.entryDate)
+  // §16 (item 5): the window is the OVERRIDE-AWARE one. `shiftWindowFor` read
+  // `pattern_assignment` → `pattern_day` → `shift_type`, which cannot see the day-level
+  // override layer, so on a day an approved coverage exception or a flip transition moved the
+  // shift it handed back the ORIGINAL window — and grace was then measured against hours the
+  // person was never rostered to work. This resolves the same window the projection walk and
+  // therefore classification use (coverage exception first, transition day second, the
+  // covering shift otherwise), with WS-A's boundary halves applied on a `boundary_split` day.
+  // The INSERT below is unchanged: grace is still a 0-delta evidence row.
+  const window = await overrideAwareShiftWindowFor(
+    record.personId, record.employmentContractId, record.entryDate,
+  )
   if (!window) return
 
   const graceParams = gracePolicyParameters.parse(graceResolution.parameters)

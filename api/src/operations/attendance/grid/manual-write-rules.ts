@@ -70,6 +70,10 @@ type IntervalRow = {
   contract_id: string
   in_at: Date
   out_at: Date
+  /** R7: the overlapping SEGMENT's origin, so a device overlap can be refused with «استخدم T-6».
+   *  NULL for the `attendance_record` half of the union — a legacy record interval is not a
+   *  segment, so it keeps the generic `AttendanceOverlap` refusal. */
+  origin: string | null
 }
 
 type ReasonRow = { name_ar: string; requires_note: boolean }
@@ -217,7 +221,16 @@ export async function checkManualWrite(
         WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3`,
       [contract.id, input.entry_date, legalEntityId],
     )
-    if (rows[0]) refusals.push(sameContractDayRefusal(input, rows[0]))
+    // §15.5, mixed-origin relaxations. A create used to refuse the whole DAY when a record
+    // already sat on this (person, contract, entry_date), which made a typed morning beside a
+    // device afternoon impossible — the legitimate «the device failed for two hours» case. The
+    // rule is now the non-overlap one: a day that already holds attendance is only refused
+    // when the day's effective segments OVERLAP the interval being typed, which the interval
+    // query below decides from the segments themselves. A totals-only write (`input.seconds`
+    // with no interval) has no interval to compare, so it keeps refusing the existing day:
+    // adding a second untimed figure to a day that already has one has no non-overlap reading.
+    const existingDay = rows[0]
+    if (existingDay && !input.interval) refusals.push(sameContractDayRefusal(input, existingDay))
   }
 
   const candidate = intervalOf(input)
@@ -228,7 +241,8 @@ export async function checkManualWrite(
       const { rows } = await tx.query<IntervalRow>(
         `WITH intervals AS (
            SELECT ar.id AS record_id, ar.employment_contract_id AS contract_id,
-                  ar.manual_in_at AS in_at, ar.manual_out_at AS out_at
+                  ar.manual_in_at AS in_at, ar.manual_out_at AS out_at,
+                  NULL::text AS origin
              FROM attendance_record ar
             WHERE ar.person_id = $1 AND ar.legal_entity_id = $2
               AND ($7::text IS NULL OR NOT (
@@ -238,7 +252,7 @@ export async function checkManualWrite(
               AND ar.manual_in_at IS NOT NULL AND ar.manual_out_at IS NOT NULL
            UNION ALL
            SELECT NULL::text AS record_id, pp.employment_contract_id AS contract_id,
-                  pp.in_at, pp.out_at
+                  pp.in_at, pp.out_at, pp.origin
              FROM punch_pair pp
             WHERE pp.person_id = $1 AND pp.legal_entity_id = $2
               AND pp.employment_contract_id IS NOT NULL
@@ -250,16 +264,21 @@ export async function checkManualWrite(
                    AND writing.entry_date = $4::date
                    AND writing.punch_pair_id = pp.id
               ))
-              -- A from-to adjustment supersedes every effective pair on this exact
-              -- person/contract day, including automatic pairs not linked from the record.
+              -- R7 / PD-256 amended: a from-to correction supersedes ONLY the TYPED and
+              -- ACCEPTED segments of this exact person/contract day, including automatic
+              -- pairs not linked from the record. DEVICE pairs are never in that set: the
+              -- exemption below is narrowed to the two human origins, so an overlapping
+              -- device segment falls through to the overlap query and is refused with
+              -- «استخدم T-6» rather than silently superseded.
               AND NOT ($7::text IS NOT NULL
                        AND pp.employment_contract_id = $3
-                       AND pp.entry_date = $4::date)
+                       AND pp.entry_date = $4::date
+                       AND pp.origin IN ('supervisor_typed', 'roster_suggestion_accepted'))
               AND pp.entry_date BETWEEN ($4::date - 1) AND ($4::date + 1)
               AND ${effectiveSegmentPredicateForDay('pp')}
               AND pp.in_at IS NOT NULL AND pp.out_at IS NOT NULL
          )
-         SELECT record_id, contract_id, in_at, out_at
+         SELECT record_id, contract_id, in_at, out_at, origin
            FROM intervals
           WHERE tstzrange(in_at, out_at, '[)') && tstzrange($5::timestamptz, $6::timestamptz, '[)')
           ORDER BY in_at, contract_id
@@ -276,17 +295,35 @@ export async function checkManualWrite(
       )
       const overlap = rows[0]
       if (overlap) {
-        refusals.push({
-          code: DOMAIN_ERROR_CODES.AttendanceOverlap,
-          status: 409,
-          message_ar: 'وقت الدوام يتداخل مع سجل آخر لهذا الموظف',
-          message_en: 'the entered interval overlaps another contract record for this person',
-          details: {
-            other_attendance_record_id: overlap.record_id,
-            other_contract_id: overlap.contract_id,
-            other_interval: { in_at: overlap.in_at.toISOString(), out_at: overlap.out_at.toISOString() },
-          },
-        })
+        // R7 / PD-256 amended: an overlapping DEVICE segment is not a correction target at
+        // all. The refusal names T-6 because that is the one act that may supersede device
+        // evidence, and it is a DIFFERENT refusal from the generic overlap so the screen can
+        // send the supervisor to the repair flow rather than to another free-text attempt.
+        const overDevice = overlap.origin === 'device' || overlap.origin === 'device_repaired'
+        refusals.push(overDevice
+          ? {
+            code: DOMAIN_ERROR_CODES.DeviceSegmentExists,
+            status: 409,
+            message_ar: 'يوجد حضور من الجهاز لهذا الوقت — استخدم T-6',
+            message_en: 'device attendance already covers this interval — use T-6 to repair it',
+            details: {
+              other_attendance_record_id: overlap.record_id,
+              other_contract_id: overlap.contract_id,
+              other_segment_origin: overlap.origin,
+              other_interval: { in_at: overlap.in_at.toISOString(), out_at: overlap.out_at.toISOString() },
+            },
+          }
+          : {
+            code: DOMAIN_ERROR_CODES.AttendanceOverlap,
+            status: 409,
+            message_ar: 'وقت الدوام يتداخل مع سجل آخر لهذا الموظف',
+            message_en: 'the entered interval overlaps another contract record for this person',
+            details: {
+              other_attendance_record_id: overlap.record_id,
+              other_contract_id: overlap.contract_id,
+              other_interval: { in_at: overlap.in_at.toISOString(), out_at: overlap.out_at.toISOString() },
+            },
+          })
       }
     }
   }

@@ -35,6 +35,8 @@ import { createQueueService } from '../queues.factories.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
 import { checkManualReason, manualWriteRefusalError } from '../grid/manual-write-rules.js'
 import { segmentOrigin } from '../segments/origin.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
+import { entryDateForSegment, hasFullDayWindowFor } from '../segments/entry-date.js'
 
 /**
  * `ingestion/punches.service.ts` — the two `punches.controller.ts` routes P3-T05 owes this
@@ -406,6 +408,63 @@ function manualRecordExists(): DomainError {
   })
 }
 
+/**
+ * §15.5, mixed-origin relaxations. T-6 used to refuse the whole DAY whenever the record it
+ * was about to join carried a human source (`يدوي`/`مقترح`/`مرحّل`), which made a device
+ * repair of the MORNING impossible on a day whose afternoon a supervisor had typed. The rule
+ * is now the non-overlap one, decided from the person's own effective segments: a T-6
+ * completion is refused ONLY when it would overlap an effective TYPED or ACCEPTED segment.
+ * A non-overlapping device segment beside a typed one is exactly the legitimate mixed-origin
+ * day the study describes («a typed morning when the device failed, plus a device afternoon»)
+ * and it needs no review.
+ *
+ * TWO THINGS COUNT AS A COLLISION, and the second one is what keeps a legacy day safe:
+ *
+ *  1. An effective typed/accepted SEGMENT that overlaps. Effective means what it means
+ *     everywhere else — attributed, not superseded, not held. A DEVICE segment on the same day
+ *     is NOT a refusal here: T-6 is precisely the act that may supersede device evidence, so
+ *     colliding with one is the point, not the problem.
+ *  2. A human-source `attendance_record` on the day. Where it carries a manual interval, the
+ *     same non-overlap test applies — that is the mixed-origin relaxation. Where it carries
+ *     NONE (a totals-only day, reachable since PD-207), there is no interval to compare, and a
+ *     day recorded by a human is treated as covering the whole day: T-6 must not quietly take
+ *     over a day a supervisor already accounted for. Dropping this arm is what let a repair
+ *     land on a manual day that no segment happened to describe.
+ */
+async function assertNoOverlappingHumanSegment(
+  tx: Tx,
+  personId: string,
+  legalEntityId: string,
+  inAt: string,
+  outAt: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+         FROM punch_pair pp
+        WHERE pp.person_id = $1 AND pp.legal_entity_id = $2
+          AND pp.employment_contract_id IS NOT NULL
+          AND ${effectiveSegmentPredicateForDay('pp')}
+          AND pp.origin IN ('supervisor_typed', 'roster_suggestion_accepted')
+          AND pp.in_at IS NOT NULL AND pp.out_at IS NOT NULL
+          AND tstzrange(pp.in_at, pp.out_at, '[)') && tstzrange($3::timestamptz, $4::timestamptz, '[)')
+     ) OR EXISTS (
+       SELECT 1
+         FROM attendance_record ar
+        WHERE ar.person_id = $1 AND ar.legal_entity_id = $2
+          AND ar.entry_date = ($3::timestamptz AT TIME ZONE 'Asia/Amman')::date
+          AND ar.source_flag IN ('يدوي', 'مقترح', 'مرحّل')
+          AND (
+            (ar.manual_in_at IS NULL AND ar.manual_out_at IS NULL)
+            OR tstzrange(ar.manual_in_at, ar.manual_out_at, '[)')
+               && tstzrange($3::timestamptz, $4::timestamptz, '[)')
+          )
+     ) AS exists`,
+    [personId, legalEntityId, inAt, outAt],
+  )
+  if (rows[0]?.exists) throw manualRecordExists()
+}
+
 async function assertContractMonthOpen(tx: Tx, contract: RepairContract, entryDate: string): Promise<void> {
   if (contract.department_id === null) return
   await assertNoFrozenPeriod(tx, {
@@ -494,16 +553,30 @@ export async function manualPair(
       throw repairValidationError(typedSide === 'in' ? 'in_at' : 'out_at', 'invalid_span', 'وقت الخروج يجب أن يأتي بعد وقت الدخول', 'the OUT instant must be later than the IN instant')
     }
 
-    const { rows: dayRows } = await tx.query<{ entry_date: string }>(
-      `SELECT ($1::timestamptz AT TIME ZONE 'Asia/Amman')::date::text AS entry_date`, [inAt],
-    )
-    const entryDate = dayRows[0]?.entry_date
+    // §16 (item 8): the entry date is now decided by the ONE shift-grouping rule, shared with
+    // pairing and manual capture, instead of the raw Amman date of the check-in. A night
+    // shift's T-6 completion — a 22:00 IN whose OUT is typed at 06:00 — now lands on the
+    // roster day the window opened, and a second segment after midnight inside that window
+    // joins the same day rather than opening a new one. The rule itself is pure and takes its
+    // roster through `rostering_shift_windows()`, so an override day is grouped by the
+    // OVERRIDE's window.
+    const grouping = await entryDateForSegment({ inAt, personId: anchor.person_id })
+    const entryDate = grouping.entryDate
     if (!entryDate) throw new Error('manualPair: could not derive the Amman entry date')
     const batchId = anchor.import_batch_id
     await assertManualRepairAdmission(tx, scopeCtx, null, input.reason_code_id, input.note)
     const params = await resolveCleaningParameters(batchId)
     const durationSeconds = (new Date(outAt).getTime() - new Date(inAt).getTime()) / 1000
-    if (typedSide !== null && durationSeconds > params.maxSpanHours * 3600) {
+    // §16 (item 4): on a day the roster itself calls 24 hours long — a 24-hour shift type or
+    // an approved 24-hour coverage exception — the typed completion is measured against 24 h
+    // rather than `grace_policy.max_span_hours` (20 h). A person working a 06:00 → 06:00
+    // cover is not over their shift span, and refusing the completion would leave the day with
+    // an unpaired punch. Any other day keeps the configured ceiling: this RAISES the bar to the
+    // roster's own length, it never lowers it. Resolved BEFORE the ceiling check, because the
+    // check is the thing it changes.
+    const fullDayWindow = await hasFullDayWindowFor(anchor.person_id, entryDate)
+    const maxSpanHours = fullDayWindow && fullDayWindow.hours >= 24 ? 24 : params.maxSpanHours
+    if (typedSide !== null && durationSeconds > maxSpanHours * 3600) {
       throw repairValidationError('out_at', 'max_span_exceeded', 'مدة الدوام تتجاوز الحد المسموح', 'the typed completion exceeds the maximum shift span')
     }
     const method = typedSide === null ? 'manual_pair' : 'manual_completion'
@@ -548,8 +621,11 @@ export async function manualPair(
         [anchor.person_id, candidate.id, entryDate],
       )
       : { rows: [] as { device_seconds: number; payable_seconds: number; source_flag: string }[] }
+    // §15.5: the day-level source-flag check is replaced by the non-overlap rule, so a T-6
+    // completion may sit beside a typed segment that does not cover the same hours. The
+    // preflight compares the interval this pair is about to occupy, before it is written.
     const beforeRecord = beforeRows[0] ?? null
-    if (beforeRecord && ['يدوي', 'مقترح', 'مرحّل'].includes(beforeRecord.source_flag)) throw manualRecordExists()
+    await assertNoOverlappingHumanSegment(tx, anchor.person_id, anchor.legal_entity_id, inAt, outAt)
 
     const pairId = ulid()
     // PD-673 R1 / WS-B: `manual_pair` (T-6 joined two real events the state machine could
@@ -619,10 +695,10 @@ export async function manualPair(
     }
     if (attribution.outcome === 'attributed') {
       await assertManualRepairAdmission(tx, scopeCtx, attribution.employment_contract_id, input.reason_code_id, input.note)
-      const { rows } = await tx.query<{ source_flag: string }>(
-        'SELECT source_flag FROM attendance_record WHERE id = $1', [attribution.record_id],
-      )
-      if (rows[0] && ['يدوي', 'مقترح', 'مرحّل'].includes(rows[0].source_flag)) throw manualRecordExists()
+      // §15.5, the same non-overlap rule as the preflight above. The re-check after
+      // attribution reads the same effective segments, and the pair just written is a
+      // `device_repaired` one, so it never matches itself.
+      await assertNoOverlappingHumanSegment(tx, anchor.person_id, anchor.legal_entity_id, inAt, outAt)
 
       await attendanceRecordWriteHooks.run({
         tx, legalEntityId: anchor.legal_entity_id,
@@ -656,11 +732,11 @@ export async function manualPair(
         importBatchId: batchId, period: entryDate.slice(0, 7), legalEntityId: anchor.legal_entity_id,
       }], () => sla)
     }
-    if (durationSeconds > params.maxSpanHours * 3600 && attribution.outcome === 'attributed' && candidate) {
+    if (durationSeconds > maxSpanHours * 3600 && attribution.outcome === 'attributed' && candidate) {
       const sla = await queueItemSlaFor(tx, await legalEntityCodeById(tx, anchor.legal_entity_id), 'over_20h_span')
       await raiseQueueItems(tx, [{
         kind: 'over_20h_span', subjectRef: { punch_pair_id: pairId },
-        evidence: { duration_seconds: Math.round(durationSeconds), max_span_hours: params.maxSpanHours },
+        evidence: { duration_seconds: Math.round(durationSeconds), max_span_hours: maxSpanHours },
         personId: anchor.person_id, siteId: candidate.site_id, departmentId: candidate.department_id,
         importBatchId: batchId, period: entryDate.slice(0, 7), legalEntityId: anchor.legal_entity_id,
       }], () => sla)
