@@ -43,6 +43,7 @@ import {
 } from '../index.js'
 import { suggestedSeconds } from '../../rostering/index.js'
 import { assertManualWrite, type ManualWriteInterval } from './manual-write-rules.js'
+import { hasFullDayWindowFor } from '../segments/entry-date.js'
 
 /**
  * P3-T11b owns this file: the grid's WRITE surface (`POST /attendance/manual`,
@@ -458,13 +459,25 @@ async function runManualAlerts(
     } catch (error) {
       if (!(error instanceof NoRuleResolves)) throw error
     }
-    const maxSpanSeconds = Hours.fromDecimalHours(maxSpanHours.toString()).seconds
-    if (record.duration_seconds > maxSpanSeconds) {
+    // §16 (item 4): the ceiling is the ROSTER'S, not only the policy's. A day the roster itself
+    // calls 24 hours long — a 24-hour shift type or an approved 24-hour coverage exception — is
+    // measured against 24 h, so `over_20h_span` does not fire on it. The window comes from
+    // `rostering_shift_windows()`, so it is the OVERRIDE's window on an override day, and any
+    // other day keeps the configured `max_span_hours` untouched: the queue item is evidence
+    // about a person being somewhere too long, and a person rostered to work all night has not
+    // done anything anomalous.
+    const fullDayWindow = await hasFullDayWindowFor(record.person_id, record.entry_date)
+    const effectiveMaxSpanHours = fullDayWindow && fullDayWindow.hours >= 24 ? 24 : maxSpanHours
+    const effectiveMaxSpanSeconds = Hours.fromDecimalHours(String(effectiveMaxSpanHours)).seconds
+    if (record.duration_seconds > effectiveMaxSpanSeconds) {
       const sla = await manualQueueSla(tx, legalEntityId, 'over_20h_span')
       const items: [QueueItemWrite<'over_20h_span'>] = [{
         kind: 'over_20h_span',
         subjectRef: { punch_pair_id: record.punch_pair_id },
-        evidence: { duration_seconds: record.duration_seconds },
+        evidence: {
+          duration_seconds: record.duration_seconds,
+          max_span_hours: effectiveMaxSpanHours,
+        },
         personId: record.person_id,
         siteId: record.site_id,
         departmentId: record.department_id,

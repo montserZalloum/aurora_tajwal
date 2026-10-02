@@ -23,10 +23,15 @@ type WriteBody = {
   record?: { id: string; source_flag: string; corrected?: boolean }
   adjustment?: { id: string; kind: string; from_seconds: { seconds: number }; to_seconds: { seconds: number } } | null
   code?: string
+  /** The Arabic refusal text a supervisor reads. Asserted on the T-6 refusal, because the
+   *  message is what tells them WHICH screen to go to next. */
+  message_ar?: string
   details?: {
     fields?: Array<{ path: string }>
     other_contract_id?: string
     other_interval?: { in_at: string; out_at: string }
+    /** R7: the origin of the segment the write collided with, on a `DeviceSegmentExists`. */
+    other_segment_origin?: string
   }
 }
 
@@ -421,7 +426,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     expect(await countRecords(world.contractAId, '2026-08-25')).toBe(0)
   })
 
-  it('corrects an automatic pair on its own day and supersedes only that day, for overnight and same-day pairs', async () => {
+  it('refuses a from-to over a device day and leaves the device pair intact, for overnight and same-day pairs', async () => {
     await seedPayrollRuleLayer()
     const world = await seedTwoContractsSamePerson()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_PAIR_CORRECTION' })
@@ -466,6 +471,10 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
         punchPairId: null,
       })
 
+      // R7 / PD-256 amended: this used to succeed and supersede the automatic pair, which is
+      // exactly what the amendment removes. Superseding DEVICE evidence is a T-6 act, so the
+      // from-to is refused 409 with the T-6 message — and the device pair is left completely
+      // alone, because a refused write must not have moved anything on its way out.
       const response = await agent.put(`/api/attendance/${record.id}`).send({
         kind: 'correction',
         in_at: item.correctedIn,
@@ -475,51 +484,44 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
         override_id: null,
         expected_version: record.version,
       })
-      expect(response.status, response.text).toBe(200)
+      expect(response.status, response.text).toBe(409)
+      expect((response.body as WriteBody).code).toBe('DeviceSegmentExists')
+      expect((response.body as WriteBody).message_ar).toBe('يوجد حضور من الجهاز لهذا الوقت — استخدم T-6')
 
       const { rows } = await ownerPool().query<{
         device_seconds: number
         payable_seconds: number
-        punch_pair_id: string
-        pairing_method: string
-        in_event_id: string | null
-        out_event_id: string | null
+        punch_pair_id: string | null
         superseded_by_pair_id: string | null
-        replacement_supersedes: string | null
+        in_at: string
+        out_at: string
       }>(
         `SELECT ar.device_seconds, ar.payable_seconds, ar.punch_pair_id,
-                replacement.pairing_method, replacement.in_event_id, replacement.out_event_id,
-                old.superseded_by_pair_id,
-                replacement.superseded_by_pair_id AS replacement_supersedes
+                pp.superseded_by_pair_id::text AS superseded_by_pair_id,
+                pp.in_at::text AS in_at, pp.out_at::text AS out_at
            FROM attendance_record ar
-           JOIN punch_pair old ON old.id = $2
-           JOIN punch_pair replacement ON replacement.id = ar.punch_pair_id
+           JOIN punch_pair pp ON pp.id = $2
           WHERE ar.id = $1`,
         [record.id, originalPairId],
       )
+      // The device pair is intact: same hours, still effective, and nothing was minted in its
+      // place. The clocks are compared in Postgres' own `timestamptz::text` shape rather than
+      // ISO, because that is the shape this read returns.
       expect(rows[0]).toMatchObject({
-        device_seconds: item.correctedSeconds,
-        payable_seconds: item.correctedSeconds,
-        pairing_method: 'manual',
-        in_event_id: null,
-        out_event_id: null,
-        superseded_by_pair_id: rows[0]?.punch_pair_id,
-        replacement_supersedes: null,
+        device_seconds: item.deviceSeconds,
+        payable_seconds: item.deviceSeconds,
+        superseded_by_pair_id: null,
+        in_at: new Date(item.inAt).toISOString().slice(0, 19).replace('T', ' ') + '+00',
+        out_at: new Date(item.outAt).toISOString().slice(0, 19).replace('T', ' ') + '+00',
       })
-      expect(rows[0]?.punch_pair_id).not.toBe(originalPairId)
-
-      const { rows: classificationRuns } = await ownerPool().query<{ status: string; scope_kind: string; record_count: number }>(
-        `SELECT status, scope_kind, record_count FROM classification_run
-          WHERE scope_ref = $1 AND trigger_kind = 'attendance_change'
-          ORDER BY started_at DESC LIMIT 1`,
-        [record.id],
+      // No replacement segment was created: the refused write left the day exactly as it was.
+      const { rows: minted } = await ownerPool().query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM punch_pair
+          WHERE person_id = $1 AND entry_date = $2::date AND id <> $3
+            AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL`,
+        [world.personId, item.date, originalPairId],
       )
-      expect(classificationRuns[0]).toMatchObject({ status: 'complete', scope_kind: 'record', record_count: 1 })
-      const { rows: classifications } = await ownerPool().query<{ count: number }>(
-        'SELECT count(*)::int AS count FROM day_classification WHERE attendance_record_id = $1',
-        [record.id],
-      )
-      expect(classifications[0]?.count).toBeGreaterThan(0)
+      expect(minted[0]?.count).toBe(0)
     }
   })
 
@@ -563,7 +565,9 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       expected_version: record.version,
     })
     expect(response.status, response.text).toBe(409)
-    expect((response.body as WriteBody).code).toBe('AttendanceOverlap')
+    // R7: the segment this correction reached is DEVICE evidence, so the refusal is the T-6 one.
+    // The person-level rule is unchanged — only the code that names the right next move.
+    expect((response.body as WriteBody).code).toBe('DeviceSegmentExists')
     const { rows } = await ownerPool().query<{ superseded_by_pair_id: string | null }>(
       'SELECT superseded_by_pair_id FROM punch_pair WHERE id = $1',
       [previousPairId],
@@ -574,29 +578,41 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
   it('still counts another contract pair and another record manual interval as correction overlaps', async () => {
     const world = await seedTwoContractsSamePerson()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_FOREIGN_OVERLAP' })
+    // REWRITTEN UNDER 1151. This case used to seed TWO overlapping attributed pairs (contract A
+    // 08:00–16:00 and contract B 15:00–18:00) and then correct a record of contract A, proving
+    // the foreign pair was counted even inside the corrected day. That fixture is no longer a
+    // thing this system can hold: the exclusion constraint is per PERSON, so the second
+    // overlapping pair is refused at INSERT. The coverage the assertion was really after — a
+    // typed write on ANOTHER contract is refused against an effective device segment of the same
+    // person — is kept, with ONE pair on contract A and a CREATE on contract B that overlaps it.
+    //
+    // The refusal is now `DeviceSegmentExists` rather than the generic `AttendanceOverlap`
+    // (R7 / PD-256 amended): the overlapping segment is device evidence, and a typed write may
+    // not replace it. Same 409, same person-level rule, and the details still name the other
+    // contract and the other interval, which is what the assertion below is really about.
     await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-26', '2026-08-26T08:00:00+03:00', '2026-08-26T16:00:00+03:00')
-    await seedAutomaticPair(world.personId, world.siteId, world.contractBId, '2026-08-26', '2026-08-26T15:00:00+03:00', '2026-08-26T18:00:00+03:00')
-    const target = await seedAttendanceRecordFixture({
-      employmentContractId: world.contractAId,
-      departmentId: world.departmentId,
-      entryDate: '2026-08-26',
-      deviceSeconds: 8 * HOUR,
-      payableSeconds: 8 * HOUR,
-      sourceFlag: 'آلي',
-    })
     const { agent } = await app.asStaff()
-    const foreignPair = await agent.put(`/api/attendance/${target.id}`).send({
-      kind: 'correction', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
-      note: null, override_id: null, expected_version: target.version,
+    const foreignPair = await agent.post('/api/attendance/manual').send({
+      contract_id: world.contractBId,
+      entry_date: '2026-08-26',
+      in_at: '15:00',
+      out_at: '18:00',
+      reason_code_id: reasonCodeId,
     })
     expect(foreignPair.status, foreignPair.text).toBe(409)
-    expect((foreignPair.body as WriteBody).code).toBe('AttendanceOverlap')
+    expect((foreignPair.body as WriteBody).code).toBe('DeviceSegmentExists')
     expect((foreignPair.body as WriteBody).details).toMatchObject({
-      other_contract_id: world.contractBId,
-      other_interval: { in_at: '2026-08-26T12:00:00.000Z' },
+      other_contract_id: world.contractAId,
+      other_segment_origin: expect.stringMatching(/^device/),
+      other_interval: { in_at: '2026-08-26T05:00:00.000Z' },
     })
 
-    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-27', '2026-08-27T08:00:00+03:00', '2026-08-27T16:00:00+03:00')
+    // The contract-A device pair on this day is moved OUT of the correction's hours (18:00–20:00
+    // against a 08:30–16:30 correction). Under R7 an overlapping device pair would now be
+    // refused with `DeviceSegmentExists` first, which would mask the thing THIS half of the
+    // case exists to prove: that another record's MANUAL interval on another contract still
+    // counts as a correction overlap. Each half of the fixture now trips exactly one rule.
+    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-27', '2026-08-27T18:00:00+03:00', '2026-08-27T20:00:00+03:00')
     const manual = await seedAttendanceRecordFixture({
       employmentContractId: world.contractBId,
       departmentId: world.departmentId,
@@ -631,7 +647,12 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
   it('still counts an effective pair from the following entry day when an overnight correction reaches it', async () => {
     const world = await seedTwoContractsSamePerson()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_AUTO_NEXT_DAY' })
-    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-28', '2026-08-28T08:00:00+03:00', '2026-08-28T16:00:00+03:00')
+    // NO same-day device pair is seeded here, deliberately. This case is about a correction
+    // reaching a pair that lives on the FOLLOWING entry day; under R7 a device pair on the
+    // corrected day itself is no longer exempted from the overlap check and would be reported
+    // first (the read orders by `in_at`), masking the next-day segment this test exists to
+    // prove is still counted. The corrected day therefore carries a record with hours but no
+    // interval, which is exactly the shape that leaves the next-day pair as the only candidate.
     await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-29', '2026-08-29T00:00:00+03:00', '2026-08-29T03:00:00+03:00')
     const target = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
@@ -647,7 +668,9 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       note: null, override_id: null, expected_version: target.version,
     })
     expect(response.status, response.text).toBe(409)
-    expect((response.body as WriteBody).code).toBe('AttendanceOverlap')
+    // R7: again a DEVICE segment is what the correction reached, so the T-6 refusal is the
+    // correct one and the person-level rule is still what is being asserted.
+    expect((response.body as WriteBody).code).toBe('DeviceSegmentExists')
     expect((response.body as WriteBody).details).toMatchObject({
       other_contract_id: world.contractAId,
       other_interval: { in_at: '2026-08-28T21:00:00.000Z' },

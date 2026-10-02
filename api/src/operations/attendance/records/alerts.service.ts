@@ -12,6 +12,7 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { legalEntityCodeById, openQueueItemId, queryable, queueItemSlaFor } from './records-support.js'
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
+import { hasFullDayWindowFor } from '../segments/entry-date.js'
 
 /** spec.md:351 — thresholds in seconds, never hard-coded by the client (they ride the
  *  response too, as `threshold_seconds`). */
@@ -182,8 +183,16 @@ async function personDay(
     }))
 
     // PD-165: the two thresholds are INDEPENDENT — both raised at 25 h, never a ladder.
+    //
+    // §16 (item 4): `over_16h_person_day` is EVIDENCE-ONLY, so it is SUPPRESSED when the
+    // roster itself explains the span — a 24-hour shift type or an approved 24-hour coverage
+    // exception. Sixteen-plus hours is not an anomaly on a day the person was rostered to work
+    // all night; the threshold is looking for an impossible total, and this one is expected.
+    // `over_24h_person_day` is NOT suppressed and not relaxed: 24 h is the plan's hard ceiling
+    // on a day's segments, whatever the roster says, so that alert is the one that still fires.
+    const explainedByRoster = await hasFullDayWindowFor(personId, entryDate)
     const specs: PersonDayKindSpec[] = []
-    if (totalSeconds > OVER_16H_SECONDS) {
+    if (totalSeconds > OVER_16H_SECONDS && !(explainedByRoster && explainedByRoster.hours >= 24)) {
       specs.push({ kind: 'over_16h_person_day', thresholdSeconds: OVER_16H_SECONDS, severity: 'normal' })
     }
     if (totalSeconds > OVER_24H_SECONDS) {
