@@ -960,3 +960,9 @@ Decision:
 1. WS-B adds a singleton `attendance_segment_cutover (segments_required_from DATE NULL)`. Both triggers are created in WS-B but are **no-ops while it is NULL**, and apply only to records with `entry_date >= segments_required_from`. WS-F sets the date (that is the cut-over, R4/R10 "pre-cut-over rows keep today's rule").
 2. The exclusion constraint moves to **WS-C's migration**, landing in the same commit as the held-or-effective decision in `upsertAttributedRecord`. WS-B runs and reports the violation scan only.
 3. `origin` is NOT NULL, backfilled with the same mapping as the WS-A helper (`segments/origin.ts`); every `INSERT INTO punch_pair` writer sets it explicitly, and the readers switch from the derived helper to the column.
+
+## Appendix: WS-B landed (2 Oct 2026) — notes for WS-C/WS-F
+- Migration `1150_attendance_segments.sql`; tests `api/test/gates/inout/segment-schema-wsb.spec.ts`. Scans: 0 open pairs, 0 overlapping attributed pairs in tajwal_dev / tajwal_fresh.
+- **WS-C/WS-D:** after cut-over the `punch_pair_acceptance_is_recorded` insert rule requires `accepted_by/at` on `supervisor_typed` and `roster_suggestion_accepted` segments — every typed/accepted writer must set them before WS-F sets the date. The in-place from-to UPDATE (`offline-capture.ts:623`) keeps the old origin; WS-C's segment editor sets `supervisor_typed` + `suggested_in/out_at` when an accepted suggestion is edited.
+- **WS-F:** set `segments_required_from` in a migration and `REVOKE UPDATE ON attendance_segment_cutover FROM` the app role (it has UPDATE through default privileges today).
+- **WS-X:** `leave_paid` comes from the applicable `leave_tier.pay_percentage > 0` (no paid flag on `leave_type`).
