@@ -1,6 +1,7 @@
 import { NoRuleResolves, type TargetingSubject } from '@tajwal/contracts'
 import type pg from 'pg'
 import { contractSubjects, type ContractSubjectKey } from '../../../kernel/identity/index.js'
+import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
@@ -102,18 +103,48 @@ type LiveContractRow = ContractRow & {
 }
 
 /** A person's contracts LIVE on a date — the same half-open `[from, to)` the roster uses. */
-async function loadLiveContracts(personId: string, date: string): Promise<LiveContractRow[]> {
-  const { rows } = await queryable().query<LiveContractRow>(
-    `SELECT ec.id, ec.person_id, ec.pay_rate_kind, p.fingerprint_exempt,
+async function loadLiveContracts(
+  personId: string,
+  date: string,
+  ctx?: ScopeContext,
+): Promise<LiveContractRow[]> {
+  const base = {
+    text: `SELECT ec.id, ec.person_id, ec.pay_rate_kind, p.fingerprint_exempt,
             ec.effective_from::text AS effective_from, ec.effective_to::text AS effective_to
        FROM employment_contract ec
        JOIN person p ON p.id = ec.person_id
       WHERE ec.person_id = $1
         AND ec.effective_from <= $2::date
         AND (ec.effective_to IS NULL OR ec.effective_to > $2::date)`,
-    [personId, date],
-  )
+    values: [personId, date],
+  }
+  const statement = ctx ? scoped(base, ctx, { legal_entity: 'ec.legal_entity_id' }) : base
+  const { rows } = await queryable().query<LiveContractRow>(statement.text, statement.values)
   return rows
+}
+
+/**
+ * The ids of a person's contracts LIVE on a date — the ONE `[from, to)` window
+ * `personIsFullyExempt` judges over, exposed for a read that must report PER CONTRACT
+ * (T-6's exempt note: «معفى من البصمة» names a contract-day, not a person).
+ *
+ * Exposed here rather than re-derived by the caller because §12.0's whole argument is that a
+ * second implementation of the window is a second answer: a reader that wrote its own
+ * `effective_from <= date` would drift from the very predicate it reports on.
+ *
+ * `ctx` is OPTIONAL and only ever passed by a request-bound read. A person may hold contracts
+ * in more than one legal entity, so a read that named a foreign contract id would leak tenancy
+ * — the punches day read passes its own `ScopeContext` for that reason, while the internal
+ * callers (`personIsFullyExempt`, pairing) keep today's unscoped statement because they
+ * already hold a scoped punch.
+ */
+export async function liveContractIdsFor(
+  personId: string,
+  date: string,
+  ctx?: ScopeContext,
+): Promise<string[]> {
+  const live = await loadLiveContracts(personId, date, ctx)
+  return live.map((contract) => contract.id)
 }
 
 /**

@@ -2,6 +2,7 @@ import type {
   ActResponse,
   ApprovalActionHistoryRow,
   ApprovalStationRow,
+  AttendanceSegment,
   ClientDepartmentRow,
   ClientDepartmentsResponse,
   ClientPortalSheet,
@@ -10,6 +11,7 @@ import type {
   DailySheetChangeSnapshot,
   HistoryResponse,
   RejectResponse,
+  SegmentOrigin,
 } from '@tajwal/contracts'
 import {
   actSchema,
@@ -182,6 +184,20 @@ function changeSnapshot(payableSeconds: number): DailySheetChangeSnapshot {
   }
 }
 
+/**
+ * PD-673 R1/D2 — the segments a worker row's hours were produced from, each with its
+ * ORIGIN. The fixtures cover the two things the portals have to get right: a device
+ * segment and one whose origin is an accepted roster suggestion, which must stay
+ * visibly «accepted by a supervisor» all the way to the browser (D2) rather than
+ * arriving as an anonymous total.
+ */
+function segment(pairId: string, origin: SegmentOrigin, inAt: string, outAt: string): AttendanceSegment {
+  return { pair_id: pairId, in_at: inAt, out_at: outAt, origin, crosses_midnight: false }
+}
+
+const DEVICE_SEGMENT = segment('01PAIR00000000000000P5B1', 'device', '2026-09-30T05:00:00.000Z', '2026-09-30T13:00:00.000Z')
+const ACCEPTED_SUGGESTION_SEGMENT = segment('01PAIR00000000000000P5B2', 'roster_suggestion_accepted', '2026-09-30T06:00:00.000Z', '2026-09-30T14:00:00.000Z')
+
 function worker(id: string, recordId: string, personId: string, flagged = false): ClientSheetRow {
   return {
     daily_sheet_id: id,
@@ -191,6 +207,11 @@ function worker(id: string, recordId: string, personId: string, flagged = false)
     entry_date: DATE,
     payable_seconds: 28800,
     device_seconds: 28800,
+    // The flagged worker's day is the one whose hours a supervisor did NOT take from the
+    // device, so it is the row that has to keep saying so.
+    segments: flagged
+      ? [DEVICE_SEGMENT, ACCEPTED_SUGGESTION_SEGMENT]
+      : [DEVICE_SEGMENT, segment('01PAIR00000000000000P5B3', 'device', '2026-09-30T13:30:00.000Z', '2026-09-30T15:30:00.000Z')],
     flags: flagged ? [{ flag: 'unauthorised_overtime', reason_ar: 'عمل إضافي غير مصرَّح' }] : [],
   }
 }

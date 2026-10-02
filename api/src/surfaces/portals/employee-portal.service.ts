@@ -33,6 +33,8 @@ import {
 // exists under any name, checked).
 import { createPayrollSlipReadService } from '../../money/payroll/run/reads.js'
 import { createNotificationRouter, type ActorContext } from '../workflow/index.js'
+import { attendanceDayFacts } from '../../operations/attendance/facts/day-facts.js'
+import { loadEffectiveSegmentsForLegalEntity, segmentKey } from '../../operations/attendance/segments/effective-segments.js'
 import type { EmployeePortalService } from './index.js'
 import { employeePersonOf, monthEnd } from './portal-scope.js'
 
@@ -216,13 +218,15 @@ export function createPgEmployeePortalService(): EmployeePortalService {
       const personId = await employeePersonOf(actor.actorId, appPool())
       const from = `${period}-01`
       const to = monthEnd(period)
-      const rows = await withTransaction(async (tx) => {
-        const records = await tx.query<{
+      const records = await withTransaction(async (tx) => {
+        const rows = await tx.query<{
           attendance_record_id: string
+          employment_contract_id: string
           entry_date: string
           payable_seconds: number
         }>(
-          `SELECT id AS attendance_record_id, entry_date::text AS entry_date, payable_seconds
+          `SELECT id AS attendance_record_id, employment_contract_id,
+                  entry_date::text AS entry_date, payable_seconds
              FROM attendance_record
             WHERE person_id = $1
               AND legal_entity_id = $2
@@ -233,14 +237,49 @@ export function createPgEmployeePortalService(): EmployeePortalService {
         )
         const approvals = await readAttendanceDayApprovalPredicate(tx, {
           legalEntityId: actor.legalEntityId,
-          attendanceRecordIds: records.rows.map((row) => row.attendance_record_id),
+          attendanceRecordIds: rows.rows.map((row) => row.attendance_record_id),
         })
         const reasonById = new Map(approvals.map((row) => [row.attendance_record_id, row.reason]))
-        return records.rows.map((row) => {
+        return rows.rows.map((row) => {
           const approvalReason = reasonById.get(row.attendance_record_id)
           if (!approvalReason) throw new Error(`approval predicate omitted attendance_record ${row.attendance_record_id}`)
           return { ...row, approval_reason: approvalReason }
         })
+      })
+
+      // PD-673 R1/D2 — the employee's own row is the same story as the approver's: the
+      // hours are a number, the segments are the fact. `loadEffectiveSegmentsForLegalEntity`
+      // is THE reader (one «effective» definition, `effectiveSegmentPredicateForDay` +
+      // `groupSegments`), so an open, superseded or held pair stays evidence here exactly
+      // as it does on T-1 and T-4, and an accepted roster suggestion keeps its `origin`
+      // instead of arriving as an anonymous total.
+      const contractIds = [...new Set(records.map((row) => row.employment_contract_id))]
+      const [segmentsByCell, facts] = await Promise.all([
+        loadEffectiveSegmentsForLegalEntity(actor.legalEntityId, contractIds, from, to),
+        // R9/OD-6: the day state is the day-facts verdict, in `day-facts.ts`'s own order —
+        // resolved by the server, never re-derived here. Without it an exempt day renders
+        // as a zero the employee reads as «my day is missing», which is the opposite of
+        // what «معفى من البصمة» means.
+        attendanceDayFacts(legalEntityScopeContext(actor), {
+          employmentContractIds: contractIds,
+          from,
+          to,
+        }),
+      ])
+      const statusByCell = new Map(facts.map((fact) => [segmentKey(fact.employment_contract_id, fact.date), fact.status]))
+
+      const rows = records.map((row) => {
+        const cell = segmentKey(row.employment_contract_id, row.entry_date)
+        const dayStatus = statusByCell.get(cell)
+        if (!dayStatus) throw new Error(`day facts omitted ${row.employment_contract_id} on ${row.entry_date}`)
+        return {
+          attendance_record_id: row.attendance_record_id,
+          entry_date: row.entry_date,
+          payable_seconds: row.payable_seconds,
+          day_status: dayStatus,
+          segments: segmentsByCell.get(cell) ?? [],
+          approval_reason: row.approval_reason,
+        }
       })
       return { rows, total_row_count: rows.length }
     },

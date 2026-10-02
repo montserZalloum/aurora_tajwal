@@ -11,8 +11,9 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox } from '../../ui/Field'
 import { cn } from '../../lib/utils'
 import { fmtDate } from '../../lib/format'
-import { Hours } from '@tajwal/contracts'
-import type { CleaningState, PairConfidence, PairingMethod, PunchState, SegmentOrigin, SegmentInput } from '@tajwal/contracts'
+import { Hours, contractsExemptSchema } from '@tajwal/contracts'
+import type { CleaningState, PairConfidence, PairingMethod, PunchState, SegmentInput } from '@tajwal/contracts'
+import { SEGMENT_ORIGIN_AR, segmentOriginLabel } from '../../lib/segment-origin'
 import { usePunches, useUnresolvedPunches, useManualPair, useResolveSegmentConflict, useReplacePunchPair, type PunchEventRow } from '../../api/punches'
 import { useReviewQueue } from '../../api/queues'
 import { useSuggest } from '../../api/attendance'
@@ -96,22 +97,35 @@ function replaceRefusal(error: ApiError): string {
 }
 
 /**
- * PD-673 R1 — where a segment's time CAME FROM, in end-user Arabic. §15.2 asks the panel
- * to show both sides side by side, and «device» / «supervisor_typed» / «manual» as raw
- * words would be the enum keys the brief forbids on screen.
+ * PD-673 R1 — where a segment's time CAME FROM, in end-user Arabic, from the ONE shared map
+ * (`lib/segment-origin.ts`). This file used to carry its own copy of these four words; the
+ * map now lives in one place and every screen that shows an origin imports it, because four
+ * copies of one vocabulary are four chances to disagree about the same word.
  */
-const ORIGIN_AR: Record<SegmentOrigin, string> = {
-  device: 'من الجهاز',
-  device_repaired: 'مصلح',
-  supervisor_typed: 'يدوي',
-  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
-}
 function originLabel(origin: string): string {
-  return ORIGIN_AR[origin as SegmentOrigin] ?? 'مصدر آخر'
+  return segmentOriginLabel(origin)
 }
 
 /** The queue's own words for the conflict, so T-6 and T-7 cannot disagree. */
 const CONFLICT_TITLE = 'تعارض بين الحضور المعتمد وبصمة الجهاز'
+
+/**
+ * PD-673 R9 / study §14 — the exempt day's NOTE, in plain end-user Arabic.
+ *
+ * §14's own T-6 row is «exempt punches viewable with no queue», and R9's whole rule is that an
+ * exempt employee's punches are EVIDENCE ONLY: kept, shown, never priced, and raising no
+ * missing-punch and no incomplete-day exception. Without a sentence saying so, this screen
+ * shows a man with punches and no attendance and no explanation, and the only reading a
+ * supervisor has left is «the system lost his day» — the exact misreading R9 exists to
+ * prevent, and a false alarm that costs a supervisor an investigation.
+ *
+ * Therefore the consequence is spelled in ORDINARY words — the punches are kept as evidence,
+ * and no item appears for the supervisor to settle — with no domain shorthand, no enum key and
+ * no internal reference. The one fixed term is «معفى من البصمة», the phrase §12.0 and §14 give
+ * the state across T-1/T-2/T-3/T-9/T-10, so the same exemption reads the same everywhere.
+ */
+const EXEMPT_NOTE_AR =
+  'معفى من البصمة — بصمات هذا اليوم محفوظة كدليل فقط، ولا يُحتسب منها شيء، ولا يظهر منها بند في قائمة التحقق. لا حاجة إلى إدخال وقت بديل.'
 
 /**
  * The hours a queue item's evidence quotes, as a DISPLAY string through the contracts'
@@ -327,6 +341,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const rows = useMemo(() => data?.rows ?? [], [data])
   const pairs = useMemo(() => data?.pairs ?? [], [data])
   const totals = data?.totals ?? { kept: 0, collapsed_duplicate: 0, discarded_noise: 0, unpaired: 0, device_time: { seconds: 0 } }
+
+  /**
+   * PD-673 R9 — is any of this person's contracts exempt on this date?
+   *
+   * PARSED with the contracts' own schema rather than read as a truthy value, because this
+   * boolean decides a sentence a supervisor acts on: a hand-written `?.exempt` check would
+   * render «معفى من البصمة» off the string `'false'`, off a `1`, and off a missing key, and
+   * the one time that word must never appear is a day the man DOES need his punches.
+   *
+   * `some(…)` over the list, not a person-level flag from the person record: OD-6 — a person
+   * may hold a fixed-pay contract and an attendance-based one at once, and the evidence on
+   * this screen belongs to both. The note therefore appears when at least one contract-day is
+   * exempt, and its own wording says the punches are evidence — never that the day has hours.
+   */
+  const dayIsExempt = useMemo(() => {
+    const parsed = contractsExemptSchema.safeParse(data?.contracts_exempt ?? [])
+    return parsed.success && parsed.data.some((row) => row.exempt)
+  }, [data])
 
   const manualPair = useManualPair()
   const resolveConflict = useResolveSegmentConflict()
@@ -626,6 +658,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* Nothing below is a fact until the day has answered: a 404 or a pending read renders
           neither a zero KPI nor «لا اقترانات» (INV-7 — a zero is a claim, an absence is not). */}
       {data && (<>
+      {/* R9 — the exempt note, FIRST, above the indicators: the reason the day has no
+          attendance sits above the numbers, not buried under them. It reads the server's own
+          per-contract verdict (`PunchListResponse.contracts_exempt`) and is shown when ANY of
+          this person's contracts live on this date as exempt — per contract, because OD-6:
+          a man on a fixed-pay contract and a `يوميات` one at once is exempt on one and not on
+          the other, and the evidence below belongs to both. */}
+      {dayIsExempt && (
+        <Callout
+          tone="blue"
+          title="معفى من البصمة"
+          icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+          className="shrink-0"
+          data-testid={TESTIDS.t6.exemptNote}
+        >
+          {EXEMPT_NOTE_AR}
+        </Callout>
+      )}
+
       <div className="shrink-0 grid grid-cols-3 lg:grid-cols-5 gap-2">
             <KpiCard label="معتمدة" value={<Num kind="int" value={totals.kept} tone="good" />} tone="emerald" icon={<Fingerprint className="w-4 h-4" />} />
             <KpiCard label="مطوية كتكرار" value={<Num kind="int" value={totals.collapsed_duplicate} />} tone="amber" />
@@ -797,8 +847,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </div>
                   )}
                   <div className="mt-2 flex items-center gap-2 flex-wrap text-[10px] text-slate-600">
-                    <span>الدخول: {pair.in_event_id ? 'من الجهاز' : 'مُدخل يدويًا'}</span>
-                    <span>الخروج: {pair.out_event_id ? 'من الجهاز' : 'مُدخل يدويًا'}</span>
+                    {/* ONE vocabulary for an origin (R1): «مُدخل يدويًا» was this screen's own
+                        second word for what `lib/segment-origin.ts` spells «يدوي», so a supervisor
+                        reading a typed side here and the same side on the conflict panel saw two
+                        words for one fact. The side is read off the SAME field the panel reads —
+                        `in_event_id`/`out_event_id` set means the device vouched for it, and a
+                        null means a supervisor typed it. */}
+                    <span>الدخول: {pair.in_event_id ? SEGMENT_ORIGIN_AR.device : SEGMENT_ORIGIN_AR.supervisor_typed}</span>
+                    <span>الخروج: {pair.out_event_id ? SEGMENT_ORIGIN_AR.device : SEGMENT_ORIGIN_AR.supervisor_typed}</span>
                     {pair.pairing_method === 'manual_pair' || pair.pairing_method === 'manual_completion'
                       ? <Badge tone="purple">مُصلَح من بصمة</Badge> : null}
                     <span>المنفذ: {pair.created_by_name_ar ?? pair.created_by ?? '—'}</span>

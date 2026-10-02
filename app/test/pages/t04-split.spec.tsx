@@ -66,6 +66,10 @@ function dateOf(day: number): string {
 }
 
 const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
+  // PD-673 R9/R6 — an ordinary day: not exempt, and no open `unpaired_punch`/`orphan_out`
+  // for this person-day. `t04-segments.spec.tsx` is where a `true` is asserted.
+  contract_exempt: false,
+  has_open_evidence: false,
   segments: [],
   superseded_segments: [],
   attendance_record_id: null,

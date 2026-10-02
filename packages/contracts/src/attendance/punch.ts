@@ -520,6 +520,44 @@ export const listPunchesQuerySchema = z.strictObject({
 export type ListPunchesQuery = z.infer<typeof listPunchesQuerySchema>
 
 /**
+ * ONE contract of the inspected person on the requested date, and whether that
+ * contract-day is exempt from device attendance.
+ *
+ * PD-673 R9 / study §12.0 and §14: «معفى من البصمة» is the answer of the ONE dated,
+ * per-contract predicate — `isFixedPayExempt(contract, date)`, the module every exempt-aware
+ * path reads (`api/src/operations/attendance/facts/fixed-pay-exempt.ts`) — and the T-6
+ * inspector has to be able to SHOW it. §14's own T-6 row is «exempt punches viewable with
+ * no queue», and a screen cannot honour that while the day reads back as punches with no
+ * attendance and no reason: the supervisor has no way to tell a day the system expected
+ * punches on from a day it deliberately expects none.
+ *
+ * PER CONTRACT, never per person: OD-6 / §12.0 — one person may hold a fixed-pay contract
+ * and an attendance-based one at once, so «is this man exempt?» has no single answer. A
+ * person-level boolean would either hide the `يوميات` contract that still needs its
+ * evidence, or claim an exemption for the monthly one the day does not have.
+ *
+ * `exempt: false` is a real answer and not an absence — it is precisely what says «this day
+ * needs its punches», so the row is emitted for every contract LIVE on the date.
+ */
+export const contractExemptRowSchema = z.strictObject({
+  contract_id: id,
+  exempt: z.boolean(),
+})
+export type ContractExemptRow = z.infer<typeof contractExemptRowSchema>
+
+/**
+ * The day read's contract-days, one row per contract of the person that is LIVE on the
+ * requested date (the same half-open `[effective_from, effective_to)` window the predicate
+ * and the roster use).
+ *
+ * A Zod schema rather than a bare type because this is the one field a screen parses before
+ * rendering: `exempt` drives a sentence the supervisor acts on, and a hand-typed truthy
+ * check would render «معفى من البصمة» off a string, a `1`, or a missing key.
+ */
+export const contractsExemptSchema = z.array(contractExemptRowSchema)
+export type ContractsExempt = z.infer<typeof contractsExemptSchema>
+
+/**
  * The person-day view. `pairs` travels with `rows` because the question this endpoint is
  * always asked in support of — "why is this man's day short?" — is answered by which
  * punches DID NOT become a pair, and a client that received punches alone would have to
@@ -539,6 +577,17 @@ export type PunchListResponse = {
     device_time: SecondsObject
   }
   pairs: readonly PunchPairRow[]
+  /**
+   * PD-673 R9 — the exempt answer for this person-day, per contract. ADDITIVE: a client that
+   * ignores it renders exactly as before, and a client that reads it must never infer it.
+   *
+   * It rides THIS read, and not `GET /contracts/exempt-conflicts`, because that endpoint is
+   * HR's REMEDIATION report — «every contract whose person is flagged exempt while the dated
+   * predicate fails» — while this one is what a supervisor is looking at right now, and the
+   * two answer different questions. The permission follows `attendance.punch.manage`, the
+   * code this route already carries, so no new capability and no new role is introduced.
+   */
+  contracts_exempt: ContractsExempt
 }
 
 /** The two `RESOLUTION_STATUSES` that mean "a person must look", as a checked subset. */

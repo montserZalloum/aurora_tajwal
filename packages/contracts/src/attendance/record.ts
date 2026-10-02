@@ -1093,6 +1093,32 @@ export type PersonMonthDayCell = {
    * of the 31 × N cells and shipping it would triple the payload to carry nothing.
    */
   superseded_segments: readonly AttendanceSegment[]
+  /**
+   * The SAME person-day predicate T-1's `GridCell.has_open_evidence` carries (`grid.ts:304`),
+   * with the SAME meaning and from the same reader (`loadOpenEvidence`, one statement for the
+   * whole month): an OPEN `unpaired_punch` or `orphan_out` for this person on this date — a
+   * lone IN (a check-in displaced mid-stream included) or a lone OUT that is neither the
+   * approved day nor an effective segment (PD-673 R6, study §12.1). A `segment_conflict` is
+   * NOT one of the two: an open conflict leaves the approved segments and the payable hours
+   * unchanged and is reported on the day's `attendance` fact, so this flag stays `false` and
+   * the two screens' conflict branches cannot silently become one.
+   *
+   * THE GRAIN IS THE PERSON-DAY, not the contract, and that is why both contract strips of one
+   * man repeat it (`queue.ts:95-98`: the item names no contract, and `punch_event` has no
+   * contract column). It is one read for the month, not a per-cell query.
+   */
+  has_open_evidence: boolean
+  /**
+   * The SAME dated per-contract predicate as T-1's `GridCell.contract_exempt` (`grid.ts:350`),
+   * read from `facts/fixed-pay-exempt.ts` and nowhere else: the person is flagged AND
+   * `pay_rate_kind = 'monthly'` AND the `fingerprint_exempt_policy` in force ON THIS DATE
+   * resolves to `fixed_salary_no_premiums` (PD-673 R9, study §12.1 and §14). Not
+   * `person.fingerprint_exempt` — an undated flag whose resolved policy may still price the
+   * day from attendance — and not derivable from `hours === null`, because a rest day and a
+   * not-yet-worked day are blank without being exempt. An exempt day therefore reads
+   * «معفى من البصمة» with nothing to fill, beside the same sentence T-1 prints.
+   */
+  contract_exempt: boolean
 }
 
 /**

@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EMPLOYEES, KIND_TINT, SOURCE_UNDERLINE } from '@tajwal/seed-data'
 import { Hours, type AttendanceMonthSummary, type PersonMonthContractStrip, type PersonMonthDayCell, type PersonMonthResponse, type PersonMonthTotals, type PersonRow } from '@tajwal/contracts'
-import { approvalDayPathQuerySchema, approvalDayPathResponseSchema } from '@tajwal/contracts'
+import { approvalDayPathQuerySchema, approvalDayPathResponseSchema, personMonthQuerySchema } from '@tajwal/contracts'
 import T04EmployeeMonth from '../../src/pages/attendance/T04EmployeeMonth'
 import { TESTIDS } from '../../src/testids'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
@@ -192,6 +192,10 @@ const SIXTEEN_HOURS = Hours.fromDecimalHours('16').seconds // 57_600 — same ru
 // unless the cells around them carry something else to tell them apart.
 
 const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
+  // PD-673 R9/R6 — an ordinary day: not exempt, and no open `unpaired_punch`/`orphan_out`
+  // for this person-day. `t04-segments.spec.tsx` is where a `true` is asserted.
+  contract_exempt: false,
+  has_open_evidence: false,
   segments: [],
   superseded_segments: [],
   attendance_record_id: null,
@@ -391,7 +395,13 @@ function buildResponse(overrides: Partial<PersonMonthResponse> = {}): PersonMont
 // ── the fetch stub (PD-164) — built in-file, no shared support file ──────────────────
 
 type Reply = { status?: number; body: unknown }
-type Route = { method: string; path: RegExp; reply: Reply | ((match: RegExpExecArray, init: RequestInit) => Reply) }
+/**
+ * A reply may be a PROMISE, so a witness can hold a response open and read what the screen
+ * renders while the read is still in flight. That is only observable this way for the
+ * placeholder-data case below: an immediately-answered stub can never show the in-between.
+ */
+type RouteReply = Reply | Promise<Reply>
+type Route = { method: string; path: RegExp; reply: RouteReply | ((match: RegExpExecArray, init: RequestInit) => RouteReply) }
 
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
@@ -411,7 +421,7 @@ beforeEach(() => {
   routes = []
   calls = []
   approvalDayPathReply = { sheet: null }
-  fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
+  fetchMock = vi.fn(async (input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
     calls.push({ method, url, init })
@@ -419,22 +429,18 @@ beforeEach(() => {
     for (const route of routes) {
       const match = route.path.exec(url)
       if (!match || route.method !== method) continue
-      const { status = 200, body } = typeof route.reply === 'function' ? route.reply(match, init) : route.reply
+      const { status = 200, body } = typeof route.reply === 'function' ? await route.reply(match, init) : await route.reply
       // A fresh Response per call (a09.spec.tsx:317-320) — a body stream is read once.
-      return Promise.resolve(
-        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }),
-      )
+      return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     }
 
-    return Promise.resolve(
-      new Response(
-        JSON.stringify({
-          code: 'NoRouteInSpec',
-          message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
-          message_en: `t04.spec.tsx has no route for ${method} ${url}`,
-        }),
-        { status: 501, headers: { 'content-type': 'application/json' } },
-      ),
+    return new Response(
+      JSON.stringify({
+        code: 'NoRouteInSpec',
+        message_ar: 'لا يوجد ردّ معرّف لهذا الطلب في هذا الاختبار',
+        message_en: `t04.spec.tsx has no route for ${method} ${url}`,
+      }),
+      { status: 501, headers: { 'content-type': 'application/json' } },
     )
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -911,6 +917,86 @@ describe('repaired device evidence keeps its own source underline', () => {
     expect(SOURCE_UNDERLINE['يدوي']).toBe('border-b border-dashed border-blue-500')
     expect(SOURCE_UNDERLINE['مقترح']).toBe('border-b border-dotted border-slate-400')
     expect(SOURCE_UNDERLINE['مرحّل']).toBe('border-b-[3px] border-double border-emerald-500')
+  })
+})
+
+// ── the previous month stays on screen while the next one loads ─────────────────────────
+
+/**
+ * `usePersonMonth` reads with `placeholderData: keepPreviousData` (`api/attendance.ts`), which
+ * is what THIS file replaces as the mechanism. T-4 used to keep the last answered month in its
+ * OWN state for exactly this reason; the read now owns it, and one screen-local cache of the
+ * same month is one too many.
+ *
+ * ## What would fail without it
+ * An emptied strip for the length of the request, read as «this man worked no days that month»:
+ * every figure on the screen is the SERVER's, so there is nothing to dim or re-zero from the
+ * outgoing month. The two months here carry different `recorded_days` sentinels, so the
+ * assertion reads the server's own number rather than the screen's willingness to keep some
+ * pixels.
+ */
+describe('the outgoing month stays visible while the next month is still loading (placeholderData, no screen-local copy)', () => {
+  const NEXT_PERIOD = '2026-09'
+  const OUTGOING_SENTINEL = RECORDED_DAYS_SENTINEL
+  const INCOMING_SENTINEL = 51
+
+  it('keeps the previous month on screen while the new read is in flight, and swaps only when it answers', async () => {
+    let release: (() => void) | undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    serve('GET', /^\/api\/attendance\/person-month/, async (match) => {
+      // `match.input`, not `match[0]`: the route pattern stops at the path, so `match[0]` is
+      // the PATH alone and its query string is empty. `personMonthQuerySchema.parse` then
+      // validates the read exactly as every other witness in this file does.
+      const query = personMonthQuerySchema.parse(
+        Object.fromEntries(new URL(match.input, 'http://t04.test').searchParams.entries()),
+      )
+      if (query.period === NEXT_PERIOD) {
+        await held // the new month is IN FLIGHT for the whole of the middle section below
+        return { body: buildResponse({ period: NEXT_PERIOD, totals: totalsFor({ recorded_days: INCOMING_SENTINEL }) }) }
+      }
+      return { body: buildResponse({ totals: totalsFor({ recorded_days: OUTGOING_SENTINEL }) }) }
+    })
+    const row = await openMonth()
+    expect(screen.getAllByText(String(OUTGOING_SENTINEL)).length, 'the outgoing month rendered').toBeGreaterThan(0)
+
+    // The month picker: the request for the next month goes out …
+    const select = document.querySelector<HTMLSelectElement>('[data-month-picker] select')
+    if (!select) throw new Error('the toolbar carries no month picker, so T-4 cannot be asked for another month at all')
+    fireEvent.change(select, { target: { value: NEXT_PERIOD } })
+    await waitFor(() => {
+      const reads = callsTo('GET', /^\/api\/attendance\/person-month/)
+      if (reads.length < 2) throw new Error(`switching to ${NEXT_PERIOD} sent no second person-month read`)
+      expect(new URL(reads[1].url, 'http://t04.test').searchParams.get('period')).toBe(NEXT_PERIOD)
+    }, { timeout: 1000 })
+
+    // … and while it is unanswered, the OUTGOING month is still the one on screen: its
+    // server figure is still rendered and the new month's is nowhere yet.
+    expect(
+      screen.getAllByText(String(OUTGOING_SENTINEL)).length,
+      'the outgoing month was emptied while the next one was still in flight — an empty strip ' +
+        'reads as «he worked no days that month», and every figure here is the server\'s',
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText(String(INCOMING_SENTINEL)), 'the incoming figure appeared before the server sent it').toBeNull()
+    expect(dayButtonEl(row, 27).textContent, 'the outgoing strip is still navigable mid-flight').toBe('8.0')
+
+    // Inside `act`, because the state update that swaps the month is React's and the test is
+    // the one releasing the response — outside it the swap waits for the next act-wrapped
+    // interaction, which is the next thing this test would otherwise be asserting.
+    await act(async () => {
+      release!()
+    })
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByText(String(OUTGOING_SENTINEL)),
+          'the outgoing month is still shown after the new one answered',
+        ).toBeNull()
+        expect(screen.getAllByText(String(INCOMING_SENTINEL)).length).toBeGreaterThan(0)
+      },
+      { timeout: 1000 },
+    )
   })
 })
 

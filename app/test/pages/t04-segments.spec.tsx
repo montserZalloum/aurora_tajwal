@@ -41,10 +41,11 @@ import { SCREENS, type ScreenDef } from '../../src/nav/screens'
  * dropped by a filter.
  *
  * ## What is deliberately NOT asserted here
- * `PersonMonthDayCell.contract_exempt` and `has_open_evidence` are not on the type yet
- * (`record.ts:1044-1096`), so the R9 `exempt` day state and R6's "a lone punch is open
- * evidence" flag have no field to read and the page draws no exempt row. The conflict and
- * incomplete-reason states are asserted instead, and the two are proven NOT to merge.
+ * The month's TOTALS, the strips' blank-vs-zero rendering and the coverage callout are
+ * `t04.spec.tsx`'s and `t04-coverage.spec.tsx`'s; the superseded-evidence REQUEST counts
+ * stay here because the drawer is what asks. R9's exempt day and R6's open-evidence line
+ * ARE asserted here — they are drawer statements, and the two below prove they stay
+ * separate from the conflict and incomplete-reason branches rather than joining them.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -129,6 +130,10 @@ function baseCell(day: number): PersonMonthDayCell {
     date: dateOf(day),
     segments: [],
     superseded_segments: [],
+    // PD-673 R9/R6 — the ORDINARY day: no exemption, no open evidence. The `true` cases are
+    // the two specs below that set them, so nothing here passes by accident.
+    contract_exempt: false,
+    has_open_evidence: false,
     attendance_record_id: null,
     payable_seconds: null,
     hours: null,
@@ -558,6 +563,72 @@ describe('T-4 drawer — the day\'s state is one of three statements, and a conf
     const drawer = await openDay(23)
     expect(within(drawer).queryByTestId(TESTIDS.t4.dayState)).toBeNull()
     expect(within(drawer).queryByTestId(TESTIDS.t4.dayConflict)).toBeNull()
+  })
+})
+
+// ── R9 / R6: the two flags the server now carries on the cell ────────────────────────────
+
+describe('T-4 drawer — an exempt day SAYS it is exempt, and open evidence is its own line (PD-673 R9/R6)', () => {
+  it('says «معفى من البصمة» on an exempt day — and not «بانتظار المراجعة», because nothing was missing', async () => {
+    // R9: this contract is not fingerprinted on this date, so there is nothing to fill and
+    // nothing to review. The day is empty of records and segments, which is exactly the shape
+    // a blank un-reviewed day has — only the flag tells them apart.
+    await mount({
+      16: { contract_exempt: true, hours: null, segments: [], suggested_seconds: null },
+    })
+    const drawer = await openDay(16)
+
+    const exempt = within(drawer).getByTestId(TESTIDS.t4.dayExempt)
+    expect(exempt.textContent).toBe('معفى من البصمة')
+    // The trap: an exempt day rendered as a day with no reason reads as «we have nothing to
+    // say here», which sends a supervisor to compare two contracts instead of accepting that
+    // no punch was ever required.
+    expect(within(drawer).queryByTestId(TESTIDS.t4.dayState), 'an exempt day is not a pending review').toBeNull()
+    expect(within(drawer).queryByTestId(TESTIDS.t4.dayConflict)).toBeNull()
+    expect(within(drawer).queryByTestId(TESTIDS.t4.dayOpenEvidence)).toBeNull()
+    // No internal token rides the line: neither the field name nor the enum behind it.
+    expect(drawer.textContent).not.toContain('contract_exempt')
+    expect(drawer.textContent).not.toContain('fixed_salary_no_premiums')
+  })
+
+  it('states open evidence in T-1\'s OWN sentence for the same condition, beside the queue line', async () => {
+    // A day whose punch is still an open item: the day's fact carries no pending reason of its
+    // own here, so the open-evidence line stands on its own rather than joining the list.
+    await mount({
+      17: { has_open_evidence: true, segments: [segment(17, DEVICE_PAIR, 'device', '08:00', '12:00')] },
+    })
+    const drawer = await openDay(17)
+
+    const open = within(drawer).getByTestId(TESTIDS.t4.dayOpenEvidence)
+    // Verbatim `T01/logic.ts:512` — one condition, one sentence, two screens.
+    expect(open.textContent).toBe('تعارض بين الحضور المعتمد وبصمة الجهاز — غير محسوم بعد')
+    expect(within(drawer).queryByTestId(TESTIDS.t4.dayConflict), 'the conflict branch reads pending_reasons, not this flag').toBeNull()
+  })
+
+  it('shows BOTH lines when a day is genuinely in both states, and neither is lost to the other', async () => {
+    // The queue's reason AND the open-evidence flag are independent reads of one day: a lone
+    // punch can leave an incomplete reason and an open item at the same time. Collapsing them
+    // would hide one of the two facts the supervisor needs.
+    await mount({
+      18: {
+        has_open_evidence: true,
+        segments: [],
+        attendance: { ...baseCell(18).attendance, status: 'pending', pending_reasons: ['orphan_out'] satisfies QueueKind[] },
+      },
+    })
+    const drawer = await openDay(18)
+
+    // `QUEUE_KIND_LABEL_AR`'s own spelling of `orphan_out` («بصمة يتيمة») — the queue's word,
+    // not the flag's sentence.
+    expect(within(drawer).getByTestId(TESTIDS.t4.dayState).textContent).toContain('بصمة يتيمة')
+    expect(within(drawer).getByTestId(TESTIDS.t4.dayOpenEvidence).textContent).toContain('غير محسوم بعد')
+  })
+
+  it('says nothing on an ordinary day — an open-evidence flag that defaulted true would be noise on 31 × N cells', async () => {
+    await mount({ 19: { segments: [segment(19, DEVICE_PAIR, 'device', '08:00', '12:00')] } })
+    const drawer = await openDay(19)
+    expect(within(drawer).queryByTestId(TESTIDS.t4.dayOpenEvidence)).toBeNull()
+    expect(within(drawer).queryByTestId(TESTIDS.t4.dayExempt)).toBeNull()
   })
 })
 

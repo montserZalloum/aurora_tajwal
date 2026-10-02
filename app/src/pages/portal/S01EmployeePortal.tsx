@@ -6,8 +6,8 @@ import {
   Smartphone, UserSquare2, CalendarDays, ReceiptText, Wallet, CalendarPlus,
   Building2, AlertTriangle, CheckCircle2, Send, Plus,
 } from 'lucide-react'
-import { submitAdvanceRequestSchema, submitLeaveRequestSchema } from '@tajwal/contracts'
-import type { AdvanceStatus, AttendanceApprovalReason, LeaveRequestStatus, PayslipLineType } from '@tajwal/contracts'
+import { submitAdvanceRequestSchema, submitLeaveRequestSchema, ATTENDANCE_DAY_STATUS_AR } from '@tajwal/contracts'
+import type { AdvanceStatus, AttendanceApprovalReason, AttendanceSegment, LeaveRequestStatus, PayslipLineType } from '@tajwal/contracts'
 import { Page, EmptyState } from '../../ui/Page'
 import { Card, Callout, KpiCard } from '../../ui/Card'
 import { Num, Code } from '../../ui/Num'
@@ -27,7 +27,8 @@ import {
 } from '../../api/employee'
 import { usePayslipTrace } from '../../api/payroll'
 import { useDepartmentNames, useLeaveTypeNames, useSiteNames } from '../../api/name-resolvers'
-import { businessToday, currentPeriod, shiftPeriod } from '../../lib/business-date'
+import { businessToday, currentPeriod, shiftPeriod, toBusinessDateTimeLocal } from '../../lib/business-date'
+import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
 import { payrollTraceToDisplaySteps } from '../../api/traces'
 import { fmtDate } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
@@ -289,6 +290,36 @@ function IdentityTab({ me }: { me: MeResponse }) {
 // ── دوامي ────────────────────────────────────────────────────────────────────
 type MyAttendanceRow = MyAttendanceResponse['rows'][number]
 
+/** An arrival instant as the Asia/Amman wall clock `HH:MM` — never the browser's zone. */
+function fmtClock(iso: string): string {
+  return toBusinessDateTimeLocal(new Date(iso)).slice(11)
+}
+
+/**
+ * PD-673 R1/D2 — the employee's OWN segment: its two Amman clocks and its ORIGIN in
+ * words. The origin map is the shared one (`lib/segment-origin.ts`), so this screen and
+ * T-1/T-4/T-6/T-8 and the client portal cannot disagree about the same word; the enum
+ * key and the row's own `pair_id` are never rendered text — the id rides a `data-row-key`
+ * (this file's convention for an opaque test handle).
+ */
+function MySegment({ segment }: { segment: AttendanceSegment }) {
+  return (
+    <div data-testid={TESTIDS.s1.rowSegment} data-row-key={segment.pair_id} className="flex flex-wrap items-center gap-x-2 text-[10px]">
+      <span className="num font-bold text-slate-700">
+        {fmtClock(segment.in_at)}<span className="px-0.5 text-slate-400">–</span>{fmtClock(segment.out_at)}
+      </span>
+      <span data-testid={TESTIDS.s1.rowSegmentOrigin} className="text-slate-500">{SEGMENT_ORIGIN_AR[segment.origin]}</span>
+    </div>
+  )
+}
+
+/**
+ * R9/OD-6 — an `exempt` day carries NO hour requirement, so the hours cell renders «—»
+ * (a dash, never a numeral) rather than a 0 the employee reads as a missed day. The DAY
+ * STATE is the day-facts verdict the server resolved (`ATTENDANCE_DAY_STATUS_AR`), never
+ * re-derived in the screen, and it is what makes an exempt day with evidence-only punches
+ * read as a day that was judged — not a missing one.
+ */
 function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: string) => void }) {
   const attendanceQuery = useMyAttendance(period)
 
@@ -308,7 +339,27 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
     { key: 'date', header: 'التاريخ', render: (r) => <span className="num">{fmtDate(r.entry_date)}</span> },
     {
       key: 'hours', header: 'الساعات المستحقة', numeric: true,
-      render: (r) => <Num value={r.payable_seconds / 3600} kind="hours" />,
+      render: (r) => r.day_status === 'exempt' ? <span className="text-slate-400">—</span> : <Num value={r.payable_seconds / 3600} kind="hours" />,
+    },
+    {
+      // PD-673 R1/D2 — the hours above are a number; these are the fact. The origin on
+      // each is what keeps an accepted roster suggestion visibly «accepted by a
+      // supervisor» in the employee's own portal too, and a totals-only day with no
+      // segments says so rather than rendering an empty list.
+      key: 'segments', header: 'فترات اليوم',
+      render: (r) => r.segments.length
+        ? (
+          <div data-testid={TESTIDS.s1.rowSegments} className="space-y-0.5">
+            {r.segments.map((segment) => <MySegment key={segment.pair_id} segment={segment} />)}
+          </div>
+        )
+        : <span className="text-slate-400">لا فترات مسجَّلة</span>,
+    },
+    {
+      // PD-673 R9 — the day's state, in words: «معفى من البصمة» on an exempt day, and the
+      // other verdicts in the day-facts vocabulary. Distinct from the approval reason below.
+      key: 'day_status', header: 'حالة اليوم',
+      render: (r) => <span data-testid={TESTIDS.s1.rowDayStatus}>{ATTENDANCE_DAY_STATUS_AR[r.day_status]}</span>,
     },
     {
       key: 'status', header: 'الحالة',

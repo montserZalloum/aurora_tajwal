@@ -22,9 +22,14 @@ import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import {
   effectiveSegmentPredicateForDay,
   loadEffectiveSegments,
+  loadOpenEvidence,
   loadSupersededSegments,
 } from '../segments/effective-segments.js'
 import { attendanceDayFacts, summariseAttendanceDays, sumAttendanceSummaries } from '../facts/day-facts.js'
+import {
+  fixedPayExemptVerdicts,
+  type FixedPayExemptVerdict,
+} from '../facts/fixed-pay-exempt.js'
 import {
   deriveDayKind,
   hoursOrNull,
@@ -66,7 +71,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
   const contractsInner = scopedByLegalEntity(
     {
       text: `
-        SELECT ec.id AS employment_contract_id, ec.department_id,
+        SELECT ec.id AS employment_contract_id, ec.person_id, ec.department_id,
                department.name_ar AS department_name_ar, ec.site_id, site.name_ar AS site_name_ar,
                ec.attendance_type, jt.name_ar AS job_title_ar,
                ec.effective_from::text AS effective_from, ec.effective_to::text AS effective_to
@@ -93,7 +98,7 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     ...new Set(contractRows.map((row) => row.department_id).filter((id): id is string => id !== null)),
   ]
 
-  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage, lockedDays, segmentsByKey, supersededByKey] = await Promise.all([
+  const [roster, records, sheetsByDepartment, alerts, contractBuckets, dayFacts, classificationCoverage, lockedDays, segmentsByKey, supersededByKey, openEvidence, exemptVerdicts] = await Promise.all([
     rosterDays(contractIds, start, lastDay, 'payroll'),
     fetchRecords(pool, ctx, contractIds, start, lastDay),
     fetchDailySheetStatuses(pool, ctx, departmentIds, start, lastDay),
@@ -112,6 +117,14 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
     query.include_superseded
       ? loadSupersededSegments(ctx, contractIds, start, lastDay)
       : Promise.resolve(new Map<string, AttendanceSegment[]>()),
+    // PD-673 R6/R9 — the SAME two batched readers the grid uses, with the SAME predicates:
+    // one statement per person and one per contract set for the whole month, never a per-cell
+    // read on a 31 × contracts payload. `loadOpenEvidence` is person-grain by construction
+    // (`${person_id}|${date}`, `effective-segments.ts:250-283`) and `fixedPayExemptVerdicts`
+    // is keyed `${contract_id}|${date}` — the two keys are the two grains, and both are read
+    // here rather than re-derived, so T-1 and T-4 cannot drift apart on either flag.
+    loadOpenEvidence(ctx, [query.person], start, lastDay),
+    fixedPayExemptVerdicts(contractIds, start, lastDay),
   ])
   const recordIds = records.map((record) => record.id)
   const adjusted = await fetchAdjustedRecordIds(pool, recordIds)
@@ -142,6 +155,8 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
       coverage,
       segmentsByKey,
       supersededByKey,
+      openEvidence,
+      exemptVerdicts,
     )
     rows.push(strip)
     rowTotalsList.push(totals)
@@ -230,6 +245,8 @@ export async function personMonth(ctx: ScopeContext, query: PersonMonthQuery): P
 
 type ContractDbRow = {
   employment_contract_id: string
+  /** The contract's owner — the person-day grain of `has_open_evidence` (PD-673 R6). */
+  person_id: string
   department_id: string | null
   department_name_ar: string | null
   site_id: string
@@ -693,6 +710,10 @@ function buildStrip(
   segmentsByKey: Map<string, AttendanceSegment[]>,
   /** PD-673 R2: the superseded evidence, read only when `include_superseded=true`. */
   supersededByKey: Map<string, AttendanceSegment[]>,
+  /** PD-673 R6: the open `unpaired_punch` / `orphan_out` person-days, keyed `${person}|${date}`. */
+  openEvidence: Set<string>,
+  /** PD-673 R9: the dated per-contract exemption, keyed `${contract_id}|${date}`. */
+  exemptVerdicts: Map<string, FixedPayExemptVerdict>,
 ): { strip: PersonMonthContractStrip; totals: PersonMonthTotals } {
   const cells: PersonMonthDayCell[] = []
   let deviceSeconds = 0
@@ -721,6 +742,12 @@ function buildStrip(
     const cellKey = `${contract.employment_contract_id}|${date}`
     const segments = segmentsByKey.get(cellKey) ?? []
     const superseded = supersededByKey.get(cellKey) ?? []
+    // PD-673 R6/R9, the SAME two predicates `grid.service.ts:641,646` writes onto a grid
+    // cell — a person-day flag and a dated per-contract flag, each answered from the month's
+    // one batched read. No second implementation of either predicate exists in this service,
+    // and neither is derivable from anything else on the cell (record.ts's own comments).
+    const hasOpenEvidence = openEvidence.has(`${contract.person_id}|${date}`)
+    const contractExempt = exemptVerdicts.get(cellKey)?.exempt === true
 
     cells.push({
       day,
@@ -741,6 +768,8 @@ function buildStrip(
       attendance: factsByDate.get(date) ?? unjudgedDay(contract.employment_contract_id, date),
       segments,
       superseded_segments: superseded,
+      has_open_evidence: hasOpenEvidence,
+      contract_exempt: contractExempt,
     })
 
     if (record) {

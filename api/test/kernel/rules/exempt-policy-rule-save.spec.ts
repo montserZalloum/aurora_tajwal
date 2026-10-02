@@ -2,13 +2,16 @@ import {
   DOMAIN_ERROR_CODES,
   SCOPE_LEVELS,
   scopeLevelOf,
+  type Condition,
+  type ErrorEnvelope,
   type RuleKind,
   type Targeting,
 } from '@tajwal/contracts'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createRuleSetService, type RuleRow } from '../../../src/kernel/rules/index.js'
 import { condition, fixtureId, seedDraftRuleSet, seedReasonCode, target } from '../../fixtures/p0/index.js'
 import { ownerPool } from '../../setup.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
  * PD-673 R9 / study §12.0b (OD-6) **Prevent** — the A-9/A-10 rule-save warning.
@@ -216,5 +219,199 @@ describe('what A-9/A-10 does NOT refuse', () => {
       'a9-a10-spec',
     )
     expect(saved.kind).toBe('pay_model')
+  })
+})
+
+/**
+ * WS-E5 · A-10's OWN SPELLING OF THE EXEMPT COHORT, over real HTTP
+ *
+ * Every case above drives `targetsExemptCohort` through a body this file wrote by
+ * hand. The save that reaches production is A-10's, and A-10 does NOT write
+ * `value: true`: `ConditionBuilder.tsx:170` stores whatever its `<select>` handed
+ * back and a select's `e.target.value` is always a STRING, so the editor sends
+ * `value: 'true'`. `conditionSchema` is a `z.union` of scalars with no coercion, so
+ * that body is valid and was stored — with `targetsExemptCohort` reading only the
+ * BOOLEAN, the mandatory-reason check passed silently and §12.0b's configuration
+ * conflict landed unwarned. A check that silently passes is the one failure mode a
+ * warning cannot survive, and the fix cannot be a UI change: the rule rows are
+ * already on disk.
+ *
+ * The compiler is the authority here, not this file's opinion — `rules/targeting.ts:48-51`
+ * says the two spellings ARE one condition because both halves stringify before
+ * comparing and Postgres renders a boolean as `'true'`/`'false'`, which is exactly
+ * what `String(true)` gives in memory. So the contract is settled and the save check
+ * has to read both spellings; `fingerprint_exempt` is the only boolean in the vector
+ * (`rules/targeting.ts:37-46`), so it is the only attribute where they can diverge.
+ *
+ * Over HTTP, in the shape A-10 sends (`scope_level` / `template_id` snake_case,
+ * per `docs/phases/phase-0-foundation/spec.md:311` and `test/gates/p0/rule-create-http.spec.ts`),
+ * because the spelling lives in the BODY and a service-level object never crosses it.
+ */
+describe("WS-E5 · A-10 saves `value: 'true'`, and that is ONE condition with the boolean", () => {
+  let app!: TestApp
+
+  beforeAll(async () => {
+    app = await createTestApp()
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  /** The two spellings of the cohort condition A-10's `<select>` can emit. */
+  type ExemptValue = Condition['value']
+
+  function a10Body(value: ExemptValue, reasonCodeId: string | null) {
+    return {
+      kind: 'fingerprint_exempt_policy' as RuleKind,
+      targeting: target('fingerprint_exempt', 'eq', value),
+      priority: 0,
+      scope_level: SCOPE_LEVELS.system,
+      template_id: TEMPLATE_ID,
+      parameters: { enabled: true, policy: 'standard' },
+      reason_code_id: reasonCodeId,
+    }
+  }
+
+  it("refuses A-10's STRING spelling with 422 ReasonRequired when no reason is given", async () => {
+    // The bug, end to end: this body is byte-for-byte what the A-10 editor sends when
+    // the operator picks `true`, and before the fix it saved as a rule nobody had to
+    // reason for. The refusal must be the one `DOMAIN_ERROR_CODES.ReasonRequired` names,
+    // at 422, with `details.field` on the reason code so A-10 can put the cursor there.
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send(a10Body('true', null))
+
+    expect(response.status).toBe(422)
+    const envelope = response.body as unknown as ErrorEnvelope
+    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ReasonRequired)
+    expect(envelope.details?.field, 'the refusal must point at the reason field').toBe('reason_code_id')
+    // The warning names the conflict, so the operator is told WHICH configuration is
+    // unsafe instead of only being told that a reason is missing.
+    expect(envelope.details?.warning).toBe('fingerprint_exempt_standard_on_exempt_cohort')
+  })
+
+  it("saves A-10's STRING spelling when the reason IS given, and stores the string back", async () => {
+    // The other half of the pair, and the reason the refusal above is acceptable: the
+    // save is not blocked, it is reasoned. Storing the string UNCHANGED matters — the
+    // editor's value round-trips as the editor wrote it, so A-10 re-renders it as the
+    // operator left it and the row on disk is the row the compiler compares.
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send(a10Body('true', reasonCodeId))
+
+    expect(response.status).toBe(201)
+    const saved = response.body as unknown as RuleRow
+    expect(saved.kind).toBe('fingerprint_exempt_policy')
+    expect(saved.parameters['policy']).toBe('standard')
+
+    // Stored UNCHANGED: `saveRule` returns the parsed tree, and parsing `'true'` is not
+    // a cast. If the server normalised the string to a boolean on the way in, A-10
+    // would re-render the row as a different value than the operator picked — and the
+    // row on disk would no longer be the row the compiler stringifies.
+    const { rows } = await ownerPool().query<{ targeting: Targeting }>(
+      `SELECT targeting FROM rule
+        WHERE rule_set_id = $1 AND kind = 'fingerprint_exempt_policy'
+          AND targeting->'all'->0->>'value' = 'true'`,
+      [DRAFT_SET],
+    )
+    expect(rows).toHaveLength(1)
+  })
+
+  it('still refuses the BOOLEAN spelling with the same 422 — both spellings are one condition', async () => {
+    // The pre-existing service-level case above proves the boolean reaches
+    // `assertRuleSaveable`; this proves the fix did not narrow the check into "the
+    // string only". One cohort, one question, one answer, whichever spelling asked.
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send(a10Body(true, null))
+
+    expect(response.status).toBe(422)
+    const envelope = response.body as unknown as ErrorEnvelope
+    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ReasonRequired)
+  })
+
+  it("leaves a NON-exempt rule reason-free — the check reads the cohort, not the spelling", async () => {
+    // The guard on the guard: reading `'true'` here must not turn every rule editor
+    // into a reasoned save. A rule that does not target the exempt cohort has no
+    // conflict to explain, whatever its value looks like.
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send({
+        kind: 'pay_model' as RuleKind,
+        targeting: target('site', 'eq', 'SITE-CEM'),
+        priority: 0,
+        scope_level: SCOPE_LEVELS.site,
+        template_id: PAY_MODEL_TEMPLATE_ID,
+        parameters: { enabled: true },
+        reason_code_id: null,
+      })
+
+    expect(response.status).toBe(201)
+  })
+
+  it('refuses the string spelling nested inside a wider `all`, so the conflict cannot hide in a group', async () => {
+    // `targetsExemptCohort` recurses, so a cohort condition written as one member of a
+    // group is still the cohort condition A-10 can produce from the builder. Checking
+    // only the bare leaf would let the very same conflict through by adding one more
+    // condition to the set.
+    const { agent } = await app.asStaff()
+    const response = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send({
+        kind: 'fingerprint_exempt_policy' as RuleKind,
+        targeting: {
+          all: [
+            condition('legal_entity', 'eq', 'TAJWAL'),
+            condition('fingerprint_exempt', 'eq', 'true'),
+          ],
+        },
+        priority: 0,
+        scope_level: SCOPE_LEVELS.system,
+        template_id: TEMPLATE_ID,
+        parameters: { enabled: true, policy: 'standard' },
+        reason_code_id: null,
+      })
+
+    expect(response.status).toBe(422)
+    const envelope = response.body as unknown as ErrorEnvelope
+    expect(envelope.code).toBe(DOMAIN_ERROR_CODES.ReasonRequired)
+  })
+
+  it('still exempts a `not` over the cohort: `not (not exempt)` IS exempt, string or boolean', async () => {
+    // A double negative lands back ON the cohort, so it is reasoned; a single `not`
+    // lands off it and is not. The string spelling has to survive the inversion too —
+    // this is the shape that would read as "exempt" if the leaf test answered before
+    // the recursion, and the operator would be asked to reason for a non-conflict.
+    const { agent } = await app.asStaff()
+    const single = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send({
+        kind: 'fingerprint_exempt_policy' as RuleKind,
+        targeting: { not: condition('fingerprint_exempt', 'eq', 'true') },
+        priority: 0,
+        scope_level: SCOPE_LEVELS.system,
+        template_id: TEMPLATE_ID,
+        parameters: { enabled: true, policy: 'standard' },
+        reason_code_id: null,
+      })
+    expect(single.status).toBe(201)
+
+    const double = await agent
+      .post(`/api/rule-sets/${DRAFT_SET}/rules`)
+      .send({
+        kind: 'fingerprint_exempt_policy' as RuleKind,
+        targeting: { not: { not: condition('fingerprint_exempt', 'eq', 'true') } },
+        priority: 0,
+        scope_level: SCOPE_LEVELS.system,
+        template_id: TEMPLATE_ID,
+        parameters: { enabled: true, policy: 'standard' },
+        reason_code_id: null,
+      })
+    expect(double.status).toBe(422)
   })
 })

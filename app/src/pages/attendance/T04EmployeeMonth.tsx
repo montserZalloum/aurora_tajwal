@@ -25,10 +25,8 @@ import {
   type LatenessFact,
   type PersonDayTotal,
   type PersonMonthDayCell,
-  type PersonMonthResponse,
   type QueueKind,
   type SecondsObject,
-  type SegmentOrigin,
 } from '@tajwal/contracts'
 import { usePersonMonth, PERSON_DAY_ALERT_AR, type PersonMonthContractStrip } from '../../api/attendance'
 import { usePersonDay } from '../../api/classification'
@@ -39,6 +37,14 @@ import { ApprovalPath } from '../../ui/ApprovalPath'
 import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { MonthPicker } from '../../ui/MonthPicker'
 import { currentPeriod, toBusinessDateTimeLocal } from '../../lib/business-date'
+/**
+ * PD-673 R1 — `origin` answers «who vouches for this person's time» (`segment.ts:22-25`) and it
+ * is the reason a segment is shown at all. Its ONE vocabulary lives in `lib/segment-origin.ts`,
+ * imported here and by T-1/T-6/T-8 and the two portals: four copies of one map are four
+ * chances to disagree about the same word. The enum key, the pairing rule that produced a row
+ * (`pairing_method`, the *how*) and the row's own `pair_id` are still never rendered.
+ */
+import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { useNarrowViewport } from '../../lib/useNarrowViewport'
@@ -160,19 +166,6 @@ function fmtClock(iso: string): string {
   return toBusinessDateTimeLocal(new Date(iso)).slice(11)
 }
 
-/**
- * PD-673 R1 — `origin` answers «who vouches for this person's time»
- * (`segment.ts:22-25`) and it is the reason a segment is shown at all. This map is the
- * screen's ONLY vocabulary for it: the enum key, the pairing rule that produced the row
- * (`pairing_method`, the *how*) and the row's own `pair_id` are never rendered.
- */
-const SEGMENT_ORIGIN_AR: Record<SegmentOrigin, string> = {
-  device: 'من الجهاز',
-  device_repaired: 'مصلح',
-  supervisor_typed: 'يدوي',
-  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
-}
-
 /** `crosses_midnight` in words, for the same reason the origin is in words: a crescent
  *  alone leaves a supervisor guessing, and it is the flag that separates an overnight
  *  shift from a 24 h one — whose clocks are EQUAL (`segment.ts:27-32`), so a range
@@ -242,6 +235,17 @@ function SupersededSegments({ cell }: { cell: PersonMonthDayCell }) {
 const CONFLICT_KIND: QueueKind = 'segment_conflict'
 
 /**
+ * The open-evidence sentence, T-1's OWN sentence for the SAME predicate, copied word for
+ * word from `T01/logic.ts:512` («تعارض بين الحضور المعتمد وبصمة الجهاز — غير محسوم بعد») — one
+ * condition, one sentence, two screens, so a supervisor reading one of them cannot be told
+ * two different things about the same day. It is T-1's tooltip text, not `QUEUE_KIND_LABEL_AR`:
+ * `has_open_evidence` is not a queue kind, it is the PERSON-DAY rollup of two of them
+ * (an open `unpaired_punch` or `orphan_out`, `record.ts`'s own comment), so there is no enum
+ * key here to print — R7 would render one.
+ */
+const OPEN_EVIDENCE_AR = 'تعارض بين الحضور المعتمد وبصمة الجهاز — غير محسوم بعد'
+
+/**
  * THE DAY'S STATE, in plain Arabic, as one of THREE MUTUALLY EXCLUSIVE statements, in this
  * order of precedence: PD-673 R9 `exempt` («معفى من البصمة»), then R7's approved-vs-device
  * conflict, then R6's incomplete-evidence reason. They are not degrees of the same thing: a
@@ -250,28 +254,44 @@ const CONFLICT_KIND: QueueKind = 'segment_conflict'
  * incomplete list rather than joining it — one merged «بانتظار المراجعة» line is how a
  * supervisor ends up resolving the wrong problem.
  *
- * The `exempt` branch is NOT here: `PersonMonthDayCell` carries no `contract_exempt` yet
- * (only T-1's `GridCell` does, `grid.ts:350`), so this read has no field to state it from
- * and an exempt day would render as a day with no reason. It belongs ABOVE the conflict
- * branch, and its testid (`TESTIDS.t4.dayExempt`) is already reserved for it.
+ * BESIDE those three sits a FOURTH line, and it is deliberately not one of them: PD-673 R6's
+ * `has_open_evidence`, the person-day flag the server now carries on this cell. It is not the
+ * conflict (`segment_conflict` leaves the approved segments and the payable hours unchanged —
+ * the drawer states that one from `pending_reasons` above) and it is not a queue reason, so it
+ * is its own statement rather than an entry in either list. An exempt day says only what it
+ * is: R9's «معفى من البصمة» with nothing else, because there is nothing else about it.
  */
 function DayState({ cell }: { cell: PersonMonthDayCell }) {
-  const { pending_reasons } = cell.attendance
-  if (pending_reasons.includes(CONFLICT_KIND)) {
+  // R9 first: an exempt day is not a day with no reason, it is a day that never needed a punch.
+  if (cell.contract_exempt) {
     return (
-      <div data-testid={TESTIDS.t4.dayConflict} className="text-[10px] font-semibold text-red-700">
-        {QUEUE_KIND_LABEL_AR[CONFLICT_KIND]}
+      <div data-testid={TESTIDS.t4.dayExempt} className="text-[10px] font-semibold text-slate-500">
+        معفى من البصمة
       </div>
     )
   }
-  // The early return above is what makes the three statements exclusive; the filter keeps
-  // the two lists independent by construction rather than by the order of two branches.
+  const { pending_reasons } = cell.attendance
+  const conflict = pending_reasons.includes(CONFLICT_KIND)
+  // The conflict leaves the incomplete list rather than joining it; the filter keeps the two
+  // lists independent by construction rather than by the order of two branches.
   const incomplete = pending_reasons.filter((kind) => kind !== CONFLICT_KIND)
-  if (incomplete.length === 0) return null
   return (
-    <div data-testid={TESTIDS.t4.dayState} className="text-[10px] text-amber-700">
-      بانتظار المراجعة: {incomplete.map((kind) => QUEUE_KIND_LABEL_AR[kind]).join('، ')}
-    </div>
+    <>
+      {conflict ? (
+        <div data-testid={TESTIDS.t4.dayConflict} className="text-[10px] font-semibold text-red-700">
+          {QUEUE_KIND_LABEL_AR[CONFLICT_KIND]}
+        </div>
+      ) : incomplete.length > 0 ? (
+        <div data-testid={TESTIDS.t4.dayState} className="text-[10px] text-amber-700">
+          بانتظار المراجعة: {incomplete.map((kind) => QUEUE_KIND_LABEL_AR[kind]).join('، ')}
+        </div>
+      ) : null}
+      {cell.has_open_evidence && (
+        <div data-testid={TESTIDS.t4.dayOpenEvidence} className="text-[10px] text-amber-700">
+          {OPEN_EVIDENCE_AR}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -406,16 +426,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── the month, once the person is known ──────────────────────────────────
   const monthQuery = usePersonMonth(personId, period, { includeSuperseded })
   /**
-   * Asking for the superseded evidence is a NEW query key, so the new read starts PENDING
-   * and `monthQuery.data` is `undefined` for the round-trip — which would empty the whole
-   * month and, with it, the drawer and the very control that was just pressed. Every other
-   * read in the app rides `placeholderData: keepPreviousData` for exactly this
-   * (`api/advances.ts:138`); `usePersonMonth` is not this file's to change, so the last
-   * ANSWERED month is held here instead and the new one replaces it when it lands.
+   * The month is whichever month the hook last answered — no local copy of it.
+   *
+   * This screen USED to hold the last ANSWERED month in its own state, because a new query
+   * key (a new period, or `include_superseded` flipped) starts PENDING and
+   * `monthQuery.data` was `undefined` for the round-trip, which emptied the whole month and,
+   * with it, the drawer and the very control that had just been pressed. That was this
+   * file's workaround for something the read owns: `usePersonMonth` now carries
+   * `placeholderData: keepPreviousData` (`api/attendance.ts`, the same line
+   * `api/advances.ts:138` uses), so the previous month IS `monthQuery.data` while the next one
+   * loads. Keeping both would be worse than either — two caches of the same month that can
+   * disagree — and the render-phase `setState` the old copy needed is gone with it.
    */
-  const [answeredMonth, setAnsweredMonth] = useState<PersonMonthResponse | null>(null)
-  if (monthQuery.data && monthQuery.data !== answeredMonth) setAnsweredMonth(monthQuery.data)
-  const monthData = monthQuery.data ?? answeredMonth
+  const monthData = monthQuery.data
   const classificationTargets = useMemo(
     () => (monthData?.rows ?? []).map((row) => ({
       scope: row.department_id === null ? 'contract' as const : 'department' as const,

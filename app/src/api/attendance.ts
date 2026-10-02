@@ -223,6 +223,14 @@ export function useAttendanceRecordDetail(id: string | undefined): UseQueryResul
  * is `[]` — never `null` — unless the caller asked: a client branches on the flag it
  * SENT, not on the shape that came back. It is in the query key, so switching the flag
  * refetches instead of showing a month's worth of `[]` as «nothing was superseded».
+ *
+ * `placeholderData: keepPreviousData` — THE MONTH STAYS ON SCREEN while the next one loads.
+ * Every totals figure T-4 renders is the server's, so there is nothing to dim, re-zero or
+ * recompute from the outgoing month; the alternative is an empty strip and a blank totals card
+ * for the length of the request, which reads as «this man has no days» (the same reason
+ * `advances.ts`'s list hook does it). It reacts to the per-query key change and nothing else,
+ * so it cannot show one person's month under another's name: the key carries `person` AND
+ * `period`, and a person change re-keys the query outright.
  */
 export function usePersonMonth(
   person: string | undefined,
@@ -239,6 +247,7 @@ export function usePersonMonth(
       queryKey: KEYS.personMonth(person, period, includeSuperseded),
       queryFn: () => api.get<PersonMonthResponse>(`/attendance/person-month?${search.toString()}`),
       enabled: hasProvider && !!person,
+      placeholderData: keepPreviousData,
     },
     client,
   )
