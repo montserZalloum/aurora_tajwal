@@ -107,6 +107,8 @@ Round 3 focused rerun (no 170-file suite, per request): API `person-day-overlap`
 
 - **L3, precision:** interval intersection is exact to whole seconds. Sub-second intersections are ignored consistently in both detection and `overlap_seconds`.
 - **L4, open pairs:** a current pair without OUT remains `times_unknown` and is omitted from interval arithmetic; the documented day-sum fallback applies. Completed pairs on the same record can still establish a known overlap.
+
+> Superseded by PD-673 (2 Oct 2026): an attendance segment is always complete `[in_at, out_at)`, so no open segment exists and no `times_unknown = true` is written after cut-over; the day-sum fallback survives for legacy pre-cut-over rows only.
 - **L5, legal entities:** overlap between contracts in different legal entities is not detected or blocked.
 - **L6, race:** money gates and queue/classification writes do not share a cross-process lock/transaction. A repair or new overlap can race with a gate read; the current caller-specific scope locks are not common to both paths.
 - **L10, freeze scope:** the classifier freezes the person's shared PDC when any attendance contract contributing to that date is in a proposed/closed department-month; the row is global across those contracts, so it cannot be rewritten for only one department. Live detection still opens a blocker for mutable participating contracts without changing that PDC.

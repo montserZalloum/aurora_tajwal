@@ -104,7 +104,7 @@ Eight base roles (`§4.9`), of which five drive daily load:
 
 | Persona | Device / context | Primary job | Design consequence |
 |---|---|---|---|
-| **Site supervisor / department engineer** (مشرف موقع) | Tablet, at Shidiya (4.5 h drive) or Attarat (2.25 h) — **«ما فيها بث»** | Confirm the day's attendance: accept the suggested fill, edit exceptions only | **Offline-first attendance capture**; touch targets ≥44 px; large type (`DS-54`) |
+| **Site supervisor / department engineer** (مشرف موقع) | Tablet, at Shidiya (4.5 h drive) or Attarat (2.25 h) — **«ما فيها بث»** | Confirm the day's attendance as IN→OUT segments: accept the suggested segments, edit exceptions only; a fixed-pay exempt contract — flagged exempt **and** `pay_rate_kind = 'monthly'` **and** `fixed_salary_no_premiums` resolved on that date (PD-673) — needs nothing to fill | **Offline-first attendance capture**; touch targets ≥44 px; large type (`DS-54`) |
 | **Payroll accountant** (محاسب رواتب) | Desktop, HQ | Run the month; resolve queues; produce versions 1–3; propose close | Maximum density (`DS-10`, `text-xs`, `font-mono`); F2/F3 shortcuts; the employee×day grid (`DS-56`) is the most-used screen in the product |
 | **Project manager** (مدير مشروع) | Desktop/tablet | Own the roster; authorise flips (`FR-ROS-6a`); grant discretionary hours within a ceiling | Flip authority + reasoned-override UI with visible bounds |
 | **Client representative** (ممثل العميل) | External portal, own client only | Approve/return the daily sheet when it reaches the client station; inspect route/history | Scoped external identity; rotating and dual approvers; full-chain completion gates payroll and billing (`FR-WFL-1…4`) |
@@ -452,15 +452,20 @@ punch_event(id, import_batch_id, device_serial, device_name, raw_badge,
     -- person is ALWAYS resolved and raises `department_string_mismatch` instead.
     -- Cleared candidates are retained, never deleted (PRD-INV-10).
 
-punch_pair(id, in_event_id, out_event_id NULL, entry_date date,
-           duration_seconds int,                      -- EXACT. FR-ATT-14.
-           pairing_method, confidence, review_item_id NULL)
-    -- BR-5: entry_date = date of the first entry punch, in Asia/Amman, across month end.
+punch_pair(id, in_event_id NULL, out_event_id NULL, in_at, out_at NOT NULL, entry_date date,
+           duration_seconds int NOT NULL,             -- EXACT. FR-ATT-14.
+           pairing_method, origin, confidence, review_item_id NULL)
+    -- PD-673 R1/R6: a punch_pair IS a complete IN→OUT segment: out_at and duration_seconds are
+    -- NOT NULL (the event ids stay nullable — typed and repaired segments carry fewer events).
+    -- An IN-only or OUT-only punch is evidence plus an incomplete-day queue item, never an
+    -- open segment. origin ∈ device | device_repaired | supervisor_typed | roster_suggestion_accepted.
+    -- BR-5: entry_date = date of the first entry punch, in Asia/Amman, across month end;
+    -- PD-673 R1: later segments of a day follow the shift-grouping rule (study §16).
     -- Machine-validated at 99.6% (C3: ناجح 31-07 17:44 → 01-08 06:00 credits to 31 July).
 
 attendance_record(id, person_id, employment_contract_id, site_id, department_id,
                   work_package_id NULL, entry_date date,
-                  device_seconds int,                 -- what the machine said
+                  device_seconds int,                 -- Σ effective segments (PD-673 R3)
                   payable_seconds int,                -- after rounding + adjustments (FR-ATT-12)
                   source_flag,                        -- FR-ATT-11: آلي | يدوي | مقترح | مرحّل
                   billable bool, cost_charged_to_department_id,   -- FR-BIL-4
@@ -469,6 +474,10 @@ attendance_record(id, person_id, employment_contract_id, site_id, department_id,
                                                       -- contract (rest day, PH, or unassigned)
                   status, current_station_id,
                   UNIQUE (person_id, employment_contract_id, entry_date))
+    -- PD-673 R1/R3: an attendance-based day is one or more complete IN→OUT segments on the
+    -- contract; `device_seconds` is the SUM of the effective segments and is never typed.
+    -- PD-673 R4: no path creates or changes attendance TIMES from an hour total, and a typed
+    -- zero is not attendance — absence, leave, rest, PH and exempt are day states (R10).
     -- FR-ATT-5: bound to four keys — employee, site, contract/title, entry date.
     -- Concurrency plausibility (FR-ATT-5, geographic adjacency) is evaluated against
     -- site.geo — see §5.4.5.
@@ -493,6 +502,9 @@ attendance_adjustment(id, attendance_record_id, from_seconds, to_seconds,
     -- FR-ATT-14: grace is AUTOMATIC and rule-based (default 15 min, adds no hours);
     -- discretion is a PM's reasoned override under BR-16 with a configurable ceiling.
     -- The current practice conflates them; the system must not.
+    -- PD-673 R8: an hour change that does not change what happened is an ADJUSTMENT —
+    -- `discretion` (raise) or `approved_reduction` — on every origin, and `correction`
+    -- is retired for new rows; a correction of what happened is a segment change.
 
 review_queue_item(id, kind, severity, subject_ref, site_id, department_id,
                   detected_at, aged_since, due_at, escalates_to_role_id,
@@ -951,7 +963,7 @@ These are the difference between a system that *has* rules and a system that *ca
 | **PRD-INV-4** | **The same work is never paid twice.** A given `attendance_record` produces at most one payable line, and a given person-day is never paid on two *different* records that describe the same hours | `UNIQUE(attendance_record_id)` on derived payable lines; a cross-statement/cross-cycle duplicate **detector** into the review queue, which consults `internal_transfer` to distinguish a legitimate «نقل» move from a double payment | §7-9, `FR-PAY-13`, `IR-8` |
 | **PRD-INV-5** | No IEEE-754 float touches money or hours | Durations are `int` seconds; money is `NUMERIC(18,4)`; a `Money`/`Hours` value type with a lint rule banning bare arithmetic operators on them | AD-5 |
 | **PRD-INV-6** | **Nothing rounds; everything truncates, at two declared points only** — a `payslip_line` truncates to its `NUMERIC(18,4)` scale, and `settlement.net_payable = TRUNC(net, 2)`. There is no third | One truncation function, called from exactly two places; a lint rule bans `round`/`toFixed` on `Money`; unit-tested against the 7 corpus files | `BR-13`, `FR-PAY-6` |
-| **PRD-INV-7** | Absence has exactly one representation; a zero can never satisfy a count threshold | `NULL` = no record; `0` = a recorded zero-hour day; count predicates read the record's existence and its `day_kind`, never its numeric value | §7-4, case `G4` (**−59.62 JOD**) |
+| **PRD-INV-7** | **Absence = no record + a day state**, so it has exactly one representation and a zero can never satisfy a count threshold | **No record expresses absence, leave, rest, PH or exempt — no typed zero is attendance (PD-673 R10)**; count predicates read the record's existence and the day's `day_kind`, never a typed numeric value; a record whose payable an adjustment reduces to 0 is a reduced day, not absence | §7-4, case `G4` (**−59.62 JOD**) |
 | **PRD-INV-8** | No join is keyed on a name, anywhere — **and no free-text string ever produces a terminal verdict about a person** | Code review + a static check on query text; every join uses `person_id`. The client-department string that identifies foreign contractors is **evidence into a queue**, never a status: a badge that resolves to a live person is always resolved (§3.2.4) | §7-5, case `A5`, case `C9` |
 | **PRD-INV-9** | Aggregates are filter-proof and range-proof | Totals computed by the server from the full result set, never from a UI-visible page or a fixed cell range; every total states its row count | §7-6, case `L2` (**42,368 JOD hidden**) |
 | **PRD-INV-10** | Nothing is hard-deleted | `DELETE` revoked for the application role on every business table; archival is a status | §4.11, AD-3 |
@@ -1084,7 +1096,7 @@ The enumerated Layer-3 templates. Each ships with a parameter schema, a referenc
 | `midnight_ph` | `split_at_midnight` · `uniform_by_entry_day` — **plus a mandatory per-occurrence choice either way**. Parameter: **`bucket_source`** ∈ {`overtime_first`, `basic_first`} | `split_at_midnight`, **`overtime_first`** | `BR-5a` |
 | `billing_recognition` | per holiday, per contract: recognised / not / special treatment | per commercial contract | `FR-FRI-11`, `FR-BIL-3` |
 | `billing_ot` | `from_classification` (default — `hour_class` mirrors `day_classification`) · `by_checkout_time` (`standard_day_hours` · `checkout_bands[]` · `weekday_as_holiday[]`) | `from_classification`; **AMCO's contract sets `by_checkout_time`** | `FR-BIL-6`, `BR-15` *(new in v1.1)* |
-| `fingerprint_exempt_policy` | `fixed_salary_no_premiums` (no OT, no rest entitlement, allowances allowed, hours documentary) · `standard` | `standard`; the exempt cohort is targeted by the `fingerprint_exempt` attribute | `FR-EMP-11` *(new in v1.1)* |
+| `fingerprint_exempt_policy` | `fixed_salary_no_premiums` (no OT, no rest entitlement, allowances allowed, hours documentary) · `standard` | `standard`; the exempt cohort is targeted by the `fingerprint_exempt` attribute. **Exempt is one dated per-contract predicate (PD-673 R9): flagged exempt AND `employment_contract.pay_rate_kind = 'monthly'` AND this policy resolving to `fixed_salary_no_premiums` on that date.** A flagged person on daily/hourly pay or a non-fixed policy is a configuration conflict — refused at write time and listed by the §4.6 data-quality check — and is billed from attendance | `FR-EMP-11` *(new in v1.1)* |
 | `correction_policy` | `credit_note` · `next_period_adjustment` · `client_choice` | `next_period_adjustment` | `FR-BIL-1`, `PRD-INV-19` *(new in v1.1)* |
 | `queue_sla` | per `review_queue_item.kind`: `due_after_hours` · `escalates_to_role` · `blocks_close` bool | 48 h, department head, `blocks_close = false` except `unauthorised_overtime` and `negative_rest_gap` | §1.6, §5.6 *(new in v1.1)* |
 
@@ -1276,7 +1288,7 @@ Step 4 is a queue, never a default. Because the chain absorbs all four candidate
 
 **No trainee entity (`FR-EMP-14`).** «تدريب التعبئة» is a job title on an ordinary contract. Every observed peculiarity is explained by rules confirmed elsewhere (no SS ⇐ `BR-9a` first-month rule; no allowances ⇐ proration over one day ≈ 0; no Eid allowance ⇐ the discontinuity forfeiture). Do not build one.
 
-**The fingerprint-exempt category is a rule, not a flag (`FR-EMP-11`)** *(v1.1)*. The requirement gives this cohort four pay properties — fixed full salary, **no overtime**, **no rest entitlement**, allowances and bonuses permitted, and suggested hours kept for documentation only. v1.0 carried `person.fingerprint_exempt bool` and a field on screen E-2, and stopped there: no targeting rule, no template, no classification behaviour. A column alone gives the category none of its four properties, and under this engine's own doctrine a pay behaviour that is not a rule is invisible to the completeness check and unreachable by the trace. The boolean therefore remains as a **targeting attribute**, and the behaviour lives in `fingerprint_exempt_policy` (§4.3). Attendance is still captured and still classified for these people — it is evidence and it feeds billing — the pay model simply declines to price the premiums.
+**The fingerprint-exempt category is a rule, not a flag (`FR-EMP-11`)** *(v1.1)*. The requirement gives this cohort four pay properties — fixed full salary, **no overtime**, **no rest entitlement**, allowances and bonuses permitted, and suggested hours kept for documentation only. v1.0 carried `person.fingerprint_exempt bool` and a field on screen E-2, and stopped there: no targeting rule, no template, no classification behaviour. A column alone gives the category none of its four properties, and under this engine's own doctrine a pay behaviour that is not a rule is invisible to the completeness check and unreachable by the trace. The boolean therefore remains as a **targeting attribute**, and the behaviour lives in `fingerprint_exempt_policy` (§4.3). **PD-673 R9 makes "exempt" a dated, per-contract predicate, not the flag:** flagged exempt **and** `pay_rate_kind = 'monthly'` **and** `fingerprint_exempt_policy` resolved to `fixed_salary_no_premiums` on that date. A passing contract has no segment requirement — nothing is created to compensate a missing punch and missing punches raise no incomplete exception (PD-673) — while punches they do make are stored and shown as evidence. **Billing follows the commercial contract's terms; attendance is optional evidence (PD-673 R13, OD-1)** — a monthly price bills `lump_sum`, a person-level monthly price a `fixed_staff` line, an hourly price a `roster_required` line from المطلوب × the hourly rate — and never `actual_attendance`. A flagged person whose contract fails the predicate is a configuration conflict, attendance-based until corrected, refused at write time and listed by the data-quality check (PD-673 R9).
 
 ---
 
@@ -1425,9 +1437,11 @@ Also here: **pattern deduplication tooling** (`FR-ROS-9`) — M ≡ MHD4 and MHD
 
 **Six entry methods**, all producing the same `attendance_record` with a distinguishing `source_flag` (`FR-ATT-11`: آلي / يدوي / مقترح / مرحّل — «هذا الفلاج بيهمني أنا»):
 
+> **PD-673 — every one of these six methods captures IN→OUT, never hours.** An attendance-based day's attendance is one or more **complete segments** `[in_at, out_at)`; paid hours are **derived** from those segments plus rules, and no method types a total in place of clocks (PD-673 R1, R3). Evidence — a `punch_event`, a `punch_pair`, a raw import row — is never deleted and no write changes a punch's instant (R2).
+
 1. Device auto-pull (BioTime)
 2. Excel/CSV upload
-3. **Suggested auto-fill** from the roster — a 12h-shift worker gets 12, not 8; the supervisor edits exceptions only (`FR-ATT-11` + «المقترح» in the requirements' glossary — *v1.1: v1.0 cited `FR-ATT-1`, which is the BioTime ingestion interface and says nothing about suggested fill*)
+3. **Suggested segments** from the roster — a 12h-shift worker is offered 12, not 8, as an IN/OUT the supervisor accepts; the supervisor edits exceptions only (`FR-ATT-11` + «المقترح» in the requirements' glossary — *v1.1: v1.0 cited `FR-ATT-1`, which is the BioTime ingestion interface and says nothing about suggested fill*; PD-673 R5 makes the suggestion **segments**, never device evidence)
 4. Manual per-employee month screen
 5. Manual per-department daily/weekly screen
 6. Permissioned fingerprint correction
@@ -1469,7 +1483,7 @@ Case `C6` is the reason this must be rule-driven rather than clerical: علي ا
 
 - **Payable rounding default: nearest quarter-hour**, configurable `{exact, 0.25, 0.5, 1.0}`, and **symmetric — never always-up or always-down**. Always-up leaks money silently; always-down manufactures grievances.
 - **The granularity of application is a parameter, not an implementation accident** *(v1.1)*. "Nearest quarter" does not say *what* is rounded. `rounding.applied_at ∈ {per_day, per_month_total}`: rounding each day and summing is **not** rounding the month's total, and over 26 days the two diverge by up to **±3.25 hours**. `per_day` is the default because it matches the artifact a supervisor signs, but the choice is now explicit and appears in the trace.
-- **Grace ≠ discretion**, which current practice conflates. A *grace period* is automatic and rule-based (default 15 min of lateness not penalised, **adding no hours**). A project manager's 0.5–1 h is **discretion — a reasoned override under `BR-16`** with a configurable ceiling, as is the first-day-back-from-leave allowance, which gets its own reason code.
+- **Grace ≠ discretion**, which current practice conflates. A *grace period* is automatic and rule-based (default 15 min of lateness not penalised, **adding no hours**). A project manager's 0.5–1 h is **discretion — a reasoned override under `BR-16`** with a configurable ceiling, as is the first-day-back-from-leave allowance, which gets its own reason code. **PD-673 R8: the ceiling and note apply to a raise on every origin, including a typed or accepted roster suggestion, and a raise is no longer called a "correction"; the paired kind is `approved_reduction` (reason + approver). Both are signed deltas that survive clock corrections, and neither may be posted while a `segment_conflict` is open.**
 - There is nothing to discover here: the corpus proves no rule exists (**11h22m→11.5 beside 5h40m→6 in one file**, case `C7`), so this is a choice — and a cheap one to change.
 
 `FR-ATT-12`: device hours and payable hours are **separate stored layers** with the adjustment log between them.
@@ -1627,11 +1641,13 @@ Both are computed in the **same single pass** and both are retained.
 
 Two consequences, both design-level:
 
-1. Concurrency detection **requires time-stamped attendance**; on totals-only sites it degrades explicitly to a **day-sum check** (`Σ hours across contracts ≤ 24`, with the >16 h alert above it) and the UI says which check is running.
+1. Concurrency detection **requires time-stamped attendance**; where a record has no times it degrades explicitly to a **day-sum check** (`Σ hours across contracts ≤ 24`, with the >16 h alert above it) and the UI says which check is running. **There is no totals-only _site_ mode** — untimed is a property of the **record**, not of the site (PD-126, and PD-673 R4: no product path creates or changes attendance times from an hour total, and no `times_unknown = true` is written after cut-over). The day-sum check is the fallback for **legacy rows only**.
 2. Getting a device onto Cementra is a **design dependency, not an audit nicety** — it gates a rule the customer has already confirmed he wants. Tracked in §11 as a deployment decision.
 3. Where times *do* exist, the check is three-way and the third leg is new in v1.1: same-instant overlap · impossible person-day total · **geographic implausibility** against the travel-time matrix (§5.3.5, `FR-ATT-5`). A pair of records 30 minutes apart at Shidiya and Attarat is not an overlap by the clock and is still impossible; v1.0 stored `site.geo` and never read it.
 
 Operational enforcement of overlapping timed attendance across contracts is ruled by **PD-661**.
+
+> **PD-673 — the day-sum fallback is legacy-only, and there are no open pairs.** New attendance is segments: effective segments of one **person** never overlap, enforced by a `DEFERRABLE INITIALLY DEFERRED` exclusion constraint over attributed, non-superseded, non-held segments (PD-673 R7). A device segment that overlaps an effective segment of any origin is stored **held** — kept, never counted — and opens a `segment_conflict` item that blocks close until resolved (PD-673 R7). An IN-only or OUT-only punch is **never an open segment**: it is evidence plus an incomplete-day queue item, following `absence_policy.incomplete_day`, repaired only by a T-6 repair that types the missing instant (PD-673 R6). The day-sum check above therefore survives only as the fallback for **legacy rows** (`0300` era) until they convert.
 
 ---
 
@@ -2084,6 +2100,8 @@ Manual entry for 650+ employees carries its own error rate, so it is followed by
 
 **(4) Pre-go-live history will not exist in the system.** Any report spanning the cutover — profitability comparisons, year-over-year, service-based entitlements — works forward from go-live only. State this to the customer before they ask a system with no 2017 data to report on 2017.
 
+**Hour-total history is not attendance (PD-673 R12, OD-5).** No historical period and no source holding only hour totals or money is converted into attendance records or given invented IN/OUT; pre-cut-over rows stay as they are and are never re-timed. Such data goes to the **migration / opening-history path** — the tables above — and, until that path exists, is simply not imported as attendance. Manual capture is always complete segments, so **no path creates a payable IN-only record**.
+
 **Migration of the ~200 manual overrides:** where historical rows are keyed in, any value that deviated from the rule is entered **as a flagged override, not as a fact**, so the exceptions ledger is correct from day one.
 
 ---
@@ -2140,8 +2158,8 @@ Every screen row must eventually carry, in addition to its fields: device class 
 | # | Screen | Key content |
 |---|---|---|
 | E-1 | Employee list | master job number, name, site(s), type, status; **F3 = search by job number** (`DS-55`) |
-| E-2 | Employee file | identity, national ID, nationality, **hire date**, disbursement data, registered insurance wage, fingerprint-exempt flag, tags, documents |
-| E-3 | **Contract linking** | all concurrent contracts side by side with effective ranges, rates, billing rates, attendance types, OT-eligible flag; overlap warnings |
+| E-2 | Employee file | identity, national ID, nationality, **hire date**, disbursement data, registered insurance wage, fingerprint-exempt flag — **a targeting attribute only; the exempt test is the dated per-contract predicate on E-3, and a flag/pay conflict is refused at write time and listed as a data-quality item (PD-673 R9)** — tags, documents |
+| E-3 | **Contract linking** | all concurrent contracts side by side with effective ranges, rates, billing rates, attendance types, OT-eligible flag; **the exempt verdict is resolved per contract and per date here** — `monthly` pay **and** `fixed_salary_no_premiums` — and the contract's **billing quantity follows the commercial contract's terms** (`lump_sum` / person-level `fixed_staff` / hourly `roster_required`), never its attendance (PD-673 R13) — overlap warnings |
 | E-4 | ID mapping | badge × device/site → job number, with validity periods; unresolved badges |
 | E-5 | Duplicate merge | candidate pairs (never name-matched alone), preview of what moves, execute with reason |
 | E-6 | Financial account | current advance, old advances, balance, suspense balance, leave balances |
@@ -2171,15 +2189,15 @@ Every screen row must eventually carry, in addition to its fields: device class 
 | # | Screen | Key content |
 |---|---|---|
 | **T-1** | **Monthly attendance grid (employee × day)** | **the most-used screen in the system.** Sticky header, frozen name column, `font-mono` compact cells; semantic tints — absence red-light, approved leave blue-light, PH amber-light, rest slate-light; **manual-adjustment corner mark**; source flag per cell; **F2 = enter attendance** (`DS-56`, `DS-57`, `DS-55`) |
-| T-2 | Daily department sheet | one department, one day; suggested fill pre-loaded; edit exceptions only; sign-off |
+| T-2 | Daily department sheet | one department, one day; the suggested **segment** (IN/OUT) pre-loaded per row, `Enter` accepts it, editing opens a segment sheet; exempt rows greyed; device or mixed days read-only; sign-off (PD-673 R1, R5) |
 | T-3 | Weekly department sheet | same, one week |
 | T-4 | Per-employee month | one person across all contracts; per-contract split visible |
 | T-5 | Import console | batch list, source, window, row counts, quarantined, **cleaning report**, re-run |
 | T-6 | **Punch inspector** | raw punches for a person/day, pairing decisions, exact seconds, the repair that was applied and by whom |
 | T-7 | **Review queues** | unpaired · orphan · >20 h span · >16 h and >24 h person-day · attribution ambiguous · unknown badge · **foreign candidate** · **department-string mismatch** · roster mismatch · **midnight/PH choice** (both computations **priced**) · punch-state breach · cross-statement duplicate · **unauthorised overtime** · **geographic implausibility** · **negative rest gap** · **advance recovery**. Aged with **due dates and escalation** (`A-19`), assignable, each with the candidate computations where a choice is required |
-| T-8 | Adjustment/override entry | from → to, reason code, note, ceiling check, actor |
+| T-8 | Adjustment/override entry | **adjustments, not attendance**: `discretion` ↑ (reason, note, `BR-16` ceiling above the day's effective segment seconds) · `approved_reduction` ↓ (reason, approver); from → to hours, actor. **The hours-only "correction" is retired — a correction of what happened is a segment change (PD-673 R8)** |
 | T-9 | Signed daily sheet | generated per client template, both-party signature blocks (`FR-ATT-7`) |
-| **T-10** | **Offline capture** *(v1.1, touch)* | the supervisor's actual working surface at a site with «ما فيها بث»: today's department, suggested fill pre-loaded, edit exceptions, sign off — **fully functional with no connection**. §7.2 specifies it and P3 delivers it; v1.0 listed no screen for it |
+| **T-10** | **Offline capture** *(v1.1, touch)* | the supervisor's actual working surface at a site with «ما فيها بث»: today's department, the suggested **segments** pre-loaded (IN/OUT per row, offline-composed, never an hours total), edit exceptions, sign off — **fully functional with no connection**. §7.2 specifies it and P3 delivers it; v1.0 listed no screen for it (PD-673 R1) |
 | **T-11** | **Sync & reference-data status** *(v1.1, touch)* | outbox depth, last successful sync, **age of the cached roster slice** with an explicit staleness warning, conflicts awaiting review. §7.2's staleness rule is meaningless without a surface that shows it |
 | **T-12** | **Device health** *(v1.1)* | per device: last successful pull, punches in the last 24 h, failures, silent-since alerts. §7.7 requires the alert; a silent device is indistinguishable from a site with no attendance |
 | **T-13** | **Roster/attendance mismatch** *(v1.1)* | the three-way comparison §7-11 requires: assigned pattern vs client-declared roster vs actual punches, with a configurable tolerance — JPMC's rest-day shifts and Tadamon's 260-vs-310 are the reference cases. v1.0 had the queue-kind literal and no detector |
@@ -2194,14 +2212,14 @@ Every other screen in this catalog can be a row in a table for now. This one can
 
 | Layer | Encodes | How | Precedence |
 |---|---|---|---|
-| Value | payable hours | `font-mono`, LTR, 1 dp; blank = no record, `0` = a recorded zero (`PRD-INV-7` — these must never look alike) | always visible |
+| Value | payable hours, derived from the day's segments | `font-mono`, LTR, 1 dp; blank = no record; absence, leave, rest, PH and exempt show as **day states**, never as a typed `0` (`PRD-INV-7`, PD-673 R10 — a zero must not look like a blank day) | always visible |
 | Background tint | day kind / status | absence red-200 · approved leave sky-200 · PH amber-200 · rest slate-200 · out-of-roster violet-200 (owner, 27 Sep 2026: the -50s were indistinguishable) | 1 |
 | Corner mark | manual adjustment or override applied | 4 px triangle, top-inline-start | 2 |
 | Underline | source flag (`FR-ATT-11`) | solid = آلي · dashed = يدوي · dotted = مقترح · double = مرحّل | 3 |
 
 Site colour (`DS-24`/`DS-53`) belongs to the **row group header**, not the cell — a fifth encoding inside 45 px is unreadable, and the site does not change day to day. **Locked (closed) cells** use the `DS-59` treatment: disabled styling plus a "مقفل" state on the column header, so a closed month reads as closed before anyone tries to type into it.
 
-**Editing.** `F2` opens the cell editor in place: hours, plus reason code and note when the edit is an adjustment (`T-8`'s fields inline rather than a modal round-trip). `Enter` commits and moves down; `Tab` moves along the day axis; `Esc` reverts. `Ctrl+D` fills down the suggested value. **Paste from Excel** is promised in §7.1 and needs its semantics stated here: a pasted block is matched by position, validated cell by cell, and presented as a **diff to confirm** — never applied silently, because a paste is the single fastest way to overwrite a month.
+**Editing.** `F2` opens the cell editor in place. **PD-673 R1/R4: F2 is the segment editor, not an hours box — the typed-hours mode is removed.** The editor carries one to many IN/OUT rows per segment (`ends_next_day` for a midnight-crossing or 24 h segment), prefilled from the effective typed/accepted segments or the fresh roster suggestion; reason code and note appear when the edit is an adjustment (`T-8`'s fields inline rather than a modal round-trip). On a device segment the editor is read-only with a link to T-6, because superseding device evidence is a T-6 act only (PD-673 R7). `Enter` commits and moves down; `Tab` moves along the day axis; `Esc` reverts. `Ctrl+D` accepts the suggested segments. **Paste from Excel** is promised in §7.1 and needs its semantics stated here: a pasted block is matched by position, validated cell by cell, and presented as a **diff to confirm** — never applied silently, because a paste is the single fastest way to overwrite a month; a numeric cell pastes as a `discretion`, never as an attendance time (PD-673 R8).
 
 **Totals are part of the screen, not a footer.** Per row: actual · **المطلوب** · basic · OT (authorised / unauthorised, §5.3.8) · rest · holiday. Per column: department day total and headcount present. Every total states its row count (`PRD-INV-9`) and is computed server-side over the full set, never over the rendered page — the 42,368 JOD hidden by a filter in case `L2` is exactly what that rule exists to prevent.
 
@@ -2798,7 +2816,7 @@ Domain terms are defined in `requirements.md` §3.2 and are not restated. What f
 
 **v1.1 — eight requirements that had no design**
 
-`FR-ATT-6` overtime authorisation with a mandatory document (`[C]`, entirely absent — §5.3.8, `INV-21`) · `rest_day_multiplier` as a rule kind (requirements §9.1, case `D5`) · `IR-8` «نقل» as an explicit transfer transaction · `FR-EMP-11` fingerprint-exempt as a policy rather than a boolean · `FR-PAY-14` flip compensation allowance · `FR-ATT-5` geographic adjacency · `FR-BIL-6` AMCO's `billing_ot` template **plus its declared exception to "one record, two prices"** · the advance recovery workflow (case `H2`).
+`FR-ATT-6` overtime authorisation with a mandatory document (`[C]`, entirely absent — §5.3.8, `INV-21`) · `rest_day_multiplier` as a rule kind (requirements §9.1, case `D5`) · `IR-8` «نقل» as an explicit transfer transaction · `FR-EMP-11` fingerprint-exempt as a policy rather than a boolean — *amended by PD-673 (2 Oct 2026): exempt is a dated per-contract predicate (flag AND `pay_rate_kind = 'monthly'` AND `fingerprint_exempt_policy = fixed_salary_no_premiums` on that date), a passing contract needs no segments, and billing follows the commercial contract's terms — attendance is optional evidence, never the quantity source (§4.3, §5.1)* · `FR-PAY-14` flip compensation allowance · `FR-ATT-5` geographic adjacency · `FR-BIL-6` AMCO's `billing_ot` template **plus its declared exception to "one record, two prices"** · the advance recovery workflow (case `H2`).
 
 **v1.1 — product gaps closed**
 

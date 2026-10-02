@@ -81,8 +81,9 @@ person_day_classification(id, legal_entity_id, person_id, entry_date date,
     -- Every read filters `superseded_at IS NULL`; the row's `id` is what history points at.
 
     -- PLAN additions:
-    concurrency_check_kind,             -- time_overlap | day_sum_only  (PRD §5.4.5: on totals-only sites the
-                                        --   check degrades explicitly and the UI says which one ran)
+    concurrency_check_kind,             -- time_overlap | day_sum_only  (PRD §5.4.5: where no times exist the
+                                        --   check degrades explicitly and the UI says which one ran. PD-673:
+                                        --   day_sum_only is LEGACY-ROW-only — effective segments are the input)
     over_16h bool, over_24h bool,       -- the FR-ATT-9 verdicts on the PERSON's total (reconciled with the
                                         --   phase-3 queue items, §2.7)
     statutory_day_seconds int,          -- the bound used (8 h × 3600 by default; a parameter, see §3)
@@ -132,8 +133,8 @@ Grants: the application role has no `DELETE` on any of these (`INV-10`); `midnig
 
 | Input | Source (phase) | Notes |
 |---|---|---|
-| `attendance_record` | 3 | `payable_seconds` (already rounded per `rounding.applied_at`, adjustments applied), `entry_date` (`BR-5`, Asia/Amman), `out_of_roster` (generated), `source_flag`, `status` |
-| punch times for the day | 3 | `punch_pair.in_event.punched_at` / `out_event.punched_at` when they exist; `manual_in_at` / `manual_out_at` (PD-12) for manual entry; **absent on totals-only sites** |
+| `attendance_record` | 3 | `payable_seconds` (already rounded per `rounding.applied_at`, adjustments applied), `entry_date` (`BR-5`, Asia/Amman), `out_of_roster` (generated), `source_flag` (derived from the segments' `origin`), `status` |
+| **effective segments of the day** | 3 | the classification input (PD-673 R1/R3): attributed, `superseded_by_pair_id IS NULL`, `held_by_item_id IS NULL` — `punch_pair.in_at` / `out_at` for device evidence, the typed clocks for `supervisor_typed` / `roster_suggestion_accepted` / `device_repaired`, each carrying its `origin`. A day may hold **several** segments (a split shift), and **each** segment is split at midnight by §2.3. A legacy `times_unknown` record has none and is classified on its day-sum (PD-673 R4) |
 | roster for the contract-day | 2 | `transition_day_override` first, else the `pattern_day` of the dated `pattern_assignment` covering `entry_date`; gives `day_kind` and `hours`; `client_holiday_recognition` decides whether a PH is a PH **for this contract** (`FR-FRI-11`) |
 | overtime cover | 3 | `overtime_authorization` rows covering `(person \| contract \| department \| package, entry_date)` with `status = authorised` and remaining ceiling |
 | rules | 0 | `classification_source`, `midnight_ph`, `ot_authorization`, `ot_rule`, `rest_day_multiplier`, `ph_multiplier`, `qualifying_day` resolved for the subject on `entry_date` |
@@ -151,13 +152,16 @@ classify_first_pass(A: seconds, roster: {kind, seconds} | null, std_day: seconds
         else:
             rest_day := A                               # BR-1: empty roster ⇒ rest-day work (and BR-20 says
                                                         #   why a whole population must not land here)
-    elif roster.kind = public_holiday:  holiday  := A ;  ph_allowance := (A = 0 ? roster.seconds : 0)
+    elif roster.kind = public_holiday:  holiday  := A ;  ph_allowance := (unworked PH day ? roster.seconds : 0)
+                                        #   PD-673 (R10, study §12.4b): «unworked» is read from the DAY STATE
+                                        #   and the roster, never from a typed zero-hour record; a typed zero
+                                        #   stops existing, so the allowance must not depend on one.
     elif roster.kind = rest:            rest_day := A
     else:                               basic := MIN(A, roster.seconds); overtime := MAX(A − roster.seconds, 0)
     assert basic + overtime + rest_day + holiday = A     # the continuity guard, in code; the CHECK is the last line
 ```
 
-- `A = 0` on a work day is an absence: a row with all buckets zero **is written** (a recorded zero-hour day, `INV-7`: the record's existence and `day_kind` carry the meaning, never the numeric value). No `attendance_record` ⇒ no `day_classification` row.
+- `A = 0` on a work day is an **absence — a day state, not a record** (PD-673 R10): no attendance record is created to express it, so no `day_classification` row is written for it, and the pre-cut-over rows that do exist keep today's counting until the cut-over. A record whose segments exist but whose payable an adjustment reduces to 0 is a **reduced day**, classified as above (`INV-7`: the record's existence and `day_kind` carry the meaning, never the numeric value). No `attendance_record` ⇒ no `day_classification` row.
 - `out_of_roster = true` records (rest/PH/unassigned day with hours) are classified exactly as above; they become *payable* only after a station accepts them (phase 3/6). Classification does not suppress them (PRD §5.3.8 property 1).
 - Attendance type plays **no role** in the identity (D7: Phosphate's «يوميات» branch is textually identical to shifts — type semantics live in the rules, not here).
 - A recognised PH pattern day is a **work day converted to PH and carries its scheduled seconds**, so `roster.seconds` is always present on a PH day (PRD-INV-22, PD-349). The first pass still classifies the whole day `holiday := A`; §2.3's reverse orientation reads the carried `roster.seconds` as `R`. A PH day is never `roster = null` and never a zero cover: a **rest** cover carries zero seconds, and only a date no pattern day covers is `roster = null` (the phase-2 `pattern_day_rest_is_empty` split, 0200).
@@ -177,7 +181,7 @@ interface ClassificationSource {
 
 ### 2.3 Second pass — midnight crossing onto a public holiday (`BR-5a`, PRD §5.4.3)
 
-Applies when the record's shift crosses local midnight (punch times or manual in/out available, `outAt` on a later local date than `inAt`) **and** one side of local midnight is a recognised PH for this contract — either the next-day-is-PH orientation (a work day crosses *into* a PH) or the entry-day-is-PH orientation (the crossing leaves it).
+Applies per **effective segment** (PD-673 R1): a day of several segments splits **each** one that crosses local midnight (its `out_at` on a later local date than its `in_at`), and the split seconds are summed into the day's buckets; a legacy `times_unknown` record carries no segment and never reaches this pass. A split applies where one side of local midnight is a recognised PH for this contract — either the next-day-is-PH orientation (a work day crosses *into* a PH) or the entry-day-is-PH orientation (the crossing leaves it).
 
 **Precondition (both orientations).** A recognised PH on a work pattern day converts its roster kind to `public_holiday` and carries scheduled seconds (PRD-INV-22, PD-349). A PH on a rest day leaves `roster.kind = rest` and zero scheduled seconds; the confirmed holiday and client recognition must therefore be checked separately (PD-621). Only an unassigned date has no cover. The second pass reads the entry day's own pattern day and never invents next-day roster attribution. A crossing with a PH on both sides retains the existing no-split behavior.
 
@@ -268,8 +272,11 @@ person_day(person, entry_date):
     statutory_overtime := MAX(total − statutory_day_seconds, 0)                     # Art. 59/a prices it ≥ 125 % (phase 8 reports)
     contract_count := |rows|; contributing_contract_ids := rows.contract_id
     over_16h := total > 16 h; over_24h := total > 24 h                              # on the PERSON's total (FR-ATT-9)
-    concurrency_check_kind := all rows have in/out times ? time_overlap : day_sum_only
-    if time_overlap: same-instant overlap across rows ⇒ review_queue(attribution_ambiguous) unless already open
+    concurrency_check_kind := any row is a legacy day-sum record ? day_sum_only : time_overlap   # PD-673 R4
+    if time_overlap: overlap is already a DB exclusion over effective segments, so this pass
+                     asserts the person-day total and REPORTS a violation as evidence — a device
+                     segment that overlapped is stored held and opens phase 3's `segment_conflict`,
+                     never counted twice and never silently re-attributed (PD-673 R7)
 ```
 
 - **Reconciliation with phase 3's alerts:** phase 3 raises `over_16h_person_day` / `over_24h_person_day` at record-write time from `attendance_record` sums; this pass is the authoritative re-evaluation — it opens a missing item and closes an open one whose condition no longer holds, keyed on `subject_ref = (person, date)` so the two never duplicate. Geographic implausibility stays in phase 3 (it needs punch times at pairing); its open items are referenced in the trace, not recomputed.
@@ -278,14 +285,14 @@ person_day(person, entry_date):
 
 ### 2.8 Concurrency plausibility (PRD §5.4.5, §7-2)
 
-Three legs where times exist — same-instant overlap (this phase, §2.7), impossible person-day total (this phase), geographic implausibility (phase 3, travel matrix A-20) — and **one** where they do not: the day-sum check, with `concurrency_check_kind` telling the UI which ran. Never a rejection; always a queue item with the records side by side.
+Three legs where times exist — same-instant overlap (this phase, §2.7), impossible person-day total (this phase), geographic implausibility (phase 3, travel matrix A-20) — and **one** where they do not: the day-sum check, with `concurrency_check_kind` telling the UI which ran. Never a rejection; always a queue item with the records side by side. **PD-673 (R4, R7): the day-sum leg is LEGACY-ROW-only** — no product path creates a `times_unknown` record after cut-over — and **effective segments of one person never overlap**, because overlap is a database exclusion constraint rather than a query run here; a device segment that overlaps is stored held and raises `segment_conflict` in phase 3, not an `attribution_ambiguous` here.
 
 ### 2.9 Recomputation, triggers, idempotency, locks
 
 **PD-621 holiday boundary:** confirmation, client recognition changes, un-recognition and archival of a holiday on a roster rest day can change midnight classification without changing `pattern_day`. The holiday trigger therefore selects the holiday date and the preceding entry date, including across a month boundary. A recognition edit stays restricted to that commercial contract's client; confirmation and archival select the affected date across clients. Each selected record is rechecked for an actual recognised PH crossing before its buckets or choice item change. Work-day PH conversion also reaches the preceding date through the roster refresh consumer's contract-period run.
 
 - **Triggers** (each opens a `classification_run` with its `trigger_kind`): attendance record write or adjustment (single record, synchronous, § 7 budget); pattern assignment / transition day / flip affecting a contract-date range; holiday calendar or client recognition change (the affected contracts × dates); overtime authorisation create/revoke (its scope × period); midnight decision (one record); rule-set activation (a whole-population run so the next payroll finds nothing stale — reported, not silent; **PD-563, 26 Sep 2026**: the SAME activation transaction now re-pays `attendance_record.payable_seconds` — rounding/grace, per record by its own `entry_date` — for every open-period record the window reaches, BEFORE this classification pass, so an activated `rounding`/`grace_policy` change is no longer silently inert on already-imported attendance); payroll run (phase 5 calls the runner **inside its transaction**, resolving each record by its OWN `entry_date` — **PD-562, 26 Sep 2026, supersedes "with its rule snapshot" here**: the snapshot is retained on the run row as period-level provenance, not as the set every record resolves from — mirroring `INV-2`'s projection refresh). **P4-FIX-04** makes the five event subscriptions a typed, CLOSED `ClassificationTrigger` union dispatched through the `ClassificationTriggerDispatcher` seam T09's `triggers.ts` calls; `dispatch` returns the strict `ClassificationTriggerDispatchResult` (`runs` + `reclassified` arrays), so a roster/holiday/authorisation range that crosses months opens one run per affected scope × period while a single-record trigger is a one-element array. `authorisation_change` carries the real `OtScopeKind` scope and exact `fromDate`/`toDate`; `midnight_decision` names the `attendanceRecordId`. It is not a repository-wide event bus; `manual`, `payroll_run` and `rule_activation` stay runner entry points, and no phase-2/3 writer is edited to emit a trigger.
-- **Idempotency:** `input_hash` covers every §2.1 input plus the resolved rule ids. Equal hash ⇒ no write, no new trace, counted as `unchanged`. Changed ⇒ the row is updated in place (`UNIQUE(attendance_record_id)`), the repository base writes the `audit_event` before/after, a **new** `resolution_trace` row is written and the old one retained (append-only).
+- **Idempotency:** `input_hash` covers every §2.1 input plus the resolved rule ids, and it is **segment-based**: the effective segments' `in_at`/`out_at`/`origin` are hashed, not `manual_in_at`/`manual_out_at` (PD-631). Equal hash ⇒ no write, no new trace, counted as `unchanged`. Changed ⇒ the row is updated in place (`UNIQUE(attendance_record_id)`), the repository base writes the `audit_event` before/after, a **new** `resolution_trace` row is written and the old one retained (append-only). The hash change at cut-over re-classifies **open periods once**; closed and proposed periods stay frozen and the before/after diff is reported (PD-631).
 - **Halts:** `AmbiguousRuleResolution` / `NoRuleResolves` for a subject halt that subject (recorded in `classification_run.halts`), never the run; the API returns them with both rule ids (phase 0 envelope). A payroll run treats any halt as its own halt (phase 5).
 - **Period lock:** `PeriodLock.isLocked(contract, entry_date)` — an interface with a `NeverLocked` default in this phase; phase 5 implements it over `accounting_period`. A locked contract-day is not reclassified; the run reports `locked_skipped` and phase 5 routes the change through فروقات. **P4-FIX-05 (in progress, NOT landed) adds `classification_run.locked_skipped` — migration `0404`, `INTEGER NOT NULL DEFAULT 0` with the named `classification_run_locked_skipped_nonnegative` CHECK — and the matching `classificationRunRowSchema` field, because 0402's table and the row contract omitted the counter §2.9/§4 require.** **P4-T09 increments and persists the counter** as the runner skips each locked contract-day (`NeverLocked` skips none); **P4-T10 publishes it** in the SSE progress and on the read summary. `RunClassificationResponse` stays the strict `{run_id}`: `POST /classification/run` is asynchronous and returns only the run handle.
 - **The stored multipliers are informative, the payroll snapshot is authoritative:** payroll re-runs classification inside its transaction with `rule_snapshot_id`; a difference between the stored row and the in-run result is reported as `classification_stale` on the run and the in-run result is what is priced. Recomputing May 2026 in 2027 therefore resolves May's rules (AD-2).

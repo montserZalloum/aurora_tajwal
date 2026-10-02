@@ -246,6 +246,10 @@ ss_assessment(person_id, year_month, employment_types[],
     -- actually costs: a man working 8 REAL days on two contracts scored 16 and crossed
     -- the statutory threshold he does not meet. §5.5.9 already claimed the system
     -- "prevents double-counting a day"; v1.1 makes the code agree with the claim.
+    -- PD-673 (R9, R10, OD-2): the day count is `ssDayCount(person, year_month)` — a count of
+    -- DISTINCT DATES, never of attendance records: effective segments for attendance-based
+    -- contracts, day/entitlement state for fixed-pay exempt ones. Pre-cut-over rows keep the
+    -- record-count rule above (§2.9 G4).
     -- PLAN: coverage_basis ∈ {monthly_salaried, daily_threshold_met, first_month_below_16,
     --   below_threshold, not_enrolled, enrolled_override}; + pot_warning ∈ {none,
     --   pot_below_actual, pot_above_actual, pot_above_ceiling}, warning_reason_code_id NULL
@@ -519,8 +523,13 @@ DD-14: the live cell is `144.00` where `150 ÷ 26 × 25 = 144.23` and `150 ÷ 25
 
 ```
 coverage(person, year_month):
-    days := COUNT(DISTINCT entry_date) over attendance_record for this person across EVERY site,
-            statement and cycle in the calendar month                     -- BR-9b, NOT configurable off
+    days := ssDayCount(person, year_month)                                 -- BR-9b, NOT configurable off
+            -- PD-673: NOT a count of attendance records. One dated function, day state from day-facts:
+            --   (a) attendance-based contract: ≥1 EFFECTIVE segment on the date AND
+            --       (payable_seconds > 0 OR roster day kind = work);
+            --   (b) fixed-pay exempt contract (isFixedPayExempt: exempt flag AND pay_rate_kind = monthly
+            --       AND fingerprint_exempt_policy = fixed_salary_no_premiums): every employed day, rest
+            --       days and public holidays included, except unpaid leave — evaluated before not_rostered.
             (a free-date cycle's April half counts toward April, its May half toward May — BR-19(3))
     types := attendance_type of every contract live in the month
     if person.ss_enrolled = false and no enrolled_override:  covered := false, basis not_enrolled
@@ -542,7 +551,7 @@ post(person, year_month):
     ss_assessment.posting_payslip_id := target slip
 ```
 
-`G4` (`INV-7`): a person with no attendance records has `days = 0` — a typed zero-hour day is a record and counts as a day only if the classification says `day_kind = work`, so مجدي صبح's −59.62 cannot recur. `G7`: the 456 shutdown workers are يوميات across April and May halves; coverage is evaluated per calendar month on distinct days, and the harness reports how many crossed 16 in a single month (§8.2 row 7). Six threshold variants (G1) are six **site configurations** of `ss_policy` only where a site genuinely deviates; the statutory `by_employment_type` is the shipped default and the profiles record the deviation as a logged override.
+`G4` (`INV-7`): a person with no attendance records has `days = 0` — and after PD-673 (R9, R10, OD-2) the day count is **`ssDayCount`, not a count of attendance records**: an attendance-based contract counts a date with at least one effective segment where `payable_seconds > 0` or the classification says `day_kind = work` (so a day reduced to zero by an adjustment still counts on a work day), while a fixed-pay exempt contract counts its employed days from day/entitlement state with no record at all. Absence is «no record + day state», never a typed zero-hour record, so مجدي صبح's −59.62 cannot recur. `G7`: the 456 shutdown workers are يوميات across April and May halves; coverage is evaluated per calendar month on distinct days, and the harness reports how many crossed 16 in a single month (§8.2 row 7). Six threshold variants (G1) are six **site configurations** of `ss_policy` only where a site genuinely deviates; the statutory `by_employment_type` is the shipped default and the profiles record the deviation as a logged override.
 
 ### 2.10 Income tax (`FR-PAY-4`, DD-5) — `rule_kind = income_tax`
 

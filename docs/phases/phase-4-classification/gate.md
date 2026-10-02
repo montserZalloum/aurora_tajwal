@@ -49,6 +49,8 @@
 7. A-12 on a clone of the Phosphate profile with `premium_denominator = 248`: `denominator_inversion` error naming the shifts cohort (D6).
 8. Change a rounding parameter in a draft and activate it: a whole-population run starts (`trigger_kind = rule_activation`) and the summary reports changed vs unchanged records.
 
+> Superseded by PD-673 (2 Oct 2026): `day_sum_only` is legacy-row-only — no product path creates a `times_unknown` record after cut-over, and effective segments of one person never overlap (a DB exclusion constraint, not a check).
+
 ## 3a. Corrections to §3, found by walking it (P4-T14, 16 Sep 2026)
 
 Phase 2's `gate.md` §3a did this for its own manual checklist: a row is left as it was written so

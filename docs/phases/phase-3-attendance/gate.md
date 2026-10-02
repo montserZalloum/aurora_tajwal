@@ -71,6 +71,8 @@ Also required by PRD §9 for this phase's deliverables: the FILO importer has it
 | `seed-idempotent.spec.ts` | **(new, P3-T04)** `pnpm db:seed` twice → identical counts AND identical ids across every phase-3 table, and an EMPTY database seeded twice produces the same ids (the case that proves nothing here calls `ulid()` or reads the clock); every phase-3 table holds rows at all; the eight sites carry coordinates and the travel matrix is 28 computed rows; the four widened rule kinds carry a value for every parameter in all five rule sets |
 | `review-queue-reads.spec.ts` · `reference-slice.spec.ts` | **(new, P3-T26, 8 Sep 2026)** `GET /review-queue` pages at 50 with `total_row_count`/`totals` over the FULL filtered set (INV-9), newest first, every filter as the URL string the client sends (PD-303) and garbage strings 422; the rail counts all twenty kinds in `QUEUE_KINDS` order, scoped by the caller and never by `?kind=`/`?site=`, five kinds `detector_shipped: false`, every SLA number the resolved rule's or the template's fallback through `resolveQueueSla()` with `queue_sla_rule_id: null` (PD-122), never a literal; `/{id}` carries PD-116's tables; a second entity sees 404 on the item and an all-zero list, rail and totals. `GET /sync/reference-data?covers_days=7` (the string) cuts a FRESH slice: `roster_days` byte-for-byte the online suggest's rows plus `date`/`version` (PD-308 — 12 h → 43 200 s and `'12'`, Friday `جمعة`, uncovered day `source: 'none'`, outside employment no row), `record_id`/`version` read back from the row, the persisted `sync_reference_slice` row and its `sync-slices` object round-tripping to the five collections, a hash that moves when the roster moves and not when the cohort does, the entity's own window per request (PD-181) and `sliceStaleness` proved directly at the «older than» boundary, reason codes scoped and non-retired, a department-less contract excluded by decision (PD-309), a foreign or cross-site subject 404 with no row written (PD-305), the T-10/T-11 OR guard |
 
+> Superseded by PD-673 (2 Oct 2026): the second half only — a totals-only site is no longer a mode at all; `times_unknown` is legacy-row-only and the day-sum check reads those rows. The first half (`POST /attendance/manual` with `18:00 → 06:00`) stands.
+
 ### Frontend (`app/test/`)
 
 `pages/t01…t14`, `a15`, `a17`, `a20` against msw with OpenAPI examples; `pwa/outbox-survives-restart`, `pwa/degrade-not-refuse`.
@@ -132,6 +134,10 @@ thirteen, and eleven of them belong to a third man the row never mentions.
 
 
 | `c10-checkout-time-kept.spec.ts` | the C table names c1–c10 | **The C bank is COMPLETE at c1–c9 plus l9's c10 half (PD-448, 18 Sep 2026).** P3-T22's ledger recorded «C10 is not written — Q-P3-1 is an open owner choice»; that post-dates and contradicts PD-142, which SPLIT the row on 4 Sep: the CSV-validator half is `l9-units-ambiguity.spec.ts` (green — the `6.3` refusal), the check-out-clock half is phase 7's beside `by_checkout_time`. No owner decision is outstanding |
+
+> Superseded by PD-673 (2 Oct 2026): no product path stores `times_unknown = true` after cut-over; the day-sum fallback reads legacy rows only.
+
+> Superseded by PD-673 (2 Oct 2026): the `seconds` arm of `manualEntrySchema` is removed — manual capture is always complete segments, and hours-only timesheet rows are refused at mapping.
 
 ## 3. Manual — in the running app (`pnpm db:up && pnpm db:migrate && pnpm db:seed && pnpm dev`)
 

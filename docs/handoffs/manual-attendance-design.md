@@ -48,8 +48,19 @@ and **`assertManualWrite(...)`** (throws the first refusal, for writes). Checks,
 5. **No overlap across the person's contracts** — a from-to write's `[in, out)` (crossing midnight allowed)
    must not intersect any OTHER record/pair of the same person with known times (`manual_in_at/out_at`,
    or `punch_pair.in_at/out_at` of pairs attributed to another contract). Refusal 409 `AttendanceOverlap`
-   (details: the other record id, contract id, interval). Totals-only writes cannot overlap in time; for them
-   (and for every write) the person-day total across all contracts must stay ≤ 24 h → 422 `PersonDayOver24h`.
+   (details: the other record id, contract id, interval). The person-day total across all contracts must stay
+   ≤ 24 h → 422 `PersonDayOver24h`.
+   **Amended by PD-673 (R1, R8, OD-3): every manual path writes one or more COMPLETE segments** — there is
+   no hours-only body, and no payable IN-only record. A segment may cross midnight; the only spelling of a
+   24 h segment is **equal clocks plus `ends_next_day = true`** (the equal-clock refusals in
+   `packages/contracts/src/attendance/record.ts` and the T-1/paste/T-6 validators accept that form and nothing
+   else). Effective segments of one person never overlap, across all their contracts, enforced by the
+   `DEFERRABLE INITIALLY DEFERRED` exclusion constraint over attributed, non-superseded, non-held segments
+   (`employment_contract_id IS NOT NULL`) — a colliding device segment is stored **held** and opens a critical
+   `segment_conflict` item, never silently superseding the approved segment (R7; supersedes the from-to
+   correction's supersession of device pairs — PD-256/PD-618/PD-619). A change that does not change what
+   happened is an **adjustment** (`discretion` / `approved_reduction`, with reason and approver), never a
+   times edit; `correction` is retired for new rows and corrections of what happened are segment changes.
 6. **Time ordering / bounds** — keep the existing rules (out ≠ in; earlier out = crossed midnight;
    `MANUAL_ENTRY_MAX_SECONDS = 86_400`). Do not invent new ones.
 7. **Reason** — see MA-2.
@@ -164,9 +175,12 @@ calculation path.
 
 - Row fields: `employee_number` (the person's `person_identifier` of kind `internal_reference` —
   «الرقم الوظيفي الموحد» — valid on the date; fall back to `person.master_job_number` only if that is the
-  same number space, verify in code), `date`, `in` + `out` **or** `hours`, optional `reason_code`
-  (the code string) and `note`. A default reason (required) is chosen for the whole upload; a row's own
-  reason overrides it.
+  same number space, verify in code), `date`, `in` + `out` (both required — **amended by PD-673 R11**), plus
+  `out_date` or `ends_next_day` for a midnight-crossing or a 24 h segment, and optional `reason_code`
+  (the code string) and `note`. **One row is one segment**; several rows for one employee-day are a split
+  shift, so the duplicate key is `(employee, date, in)`. **Hours-only files are refused at mapping**, and a row
+  that resolves to fewer than two clocks is rejected `invalid_time`, never written as an empty manual entry.
+  A default reason (required) is chosen for the whole upload; a row's own reason overrides it.
 - Files: csv / xlsx (reuse the xlsx/csv readers the import-template reader already uses). A mapping step
   maps the file's headers to the fields (auto-suggest by header name; no persisted templates needed).
 - Tables (migration **`0751_timesheet_import.sql`**): `timesheet_import` (id, legal_entity_id, file
@@ -175,11 +189,13 @@ calculation path.
   contract, entry_date, in/out/seconds, verdict, error codes, existing record id + source, result record id,
   applied_at). Append-only history; preview rows re-validated at confirm.
 - **Verdicts** per row: `create` (no record) · `update` (existing `'يدوي'`/`'مقترح'` record with a different
-  value → `PUT /attendance/{id}` path, adjustment kind `correction`, needs `attendance.adjustment.create`,
+  value → `PUT /attendance/{id}` path; a change of WHAT HAPPENED is a **segment change**, and a change of hours
+  without it is an adjustment of kind `discretion` / `approved_reduction` — `correction` is retired for new rows
+  (PD-673 R8) — needs `attendance.adjustment.create`,
   else rejected `adjust_permission`) · `unchanged` (same value) · `reject` with codes:
   `unknown_employee`, `ambiguous_employee`, `no_effective_contract`, `multiple_contracts` (v1 does not
   choose between two effective in-scope contracts), `out_of_scope`, `period_closed`, `invalid_date`,
-  `invalid_time`, `invalid_hours`, `overlap`, `person_day_over_24h`, `adjust_permission` (an update row whose caller lacks `attendance.adjustment.create`), `duplicate_row` (same person + date
+  `invalid_time`, `invalid_hours`, `overlap`, `person_day_over_24h`, `adjust_permission` (an update row whose caller lacks `attendance.adjustment.create`), `duplicate_row` (same person + date + IN
   twice in the file — ALL copies rejected), `reason_invalid`, `device_attendance_exists`.
 - **Device evidence is never overwritten**: an existing `'آلي'`/`'مصلح'`/`'مرحّل'` record → `reject
   device_attendance_exists` (the row tells the operator to correct it in T-8 with its own reason).

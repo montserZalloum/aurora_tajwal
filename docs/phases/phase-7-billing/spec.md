@@ -42,7 +42,8 @@ billing_line(id, legal_entity_id, source_kind,
              invoice_id NULL,
              adjusts_billing_line_id NULL, credit_note_id NULL,   -- v1.1
              status, trace_id, run_id, created_at)
-    source_kind ∈ {attendance, rest_pay, holiday_unworked, lump_sum, non_labor, adjustment}
+    source_kind ∈ {attendance, rest_pay, holiday_unworked, lump_sum, non_labor, adjustment,
+                    fixed_staff, roster_required}   -- PLAN: PD-673 R13 — the two fixed-pay exempt sources
     hour_class ∈ {regular, overtime, overtime_holiday, rest_pay, holiday_unworked, non_labor}
     classification_source ∈ {roster_comparison, checkout_threshold, calendar, none}
     status ∈ {draft, held, invoiced, credited, superseded, void}
@@ -210,6 +211,13 @@ billing_run(scope, period):                       -- pg-boss job, SSE progress, 
     input_snapshot := hash(approved attendance_records in scope × period, their day_classifications,
                            active rule set, price lists in force, special periods, recognition rows)
     if a run with the same input_snapshot exists and is not void -> return it (no new lines)
+    -- PLAN (PD-673 R13, OD-1): a FIXED-PAY EXEMPT contract is excluded from attendance labour lines,
+    --   before the approval, overlap and classification gates. Exempt = isFixedPayExempt(contract, date):
+    --   the person is flagged exempt AND pay_rate_kind = 'monthly' AND the dated
+    --   fingerprint_exempt_policy resolves to 'fixed_salary_no_premiums'. Its stray device segments
+    --   therefore can never refuse a run and are never priced. A flagged person whose contract FAILS
+    --   the predicate (daily/hourly pay, or a non-fixed policy) is a CONFIGURATION CONFLICT and is
+    --   billed from attendance like any attendance-based worker.
     for each attendance_record r in scope × period where r.status = approved
                                                   and (no client station applies, or it has passed):
         src   := resolve(kind = classification_source, subject(r.contract), r.entry_date)   -- phase 4 kind
@@ -223,6 +231,26 @@ billing_run(scope, period):                       -- pg-boss job, SSE progress, 
         holiday_unworked line from the allowance hours × regular rate
     for each price_list_item with uom = 'month' in scope:      -- monthly-lump pricing, FR-BIL-1
         lump_sum line, quantity 1
+    for each fixed-pay exempt contract in scope × period:       -- PLAN: PD-673 R13, OD-7 — the commercial
+        -- contract's own terms decide, never attendance:      -- contract decides, NEVER attendance
+        (1) a monthly price        -> the lump_sum line above, quantity 1
+        (2) a person-level monthly price-list item
+                                  -> fixed_staff line, quantity 1, one per (contract, item, person, period);
+                                     reachable ONLY through an explicit person-level marker on the item,
+                                     never inferred from uom = 'month'
+        (3) an hourly price        -> roster_required line:
+                                       quantity = المطلوب (required_hours, public-holiday-exclusive) from the
+                                       rostering projection (face = 'billing', read inside this run's
+                                       transaction) over the contract's employed WORK days only, minus leave
+                                       days (paid and unpaid) subtracted over the per-day breakdown;
+                                       × the commercial hourly rate resolved with a uom = 'hour' filter;
+                                       basic hour class, never overtime, never roster_hours
+                                     public holidays and rest bill as holiday_unworked / rest_pay lines this
+                                     source computes itself, gated by the client's holiday recognition and
+                                     bills_rest_pay; every such line stores classification_source =
+                                     'roster_required' and quantity_basis = 'roster_required_hours', NEVER
+                                     actual_attendance, and the run snapshot keeps the projection hash and
+                                     the per-day breakdown ("حسب الساعات المطلوبة في الروستر — ليست حضورًا فعليًا")
     for each non_labor_usage in scope × period without a line: non_labor line
     every line: trace_id (steps: source, buckets, rate precedence, price_list_item, truncation)
     -- A record touched by the run twice (re-run after a change) gets its ORIGINAL lines superseded only
@@ -297,6 +325,8 @@ Every number above is a contract term (§5.7.3) and lives in the rule's `paramet
 **`calendar`** — parameters `{ base: roster_comparison | flat, holiday_weekdays: [friday], date_overrides: [{date, hour_class}] }`: days matching a weekday or a date override put **all** actual hours in the declared class; other days classify per `base`. This is the source for "any client that does not recognise the PH mark on the pattern" (third meeting §2.2) and for the Friday-is-holiday semantics of AMCO (`verification-analysis.md` line 426).
 
 AMCO's profile resolves `checkout_threshold` with `weekday_as_holiday = [friday]`; no code path names the client. B-5 shows whatever source the selected contract resolves.
+
+**Follow-up, not wired (out of PD-673's scope):** `checkoutBandCrossCheck` (`api/src/money/billing/classification/band-cross-check.ts`) is R-18's read-only comparison — `regular_hours` is the priced quantity and the checkout/night bands only explain a disagreement — and it has **no production caller today** (its only caller is its own spec), so no run performs the cross-check and no card renders it. The `checkout_threshold` source itself is what prices the line.
 
 ### 2.5 Billable flag and cost transfer (`FR-BIL-4`, §5.7.2)
 
