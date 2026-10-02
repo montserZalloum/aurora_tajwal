@@ -16,11 +16,12 @@ import * as p11 from './p11.js'
 import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t8 from './t8.js'
+import * as n1 from './n1.js'
 
-const WORKTREE = '/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-qp8'
-const QA_RUN = '/Users/montaser/projects/corex-customers/tajwal/qa/approval-routing-runs/2026-10-01-qp8/scripts/qa-run.sh'
-const TARGET_DB = 'tajwal_qa_e2e_qp8'
-type SmokeToken = 'a1' | 'a2' | 'a13' | 'a14' | 't2' | 't2-manual' | 't2-u4-refusal' | 't2-route-probe' | 't16' | 'c1' | 'p11' | 'p2' | 'b1' | 'b2' | 't8'
+const WORKTREE = process.env.TAJWAL_E2E_WORKTREE ?? '/Users/montaser/projects/corex-customers/tajwal-qa-work/wt-qp8'
+const QA_RUN = process.env.TAJWAL_E2E_QA_RUNNER ?? `${process.env.TAJWAL_E2E_RUN_DIR ?? '/Users/montaser/projects/corex-customers/tajwal/qa/approval-routing-runs/2026-10-01-qp8'}/scripts/qa-run.sh`
+const TARGET_DB = process.env.TAJWAL_E2E_EXPECTED_DB ?? 'tajwal_qa_e2e_qp8'
+type SmokeToken = 'a1' | 'a2' | 'a13' | 'a14' | 'n1' | 't2' | 't2-manual' | 't2-u4-refusal' | 't2-route-probe' | 't16' | 'c1' | 'p11' | 'p2' | 'b1' | 'b2' | 't8'
 
 function guardedQuery(sql: string): string {
   return execFileSync(QA_RUN, [
@@ -206,7 +207,19 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
     const dates = token === 'c1' ? openDates(2) : token === 't16' ? openDates(3) : token === 't2' ? openDates(1) : []
 
     const started = Date.now()
-    if (token === 'a1') {
+    if (token === 'n1') {
+      const [departmentId, sheetId] = safePipeValues(`SELECT d.id || E'\\t' || ds.id
+        FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
+        WHERE d.code='CEM-D03' AND ds.sheet_date=DATE '2026-08-05'`, 'N-1 staff arrival destination')
+      const staff = await pageFor('U-140')
+      const opened = await n1.followApprovalNotification(staff, {
+        date: '2026-08-05', department: c01Department!, recipientRealm: 'staff',
+        expectedSheetId: sheetId!, expectedDepartmentId: departmentId!,
+      }, { config, evidence: 'shot', evidenceKey: 'n1-staff-arrival-t16' })
+      if (opened.pathname !== '/attendance/approval-inbox' || !opened.urlSheetMatches || !opened.targetScreenVisible) {
+        throw new Error(`N-1 staff arrival mismatch: pathname=${opened.pathname}; hasSheetId=${Boolean(opened.sheetIdFromUrl)}; sheetMatches=${opened.urlSheetMatches}; t16Visible=${opened.targetScreenVisible}`)
+      }
+    } else if (token === 'a1') {
       const admin = await pageFor('U-152')
       const code = 'C2-SMOKE-CLIENT'
       const exists = guardedQuery(`SELECT count(*) FROM client WHERE code='${code}'`)
