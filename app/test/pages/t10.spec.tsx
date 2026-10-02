@@ -2,14 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Hours } from '@tajwal/contracts'
+import { Hours, manualEntrySchema, segmentInputsSchema, syncCommandSchema } from '@tajwal/contracts'
 import type {
   SliceContract,
   SliceEmployee,
   SuggestedFillRow,
+  SuggestedSegment,
   SyncReferenceSliceResponse,
 } from '@tajwal/contracts'
 import T10OfflineCapture from '../../src/pages/attendance/T10OfflineCapture'
+import { ENDS_NEXT_DAY_AR } from '../../src/pages/attendance/segment-rows'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { applyReceipts, enqueueCommands, listOutbox } from '../../src/pwa/outbox'
 import { TESTIDS } from '../../src/testids'
@@ -76,6 +78,29 @@ import { TESTIDS } from '../../src/testids'
  * accepted suggestion is a confirmation and not something typed, and a degraded or edited
  * capture is honestly labelled `يدوي` — rather than asserting a payload shape it cannot see
  * a request for.
+ *
+ * **WHAT CHANGED UNDER PD-673 R1, AND WHY THIS NOTE IS NOW NARROWER THAN IT USED TO BE.**
+ * R1 gave the capture a shape to inspect: the row is T-2's shared segment row, so the screen
+ * records `HH:mm` PAIRS, and `buildCaptureCommands` queues exactly the body
+ * `POST /attendance/manual` takes. The boundary above excluded the Dexie outbox on the grounds
+ * that there was nothing to look at there; there now is, so this file DOES read it back — with
+ * `listOutbox()` — in the three tests that sign a sheet off, and checks the queued body against
+ * `manualEntrySchema` (the 422 oracle, reason rule included) and `syncCommandSchema`. The line
+ * is unchanged where it matters: the REPLAY, the service worker, the restart survival and the
+ * SERVER's re-validation of a stale capture are `outbox-survives-restart.spec.ts`,
+ * `degrade-not-refuse.spec.ts` (which owns the BUILDER's own rules, driven without a screen),
+ * `stale-reference-revalidation.spec.ts` and `offline-week.spec.ts` — not this file. What this
+ * file adds is the SCREEN's mapping into that payload: which rows produce a command, which
+ * clock pair it carries, and which flag the row is labelled with.
+ *
+ * ## «غياب» is gone, and this file says why rather than working around it
+ *
+ * The «إجراء سريع» column used to offer «غياب», which wrote a typed «0» — a recorded zero.
+ * R1 refuses a zero-length segment (equal clocks with no `ends_next_day`), and there is no
+ * honest segment row that spells one: the cell with no segments IS a rest day, not an absence.
+ * Nothing replaced the button, so the test below asserts its ABSENCE and that «استعادة» — the
+ * one quick act left — restores the roster's own pairs. It is asserted rather than deleted
+ * because a «غياب» that quietly queues an unaccepted pair is the regression worth catching.
  *
  * ## Degrade, never refuse (PRD.md:2274-2276; sync.ts:306-332; gate.md:143)
  *
@@ -208,6 +233,26 @@ const EMP_B_CONTRACT: SliceContract = {
 const SUGGESTED_SECONDS = 34_200
 const SUGGESTED_HOURS = Hours.fromSeconds(SUGGESTED_SECONDS).toDecimalHours().toFixed(1)
 
+/**
+ * R11 / PD-673 R1: THE OFFLINE FIELD IS `suggested_segments`, and it carries INSTANTS composed
+ * in Amman (PD-272) — `sync.ts:299-320` deliberately renamed it away from the online
+ * `segments`, so a queued `payload.segments` can never be mistaken for what the slice SHOWED.
+ * The two clocks a supervisor reads are the `ammanClockOf` slice of each, and 06:00 → 15:30 is
+ * the very 34,200 s above: the online screen's «9.5» and this screen's two clocks are one day.
+ */
+const PROPOSED_IN = `${TODAY}T06:00:00+03:00`
+const PROPOSED_OUT = `${TODAY}T15:30:00+03:00`
+const PROPOSAL: SuggestedSegment = { in_at: PROPOSED_IN, out_at: PROPOSED_OUT, crosses_midnight: false }
+const PROPOSAL_CLOCKS = { in_at: '06:00', out_at: '15:30' } as const
+/** A SECOND proposed period — §16's split shift, so the fast path's own rule is provable. */
+const SECOND_PERIOD: SuggestedSegment = {
+  in_at: `${TODAY}T16:00:00+03:00`,
+  out_at: `${TODAY}T20:00:00+03:00`,
+  crosses_midnight: false,
+}
+const SECOND_PERIOD_CLOCKS = { in_at: '16:00', out_at: '20:00' } as const
+
+
 /** A work day — sync.ts:248-250: "null IS AN ANSWER … T-10 pre-loads the fill." */
 const EMP_A_WORK_ROW: SuggestedFillRow = {
   segments: null,
@@ -258,16 +303,19 @@ const STALE_SCENARIO: SliceScenario = {
 const SERVER_TIME = '2026-08-26T06:00:00+03:00'
 const MANUAL_REASON_ID = 'RC-T10-MANUAL'
 
-function buildSlice(scenario: SliceScenario): SyncReferenceSliceResponse {
+function buildSlice(
+  scenario: SliceScenario,
+  proposedSegments: readonly SuggestedSegment[] | null = [PROPOSAL],
+): SyncReferenceSliceResponse {
   const employees = [EMP_A_EMPLOYEE, EMP_B_EMPLOYEE]
   const contracts = [EMP_A_CONTRACT, EMP_B_CONTRACT]
   // R11: each contract-day now carries `suggested_segments` alongside `suggested_seconds`, so an
   // offline tablet can show WHAT the day is proposed to be rather than only how many hours that
-  // adds up to. `null` here is the honest value for these two fixture days: neither states a
-  // suggested split, and the field is required precisely so a client cannot confuse «no
-  // suggestion» with «a suggestion the server forgot to send».
+  // adds up to. EMP_A's is the 06:00 → 15:30 pair worth exactly the 34,200 s above; EMP_B's is
+  // `null`, which is the honest value for a راحة day — the field is required precisely so a
+  // client cannot confuse «no suggestion» with «a suggestion the server forgot to send».
   const rosterDays = [
-    { ...EMP_A_WORK_ROW, date: TODAY, version: null, suggested_segments: null },
+    { ...EMP_A_WORK_ROW, date: TODAY, version: null, suggested_segments: proposedSegments },
     { ...EMP_B_REST_ROW, date: TODAY, version: null, suggested_segments: null },
   ]
   return {
@@ -379,8 +427,10 @@ function mount() {
  *  new tab" note declining to assert an unnamed mechanism). */
 const REFERENCE_DATA_PATTERN = /^\/api\/sync\/reference-data(?:\?.*)?$/
 
-function serveSlice(scenario: SliceScenario) {
-  serve('GET', REFERENCE_DATA_PATTERN, () => ({ body: buildSlice(scenario) }))
+function serveSlice(scenario: SliceScenario, proposedSegments?: readonly SuggestedSegment[] | null) {
+  serve('GET', REFERENCE_DATA_PATTERN, () => ({
+    body: proposedSegments === undefined ? buildSlice(scenario) : buildSlice(scenario, proposedSegments),
+  }))
 }
 
 async function waitForSliceRequest() {
@@ -428,6 +478,47 @@ async function chooseManualReason(): Promise<void> {
   fireEvent.change(reason, { target: { value: MANUAL_REASON_ID } })
 }
 
+/** The shared multi-segment editor, as this screen's own dialog (PD-673 R1, study §16). */
+function openSegmentSheet(row: HTMLElement) {
+  fireEvent.click(within(row).getByTestId(TESTIDS.t10.segmentEdit))
+  return screen.findByTestId(TESTIDS.t10.segmentSheet)
+}
+
+/** Type a supervisor's own pair through the shared editor — the row's only multi-period path. */
+async function typePairInSheet(row: HTMLElement, inAt: string, outAt: string, index = 0) {
+  const sheet = await openSegmentSheet(row)
+  fireEvent.change(within(sheet).getAllByTestId(TESTIDS.t10.segmentIn)[index]!, { target: { value: inAt } })
+  fireEvent.change(within(sheet).getAllByTestId(TESTIDS.t10.segmentOut)[index]!, { target: { value: outAt } })
+  fireEvent.click(within(sheet).getByTestId(TESTIDS.dialog.confirm))
+  return sheet
+}
+
+/** The row's IN/OUT clock inputs, read through this screen's OWN test ids. */
+function clocksIn(row: HTMLElement): { inAt: string; outAt: string } {
+  return {
+    inAt: (within(row).getByTestId(TESTIDS.t10.segmentIn) as HTMLInputElement).value,
+    outAt: (within(row).getByTestId(TESTIDS.t10.segmentOut) as HTMLInputElement).value,
+  }
+}
+
+/** …or `null` when the row carries no pair at all — a blank or a stale day. */
+function clocksInOrNull(row: HTMLElement): { inAt: string; outAt: string } | null {
+  const inInput = within(row).queryByTestId(TESTIDS.t10.segmentIn)
+  if (!inInput) return null
+  return {
+    inAt: (inInput as HTMLInputElement).value,
+    outAt: (within(row).getByTestId(TESTIDS.t10.segmentOut) as HTMLInputElement).value,
+  }
+}
+
+/** The queued `manual_entry` for one contract, out of this device's own outbox. */
+async function queuedEntry(contractId: string) {
+  const found = (await listOutbox()).find(
+    (entry) => entry.command.kind === 'manual_entry' && entry.command.payload.contract_id === contractId,
+  )
+  return found?.command.kind === 'manual_entry' ? found.command : undefined
+}
+
 // ── 1. the cohort and its suggestion come from the cached slice, never the local heuristic ──
 
 describe('the cached slice (GET /api/sync/reference-data) supplies the cohort and the suggested fill — never employeesByDept()/buildBaseRows()\'s heuristic (spec.md:355,471; sync.ts:191-268)', () => {
@@ -444,7 +535,7 @@ describe('the cached slice (GET /api/sync/reference-data) supplies the cohort an
     await waitFor(() => rowFor(EMP_A_NAME))
   })
 
-  it('pre-loads the suggested fill exactly as the slice sent it — the supervisor confirms rather than types, never the attendanceType-only heuristic', async () => {
+  it('pre-loads the suggested fill exactly as the slice sent it — the two CLOCKS, not a total the supervisor has to trust', async () => {
     serveSlice(FRESH_SCENARIO)
     mount()
     await waitForSliceRequest()
@@ -456,19 +547,29 @@ describe('the cached slice (GET /api/sync/reference-data) supplies the cohort an
     expect(
       row.textContent,
       `the suggested-fill cell for "${EMP_A_NAME}" never shows the slice's own ` +
-        `suggested_hours ("${SUGGESTED_HOURS}") — T10OfflineCapture.tsx:39 is still computing ` +
+        `suggested_hours ("${SUGGESTED_HOURS}") — the screen is still computing ` +
         "it from attendanceType alone",
     ).toContain(SUGGESTED_HOURS)
 
-    // "pre-loaded" and not merely "available": the editable field itself starts on the
-    // slice's number, so a supervisor who agrees need only sign — never retype a total his
-    // own tablet already showed him (§2.10, spec.md:471).
+    // PD-673 R1: what the supervisor CONFIRMS is the pair, so that is what the row carries.
+    // «pre-loaded» and not merely «available» — the two clocks are already on screen, so a
+    // supervisor who agrees need only press Enter, never retype a day his tablet already knows.
+    // The clocks are read through THIS screen's own `t10-segment-in`/`-out` ids, so a row
+    // built from the online `segments` name instead of R11's `suggested_segments` fails here.
+    expect(
+      clocksIn(row),
+      `the row for "${EMP_A_NAME}" does not carry the slice's own proposed CLOCKS ` +
+        `(06:00 → 15:30) — T10OfflineCapture.tsx is not reading the renamed offline field ` +
+        '`suggested_segments` (`sync.ts:299-320`), or is pre-filling something else',
+    ).toEqual({ inAt: PROPOSAL_CLOCKS.in_at, outAt: PROPOSAL_CLOCKS.out_at })
+    // The «المقترح» column still answers «how many hours is that?» with the server's own text.
     expect(
       screen.queryAllByDisplayValue(SUGGESTED_HOURS),
-      'no editable field is pre-filled with the slice\'s suggested_hours — the supervisor ' +
-        'would have to type it himself even though the slice already answered',
-    ).not.toHaveLength(0)
+      'a DECIMAL-HOURS field is back on this screen — R1 sends segments, never a duration, and ' +
+        'a supervisor must be able to say WHEN he was in',
+    ).toHaveLength(0)
   })
+
 
   it('shows no suggested fill at all on a day the slice marks with none, rather than inventing the heuristic\'s number (§2.10)', async () => {
     serveSlice(FRESH_SCENARIO)
@@ -486,6 +587,30 @@ describe('the cached slice (GET /api/sync/reference-data) supplies the cohort an
         'T10OfflineCapture.tsx:39\'s heuristic ("شفتات" ? 12 : …) is still running instead of ' +
         'reading suggested_seconds: null',
     ).not.toMatch(/(?<!\d)12(?!\d)/)
+  })
+
+  it('does NOT guess «معفى من البصمة» out of a day with no proposal — the offline slice carries no exempt flag at all (R9, grid.ts:776-782)', async () => {
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    await waitForSliceRequest()
+
+    // `contract_exempt` (PD-673 R9) is a `GridCell` field and is DELIBERATELY ABSENT from
+    // `SliceRosterDay`, which is a `SuggestedFillRow`: adding it would change the shape every
+    // stored `roster_version_hash` covers. So a row with no proposal is NOT an exempt row, and
+    // `segment-rows.ts:143-146` says why inference would grey out exactly the wrong rows: an
+    // exempt day may carry stray punches, and a legacy exempt contract still has payable
+    // seconds. The screen therefore types this row like any other blank one.
+    const row = await waitFor(() => rowFor(EMP_B_NAME))
+    expect(
+      within(row).queryByTestId(TESTIDS.t10.exemptRow),
+      'the row renders «معفى من البصمة» although the offline slice carries no exempt flag — the ' +
+        'exempt state is being INFERRED from a missing proposal, which greys out the wrong rows',
+    ).toBeNull()
+    expect(
+      within(row).getByTestId(TESTIDS.t10.segmentEdit),
+      'a rest day with no proposal is not editable on this screen — the supervisor cannot record ' +
+        'the clocks he actually saw for a day the roster happened to leave empty',
+    ).toBeTruthy()
   })
 })
 
@@ -532,17 +657,21 @@ describe('a stale reference degrades rather than refuses (PRD.md:2274-2276; sync
     serveSlice(STALE_SCENARIO)
     mount()
     await waitForSliceRequest()
-    await waitFor(() => rowFor(EMP_A_NAME))
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
 
     // PRD.md:2276, verbatim: "the suggested fill is shown greyed with its age rather than
-    // pre-applied." The slice still carries suggested_seconds for this day (34,200s) — the
-    // difference from the fresh-slice test above is staleness alone, not the number's
-    // presence.
+    // pre-applied." The slice still carries the same 06:00 → 15:30 proposal for this day — the
+    // difference from the fresh-slice test above is staleness alone, not the pair's presence.
+    // The row's clocks are therefore BLANK, never the proposal's: the supervisor types what he
+    // saw, and the pair that reaches the outbox is his own.
+    expect(
+      clocksInOrNull(row),
+      'the clocks are pre-filled with the proposal even though the slice that answered it is 23 ' +
+        'days stale — a stale proposal must be typed by the supervisor, never applied for him',
+    ).toEqual({ inAt: '', outAt: '' })
     expect(
       screen.queryAllByDisplayValue(SUGGESTED_HOURS),
-      `the hours field is pre-filled with "${SUGGESTED_HOURS}" even though the slice that ` +
-        'answered it is 23 days stale — a stale suggestion must be typed by the supervisor, ' +
-        'never applied for him',
+      'a decimal-hours value is on screen for a stale day — the totals path is not a proposal',
     ).toHaveLength(0)
   })
 
@@ -552,23 +681,24 @@ describe('a stale reference degrades rather than refuses (PRD.md:2274-2276; sync
     await waitForSliceRequest()
 
     const row = await waitFor(() => rowFor(EMP_A_NAME))
-    const input = within(row).getAllByRole('spinbutton')[0] as HTMLInputElement | undefined
-    if (!input) throw new Error(`"${EMP_A_NAME}"'s row renders no editable hours field to edit`)
-    fireEvent.change(input, { target: { value: '6.5' } })
+    // The row's own editor is the only way to change its clocks: a supervisor's pair, typed
+    // through the SAME shared sheet T-2 uses, so a split shift is typed the same way offline.
+    await typePairInSheet(row, '08:00', '12:00')
+    expect(
+      clocksIn(row),
+      'the shared sheet did not put the typed pair back on the row — the capture screen has no ' +
+        'way to record WHEN the supervisor was in, only that he typed something',
+    ).toEqual({ inAt: '08:00', outAt: '12:00' })
 
     // PRD.md:2276 / sync.ts:316-319: a manual entry's `source_flag` is `يدوي` — a real,
     // stored value (enums.ts:13-14: "the Arabic ones are not labels"), not the prototype's
-    // invented `'معدّل'` (T10OfflineCapture.tsx:30,113). enums.ts:146-148 ties the same word
-    // to an underline style ("solid آلي · dashed يدوي …") on THE GRID specifically (T-1);
-    // this file's own interpretive call for T-10 — a different, touch-tablet screen already
-    // dense with text Badges today (T10OfflineCapture.tsx:111-113) — is that it renders the
-    // word too, not only an underline. Stated rather than hidden; the absence half just
-    // below (no «معدّل» anywhere) does not depend on that call at all.
+    // invented `'معدّل'`. Stated rather than hidden; the absence half just below (no «معدّل»
+    // anywhere) does not depend on that call at all.
     await waitFor(() => {
       if (within(row).queryAllByText('يدوي').length === 0) {
         throw new Error(
           'editing away from the suggestion never labels the row «يدوي» — ' +
-            'T10OfflineCapture.tsx:111-113 still renders the invented «معدّل يدوياً» badge',
+            'the «الحالة» column is not reading the row\'s own drafts',
         )
       }
     })
@@ -576,6 +706,52 @@ describe('a stale reference degrades rather than refuses (PRD.md:2274-2276; sync
       screen.queryAllByText(/معدّل/),
       '«معدّل» is still on screen somewhere — it is not a SOURCE_FLAGS value at all (enums.ts:150)',
     ).toHaveLength(0)
+  })
+
+  it('Enter on either clock is the accept — no «حفظ» button, and the row becomes the supervisor\'s own', async () => {
+    // A SPLIT day (§16, D7): the slice proposes two periods, and `SegmentCell` prefills the
+    // row with the FIRST pair and waits for one Enter. That Enter is the whole fast path — it
+    // is the same act on T-2, and here it records the row as that one pair, so the row stops
+    // being «المقترح» and becomes «يدوي» (the split stays in the sheet, where it was typed).
+    serveSlice(FRESH_SCENARIO, [PROPOSAL, SECOND_PERIOD])
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+
+    expect(clocksIn(row), 'the prefilled pair is not the proposal\'s own first period').toEqual({
+      inAt: PROPOSAL_CLOCKS.in_at,
+      outAt: PROPOSAL_CLOCKS.out_at,
+    })
+    expect(
+      within(row).getByText('مقترح'),
+      'a row still holding the roster\'s own pair is not labelled «مقترح» before it is accepted',
+    ).toBeTruthy()
+
+    fireEvent.keyDown(within(row).getByTestId(TESTIDS.t10.segmentOut), { key: 'Enter' })
+
+    expect(
+      // Document-scoped, not row-scoped: the dialog renders in a portal, so a `within(row)`
+      // query would pass no matter what Enter did.
+      screen.queryByTestId(TESTIDS.t10.segmentSheet),
+      'Enter opened the multi-segment dialog — the tablet has no «حفظ» on the cell, and a ' +
+        'supervisor clearing 60 rows must never have to leave the one he is in',
+    ).toBeNull()
+    expect(
+      within(row).getByText('يدوي'),
+      'Enter on the prefilled pair changed nothing — the accepted pair never reached the row\'s ' +
+        'own drafts, so it would be signed as whatever the slice proposed rather than as accepted',
+    ).toBeTruthy()
+
+    // …and the rule is visible on the wire: the fast path records the row's own first pair, so
+    // the queue carries ONE segment, not the two the slice proposed. Stated rather than hidden —
+    // the shared cell hands back a single draft, and the split stays in the sheet.
+    const before = outboxDepth()
+    await chooseManualReason()
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع وإضافة للصادر' }))
+    await waitFor(() => expect(outboxDepth()).toBeGreaterThan(before))
+    const entry = await queuedEntry(EMP_A_CONTRACT.employment_contract_id)
+    expect(entry?.payload.segments).toEqual([PROPOSAL_CLOCKS])
+    expect(entry?.payload.segments).not.toContainEqual(SECOND_PERIOD_CLOCKS)
   })
 })
 
@@ -595,12 +771,10 @@ describe('capture always works, even when the network is genuinely refusing (PRD
       Promise.reject(new TypeError('network unreachable — ما فيها بث')),
     )
 
-    const input = within(row).getAllByRole('spinbutton')[0] as HTMLInputElement | undefined
-    if (!input) throw new Error(`"${EMP_A_NAME}"'s row renders no editable hours field to edit`)
-    fireEvent.change(input, { target: { value: '6.5' } })
+    await typePairInSheet(row, '08:00', '12:00')
     await waitFor(() => {
-      if (screen.queryAllByDisplayValue('6.5').length === 0) {
-        throw new Error('the hours field did not accept the edit once the network was refusing')
+      if (clocksInOrNull(row) === null) {
+        throw new Error('the row did not accept the typed pair once the network was refusing')
       }
     })
 
@@ -614,6 +788,11 @@ describe('capture always works, even when the network is genuinely refusing (PRD
           '§2.15\'s outbox is meant to hold it regardless',
       ).toBeGreaterThan(before)
     })
+    // DEGRADE, NOT REFUSE, all the way down: the row that got through is a SEGMENT pair, and
+    // `accepted_suggestion` is false because the clocks are not the roster's proposal.
+    const entry = await queuedEntry(EMP_A_CONTRACT.employment_contract_id)
+    expect(entry?.payload.segments).toEqual([{ in_at: '08:00', out_at: '12:00' }])
+    expect(entry?.payload.accepted_suggestion).toBe(false)
   })
 
   it('requires one sheet reason for typed rows and stores it on every queued manual_entry', async () => {
@@ -621,9 +800,7 @@ describe('capture always works, even when the network is genuinely refusing (PRD
     mount()
     await waitForSliceRequest()
     const row = await waitFor(() => rowFor(EMP_A_NAME))
-    const input = within(row).getAllByRole('spinbutton')[0] as HTMLInputElement | undefined
-    if (!input) throw new Error(`"${EMP_A_NAME}"'s row renders no editable hours field`)
-    fireEvent.change(input, { target: { value: '6.5' } })
+    await typePairInSheet(row, '08:00', '12:00')
 
     const before = outboxDepth()
     fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
@@ -642,8 +819,145 @@ describe('capture always works, even when the network is genuinely refusing (PRD
     expect(manual?.command.kind).toBe('manual_entry')
     if (manual?.command.kind === 'manual_entry') {
       expect(manual.command.payload.reason_code_id).toBe(MANUAL_REASON_ID)
+      // The pair the supervisor typed, not a total derived from it.
+      expect(manual.command.payload.segments).toEqual([{ in_at: '08:00', out_at: '12:00' }])
     }
   })
+
+  it('queues the SEGMENT payload, and the request bodies parse with the contracts (422 otherwise)', async () => {
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+
+    // THE WHOLE POINT OF THE LANE, seen from the SCREEN: a capture taken with no signal carries
+    // WHEN, not HOW MANY. The outbox payload IS `POST /attendance/manual`'s body, so the replay
+    // re-validates the same HH:mm pair a tablet keyboard produced rather than a number of hours
+    // a supervisor was asked to trust.
+    fireEvent.keyDown(within(row).getByTestId(TESTIDS.t10.segmentIn), { key: 'Enter' })
+    const before = outboxDepth()
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' }))
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع وإضافة للصادر' }))
+    await waitFor(() => expect(outboxDepth()).toBeGreaterThan(before))
+
+    const commands = (await listOutbox()).map((row) => row.command)
+    const [entry] = commands.filter((c) => c.kind === 'manual_entry')
+    expect(entry, 'signing a prefilled sheet queued no manual_entry').toBeTruthy()
+    if (entry?.kind !== 'manual_entry') throw new Error('unreachable')
+    expect(entry.payload).toMatchObject({
+      contract_id: EMP_A_CONTRACT.employment_contract_id,
+      entry_date: TODAY,
+      segments: [PROPOSAL_CLOCKS],
+      // Fresh slice, clocks untouched ⇒ this IS the roster's proposal, and D2 hangs the
+      // segment's origin on the flag.
+      accepted_suggestion: true,
+      suggested_seconds: null,
+    })
+    expect(
+      'seconds' in entry.payload,
+      'the queued capture carries a DURATION — offline, a 06:00 → 15:30 day was recorded as ' +
+        '«9.5» and re-validated as a number on replay (PD-673 R1)',
+    ).toBe(false)
+
+    // The 422 ORACLE. `manualEntrySchema` is the server's own body schema — reason rule
+    // included — and `syncCommandSchema` is what the outbox row itself is stored as, so a
+    // shape the server would refuse cannot sit in IndexedDB waiting for a replay.
+    const asRequest = manualEntrySchema.safeParse(entry.payload)
+    expect(
+      asRequest.success,
+      `the queued body would come back 422: ${JSON.stringify(asRequest.success ? null : asRequest.error.issues)}`,
+    ).toBe(true)
+    expect(segmentInputsSchema.safeParse(entry.payload.segments).success).toBe(true)
+    for (const command of commands) {
+      const parsed = syncCommandSchema.safeParse(command)
+      expect(parsed.success, `a queued command does not parse: ${JSON.stringify(parsed.success ? null : parsed.error.issues)}`).toBe(true)
+    }
+  })
+
+  it('a STALE sheet whose clocks happen to MATCH the stale proposal still queues the pair, and still claims nothing (sync.ts:317-319)', async () => {
+    // The hardest half of «degrade, never refuse», seen from the screen: the supervisor types
+    // exactly the pair the 23-day-old slice proposed. The capture must go out — refusing it
+    // sends him back to paper — and it must go out as HIS record («يدوي»), because the roster
+    // he was shown is no longer the server's. The server enforces the same rule from its side
+    // («the client does not get to assert its own freshness», `record.ts:296-298`).
+    serveSlice(STALE_SCENARIO)
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+    await typePairInSheet(row, PROPOSAL_CLOCKS.in_at, PROPOSAL_CLOCKS.out_at)
+
+    const before = outboxDepth()
+    await chooseManualReason()
+    fireEvent.click(screen.getByRole('button', { name: 'توقيع وإضافة للصادر' }))
+    await waitFor(() => expect(outboxDepth()).toBeGreaterThan(before))
+
+    const entry = await queuedEntry(EMP_A_CONTRACT.employment_contract_id)
+    expect(entry?.payload.segments, 'a stale capture was refused or reshaped — the screen must degrade, not refuse').toEqual([PROPOSAL_CLOCKS])
+    expect(
+      entry?.payload.accepted_suggestion,
+      'the client accepted its own 23-day-old proposal as the roster\'s — the record will read ' +
+        '«مقترح» for a day the server never proposed in that form',
+    ).toBe(false)
+    expect(entry?.payload.suggested_seconds).toBeNull()
+  })
+
+  it('«غياب» is gone — a zero-length segment is exactly what R1 refuses, so nothing took its place', async () => {
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_A_NAME))
+
+    // The button wrote a typed «0» — a recorded zero. R1 refuses a zero-length segment (equal
+    // clocks with no `ends_next_day`) and there is no honest segment row that spells «recorded
+    // zero»: the cell has NO segments, which is a rest day, not an absence. Nothing replaced
+    // it; «استعادة» is the only quick act left, and it restores the roster's own PAIRS.
+    expect(
+      within(row).queryByRole('button', { name: 'غياب' }),
+      'the «غياب» button is back — it would queue a zero-length segment the server refuses, or ' +
+        'worse, a duration where R1 says the record is a pair of clocks',
+    ).toBeNull()
+    await typePairInSheet(row, '08:00', '12:00')
+    const restore = within(row).getByRole('button', { name: 'استعادة' })
+    fireEvent.click(restore)
+    expect(
+      clocksIn(row),
+      '«استعادة» did not put the roster\'s own pair back on the row — a supervisor who mistyped ' +
+        'a clock has no one-act way back to the proposal',
+    ).toEqual({ inAt: PROPOSAL_CLOCKS.in_at, outAt: PROPOSAL_CLOCKS.out_at })
+  })
+
+  it('the pencil opens the shared segment sheet: two ≥44 px clocks per period and «ينتهي في اليوم التالي»', async () => {
+    serveSlice(FRESH_SCENARIO)
+    mount()
+    await waitForSliceRequest()
+    const row = await waitFor(() => rowFor(EMP_B_NAME))
+
+    // T-2's dialog, T-10's ids: a split shift is typed the same way on a tablet with no signal
+    // as on a desk, and the 24 h day has exactly one spelling (R1).
+    const sheet = await openSegmentSheet(row)
+    const clockIns = within(sheet).getAllByTestId(TESTIDS.t10.segmentIn)
+    const clockOuts = within(sheet).getAllByTestId(TESTIDS.t10.segmentOut)
+    expect(clockIns.length, 'the sheet opened with no clock pair to type into').toBeGreaterThanOrEqual(1)
+    for (const clock of [...clockIns, ...clockOuts]) {
+      expect(
+        declaredTargetHeight(clock),
+        'a sheet clock declares no ≥44px target — a supervisor is tapping this, not clicking it',
+      ).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
+    }
+    expect(
+      within(sheet).getByText(ENDS_NEXT_DAY_AR),
+      `the sheet never offers «${ENDS_NEXT_DAY_AR}» — R1 names equal clocks plus that flag as ` +
+        'the ONLY spelling of a 24 h day, and without it a 24 h shift composes to zero',
+    ).toBeTruthy()
+    expect(within(sheet).getByTestId(TESTIDS.t10.segmentEndsNextDay)).toBeTruthy()
+    // A split shift is addable from here, and the row is where the two periods live.
+    fireEvent.click(within(sheet).getByTestId(TESTIDS.t10.segmentAdd))
+    expect(
+      within(sheet).getAllByTestId(TESTIDS.t10.segmentRow).length,
+      '«إضافة فترة» did not add a second period — §16/D7: a split shift is n segments on ONE day',
+    ).toBeGreaterThanOrEqual(2)
+  })
+
 
   it('renders no «محاكاة الاتصال» switch standing in for the real connection state', () => {
     mount()
@@ -694,7 +1008,7 @@ function declaredTargetHeight(element: Element): number | null {
 const TOUCH_MIN_PX = 44
 
 describe('touch targets survive the wiring (screens.md:24,108; PRD.md:2061; DS-54) — a regression guard, not a gap', () => {
-  it('keeps the sign-off action and every hours cell at ≥44px, against the slice\'s real rows', async () => {
+  it('keeps the sign-off action and every clock at ≥44px, against the slice\'s real rows', async () => {
     // Served and awaited (P3-T19): the wired screen's rows come from the cached slice, a
     // store read — measuring before it lands would measure the loading placeholder.
     serveSlice(FRESH_SCENARIO)
@@ -702,22 +1016,33 @@ describe('touch targets survive the wiring (screens.md:24,108; PRD.md:2061; DS-5
     await waitForSliceRequest()
     await waitFor(() => rowFor(EMP_A_NAME))
 
-    // `Button touch` renders `min-h-[44px]` (ui/Button.tsx:29); T10OfflineCapture.tsx:177
-    // passes `touch` on the sign-off action already — this is largely true today and is
-    // asserted as the regression guard it is, exactly as `t02.spec.tsx` does for T-2.
+    // `Button touch` renders `min-h-[44px]` (ui/Button.tsx:29); the page passes `touch` on the
+    // sign-off action already — this is largely true today and is asserted as the regression
+    // guard it is, exactly as `t02.spec.tsx` does for T-2.
     const signOff = screen.getByRole('button', { name: 'توقيع واعتماد كشف اليوم' })
     expect(
       declaredTargetHeight(signOff),
       'the primary sign-off action declares no ≥44px target',
     ).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
 
-    // The hours cell carries `min-h-[44px]` directly (T10OfflineCapture.tsx:108).
-    const hoursInputs = Array.from(container.querySelectorAll('input[type="number"]'))
-    expect(hoursInputs.length, 'the sheet rendered no hours cells to check').toBeGreaterThan(0)
-    for (const input of hoursInputs) {
+    // The ROW's own clocks carry `min-h-[44px]` directly (`SegmentCell.tsx:158,172`) — the
+    // shared T-2 touch row, which is the whole reason this screen stopped typing a number into
+    // a 24 px box. A `type="number"` field here would mean the old decimal-hours screen is back.
+    const clockInputs = Array.from(
+      container.querySelectorAll(`input[data-testid="${TESTIDS.t10.segmentIn}"], input[data-testid="${TESTIDS.t10.segmentOut}"]`),
+    )
+    expect(
+      clockInputs.length,
+      'the sheet rendered no clock cells to check — the row is not the shared segment row',
+    ).toBeGreaterThan(0)
+    expect(
+      container.querySelectorAll('input[type="number"]').length,
+      'a decimal-hours field is back on T-10 — R1 sends segments, and a number box cannot say WHEN',
+    ).toBe(0)
+    for (const input of clockInputs) {
       expect(
         declaredTargetHeight(input),
-        'an hours cell declares no ≥44px target — a supervisor is tapping this, not clicking it',
+        'a clock cell declares no ≥44px target — a supervisor is tapping this, not clicking it',
       ).toBeGreaterThanOrEqual(TOUCH_MIN_PX)
     }
   })

@@ -10,17 +10,26 @@ import { Num, Code } from '../../ui/Num'
 import { Badge } from '../../ui/Badge'
 import { Button, IconButton } from '../../ui/Button'
 import { Field, Input, Select, Stat } from '../../ui/Field'
+import { AttendanceSegmentSheet } from './AttendanceSegmentSheet'
+import { SegmentCell } from './SegmentCell'
+import {
+  draftOfSegment,
+  draftOfSuggestion,
+  toSegmentInputs,
+  type SegmentDraft,
+} from './segment-rows'
 import { Modal } from '../../ui/Modal'
 import { AttendanceAdjustmentDialog } from '../../ui/AttendanceAdjustmentDialog'
 import type { ScreenDef } from '../../nav/screens'
-import type { SourceFlag } from '@tajwal/contracts'
+import { Hours } from '@tajwal/contracts'
+import type { SegmentInput, SourceFlag } from '@tajwal/contracts'
 import {
   useAcceptOutOfRoster,
   useAdjust,
   useGrid,
   useManualEntry,
+  usePutRecordSegments,
   useSuggest,
-  type GridCell,
   type GridContractRow,
   type GridPersonGroup,
   type SuggestedFillRow,
@@ -33,7 +42,11 @@ import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoute
 import type { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
 import { parseHoursDraft } from './hours-draft'
-import { decideCommit, isDayChange, prefillDrafts } from './T02/logic'
+import { isDayChange } from './T02/logic'
+
+/** T-6, the punch inspector — `app/src/nav/screens.ts:132`. Named here because the §20 device
+ *  link is the one control that has to leave T-2, and a `#/…` hash is not a route in this app. */
+const T6_ROUTE = '/attendance/punch-inspector'
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -134,17 +147,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [date, setDate] = useRememberedDay('tajwal.t2.date') // G-12: last day chosen, else today
   const { message: toast, flash } = useFlash()
 
-  /** Per-contract input text: the suggest prefill lands here, and so do edits. A
-   *  successful write clears the entry — the refetched cell's own `hours` takes over. */
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [manualReason, setManualReason] = useState('')
   const [manualNote, setManualNote] = useState('')
-  /** The current focus visit — `touched` flips on the first onChange, and is what
-   *  lets a blur tell "tapped in and out" apart from "edited" (see `commitCell`). */
-  const focusVisit = useRef<{ contractId: string; touched: boolean } | null>(null)
   const inputRefs = useRef(new Map<string, HTMLInputElement>())
 
   const [editing, setEditing] = useState<EditingCell | null>(null)
+  /** PD-673 §20: which row the multi-segment editor is open on, and the pairs it opened with. */
+  const [segmentEntry, setSegmentEntry] = useState<{ entry: RowEntry; drafts: SegmentDraft[] } | null>(null)
   const [editHours, setEditHours] = useState('')
   const [editReason, setEditReason] = useState('')
   const [editNote, setEditNote] = useState('')
@@ -210,19 +219,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [flatRows],
   )
   const patternNames = usePatternNames(patternCodes)
-  const byContract = useMemo(() => {
-    const map = new Map<string, RowEntry>()
-    for (const entry of flatRows) map.set(entry.row.employment_contract_id, entry)
-    return map
-  }, [flatRows])
-  function cellOf(contractId: string): GridCell | null {
-    return byContract.get(contractId)?.row.cells[day - 1] ?? null
-  }
 
   // ── the writes ──────────────────────────────────────────────────────────────
   const manualEntry = useManualEntry()
   const adjust = useAdjust()
   const acceptOutOfRoster = useAcceptOutOfRoster()
+  // PD-673 R1: the write a day that ALREADY has a record uses when its segments change.
+  const putSegments = usePutRecordSegments()
   const suggest = useSuggest()
   const signSheet = useRouteSignSheet()
   const approvalAct = useApprovalAct()
@@ -239,7 +242,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const next = `${deferredDepartmentId}|${date}`
     dayKeyRef.current = next
     if (!isDayChange(prev, next)) return
-    setDrafts({})
     setJustSigned(false)
     setSignError(null)
     setMissingChainError(false)
@@ -268,80 +270,138 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return map
   }, [suggest.data, date])
 
-  // The prefill itself: blank cells only (INV-7 — a cell with a record shows the
-  // record), a null suggestion IS an answer and fills nothing (grid.ts:633-635).
-  useEffect(() => {
-    if (suggestions.size === 0) return
-    setDrafts((prev) => prefillDrafts(prev, suggestions, (contractId) => cellOf(contractId) ?? undefined))
-    // `byContract` is a dependency on purpose: the suggest answer can land BEFORE the grid,
-    // and the effect is idempotent (a contract already drafted is skipped).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestions, byContract])
-
-  /** The text an input shows: an edit/prefill in flight, else the record's own string, else blank. */
-  function inputText(contractId: string): string {
-    const draft = drafts[contractId]
-    if (draft !== undefined) return draft
-    return cellOf(contractId)?.hours ?? ''
-  }
+  // NO PREFILL EFFECT ANY MORE (PD-673 R1). §2.10's prefill existed to drop a NUMBER into a
+  // numeric box; the row now renders the proposal's own two clocks straight from
+  // `suggestions`, so there is no draft to land and nothing to clear on a successful write.
 
   function changeDay(delta: number) { setDate((d) => addDaysIso(d, delta)) }
 
+  // ── the segment row's two acts (PD-673 R1, study §20) ─────────────────────
+
   /**
-   * The inline commit. Enter is the tablet's deliberate «حفظ والتالي» and ALWAYS
-   * commits (a bare Enter on a pre-filled input IS §2.10's acceptance); a blur
-   * commits only when the visit actually edited the text, so tapping into a field
-   * and away writes nothing. The two write paths are grid.ts:198-205's: no record →
-   * `POST /attendance/manual` — the suggestion acceptance included — directly from
-   * the row; a record → the modal, because an adjustment carries a reason by CHECK
-   * (record.ts:409-412).
+   * ENTER OR TAP ON THE PREFILLED PAIR — «حفظ والتالي» without a button.
+   *
+   * A day with no record is `POST /attendance/manual` carrying `segments` (the NEW shape —
+   * never a `seconds` body), and a day that already has one is `PUT /attendance/{id}/segments`,
+   * which is the endpoint that exists for exactly this: a record that gains or corrects
+   * segments without becoming a second record.
+   *
+   * `accepted_suggestion` is TRUE only when the pair is untouched from the roster's own
+   * proposal. It is the flag D2 hangs the origin on: an accepted suggestion becomes
+   * attendance whose origin is «مقترح من الروستر — اعتمده المشرف», and a supervisor's own
+   * clock is «يدوي». Claiming acceptance for a retyped pair would put a supervisor's hand on a
+   * record that says the roster proposed it.
    */
-  function commitCell(entry: RowEntry, rawText: string, viaEnter: boolean) {
+  function acceptSegments(entry: RowEntry, draft: SegmentDraft) {
     if (writePending || sheetLocked) return
     const cell = entry.row.cells[day - 1]
-    const text = rawText.trim()
-    const visit = focusVisit.current
-    focusVisit.current = null
-    const decision = decideCommit({
-      cell,
-      text,
-      viaEnter,
-      // A blur on an untouched field — no request (PD-288's dirty check, no parsing).
-      visitTouched: visit?.contractId === entry.row.employment_contract_id && visit.touched,
-      suggestion: suggestions.get(entry.row.employment_contract_id),
-      contractId: entry.row.employment_contract_id,
-    })
-    switch (decision.kind) {
-      case 'noop':
+    if (!cell || cell.locked || cell.contract_exempt) return
+    const contractId = entry.row.employment_contract_id
+    const segments = toSegmentInputs([draft])
+    const proposal = suggestions.get(contractId)?.segments ?? []
+    const untouched = proposal.some(
+      (s) => draft.in_at === draftOfSuggestion(s).in_at && draft.out_at === draftOfSuggestion(s).out_at,
+    )
+
+    if (cell.record_id !== null && cell.version !== null) {
+      // A day that ALREADY has a record always carries a reason, even when the pair is the
+      // untouched proposal: `putRecordSegmentsSchema.reason_code_id` is NOT nullable, so the
+      // server asks who superseded the standing record's own segments. This is the same CHECK
+      // an adjustment carries, and it is why the «untouched» shortcut exists only on the
+      // blank-day path below.
+      const reason = manualReason
+      const note = manualNote.trim() || null
+      if (!reason) { flash('اختر سبب تعديل الأوقات'); return }
+      if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
+        flash('أضف ملاحظة لهذا السبب قبل الحفظ')
         return
-      case 'refuse':
-        flash(decision.message)
-        return
-      case 'open-editor':
-        openEditor(entry, decision.text)
-        return
-      case 'write':
-        break
+      }
+      putSegments.mutate(
+        { id: cell.record_id, body: { segments, reason_code_id: reason, note, expected_version: cell.version } },
+        {
+          onSuccess: () => flash('تم تعديل أوقات الدوام.'),
+          onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّر تعديل الأوقات')),
+        },
+      )
+      return
     }
-    const accepted = decision.accepted
-    const reason = accepted ? null : manualReason
-    const note = accepted ? null : (manualNote.trim() || null)
-    if (!accepted && !reason) { flash('اختر سبب إدخال الدوام'); return }
-    if (!accepted && reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
+
+    const segments2 = segments
+    manualEntry.mutate(
+      {
+        contract_id: contractId,
+        entry_date: cell.date,
+        segments: segments2,
+        accepted_suggestion: untouched,
+        suggested_seconds: null,
+        reason_code_id: untouched ? null : manualReason,
+        note: untouched ? null : (manualNote.trim() || null),
+      },
+      {
+        onSuccess: () => flash(untouched ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الأوقات وربطها بسجل التدقيق.'),
+        onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّرت كتابة السجل')),
+      },
+    )
+  }
+
+  /** Open the multi-segment editor on the cell's own segments, or on the roster's proposal. */
+  function openSegmentSheet(entry: RowEntry) {
+    if (writePending || sheetLocked) return
+    const cell = entry.row.cells[day - 1]
+    if (!cell || cell.locked || cell.contract_exempt) return
+    const fromCell = cell.segments.map(draftOfSegment)
+    const fromSuggestion = (suggestions.get(entry.row.employment_contract_id)?.segments ?? []).map(draftOfSuggestion)
+    setSegmentEntry({
+      entry,
+      drafts: fromCell.length > 0 ? fromCell : fromSuggestion.length > 0 ? fromSuggestion : [{ in_at: '', out_at: '', ends_next_day: false, starts_next_day: false }],
+    })
+  }
+
+  /**
+   * The sheet's save: ONE write, carrying the WHOLE segment set.
+   *
+   * `segments` REPLACES rather than appends (`putRecordSegmentsSchema`), so a split day is a
+   * single call with both halves — never two calls, and never the first pair alone. The
+   * one-segment case takes the same path, because «the sheet saved one pair» and «Enter
+   * accepted the prefilled pair» are the same act and must produce the same request.
+   */
+  function saveSegmentSheet(segments: SegmentInput[]) {
+    if (!segmentEntry) return
+    const entry = segmentEntry.entry
+    const cell = entry.row.cells[day - 1]
+    if (!cell) { setSegmentEntry(null); return }
+    const reason = manualReason
+    const note = manualNote.trim() || null
+    if (!reason) { flash('اختر سبب إدخال الأوقات'); return }
+    if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
       flash('أضف ملاحظة لهذا السبب قبل الحفظ')
       return
     }
-    manualEntry.mutate({ ...decision.body, reason_code_id: reason, note }, {
-      onSuccess: () => {
-        setDrafts((prev) => {
-          const next = { ...prev }
-          delete next[entry.row.employment_contract_id]
-          return next
-        })
-          flash(accepted ? 'تم قبول المقترح وتثبيت السجل.' : 'تم تثبيت الإدخال اليدوي وربطه بسجل التدقيق.')
+    if (cell.record_id !== null && cell.version !== null) {
+      putSegments.mutate(
+        { id: cell.record_id, body: { segments, reason_code_id: reason, note, expected_version: cell.version } },
+        {
+          onSuccess: () => { setSegmentEntry(null); flash('تم تعديل أوقات الدوام.') },
+          onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّر تعديل الأوقات')),
+        },
+      )
+      return
+    }
+    manualEntry.mutate(
+      {
+        contract_id: entry.row.employment_contract_id,
+        entry_date: cell.date,
+        segments,
+        accepted_suggestion: false,
+        suggested_seconds: null,
+        reason_code_id: reason,
+        note,
       },
-      onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّرت كتابة السجل')),
-    })
+      {
+        onSuccess: () => { setSegmentEntry(null); flash('تم تثبيت الأوقات وربطها بسجل التدقيق.') },
+        onError: (err) => flash(manualWriteErrorMessage(err, 'تعذّرت كتابة السجل')),
+      },
+    )
   }
 
   // ── the per-row editor (a record's adjustment — the modal supplies reason + note) ──
@@ -382,11 +442,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     const onError = (err: ApiError) => setEditError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
     const onSuccess = () => {
       setEditing(null)
-      setDrafts((prev) => {
-        const next = { ...prev }
-        delete next[ed.contractId]
-        return next
-      })
       flash('تم تثبيت التعديل وربطه بسجل التدقيق.')
     }
     if (ed.recordId !== null) {
@@ -740,8 +795,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   if (!cell) return null
                   const outOfRoster = cell.out_of_roster || cell.kind === 'خارج الروستر'
                   const cellLocked = sheetLocked || cell.locked
-                  const suggestionText = suggestions.get(contractId)?.suggested_hours ?? null
-                  const fromSuggestion = cell.record_id === null && drafts[contractId] !== undefined && drafts[contractId] === suggestionText
+                  const suggestionSegments = suggestions.get(contractId)?.segments ?? null
+                  const fromSuggestion =
+                    cell.record_id === null && suggestionSegments !== null && suggestionSegments.length > 0
                   const sourceLabel: SourceFlag | 'مقترح' | 'غير مسجل' =
                     cell.source ?? (fromSuggestion ? 'مقترح' : 'غير مسجل')
                   return (
@@ -784,32 +840,38 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {cell.kind}
                         </Badge>
                       </td>
-                      <td className="px-3 py-3 align-middle text-center bg-blue-50/30">
-                        <input
-                          data-testid={TESTIDS.t2.hours}
-                          data-row-key={`${group.job_no ?? group.person_id}:${contractId}`}
-                          data-col-key="actual-hours"
-                          type="number" step="0.25" min={0}
-                          ref={(el) => { if (el) inputRefs.current.set(contractId, el); else inputRefs.current.delete(contractId) }}
-                          value={inputText(contractId)}
-                          disabled={cellLocked || writePending}
-                          onFocus={() => { setFocusContract(contractId); focusVisit.current = { contractId, touched: false } }}
-                          onChange={(e) => {
-                            if (focusVisit.current?.contractId === contractId) focusVisit.current.touched = true
-                            setDrafts((prev) => ({ ...prev, [contractId]: e.target.value }))
+                      <td className="px-3 py-3 align-middle bg-blue-50/30">
+                        <SegmentCell
+                          segments={cell.segments}
+                          suggestion={cell.record_id === null ? (suggestions.get(contractId)?.segments ?? []) : []}
+                          contractExempt={cell.contract_exempt}
+                          hasRecord={cell.record_id !== null}
+                          timesUnknown={cell.times_unknown}
+                          hours={cell.hours}
+                          locked={cellLocked}
+                          pending={writePending}
+                          rowKey={`${group.job_no ?? group.person_id}:${contractId}`}
+                          testIds={{
+                            in: TESTIDS.t2.segmentIn,
+                            out: TESTIDS.t2.segmentOut,
+                            display: TESTIDS.t2.segmentDisplay,
+                            edit: TESTIDS.t2.segmentEdit,
+                            exempt: TESTIDS.t2.exemptRow,
+                            deviceLink: TESTIDS.t2.deviceLink,
                           }}
-                          onBlur={(e) => commitCell(entry, e.target.value, false)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') { e.preventDefault(); commitCell(entry, e.currentTarget.value, true); stepRow(contractId, 1) }
-                            else if (e.key === 'ArrowDown') { e.preventDefault(); stepRow(contractId, 1) }
-                            else if (e.key === 'ArrowUp') { e.preventDefault(); stepRow(contractId, -1) }
+                          onAccept={(draft) => {
+                            acceptSegments(entry, draft)
+                            // «حفظ والتالي»: accepting a row walks to the next one, so a
+                            // supervisor clearing 60 prefilled proposals never leaves the cell.
+                            stepRow(contractId, 1)
                           }}
-                          className={cn(
-                            // DS-54 — this is the primary touch target on the screen.
-                            'w-20 min-h-[44px] text-center num font-bold text-sm px-1.5 border rounded bg-white disabled:bg-slate-100 disabled:text-slate-400',
-                            focusContract === contractId && 'ring-2 ring-blue-500',
-                            outOfRoster ? 'border-violet-400' : fromSuggestion ? 'border-dashed border-slate-400' : cell.kind === 'غياب' ? 'border-red-300' : 'border-slate-300',
-                          )}
+                          onEdit={() => openSegmentSheet(entry)}
+                          inputRef={(el) => {
+                            if (el) inputRefs.current.set(contractId, el)
+                            else inputRefs.current.delete(contractId)
+                          }}
+                          onFocus={() => setFocusContract(contractId)}
+                          deviceHref={cell.has_open_evidence ? T6_ROUTE : undefined}
                         />
                       </td>
                       <td className="px-3 py-3 align-middle text-center">
@@ -847,6 +909,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </div>
         ) : null}
       </Card>
+
+      <AttendanceSegmentSheet
+        open={segmentEntry !== null}
+        onClose={() => setSegmentEntry(null)}
+        onSave={saveSegmentSheet}
+        pending={putSegments.isPending || writePending}
+        drafts={segmentEntry?.drafts ?? []}
+        title={segmentEntry ? `أوقات دوام ${segmentEntry.entry.group.name_ar}` : 'أوقات الدوام'}
+        testIds={{
+          sheet: TESTIDS.t2.segmentSheet,
+          row: TESTIDS.t2.segmentRow,
+          add: TESTIDS.t2.segmentAdd,
+          remove: TESTIDS.t2.segmentRemove,
+          endsNextDay: TESTIDS.t2.segmentEndsNextDay,
+          startsNextDay: TESTIDS.t2.segmentStartsNextDay,
+          in: () => TESTIDS.t2.segmentIn,
+          out: () => TESTIDS.t2.segmentOut,
+        }}
+      />
 
       <AttendanceAdjustmentDialog
         testId={TESTIDS.t2.editDialog}
@@ -899,7 +980,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <span>القسم: <strong>{departmentName}</strong></span>
             <span>اليوم: <strong>{fmtDate(date)}</strong></span>
             <span>عدد العاملين: <strong>{approval ? new Intl.NumberFormat('ar-JO').format(approval.worker_count) : '—'}</strong></span>
-            <span>إجمالي ساعات الكشف: <strong>{approval ? <Num value={approval.payable_seconds / 3600} kind="hours" /> : '—'}</strong></span>
+            {/* `payable_seconds` is a raw integer with NO hours twin on the approval row
+                (`workflow/action.ts:216`), so this is the ONE place on T-2 that must render
+                hours from seconds. It goes through the house `Hours` domain object, NOT a
+                float division: `seconds / 3600` is a binary float, and 1/3 of an hour
+                compounds into a total that disagrees with the grid's own 1-dp strings. */}
+            <span>إجمالي ساعات الكشف: <strong>{approval ? <Num value={Hours.fromSeconds(approval.payable_seconds).toDecimalHours().toDecimalPlaces(1).toFixed(1)} kind="num" /> : '—'}</strong></span>
           </div>
         </Callout>
         {approval && (

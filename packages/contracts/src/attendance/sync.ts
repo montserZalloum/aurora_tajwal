@@ -9,6 +9,7 @@ import { dailySheetStatus, instantString } from './enums.js'
 import type {
   AttendanceDayKind,
   DailySheetStatus,
+  SegmentOrigin,
   SourceFlag,
   SyncCommandKind,
   SyncResult,
@@ -961,6 +962,34 @@ export const listDailySheetsResponseSchema = z.strictObject({
 })
 
 /**
+ * ONE SEGMENT AS THE PAPER SEES IT — PD-673 R1 / study §14, §16, §20 (T-9).
+ *
+ * `GridCell.segments` (`grid.ts`) carries `AttendanceSegment`, whose `in_at`/`out_at` are ISO
+ * INSTANTS in the Amman offset and which carries `pair_id`. NEITHER SURVIVES TO PAPER: a
+ * printed row shows `HH:mm` wall clocks, and nothing on a sheet can be clicked, so a ULID on
+ * the print view is a piece of database vocabulary printed in front of a client who is being
+ * asked to sign it. This is the SAME segment with the two screen-specific fields replaced —
+ * clocks composed server-side (`ammanClock()`), no id.
+ *
+ * `origin` IS `AttendanceSegment.origin` UNCHANGED (the closed list in `./enums.ts`), because
+ * a segment's WHO-VOUCHED is exactly what the signed sheet exists to show: R1 says an origin
+ * «is shown wherever the segment is shown», and the print view is one of those places. The
+ * CLIENT turns the value into Arabic (`T09SignedSheet.tsx`) — the enum key is never rendered.
+ *
+ * ORDER IS THE SERVER'S: `loadEffectiveSegments` returns `ORDER BY in_at`, so a split day
+ * prints 08:00–12:00 before 14:00–18:00 with no client sort.
+ */
+export type DailySheetPrintSegment = {
+  /** Amman wall clock `HH:mm` — CONVENTIONS §3, never UTC and never an instant. */
+  in_at: string
+  out_at: string
+  /** The one closed list (`./enums.ts`); never a server message and never an enum key on paper. */
+  origin: SegmentOrigin
+  /** PD-673 R1: a segment may cross midnight and may last up to 24 h. The paper says SO. */
+  crosses_midnight: boolean
+}
+
+/**
  * One line of the printed sheet — the same four facts a `GridCell` carries (§2.12), plus
  * the from-to a piece of paper has room for and a grid cell does not.
  *
@@ -985,6 +1014,26 @@ export const listDailySheetsResponseSchema = z.strictObject({
  * T-9's prototype computes them in the browser from a nominal day; that computation is
  * deleted when this payload arrives, because a printed number the client invented is a
  * number somebody will be asked to defend in front of the client.
+ *
+ * ## The three clocks facts a printed row carries, and why the scalars are no longer enough
+ *
+ * `in_at`/`out_at`/`crosses_midnight` above are ONE pair — MIN in, MAX out (`daily-sheet.
+ * service.ts`'s own LATERAL). On a SPLIT day that pair is not what happened: 08:00–12:00 and
+ * 14:00–18:00 collapse into «08:00 – 18:00», a 10-hour stretch the supervisor never worked
+ * and nobody may sign. `segments` (PD-673 R1, §16) is what the paper prints instead, one
+ * line each; the scalars stay for the legacy rows and for the API's own consumers.
+ *
+ * ## `contract_exempt` (PD-673 R9)
+ *
+ * A fixed-pay exempt contract needs NO segments (§12.0), so it arrives on the sheet with no
+ * record and no clocks — and before this field the only honest words the print view had for
+ * it were the same blank cell an absent worker gets. An empty cell in a signed sheet is a
+ * claim («nobody checked»), and for an exempt person it is a false one: the day was checked
+ * and the answer is «this worker is not measured by the clock». So the sheet SAYS it.
+ *
+ * It is a predicate ANSWER, not a copy of the person flag: `fixedPayExemptVerdicts` is the
+ * dated, per-contract one (§12.0's three clauses), and a person flagged exempt on a
+ * `يوميات` contract prints `false` — they are attendance-based that day.
  */
 export type DailySheetPrintRow = {
   employment_contract_id: string
@@ -1009,6 +1058,25 @@ export type DailySheetPrintRow = {
   /** BR-5: a night shift is one record on the day it started. The sheet marks the crossing
    *  rather than printing six hours on the wrong day's paper. */
   crosses_midnight: boolean
+  /**
+   * THE DAY'S EFFECTIVE SEGMENTS, in the order they happened (`loadEffectiveSegments`, §14).
+   *
+   * Empty on a legacy totals-only day (`times_unknown`, R4 — «بلا أوقات») and on an absence,
+   * and `[]` on a fixed-pay exempt contract (R9, `contract_exempt` below). A FIELD rather
+   * than a convenience, because the three questions the sheet must answer are «what hours
+   * happened», «does this day have segments at all» and «is this one of the exempt rows» —
+   * and on a SPLIT DAY the first question has more than one answer. See
+   * `DailySheetPrintSegment` for why the clocks are `HH:mm` here and ISO instants on
+   * `GridCell.segments`.
+   */
+  segments: readonly DailySheetPrintSegment[]
+  /**
+   * PD-673 R9 — this contract passed the §12.0 fixed-pay-exempt predicate on this date. It
+   * is FALSE for a person flagged exempt on a non-monthly contract (§12.0b: attendance-based
+   * until the data is corrected), so it is a per-CONTRACT-DAY answer, never a copy of
+   * `person.fingerprint_exempt`.
+   */
+  contract_exempt: boolean
   /** Solid آلي · dashed يدوي · dotted مقترح · double مرحّل (FR-ATT-11), printed as a legend
    *  entry: a client representative signing a sheet is entitled to see which hours a machine
    *  recorded and which a supervisor typed. */

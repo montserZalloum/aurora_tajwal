@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLIENTS, SITES } from '@tajwal/seed-data'
+import { listDailySheetsQuerySchema } from '@tajwal/contracts'
 import type {
   DailySheetListRow,
   DailySheetPrintRow,
@@ -231,11 +232,36 @@ const clientSignaturePending: DailySheetSignature = {
   signed_at: null,
 }
 
-/** Two rows, opaque fixture identities (see "Golden numbers"). `basic`/`ot_authorised`/
- *  `ot_unauthorised`/`rest`/`holiday` are phase 4's and null until it lands (sync.ts:817-818) —
- *  this file never reads them (see the boundary above). One row crosses midnight and carries
- *  an adjustment mark so a future reader can see the shape admits both without this file
- *  asserting anything about how they render (that is a `t01`-shaped question, not `t09`'s). */
+/**
+ * Four rows, opaque fixture identities (see "Golden numbers"). `basic`/`ot_authorised`/
+ * `ot_unauthorised`/`rest`/`holiday` are phase 4's and null until it lands (sync.ts:817-818) —
+ * this file never reads them (see the boundary above).
+ *
+ * ## ONE ROW PER PRINT SHAPE (PD-673 R1 / R9, §16, §20)
+ *
+ * The four rows are chosen so each printing branch has its own row and no branch can be
+ * satisfied by another row's fixture:
+ *
+ *   · **PRN-01 — SPLIT DAY, TWO SEGMENTS, TWO ORIGINS.** `in_at`/`out_at` are the MIN/MAX
+ *     pair (`06:00`/`18:00`) — deliberately WIDER than either segment, because that is
+ *     precisely the defect: a screen still rendering the scalars prints «06:00 – 18:00»
+ *     and invents four hours nobody worked. The two segments carry DIFFERENT origins
+ *     (`device`, `supervisor_typed`), so a screen reading the day-level `source` (one flag
+ *     for the whole row) cannot pass by accident.
+ *   · **PRN-02 — AN OVERNIGHT SEGMENT + AN ADJUSTMENT.** `crosses_midnight` on the SEGMENT
+ *     (the per-segment flag R1 added) and on the legacy row field, plus `adjusted: true` with
+ *     a note — so «ينتهي في اليوم التالي» and the adjustment line are each reachable.
+ *   · **PRN-03 — FIXED-PAY EXEMPT (R9).** No record, no segments, `contract_exempt: true`. The
+ *     blank-cell defect: with no segments and no record, every other branch here prints «—».
+ *   · **PRN-04 — LEGACY TOTALS-ONLY.** A record, `hours`, and NO clocks and NO segments —
+ *     the only shape «بلا أوقات» describes (R4).
+ *   · **PRN-05 — AN ABSENCE.** NO record, `hours: null`, `kind: 'غياب'`. This row exists for
+ *     one reason: PRN-04 and PRN-05 are BOTH «a row with no segments and no clocks», and only
+ *     the record's existence tells them apart. Without it, a screen that printed «بلا أوقات»
+ *     for every empty cell would satisfy every other row in this file and still be wrong — an
+ *     absent worker is not a legacy capture, and the two demand different actions from the
+ *     signer (PD-325: «an empty pair with no explanation reads as data that went missing»).
+ */
 const PRINT_ROWS: readonly DailySheetPrintRow[] = [
   {
     employment_contract_id: 'CNT-PRINT-TEST-1',
@@ -250,9 +276,15 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     ot_unauthorised: null,
     rest: null,
     holiday: null,
-    in_at: '06:02',
-    out_at: '14:05',
+    // MIN in / MAX out over BOTH segments — the pair that must NOT be what the paper prints.
+    in_at: '06:00',
+    out_at: '18:00',
     crosses_midnight: false,
+    segments: [
+      { in_at: '08:00', out_at: '12:00', origin: 'device', crosses_midnight: false },
+      { in_at: '14:00', out_at: '18:00', origin: 'supervisor_typed', crosses_midnight: false },
+    ],
+    contract_exempt: false,
     source: 'آلي',
     adjusted: false,
     out_of_roster: false,
@@ -276,29 +308,112 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     in_at: '18:01',
     out_at: '06:03',
     crosses_midnight: true,
-    source: 'يدوي',
+    segments: [{ in_at: '18:01', out_at: '06:03', origin: 'device_repaired', crosses_midnight: true }],
+    contract_exempt: false,
+    source: 'مصلح',
     adjusted: true,
     out_of_roster: false,
     stale_reference: false,
-    note: null,
+    note: 'إصلاح بصمة المخرج',
     record_id: 'REC-PRINT-TEST-2',
+  },
+  {
+    employment_contract_id: 'CNT-PRINT-TEST-3',
+    person_id: 'PERSON-PRINT-TEST-3',
+    job_no: 'PRN-03',
+    name_ar: 'خالد الدباغ',
+    job_title_ar: 'مسؤول مستودع',
+    kind: 'عمل',
+    hours: null,
+    basic: null,
+    ot_authorised: null,
+    ot_unauthorised: null,
+    rest: null,
+    holiday: null,
+    in_at: null,
+    out_at: null,
+    crosses_midnight: false,
+    // R9: an exempt contract needs no segments, so `[]` is CORRECT here, not missing data.
+    segments: [],
+    contract_exempt: true,
+    source: null,
+    adjusted: false,
+    out_of_roster: false,
+    stale_reference: false,
+    note: null,
+    record_id: null,
+  },
+  {
+    employment_contract_id: 'CNT-PRINT-TEST-4',
+    person_id: 'PERSON-PRINT-TEST-4',
+    job_no: 'PRN-04',
+    name_ar: 'سعاد النابلسي',
+    job_title_ar: 'عاملة نظافة',
+    kind: 'عمل',
+    hours: '8.0',
+    basic: null,
+    ot_authorised: null,
+    ot_unauthorised: null,
+    rest: null,
+    holiday: null,
+    in_at: null,
+    out_at: null,
+    crosses_midnight: false,
+    segments: [],
+    contract_exempt: false,
+    source: 'آلي',
+    adjusted: false,
+    out_of_roster: false,
+    stale_reference: false,
+    note: null,
+    record_id: 'REC-PRINT-TEST-4',
+  },
+  {
+    employment_contract_id: 'CNT-PRINT-TEST-5',
+    person_id: 'PERSON-PRINT-TEST-5',
+    job_no: 'PRN-05',
+    name_ar: 'أسامة حدّاد',
+    job_title_ar: 'حارس أمن',
+    kind: 'غياب',
+    hours: null,
+    basic: null,
+    ot_authorised: null,
+    ot_unauthorised: null,
+    rest: null,
+    holiday: null,
+    in_at: null,
+    out_at: null,
+    crosses_midnight: false,
+    segments: [],
+    contract_exempt: false,
+    source: null,
+    adjusted: false,
+    out_of_roster: false,
+    stale_reference: false,
+    note: null,
+    record_id: null,
   },
 ]
 
 const PRINT_TOTALS: DailySheetPrintView['totals'] = {
-  actual: '20.0', // 8.0 + 12.0, a display string (CONVENTIONS §6 — money/hours are strings)
+  // 8.0 + 12.0 + 8.0 across the three rows that carry a record; PRN-03 (exempt) and nothing
+  // else contributes. A DISPLAY STRING, never a float the app divides — CONVENTIONS §6.
+  actual: '28.0',
   matloub: null,
   basic: null,
   ot_authorised: null,
   ot_unauthorised: null,
   rest: null,
   holiday: null,
-  // ONE person present although TWO contract rows print (sync.ts:772-777 — «the row unit is a
-  // contract, not a person»), so a screen that prints total_row_count under «عدد العاملين» is
-  // caught by the assertion below rather than agreeing by coincidence (orchestrator, P3-T15 kill pass).
-  headcount_present: 1,
-  absent_count: 0,
-  exception_count: 0,
+  // THREE of the FIVE people present, and the difference is load-bearing rather than
+  // convenient: PRN-03 is the fixed-pay exempt row and PRN-05 the absence, neither of which
+  // carries a record, so the server's headcount walk (`daily-sheet.service.ts`: `record &&
+  // payable_seconds !== 0`) counts neither. So «عدد العاملين الحاضرين» (3) and «عدد العقود»
+  // (5) differ, and a screen that swapped the two — the mistake a fixture whose rows all
+  // agree cannot catch — is caught here.
+  headcount_present: 3,
+  absent_count: 1, // PRN-05, on a work day with no record.
+  exception_count: 1, // PRN-02's adjustment.
 }
 
 function buildSheetRow(id: string): DailySheetRow {
@@ -443,8 +558,42 @@ function mount() {
 const PRINT_PATTERN = /^\/api\/daily-sheets\/([^/?]+)\/print(?:\?.*)?$/
 const LIST_PATTERN = /^\/api\/daily-sheets(?:\?.*)?$/
 
+/**
+ * THE ONE MUTATING-REQUEST VALIDATOR (PD-164; house rule for every lane's page spec).
+ *
+ * T-9 ISSUES NO MUTATION — it is the signed artefact, not the signing act, so there is no
+ * POST body to validate here (`t02.spec.tsx` owns that one). What it DOES send is a LIST
+ * QUERY, and the schema for that is `listDailySheetsQuerySchema` (sync.ts) — including its
+ * own `superRefine`, which is the part worth having: a query carrying BOTH `date` and
+ * `from_date`/`to_date` is refused with 422 by the server, and a stub that answered it 200
+ * would let a screen emit a request the real route rejects and still look green here.
+ *
+ * So the stub parses the query the way the controller does and answers the SAME 422 envelope
+ * when it does not parse. Anything the screen sends that the contract forbids is a test
+ * failure with the server's own wording, not a green run on a fiction.
+ */
+function serveListValidated(count = 1) {
+  serve('GET', LIST_PATTERN, (match) => {
+    const params = Object.fromEntries(new URL(match[0], 'http://localhost').searchParams)
+    const parsed = listDailySheetsQuerySchema.safeParse(params)
+    if (!parsed.success) {
+      return {
+        status: 422,
+        body: {
+          code: 'ValidationFailed',
+          message_ar: 'طلب غير صالح',
+          message_en: `t09.spec.tsx: the list query is not a valid ListDailySheetsQuery — ${parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`).join('; ')}`,
+          details: { issues: parsed.error.issues },
+          trace_id: 't09-spec-invalid-query',
+        },
+      }
+    }
+    return { body: buildListResponse(SHEET_ID, count) }
+  })
+}
+
 function serveSignedSheet(count = 1) {
-  serve('GET', LIST_PATTERN, { body: buildListResponse(SHEET_ID, count) })
+  serveListValidated(count)
   serve('GET', PRINT_PATTERN, (match) => ({ body: buildPrintView(match[1] ?? SHEET_ID) }))
 }
 
@@ -594,10 +743,10 @@ describe('T-9 prints every fetched row at once, with nothing clicked between mou
       if (screen.queryAllByText(SUPERVISOR_NAME_AR).length === 0) throw new Error('the print view has not rendered yet')
     })
     const body = (document.body.textContent ?? '').replace(/\s+/g, ' ')
-    expect(body, 'the headcount line must state totals.headcount_present (1), not total_row_count (2)').toMatch(
-      /عدد العاملين الحاضرين:?\s*1\b/,
+    expect(body, 'the headcount line must state totals.headcount_present (3), not total_row_count (5)').toMatch(
+      /عدد العاملين الحاضرين:?\s*3\b/,
     )
-    expect(body, 'the contract count must be stated separately as عدد العقود (2)').toMatch(/عدد العقود:?\s*2\b/)
+    expect(body, 'the contract count must be stated separately as عدد العقود (5)').toMatch(/عدد العقود:?\s*5\b/)
   })
 
   it('renders every row of the fetched DailySheetPrintView', async () => {
@@ -620,8 +769,259 @@ describe('T-9 prints every fetched row at once, with nothing clicked between mou
   })
 })
 
-describe('T-9 signed-sheet selector pagination (§8)', () => {
-  it('pages the selector list while leaving the selected sheet print rows bounded', async () => {
+// ── 4. PD-673 R1/R9 — the printed TIMES are segments, and the three empty shapes are three words ──
+
+/**
+ * T-9's selectors, MIRRORED from the page's own local `const T9` (T09SignedSheet.tsx).
+ *
+ * `app/src/testids.ts` has no `t9` block and that file is not this slice's to edit, so the
+ * page declares its own block — which means these VALUES ARE PINNED TWICE, and a rename on
+ * either side turns these tests red rather than silently detached. `t02.spec.tsx` imports
+ * `TESTIDS` instead and does not have that hazard; when T-9's block lands in `testids.ts`,
+ * both copies should collapse into it. That is a deliberate, visible duplication and not an
+ * oversight.
+ */
+const T9_IDS = {
+  row: 't9-row',
+  segment: 't9-segment',
+  exempt: 't9-exempt',
+  legacyNoTimes: 't9-legacy-no-times',
+  absent: 't9-absent',
+  adjustment: 't9-adjustment',
+} as const
+
+function rowOf(jobNo: string): HTMLElement {
+  return screen.getByTestId(`${T9_IDS.row}-${jobNo}`)
+}
+
+function timesCellOf(jobNo: string): HTMLElement {
+  return within(rowOf(jobNo)).getByTestId(`${T9_IDS.row}-${jobNo}-cell-times`)
+}
+
+/** Waits for the fetched print view to have painted, then returns nothing. */
+async function waitForPrintView() {
+  await waitForPrintRequest()
+  await waitFor(() => {
+    if (screen.queryAllByText(SUPERVISOR_NAME_AR).length === 0) throw new Error('the print view has not rendered yet')
+  })
+}
+
+describe('PD-673 R1 — a split day prints EVERY segment on its own line, each with its origin', () => {
+  it('prints both segments of the split day with their own clocks and their own origin words', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintView()
+
+    const lines = within(timesCellOf('PRN-01')).getAllByTestId(T9_IDS.segment)
+    expect(
+      lines,
+      'PRN-01 carries TWO effective segments (PD-673 R1) and a split day prints one line each — ' +
+        'this screen still renders the single in_at/out_at pair, so the 14:00–18:00 interval ' +
+        'never reaches the paper and the signer is asked to vouch for a continuous day',
+    ).toHaveLength(2)
+
+    // Each line is `HH:mm – HH:mm · <origin>`: both clocks of that segment and WHO vouched.
+    expect(lines[0]!.textContent?.replace(/\s+/g, ' ')).toContain('08:00 – 12:00')
+    expect(lines[0]!.textContent).toContain('من الجهاز') // origin `device`
+    expect(lines[1]!.textContent?.replace(/\s+/g, ' ')).toContain('14:00 – 18:00')
+    expect(lines[1]!.textContent).toContain('يدوي') // origin `supervisor_typed`
+
+    // AND the invented pair must not appear anywhere on the sheet: `in_at`/`out_at` are the
+    // MIN/MAX over both segments (06:00/18:00), so printing them states four worked hours
+    // that nobody worked. This is the defect the whole slice exists for.
+    expect(
+      lines.map((line) => line.textContent ?? '').join(' '),
+      'the MIN/MAX pair (06:00 – 18:00) is on the paper — that interval covers the split break',
+    ).not.toContain('06:00 – 18:00')
+  })
+
+  it('labels the roster-suggestion origin in words, never by its enum key', async () => {
+    // A fifth row, served only here, carrying the one origin the default fixture does not:
+    // `roster_suggestion_accepted`. D2's own point (study §10) is that «مقترح» is NOT device
+    // evidence, so the label has to say a supervisor accepted it.
+    serve('GET', PRINT_PATTERN, (match) => ({
+      body: {
+        ...buildPrintView(match[1] ?? SHEET_ID),
+        rows: [
+          {
+            ...PRINT_ROWS[0]!,
+            segments: [
+              { in_at: '07:00', out_at: '11:00', origin: 'roster_suggestion_accepted', crosses_midnight: false },
+            ],
+          },
+        ],
+        total_row_count: 1,
+      },
+    }))
+    serveListValidated()
+    mount()
+    await waitForPrintView()
+
+    const line = within(timesCellOf('PRN-01')).getByTestId(T9_IDS.segment)
+    expect(line.textContent, 'the accepted-roster-suggestion origin is not named in Arabic').toContain(
+      'مقترح من الروستر — اعتمده المشرف',
+    )
+    // The closed-list key must never reach the paper — nor the server's own English words.
+    for (const internal of ['roster_suggestion_accepted', 'supervisor_typed', 'device_repaired']) {
+      expect(
+        document.body.textContent,
+        `"${internal}" is internal vocabulary printed on a sheet a client signs`,
+      ).not.toContain(internal)
+    }
+  })
+
+  it('marks an overnight segment as ending the next day, in words', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintView()
+
+    const line = within(timesCellOf('PRN-02')).getByTestId(T9_IDS.segment)
+    expect(line.textContent?.replace(/\s+/g, ' ')).toContain('18:01 – 06:03')
+    expect(
+      line.textContent,
+      'a segment that ends on the next calendar day (BR-5) prints six hours on the wrong day\'s ' +
+        'paper with no mark, so the signer cannot tell it from an 18:01–06:03 shift that ended today',
+    ).toContain('ينتهي في اليوم التالي')
+  })
+
+  it('prints the adjustment as its own labelled line, never folded into a clock', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintView()
+
+    const adjustment = within(rowOf('PRN-02')).getByTestId(T9_IDS.adjustment)
+    expect(adjustment.textContent, '§2.8\'s adjustment is not named as one on the paper').toContain('تسوية')
+    expect(adjustment.textContent, 'the adjustment\'s own note never reaches the sheet').toContain(
+      'إصلاح بصمة المخرج',
+    )
+    // It is NOT a segment: the row has exactly one segment and the adjustment is not it.
+    expect(within(timesCellOf('PRN-02')).getAllByTestId(T9_IDS.segment)).toHaveLength(1)
+    expect(
+      within(timesCellOf('PRN-02')).queryAllByTestId(T9_IDS.adjustment),
+      'the adjustment note renders inside the TIMES cell as though it were a segment',
+    ).toHaveLength(0)
+  })
+})
+
+describe('PD-673 R9 — a fixed-pay exempt contract prints «معفى من البصمة», never a blank cell', () => {
+  it('names the exemption on the exempt row, which carries no record and no segments', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintView()
+
+    const cell = timesCellOf('PRN-03')
+    expect(
+      within(cell).getByTestId(T9_IDS.exempt).textContent,
+      'the fixed-pay exempt row prints no explanation — it has no record and no segments by ' +
+        'definition (§12.0), so it renders as the same empty cell an absent worker gets, and a ' +
+        'blank cell in a signed sheet is a claim that nobody checked (PD-325)',
+    ).toBe('معفى من البصمة')
+    // …and it must NOT be described as a legacy totals-only capture: that row HAS a record.
+    expect(
+      within(cell).queryAllByTestId(T9_IDS.legacyNoTimes),
+      'the exempt row is described as «بلا أوقات» — it has no record at all, so it is not a legacy totals-only day',
+    ).toHaveLength(0)
+    expect(
+      within(cell).queryAllByTestId(T9_IDS.absent),
+      'the exempt row renders as a bare «—» (nothing to print) instead of naming its exemption',
+    ).toHaveLength(0)
+  })
+})
+
+describe('PD-673 R4 — «بلا أوقات» belongs to the legacy totals-only row and to nothing else', () => {
+  it('says «بلا أوقات» only for the row that has a record and no clocks', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintView()
+
+    expect(
+      within(timesCellOf('PRN-04')).getByTestId(T9_IDS.legacyNoTimes).textContent,
+      'a record carrying totals and no instants (R4\'s legacy shape) does not say so',
+    ).toBe('بلا أوقات')
+
+    // The word is a claim about a SPECIFIC shape. On a row that has segments it is a lie
+    // (hours exist), on an exempt row it is a different lie (no record exists), and on an
+    // ABSENCE it is the lie this assertion exists for: an absent worker is not a legacy
+    // totals-only capture, and the day kind beside his name already says why.
+    expect(
+      within(timesCellOf('PRN-01')).queryAllByTestId(T9_IDS.legacyNoTimes),
+      'a row with effective segments is labelled «بلا أوقات» — it has no times to print',
+    ).toHaveLength(0)
+    expect(
+      within(timesCellOf('PRN-03')).queryAllByTestId(T9_IDS.legacyNoTimes),
+      'the exempt row is labelled «بلا أوقات» — see the R9 test above',
+    ).toHaveLength(0)
+    expect(
+      within(timesCellOf('PRN-05')).queryAllByTestId(T9_IDS.legacyNoTimes),
+      'the ABSENCE (PRN-05, no record at all) is labelled «بلا أوقات» — there is no record to ' +
+        'be totals-only, and «غياب» already says the day; a paper that says «بلا أوقات» here ' +
+        'asks the signer to chase a record that was never made',
+    ).toHaveLength(0)
+    expect(
+      within(timesCellOf('PRN-05')).getByTestId(T9_IDS.absent).textContent,
+      'the absence row does not print the bare dash that says «nothing to print»',
+    ).toBe('—')
+  })
+
+  it('keeps «بلا أوقات» off a row that has segments even when its legacy clocks are null', async () => {
+    // The adversarial shape: a row the OLD scalar columns could not distinguish from a
+    // totals-only capture, because `in_at`/`out_at` are null — but it carries segments. A
+    // screen that branched on the scalars would print «بلا أوقات» over a worker who was in
+    // and out all day.
+    serve('GET', PRINT_PATTERN, (match) => ({
+      body: {
+        ...buildPrintView(match[1] ?? SHEET_ID),
+        rows: [
+          {
+            ...PRINT_ROWS[0]!,
+            in_at: null,
+            out_at: null,
+            segments: [{ in_at: '09:00', out_at: '13:00', origin: 'device', crosses_midnight: false }],
+          },
+        ],
+        total_row_count: 1,
+      },
+    }))
+    serveListValidated()
+    mount()
+    await waitForPrintView()
+
+    const cell = timesCellOf('PRN-01')
+    expect(within(cell).queryAllByTestId(T9_IDS.legacyNoTimes)).toHaveLength(0)
+    expect(within(cell).getByTestId(T9_IDS.segment).textContent?.replace(/\s+/g, ' ')).toContain('09:00 – 13:00')
+  })
+})
+
+describe('the sheet asks the server questions it can answer', () => {
+  it('sends a list query the contracts schema accepts, and the stub rejects one it does not', async () => {
+    serveSignedSheet()
+    mount()
+    await waitForPrintView()
+
+    // ASSERT THE REQUEST, not only the response: the stub parses every list query with
+    // `listDailySheetsQuerySchema` (see serveListValidated), so a 422 here means the screen
+    // emitted a request the real route refuses — including the schema's own superRefine,
+    // which refuses `date` together with `from_date`/`to_date`.
+    const queries = callsTo('GET', LIST_PATTERN).map((call) => new URL(call.url, 'http://localhost').search)
+    expect(queries.length, 'T-9 never asked for the day\'s sheets').toBeGreaterThan(0)
+    for (const search of queries) {
+      const parsed = listDailySheetsQuerySchema.safeParse(
+        Object.fromEntries(new URLSearchParams(search)),
+      )
+      expect(
+        parsed.success,
+        `the screen sent a query the server would answer 422: ${search} — ${parsed.success ? '' : parsed.error.issues.map((issue) => issue.message).join('; ')}`,
+      ).toBe(true)
+    }
+    // The one query the screen is required to send: this screen's own day, as `date`.
+    expect(
+      queries.some((search) => new URLSearchParams(search).get('date') === SHEET_DATE),
+      `no list query carried date=${SHEET_DATE} — the screen asks for a range or nothing: ${queries.join(', ')}`,
+    ).toBe(true)
+  })
+})
+
+describe('T-9 signed-sheet selector pagination (§8)', () => {  it('pages the selector list while leaving the selected sheet print rows bounded', async () => {
     serveSignedSheet(51)
     mount()
 

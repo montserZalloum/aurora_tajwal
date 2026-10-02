@@ -9,7 +9,7 @@ import { Badge, StatusDot } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Stat } from '../../ui/Field'
 import type { ScreenDef } from '../../nav/screens'
-import type { AttendanceDayKind } from '@tajwal/contracts'
+import type { AttendanceDayKind, SegmentOrigin } from '@tajwal/contracts'
 import {
   useDailySheetPrint,
   useDailySheets,
@@ -47,9 +47,51 @@ import { usePage } from '../../api/query-plumbing'
  * THE SERVER SIDE LANDED under P3-T27 (9 Sep 2026, PD-322…PD-326). A failed
  * call still renders as an `ApiError` callout with `messageAr` + trace id —
  * never a crash, never a fabricated sheet.
+ *
+ * ## PD-673 R1 / §20 — THE TIMES COLUMN IS SEGMENTS, NOT ONE PAIR (WS-E3)
+ *
+ * `in_at`/`out_at` on a row are ONE pair — MIN in, MAX out — and on a SPLIT day
+ * that is not what happened: 08:00–12:00 and 14:00–18:00 collapse into
+ * «08:00 – 18:00», ten hours the supervisor never worked and a client
+ * representative is being asked to sign. So the row prints `segments`, one per
+ * line, each with the origin that says WHO vouched for it (§10): «من الجهاز»,
+ * «مصلح», «يدوي», «مقترح من الروستر — اعتمده المشرف». Chosen by the enum VALUE
+ * (`SEGMENT_ORIGIN_AR`) and never by a server `messageEn`: the vocabulary on a
+ * signed sheet is this screen's, not the API's.
+ *
+ * THE THREE EMPTY CASES ARE THREE DIFFERENT ANSWERS, which is the whole point
+ * (PD-325's «an empty pair with no explanation reads as data that went missing»):
+ *
+ *   · `contract_exempt` → «معفى من البصمة». A fixed-pay exempt contract needs
+ *     no segments (§12.0), so before this field it printed the same blank cell
+ *     as an absent worker — a claim, and a false one: the day WAS checked.
+ *   · a record with no clocks and no segments → «بلا أوقات». ONLY a legacy
+ *     totals-only capture (R4) says this; no product path writes one any more.
+ *   · no record at all → «—» and nothing else. The day kind is already beside
+ *     the name as a badge (غياب / إجازة / عطلة), so this cell says only that
+ *     there is no attendance to print.
+ *
+ * ADJUSTMENTS ARE NOT SEGMENTS. `adjusted`/`note` print as their own labelled
+ * line («تسوية: …»), never folded into a clock pair — an adjustment changes
+ * what was PAID, not when the person was in and out.
  */
 
 const DEFAULT_DATE = '2026-08-18'
+
+/**
+ * T-9's own selectors. `app/src/testids.ts` carries no `t9` block — this screen is
+ * read-only and its selectors are quoted here rather than re-exported — so they
+ * follow the house shape of a screen-local block: English business keys, values
+ * prefixed with the screen token.
+ */
+const T9 = {
+  row: 't9-row',
+  segment: 't9-segment',
+  exempt: 't9-exempt',
+  legacyNoTimes: 't9-legacy-no-times',
+  absent: 't9-absent',
+  adjustment: 't9-adjustment',
+} as const
 
 /** `daily_sheet.status` → Arabic label for the picker and the sheet's status line. */
 const STATUS_LABEL: Record<DailySheetStatus, string> = {
@@ -58,6 +100,106 @@ const STATUS_LABEL: Record<DailySheetStatus, string> = {
   client_signed: 'موقَّع من العميل',
   locked: 'مقفل',
 }
+
+/**
+ * `SegmentOrigin` → the words printed beside that segment. PD-673 R1: an origin
+ * «is shown wherever the segment is shown», and study §10 says the answer to
+ * «من أين جاءت الساعات؟» is not a pairing rule's internal vocabulary.
+ *
+ * Keyed by the enum VALUE over the CLOSED list — `satisfies Record<SegmentOrigin, string>`
+ * makes a fifth origin a COMPILE error here rather than a blank cell on a signed
+ * sheet. The API sends no label for a segment and this screen reads no server
+ * `messageEn`: the paper's vocabulary belongs to the paper.
+ */
+const SEGMENT_ORIGIN_AR = {
+  device: 'من الجهاز',
+  device_repaired: 'مصلح',
+  supervisor_typed: 'يدوي',
+  roster_suggestion_accepted: 'مقترح من الروستر — اعتمده المشرف',
+} satisfies Record<SegmentOrigin, string>
+
+/** BR-5 / PD-673 R1 — a segment that ends on the next calendar day says SO, in words. */
+const NEXT_DAY_MARK = 'ينتهي في اليوم التالي'
+
+/**
+ * THE TIMES CELL — one printed column replacing this screen's former الدخول/الخروج pair.
+ *
+ * Three branches, and the ORDER is the argument: segments are what happened, so they
+ * answer first; the legacy scalars are only consulted when there are none (a pre-cut-over
+ * row whose hours live on the record rather than on a segment — R4 keeps those readable);
+ * and «بلا أوقات» is the LAST words about a record, because the only thing left to say
+ * is that it carries totals and no instants.
+ *
+ *   1. `contract_exempt` (PD-673 R9) — «معفى من البصمة», and nothing else on the cell.
+ *      An exempt contract needs no segments by definition (§12.0), so this branch is what
+ *      keeps it from reading as an empty cell; and any stray segments it happens to hold
+ *      are NOT attendance (R7's carve-out), so printing them beside it would invite the
+ *      signer to vouch for hours the person is not paid on.
+ *   2. `segments` (PD-673 R1) — one line per segment, `08:00 – 12:00 · من الجهاز`, in the
+ *      SERVER's order (`loadEffectiveSegments` sorts by `in_at`), each with its origin and
+ *      «ينتهي في اليوم التالي» when it crosses. A split day prints every line.
+ *   3. the legacy scalars `in_at`/`out_at` — a pre-cut-over row, one pair.
+ *   4. a record with neither — «بلا أوقات», the legacy totals-only capture (R4).
+ *   5. no record at all — «—». The day kind is already a badge beside the name, and a bare
+ *      dash here says «nothing to print» without claiming anything about why.
+ */
+function TimesCell({ row }: { row: DailySheetPrintRow }) {
+  if (row.contract_exempt) {
+    return (
+      <span className="text-[10px] font-bold text-slate-600" data-testid={T9.exempt}>
+        معفى من البصمة
+      </span>
+    )
+  }
+  if (row.segments.length > 0) {
+    return (
+      <div className="space-y-0.5">
+        {row.segments.map((segment, index) => (
+          <div
+            key={`${segment.in_at}-${segment.out_at}-${index}`}
+            className="num whitespace-nowrap"
+            data-testid={T9.segment}
+          >
+            <span className="font-bold text-slate-800">
+              {segment.in_at} – {segment.out_at}
+            </span>
+            <span className="text-slate-400"> · </span>
+            <span className="font-sans text-[10px] text-slate-600">
+              {SEGMENT_ORIGIN_AR[segment.origin]}
+            </span>
+            {segment.crosses_midnight && (
+              <span className="font-sans text-[9px] text-indigo-600"> · {NEXT_DAY_MARK}</span>
+            )}
+          </div>
+        ))}
+      </div>
+    )
+  }
+  if (row.in_at !== null && row.out_at !== null) {
+    return (
+      <span className="num font-bold text-slate-800 whitespace-nowrap">
+        {row.in_at} – {row.out_at}
+        {row.crosses_midnight && (
+          <span className="font-sans text-[9px] text-indigo-600"> · {NEXT_DAY_MARK}</span>
+        )}
+      </span>
+    )
+  }
+  // A record that carries totals and no instants — the only shape «بلا أوقات» describes.
+  if (row.record_id !== null) {
+    return (
+      <span className="text-[10px] text-slate-400" data-testid={T9.legacyNoTimes}>
+        بلا أوقات
+      </span>
+    )
+  }
+  return (
+    <span className="text-slate-300" data-testid={T9.absent}>
+      —
+    </span>
+  )
+}
+
 
 /** Non-عمل kinds carry a badge beside the name so the paper says what the day was. */
 const KIND_BADGE: Partial<Record<AttendanceDayKind, string>> = {
@@ -143,18 +285,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       ),
     },
     {
-      key: 'in', header: 'الدخول', align: 'center', width: '76px',
-      // Null on a totals-only site and on an absence — the sheet says WHICH
-      // (sync.ts:848-850): an empty pair with no explanation reads as data that went missing.
-      render: (r) => r.in_at !== null
-        ? <span className="num">{r.in_at}</span>
-        : <span className="num text-slate-300">—<span className="block text-[9px]">{r.kind === 'غياب' ? 'غياب — بلا أوقات' : 'بلا أوقات'}</span></span>,
-    },
-    {
-      key: 'out', header: 'الخروج', align: 'center', width: '76px',
-      render: (r) => r.out_at !== null
-        ? <span className="num">{r.out_at}</span>
-        : <span className="num text-slate-300">—<span className="block text-[9px]">{r.kind === 'غياب' ? 'غياب — بلا أوقات' : 'بلا أوقات'}</span></span>,
+      // ONE column for the whole day's attendance (PD-673 R1, §20): the former الدخول/الخروج
+      // pair could only ever hold ONE pair, so a split day lost an interval on paper.
+      key: 'times', header: 'الأوقات', width: '132px',
+      render: (r) => <TimesCell row={r} />,
     },
     {
       key: 'hours', header: 'الساعات', align: 'center', width: '84px',
@@ -185,7 +319,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       // machine recorded and which a supervisor typed.
       render: (r) => (r.source === null ? <span className="text-slate-300">—</span> : <span className="text-[10px] font-semibold text-slate-600">{r.source}</span>),
     },
-    { key: 'note', header: 'ملاحظة', render: (r) => <span className="text-[10px] text-slate-500">{r.note ?? ''}</span> },
+    {
+      // §2.8's adjustment, printed as an ADJUSTMENT: the note alone reads as a stray remark,
+      // and a note typed into this cell must never be mistaken for a clock or a segment.
+      // `adjusted` is the flag (any non-`grace` adjustment — grace adds no hours), so a row
+      // with `note: null` and `adjusted: true` still says «تسوية» rather than nothing.
+      key: 'note', header: 'ملاحظة',
+      render: (r) => (
+        <span className="text-[10px] text-slate-500" data-testid={r.adjusted ? T9.adjustment : undefined}>
+          {r.adjusted ? `تسوية${r.note ? `: ${r.note}` : ''}` : ''}
+        </span>
+      ),
+    },
   ]
 
   return (
@@ -294,6 +439,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   cols={cols}
                   rows={[...view.rows]}
                   rowKey={(r) => r.employment_contract_id}
+                  // `job_no` is the sheet's own business number (`person.master_job_number`)
+                  // — a value the paper shows anyway, unlike the ULID the row is keyed by.
+                  rowTestId={(r) => `${T9.row}-${r.job_no}`}
+                  cellTestId={(r, col) => `${T9.row}-${r.job_no}-cell-${col.key}`}
                   footer
                   countLabel="عقد"
                   empty="لا صفوف في هذا الكشف"
@@ -303,7 +452,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
               <div className="relative mt-2 text-[9px] text-slate-400 leading-relaxed">
                 المصدر: آلي = تسجيل الجهاز · مصلح = مُصلَح من بصمة · يدوي = إدخال المشرف · مقترح = تعبئة من المقترح · مرحّل = من كشف سابق (FR-ATT-11)
-                · علامة الزاوية = تعديل موثَّق · الهلال = وردية تعبر منتصف الليل وتُحتسب مرة واحدة في يوم الدخول (BR-5)
+                · كل وردية تطبع سطراً مستقلاً بجانب مصدرها: من الجهاز أو مصلح أو يدوي أو مقترح من الروستر — اعتمده المشرف (PD-673)
+                · «معفى من البصمة» = عقد بأجر ثابت لا تُقاس ساعاته بالجهاز · «بلا أوقات» = سجل قديم بمجموع فقط
+                · علامة الزاوية = تعديل موثَّق (تسوية، وليست وردية) · الهلال = وردية تعبر منتصف الليل وتُحتسب مرة واحدة في يوم الدخول (BR-5)
               </div>
 
               <div className="relative grid grid-cols-2 gap-6 mt-6 pt-4 border-t border-slate-300">

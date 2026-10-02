@@ -1,0 +1,337 @@
+# Corpus reconciliation — 05/cementra-main
+
+Run: `01M3YWFV2HW11CXG26KPENDK1Z` · report rows: 129 (INV-9)
+Input truth: no source evidence — computation only
+
+## Bucket counts
+
+- (a) documented overrides: 1
+- (b) expected deltas: 55
+- (b) verified against 10 derived figures
+- (c) accepted differences: 73
+- (d) defects: 0
+
+## (d) defects
+
+none — bucket (d) is empty
+
+## (a) overrides by class
+
+- حازم علي عطالله المشاقبه BL+BM: -100
+
+## (b) figures derived
+
+- row 3 · derived 21.75 · observed 21.75: احمد سمير عبدالحميد جاد BK
+- احمد سمير عبدالحميد جاد BU → -21.75 (explained by BK; residual 0)
+- احمد محمود محمد الملوح BU → -4.01 (explained by AV; residual -0.00857988863287701996)
+- اسامه عبدالمنعم علي الخوالده BU → 3.34 (explained by AV; residual -0.00101382488478552995)
+- اكرم عيد فرج الخوالده BU → 0.9 (explained by AV; residual 0.0051651305683715361)
+- row 3 · derived 21.75 · observed 21.75: السيد محمد السيد منصور BK
+- السيد محمد السيد منصور BU → -21.75 (explained by BK; residual 0)
+- بشار زياد خلف المشاقبه BU → 2.23 (explained by AV; residual -0.00124039938556906298)
+- جواد خالد محمود الرميلات BU → 0.9 (explained by AV; residual 0.00516513056836540707)
+- حازم علي عطالله المشاقبه BU → 102.69 (explained by AV, BL+BM; residual 0.0054953137481001997)
+- حمد صالح حمد المشاقبه BU → -3.56 (explained by AV; residual 0.00374807987711213518)
+- حمزه عايد محمد السرور BU → -5.78 (explained by AV; residual 0.00719278033795904762)
+- حمزه عبدالله خلف الخوالده BU → 0.89 (explained by AV; residual -0.00483486943163588325)
+- خلدون علي صيران الخوالده BU → -60.56 (explained by AV; residual 0.00033018317974930876)
+- زيد مقبول حمد المشاقبه BU → -3.79 (explained by AV; residual -0.00351766520853179723)
+- سامي علي فاضي العموش BU → 10.7 (explained by AV; residual 0.00485791090629477727)
+- سليمان خليل ابراهيم المشاقبه BU → -2.01 (explained by AV; residual -0.00539171286483625192)
+- شاكر محمد سعيد المنصور BU → -5.57 (explained by AV; residual -0.0094393241167563748)
+- صالح علي احمد المشاقبه BU → -5.34 (explained by AV; residual 0.00562211981566820277)
+- صلاح الدين عماد سعود الخوالدة BU → -5.79 (explained by AV; residual -0.00280721966204869431)
+- row 3 · derived 21.75 · observed 21.75: صلاح ثروت الشبراوي BK
+- صلاح ثروت الشبراوي BU → -21.75 (explained by BK; residual 0)
+- طارق محمد ابراهيم الزيود BU → 8.02 (explained by AV; residual -0.0023310291858601536)
+- عبدالله محمد عبدالله ارديسات BU → 2.46 (explained by AV; residual 0.00212749615976615976)
+- عزيز خالد محمود الرميلات BU → -6.9 (explained by AV; residual -0.00303379416282384024)
+- عصام محمد صالح الخوالده BU → -2.22 (explained by AV; residual -0.00045314900152513056)
+- عصمت عبدالرحمن محمود المشاقبه BU → -51.88 (explained by AV, BG; residual 0.001518079877115361)
+- عقله حمد عقله الخوالدة BU → -5.77 (explained by AV; residual 0.00549923195086904762)
+- علاء احمد علي المشاقبة BU → 4.25 (explained by AV; residual 0.00245775729648374808)
+- علي صالح حمد المشاقبة BU → 1.56 (explained by AV; residual -0.00693548387098064516)
+- row 3 · derived 21.75 · observed 21.75: علي عوض مصطفى BK
+- علي عوض مصطفى BU → -21.75 (explained by BK; residual 0)
+- row 3 · derived 21.75 · observed 21.75: عيسى العربي محمد طه BK
+- عيسى العربي محمد طه BU → -21.75 (explained by BK; residual 0)
+- فخر سليمان عوض المشاقبة BU → 3.35 (explained by AV; residual -0.00270737327186682027)
+- فيصل حمزه الخوالده BU → 1.79 (explained by AV; residual 0.00033026113672178188)
+- row 3 · derived 21.75 · observed 21.75: قصي عقله محمد الخوالده BK
+- قصي عقله محمد الخوالده BU → -25.08 (explained by AV, BK; residual 0.00711597152460466974)
+- قيس عبدالله فلاح البدارين BU → -5.56 (explained by AV; residual 0.0005606758832436252)
+- row 3 · derived 21.75 · observed 21.75: كيرلس حربي هرون جريس BK
+- كيرلس حربي هرون جريس BU → -21.75 (explained by BK; residual 0)
+- row 3 · derived 21.75 · observed 21.75: متولي الهادي عبدالغني ابراهيم BK
+- متولي الهادي عبدالغني ابراهيم BU → -21.75 (explained by BK; residual 0)
+- محمد حمد سالم المشاقبه BU → -5.77 (explained by AV; residual 0.00549923195086904762)
+- row 3 · derived 21.75 · observed 21.75: محمد شعبان رجب BK
+- محمد شعبان رجب BU → -21.75 (explained by BK; residual 0)
+- row 3 · derived 21.75 · observed 21.75: محمد عبدالرحمن فرج ابراهيم BK
+- محمد عبدالرحمن فرج ابراهيم BU → -21.75 (explained by BK; residual 0)
+- محمد عبدالله فلاح البدارين BU → -7.35 (explained by AV; residual 0.00023041474654700461)
+- محمد نصار ساكت الخوالده BU → 1.79 (explained by AV; residual 0.00033026113672371736)
+- محمد وليد محمد الزيود BU → -5.56 (explained by AV; residual 0.00056067588325814133)
+- محمود يوسف محمود المشاقبه BU → -5.56 (explained by AV; residual 0.0005606758832436252)
+- معاذ حسن يوسف المشاقبه BU → -5.56 (explained by AV; residual 0.00056067588326298004)
+- هايل زياد توفيق المشاقبة BU → -5.35 (explained by AV; residual -0.00437788018431244239)
+- يونس خضر عواد المشاقبه BU → -5.56 (explained by AV; residual 0.00056067588326298004)
+
+## (c) accepted differences
+
+- احمد محمود محمد الملوح AP: -3.42194377777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- احمد محمود محمد الملوح AV: -4.00142011136712298004 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- اسامه عبدالمنعم علي الخوالده AP: 2.85694444444444444444444444444444444444 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- اسامه عبدالمنعم علي الخوالده AV: 3.34101382488478552995 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- اكرم عيد فرج الخوالده AP: 0.765 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- اكرم عيد فرج الخوالده AV: 0.8948348694316284639 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- بشار زياد خلف المشاقبه AP: 1.90805555555555555555555555555555555555 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- بشار زياد خلف المشاقبه AV: 2.23124039938556906298 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- جواد خالد محمود الرميلات AP: 0.765 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- جواد خالد محمود الرميلات AV: 0.89483486943163459293 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حازم علي عطالله المشاقبه AP: 2.29555562222222222222222222222222222222 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حازم علي عطالله المشاقبه AV: 2.6845046862518998003 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حمد صالح حمد المشاقبه AP: -3.04777777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حمد صالح حمد المشاقبه AV: -3.56374807987711213518 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حمزه عايد محمد السرور AP: -4.94916666666666666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حمزه عايد محمد السرور AV: -5.78719278033795904762 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حمزه عبدالله خلف الخوالده AP: 0.765 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- حمزه عبدالله خلف الخوالده AV: 0.89483486943163588325 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- خلدون علي صيران الخوالده AP: -51.78972215555555555555555555555555555556 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- خلدون علي صيران الخوالده AV: -60.56033018317974930876 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- زيد مقبول حمد المشاقبه AP: -3.23833333326667666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- زيد مقبول حمد المشاقبه AV: -3.78648233479146820277 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- سامي علي فاضي العموش AP: 9.14611111111111111111111111111111111111 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- سامي علي فاضي العموش AV: 10.69514208909370522273 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- سليمان خليل ابراهيم المشاقبه AP: -1.71444443777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- سليمان خليل ابراهيم المشاقبه AV: -2.00460828713516374808 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- شاكر محمد سعيد المنصور AP: -4.75527777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- شاكر محمد سعيد المنصور AV: -5.5605606758832436252 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- صالح علي احمد المشاقبه AP: -4.57166666666666666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- صالح علي احمد المشاقبه AV: -5.34562211981566820277 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- صلاح الدين عماد سعود الخوالدة AP: -4.94916666666666666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- صلاح الدين عماد سعود الخوالدة AV: -5.78719278033795130569 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- طارق محمد ابراهيم الزيود AP: 6.86027777777777777777777777777777777777 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- طارق محمد ابراهيم الزيود AV: 8.0223310291858601536 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عبدالله محمد عبدالله ارديسات AP: 2.10166666666666666666666666666666666666 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عبدالله محمد عبدالله ارديسات AV: 2.45787250384023384024 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عزيز خالد محمود الرميلات AP: -5.89833333333333333333333333333333333334 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عزيز خالد محمود الرميلات AV: -6.89696620583717615976 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عصام محمد صالح الخوالده AP: -1.89833333333333333333333333333333333334 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عصام محمد صالح الخوالده AV: -2.21954685099847486944 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عصمت عبدالرحمن محمود المشاقبه AP: -44.36777777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عصمت عبدالرحمن محمود المشاقبه AV: -51.88149001536098439325 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عصمت عبدالرحمن محمود المشاقبه BG: -0.00002806451613096775 (display precision — |Δ| < 0.0001, the cell's INV-6 scale)
+- عقله حمد عقله الخوالدة AP: -4.93916666666666666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- عقله حمد عقله الخوالدة AV: -5.77549923195086904762 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- علاء احمد علي المشاقبة AP: 3.63222222222222222222222222222222222222 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- علاء احمد علي المشاقبة AV: 4.24754224270351625192 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- علي صالح حمد المشاقبة AP: 1.34 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- علي صالح حمد المشاقبة AV: 1.56693548387098064516 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- فخر سليمان عوض المشاقبة AP: 2.86694444444443444444444444444444444444 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- فخر سليمان عوض المشاقبة AV: 3.35270737327186682027 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- فيصل حمزه الخوالده AP: 1.53027777777777777777777777777777777777 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- فيصل حمزه الخوالده AV: 1.78966973886327821812 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- قصي عقله محمد الخوالده AP: -2.85388888555555555555555555555555555556 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- قصي عقله محمد الخوالده AV: -3.33711597152460466974 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- قيس عبدالله فلاح البدارين AP: -4.75527777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- قيس عبدالله فلاح البدارين AV: -5.5605606758832436252 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد حمد سالم المشاقبه AP: -4.93916666666666666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد حمد سالم المشاقبه AV: -5.77549923195086904762 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد عبدالله فلاح البدارين AP: -6.28583333333333333333333333333333333334 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد عبدالله فلاح البدارين AV: -7.35023041474654700461 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد نصار ساكت الخوالده AP: 1.53027777777777777777777777777777777777 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد نصار ساكت الخوالده AV: 1.78966973886327628264 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد وليد محمد الزيود AP: -4.75527777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمد وليد محمد الزيود AV: -5.56056067588325814133 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمود يوسف محمود المشاقبه AP: -4.75527777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- محمود يوسف محمود المشاقبه AV: -5.5605606758832436252 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- معاذ حسن يوسف المشاقبه AP: -4.75527777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- معاذ حسن يوسف المشاقبه AV: -5.56056067588326298004 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- هايل زياد توفيق المشاقبة AP: -4.57166666666666666666666666666666666667 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- هايل زياد توفيق المشاقبة AV: -5.34562211981568755761 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- يونس خضر عواد المشاقبه AP: -4.75527777777777777777777777777777777778 — SALARY!AP = Friday!AU = the six weekly Friday slots (8 h for 6 worked days/week, 6.66 for 5, 5.33 for 4, 4 for 3, else 0) plus the manual 48 h Eid lump. spec §2.5 prices the rest entitlement with the weighted gap model Σworked ÷ Σavailable, so the engine's rest_entitlement differs on every monthly row. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+- يونس خضر عواد المشاقبه AV: -5.56056067588326298004 — SALARY!AV = (C ÷ (8×31)) × (AM + AP): the file folds its weekly Friday ratio AP into the basic. The engine's basic is (classified hours ÷ 248) × salary and prices the rest separately by §2.5's weighted gap model, so the AV money differs by salary ÷ 248 × the AP gap. File rule, not an engine defect (PD-414; verification-scripts/05/cementra-main §7).
+
+## Exceptions (PD-401 item 5)
+
+- applied: 16
+- accepted (خاصة / declared_region): 67
+- unmatched (no line introduced): 1
+- errors: 0
+- unmatched: BL49 سليمان خليل ابراهيم المشاقبه BL — no advance_repayment line for سليمان خليل ابراهيم المشاقبه (money cell) — not overridden
+
+## Line collection
+
+- lines collected: 1140
+- notes: none
+
+## Input notes
+
+- leave ledgers recorded (not seeded as requests): 1
+- channels mapped to cash (name not known): بنك, البنك الاسلامي الاردني, البنك الاسلامي الاردني, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك, بنك, بنك, بنك, بنك, بنك, البنك الاسلامي الاردني, بنك, بنك, بنك
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded
+- seeding note: advance for null: person not seeded

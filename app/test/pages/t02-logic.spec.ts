@@ -1,258 +1,192 @@
 import { describe, expect, it } from 'vitest'
-import type { GridCell, SuggestedFillRow } from '@tajwal/contracts'
-import { HOURS_INVALID_AR, HOURS_RANGE_AR } from '../../src/pages/attendance/hours-draft'
-import { decideCommit, isDayChange, prefillDrafts } from '../../src/pages/attendance/T02/logic'
+import { segmentInputsSchema } from '@tajwal/contracts'
+import type { AttendanceSegment, SegmentOrigin, SuggestedSegment } from '@tajwal/contracts'
+import { isDayChange } from '../../src/pages/attendance/T02/logic'
+import {
+  CONFLICT_AR,
+  EXEMPT_AR,
+  NO_TIMES_AR,
+  SEGMENT_ORIGIN_AR,
+  ammanClockOf,
+  draftOfSegment,
+  draftOfSuggestion,
+  isRowEditable,
+  segmentRowModel,
+  segmentSummaryAr,
+  toSegmentInputs,
+} from '../../src/pages/attendance/segment-rows'
 
 /**
- * T-2's pure seam (`app/src/pages/attendance/T02/logic.ts`), no DOM: the inline
- * commit's decision tree, the day-key reset rule, and the suggestion prefill loop.
- * The fixtures copy the shape of `t02.spec.tsx`'s `gridFromSeed` cells and suggest
- * rows; the Arabic refusals are asserted through `hours-draft`'s named exports, as
- * the page shows them.
+ * T-2's pure seam, no DOM — and after PD-673 R1 it is `segment-rows.ts` rather than
+ * `T02/logic.ts`, because T-2, T-3 and T-10 all ask the SAME four questions of a day and
+ * must not answer them three ways:
+ *
+ *   1. which of the seven states is this day?   → `segmentRowModel`
+ *   2. may a supervisor type into it?            → `isRowEditable`
+ *   3. what does the row say in plain Arabic?    → `segmentSummaryAr`
+ *   4. what goes on the wire?                   → `toSegmentInputs`
+ *
+ * The DOM specs (`t02.spec.tsx`, `t03.spec.tsx`, `t10.spec.tsx`) prove the wiring; this
+ * file proves the RULES, and it is where a 24 h day is caught before it reaches a screen.
  */
 
-// ── fixtures — the shapes t02.spec.tsx serves, one row of each, defaulted ─────
-
-const CONTRACT_ID = 'CON-1021'
-
-/** A `GridCell` (grid.ts:122-243) for day 18 of آب 2026 — blank and unlocked by default. */
-function gridCell(overrides: Partial<GridCell> = {}): GridCell {
+function segment(over: Partial<AttendanceSegment> = {}): AttendanceSegment {
   return {
-    segments: [],
-    segment_count: 0,
-    has_open_evidence: false,
-  contract_exempt: false,
-    day: 18,
-    date: '2026-08-18',
-    hours: null,
-    kind: 'عمل',
-    adjusted: false,
-    corrected: false,
-    source: null,
+    pair_id: 'PAIR-1',
+    in_at: '2026-08-18T08:00:00+03:00',
+    out_at: '2026-08-18T16:00:00+03:00',
+    origin: 'device',
     crosses_midnight: false,
-    locked: false,
-    out_of_roster: false,
-    out_of_roster_accepted_at: null,
-    record_id: null,
-    version: null,
-    suggested_hours: null,
-    times_unknown: false,
-    midnight_split: null,
-    note: null,
-    ...overrides,
+    ...over,
   }
 }
 
-/** A `SuggestedFillRow` (grid.ts:629-660) — 10.75 h on a شفت-أ segment day. */
-function suggestion(overrides: Partial<SuggestedFillRow> = {}): SuggestedFillRow {
-  return {
-    segments: null,
-    reason: null,
-    employment_contract_id: CONTRACT_ID,
-    person_id: 'PERSON-1021',
-    name_ar: 'أحمد الرياحي',
-    suggested_seconds: { seconds: 38_700 },
-    suggested_hours: '10.75',
-    kind: 'عمل',
-    pattern_code: 'شفت-أ',
-    source: 'segment',
-    record_id: null,
-    ...overrides,
-  }
+function suggestion(over: Partial<SuggestedSegment> = {}): SuggestedSegment {
+  return { in_at: '2026-08-18T08:00:00+03:00', out_at: '2026-08-18T16:00:00+03:00', crosses_midnight: false, ...over }
 }
 
-// ── decideCommit ─────────────────────────────────────────────────────────────
+const BLANK = { contractExempt: false, segments: [] as AttendanceSegment[], suggestion: [] as SuggestedSegment[], hasRecord: false, timesUnknown: false }
 
-describe('decideCommit', () => {
-  it('commits nothing when the day has no cell', () => {
-    expect(decideCommit({
-      cell: undefined, text: '8', viaEnter: true, visitTouched: true,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'noop' })
+describe('segmentRowModel — which of the seven states a day is', () => {
+  it('reads an exempt contract-day as exempt even when it carries stray punches', () => {
+    // R9: the exempt carve-out deliberately never PAIRS a fixed-pay exempt man's stray
+    // punches, so `segments` can be non-empty on an exempt day. A model that branched on
+    // `segments.length` first would offer him a clock pair he cannot claim.
+    const model = segmentRowModel({ ...BLANK, contractExempt: true, segments: [segment()] })
+    expect(model.state).toBe('exempt')
+    expect(segmentSummaryAr(model)).toBe(EXEMPT_AR)
+    expect(isRowEditable(model)).toBe(false)
   })
 
-  it('commits nothing for a locked cell', () => {
-    expect(decideCommit({
-      cell: gridCell({ locked: true }), text: '8', viaEnter: true, visitTouched: true,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'noop' })
-  })
+  it('reads a device day as read-only, and a half-device day as a conflict for T-6', () => {
+    const device = segmentRowModel({ ...BLANK, segments: [segment({ origin: 'device' })] })
+    expect(device.state).toBe('device')
+    expect(isRowEditable(device)).toBe(false)
 
-  it('commits nothing on a blur without a touched visit — PD-288\'s dirty check', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: '8', viaEnter: false, visitTouched: false,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'noop' })
-  })
-
-  it('always evaluates on Enter, touched visit or not', () => {
-    const decision = decideCommit({
-      cell: gridCell(), text: '8', viaEnter: true, visitTouched: false,
-      suggestion: undefined, contractId: CONTRACT_ID,
+    // R7 + §15: one device half beside one typed half is the conflict T-6 resolves. A row
+    // that let a supervisor type over it would decide the conflict in the wrong place.
+    const mixed = segmentRowModel({
+      ...BLANK,
+      segments: [segment({ origin: 'device' }), segment({ pair_id: 'PAIR-2', in_at: '2026-08-18T18:00:00+03:00', out_at: '2026-08-18T20:00:00+03:00', origin: 'supervisor_typed' })],
     })
-    expect(decision.kind).toBe('write')
+    expect(mixed.state).toBe('mixed')
+    expect(segmentSummaryAr(mixed)).toBe(CONFLICT_AR)
+    expect(isRowEditable(mixed)).toBe(false)
   })
 
-  it('commits nothing when a record\'s text is unchanged from the cell\'s own', () => {
-    expect(decideCommit({
-      cell: gridCell({ record_id: 'REC-1', version: 1, hours: '8.0' }), text: '8.0',
-      viaEnter: true, visitTouched: true, suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'noop' })
+  it('reads a supervisor-only day as editable and a roster proposal as awaiting one Enter', () => {
+    const accepted = segmentRowModel({ ...BLANK, hasRecord: true, segments: [segment({ origin: 'supervisor_typed' })] })
+    expect(accepted.state).toBe('accepted')
+    expect(isRowEditable(accepted)).toBe(true)
+
+    const proposed = segmentRowModel({ ...BLANK, suggestion: [suggestion()] })
+    expect(proposed.state).toBe('suggested')
+    expect(isRowEditable(proposed)).toBe(true)
   })
 
-  it('refuses to blank a record — blank ≠ صفر (PRD-INV-7)', () => {
-    expect(decideCommit({
-      cell: gridCell({ record_id: 'REC-1', version: 1, hours: '8.0' }), text: '',
-      viaEnter: true, visitTouched: true, suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'refuse', message: 'سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)' })
+  it('reads a totals-only record as «بلا أوقات» and never as a blank row', () => {
+    // §15 / PD-126: a legacy capture has real payable hours and NO clocks. Rendering it blank
+    // would invite a supervisor to re-enter hours the system already holds.
+    const legacy = segmentRowModel({ ...BLANK, hasRecord: true, timesUnknown: true, segments: [] })
+    expect(legacy.state).toBe('legacy')
+    expect(segmentSummaryAr(legacy)).toBe(NO_TIMES_AR)
   })
 
-  it('routes a record\'s changed text to the editor', () => {
-    expect(decideCommit({
-      cell: gridCell({ record_id: 'REC-1', version: 1, hours: '8.0' }), text: '9',
-      viaEnter: true, visitTouched: true, suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'open-editor', text: '9' })
-  })
-
-  it('commits nothing for blank on a blank cell — INV-7\'s no-op', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: '', viaEnter: true, visitTouched: true,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'noop' })
-  })
-
-  it('accepts the suggestion when the text matches it — the suggestion\'s own seconds are written', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: '10.75', viaEnter: true, visitTouched: true,
-      suggestion: suggestion(), contractId: CONTRACT_ID,
-    })).toEqual({
-      kind: 'write',
-      accepted: true,
-      body: {
-        contract_id: CONTRACT_ID,
-        entry_date: '2026-08-18',
-        seconds: { seconds: 38_700 },
-        accepted_suggestion: true,
-        suggested_seconds: { seconds: 38_700 },
-        reason_code_id: null,
-        note: null,
-      },
+  it('reports a 24 h or overnight day as crossing midnight so it is never read as zero', () => {
+    const model = segmentRowModel({
+      ...BLANK,
+      hasRecord: true,
+      segments: [segment({ in_at: '2026-08-18T08:00:00+03:00', out_at: '2026-08-19T08:00:00+03:00', crosses_midnight: true, origin: 'supervisor_typed' })],
     })
-  })
-
-  it('writes a typed value with accepted_suggestion: false, still carrying the shown suggestion', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: '8', viaEnter: true, visitTouched: true,
-      suggestion: suggestion(), contractId: CONTRACT_ID,
-    })).toEqual({
-      kind: 'write',
-      accepted: false,
-      body: {
-        contract_id: CONTRACT_ID,
-        entry_date: '2026-08-18',
-        seconds: { seconds: 28_800 },
-        accepted_suggestion: false,
-        suggested_seconds: { seconds: 38_700 },
-        reason_code_id: null,
-        note: null,
-      },
-    })
-  })
-
-  it('writes a typed value with suggested_seconds: null when no suggestion was shown', () => {
-    const decision = decideCommit({
-      cell: gridCell(), text: '8', viaEnter: true, visitTouched: true,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })
-    expect(decision).toEqual({
-      kind: 'write',
-      accepted: false,
-      body: {
-        contract_id: CONTRACT_ID,
-        entry_date: '2026-08-18',
-        seconds: { seconds: 28_800 },
-        accepted_suggestion: false,
-        suggested_seconds: null,
-        reason_code_id: null,
-        note: null,
-      },
-    })
-  })
-
-  it('refuses unparsable text with the invalid-hours string', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: 'abc', viaEnter: true, visitTouched: true,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'refuse', message: HOURS_INVALID_AR })
-  })
-
-  it('refuses 25 hours with the range string', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: '25', viaEnter: true, visitTouched: true,
-      suggestion: undefined, contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'refuse', message: HOURS_RANGE_AR })
-  })
-
-  it('range-checks an accepted suggestion\'s own seconds too — the parser never saw them', () => {
-    expect(decideCommit({
-      cell: gridCell(), text: '25.0', viaEnter: true, visitTouched: true,
-      suggestion: suggestion({ suggested_hours: '25.0', suggested_seconds: { seconds: 90_000 } }),
-      contractId: CONTRACT_ID,
-    })).toEqual({ kind: 'refuse', message: HOURS_RANGE_AR })
+    expect(model.crossesMidnight).toBe(true)
   })
 })
 
-// ── isDayChange ──────────────────────────────────────────────────────────────
+describe('ammanClockOf — the instant a supervisor reads', () => {
+  it('takes the Amman wall clock off the instant, never the browser zone', () => {
+    // CONVENTIONS §3: the server already composed these in Amman, so the string's own offset
+    // IS the answer. Re-converting through the client would show the tablet's local hour.
+    expect(ammanClockOf('2026-08-18T08:00:00+03:00')).toBe('08:00')
+    expect(ammanClockOf('2026-08-18T23:45:00+03:00')).toBe('23:45')
+  })
+
+  it('spells a 24 h segment as EQUAL clocks plus ends_next_day (R1)', () => {
+    // The failure this catches: equal clocks with the flag off compose to a silent 86 400 s,
+    // and equal clocks with no flag at all are refused at the boundary.
+    const draft = draftOfSegment(segment({ in_at: '2026-08-18T08:00:00+03:00', out_at: '2026-08-19T08:00:00+03:00', crosses_midnight: true }))
+    expect(ammanClockOf(draft.in_at)).toBe(ammanClockOf(draft.out_at))
+    expect(draft.ends_next_day).toBe(true)
+    expect(segmentInputsSchema.safeParse(toSegmentInputs([draft])).success).toBe(true)
+  })
+
+  it('prefills a roster proposal with the same 24 h spelling a stored segment gets', () => {
+    // §20: the prefilled pair IS the proposal's own clocks. If the prefill dropped the flag a
+    // 24 h proposal would render as «08:00 – 08:00» and read as a zero-length day.
+    const draft = draftOfSuggestion(
+      suggestion({ in_at: '2026-08-18T08:00:00+03:00', out_at: '2026-08-19T08:00:00+03:00', crosses_midnight: true }),
+    )
+    expect(draft.ends_next_day).toBe(true)
+    expect(segmentInputsSchema.safeParse(toSegmentInputs([draft])).success).toBe(true)
+  })
+
+  it('spells an overnight shift by the ordering rule, with no flag', () => {
+    const draft = draftOfSegment(segment({ in_at: '2026-08-18T22:00:00+03:00', out_at: '2026-08-19T06:00:00+03:00', crosses_midnight: true }))
+    expect(draft.in_at).toBe('22:00')
+    expect(draft.out_at).toBe('06:00')
+    expect(draft.ends_next_day).toBe(false)
+    expect(segmentInputsSchema.safeParse(toSegmentInputs([draft])).success).toBe(true)
+  })
+})
+
+describe('toSegmentInputs — what goes on the wire', () => {
+  it('omits a midnight flag the supervisor never set', () => {
+    const wire = toSegmentInputs([{ in_at: '08:00', out_at: '16:00', ends_next_day: false, starts_next_day: false }])
+    expect(wire[0]).toEqual({ in_at: '08:00', out_at: '16:00' })
+    expect('ends_next_day' in wire[0]!).toBe(false)
+  })
+
+  it('keeps a back-to-back split legal, because touching at an instant is not an overlap', () => {
+    // §15.1's half-open `[)` rule: 12:00-out / 12:00-in is the ordinary two-shift day.
+    const parsed = segmentInputsSchema.safeParse(
+      toSegmentInputs([
+        { in_at: '08:00', out_at: '12:00', ends_next_day: false, starts_next_day: false },
+        { in_at: '12:00', out_at: '16:00', ends_next_day: false, starts_next_day: false },
+      ]),
+    )
+    expect(parsed.success).toBe(true)
+  })
+
+  it('refuses two overlapping periods, so the sheet reports it before the server does', () => {
+    const parsed = segmentInputsSchema.safeParse(
+      toSegmentInputs([
+        { in_at: '08:00', out_at: '12:00', ends_next_day: false, starts_next_day: false },
+        { in_at: '11:00', out_at: '16:00', ends_next_day: false, starts_next_day: false },
+      ]),
+    )
+    expect(parsed.success).toBe(false)
+  })
+})
+
+describe('SEGMENT_ORIGIN_AR — who vouches, in the user’s words', () => {
+  it('names all four origins in plain Arabic and never by the enum key', () => {
+    const pairs: [SegmentOrigin, string][] = [
+      ['device', 'من الجهاز'],
+      ['device_repaired', 'مصلح'],
+      ['supervisor_typed', 'يدوي'],
+      ['roster_suggestion_accepted', 'مقترح من الروستر — اعتمده المشرف'],
+    ]
+    for (const [origin, arabic] of pairs) expect(SEGMENT_ORIGIN_AR[origin]).toBe(arabic)
+    for (const arabic of Object.values(SEGMENT_ORIGIN_AR)) {
+      expect(arabic).not.toMatch(/[A-Za-z]/)
+    }
+  })
+})
 
 describe('isDayChange', () => {
-  it('mount (prev null) is not a change', () => {
-    expect(isDayChange(null, 'dep1|2026-08-01')).toBe(false)
-  })
-
-  it('the first department landing on the same day (\'\' → id) is not a change', () => {
-    expect(isDayChange('|2026-08-01', 'dep1|2026-08-01')).toBe(false)
-  })
-
-  it('a new date is a change', () => {
-    expect(isDayChange('dep1|2026-08-01', 'dep1|2026-08-02')).toBe(true)
-  })
-
-  it('the same key is not a change', () => {
-    expect(isDayChange('dep1|2026-08-01', 'dep1|2026-08-01')).toBe(false)
-  })
-})
-
-// ── prefillDrafts ────────────────────────────────────────────────────────────
-
-describe('prefillDrafts', () => {
-  const cells = new Map<string, GridCell | undefined>([
-    ['C-BLANK', gridCell()],
-    ['C-RECORD', gridCell({ record_id: 'REC-1', version: 1, hours: '8.0' })],
-    ['C-LOCKED', gridCell({ locked: true })],
-    ['C-NULL', gridCell()], // its suggestion below is the null answer (a rest day)
-    ['C-DRAFTED', gridCell()], // draftable — skipped only because prev already holds it
-    // 'C-MISSING' deliberately absent — the row has no cell for the day.
-  ])
-  const cellOf = (contractId: string) => cells.get(contractId)
-  const suggestions = new Map<string, SuggestedFillRow>([
-    ['C-BLANK', suggestion({ employment_contract_id: 'C-BLANK' })],
-    ['C-DRAFTED', suggestion({ employment_contract_id: 'C-DRAFTED' })],
-    ['C-MISSING', suggestion({ employment_contract_id: 'C-MISSING' })],
-    ['C-RECORD', suggestion({ employment_contract_id: 'C-RECORD' })],
-    ['C-LOCKED', suggestion({ employment_contract_id: 'C-LOCKED' })],
-    ['C-NULL', suggestion({ employment_contract_id: 'C-NULL', suggested_seconds: null, suggested_hours: null, kind: 'راحة' })],
-  ])
-
-  it('skips the drafted, the cell-less, the recorded, the locked and the null suggestion; fills the rest', () => {
-    const prev = { 'C-DRAFTED': '7' } // a supervisor's edit outranks a re-fill
-    const next = prefillDrafts(prev, suggestions, cellOf)
-    expect(next).toEqual({ 'C-DRAFTED': '7', 'C-BLANK': '10.75' })
-  })
-
-  it('does not mutate prev — the effect writes a fresh copy', () => {
-    const prev: Record<string, string> = {}
-    const next = prefillDrafts(prev, suggestions, cellOf)
-    expect(prev).toEqual({})
-    expect(next).not.toBe(prev)
+  it('treats the first department landing on the same day as no change at all', () => {
+    expect(isDayChange(null, '|2026-08-18')).toBe(false)
+    expect(isDayChange('|2026-08-18', 'D1|2026-08-18')).toBe(false)
+    expect(isDayChange('D1|2026-08-18', 'D1|2026-08-19')).toBe(true)
+    expect(isDayChange('D1|2026-08-18', 'D2|2026-08-18')).toBe(true)
   })
 })

@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ulid } from 'ulid'
 import {
   Hours,
+  manualEntrySchema,
+  segmentInputsSchema,
   syncCommandSchema,
   syncOutboxSchema,
+  type SuggestedSegment,
   type SyncCommandInput,
   type SyncReferenceSliceResponse,
 } from '@tajwal/contracts'
@@ -29,43 +32,65 @@ import {
  * `sliceVerdict()` / `statusVerdict()` (`staleness.ts`) and `readSlice()` (`cache.ts`) are the
  * orchestrator's shared surface and REAL: §1 and §2 are green by construction and guard the
  * one local derivation the design permits (`sync.ts:309-311`) and the rule that a stale slice
- * is still SERVED. `buildCaptureCommands()` (`capture.ts`) is a THROWING STUB owed by the lane:
- * every test in §3 is red for that one reason and turns green untouched when it lands.
+ * is still SERVED. `buildCaptureCommands()` (`capture.ts`) was rewritten by the orchestrator for
+ * PD-673 R1 and is REAL too: every test in §3 is green and is the regression guard for the one
+ * thing the tablet may say — WHEN.
  *
  * ## Pins, sourced
  *
- *   · stale ⇔ `age_days > staleness_window_days` — spec.md:417 «older than».
- *   · fresh + unchanged suggestion ⇒ `accepted_suggestion: true`, the TOTALS path
- *     (`seconds`, no `in_at`/`out_at`) — PD-140 «an accepted suggestion has no clock times»;
- *     `record.ts:293-299`.
+ *   · THE OUTBOX SENDS SEGMENTS, NEVER SECONDS. `manual_entry`'s payload is
+ *     `manualEntrySyncSchema` (`record.ts:455`), the same body `POST /attendance/manual` takes,
+ *     and on this path it carries `segments` (`segmentInputsSchema`, `segment.ts:196`) as `HH:mm`
+ *     PAIRS with `seconds` ABSENT. The old build went through `Hours.fromDecimalHours(text)` and
+ *     sent `{ seconds }` — a man who clocked in at 06:00 and out at 15:30 on a tablet with no
+ *     signal was recorded offline as «8.0» and only ever re-validated as a NUMBER on replay.
+ *   · fresh + the clocks still exactly the roster's proposal, PAIR FOR PAIR ⇒
+ *     `accepted_suggestion: true` — `capture.ts`'s own rule, and D2 hangs the segment's origin
+ *     on it.
  *   · stale ⇒ `accepted_suggestion: false` regardless — `sync.ts:317-319` «`source_flag =
  *     'يدوي'` instead of `'مقترح'`»; the server enforces it too («the client does not get to
  *     assert its own freshness», `record.ts:296-298`), and the client not claiming it is what
  *     keeps the two in step.
- *   · `suggested_seconds` travels on EVERY entry the slice had a number for, fresh or stale —
- *     `record.ts:301-306`, `sync.ts:324-329` (the re-walk needs two numbers).
+ *   · `suggested_seconds` is `null` on this path — the pair is what the replay re-walks against,
+ *     and carrying a seconds figure beside it would be the second statement of one number.
+ *   · a row with NO COMPLETE PAIR produces NO command. A half-typed pair is not a claim yet.
+ *   · R1 refuses a zero-length segment (equal clocks with no `ends_next_day`), so there is no
+ *     «recorded zero» to send — the thing INV-7's typed «0» used to be, and the reason T-10's
+ *     «غياب» button is gone rather than re-spelled.
  *   · `sheet_sign` last — `sync.ts:538-540`.
- *   · a typed «0» is a recorded zero — INV-7.
  *
  * ## Golden numbers
  *
- * `SUGGESTED_SECONDS = 34_200` (9.5 h) and the edit `'6.5'` (23,400 s) are this file's own
- * inputs; the expected seconds of the edit are computed through `Hours.fromDecimalHours` —
- * the contract, not the code under test — never hand-typed. Ages are the SERVER's `age`
- * (integer seconds on the response, `sync.ts:346-349`) — the verdict never reads
- * `generated_at` against the device's clock (see `staleness.ts`); the stale scenario's 23
- * days matches `t10.spec.tsx`'s choice for the same reason (unambiguous against a 7-day
- * window). Every command the builder returns is checked with
- * `syncCommandSchema.safeParse` and the assembled batch with `syncOutboxSchema` — the contract
- * is the oracle for shape.
+ * The proposal `06:00 → 15:30` Amman is this file's own input, and it is the pair the online
+ * screen shows as «9.5» — `Hours.fromSeconds(34_200).toDecimalHours()`, the same figure
+ * `t10.spec.tsx` uses for the same roster day, so a drift between the two files is visible
+ * rather than invisible. The edit is `08:00 → 12:00`. Ages are the SERVER's `age` (integer
+ * seconds on the response, `sync.ts:346-349`) — the verdict never reads `generated_at` against
+ * the device's clock (see `staleness.ts`); the stale scenario's 23 days matches `t10.spec.tsx`'s
+ * choice for the same reason (unambiguous against a 7-day window). Every command the builder
+ * returns is checked with `syncCommandSchema.safeParse`, every `manual_entry` payload with
+ * `manualEntrySchema` — the 422 oracle — and the assembled batch with `syncOutboxSchema`.
  */
 
 const NOW = new Date('2026-08-26T15:00:00+03:00')
 const SLICE_ID = 'SLICE-DEGRADE-1'
 const DEPT = 'DEPT-DEGRADE-1'
 const DATE = '2026-08-26'
+/** 34,200 s = 9.5 h, through `Hours` rather than hand-typed decimal arithmetic — the figure the
+ *  ONLINE row shows for this pair, so the two files agree on what 06:00→15:30 is worth. */
 const SUGGESTED_SECONDS = 34_200
 const SUGGESTED_TEXT = Hours.fromSeconds(SUGGESTED_SECONDS).toDecimalHours().toFixed(1) // '9.5'
+/** THE PROPOSAL, as the slice sends it: ISO INSTANTS composed in Amman (PD-272). What the
+ *  supervisor READS is the clock slice of each — `ammanClockOf` (`segment-rows.ts:66-69`). */
+const PROPOSED_IN = '2026-08-26T06:00:00+03:00'
+const PROPOSED_OUT = '2026-08-26T15:30:00+03:00'
+/** The same proposal as the CLOCKS a supervisor would type to produce it. */
+const PROPOSAL_CLOCKS = { in_at: '06:00', out_at: '15:30' } as const
+const PROPOSAL: SuggestedSegment = { in_at: PROPOSED_IN, out_at: PROPOSED_OUT, crosses_midnight: false }
+/** The supervisor's own clocks, in the shape `CaptureRowInput.segments` takes. */
+function draft(inAt: string, outAt: string, endsNextDay = false) {
+  return { in_at: inAt, out_at: outAt, ends_next_day: endsNextDay, starts_next_day: false }
+}
 
 function slice(overrides: Partial<SyncReferenceSliceResponse> = {}): SyncReferenceSliceResponse {
   return {
@@ -203,7 +228,7 @@ describe('readSlice() serves a stale slice rather than withholding the cohort (P
 })
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════
-// 3. the capture becomes commands — RED until capture.ts lands
+// 3. the capture becomes commands — the payload carries SEGMENTS, never seconds (PD-673 R1)
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 
 const CONTRACT_A = 'CNT-DEGRADE-A'
@@ -228,66 +253,115 @@ function build(rows: CaptureRowInput[], stale: boolean, extra: Partial<Parameter
   })
 }
 
-const untouched: CaptureRowInput = { employment_contract_id: CONTRACT_A, hours_text: SUGGESTED_TEXT, suggested_seconds: { seconds: SUGGESTED_SECONDS } }
-const edited: CaptureRowInput = { employment_contract_id: CONTRACT_B, hours_text: '6.5', suggested_seconds: { seconds: SUGGESTED_SECONDS } }
-const restUntouched: CaptureRowInput = { employment_contract_id: CONTRACT_REST, hours_text: null, suggested_seconds: null }
+const untouched: CaptureRowInput = {
+  employment_contract_id: CONTRACT_A,
+  segments: [draft(PROPOSAL_CLOCKS.in_at, PROPOSAL_CLOCKS.out_at)],
+  suggested_segments: [PROPOSAL],
+}
+const edited: CaptureRowInput = {
+  employment_contract_id: CONTRACT_B,
+  segments: [draft('08:00', '12:00')],
+  suggested_segments: [PROPOSAL],
+}
+const restUntouched: CaptureRowInput = { employment_contract_id: CONTRACT_REST, segments: null, suggested_segments: null }
 
 function entries(commands: SyncCommandInput[]) {
   return commands.filter((c): c is Extract<SyncCommandInput, { kind: 'manual_entry' }> => c.kind === 'manual_entry')
 }
 
 describe('buildCaptureCommands(): the outbox payload PD-140 shaped, and the stale half of «degrade, never refuse»', () => {
-  it('a FRESH slice, suggestion left as shown: one manual_entry on the totals path with accepted_suggestion true and no clock times', () => {
+  it('a FRESH slice, proposal left as shown: one manual_entry carrying the pair as HH:mm, accepted_suggestion true, and NO seconds at all', () => {
     const commands = build([untouched], false)
     const [entry] = entries(commands)
     expect(entry, 'no manual_entry was built for the untouched row').toBeTruthy()
     expect(entry!.payload).toMatchObject({
       contract_id: CONTRACT_A,
       entry_date: DATE,
-      seconds: { seconds: SUGGESTED_SECONDS },
+      // THE POINT OF THE WHOLE LANE: the queued payload IS the online request body, so a capture
+      // taken with no signal re-validates as a CLOCK PAIR rather than as a number of hours.
+      segments: [PROPOSAL_CLOCKS],
       accepted_suggestion: true,
-      suggested_seconds: { seconds: SUGGESTED_SECONDS },
+      suggested_seconds: null,
     })
-    expect(entry!.payload.in_at, 'PD-140/PD-12: an accepted suggestion has no clock times').toBeUndefined()
-    expect(entry!.payload.out_at).toBeUndefined()
+    expect(
+      'seconds' in entry!.payload,
+      'the queued capture still carries a DURATION — a man who clocked in at 06:00 and out at ' +
+        '15:30 was recorded as «9.5» and only ever re-validated as a number (PD-673 R1)',
+    ).toBe(false)
+    // The 24 h flag is sent only when it was set (R1), so a plain pair carries exactly two keys.
+    expect(segmentInputsSchema.safeParse(entry!.payload.segments).success).toBe(true)
     expect(entry!.reference_slice_id).toBe(SLICE_ID)
     expect(entry!.captured_at).toBe('2026-08-26T15:10:00+03:00')
+    // The 422 oracle: `manualEntrySchema` is what the server parses, reason rule included.
+    const asRequest = manualEntrySchema.safeParse(entry!.payload)
+    expect(asRequest.success, `the queued body would be refused with 422: ${JSON.stringify(asRequest.success ? null : asRequest.error.issues)}`).toBe(true)
   })
 
-  it('an EDITED row: seconds from Hours.fromDecimalHours(text), accepted_suggestion false, the shown suggestion still carried for the re-walk', () => {
+  it('an EDITED row: the supervisor\'s own clocks, accepted_suggestion false, the roster\'s numbers NOT carried beside them', () => {
     const [entry] = entries(build([edited], false))
     expect(entry!.payload).toMatchObject({
       contract_id: CONTRACT_B,
-      seconds: Hours.fromDecimalHours('6.5').toJSON(),
+      segments: [{ in_at: '08:00', out_at: '12:00' }],
       accepted_suggestion: false,
-      suggested_seconds: { seconds: SUGGESTED_SECONDS },
+      suggested_seconds: null,
       reason_code_id: 'RC-TYPED-MANUAL',
       note: 'تأكيد إدخال يدوي',
     })
+    expect(
+      'seconds' in entry!.payload,
+      'the totals arm is still on this path — the pair IS the record (PD-673 R1)',
+    ).toBe(false)
   })
 
-  it('refuses a typed manual row without a reason while still allowing an untouched fresh suggestion without one', () => {
+  it('refuses a typed manual row without a reason while still allowing an untouched fresh proposal without one', () => {
     expect(() => build([edited], false, { reasonCodeId: null })).toThrow('اختر سبب إدخال الدوام')
     expect(() => build([untouched], false, { reasonCodeId: null })).not.toThrow()
   })
 
-  it('a STALE slice with the same text as the suggestion: accepted_suggestion is FALSE and suggested_seconds is still carried (sync.ts:317-329)', () => {
+  it('a STALE slice with the same clocks as the proposal: accepted_suggestion is FALSE and the pair is queued anyway (sync.ts:317-319)', () => {
     const [entry] = entries(build([untouched], true))
-    expect(entry!.payload.accepted_suggestion, 'a stale reference cannot be «accepted» — the record is يدوي').toBe(false)
-    expect(entry!.payload.seconds).toEqual({ seconds: SUGGESTED_SECONDS })
-    expect(entry!.payload.suggested_seconds, 'the server re-walks against what the device SAW, stale or not').toEqual({ seconds: SUGGESTED_SECONDS })
+    expect(
+      entry!.payload.accepted_suggestion,
+      'a stale reference cannot be «accepted» — the record is يدوي whatever the clocks look like',
+    ).toBe(false)
+    // DEGRADE, NOT REFUSE: the same pair that went out fresh goes out stale. What degraded is
+    // the CLAIM (its origin), never the capture.
+    expect(entry!.payload.segments).toEqual([PROPOSAL_CLOCKS])
+    expect(entry!.payload.suggested_seconds).toBeNull()
+    expect(entry!.payload.reason_code_id, 'a stale row is a manual entry, so it carries the reason').toBe('RC-TYPED-MANUAL')
   })
 
-  it('an empty field is no command; a typed «0» is a recorded zero (INV-7)', () => {
-    const zero: CaptureRowInput = { employment_contract_id: CONTRACT_B, hours_text: '0', suggested_seconds: { seconds: SUGGESTED_SECONDS } }
-    const built = entries(build([restUntouched, zero, { ...untouched, hours_text: '' }], false))
-    expect(built.map((c) => c.payload.contract_id)).toEqual([CONTRACT_B])
-    expect(built[0]!.payload).toMatchObject({ seconds: { seconds: 0 }, accepted_suggestion: false })
+  it('a row with no complete pair is NO command: a rest day, a half-typed pair, and an emptied proposal', () => {
+    const halfTyped: CaptureRowInput = {
+      employment_contract_id: CONTRACT_B,
+      segments: [draft('08:00', '')],
+      suggested_segments: [PROPOSAL],
+    }
+    const emptiedProposal: CaptureRowInput = {
+      employment_contract_id: CONTRACT_A,
+      segments: [],
+      suggested_segments: [PROPOSAL],
+    }
+    const built = entries(build([restUntouched, halfTyped, emptiedProposal], false))
+    expect(
+      built,
+      'a half-typed pair or an untouched stale proposal queued a command — it was never written, ' +
+        'so the replay has nothing to re-validate',
+    ).toHaveLength(0)
   })
 
-  it('a row with no suggestion that was typed: suggested_seconds null, accepted false', () => {
-    const [entry] = entries(build([{ employment_contract_id: CONTRACT_REST, hours_text: '8', suggested_seconds: null }], false))
-    expect(entry!.payload).toMatchObject({ suggested_seconds: null, accepted_suggestion: false, seconds: Hours.fromDecimalHours('8').toJSON() })
+  it('a row with no proposal that was typed: suggested_seconds null, accepted false, the pair still sent', () => {
+    const [entry] = entries(build([{ employment_contract_id: CONTRACT_REST, segments: [draft('08:00', '12:00')], suggested_segments: null }], false))
+    expect(entry!.payload).toMatchObject({
+      segments: [{ in_at: '08:00', out_at: '12:00' }],
+      suggested_seconds: null,
+      accepted_suggestion: false,
+    })
+  })
+
+  it('a 24 h period is the ONLY spelling of a full day — equal clocks PLUS ends_next_day (R1)', () => {
+    const [entry] = entries(build([{ employment_contract_id: CONTRACT_B, segments: [draft('06:00', '06:00', true)], suggested_segments: null }], false))
+    expect(entry!.payload.segments).toEqual([{ in_at: '06:00', out_at: '06:00', ends_next_day: true }])
   })
 
   it('exactly one sheet_sign, LAST, addressed by (department_id, sheet_date), carrying signed_by and note', () => {
@@ -319,14 +393,26 @@ describe('buildCaptureCommands(): the outbox payload PD-140 shaped, and the stal
     expect(syncOutboxSchema.safeParse({ device_client_id: 'pwa-degrade-test', commands }).success).toBe(true)
   })
 
-  it('refuses to build a command the contract refuses — a text over 24 h or negative throws rather than poisoning the outbox', () => {
-    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '25', suggested_seconds: null }], false)).toThrow('تعذّر تجهيز أمر المزامنة')
-    expect(() => build([{ employment_contract_id: CONTRACT_A, hours_text: '-3', suggested_seconds: null }], false)).toThrow('تعذّر تجهيز أمر المزامنة')
-    expect(build([{ employment_contract_id: CONTRACT_A, hours_text: '24', suggested_seconds: null }], false)).toHaveLength(2)
+  it('refuses to build a command the contract refuses — a ZERO-LENGTH segment (equal clocks, no ends_next_day) throws rather than poisoning the outbox', () => {
+    // R1: `06:00`/`06:00` without the flag composes to a silent 86 400 s, and the contract calls
+    // it a zero-length claim. This is also the reason T-10's «غياب» button is GONE: it used to
+    // write a typed «0», and there is no segment spelling of a recorded zero.
+    expect(() => build([{ employment_contract_id: CONTRACT_A, segments: [draft('06:00', '06:00')], suggested_segments: null }], false)).toThrow('تعذّر تجهيز أمر المزامنة')
+    expect(() => build([{ employment_contract_id: CONTRACT_A, segments: [draft('06:00', '06:00', true), draft('08:00', '08:00')], suggested_segments: null }], false)).toThrow('تعذّر تجهيز أمر المزامنة')
+    expect(build([{ employment_contract_id: CONTRACT_A, segments: [draft('06:00', '06:00', true)], suggested_segments: null }], false)).toHaveLength(2)
   })
 
   it('never throws on a stale slice — capture always works (PRD §7.2)', () => {
     expect(() => build([untouched, edited, restUntouched], true)).not.toThrow()
+    // Two entries plus the sign: the rest day queues nothing because it was never written.
     expect(build([untouched, edited, restUntouched], true)).toHaveLength(3)
   })
+
+  it('the numbers the online screen shows and the clocks this file sends are the same day (9.5 h)', () => {
+    // The fixture pair's own worth, computed through `Hours` — never hand-typed — so a change to
+    // either file's golden number is a visible disagreement rather than a silent one.
+    expect(SUGGESTED_TEXT).toBe('9.5')
+    expect(SUGGESTED_SECONDS).toBe((15 * 60 + 30 - 6 * 60) * 60)
+  })
 })
+
