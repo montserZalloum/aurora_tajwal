@@ -1,0 +1,18 @@
+# Verified special cases
+
+These are source-backed examples outside the July Golden Case. Keep their records and outcomes separate from أحمد النجار - Training. Identities here are anonymized descriptions; use cited evidence IDs when tracing internally.
+
+| Case | What it teaches | Source evidence |
+|---|---|---|
+| Roster flip and transition days | A flip changes the future assignment segment and records transition days; don't model it as rewriting past attendance. | `docs/system-operational-map/learning/SCREENS/R-6 - Roster flip.md`; `SCREENS/R-11 - Transition days.md`. |
+| Temporary coverage (R-12) | Temporary coverage is branch-only in the map snapshot; verify current screen availability before teaching it as live. | `docs/system-operational-map/learning/STATE.md`; `COVERAGE-GAPS.md` (R-12 marked branch-only). |
+| Manual attendance | A manually entered or adjusted record has its own reason and review trail; don't reuse a raw-punch result as if it were manual. | `docs/system-operational-map/learning/SCREENS/T-8 - Attendance adjustments.md`; verify current implementation for behavior details. |
+| Missing or odd punches | In the July full-lifecycle QA run, separate aliases had incomplete or anomalous pairs; unresolved rows stayed pending and the run did not justify inventing a duration. | `qa/full-lifecycle-runs/2026-09-25-run-01/REPORT.md`, B11 checkpoint and [E2E-004](../../../../qa/full-lifecycle-runs/2026-09-25-run-01/issues/E2E-004.md); QA-E04 July 22 in `data/expected-values.md`. |
+| Out-of-roster work and acceptance | QA-E03 included four source-supported out-of-roster work dates. Supervisor acceptance made their hours payable as rest work; without acceptance payable rest hours were zero. This is not Ahmed's July evidence. | `qa/full-lifecycle-runs/2026-09-25-run-01/data/expected-values.md`, QA-E03; `data/C04-ot-resolution-progress.json`; `data/B09-out-of-roster-final-readonly-verification.txt`. |
+| OT authorization | Contract overtime eligibility is not a period authorization. QA run 01 left unauthorized OT unpaid and open for disposition. | `qa/full-lifecycle-runs/2026-09-25-run-01/REPORT.md`, E2E-007 and C04 T-7 evidence; `data/C04-ot-resolution-progress.json`. |
+| Holiday classification defect | E2E-004 found phantom holiday classification on overnight shifts in the QA run. The seeded July calendar had no holiday; verify the current fix and a real calendar date before teaching holiday pay. | `qa/full-lifecycle-runs/2026-09-25-run-01/issues/E2E-004.md`; `REPORT.md` findings. |
+| Payroll blocked by SS wage and override confusion | Four QA slips halted on missing registered wage; a period-close override cleared displayed items without creating a valid paid payroll result. This was not the Golden Case payroll. | `qa/full-lifecycle-runs/2026-09-25-run-01/issues/E2E-007.md`, `E2E-008.md`, `data/C01-ss-enrolment.json`, and `data/C04-p11-overrides.json`. |
+| Negative net | It is distinct from other halt causes; inspect the actual halt code before explaining or overriding. | `docs/system-operational-map/learning/CONCEPTS/Negative Net.md`; QA `issues/E2E-008.md` documents a misleading label for an SS-wage halt. |
+| Closed-period correction | Period close is a proposal/approval control and a reopened or corrected period follows its own version and audit path. Confirm the applicable state before describing reversibility. | `docs/system-operational-map/learning/SCREENS/P-11 - Period close.md`; `qa/full-lifecycle-runs/2026-09-25-run-01/REPORT.md`, C04 evidence. |
+
+Several entries point to code- or map-backed mechanics without a dedicated QA finding ID. Treat them as sources to verify, not as a claim that they were exercised in the July QA run.

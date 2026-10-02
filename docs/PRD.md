@@ -2195,7 +2195,7 @@ Every other screen in this catalog can be a row in a table for now. This one can
 | Layer | Encodes | How | Precedence |
 |---|---|---|---|
 | Value | payable hours | `font-mono`, LTR, 1 dp; blank = no record, `0` = a recorded zero (`PRD-INV-7` — these must never look alike) | always visible |
-| Background tint | day kind / status | absence red-50 · approved leave blue-50 · PH amber-50 · rest slate-50 · out-of-roster violet-50 | 1 |
+| Background tint | day kind / status | absence red-200 · approved leave sky-200 · PH amber-200 · rest slate-200 · out-of-roster violet-200 (owner, 27 Sep 2026: the -50s were indistinguishable) | 1 |
 | Corner mark | manual adjustment or override applied | 4 px triangle, top-inline-start | 2 |
 | Underline | source flag (`FR-ATT-11`) | solid = آلي · dashed = يدوي · dotted = مقترح · double = مرحّل | 3 |
 

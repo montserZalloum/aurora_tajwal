@@ -31,13 +31,13 @@ Written so an implementer with no other context can build a task from it. Sectio
 
 - Tasks are `P<n>-T<nn>`, sized for one implementer brief (≤ 2 h). Each has: title · owner (`orchestrator` or `implementer`) · wave · depends on · files (create/modify) · tests that must be green (paths) · definition of done · notes for the brief (the constraints to restate).
 - **Wave 0 is always `orchestrator`** (Opus 5): schema/migrations shape, contracts, failing tests, seeds. Later waves may fan out.
-- End with the **gate task** (`orchestrator`): run `gate.md`, record, hand off.
+- End with the **gate task** (`orchestrator`): run `gate.md` per ORCHESTRATION §9 (pre-walk checklist §9.1 first), record, hand off.
 
 ## `gate.md` — the acceptance checklist
 
 1. The PRD exit-gate text, verbatim.
 2. **Automated**: the exact test files (`api/test/gates/p<n>/…`, invariants, case ids) and the command (`pnpm gate:phase <n>`), each with what it proves.
-3. **Manual**: the checks a human or the orchestrator performs in the running app (screens on real data, states), numbered.
+3. **Manual**: the checks a human or the orchestrator performs in the running app (screens on real data, states), numbered. Each item names the **database it runs on** (a fresh isolated seeded DB, or `tajwal_dev` only for read-only or repeatable checks) and **any one-time state it consumes** (e.g. one posted batch per legal entity). The preamble lists every build step the walk needs (e.g. `pnpm -C app build:print`). When a ruling amends an item, the item is rewritten here before any walk (ORCHESTRATION §9.2 rule 1).
 4. **Performance** budgets from PRD §7.1 that apply, with the dataset.
 5. **Evidence to record** in `STATUS.md` (test counts, timings, hashes).
 

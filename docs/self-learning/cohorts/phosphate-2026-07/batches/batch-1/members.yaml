@@ -1,0 +1,11 @@
+# Batch 1 — input to tools/build_batch_oracle.py. Case IDs: ../../CASES.md
+batch: 1
+members:
+  - row: 44
+    cases: [C01, C04, C05, C06, C07, C08, C17]
+  - row: 51
+    cases: [C03, C04, C05, C09, C11, C13, C14, C17, C18, C19]
+  - row: 65
+    cases: [C02, C04, C09, C10, C12, C17, C26]
+  - row: 46
+    cases: [C01, C04, C05, C09, C10, C16, C17]

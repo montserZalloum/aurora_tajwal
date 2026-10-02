@@ -118,6 +118,7 @@ Module boundaries follow PRD §2.3 **exactly**: each module exposes one `index.t
 - Forms use React Hook Form + the Zod schema from `packages/contracts` (the same schema the API validates with).
 - Numbers still render through `<Num>`/`<Code>`; the API returns money as **strings** (`"576.9230"`), never JS numbers, and the client formats with the contracts' formatter.
 - Until a screen is wired, it keeps reading `packages/seed-data` (moved from `app/src/data`) so the prototype keeps working for client demos.
+- **Fix at the source, never in the presentation layer.** A screen renders the server's values as they arrive. When a value is wrong (a label carrying an internal key, a raw code where a name belongs, an id in a label), fix the data (a guarded data migration), the read (return the right field, e.g. the reason code's Arabic name), or the domain logic. Never strip, relabel, regex-guess or trim it in the client or in display SQL. A presentation workaround needs a documented reason in the review (P8-T18: three such fixes were sent back; ORCHESTRATION §9.2 rule 5).
 
 ## 7. Commit and task conventions
 

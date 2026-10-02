@@ -1,0 +1,17 @@
+# Golden Case: Training Operations, July 2026
+
+This is the default practical journey. **All names and identifiers below are fixed training identities, not real customer data.** The operational pattern and punch evidence are anonymized copies of one July 2026 source employee scenario; one QA run provides separate confirmation of system setup and exception behavior, not the same employee's observed outcome.
+
+Tajwal Training Co. (`TRAIN-CLIENT-001`) receives a staffing service under training commercial contract `TRAIN-CC-001`. One training site, Training Operations Site (`TRAIN-SITE-001`), contains department `TRAIN-DEPT-001` (قسم العمليات التدريبية). The employee, **أحمد النجار - Training** (`TRAIN-EMP-001`), is a blacksmith (`حداد`) on the 14-day B1 work cycle. His primary employment contract (`TRAIN-EC-001`) is intended permanent («دائم»), shift-based, overtime-eligible, starts 2026-06-01, and has no end date; the training source notes that the UI cannot store the contract-type field. His July assignment to `TRAIN-ROSTER-B1-2026-07` starts 2026-07-01.
+
+The cycle anchor is 2026-06-28: 6-hour shift, six 12-hour day shifts, another 6-hour shift, then six rest days. The 6-hour window 06:00–12:00 is an explicit teaching choice; source evidence establishes the duration, not its clock placement. July has 19 rostered workdays and 204 required hours. Badge `TRAIN-BADGE-001` and devices `TRAIN-DEV-001` / `TRAIN-DEV-002` represent the anonymized import mapping.
+
+The July file contains 59 raw punch rows (57 in July and two dated 2026-08-01) from two anonymized devices. It includes regular pairs, six worked rest days (July 6, 7, 8, 20, 21, 22), a long day (July 15), and an unusual three-event sequence on July 12. The journey imports and reviews those records, classifies attendance, accepts worked rest days through the appropriate review, and records unauthorized overtime as unpaid while its review items remain visible. The payroll section teaches the expected calculation; it does not assert that this employee's payroll was processed in QA.
+
+Use [CUSTOMER](CUSTOMER.md), [SITE](SITE.md), [EMPLOYEE](EMPLOYEE.md), [ATTENDANCE](ATTENDANCE.md), and [PAYROLL](PAYROLL.md) for the steps. The evidence map and assumptions are in [SOURCE-MAPPING](SOURCE-MAPPING.md) (maintainer-only). July contains no verified public holiday; see [SPECIAL-CASES](SPECIAL-CASES.md) for separate verified exceptions.
+
+## Journey coverage
+
+Client → Commercial Contract → Site → Department → Job → Employee → Employment Contract → Shift/Cycle/Pattern → Assignment → Punches → Attendance → Classification → Payroll. The July source covers the operating shape through payroll expectation. The commercial price/rate, 6-hour clock placement, and teaching salary are training values. Independent QA evidence verifies several UI and exception mechanics, but those QA identities and transactions are separate; do not combine their outcomes with Ahmed's record.
+
+Relevant references: [[A-1 - Clients & commercial contracts]], [[A-2 - Sites & departments]], [[E-3 - Employment contracts]], [[R-1 - Shift types]], [[R-2 - Cycle definitions]], [[R-3 - Pattern register]], [[R-5 - Assignment timeline]], [[T-5 - Attendance import]], [[T-6 - Punch inspector]], [[T-1 - Monthly attendance grid]], [[P-2 - Payroll run]], [[P-4 - Payslip]], [[Commercial Contract]], [[Client and Site]], [[Employment Contract]], [[Shift]], [[Cycle]], [[Work Pattern]], [[Roster Assignment]], [[Attendance Pairing]], [[Attendance Record]], [[Classification]], [[Payroll Run]].

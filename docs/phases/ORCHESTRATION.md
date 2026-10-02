@@ -17,12 +17,14 @@ This file is binding for every implementation session. It exists so the model po
 | Role | Who | Does | Never does |
 |---|---|---|---|
 | **Orchestrator** | **Opus 5** at max effort (the session model, by the owner's decision — PD-16) | Reads the phase folder, writes contracts (Zod schemas, migrations' shape, API signatures), writes the **failing tests first**, writes each brief, dispatches, reviews every diff, re-runs every gate, commits, updates `STATUS.md` | Trusts an implementer's self-report; lets an implementer commit; skips a gate because "it looked fine" |
-| **Primary implementer** | **Sonnet 5** (`model: "sonnet"`) at the session's effort, in-harness: the Agent tool, or `agent(..., {model: 'sonnet'})` inside a Workflow script (PD-98, 3 Sep 2026) | Makes the failing tests green inside one bounded brief; leaves the work uncommitted | Commits; expands scope; touches files outside the brief's list |
+| **Primary implementer** | **Codex `gpt-6-luna` at `max` effort (no sol models, owner 30 Sep 2026)** via the `codex-delegate` relay (the owner's rule, 28–29 Sep 2026; §9.2 rule 8) — for implementation, fix and walk lanes. Sonnet 5 in-harness (PD-98) remains available when the owner asks for it | Makes the failing tests green inside one bounded brief (or walks the gate items it is given); leaves the work uncommitted | Commits; expands scope; touches files outside the brief's list |
 | **Fallback implementer** | **The orchestrator (Opus 5), directly** | Takes the task when a lane stalls, returns work that does not survive §2.4, or turns out to carry money risk the brief cannot bound | Lets a stalled lane's partial work land unreviewed because "it was nearly there" |
 | **Verifier for money code** | The orchestrator (Opus 5), directly | Reviews every line that touches `Money`, `Hours`, classification buckets, rule resolution, truncation, or a `CHECK` constraint | Delegates the review of money code to any implementer |
 
 The orchestrator model is **Opus 5** by the owner's decision (2 Sep 2026, PD-16). The primary
-implementer is **Sonnet 5** by the owner's decision (3 Sep 2026, PD-98). The roles are defined by
+implementer was **Sonnet 5** by the owner's decision (3 Sep 2026, PD-98). From phase 7 onward the lanes
+ran on Codex through `codex-delegate`, and on 29–30 Sep 2026 the owner set per-lane choice between **`gpt-6-luna` `high` and `max`** (no sol models) as
+the default (§9.2 rule 8). The roles are defined by
 function, not by model: if the owner later runs a session on Fable, or puts Kimi back in the lane
 (Appendix A), nothing else in this file changes.
 
@@ -49,6 +51,10 @@ pnpm -C api test -- test/invariants/inv-10.spec.ts           # one cheap real fi
 > this command runs only `inv-10.spec.ts`.
 
 If the previous phase's `gate.md` has not been re-run this session, §6's step 3 comes first.
+
+Before a **long-running** lane (a full suite, a walk, a fix round), the stricter check in §9.2 rule 7 applies:
+every database the lane uses exists and migrates/seeds, the ports are free, and every run script has been
+dry-run. A test DB is not created by the runner: `psql … -c "create database <name>"` first.
 
 ### 2.2 Dispatch
 
@@ -167,6 +173,7 @@ types it changes.
 | Every test in a file is red with a connection error | `pnpm db:up && pnpm db:migrate`. A lane that reports "156 failed" against a down Postgres has reported nothing. |
 | `pnpm gate:phase <n>` prints a header naming one directory and runs the whole suite | Fixed in P2-T03; if it recurs, `scripts/gate-phase.mjs` lost its filter again. |
 | A migration another running lane depends on has not landed | §5: waves never cross a schema boundary. Serialize. |
+| `database "<name>" does not exist` / `No test files found` at the start of a run | The run's DB was never created, or its spec list is empty (which runs the WHOLE suite). Stop it, create the DB, fix the list, relaunch — §9.2 rule 7. |
 
 ## 5. The task loop
 
@@ -180,7 +187,7 @@ for task in tasks.md (wave order):
     land:         commit "P<n>-T<nn>: <summary>"
     STATUS.md:    task row → done + hash
 after the last task:
-    orchestrator: run gate.md top to bottom, record the output in STATUS.md
+    orchestrator: run gate.md top to bottom per §9 (pre-walk checklist §9.1 first), record the output in STATUS.md
     orchestrator: write the handoff paragraph in STATUS.md (what is done, what is open, what the next phase must know)
 ```
 
@@ -208,7 +215,7 @@ under 15 agents.
 
 **End**
 
-1. `gate.md` run in full; output pasted into `STATUS.md`.
+1. `gate.md` run in full per §9 — the §9.1 checklist ticked before the first walk lane; output pasted into `STATUS.md`.
 2. Phase row → `done` (or `partial` with the last green task named).
 3. Handoff paragraph: what the next phase inherits, any deviation from `spec.md` and why, any parameter left `unconfirmed`.
 4. Final commit. Nothing is pushed unless the user asked.
@@ -249,9 +256,121 @@ End with: (1) what changed and why, (2) files touched, (3) gate outcomes with co
 
 ## 8. Costs and pacing
 
-- A Sonnet 5 lane at max effort is slow per task; size tasks to ≤ 2 hours of implementer time and keep three lanes busy rather than one.
+- A lane at max effort is slow per task (P8: Codex `gpt-6-luna`/`max` took 2.5–3 h per walk round, 30–100 min per fix round); pick luna/high or luna/max per task (§9.2 rule 8), size tasks to ≤ 2 hours of implementer time and keep three lanes busy rather than one.
 - **Every lane costs Claude budget now.** The old policy had a free primary (Kimi quota) and a paid fallback; PD-98 removes that distinction. The *Implementer log* in `STATUS.md` is what tells the owner how much of a phase Sonnet actually delivered against how much the orchestrator had to take back.
 - The orchestrator's own time goes to contracts, tests, money-code review and gates. If the orchestrator finds itself implementing CRUD, it is doing the implementer's job — write a brief instead.
+
+## 9. The phase gate and its manual walk
+
+Binding for every gate task (`P<n>-T<last>`) and for any QA walk run with lanes (`qa/`). Written after
+P8-T18 (29 Sep 2026), which took about 13½ hours: three walk rounds and five fix rounds, where one walk
+round and three fix rounds should have been enough. The time went to avoidable process mistakes, not to
+the walk itself:
+
+- the first walk ran on gate wording that the rulings had already amended, so 6 of its 16 findings were
+  its own errors;
+- it hit its 3-hour watchdog before writing a report;
+- it used up tajwal_dev's one posted migration batch per legal entity, which blocked the rerun;
+- independent scopes ran one after another;
+- three fixes hid bad data on the screen instead of fixing it at the source;
+- the setup mistakes (Postgres down, a test DB never created, a zsh script error) surfaced only
+  mid-run.
+
+**The walk stays, at full rigour.** In that same gate it found six real product defects that a fully
+green automated suite had missed:
+- PDF export failed in every running server (the print-bundle path resolved only from source, not from
+  the build);
+- the E-9 reconciliation step could not be done at all (installments could not be re-keyed);
+- the schedule recipient picker was empty for the role that creates schedules;
+- a voided override stayed in RP-3's chase list;
+- RP-4 could not list events by actor;
+- a scheduled report's result was unreachable (RP-2 history rows could not be opened).
+
+The rules below make the walk cheaper; none of them makes it lighter. Never drop, shorten or replace a
+manual gate item with an automated one because a walk is slow.
+
+### 9.1 Pre-walk checklist — tick every line before the first walk lane is launched
+
+Copy it into the gate's `STATUS.md` section with one line of evidence per box.
+
+- [ ] **Gate text is final.** Every ruling and amendment that changes a `gate.md` item has been applied to
+      `gate.md` itself and committed, including the preamble (e.g. build steps). The brief points at that
+      commit.
+- [ ] **Rulings are quoted.** For every gate item whose expected behaviour a ruling changed, the walk brief
+      quotes the ruling id and the exact expected wording, and says which actor, route and oracle to use.
+- [ ] **Database strategy is chosen, per item.** For each item: which DB it runs on (a fresh isolated seeded
+      DB, or `tajwal_dev` only for read-only or repeatable checks), and who creates, migrates and seeds it
+      before launch.
+- [ ] **One-time and destructive state is listed.** Every step that consumes irreversible state (one posted
+      batch per legal entity, a period close, a single-use token, a posted payment file, a migration that
+      can be applied only once), the DB it consumes it on, and how a rerun gets a fresh copy.
+- [ ] **Independent scopes are split into parallel lanes.** Read-only and reporting items go in one lane;
+      each state-changing scope gets its own lane and its own isolated DB. Only items that truly depend on
+      another item's result are serialized.
+- [ ] **The environment is healthy.** §9.2 rule 7 was run, and its output is pasted.
+- [ ] **The report destination exists.** An evidence folder and a `REPORT.md` skeleton per lane (item table
+      pre-filled with PENDING rows) exist, and the brief says to update it after every item.
+- [ ] **Model and effort are chosen.** They follow §9.2 rule 8, and any exception is written down with its
+      reason.
+
+### 9.2 Rules
+
+1. **Finalize the gate wording before any walk.** Apply every ruling and gate correction to `gate.md`
+   first (a ruling that says «T18 edits gate.md» means *before* the walk, not after it). A walk lane
+   reads `gate.md` literally, so an outdated line produces a confident, wrong finding. Where a ruling
+   changed an expectation (actor, route, oracle, figure), the brief quotes the ruling id and the new
+   wording.
+2. **Use isolated seeded databases for destructive or one-time workflows.** `tajwal_dev` is the owner's
+   database and holds one-time state that a walk can use up (P8: one posted opening-balance batch per
+   legal entity, PD-606). Before the walk, find every such constraint in the rulings and PDs. Run any
+   item that consumes one on a freshly migrated and seeded isolated DB (e.g. `tajwal_qa_p<n>gate`)
+   from the first round, so a rerun is a re-seed, not a blocker. `tajwal_dev` is acceptable only for
+   read-only or repeatable checks, and only when the owner has agreed to it.
+3. **Parallelize independent walk scopes.** Reporting and read-only checks, and each state-changing scope,
+   run in separate lanes at the same time, each state-changing lane on its own isolated DB and its own
+   api/app ports. Don't serialize work that doesn't depend on another lane's result; the orchestrator
+   reviews reports as they land.
+4. **Walk lanes record findings continuously.** The brief tells the lane to create `REPORT.md` first and
+   update it after every item (status, evidence paths, observed values, findings), and states a time box
+   shorter than the relay watchdog. A lane that times out must leave a usable report on disk. (P8 r1
+   lost its findings to the 3 h watchdog and needed a recovery round.)
+5. **Fix defects at the source.** A fix never hides invalid data or a domain defect in the presentation
+   layer: no client-side stripping or relabelling of server values, no regex guesses for labels, no
+   SQL that trims stored text to make a label look right. Fix the data (a guarded data migration), the
+   read (return the right field) or the domain logic. The exception is a documented reason recorded in
+   the review. The orchestrator reviews every fix round for root-cause correctness *before* launching
+   another walk round (P8: three fixes were sent back for exactly this — CONVENTIONS §6).
+6. **Avoid unnecessary full walk reruns.** After a fix, rerun the smallest scope that proves it: the
+   spec with its red proof, then only the gate items the fix touched. Repeat the full walk only when
+   the gate requires it, or when the change could reach unrelated areas (shared seed, auth, a
+   migration many screens read). Each rerun brief lists the items that already passed and must not be
+   walked again.
+7. **Check the environment before execution, and fail fast.** Before any long-running lane:
+   - Docker and Postgres are up (`pnpm db:up`).
+   - Every DB the lanes will use exists, and `db:migrate` and `db:seed` succeed on it (run them;
+     don't assume).
+   - The dev seed runs cleanly on `tajwal_dev` if any item uses it.
+   - `pnpm -C app build:print` succeeds when an item exports PDF.
+   - Every helper or run script is validated with a trivial dry run: the file list is non-empty (an
+     empty list runs the whole suite) and zsh parses it.
+   - The chosen ports are free.
+
+   A setup failure found at minute 90 of a lane costs the whole lane.
+8. **Model defaults.** Pick the Codex model per lane (owner, 29–30 Sep 2026; `.claude/skills/tajwal-qa-orchestration/SKILL.md` §1):
+   `gpt-6-luna`/`high` for routine walk and fix work that follows an existing pattern; `gpt-6-luna`/`max`
+   for new flows, unfamiliar code, product-vs-harness diagnosis and money-semantics fixes. **No sol models**
+   (`gpt-6.1-sol` is refused on the owner's ChatGPT account; `gpt-6-sol` is dropped). luna/max is slow per
+   task (P8: 2.5–3 h per walk round, 30–100 min per fix round), so size its tasks small; escalate a stuck
+   luna/high lane to luna/max on the same thread. Write the choice and its reason in the brief and the STATUS line.
+9. **Preserve the value of the walk.** The walk is the gate's check against a suite that is green but
+   wrong. Its findings still go through §2.5 C: rule each one against the rulings before briefing a
+   fix, since some findings are the walk's own errors. Its time box and parallelism change; its item
+   list does not.
+
+Relay mechanics that make these rules work: launch every relay detached (`nohup … & disown`), with
+`--sandbox danger-full-access` when a lane runs api specs or a server. Send a delta brief to the same
+thread with `--session <threadId>`. Give each lane its own `TEST_DATABASE_URL`, and never run two
+vitest runs on one base name at once.
 
 ---
 

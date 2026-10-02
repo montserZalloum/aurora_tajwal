@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>دليل مقدّم الديمو | تجوال</title>
+  <style>
+    :root {
+      --ink: #17243b;
+      --muted: #607089;
+      --line: #dbe4f0;
+      --paper: #fff;
+      --wash: #f3f6fb;
+      --blue: #2259bd;
+      --blue-soft: #edf4ff;
+      --green: #08785e;
+      --green-soft: #e8f7f1;
+      --amber: #975a08;
+      --amber-soft: #fff5df;
+      --red: #a33a3a;
+      --red-soft: #fff0ee;
+      --shadow: 0 10px 28px rgba(25, 48, 83, .07);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--wash); }
+    body { margin: 0; color: var(--ink); background: var(--wash); line-height: 1.65; }
+    button, input { font: inherit; }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .ltr, code, .number, time { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+    code, .pill-code {
+      direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%;
+      overflow-wrap: anywhere; color: #203b67; font: 650 .88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .shell { width: min(1500px, 100%); margin: auto; padding: 22px; }
+    .hero {
+      overflow: hidden; position: relative; border-radius: 24px; padding: clamp(22px, 4vw, 42px);
+      background: linear-gradient(125deg, #102746, #1d4f91 72%, #2d6fa5); color: #fff; box-shadow: var(--shadow);
+    }
+    .hero::after { content: ""; position: absolute; width: 310px; height: 310px; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; inset: -150px auto auto -35px; box-shadow: 0 0 0 36px rgba(255,255,255,.035), 0 0 0 72px rgba(255,255,255,.025); }
+    .hero-inner { position: relative; z-index: 1; max-width: 990px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; color: #e5efff; font-size: .82rem; }
+    h1 { margin: 15px 0 9px; font-size: clamp(1.8rem, 4vw, 3rem); line-height: 1.2; letter-spacing: -.035em; }
+    .hero p { margin: 0; max-width: 760px; color: #e5efff; font-size: 1.04rem; }
+    .hero-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+    .hero-stat { min-width: 0; padding: 11px 13px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); border-radius: 13px; }
+    .hero-stat small { display: block; color: #c5d7f1; font-size: .76rem; }
+    .hero-stat strong { display: block; margin-top: 3px; font-size: .97rem; overflow-wrap: anywhere; }
+    .hero-alert { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; padding: 12px 14px; border: 1px solid rgba(255,224,164,.5); background: rgba(255,244,220,.12); border-radius: 14px; color: #fff4dc; }
+    .hero-alert b { color: #fff; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin: 16px 0 20px; }
+    .tool-button, .copy-button {
+      cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 8px 12px; font-weight: 700;
+    }
+    .tool-button:hover, .copy-button:hover { border-color: #9eb6d9; background: #f8fbff; }
+    .tool-button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .tool-button.primary:hover { background: #174b9f; }
+    .progress-wrap { margin-inline-start: auto; min-width: 190px; flex: 1; max-width: 320px; }
+    .progress-head { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .82rem; }
+    progress { width: 100%; height: 9px; border: 0; border-radius: 99px; overflow: hidden; appearance: none; }
+    progress::-webkit-progress-bar { background: #e1e9f3; border-radius: 99px; }
+    progress::-webkit-progress-value { background: linear-gradient(90deg, #2563eb, #10a47b); border-radius: 99px; }
+    progress::-moz-progress-bar { background: #2563eb; border-radius: 99px; }
+    .layout { display: grid; grid-template-columns: 255px minmax(0, 1fr); gap: 19px; align-items: start; }
+    .rail { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow: auto; padding: 16px; border: 1px solid var(--line); background: var(--paper); border-radius: 18px; box-shadow: var(--shadow); }
+    .rail h2 { margin: 0 0 10px; font-size: .94rem; }
+    .rail ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
+    .rail a { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 9px; color: #4e607a; font-size: .82rem; line-height: 1.4; }
+    .rail a:hover, .rail a.active { color: #154b9f; background: var(--blue-soft); text-decoration: none; }
+    .rail-num { min-width: 27px; color: #8090a7; font: 700 .72rem ui-monospace, Menlo, monospace; }
+    main { min-width: 0; }
+    .section-card, .step {
+      margin-bottom: 16px; padding: clamp(16px, 2.4vw, 25px); background: var(--paper);
+      border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); scroll-margin-top: 16px;
+    }
+    .section-card h2 { margin: 0 0 10px; font-size: 1.35rem; }
+    .section-card h3 { margin: 16px 0 7px; font-size: 1rem; }
+    .section-card p { margin: 7px 0; color: #43536c; }
+    .section-card ul { margin: 5px 0; padding-inline-start: 22px; }
+    .section-card li { margin: 5px 0; }
+    .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .mini-card { padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: #fbfdff; }
+    .mini-card h3 { margin: 0 0 6px; color: #24446e; }
+    .mini-card p, .mini-card li { font-size: .9rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: #edf2fa; color: #425674; font-size: .78rem; font-weight: 750; }
+    .step { padding-top: 0; overflow: clip; }
+    .step-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 17px 0 14px; border-bottom: 1px solid #e8edf5; }
+    .step-title { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+    .step-number { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 12px; color: #fff; background: var(--blue); font: 800 .88rem ui-monospace, Menlo, monospace; }
+    .panel.goal h4, .result h3 { margin: 8px 0 5px; color: #314a6d; font-size: .86rem; font-weight: 850; }
+    .step h2 { margin: 0; font-size: clamp(1.08rem, 2vw, 1.36rem); line-height: 1.35; }
+    .step-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 5px; color: var(--muted); font-size: .79rem; }
+    .account-tag { padding: 3px 8px; color: #293f5d; background: #eef2f8; border-radius: 999px; font-weight: 750; }
+    .done { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 7px 9px; border: 1px solid var(--line); border-radius: 11px; color: #4f6077; font-size: .82rem; cursor: pointer; }
+    .done input { width: 17px; height: 17px; accent-color: var(--green); }
+    .step-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(290px, .95fr); gap: 14px; padding-top: 15px; }
+    .panel { min-width: 0; padding: 14px; border: 1px solid #e5ebf3; border-radius: 13px; background: #fcfdff; }
+    .panel h3 { margin: 0 0 8px; font-size: .95rem; color: #2b4263; }
+    .panel p { margin: 5px 0; }
+    .brief { background: #f3f7ff; border-color: #d7e4fa; }
+    .brief p { color: #283f62; font-size: .97rem; }
+    .goal { background: #f9fbff; }
+    .values { grid-column: 1 / -1; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid #e8edf4; text-align: right; vertical-align: top; }
+    th { color: #586a83; font-size: .78rem; background: #f7f9fc; }
+    tbody tr:last-child td { border-bottom: 0; }
+    td:first-child { width: 25%; color: #40516a; font-weight: 700; }
+    .value-wrap { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .source-tag, .demo-tag { display: inline-block; white-space: nowrap; padding: 2px 7px; border-radius: 999px; font-size: .7rem; font-weight: 800; }
+    .source-tag { color: #28604f; background: #e7f4ed; }
+    .demo-tag { color: #88570d; background: #fff1d1; }
+    .copy-button { padding: 2px 7px; border-radius: 7px; font-size: .72rem; color: var(--blue); }
+    .steps-list { margin: 0; padding-inline-start: 22px; }
+    .steps-list li { margin: 6px 0; }
+    .say {
+      margin-top: 12px; padding: 12px 14px; border-inline-start: 4px solid #2b69cf;
+      border-radius: 10px; background: var(--blue-soft); color: #24436e;
+    }
+    .say strong { display: block; margin-bottom: 3px; color: #1d4e9b; font-size: .79rem; }
+    .result { margin-top: 12px; padding: 12px 14px; border: 1px solid #d3e8df; border-radius: 12px; background: #f5fcf8; }
+    .result.warning { border-color: #f2d89f; background: #fffaf0; }
+    .result ul { margin: 7px 0 0; padding-inline-start: 21px; }
+    .result li { margin: 4px 0; }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 9px;
+      border-radius: 999px; font-size: .74rem; font-weight: 850; line-height: 1.45;
+    }
+    .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status.ui { color: #087458; background: #e4f6ee; }
+    .status.source { color: #285aa1; background: #eaf2ff; }
+    .status.unverified { color: #8c560a; background: #fff1d1; }
+    .next { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 13px; padding-top: 11px; border-top: 1px dashed var(--line); color: var(--muted); font-size: .85rem; }
+    .next b { color: #344b6d; white-space: nowrap; }
+    .next-link { margin-inline-start: auto; padding: 3px 8px; border-radius: 8px; background: #edf2fa; white-space: nowrap; font-weight: 800; }
+    .fixed-index { display: none; }
+    .source-note { margin-top: 13px; }
+    details { border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+    details + details { margin-top: 9px; }
+    summary { cursor: pointer; padding: 12px 14px; color: #29466c; font-weight: 800; }
+    details[open] summary { border-bottom: 1px solid var(--line); }
+    .details-body { padding: 12px 15px 15px; color: #485a73; }
+    .details-body p:first-child, .details-body ul:first-child { margin-top: 0; }
+    .details-body p:last-child, .details-body ul:last-child { margin-bottom: 0; }
+    .notice { padding: 12px 14px; border: 1px solid #f1d599; border-radius: 12px; background: var(--amber-soft); color: #765016; }
+    .notice.red { border-color: #efc3bd; background: var(--red-soft); color: #773636; }
+    .checks { display: grid; gap: 8px; padding: 0; list-style: none; }
+    .checks label { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; }
+    .checks input { margin-top: 5px; flex: 0 0 auto; accent-color: var(--green); }
+    .foot { padding: 16px 4px 4px; color: #718097; text-align: center; font-size: .78rem; }
+    #copy-live { min-height: 1.4em; color: var(--green); font-size: .82rem; font-weight: 750; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .rail { position: static; max-height: none; }
+      .rail ol { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .rail a { font-size: .76rem; }
+      .columns { grid-template-columns: 1fr; }
+      .fixed-index { display: block; position: fixed; z-index: 20; inset: auto 14px 14px auto; padding: 9px 12px; border-radius: 999px; color: #fff; background: #173f73; box-shadow: 0 4px 16px rgba(0,0,0,.18); font-weight: 800; }
+    }
+    @media (max-width: 720px) {
+      .shell { padding: 11px; }
+      .hero { border-radius: 18px; }
+      .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .step-grid { grid-template-columns: 1fr; }
+      .values { grid-column: auto; }
+      .step-head { flex-direction: column; }
+      .done { align-self: flex-start; }
+      .rail ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      td:first-child { width: 32%; }
+      th, td { padding: 7px 6px; }
+      .progress-wrap { margin-inline-start: 0; flex-basis: 100%; max-width: none; }
+    }
+    @media print {
+      body { background: #fff; }
+      .shell { width: 100%; padding: 0; }
+      .hero, .section-card, .step, .rail { box-shadow: none; }
+      .layout { display: block; }
+      .rail, .toolbar, .done, .copy-button { display: none !important; }
+      .step, .section-card { break-inside: avoid; }
+      details:not([open]) > :not(summary) { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="hero" id="top">
+      <div class="hero-inner">
+        <span class="eyebrow">دليل مقدّم العرض · تجوال · <bdi dir="ltr">Tajwal</bdi></span>
+        <h1>من إنشاء العميل إلى شهر موظف واحد</h1>
+        <p>قصة واحدة قصيرة: نعرّف الجهة والموقع، نسجل موظفاً تجريبياً، نربط معرف البصمة، نستورد حركات المصدر، وبعدين نراجع يومين وشهر الحضور.</p>
+        <div class="hero-grid" aria-label="ملخص السيناريو">
+          <div class="hero-stat"><small>العميل / الموقع</small><strong>الفوسفات / الشيدية <span class="demo-tag">للديمو</span></strong></div>
+          <div class="hero-stat"><small>الموظف المعروض</small><strong>سامي العمري (ديمو)</strong></div>
+          <div class="hero-stat"><small>شهر العرض</small><strong><bdi class="number" dir="ltr">2026-07</bdi></strong></div>
+          <div class="hero-stat"><small>معرّف الجهاز</small><strong><bdi class="number" dir="ltr">35</bdi> · <bdi class="number" dir="ltr">BRMC225360022</bdi></strong></div>
+        </div>
+        <div class="hero-alert">
+          <span aria-hidden="true">●</span>
+          <div><b>نقطة للعرض:</b> أوقات الـ30 حركة محفوظة زي ما وردت بالمصدر. الاسم المعروض مستعار، والعقد والأجر والموقع التفصيلي والشفت والدورة إعدادات ديمو. <span class="status source">متوقَّع من المصدر/الكود</span></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="toolbar" aria-label="أدوات الدليل">
+      <a class="tool-button primary" href="assets/Transaction_July_2026_E35_demo.xlsx" download>نزّل ملف الاستيراد</a>
+      <button class="tool-button" type="button" id="reset-progress">صفّر علامات الإنجاز</button>
+      <span id="copy-live" aria-live="polite"></span>
+      <div class="progress-wrap">
+        <div class="progress-head"><span>تقدّم الخطوات</span><span id="progress-count">0 من 15</span></div>
+        <progress id="progress" max="15" value="0">0%</progress>
+      </div>
+    </div>
+
+    <div class="layout">
+      <nav class="rail" id="guide-index" aria-label="فهرس الدليل">
+        <h2>فهرس سريع</h2>
+        <ol>
+          <li><a href="#before"><span class="rail-num">00</span><span>قبل الديمو</span></a></li>
+          <li><a href="#s1"><span class="rail-num">01</span><span>العملاء والعقود التجارية</span></a></li>
+          <li><a href="#s2"><span class="rail-num">02</span><span>المواقع والأقسام</span></a></li>
+          <li><a href="#s3"><span class="rail-num">03</span><span>المسميات الوظيفية</span></a></li>
+          <li><a href="#s4"><span class="rail-num">04</span><span>أجهزة البصمة</span></a></li>
+          <li><a href="#s5"><span class="rail-num">05</span><span>أنواع الشفتات</span></a></li>
+          <li><a href="#s6"><span class="rail-num">06</span><span>تعريفات الدورات</span></a></li>
+          <li><a href="#s7"><span class="rail-num">07</span><span>سجل الأنماط</span></a></li>
+          <li><a href="#s8"><span class="rail-num">08</span><span>التسجيل الميداني والاعتماد</span></a></li>
+          <li><a href="#s9"><span class="rail-num">09</span><span>سجل الموظفين</span></a></li>
+          <li><a href="#s10"><span class="rail-num">10</span><span>ربط وإدارة العقود</span></a></li>
+          <li><a href="#s11"><span class="rail-num">11</span><span>ربط معرّفات البصمة</span></a></li>
+          <li><a href="#s12"><span class="rail-num">12</span><span>خط زمن الإسنادات</span></a></li>
+          <li><a href="#s13"><span class="rail-num">13</span><span>وحدة استيراد البصمة</span></a></li>
+          <li><a href="#s14"><span class="rail-num">14</span><span>فاحص البصمات</span></a></li>
+          <li><a href="#s15"><span class="rail-num">15</span><span>شهر الموظف الواحد</span></a></li>
+          <li><a href="#sources"><span class="rail-num">+</span><span>المصادر والملاحظات</span></a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <section class="section-card" id="before">
+          <h2>قبل الديمو</h2>
+          <p>جهّز الدخول والملف، وبعدها بننشئ السجلات الأساسية قدّام العميل. نتائج الواجهة اللي بالدليل من تمرين معزول؛ شاشة 5173 ما انفتحت خلال التحقق.</p>
+          <div class="notice red blocker" role="alert">
+            <span class="status unverified">غير مُتحقَّق</span>
+            <b>توقّف قبل الحفظ أو الاستيراد على 5173:</b> فحص قراءة بتاريخ <bdi dir="ltr">27/09/2026</bdi> وجد رموزاً وقيماً من هذا الدليل موجودة مسبقاً في <bdi dir="ltr">tajwal_dev</bdi>، منها العميل والموقع والقسم والمسمى والشفت والدورة والسيريال <bdi dir="ltr">BRMC225360022</bdi>. واسم ملف الرفع نفسه موجود في دفعة مكتملة بالـSHA-256 الحالي. اللاحقة <bdi dir="ltr">-2</bdi> تحل تعارض الأكواد فقط؛ ما بتحل تعارض السيريال أو تكرار محتوى الملف. لا تحذف ولا تعيد استيراد سجلات مشتركة. لازم صاحب البيئة يجهّز مساراً جديداً متماسكاً ويحسم التكرارات قبل ما تنعرض القصة.
+          </div>
+          <div class="columns">
+            <article class="mini-card">
+              <h3>لازم يكون جاهز</h3>
+              <ul>
+                <li>افتح بيئة العرض: <code>http://localhost:5173</code>.</li>
+                <li>مفاتيح الحسابات التجريبية الأربعة موجودة في <code>.env</code> الجذر؛ على 5173 اضغط «دخول كمشرف عام (تجريبي)» لـ<bdi dir="ltr">U-152</bdi> أو «دخول كموارد بشرية (تجريبي)» لـ<bdi dir="ltr">U-133</bdi>. إذا ما ظهرت الأزرار، خلّي «النطاق» = «طاقم تجوال»، واكتب <bdi dir="ltr">U-152</bdi> أو <bdi dir="ltr">U-133</bdi> في «اسم المستخدم» وكلمة السر المعتادة لبيئة التطوير في «كلمة المرور».</li>
+                <li>لما تبدّل الحساب: من «ملف» اضغط «تسجيل الخروج»، وبعدها ادخل بالحساب الثاني. خلّي «النطاق» دايماً «طاقم تجوال».</li>
+                <li>تأكد إن قالب <bdi>BioTime export — نظامي · XLSX</bdi> وبروفايل الموقع «الفوسفات — شفتات — PHOSPHATE» ظاهرين للاختيار.</li>
+                <li>استخدم ملف الاستيراد المرفق فقط: <a href="assets/Transaction_July_2026_E35_demo.xlsx" download><code>assets/Transaction_July_2026_E35_demo.xlsx</code></a>. لا ترفع المصنف الكامل اللي فيه سجلات موظفين آخرين.</li>
+              </ul>
+              <span class="status unverified">غير مُتحقَّق</span>
+              <p>أزرار الدخول التجريبي مصدرها متغيرات Vite في ملف الجذر؛ الحسابات والقالب والبروفايل فُحصوا بقراءات فقط. تسجيل الدخول على <bdi dir="ltr">5173</bdi> غير مُتحقَّق.</p>
+            </article>
+            <article class="mini-card">
+              <h3>رح ننشئه قدّام العميل</h3>
+              <p>بعد ما ينحل تنبيه التكرار أعلاه، ننشئ قدّام العميل العميل والموقع والقسم والمسمى والجهاز والشفت والدورة ونمط تموز؛ بعدها نسجّل الموظف ونعتمده ونكمّل عقده وربط البطاقة وإسناد الروستر والاستيراد ومراجعة الشهر.</p>
+              <p>ما رح نستخدم السجلات الموجودة حالياً في tajwal_dev كأنها جديدة.</p>
+            </article>
+            <article class="mini-card">
+              <h3>رح نفتحه ونشرحه بس</h3>
+              <p><b>R-3</b> سجل الأنماط للتأكد من صف تموز، <b>E-1</b> سجل الموظفين للبحث وفتح الإدارة، وبعدين <b>T-6</b> فاحص البصمات و<b>T-4</b> شهر الموظف. ما منروح للرواتب أو إقفال الشهر.</p>
+              <p>ملف الراتب وملف نظام الموارد البشرية القديم للمراجعة الخلفية فقط؛ ما منرفعهم ولا منعرض أسماءهم.</p>
+            </article>
+          </div>
+          <details class="source-note">
+            <summary>قائمة فحص التكرار قبل ما نبلّش</summary>
+            <div class="details-body">
+              <ul class="checks">
+                <li><label><input type="checkbox" data-preflight-done="client-code"> في A-1 ابحث عن الرمز <code>DEMO-PHOS-JUL26</code>.</label></li>
+                <li><label><input type="checkbox" data-preflight-done="device-serial"> في A-15 ابحث عن السيريال <code>BRMC225360022</code>.</label></li>
+                <li><label><input type="checkbox" data-preflight-done="employee-alias"> في E-1 ابحث عن الاسم المستعار «سامي العمري (ديمو)».</label></li>
+                <li><label><input type="checkbox" data-preflight-done="import-file"> في T-5 تأكد إنه ما في دفعة باسم <code>Transaction_July_2026_E35_demo.xlsx</code>.</label></li>
+              </ul>
+              <p>إذا ظهر أي كود مستخدم ببيئة جديدة، أضف <bdi dir="ltr">-2</bdi> لكل أكواد الديمو وكرّرها بكل الاختيارات اللاحقة. إذا الاسم المستعار مستخدم، اختَر اسماً أردنياً خيالياً آخر وعدّل الاسم في E-7 والقصاصة قبل معاينتها. في فحص <bdi dir="ltr">27/09/2026</bdi> الحالي، عدة أكواد وأسماء من التهيئة مستخدمة، ومعها السيريال ودفعة الملف؛ اسم سامي العمري (ديمو) ورقم 35 وكود النمط ما ظهروا كتعارض. لذلك تعديل الأكواد وحده ما بكفي لبدء العرض.</p>
+              <p class="notice" style="margin-bottom:0"><span class="status unverified">غير مُتحقَّق</span> قراءة tajwal_dev وجدت مسودة E-7 واحدة بانتظار الاعتماد. إذا ظهرت مسودات اختبار بأسماء عشوائية فوق النموذج، لا تحذفها من السجلات المشتركة؛ خلّي صاحب البيئة يقرر إذا بده ينظّفها قبل اللقاء.</p>
+            </div>
+          </details>
+          <details class="source-note">
+            <summary>تذكير بالتواريخ والحكم على الغياب</summary>
+            <div class="details-body">
+              <p>مربعات التاريخ بتعرض اليوم حسب لغة المتصفح. المثال بالدليل <bdi dir="ltr">01/07/2026</bdi> يعني 1 تموز 2026 بصيغة <bdi dir="ltr">dd/mm/yyyy</bdi>؛ على متصفح <bdi dir="ltr">en-US</bdi> بتكون الصيغة <bdi dir="ltr">mm/dd/yyyy</bdi> وبيظهر نفس التاريخ <bdi dir="ltr">07/01/2026</bdi>.</p>
+              <p>الملف يغطي تموز كله، بس هالمعرّف إله بصمات على 15 يوم فقط. باقي الأيام ما فيها بصمة في الملف؛ ممكن راحة أو جهاز ثاني أو غياب، والملف لحاله ما بحسم. غياب سياسة الموقع للغياب والتأخير متوقع بهالسيناريو.</p>
+              <p>قبل «إرسال للاعتماد» تأكد إن «تاريخ المباشرة» معبّى وضلّك بالمعالج لحد الإرسال؛ أول محاولة تمرين مشت والتاريخ فاضي. مراجعة الموارد البشرية ممكن تفرجي «تاريخ المباشرة —» مع إن سجل الشخص عنده التاريخ؛ حسب الكود هالعرض ما بمنع الاعتماد.</p>
+            </div>
+          </details>
+          <div class="notice red" style="margin-top:12px">
+            <b>تسلسل الحسابات:</b> ابدأ بـ<bdi dir="ltr">U-152</bdi> حتى إرسال E-7. بدّل إلى <bdi dir="ltr">U-133</bdi> للاعتماد ثم E-1 وE-3 وE-4. ارجع إلى <bdi dir="ltr">U-152</bdi> لـR-5 وT-5 وT-6 وT-4. إذا رفض حفظ العقد، تأكد إنك داخل بـ<bdi dir="ltr">U-133</bdi>.
+          </div>
+          <div class="pill-row">
+            <span class="pill">الاسم المستعار <bdi>سامي العمري (ديمو)</bdi></span>
+            <span class="pill">تموز 2026</span>
+            <span class="pill">30 حركة · 15 يوم بصمات</span>
+            <span class="pill">وقت التحويل: بعد إرسال E-7 إلى <bdi dir="ltr">U-133</bdi>؛ بعد E-4 ارجع إلى <bdi dir="ltr">U-152</bdi></span>
+          </div>
+        </section>
+
+        <section class="step" id="s1" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">01</span><div><h2>العملاء والعقود التجارية <span class="pill">A-1</span></h2><div class="step-kicker"><span>الإدارة والإعدادات ← العملاء والمواقع</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi> · مدير نظام</span><span class="ltr">/admin/clients</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s1"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي أول محطة: هون بنسجّل الشركة اللي بنشتغل عندها. كل موقع وعقد وموظف بعدين بينزل تحتها. هلأ رح نضيف الفوسفات كعميل تجريبي ونكمّل عليه القصة.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نسجّل شركة ديمو، وبعدها نختارها لما نضيف الموقع.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «عميل جديد».</li><li>اكتب القيم بالجدول في «الرمز» و«الاسم بالعربية» و«الاسم بالإنجليزية»، واختَر «نشط» عند «حالة التعاقد».</li><li>اضغط «حفظ العميل» وتأكد إنه ظهر بالقائمة.</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><thead><tr><th>الحقل</th><th>القيمة</th></tr></thead><tbody>
+              <tr><td>الرمز</td><td><span class="value-wrap"><code>DEMO-PHOS-JUL26</code><button class="copy-button" data-copy="DEMO-PHOS-JUL26">نسخ</button><span class="demo-tag">ديمو</span></span></td></tr>
+              <tr><td>الاسم بالعربية</td><td><span class="value-wrap">شركة مناجم الفوسفات الأردنية (ديمو)<button class="copy-button" data-copy="شركة مناجم الفوسفات الأردنية (ديمو)">نسخ</button><span class="demo-tag">اسم عرض</span></span></td></tr>
+              <tr><td>الاسم بالإنجليزية</td><td><span class="value-wrap"><bdi dir="ltr">Jordan Phosphate Mines Co. (Demo)</bdi><button class="copy-button" data-copy="Jordan Phosphate Mines Co. (Demo)">نسخ</button><span class="demo-tag">ديمو</span></span></td></tr>
+              <tr><td>حالة التعاقد</td><td><span class="value-wrap">نشط <span class="demo-tag">إعداد للديمو</span></span></td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«لما كل موقع يكون مربوط بعميله، منقدر نرجع للتشغيل والتقارير حسب الجهة بدون ما تختلط بيانات المواقع.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر العميل بالاسم والرمز <code>DEMO-PHOS-JUL26</code> وحالته نشطة.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«المواقع والأقسام» عشان ننشئ الموقع اللي رح نربط عليه جهاز البصمة والقسم.</span><a class="next-link" href="#s2">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s2" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">02</span><div><h2>المواقع والأقسام <span class="pill">A-2</span></h2><div class="step-kicker"><span>الإدارة والإعدادات ← العملاء والمواقع</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/admin/sites</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s2"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هون بنحط مواقع العميل، وجوّا كل موقع أقسامه. كل موظف وجهاز بصمة بيتربط بموقع، عشان هيك الموقع قبلهم. هلأ بنعمل موقع الشيدية وقسم السواقين.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نضيف الموقع والقسم بالقيم المكتوبة تحت، ونحفظ بروفايل PHOSPHATE على الموقع.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «موقع جديد». اختَر العميل، ثم اكتب «رمز الموقع» = DEMO-PHOS-SHIDIYA و«اسم الموقع بالعربية» = الفوسفات - الشيدية (ديمو)، و«الاسم بالإنجليزية» = Phosphate - Shidiya (Demo)، و«اسم المكان» = الشيدية — معان، و«بروفايل الموقع» = الفوسفات — شفتات — PHOSPHATE.</li><li>تأكد إن «بروفايل الموقع» ظاهر كـ«الفوسفات — شفتات — PHOSPHATE»، وبعدين اضغط «حفظ الموقع».</li><li>افتح الموقع واضغط «قسم جديد». اكتب «رمز القسم» = DEMO-PHOS-DRIVERS و«اسم القسم» = قسم السواقين (ديمو)، وخلي «الاسم بالإنجليزية» و«مركز التكلفة» فاضيين، واكتب «تاريخ الفتح» = 01/07/2026، ثم «حفظ القسم».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><thead><tr><th>الحقل</th><th>قيمة الموقع</th><th>قيمة القسم</th></tr></thead><tbody>
+              <tr><td>العميل / الرمز</td><td>شركة مناجم الفوسفات الأردنية (ديمو) <button class="copy-button" data-copy="شركة مناجم الفوسفات الأردنية (ديمو)">نسخ</button></td><td>—</td></tr>
+              <tr><td>رمز الموقع / رمز القسم</td><td><code>DEMO-PHOS-SHIDIYA</code> <button class="copy-button" data-copy="DEMO-PHOS-SHIDIYA">نسخ</button></td><td><code>DEMO-PHOS-DRIVERS</code> <button class="copy-button" data-copy="DEMO-PHOS-DRIVERS">نسخ</button></td></tr>
+              <tr><td>اسم الموقع بالعربية</td><td>الفوسفات - الشيدية (ديمو) <button class="copy-button" data-copy="الفوسفات - الشيدية (ديمو)">نسخ</button></td><td>—</td></tr><tr><td>اسم القسم</td><td>—</td><td>قسم السواقين (ديمو) <button class="copy-button" data-copy="قسم السواقين (ديمو)">نسخ</button></td></tr>
+              <tr><td>الاسم بالإنجليزية</td><td><bdi dir="ltr">Phosphate - Shidiya (Demo)</bdi> <button class="copy-button" data-copy="Phosphate - Shidiya (Demo)">نسخ</button></td><td>—</td></tr>
+              <tr><td>اسم المكان / تاريخ الفتح</td><td>الشيدية — معان (قيمة ديمو) <button class="copy-button" data-copy="الشيدية — معان">نسخ</button></td><td><code>01/07/2026</code></td></tr>
+              <tr><td>بروفايل الموقع</td><td>الفوسفات — شفتات — <code>PHOSPHATE</code> <span class="source-tag">الخيار الظاهر</span></td><td>يظهر ضمن الموقع</td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«هلأ أي بصمة بتيجي من هالموقع، بنعرف لأي موقع وقسم تتبع.»</div>
+          <div class="result warning"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر الموقع والقسم بالقائمة، وظهر خيار «الفوسفات — شفتات — PHOSPHATE» على الموقع.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«المسميات الوظيفية والدرجات» لإضافة مسمى نختاره عند تثبيت عقد الموظف.</span><a class="next-link" href="#s3">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s3" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">03</span><div><h2>المسميات الوظيفية والدرجات <span class="pill">A-5</span></h2><div class="step-kicker"><span>الإدارة والإعدادات ← المرجعيات</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/admin/job-titles</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s3"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي قائمة المسميات اللي بنختار منها لما نعمل عقد، بدل ما كل واحد يكتب المسمى على كيفه. رح نضيف «سائق» عشان نستخدمه بعقد موظفنا.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نضيف مسمى بسيط لقائمة الاختيارات.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «إضافة مسمى».</li><li>املأ «رمز المسمى» و«الاسم بالعربية» و«التسمية بالإنجليزية» بالقيم بالجدول.</li><li>اضغط «حفظ المسمى».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>رمز المسمى</td><td><code>DEMO-PHOS-LOADER-DRIVER</code> <button class="copy-button" data-copy="DEMO-PHOS-LOADER-DRIVER">نسخ</button> <span class="demo-tag">ديمو</span></td></tr>
+              <tr><td>الاسم بالعربية</td><td>سائق (قيمة ديمو) <button class="copy-button" data-copy="سائق (قيمة ديمو)">نسخ</button></td></tr>
+              <tr><td>التسمية بالإنجليزية</td><td><bdi dir="ltr">Driver (Demo Value)</bdi> <button class="copy-button" data-copy="Driver (Demo Value)">نسخ</button></td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«بدل ما واحد يكتب "سواق" وواحد "سائق" وواحد Driver، الكل بيختار من نفس القائمة.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر المسمى بالاسم والرمز التجريبيين في قائمة المسميات.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«أجهزة البصمة والتسجيل» عشان نسجل الرقم التسلسلي قبل ربط الموظف بمعرّف الجهاز.</span><a class="next-link" href="#s4">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s4" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">04</span><div><h2>أجهزة البصمة والتسجيل <span class="pill">A-15</span></h2><div class="step-kicker"><span>الإدارة والإعدادات ← الأجهزة والدوام</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/admin/devices</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s4"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هون كل أجهزة البصمة. كل جهاز بنعرّفه برقمه التسلسلي وبنربطه بموقع، عشان لما تيجي البصمات النظام يعرف من وين إجت. رح نسجّل الجهاز اللي إجا منه ملف العميل.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نسجل جهاز التصدير المذكور بالملف ونربطه بموقع الديمو.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «إضافة جهاز».</li><li>اكتب الرقم التسلسلي واسم الجهاز والموديل والموقع والموضع الفعلي.</li><li>اختَر «نظام الموارد البشرية» عند «مصدر إسناد البطاقة»، ثم «حفظ وربط بالموقع».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الرقم التسلسلي</td><td><code>BRMC225360022</code> <button class="copy-button" data-copy="BRMC225360022">نسخ</button> <span class="source-tag">من الملف</span></td></tr>
+              <tr><td>اسم الجهاز</td><td><bdi dir="ltr">Restaurant (ديمو)</bdi> <button class="copy-button" data-copy="Restaurant (ديمو)">نسخ</button> <span class="source-tag">اسم عرض</span></td></tr>
+              <tr><td>الموديل</td><td>غير محدد (قيمة ديمو)</td></tr>
+              <tr><td>الموقع — ربط الرقم التسلسلي بالموقع</td><td>الفوسفات - الشيدية (ديمو)</td></tr>
+              <tr><td>الموضع الفعلي</td><td>المطعم (قيمة ديمو)</td></tr>
+              <tr><td>مصدر إسناد البطاقة</td><td>نظام الموارد البشرية</td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«ممكن يكون عندكم نفس رقم البصمة بموقعين؛ ربط الجهاز بموقعه بيمنع إنهم يختلطوا.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>انحفظ الجهاز بالسيريال <code>BRMC225360022</code> وموقع الديمو ومصدر ربط البطاقة «نظام الموارد البشرية».</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«أنواع الشفتات» عشان نعرّف نافذة وقت نستخدمها في دورة العمل والراحة.</span><a class="next-link" href="#s5">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s5" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">05</span><div><h2>أنواع الشفتات <span class="pill">R-1</span></h2><div class="step-kicker"><span>الروستر والمطلوب ← تعريف الروستر</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/roster/shift-types</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s5"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هون بنعرّف الشفت: من أي ساعة لأي ساعة. بنعرّفه مرة وبنستخدمه بكل الدورات. رح نعمل شفت نهاري من 6 الصبح لـ6 المسا.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نضيف شفت مربوط بموقع الديمو. نافذة الشفت اختيار عرض وما إلها إثبات من سجل موظف المصدر.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «إضافة نوع شفت».</li><li>اكتب «الكود» و«الاسم» و«بداية النافذة» و«نهاية النافذة» و«لحظة التسليم»، واختَر «نطاق الموقع».</li><li>احفظ وتأكد إن طول النافذة المعروض 12 ساعة.</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الكود</td><td><code>DEMO-PHOS-A1-DAY</code> <button class="copy-button" data-copy="DEMO-PHOS-A1-DAY">نسخ</button></td></tr>
+              <tr><td>الاسم</td><td>صباحي ثابت A1 (ديمو) <button class="copy-button" data-copy="صباحي ثابت A1 (ديمو)">نسخ</button></td></tr>
+              <tr><td>بداية النافذة / نهاية النافذة</td><td><code>06:00</code> إلى <code>18:00</code></td></tr>
+              <tr><td>لحظة التسليم</td><td><code>12:00</code></td></tr>
+              <tr><td>نطاق الموقع</td><td>الفوسفات - الشيدية (ديمو)</td></tr><tr><td>الساعات الاسمية (من النافذة)</td><td><code>12</code> ساعة</td></tr>
+            </tbody></table><p class="notice" style="margin-bottom:0"><span class="status unverified">غير مُتحقَّق</span> نافذة العرض ما بتوثّق جدول الموظف الحقيقي.</p></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«أي تعديل على وقت الشفت بتعملوه مرة وحدة هون، وبيمشي على كل الدورات اللي بتستخدمه.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر الشفت بقيم <code>06:00–18:00</code> وتسليم <code>12:00</code> وطول اسمي 12 ساعة.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«تعريفات الدورات» لبناء التسلسل المتكرر من أيام عمل وراحة.</span><a class="next-link" href="#s6">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s6" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">06</span><div><h2>تعريفات الدورات <span class="pill">R-2</span></h2><div class="step-kicker"><span>الروستر والمطلوب ← تعريف الروستر</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/roster/cycles</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s6"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>الدورة هي نظام الشغل المتكرر، مثلاً أسبوع شغل وأسبوع راحة. بنعرّفها مرة، والنظام بيطلع منها جدول أي شهر بدنا ياه. رح نعمل 7 شغل و7 راحة ونطلع جدول تموز. تاريخ البداية اللي اخترناه 04/01/2026 إعداد للعرض، مش جدول موثّق.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>ننشئ دورة 14 يوم على مستوى الموقع، وبعدين نولّد منها شريحة تموز.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «دورة جديدة» واكتب «الرمز» = DEMO-PHOS-A1-7X7 و«الاسم بالعربية» = دورة A1 نهاري 7 عمل / 7 راحة (ديمو)، واختَر «الموقع» = الفوسفات - الشيدية (ديمو) و«النطاق» = كل أقسام الموقع، واكتب «طول الدورة» = 14 و«تاريخ بداية الدورة» = 04/01/2026.</li><li>في «تسلسل الدورة» اختَر «صباحي ثابت A1 (ديمو)» لمدة 7 أيام، اضغط «إضافة قطعة»، واختَر «راحة» لمدة 7 أيام. تأكد من عبارة «14 من 14».</li><li>احفظ الدورة، حدّدها، واضغط «توليد».</li><li>في التوليد اكتب «من تاريخ» = 01/07/2026 و«إلى تاريخ» = 31/07/2026، واختَر «نوع الفترة» = شريحة شهرية، واكتب «رمز النمط» = DEMO-PHOS-A1-JUL26، ثم اضغط «توليد».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الرمز / الاسم بالعربية</td><td><code>DEMO-PHOS-A1-7X7</code> <button class="copy-button" data-copy="DEMO-PHOS-A1-7X7">نسخ</button> · دورة A1 نهاري 7 عمل / 7 راحة (ديمو) <button class="copy-button" data-copy="دورة A1 نهاري 7 عمل / 7 راحة (ديمو)">نسخ الاسم</button></td></tr>
+              <tr><td>الموقع / النطاق</td><td>الفوسفات - الشيدية (ديمو) · كل أقسام الموقع</td></tr>
+              <tr><td>طول الدورة / تاريخ بداية الدورة</td><td><code>14</code> يوماً · <code>04/01/2026</code></td></tr>
+              <tr><td>التسلسل</td><td>صباحي ثابت A1 (ديمو) · <code>7</code> أيام، ثم راحة · <code>7</code> أيام</td></tr>
+              <tr><td>من تاريخ / إلى تاريخ</td><td><code>01/07/2026</code> إلى <code>31/07/2026</code></td></tr>
+              <tr><td>نوع الفترة / رمز النمط</td><td>شريحة شهرية · <code>DEMO-PHOS-A1-JUL26</code> <button class="copy-button" data-copy="DEMO-PHOS-A1-JUL26">نسخ</button></td></tr>
+            </tbody></table><p class="notice" style="margin-bottom:0"><span class="status source">متوقَّع من المصدر/الكود</span> أدخل «تاريخ بداية الدورة» 04/01/2026 مثل ما هو؛ إذا تغيّر التاريخ بتتغيّر أرقام T-4 كلها.</p></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«بدل ما نرتب كل يوم لحاله، بنعرّف الدورة مرة وبنطلع منها نمط الفترة اللي بدنا نراجعها.»</div>
+          <div class="result warning"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>معاينة تموز أظهرت <bdi dir="ltr">16</bdi> يوم عمل و<bdi dir="ltr">15</bdi> راحة، والمطلوب والروستر <bdi dir="ltr">168</bdi> ساعة.</li><li><span class="status source">متوقَّع من المصدر/الكود</span> هذا ناتج إعداد ديمو 7/7، مش جدول موثّق للموظف.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«سجل الأنماط» حتى نتأكد إن النمط الشهري تولّد وصار جاهزاً للإسناد.</span><a class="next-link" href="#s7">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s7" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">07</span><div><h2>سجل الأنماط <span class="pill">R-3</span></h2><div class="step-kicker"><span>الروستر والمطلوب ← تعريف الروستر</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/roster/patterns</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s7"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي بتورجينا جداول الشهور الجاهزة، لأي موقع ولأي فترة. رح نتأكد إنه جدول تموز اللي طلع من الدورة موجود وجاهز نعطيه للموظف.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>من معاينة التوليد اضغط «عرض الأنماط المولَّدة»، وبعدها دور على صف رمز النمط بجدول الأنماط.</p><h4>الخطوات</h4><ol class="steps-list"><li>ابحث عن صف <code>DEMO-PHOS-A1-JUL26</code> بالجدول؛ هون ما منعدّل النمط.</li><li>راجع الفترة من أول تموز لآخره وعدد أيام العمل والراحة؛ ما في تعديل يدوي هون.</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بنتأكد منها</h3><table><tbody>
+              <tr><td>رمز النمط</td><td><code>DEMO-PHOS-A1-JUL26</code> <button class="copy-button" data-copy="DEMO-PHOS-A1-JUL26">نسخ</button></td></tr>
+              <tr><td>الفترة</td><td><code>01/07/2026</code> إلى <code>31/07/2026</code></td></tr>
+              <tr><td>التغطية المتوقعة في معاينة الدورة</td><td>31 يوماً · 16 عمل · 15 راحة · 168 ساعة مطلوبة</td></tr>
+            </tbody></table><span class="status ui">مُتحقَّق بتمرين معزول</span></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«هون بتشوفوا جدول تموز بتواريخه، وهو اللي رح نعطيه للموظف بالخطوة الجاية.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر النمط الشهري بالرمز والفترة المطلوبة في سجل الأنماط.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«التسجيل الميداني» لإضافة الموظف؛ وبعد الإرسال بنحوّل لحساب الموارد البشرية للاعتماد.</span><a class="next-link" href="#s8">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s8" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">08</span><div><h2>التسجيل الميداني والاعتماد <span class="pill">E-7</span></h2><div class="step-kicker"><span>الموظفون والعقود ← الحشد والميدان ← التسجيل الميداني</span><span class="account-tag">إرسال: <bdi dir="ltr">U-152</bdi> · اعتماد: <bdi dir="ltr">U-133</bdi></span><span class="ltr">/employee/field-onboarding</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s8"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي شاشة تسجيل الموظف من موقع الشغل. الطلب بوصل للموارد البشرية عشان تراجعه وتعتمده، وبعدها بياخذ الموظف رقمه الوظيفي. رح نسجل موظفنا المستعار ونمشي الطلب للحساب المختص.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نسجل الموظف بحساب المدير، ونرسل الطلب للمراجعة بحساب الموارد البشرية.</p><h4>الخطوات</h4><ol class="steps-list"><li>بحساب <bdi dir="ltr">U-152</bdi> افتح «التسجيل الميداني» واضغط «تسجيل جديد»؛ اكتب «الاسم الكامل» = سامي العمري (ديمو)، «تاريخ المباشرة» = <code>01/07/2026</code>، و«الموقع» = الفوسفات - الشيدية (ديمو).</li><li>مرّ على «التقاط صور الوثائق» ثم «مساعدة OCR» ثم «الملف المؤقت» باستخدام «التالي». اترك الهوية/الجواز والصورة بلا ملفات ولا تضيف بيانات شخصية مصطنعة.</li><li>قبل ما ترسل، تأكد إن «تاريخ المباشرة» بعدها <code>01/07/2026</code>؛ لا تطلع من المعالج قبلها. بمرحلة «الاعتماد» اضغط «إرسال للاعتماد».</li><li>سجّل خروج وادخل <bdi dir="ltr">U-133</bdi>. من قائمة «بانتظار الاعتماد» اضغط صف الموظف، ثم «اعتماد ومنح الرقم الوظيفي».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الاسم الكامل</td><td>سامي العمري (ديمو) <button class="copy-button" data-copy="سامي العمري (ديمو)">نسخ</button> <span class="demo-tag">اسم مستعار</span></td></tr>
+              <tr><td>تاريخ المباشرة</td><td><code>01/07/2026</code> <span class="demo-tag">قيمة إعداد</span></td></tr>
+              <tr><td>الموقع</td><td>الفوسفات - الشيدية (ديمو) <button class="copy-button" data-copy="الفوسفات - الشيدية (ديمو)">نسخ</button></td></tr>
+              <tr><td>الهوية / الجواز · صورة شخصية</td><td>اتركهما فارغين؛ ما في وثائق حقيقية مرفقة بالمصادر.</td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«اللي بسجّل بالميدان ما بيعطي رقم وظيفي لحاله؛ الموارد البشرية بتشوف الطلب وبتعتمد.»</div>
+          <div class="result warning"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>وصل الطلب لقائمة «بانتظار الاعتماد» بحساب <bdi dir="ltr">U-133</bdi>؛ اعتماد الموارد البشرية أعطى الرقم الوظيفي تلقائياً.</li><li>في التمرين ظهرت الهوية والصورة كمطلوبتين، ومع ذلك قبلت الواجهة الإرسال والاعتماد بلا مرفقات؛ هذا سلوك مرصود بتمرين معزول.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«سجل الموظفين» عشان نفتح الملف المعتمد وننتقل لإدارة عقده.</span><a class="next-link" href="#s9">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s9" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">09</span><div><h2>سجل الموظفين <span class="pill">E-1</span></h2><div class="step-kicker"><span>الموظفون والعقود ← ملفات الموظفين</span><span class="account-tag">الحساب: <bdi dir="ltr">U-133</bdi></span><span class="ltr">/employee/list</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s9"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي قائمة كل الموظفين؛ بنبحث بالاسم أو الرقم وبنشوف حالته ومواقعه. موظفنا صار معتمد، فهلأ بنفتح ملفه ونروح على عقده.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نفتح سجل الموظف المعتمد ونوصل لإدارة عقده.</p><h4>الخطوات</h4><ol class="steps-list"><li>في خانة «بحث بالاسم أو الرقم الوظيفي…» اكتب سامي العمري (ديمو).</li><li>افتح صف الموظف، ثم اضغط «إدارة العقود».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody><tr><td>بحث بالاسم</td><td>سامي العمري (ديمو) <button class="copy-button" data-copy="سامي العمري (ديمو)">نسخ</button></td></tr></tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«أي سؤال عن موظف بتبلشوا من هون: اسمه أو رقمه، وبتوصلوا لكل إشي بخصه.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر الموظف بحالة «تحت التجربة» وبرقم وظيفي آلي؛ زر «إدارة العقود» فتح شاشة العقود لنفس الشخص.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«ربط وإدارة العقود المتعددة» عشان نثبت نوع الدوام والأجر وموقع الموظف.</span><a class="next-link" href="#s10">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s10" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">10</span><div><h2>ربط وإدارة العقود المتعددة <span class="pill">E-3</span></h2><div class="step-kicker"><span>الموظفون والعقود ← ملفات الموظفين ← «إدارة العقود»</span><span class="account-tag">الحساب: <bdi dir="ltr">U-133</bdi></span><span class="ltr">/employee/contracts</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s10"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هون بنربط الموظف بالموقع والمسمى ونوع الدوام والأجر. الموظف ممكن يكون عنده أكثر من عقد، والنظام بيوضح كل واحد لحاله. رح نثبت عقد شفتات شهري لمثالنا.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نثبت عقد شفتات شهري للموظف عشان يظهر حضوره تحت العقد المرتبط بالشهر.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «إضافة عقد جديد».</li><li>اختَر الموقع الفوسفات - الشيدية (ديمو)، القسم قسم السواقين (ديمو)، والمسمى سائق (قيمة ديمو).</li><li>النموذج ببلّش «نوع الدوام» على «يوميات» و«مؤهل للعمل الإضافي» عليه صح. غيّر «نوع الدوام» إلى «شفتات»، وشيل الصح عن «مؤهل للعمل الإضافي».</li><li>اكتب الأجر في «ريت أجر الموظف (JOD/شهر)» = <code>1100.00</code>. مع «شفتات» ما بتظهر خانة «وحدة الأجر».</li><li>اكتب «ساري من تاريخ» = <code>01/07/2026</code>، اترك النهاية مفتوحة، فعّل «تعيين كعقد أساسي»، واضغط «تثبيت العقد» بحساب <bdi dir="ltr">U-133</bdi>.</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الموقع / القسم / المسمى الوظيفي</td><td>الفوسفات - الشيدية (ديمو) <button class="copy-button" data-copy="الفوسفات - الشيدية (ديمو)">نسخ</button> · قسم السواقين (ديمو) <button class="copy-button" data-copy="قسم السواقين (ديمو)">نسخ</button> · سائق (قيمة ديمو) <button class="copy-button" data-copy="سائق (قيمة ديمو)">نسخ</button></td></tr>
+              <tr><td>نوع الدوام</td><td>شفتات <span class="source-tag">قاعدة العقد: شهري</span></td></tr>
+              <tr><td>ريت أجر الموظف (JOD/شهر)</td><td><code>1100.00</code> <button class="copy-button" data-copy="1100.00">نسخ</button> <span class="demo-tag">قيمة ديمو</span></td></tr>
+              <tr><td>ساري من تاريخ / إلى</td><td><code>01/07/2026</code> / اتركه مفتوحاً</td></tr>
+              <tr><td>تعيين كعقد أساسي</td><td>مفعّل</td></tr>
+              <tr><td>مؤهل للعمل الإضافي</td><td>غير مفعّل</td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«العقد بيحدد موقع الموظف ونوع دوامه وفترة ارتباطه؛ وهاي اللي بتخلّي الحضور يظهر تحت العقد الصح.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر عقد «شفتات» أساسي بأجر شهري <bdi dir="ltr">1,100.00 JOD</bdi> يبدأ <bdi dir="ltr">01/07/2026</bdi>، وأهلية العمل الإضافي غير مفعّلة.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«ربط معرّفات البصمة» لربط الرقم 35 بالموظف وموقعه قبل الاستيراد.</span><a class="next-link" href="#s11">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s11" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">11</span><div><h2>ربط معرّفات البصمة <span class="pill">E-4</span></h2><div class="step-kicker"><span>الموظفون والعقود ← الهوية والربط</span><span class="account-tag">الحساب: <bdi dir="ltr">U-133</bdi></span><span class="ltr">/employee/id-mapping</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s11"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>رقم البصمة على الجهاز غير الرقم الوظيفي، حتى لو تشابهوا. هون بنعرّف للنظام مين صاحب الرقم 35 على أجهزة هالموقع، ومن أي تاريخ. بدون الربط البصمة بتضل بلا صاحب.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نربط معرّف BioTime 35 بالموظف وموقع الديمو قبل الاستيراد.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «ربط بطاقة بموظف».</li><li>ابحث عن الاسم واضغط Enter، ثم اختَر الموظف من النتائج.</li><li>اختَر «نوع المعرّف» = «معرّف ساعة البصمة على مستوى موقع»، وأدخل «قيمة المعرّف» = <bdi dir="ltr">35</bdi>، و«الموقع» = الفوسفات - الشيدية (ديمو)، و«سريان من» = <code>01/07/2026</code>.</li><li>اضغط «حفظ الربط».</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الموظف</td><td>سامي العمري (ديمو) <button class="copy-button" data-copy="سامي العمري (ديمو)">نسخ</button></td></tr>
+              <tr><td>نوع المعرّف</td><td>معرّف ساعة البصمة على مستوى موقع <code>biotime_id</code></td></tr>
+              <tr><td>قيمة البطاقة أو معرّف البصمة</td><td><code>35</code> <button class="copy-button" data-copy="35">نسخ</button> <span class="source-tag">من الملف</span></td></tr>
+              <tr><td>الموقع</td><td>الفوسفات - الشيدية (ديمو) <button class="copy-button" data-copy="الفوسفات - الشيدية (ديمو)">نسخ</button></td></tr>
+              <tr><td>سريان من</td><td><code>01/07/2026</code></td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«إذا كان عندكم نفس رقم البطاقة بموقعين، ربطه بالموقع والفترة بخلي كل بصمة تروح لصاحبها الصح.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر ربط <code>biotime_id 35</code> بالموظف وموقع الديمو من <code>01/07/2026</code>.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«خط زمن الإسنادات» لتحديد النمط اللي رح يطبّق على عقد الموظف خلال تموز.</span><a class="next-link" href="#s12">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s12" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">12</span><div><h2>خط زمن الإسنادات <span class="pill">R-5</span></h2><div class="step-kicker"><span>الروستر والمطلوب ← التخطيط والإسناد</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/roster/assignments</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s12"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هون بنحدد جدول الموظف والفترة اللي بسري فيها. هيك النظام بعرف كم ساعة مطلوبة وبيقارنها مع البصمات. رح نسند نمط تموز لعقده.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نسند نمط تموز للعقد من أول الشهر حتى يعرف النظام الساعات المطلوبة.</p><h4>الخطوات</h4><ol class="steps-list"><li>بعد الرجوع لحساب <bdi dir="ltr">U-152</bdi>، اضغط «إسناد جديد» وابحث عن سامي العمري (ديمو) <button class="copy-button" data-copy="سامي العمري (ديمو)">نسخ الاسم</button>.</li><li>اكتب «تاريخ البدء» = <code>01/07/2026</code>.</li><li>في «العقد» اختَر «سائق (قيمة ديمو) · الفوسفات - الشيدية (ديمو) · قسم السواقين (ديمو) · 01/07/2026»، وفي «النمط» اختَر <code>DEMO-PHOS-A1-JUL26</code>.</li><li>اضغط «إنشاء الإسناد»، ثم ابحث بالاسم وتأكد إنه ظهر بالقائمة.</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>الموظف</td><td>سامي العمري (ديمو)</td></tr>
+              <tr><td>تاريخ البدء</td><td><code>01/07/2026</code></td></tr>
+              <tr><td>العقد</td><td>سائق (قيمة ديمو) · الفوسفات - الشيدية (ديمو) · قسم السواقين (ديمو) · <code>01/07/2026</code></td></tr>
+              <tr><td>النمط</td><td><code>DEMO-PHOS-A1-JUL26</code> <button class="copy-button" data-copy="DEMO-PHOS-A1-JUL26">نسخ</button></td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«لما يتحدد جدول الموظف للفترة، بتصير مقارنة المطلوب بالحضور واضحة.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر إسناد الموظف للنمط من <code>01/07/2026</code> في القائمة بعد البحث بالاسم.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«وحدة استيراد البصمة» لنعاين أحداث الملف قبل ما نضيفها.</span><a class="next-link" href="#s13">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s13" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">13</span><div><h2>وحدة استيراد البصمة <span class="pill">T-5</span></h2><div class="step-kicker"><span>الدوام والحضور ← البصمة والتنظيف</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/attendance/import</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s13"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هون بنرفع ملف البصمات زي ما بيطلع من الجهاز، وبنشوف قبل الحفظ شو فهم النظام من السطور. رح نعاين ملف تموز، وبعدها نضيف الحركات مرة وحدة.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نعاين القصاصة الحالية قبل تأكيد الاستيراد.</p><h4>الخطوات</h4><ol class="steps-list"><li>اضغط «رفع ملف».</li><li>في «القالب» اختَر <bdi>BioTime export — نظامي · XLSX</bdi>.</li><li>في «الملف» اختَر ملف القصاصة، وفي «الجهاز المصدر» اختَر <bdi dir="ltr">BRMC225360022 — Restaurant (ديمو)</bdi>.</li><li>اضغط «معاينة» وتأكد من 30 صف و30 صالح و0 أخطاء؛ بعدها اضغط «تأكيد وبدء الاستيراد» مرة واحدة.</li></ol></div>
+            <div class="panel values"><h3>القيم اللي بندخلها</h3><table><tbody>
+              <tr><td>القالب</td><td><bdi>BioTime export — نظامي · XLSX</bdi></td></tr>
+              <tr><td>الملف</td><td><a href="assets/Transaction_July_2026_E35_demo.xlsx" download><code>Transaction_July_2026_E35_demo.xlsx</code></a></td></tr>
+              <tr><td>الجهاز المصدر</td><td><span class="value-wrap"><code>BRMC225360022</code><button class="copy-button" data-copy="BRMC225360022">نسخ</button> — Restaurant (ديمو)</span></td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«قبل ما تثبت الحركات، النظام بفرجيك شو فهم من الملف والجهاز؛ هيك بتراجع الربط قبل ما تظهر على سجل الموظف.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>معاينة الملف الحالي: <bdi dir="ltr">30</bdi> صفاً، <bdi dir="ltr">30</bdi> صالحاً، <bdi dir="ltr">0</bdi> غير صالح، <bdi dir="ltr">0</bdi> حقول مطلوبة مفقودة، و<bdi dir="ltr">0</bdi> أخطاء قراءة.</li></ul><span class="status source">متوقَّع من المصدر/الكود</span><ul><li>بعد التأكيد مرة واحدة، المتوقع دفعة مكتملة بـ<bdi dir="ltr">30</bdi> حركة و<bdi dir="ltr">15</bdi> زوجاً. الإكمال الكامل بالتمرين جُرّب على نسخة الرأس بالاسم السابق؛ الملف الحالي أُعيدت معاينته فقط.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«فاحص البصمات» عشان نفتح يومين ونشوف الخام وقرار الاقتران.</span><a class="next-link" href="#s14">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s14" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">14</span><div><h2>فاحص البصمات <span class="pill">T-6</span></h2><div class="step-kicker"><span>الدوام والحضور ← البصمة والتنظيف</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/attendance/punch-inspector</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s14"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي بتورجينا بصمات يوم واحد زي ما إجت من الجهاز وكيف النظام قرن الدخول بالخروج. إذا صار سؤال عن يوم محدد، هون بنرجع للحركة نفسها.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نراجع زوجين من أيام المصدر ونوصل من الفاحص لشهر الموظف.</p><h4>الخطوات</h4><ol class="steps-list"><li>ابحث عن سامي العمري (ديمو) <button class="copy-button" data-copy="سامي العمري (ديمو)">نسخ الاسم</button> واختاره من النتائج.</li><li>أدخل التاريخ <code>07/07/2026</code> وراجع الدخول والخروج وقرار الاقتران.</li><li>بدّل التاريخ إلى <code>21/07/2026</code> وراجع الزوج الثاني.</li><li>اضغط «شهر الموظف» عشان ننتقل لـT-4.</li></ol></div>
+            <div class="panel values"><h3>الأيام وأزواج البصمة</h3><table><thead><tr><th>التاريخ</th><th>دخول</th><th>خروج</th></tr></thead><tbody>
+              <tr><td><code>07/07/2026</code></td><td><code>05:35</code></td><td><code>18:01</code></td></tr>
+              <tr><td><code>21/07/2026</code></td><td><code>05:29</code></td><td><code>18:12</code></td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«لو بدنا نراجع يوم بعينه، بنشوف البصمات الأصلية وكيف النظام قرنها، مش مجموع الشهر لحاله.»</div>
+          <div class="result"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>لليومين ظهرت «معتمدة 2»، «مطوية كتكرار 0»، «مستبعدة كضجيج 0»، و«غير مقترنة 0»؛ طريقة الاقتران «آلي — تسلسل الحالة» والثقة «ثقة آلية».</li><li>«زمن الجهاز» ظهر <bdi dir="ltr">12.4</bdi> في 07/07 و<bdi dir="ltr">12.7</bdi> في 21/07. زر «شهر الموظف» فتح T-4 لنفس الموظف.</li></ul></div>
+          <div class="next"><b>الشاشة الجاية:</b><span>«شهر الموظف الواحد» لنلخّص الأيام والساعات مع توضيح حدود بيانات هذا الملف.</span><a class="next-link" href="#s15">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="step" id="s15" data-flow-step>
+          <header class="step-head">
+            <div class="step-title"><span class="step-number">15</span><div><h2>شهر الموظف الواحد <span class="pill">T-4</span></h2><div class="step-kicker"><span>الدوام والحضور ← الكشوف</span><span class="account-tag">الحساب: <bdi dir="ltr">U-152</bdi></span><span class="ltr">/attendance/employee-month</span></div></div></div>
+            <label class="done"><input type="checkbox" data-step-done="s15"> تمّت الخطوة</label>
+          </header>
+          <div class="step-grid">
+            <div class="panel brief"><h3>شو هاي الشاشة؟</h3><p>هاي الصورة الكاملة لشهر موظف واحد: عقده، أيام حضوره، وساعاته المطلوبة والفعلية. هون بتتجمّع كل الخطوات اللي عملناها.</p></div>
+            <div class="panel goal"><h3>شو رح نعمل؟</h3><p>نراجع تموز 2026 للاسم المستعار نفسه ونوضح شو بتقول أرقام الحضور وشو ما بتحسمه.</p><h4>الخطوات</h4><ol class="steps-list"><li>إذا فتح الشهر الحالي أو ما اختار موظف، اختَر سامي العمري (ديمو) <button class="copy-button" data-copy="سامي العمري (ديمو)">نسخ الاسم</button> وبدّل الفترة إلى «تموز 2026».</li><li>راجع الأربع خانات الرئيسية، وبعدها انزل لبطاقات الأيام.</li><li>ورجي بطاقة 07/07/2026 كمثال واحد، وخلي الباقي بدون جمع شهري.</li></ol></div>
+            <div class="panel values"><h3>القيم والمشاهدات المتوقعة</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><table><thead><tr><th>المؤشر</th><th>الظاهر في تمرين العرض</th><th>كيف نحكيه</th></tr></thead><tbody>
+              <tr><td>حضور / غياب</td><td><bdi dir="ltr">15 / 0</bdi> يوم</td><td>الصفر مش حكم بعدم وجود غياب؛ يوم العمل 26/07 غير محكوم بلا سياسة غياب.</td></tr>
+              <tr><td>تأخير</td><td><bdi dir="ltr">0</bdi> يوم · 15 يوم حضور غير مقيّمة</td><td>ما في سياسة تأخير سارية؛ لا نحكي إن الموظف ما تأخر.</td></tr>
+              <tr><td>جهاز / فعلي (مدفوع) / مطلوب</td><td><bdi dir="ltr">173 / 173.2 / 168</bdi> ساعة</td><td>هاي أرقام الشاشة لهذا الشهر، مو أرقام رواتب بالمصدر.</td></tr>
+              <tr><td>أساسي / إض. غ.مفوَّض</td><td><bdi dir="ltr">162 / 11.2</bdi> ساعة</td><td>هذا تقسيم العقد والروستر؛ إعداد الشفت للتجربة.</td></tr>
+            </tbody></table></div>
+          </div>
+          <div class="say"><strong>شو أحكي للعميل؟</strong>«الـ15 يوم اللي بالملف كلهم ظاهرين بأوقاتهم. أما الغياب والتأخير فالنظام صريح: ما بيحكم عليهم قبل ما تعرّفوا سياسة الموقع، وما بيطلع صفر مزيّف.»</div>
+          <div class="result warning"><h3>شو لازم أشوف؟</h3><span class="status ui">مُتحقَّق بتمرين معزول</span><ul><li>ظهر 15 يوم حضور، ومطلوب 168 ساعة، وجهاز 173 ساعة، وفعلي (مدفوع) 173.2 ساعة.</li><li>ظهر يوم عمل غير محكوم و15 يوم حضور بلا تقييم تأخير لغياب السياسات.</li><li>تحت، ظهرت بطاقة لكل يوم؛ مثال 07/07/2026: أساسي نظامي 8 ساعات وإضافي نظامي 4.5 ساعات. ما في مجموع شهري بهالقسم.</li></ul></div>
+          <details class="source-note">
+            <summary>إجابات جاهزة إذا سألوا عن أرقام T-4</summary>
+            <div class="details-body">
+              <p>نفس الـ12.5 ساعة بتنقرا مرتين: فوق مقابل الروستر (12 مطلوب → 12 أساسي + 0.5 إضافي)، وتحت مقابل يوم العمل القانوني 8 ساعات (→ 8 + 4.5).</p>
+              <p>بطاقات آخر الصفحة يومية، مش إجمالي شهري. عرض «أساسي نظامي» و«إضافي نظامي» ينقص لرقم عشري واحد؛ بطاقة 07/07 تبين 8 و4.5 ساعات.</p>
+              <p>يوم 26 تموز يوم عمل 6 ساعات حسب دورة الديمو وما فيه بصمة؛ لذلك الأساسي 162 = 168 − 6. بدون سياسة غياب، اليوم غير محكوم. دورة 7 شغل / 7 راحة وتاريخ مرجعها 04/01/2026 إعداد اختير ليلائم إيقاع البصمات، وأيام الراحة الناتجة استنتاج إعداد وليست جدولاً موثقاً. لازم تاريخ البداية يظل 04/01/2026 كما هو وإلا أرقام T-4 بتتغيّر.</p>
+              <p>وسم «تداخل زمني» على كل بطاقة هو اسم فحص التداخل المطبّق، مش بلاغ عن مشكلة. كل أيامنا مسجلة بأزواج أوقات؛ فحص التداخل اشتغل، ولا يعني أن في تداخل فعلي.</p>
+              <p>ممكن تظهر في الجرس 15 مراجعة «عمل إضافي غير مفوَّض». أهلية الإضافي مطفأة بالعقد، بس الكود يحفظ الساعات بلا علاوة ضمن «إض. غ.مفوَّض» للمراجعة؛ لذلك ظلت 11.2 ساعة ظاهرة وطلع بند مراجعة لكل يوم. لا تضغط «أعد التصنيف».</p>
+              <p>إذا سألوك عن «عطلة» أو «راحة» أو «إض. مفوَّض»، هاي ساعات بأسماء الشاشة نفسها؛ بهذا الإعداد كانت القيم 0 ساعة لكل وحدة. مجموع «جهاز» الخام من المصدر يقارب 173.067 ساعة، وعرض الشاشة يقربه إلى 173.</p>
+              <span class="status source">متوقَّع من المصدر/الكود</span> <span>حساب التقريب موضح بملاحظات المصادر.</span>
+            </div>
+          </details>
+          <div class="next"><b>انتهاء القصة:</b><span>وقف هون. لا تروح للرواتب أو إغلاق الشهر أو الدفعات؛ المطلوب فهم حضور موظف واحد فقط.</span><a class="next-link" href="#sources">الخطوة الجاية ←</a></div>
+        </section>
+
+        <section class="section-card" id="sources">
+          <h2>المصادر والملاحظات</h2>
+          <details>
+            <summary>ليش اخترنا هالمصدر والشهر؟</summary>
+            <div class="details-body">
+              <p>ملف <code>Transaction_July_2026.xlsx</code>، الورقة <bdi dir="ltr">20260804</bdi>: عنوان الموظف في صف المصدر 740، أسماء الأعمدة في الصف 741، وكل حركات هذا المعرّف في الصفوف 742–771. الملف يغطي تموز 2026. فيه 30 حركة دخول/خروج على 15 يوم بين 05/07 و25/07، وكل زوج بنفس اليوم ومن دون عبور منتصف الليل.</p>
+              <p>اسم العرض «سامي العمري (ديمو)» اسم مستعار؛ الربط بالسطر الأصلي محفوظ خارج المستودع. لا يظهر اسم الموظف الحقيقي في هذا الدليل أو ملف الرفع.</p>
+              <p>اخترنا BioTime لأن التوقيتات واضحة ومقترنة. ملف <code>FILO_20260815-101013.xls</code> فيه 213 صفاً وزوجاً واحداً ظاهراً مدته دقيقة؛ وملف <code>old hr system.docx</code> ما أعطى سجلاً صالحاً لأوقات الدخول والخروج الدقيقة.</p>
+              <p>الملف يغطي الشهر كله، لكنه يحتوي بصمات هذا المعرّف في 15 يوماً فقط. باقي الأيام ما فيها بصمات في هالملف؛ ممكن تكون راحة أو جهاز ثاني أو غياب، والملف لحاله ما بقرر أي احتمال. ما حذفنا أيام من الملف حتى يطلع الشهر أنظف.</p>
+              <p>تفاصيل الاستخراج والهاش: <a href="assets/EXTRACTION.md">assets/EXTRACTION.md</a>.</p>
+            </div>
+          </details>
+          <details>
+            <summary>شو من المصدر وشو إعداد للديمو؟</summary>
+            <div class="details-body">
+              <ul>
+                <li><b>من ملف البصمة:</b> معرّف BioTime <bdi dir="ltr">ID 35</bdi>، السيريال <bdi dir="ltr">BRMC225360022</bdi>، اسم الجهاز <bdi dir="ltr">Restaurant</bdi>، نص القسم الظاهر في التصدير، وأوقات الـ30 حركة كما هي.</li>
+                <li><b>الخصوصية:</b> اسم الموظف في الواجهة وخلية عنوان الموظف في قصاصة الرفع اسم مستعار؛ كل التواريخ والأوقات ورقم البطاقة والسيريال وترتيب الصفوف ظلوا مثل المصدر.</li>
+                <li><b>الربط بالراتب غير مثبت:</b> ملف <code>Phosphate_Salary_7_2026.xlsx</code>، ورقة <bdi dir="ltr">SALARY</bdi>، صف 64 فيه معرّف الرواتب <bdi dir="ltr">ID 38</bdi> وأجر <bdi dir="ltr">1106.80 JOD</bdi> وكود A1 وموقع الشيدية. ما في crosswalk يربطه بمعرّف BioTime <bdi dir="ltr">ID 35</bdi>، لذلك لا ننسب الراتب أو الجدول لهذا الملف.</li>
+                <li><b>قيم إعداد للديمو:</b> العميل والموقع والقسم والمسمى، تاريخ المباشرة، الأجر <bdi dir="ltr">1100.00 JOD</bdi>، شفت <bdi dir="ltr">06:00–18:00</bdi>، ودورة 7 شغل / 7 راحة. موقع الجهاز الفعلي وجدول الشخص الحقيقي غير مؤكدين بالمصدر.</li>
+                <li><b>اختيار الدورة:</b> مرجع 7/7 هو <bdi dir="ltr">2026-01-04</bdi>، اخترناه ليوافق إيقاع تواريخ البصمات. أيام الراحة الناتجة استنتاج إعداد، مش جدول موثق. يوم 26 تموز 6 ساعات عمل حسب الإعداد وما فيه بصمة؛ وما في سياسة غياب أو تأخير لهذا الموقع الجديد.</li>
+              </ul>
+              <p>فحصنا المحوّل: رأس الموظف يعطي الاسم ورقم البطاقة، لكن مطابقة الشخص تصير على البطاقة <bdi dir="ltr">35</bdi>؛ الاسم يُحفظ كدليل مصدر، والتشخيص المرتبط بتطابق الاسم في Work Code غير حاجب. لذلك تغيير نص الاسم وحده ما غيّر المطابقة.</p>
+              <p>التحقق المصوّر الكامل في الواجهة استخدم الاسم المستعار السابق قبل قرار الخصوصية؛ النسخة الحالية تختلف فقط بنص الاسم في رأس الموظف. الاسم الحقيقي غير مذكور هنا، وخريطة الربط محفوظة خارج المستودع. أُعيدت معاينة الملف الحالي في T-5 على واجهة التمرين؛ لقطة المعاينة هي <bdi dir="ltr">35-t5-pseudonym-preview.png</bdi>، ولم يُستورد الملف الحالي مرة ثانية.</p>
+              <span class="status unverified">غير مُتحقَّق</span> <span>الربط الفعلي بالهوية والموقع والجدول.</span>
+            </div>
+          </details>
+          <details>
+            <summary>ليش بتختلف أرقام شاشة الشهر عن بطاقاته؟</summary>
+            <div class="details-body">
+              <p>فوق، إجمالي «جهاز» مبني على مدة الأزواج الخام؛ إجمالي «فعلي (مدفوع)» مبني على مدفوعات الأيام بعد قاعدة التقريب اليومية. في بيانات التمرين: الجهاز الخام <bdi dir="ltr">173.067</bdi> ساعة، والمدفوع قبل عرض الشاشة <bdi dir="ltr">173.25</bdi> ساعة.</p>
+              <p>القيم المحفوظة تؤكد تقريب كل يوم لأقرب ربع ساعة: 05/07 من 7.533 إلى 7.5، و25/07 من 13.2 إلى 13.25. مجموع الأيام الـ15 بعد التقريب = 173.25؛ خانة «فعلي (مدفوع)» تقصّ إلى منزلة عشرية فتعرض 173.2، ومنها 11.25 تظهر 11.2. «جهاز» يعرض المدة الخام 173.067 بعد تقريبها لمنزلة كاملة: 173.</p>
+              <p>على كل يوم بطاقة فيها «أساسي نظامي» و«إضافي نظامي»؛ ما في مجموع شهري تحت هالعنوان. مثلاً 07/07: 8 أساسي نظامي و4.5 إضافي نظامي. وقت البطاقات ما بنجمعه بإجماليات العقد والروستر فوق.</p>
+              <p>في قاعدة التمرين، قاعدة التقريب الفعّالة ظاهرة ضمن system rule set version 3؛ النسخة 1 superseded. الرقم 1 في سجلات التصنيف مستقل عن إصدار قاعدة التقريب. لذلك نذكر نتيجة الأرقام وحسابها، وما نصف القاعدة على أنها version 1.</p>
+              <span class="status ui">مُتحقَّق بتمرين معزول</span>
+            </div>
+          </details>
+          <details>
+            <summary>مراجع الواجهة والكود</summary>
+            <div class="details-body">
+              <ul>
+                <li>الدخول التجريبي: <code>app/src/pages/Login.tsx:36–48, 69–71</code>؛ تحديد <code>.env</code> الجذر: <code>app/vite.config.ts:19</code>؛ تسمية النطاق «طاقم تجوال»: <code>app/src/api/auth.ts:23–25</code>؛ تسجيل الخروج تحت «ملف»: <code>app/src/shell/TopBar.tsx:11–15</code>.</li>
+                <li>أسماء المجموعات والمسارات: <code>app/src/nav/screens.ts:54–58, 98–105, 111–115, 127–130</code>. قيم البروفايل الديناميكية في A-2: <code>app/src/pages/admin/A02Sites.tsx:662–668</code>؛ حقول R-1: <code>app/src/pages/roster/R01ShiftTypes.tsx:379–398</code>؛ صفوف النمط في R-3: <code>app/src/pages/roster/R03Patterns.tsx:359–361</code>؛ اختيار العقد والنمط في R-5: <code>app/src/pages/roster/R05AssignmentTimeline.tsx:213–228</code>. تقسم الروستر إلى «تعريف الروستر» و«التخطيط والإسناد»، والحضور إلى «الدوام والحضور».</li>
+                <li>صلاحيات التثبيت والربط: <code>api/src/kernel/identity/contract.controller.ts:89, 141</code>، <code>api/src/kernel/identity/person.controller.ts:190</code>، <code>api/src/kernel/identity/onboarding/unresolved-badge.controller.ts:54</code>. صلاحيات الحسابات الفعلية سُجلت باستعلام قراءة في سجل التمرين.</li>
+                <li>العقد: <code>app/src/pages/employee/E03ContractLinking.tsx:92–96, 643–695</code>؛ حقلا E-4 الظاهران: <code>app/src/pages/employee/E04IdMapping.tsx:914–936</code>؛ مراحل E-7 والإرسال ومراجعة تاريخ المباشرة: <code>app/src/pages/employee/E07FieldOnboarding.tsx:94–99, 492, 596–599</code>.</li>
+                <li>قالب BioTime يقبل XLSX وفق <code>api/src/operations/attendance/ingestion/import-template-reader.ts:679–687</code> وقارئ المصنف يقرأ ورقة واحدة في <code>biotime-export-xlsx.reader.ts:83–118</code>. يحفظ parser الاسم كدليل مصدر والبطاقة كـ<code>raw_badge</code>: <code>api/src/operations/attendance/ingestion/biotime-export.parser.ts:216–224, 347–378</code>. المطابقة تكون على قيمة البطاقة ضمن نطاق الجهاز/الموقع: <code>api/src/kernel/identity/resolve.ts:11–18</code>.</li>
+                <li>إجماليات T-4 اليومية وبطاقاته: <code>app/src/pages/attendance/T04EmployeeMonth.tsx:500–507, 548, 552–553</code>. عرض الساعات لعشرية واحدة: <code>app/src/pages/attendance/T04EmployeeMonth.tsx:74–75</code> مع <code>packages/contracts/src/money.ts:38</code>. تسميات T-6: <code>app/src/pages/attendance/T06PunchInspector.tsx:58–88</code>.</li>
+                <li>التقريب لكل يوم: <code>api/src/operations/attendance/records/payable.service.ts:246–254</code>. عدم أهلية العقد يسجل ساعات الإضافي بلا علاوة بوصفها غير مفوضة: <code>api/src/operations/classification/third-pass-authorisation.ts:188–197</code>؛ البند يدخل طابور المراجعة عند كونه موجباً في <code>runner.ts:1200–1203</code>.</li>
+                <li>مقارنة إصدارات قاعدة التمرين محفوظة في REHEARSAL.md؛ النسخة الفعالة للتقريب كانت system version 3، والنسخة 1 superseded.</li>
+              </ul>
+            </div>
+          </details>
+          <details>
+            <summary>لو وقف معك الديمو</summary>
+            <div class="details-body">
+              <ul>
+                <li><b>رفض تثبيت العقد:</b> تأكد إنك داخل بحساب الموارد البشرية <bdi dir="ltr">U-133</bdi>؛ صلاحيات إنشاء العقد وتعيينه كعقد أساسي وإضافة المعرّف موجودة لهذا الحساب.</li>
+                <li><b>ما ظهر النمط في R-5:</b> تأكد من رمز <code>DEMO-PHOS-A1-JUL26</code> وفترة تموز. اختر «النمط» من القائمة؛ لا تنشئ نمطاً آخر.</li>
+                <li><b>ظهرت مسودات E-7 بأسماء عشوائية أو غير مفهومة:</b> لا تحذفها من السجلات المشتركة. خلّي صاحب البيئة يقرر إذا بده ينظفها قبل الاجتماع.</li>
+                <li><b>شهر الموظف فتح على الشهر الحالي أو بلا موظف:</b> اختَر سامي العمري (ديمو) وبدّل الفترة إلى «تموز 2026».</li>
+                <li><b>ظهر غياب أو تأخير بصفر:</b> ما في سياسة غياب أو تأخير لهذا السيناريو، والمصدر فيه حركات 15 يوم فقط؛ لا تحكي إن الصفر يثبت عدم وجود غياب أو تأخير.</li>
+                <li><b>انشغل رمز تجريبي قبل اللقاء:</b> ارجع لقائمة الفحص قبل الديمو، وأضف اللاحقة <bdi dir="ltr">-2</bdi> لكل رموز الأكواد معاً؛ لا تبدل الاسم وحده بعد ما تبدأ.</li>
+              </ul>
+            </div>
+          </details>
+          <div class="foot">الملاحظات المصدرية والتقنية للرجوع عند السؤال؛ الحديث الرئيسي يوقف عند شاشة شهر الموظف.</div>
+        </section>
+        <footer class="foot">المسار ينتهي عند T-4 · استخدم القيم المكتوبة كما هي · احتفظ بالملاحظات المصدرية خارج حديث العرض إلا عند السؤال.</footer>
+      </main>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var key = "tajwal-client-demo-progress-v1";
+      var checks = Array.prototype.slice.call(document.querySelectorAll("[data-step-done]"));
+      var preflightChecks = Array.prototype.slice.call(document.querySelectorAll("[data-preflight-done]"));
+      var progress = document.getElementById("progress");
+      var count = document.getElementById("progress-count");
+      var live = document.getElementById("copy-live");
+      function readState() {
+        try {
+          var raw = window.localStorage.getItem(key);
+          var parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === "object" ? parsed : {};
+        } catch (_) {
+          return {};
+        }
+      }
+      function writeState(state) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(state));
+        } catch (_) {
+          /* File URLs and locked-down browsers may disable storage; checkboxes still work in memory. */
+        }
+      }
+      function updateProgress() {
+        var done = checks.filter(function (box) { return box.checked; }).length;
+        progress.value = done;
+        count.textContent = done + " من " + checks.length;
+      }
+      var state = readState();
+      checks.forEach(function (box) {
+        box.checked = state[box.getAttribute("data-step-done")] === true;
+        box.addEventListener("change", function () {
+          var next = readState();
+          next[box.getAttribute("data-step-done")] = box.checked;
+          writeState(next);
+          updateProgress();
+        });
+      });
+      preflightChecks.forEach(function (box) {
+        var id = box.getAttribute("data-preflight-done");
+        box.checked = state[id] === true;
+        box.addEventListener("change", function () {
+          var next = readState();
+          next[id] = box.checked;
+          writeState(next);
+        });
+      });
+      updateProgress();
+      document.getElementById("reset-progress").addEventListener("click", function () {
+        checks.forEach(function (box) { box.checked = false; });
+        preflightChecks.forEach(function (box) { box.checked = false; });
+        try { window.localStorage.removeItem(key); } catch (_) {}
+        updateProgress();
+        live.textContent = "تم تصفير علامات الإنجاز.";
+      });
+      function fallbackCopy(text) {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+        document.body.removeChild(area);
+        return ok;
+      }
+      document.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-copy]");
+        if (!button) return;
+        var text = button.getAttribute("data-copy") || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            live.textContent = "اننسخت القيمة: " + text;
+          }).catch(function () {
+            live.textContent = fallbackCopy(text) ? "اننسخت القيمة: " + text : "ما قدرنا ننسخها؛ ظلّلها وانسخها يدوياً.";
+          });
+        } else {
+          live.textContent = fallbackCopy(text) ? "اننسخت القيمة: " + text : "ما قدرنا ننسخها؛ ظلّلها وانسخها يدوياً.";
+        }
+      });
+      if ("IntersectionObserver" in window) {
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            document.querySelectorAll(".rail a").forEach(function (link) {
+              link.classList.toggle("active", link.getAttribute("href") === "#" + entry.target.id);
+            });
+          });
+        }, { rootMargin: "-15% 0px -75% 0px" });
+        document.querySelectorAll("[data-flow-step]").forEach(function (section) { observer.observe(section); });
+      }
+    })();
+  </script>
+  <a class="fixed-index" href="#guide-index">↑ الفهرس</a>
+</body>
+</html>

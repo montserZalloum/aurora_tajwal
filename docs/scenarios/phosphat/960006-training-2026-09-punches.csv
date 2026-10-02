@@ -1,0 +1,40 @@
+﻿Transaction
+From  2026-09-01 00:00:00  To  2026-09-30 23:59:59
+Employee: أحمد النجار - Training [960006] Position: [Trainee] Department: Training Operations Site[TRN-DEPT-01]
+Date,Time,Punch State,Mask,Temperature,Work Code,Work Code Alias,Serial Number,Device Name,Data Sources
+2026-09-01,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-01,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-02,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-02,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-03,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-03,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-04,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-04,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-05,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-05,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-06,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-06,12:03,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-13,11:58,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-13,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-14,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-14,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-15,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-15,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-16,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-16,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-17,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-17,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-18,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-18,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-19,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-19,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-20,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-20,12:03,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-27,11:58,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-27,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-28,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-28,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-29,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-29,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-30,05:57,Check In,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
+2026-09-30,18:04,Check Out,No,N/A,0,,TRN-DEV-01,Training Gate Device,Device
