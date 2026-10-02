@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   P5_PERIOD_MAY,
   payslipLines,
@@ -15,7 +15,19 @@ import {
   createPayrollRunService,
 } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+import { decideHeldOrEffective } from '../../../src/operations/attendance/segments/segment-arrival.js'
+import { dayOf, postDeviceImport, seedInoutWorld } from '../../fixtures/inout/index.js'
+import { createTestApp, type TestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
+
+let app: TestApp
+beforeAll(async () => {
+  app = await createTestApp()
+})
+afterAll(async () => {
+  await app.close()
+})
 
 /**
  * `gates/inout/exempt-payroll-correctness.spec.ts` — PD-673 §12.2's five payroll
@@ -452,7 +464,123 @@ describe('PD-673 §12.2 · the duplicates detector asks about segment OVERLAP, n
     ).toEqual([])
   })
 
-  it('a genuine cross-contract OVERLAP still raises cross_statement_duplicate', async () => {
+  it('a second-contract device segment OVERLAPPING an effective one is HELD with a segment_conflict and raises NO cross_statement_duplicate', async () => {
+    // PD-673 WS-C1 / §12.2 — after 1151 the two paths are separate owners, and this case
+    // pins the boundary between them. An overlapping pair cannot become effective (the
+    // EXCLUDE constraint would abort it), so it arrives HELD with a critical
+    // `segment_conflict` for a supervisor. The duplicates detector must stay silent on that
+    // same day: raising `cross_statement_duplicate` there would report one fact through two
+    // vocabularies, and the review queue is where that becomes twice the work for the same
+    // conflict.
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD })
+    const entryDate = dayOf(PERIOD, 14)
+
+    // Contract A's real, EFFECTIVE segment — accepted by the arrival path.
+    const imported = await postDeviceImport(agent, world, [
+      { date: entryDate, time: '08:00', state: 'Check In' },
+      { date: entryDate, time: '16:00', state: 'Check Out' },
+    ])
+    expect(
+      imported.status,
+      `the first device import must be accepted — got ${imported.status} (${imported.text})`,
+    ).toBe(201)
+
+    // Contract B: a second contract of the SAME person, so the arriving pair overlaps a
+    // segment held by a different contract — the cross-contract case the ruling names.
+    const { seedOrgFixture } = await import('../../fixtures/p1/index.js')
+    const secondOrg = await seedOrgFixture({ n: 41 })
+    const second = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'يوميات',
+      payRateKind: 'daily',
+      payRate: '30.0000',
+      workedDays: [],
+      classify: false,
+      personId: world.personId,
+      org: secondOrg,
+    })
+
+    // The arriving device pair: 12:00→20:00, overlapping A's 08:00→16:00 by four hours. It
+    // is inserted UNATTRIBUTED first, exactly as the import path leaves it, and only then
+    // attributed to contract B through the arrival path — so the decision under test is the
+    // real one, not a hand-written `held_by_item_id`.
+    const pairId = await insertUnattributedPair(world.personId, entryDate, 12, 20)
+    // The arriving segment is described with the SAME tenant columns the import path carries,
+    // read off contract B rather than guessed, because `raiseSegmentConflict` names them on
+    // the queue item it opens.
+    const { rows: target } = await ownerPool().query<{
+      legal_entity_id: string
+      department_id: string | null
+      site_id: string | null
+    }>(
+      `SELECT legal_entity_id, department_id, site_id FROM employment_contract WHERE id = $1`,
+      [second.contract.id],
+    )
+    const decision = await withTransaction((tx) =>
+      decideHeldOrEffective(tx, {
+        pairId,
+        personId: world.personId,
+        contractId: second.contract.id,
+        entryDate,
+        origin: 'device',
+        legalEntityId: target[0]!.legal_entity_id,
+        departmentId: target[0]!.department_id,
+        siteId: target[0]!.site_id,
+      }),
+    )
+
+    expect(
+      decision.held,
+      'PD-673 §15.2/R7 — an overlapping pair must be stored HELD, never effective: 1151 forbids two effective attributed segments of one person from overlapping',
+    ).toBe(true)
+    expect(
+      decision.conflictItemId,
+      'PD-673 R7 — a held pair opens a critical segment_conflict item',
+    ).not.toBeNull()
+
+    // `upsertAttributedRecord` applies the DECISION in this statement: the held pair is
+    // stored attributed-but-held, attributed to B. The test mirrors that write rather than
+    // asserting on a row the decision has only decided about.
+    await ownerPool().query(
+      `UPDATE punch_pair
+          SET employment_contract_id = $2,
+              held_by_item_id = CASE WHEN $3::text IS NULL THEN NULL ELSE $3::text END
+        WHERE id = $1`,
+      [pairId, second.contract.id, decision.conflictItemId],
+    )
+
+    const { rows: pairs } = await ownerPool().query<{ held_by_item_id: string | null }>(
+      `SELECT held_by_item_id FROM punch_pair WHERE id = $1`,
+      [pairId],
+    )
+    expect(
+      pairs[0]?.held_by_item_id,
+      'PD-673 R7 — the held pair carries the conflict item, so every reader can see why it is inert',
+    ).toBe(decision.conflictItemId)
+
+    const { rows: kinds } = await ownerPool().query<{ kind: string }>(
+      `SELECT kind FROM review_queue_item WHERE id = $1`,
+      [decision.conflictItemId!],
+    )
+    expect(kinds.map((row) => row.kind)).toContain('segment_conflict')
+
+    const { queueItemIds } = await createDuplicateDetector().detect({ periodRef: PERIOD }, CTX)
+    expect(
+      queueItemIds,
+      'PD-673 WS-C1 — the constraint and the arrival path OWN an overlap between two ' +
+        'effective-attributed segments. The duplicates detector must not raise ' +
+        'cross_statement_duplicate on that same day as well',
+    ).toEqual([])
+  })
+
+  it('a LEGACY person-day — two totals-only records, equal hours, two contracts — DOES raise cross_statement_duplicate', async () => {
+    // The negative control, and the reason the detector still exists at all. These rows are
+    // the pre-cut-over shape: hours as TOTALS with no `punch_pair` behind them, which the
+    // 1151 constraint cannot police because it has no intervals to police. Equal payable
+    // seconds across two contracts is then the only comparison the data can support, and it
+    // is a genuine «two records describing the same hours across statements».
+    // The fixture classifies the worked day, so the run's rule layer must exist first.
     await seedPayrollRuleLayer()
     const month = await seedPayrollMonthFixture({
       period: PERIOD,
@@ -462,7 +590,7 @@ describe('PD-673 §12.2 · the duplicates detector asks about segment OVERLAP, n
       workedDays: [14],
     })
     const { seedOrgFixture } = await import('../../fixtures/p1/index.js')
-    const secondOrg = await seedOrgFixture({ n: 8 })
+    const secondOrg = await seedOrgFixture({ n: 42 })
     const second = await seedPayrollMonthFixture({
       period: PERIOD,
       attendanceType: 'شهري',
@@ -473,22 +601,69 @@ describe('PD-673 §12.2 · the duplicates detector asks about segment OVERLAP, n
       org: secondOrg,
     })
 
-    // Four hours of the same person counted twice: `[08:00,16:00)` and `[12:00,20:00)`.
-    await seedSegments(month.person.id, [
-      { contractId: month.contract.id, from: 8, to: 16 },
-      { contractId: second.contract.id, from: 12, to: 20 },
-    ])
+    // `times_unknown` on BOTH records: a total with no clocks, so no segment exists for
+    // either of them. That is what puts the day on the legacy side of the detector's guard.
+    await makeRecordTimesUnknown([month.contract.id, second.contract.id], '2026-05-14')
 
     const { queueItemIds } = await createDuplicateDetector().detect({ periodRef: PERIOD }, CTX)
     expect(
       queueItemIds.length,
-      'PD-673 §12.2 — the rebase must not weaken the check: four shared hours across two ' +
-        'contracts is a real double-count and still has to reach a supervisor',
+      "PD-673 WS-C1 — the legacy corpus is still the detector's job. Two totals-only " +
+        'records with equal payable hours on two contracts of one person is a real ' +
+        'cross-statement duplicate and must still reach a supervisor',
     ).toBeGreaterThan(0)
   })
 })
 
 const pad2 = (hour: number): string => String(hour).padStart(2, '0')
+
+/**
+ * One device pair left UNATTRIBUTED, exactly as the import path leaves it, so the arrival
+ * decision is reached the way it is in production rather than by hand-writing the held flag.
+ */
+async function insertUnattributedPair(
+  personId: string,
+  entryDate: string,
+  from: number,
+  to: number,
+): Promise<string> {
+  const id = `wsx2-arriving-${personId}-${pad2(from)}`
+  await ownerPool().query(
+    `INSERT INTO punch_pair
+       (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin, person_id)
+     VALUES ($1, $2::timestamptz, $3::timestamptz, $4::date,
+             EXTRACT(EPOCH FROM ($3::timestamptz - $2::timestamptz))::int,
+             'state_machine', 'device', $5)`,
+    [
+      id,
+      `${entryDate}T${pad2(from)}:00:00+03`,
+      `${entryDate}T${pad2(to)}:00:00+03`,
+      entryDate,
+      personId,
+    ],
+  )
+  return id
+}
+
+/**
+ * Turn both contracts' records for the day into TOTALS with no clocks — the pre-cut-over
+ * shape (R4/R12 keep these readable until WS-G). With no `punch_pair` behind them the
+ * 1151 exclusion constraint has no intervals to police, which is what puts the day on the
+ * legacy side of the detector's guard.
+ */
+async function makeRecordTimesUnknown(contractIds: readonly string[], entryDate: string): Promise<void> {
+  await ownerPool().query(
+    `UPDATE attendance_record ar
+        SET times_unknown = true,
+            manual_in_at = NULL,
+            manual_out_at = NULL
+       FROM employment_contract ec
+      WHERE ar.employment_contract_id = ec.id
+        AND ar.employment_contract_id = ANY($1::text[])
+        AND ar.entry_date = $2::date`,
+    [contractIds, entryDate],
+  )
+}
 
 /**
  * One insert per span, attributed and effective (R3/R7: not superseded, not held,

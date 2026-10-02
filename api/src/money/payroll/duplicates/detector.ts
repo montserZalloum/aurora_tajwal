@@ -27,12 +27,21 @@ import type { DuplicateDetector } from '../index.js'
  * TWO QUERIES, ONE VERDICT.
  *   (1) LINES. Every `attendance_record_id` on more than one PAYABLE line across the
  *       period's slips (`payslip_line` joins `payslip` by `period_ref`).
- *   (2) SEGMENTS. Every person-day whose EFFECTIVE segments (R3/R7's single predicate)
- *       OVERLAP in time across two of that person's CONTRACTS (the «different statements»
- *       the spec names) — «the same moment paid on two records across statements».
- *       PD-673 §12.2 rebased this half onto segment overlap: it used to compare EQUAL
- *       PAYABLE SECONDS, which is a coincidence rather than a defect and tripped on the
- *       legitimate cross-contract split shift D7/R1 exist to support.
+ *   (2) RECORDS, LEGACY ROWS ONLY. Every person-day with two `attendance_record` rows of one
+ *       person on one `entry_date`, from different CONTRACTS (the «different statements» the
+ *       spec names), with equal payable seconds and a classified basic on BOTH — «two
+ *       records describing the same hours across statements» — AND at least one of the two
+ *       records carrying NO effective segment.
+ *
+ *       WHY THE LEGACY RESTRICTION (PD-673 WS-C1). Migration 1151 makes two effective,
+ *       attributed segments of one person unable to overlap, and an overlapping device pair
+ *       now arrives HELD with a critical `segment_conflict`. So an overlap detector is dead
+ *       code on post-cut-over data: the constraint and the arrival path own it, and a day
+ *       where both records have effective segments raises NOTHING here on purpose. What is
+ *       left is the pre-cut-over corpus — `times_unknown` totals rows and records with no
+ *       pair (R4/R12 keep them readable until WS-G) — which the constraint cannot police
+ *       because it has no segments to police. The guard is «at least ONE», not «neither»:
+ *       one straggler totals row beside a real segment day is still worth a look.
  * A group is EXPLAINED when an `internal_transfer` for the person names any of its
  * records in `source_attendance_record_ids` — the recorded move (§2.15). Anything
  * unexplained raises ONE `cross_statement_duplicate` per `(person, entry_date)`
@@ -53,13 +62,6 @@ type DuplicateGroup = {
   payslipIds: Set<string>
   amounts: Set<string>
   payableSeconds: number | null
-  /**
-   * PD-673 R1/R7 — the EFFECTIVE SEGMENTS that overlap, and the overlapping seconds.
-   * Evidence, not a second source of truth: the group's own verdict is the overlap, and
-   * these are the rows a supervisor opens to judge it.
-   */
-  segmentIds: Set<string>
-  overlapSeconds: number | null
 }
 
 function groupKey(personId: string, entryDate: string): string {
@@ -81,8 +83,6 @@ function groupOf(
     payslipIds: new Set(),
     amounts: new Set(),
     payableSeconds: row.payable_seconds,
-    segmentIds: new Set(),
-    overlapSeconds: null,
   }
   groups.set(key, created)
   return created
@@ -182,75 +182,84 @@ export function createDuplicateDetector(): DuplicateDetector {
           for (const amount of row.amounts) group.amounts.add(amount)
         }
 
-        // (2) SEGMENT OVERLAP — the same INSTANT on two contracts across statements.
+        // (2) RECORDS — the same hours on two records across statements, LEGACY ROWS ONLY.
         //
-        // PD-673 §12.2 (`duplicates detector`): this half used to compare EQUAL PAYABLE
-        // SECONDS on one date across contracts, which is not what the spec asks for and is
-        // wrong under the target model. Equal seconds are a coincidence — a legitimate
-        // cross-contract SPLIT SHIFT (`08:00→12:00` on one contract, `12:00→16:00` on
-        // another) is the same shape the segment model exists to support (D7/R1), and it
-        // tripped this detector on purpose. What actually double-pays a person is the same
-        // MOMENT counted twice, so the test is now the one the plan names: an OVERLAP of
-        // EFFECTIVE segments across two of the person's contracts.
+        // PD-673 WS-C1 changed what this half is FOR. Migration 1151 makes two EFFECTIVE,
+        // ATTRIBUTED segments of one person unable to overlap at all — an EXCLUDE constraint,
+        // deferred — and an overlapping device pair now arrives HELD with a critical
+        // `segment_conflict` (`segments/segment-arrival.ts`). So for post-cut-over data the
+        // overlap is owned by the constraint and the arrival path, and a detector query
+        // hunting for overlapping segments can never match: it would be dead code asserting
+        // an impossibility. A day where BOTH records carry effective segments therefore raises
+        // NOTHING here, deliberately, and the two owner paths own it.
+        //
+        // What is left for this detector is the LEGACY corpus: pre-cut-over person-days whose
+        // rows are totals rather than segments — `times_unknown` hours, or a record with no
+        // pair at all (R4/R12 keep those readable until WS-G). Those rows have no segments
+        // for the constraint to police, so two of them across two contracts describing the
+        // same hours is exactly the «two records describing the same hours across statements»
+        // this detector was written for, and the ORIGINAL equal-payable-seconds heuristic is
+        // the right test for it: without instants there is nothing else to compare.
+        //
+        // The legacy guard is «at least ONE of the two records has no effective segment on
+        // that date» — NOT «neither». One straggler totals row beside a real segment day is
+        // still a legacy duplicate worth a supervisor's eye, and requiring both would let
+        // exactly that case through.
         //
         // `effectiveSegmentPredicateForDay` is R3's/R7's single definition of «effective»
-        // — attributed, not superseded, not held, complete — read through the module barrel
-        // so a second copy of the definition cannot drift here. The half-open `[)` range is
-        // the same one R1's segments are stored as, so a back-to-back split shift (12:00
-        // shared endpoint) is NOT an overlap and a true one still is.
-        //
-        // The 60-second floor is inherited from the detector's own pre-existing shape of
-        // argument: an overlap of a handful of seconds is a device clock skew, not money.
+        // (attributed, not superseded, not held, complete), read through the module barrel so
+        // this legacy guard cannot drift from the eleven other readers.
         const { rows: dayRows } = await tx.query<{
           person_id: string
           entry_date: string
           legal_entity_id: string
-          segment_ids: string[]
-          overlap_seconds: number
+          payable_seconds: number
+          record_ids: string[]
+          peer_ids: string[]
         }>(
           `SELECT a.person_id, to_char(a.entry_date, 'YYYY-MM-DD') AS entry_date,
-                  a.legal_entity_id,
-                  array_agg(DISTINCT a.id) AS segment_ids,
-                  max(overlap)::bigint AS overlap_seconds
-             FROM (
-               SELECT pa.id, pa.person_id, pa.entry_date, pa.legal_entity_id,
-                      GREATEST(0,
-                        LEAST(EXTRACT(EPOCH FROM pa.out_at), EXTRACT(EPOCH FROM pb.out_at))
-                        - GREATEST(EXTRACT(EPOCH FROM pa.in_at), EXTRACT(EPOCH FROM pb.in_at))
-                      ) AS overlap
-                 FROM punch_pair pa
-                 JOIN punch_pair pb
-                   ON pb.person_id = pa.person_id
-                  AND pb.id <> pa.id
-                  AND pb.employment_contract_id <> pa.employment_contract_id
-                  AND tstzrange(pa.in_at, pa.out_at, '[)')
-                      && tstzrange(pb.in_at, pb.out_at, '[)')
-                  AND ${effectiveSegmentPredicateForDay('pa')}
-                  AND ${effectiveSegmentPredicateForDay('pb')}
-                WHERE pa.employment_contract_id IS NOT NULL
-                  AND to_char(pa.entry_date, 'YYYY-MM') = $1
-             ) a
-            WHERE overlap >= 0.06
-            GROUP BY a.person_id, a.entry_date, a.legal_entity_id`,
+                  a.legal_entity_id, a.payable_seconds,
+                  array_agg(DISTINCT a.id) AS record_ids,
+                  array_agg(DISTINCT b.id) AS peer_ids
+             FROM attendance_record a
+             JOIN attendance_record b
+               ON b.person_id = a.person_id
+              AND b.entry_date = a.entry_date
+              AND b.id <> a.id
+              AND b.employment_contract_id <> a.employment_contract_id
+              AND b.payable_seconds = a.payable_seconds
+              AND b.payable_seconds > 0
+             JOIN day_classification da
+               ON da.attendance_record_id = a.id AND da.basic_seconds > 0
+             JOIN day_classification db
+               ON db.attendance_record_id = b.id AND db.basic_seconds > 0
+            WHERE to_char(a.entry_date, 'YYYY-MM') = $1
+              AND (
+                NOT EXISTS (
+                  SELECT 1 FROM punch_pair pa
+                   WHERE pa.employment_contract_id = a.employment_contract_id
+                     AND pa.entry_date = a.entry_date
+                     AND ${effectiveSegmentPredicateForDay('pa')}
+                )
+                OR NOT EXISTS (
+                  SELECT 1 FROM punch_pair pb
+                   WHERE pb.employment_contract_id = b.employment_contract_id
+                     AND pb.entry_date = b.entry_date
+                     AND ${effectiveSegmentPredicateForDay('pb')}
+                )
+              )
+            GROUP BY a.person_id, a.entry_date, a.legal_entity_id, a.payable_seconds`,
           [input.periodRef],
         )
         for (const row of dayRows) {
-          const group = groupOf(groups, { ...row, payable_seconds: null })
-          for (const id of row.segment_ids) group.segmentIds.add(id)
-          group.overlapSeconds = row.overlap_seconds
-          // The attendance records the two contracts hold for that day, so the APPLIED
-          // `internal_transfer` explanation below still has record ids to name.
-          const { rows: records } = await tx.query<{ id: string }>(
-            `SELECT id FROM attendance_record
-              WHERE person_id = $1 AND entry_date = $2::date`,
-            [row.person_id, row.entry_date],
-          )
-          for (const record of records) group.recordIds.add(record.id)
+          const group = groupOf(groups, row)
+          for (const id of [...row.record_ids, ...row.peer_ids]) group.recordIds.add(id)
+          // The slips and amounts, when the records were priced at all.
           const { rows: priced } = await tx.query<{ payslip_id: string; amount: string }>(
             `SELECT DISTINCT l.payslip_id, l.amount::text AS amount
                FROM payslip_line l
               WHERE l.payable = true AND l.attendance_record_id = ANY($1::text[])`,
-            [records.map((record) => record.id)],
+            [[...row.record_ids, ...row.peer_ids]],
           )
           for (const price of priced) {
             group.payslipIds.add(price.payslip_id)
@@ -291,8 +300,6 @@ export function createDuplicateDetector(): DuplicateDetector {
                   payslip_ids: [...group.payslipIds],
                   amounts: [...group.amounts],
                   payable_seconds: group.payableSeconds,
-                  segment_ids: [...group.segmentIds],
-                  overlap_seconds: group.overlapSeconds,
                 },
                 personId: group.personId,
                 period: input.periodRef,
