@@ -949,3 +949,14 @@ Witnesses: `api/test/gates/inout/` (12 `it.fails` proven red for their stated re
 4. **Overrides:** `cross_contract_overlap` is non-overridable only by a kind-specific route guard; a new `segment_conflict` kind inherits nothing, so WS-C adds it to the non-overridable set explicitly (and the close-loop exemption, rev 5.1 item 2).
 5. **Open gap:** the "exempt stray device segment is not billed hourly" witness was dropped as vacuous (no billing line arose for reasons not isolated: classification, sheet approval, or policy). WS-F writes it with the `roster_required` work.
 6. Test traps: boot `createTestApp()` after payroll fixtures (the `attendance_sheet_change` hook stamps `started_by='p5-fixture'`); `asStaff()` per test; an accepted suggestion is a totals write, so a from-to with `accepted_suggestion: true` lands `يدوي`.
+
+## Appendix: WS-B ordering decision (2 Oct 2026, orchestrator)
+
+WS-B must stay **additive** (§23.2: reversible until WS-F), but two of its listed items would break today's product:
+- the `times_unknown` insert/transition trigger and the "≥1 effective segment" trigger refuse today's hours-only writers, which WS-F removes;
+- the overlap **exclusion constraint** makes device imports fail (23P01) on exactly the double-count case (witness `double-count` a) until WS-C's held-or-effective decision exists.
+
+Decision:
+1. WS-B adds a singleton `attendance_segment_cutover (segments_required_from DATE NULL)`. Both triggers are created in WS-B but are **no-ops while it is NULL**, and apply only to records with `entry_date >= segments_required_from`. WS-F sets the date (that is the cut-over, R4/R10 "pre-cut-over rows keep today's rule").
+2. The exclusion constraint moves to **WS-C's migration**, landing in the same commit as the held-or-effective decision in `upsertAttributedRecord`. WS-B runs and reports the violation scan only.
+3. `origin` is NOT NULL, backfilled with the same mapping as the WS-A helper (`segments/origin.ts`); every `INSERT INTO punch_pair` writer sets it explicitly, and the readers switch from the derived helper to the column.
