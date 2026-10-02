@@ -18,12 +18,19 @@ import { useConfirmTimesheetImport, usePreviewTimesheetImport, useUploadTimeshee
 import { useReasonCatalogue } from '../useReasonCatalogue'
 import { timesheetImportResultReason } from './timesheet-import-messages'
 
+/**
+ * The mappable fields, R11. `الساعات` IS GONE: an hour total cannot say WHEN anybody was there,
+ * so the import refuses it rather than storing a day whose times are a fiction. The two fields
+ * that replace it are the two spellings of «this segment ends on the next day» — `out_date` is
+ * the export shape, `ends_next_day` is R1's flag and the only way to state a full day.
+ */
 const FIELD_OPTIONS: Array<{ field: TimesheetImportField; label: string }> = [
   { field: 'employee_number', label: 'رقم الموظف' },
   { field: 'date', label: 'التاريخ' },
   { field: 'in', label: 'دخول' },
   { field: 'out', label: 'خروج' },
-  { field: 'hours', label: 'الساعات' },
+  { field: 'out_date', label: 'تاريخ الخروج' },
+  { field: 'ends_next_day', label: 'ينتهي في اليوم التالي' },
   { field: 'reason_code', label: 'رمز السبب' },
   { field: 'note', label: 'ملاحظة' },
 ]
@@ -100,8 +107,11 @@ export default function T05TimesheetImport() {
       .map(([field, source]) => [source, field]),
   ) as Record<string, TimesheetImportField>, [mappingByField])
 
+  // R11: clocks are required and there is no longer a totals alternative. The button stays
+  // disabled until the file states BOTH, and the API refuses a mapping that does not with the
+  // Arabic that names the fix («عمود الساعات لم يعد مقبولًا — أرسل وقت الدخول ووقت الخروج لكل صف»).
   const mappingValid = !!mappingByField.employee_number && !!mappingByField.date &&
-    ((!!mappingByField.in && !!mappingByField.out) || !!mappingByField.hours)
+    !!mappingByField.in && !!mappingByField.out
   const filteredRows = useMemo(() => (preview?.rows ?? []).filter((row) => filter === 'all' || row.verdict === filter), [filter, preview])
   const visibleRows = filteredRows.slice(0, visibleCount)
 

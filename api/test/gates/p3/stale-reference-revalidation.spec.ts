@@ -412,10 +412,15 @@ describe('stale-reference-revalidation · gate.md:69; PRD §7.2; spec.md §2.15;
                 payload: {
                   contract_id: contract.contractId,
                   entry_date: entryDate,
-                  // "المقترح accepted unchanged" is the totals path, not from-to (PD-140,
-                  // record.ts:228-232) — the seeded مقترح row itself carries no clock times.
-                  seconds: { seconds: cachedSeconds },
-                  accepted_suggestion: true,
+                  // R11: THIS USED TO BE `seconds: { seconds: cachedSeconds }` — «المقترح accepted
+                  // unchanged», the totals path, because the seeded مقترح row carries no clock
+                  // times. A total cannot say WHEN anybody was there, so R11 retires that arm: a
+                  // queued `seconds` command is now PARKED as `sync_conflict` rather than applied.
+                  // The clause under test here is PD-182's re-validation, not the acceptance, so
+                  // the payload becomes the segment shape and `suggested_seconds` — the figure
+                  // the re-validation actually compares — is carried forward unchanged.
+                  segments: [{ in_at: '08:00', out_at: '16:00' }],
+                  accepted_suggestion: false,
                   suggested_seconds: { seconds: cachedSeconds },
                   reason_code_id: reasonCodeId,
                   note: null,
@@ -537,8 +542,12 @@ describe('stale-reference-revalidation · gate.md:69; PRD §7.2; spec.md §2.15;
                 payload: {
                   contract_id: contract.contractId,
                   entry_date: entryDate,
-                  seconds: { seconds: agreeingSeconds },
-                  accepted_suggestion: true,
+                  // R11: the segment shape, for the same reason as the disagreeing case above —
+                  // the totals arm is parked, not applied. This case's whole claim is that an
+                  // AGREEING cached figure queues nothing, so `suggested_seconds` (the compared
+                  // pair) is what must stay put while the payload's clocks change underneath it.
+                  segments: [{ in_at: '08:00', out_at: '16:00' }],
+                  accepted_suggestion: false,
                   suggested_seconds: { seconds: agreeingSeconds },
                   reason_code_id: reasonCodeId,
                   note: null,

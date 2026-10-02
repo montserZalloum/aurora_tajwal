@@ -1,6 +1,8 @@
 import {
   DEFAULT_STALENESS_WARNING_DAYS,
+  suggestQuerySchema,
   type ErrorEnvelope,
+  type SuggestResponse,
   type SyncReferenceSliceResponse,
 } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -214,6 +216,11 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
         if (day.date === FRIDAY) {
           expect(day.suggested_seconds, 'a rest day suggests NOTHING (§2.10)').toBeNull()
           expect(day.suggested_hours).toBeNull()
+          // PD-673 R5 on the offline surface: the same rest day offers NO SEGMENTS, under the
+          // offline field name. `null` and not `[]` — «the roster names no clocks» and «the
+          // roster named zero clocks» are different answers, and a pre-filled empty editor is
+          // how a rest day becomes a typed absence.
+          expect(day.suggested_segments, 'a rest day offers no clocks to accept').toBeNull()
           // The SAME answer the online suggest gives: a Friday rest day is `جمعة`
           // (`grid-support.ts:169`'s `deriveDayKind`), never a second offline spelling (PD-308).
           expect(day.kind).toBe('جمعة')
@@ -222,6 +229,27 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
           // `suggested_hours` is the grid's own string (`grid-support.ts`'s `hoursOf`, inv-09's
           // golden pins the unpadded «14») — one wire form per quantity (PD-308).
           expect(day.suggested_hours).toBe('12')
+          // PD-673 R11: a work day ALSO names its clocks, because the offline capture is a
+          // segment write and a supervisor with nothing but a total in front of them is
+          // composing evidence out of a number. Asserted for SHAPE rather than for exact
+          // clocks: the window itself is WS-A's to decide, and the next case pins that this
+          // field and the online one are the SAME answer.
+          expect(
+            day.suggested_segments,
+            'a work day names the clocks the roster proposes (WS-A, R5)',
+          ).not.toBeNull()
+          expect(day.suggested_segments).toHaveLength(1)
+          // `in_at`/`out_at` ARE INSTANTS, NOT CLOCKS. `SuggestedSegment` carries the composed
+          // instants (the same `in_at`/`out_at` a `punch_pair` will hold), so an offline editor
+          // is handed exactly the values the write will store rather than a `HH:mm` it has to
+          // re-interpret against an entry date it may not have. Asserted for shape, not for
+          // particular clocks — the window itself is WS-A's to decide, and the next case pins
+          // that this field and the online one are the SAME answer.
+          expect(day.suggested_segments?.[0]).toMatchObject({
+            in_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+            out_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+            crosses_midnight: expect.any(Boolean),
+          })
           expect(day.kind).toBe('عمل')
           expect(day.source).toBe('segment')
         }
@@ -362,6 +390,13 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
     const two = second.body as SyncReferenceSliceResponse
     expect(one.roster_version_hash).toEqual(expect.any(String))
     expect(one.roster_version_hash.length).toBeGreaterThanOrEqual(32)
+    // PD-673 R1: the rule's version LEADS the digest, so a stored value names the rule that
+    // produced it. A bare 64-hex value is version 1 — the shape a tablet provisioned before the
+    // segment model holds, and the one `rosterHashVersion` refuses to call current.
+    expect(
+      one.roster_version_hash,
+      'PD-673 R1: the hash is `<version>:<sha-256>`, never a bare digest',
+    ).toMatch(/^v2:[0-9a-f]{64}$/)
     expect(two.roster_version_hash).toBe(one.roster_version_hash)
     expect(two.reference_slice_id).not.toBe(one.reference_slice_id)
 
@@ -402,6 +437,45 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
     const overridden = moved.roster_days.find((row) => row.employment_contract_id === a.id && row.date === RECORD_DAY)
     expect(overridden).toMatchObject({ source: 'override', suggested_seconds: null })
   })
+
+  it(
+    'PD-673 R5/R11: `suggested_segments` is the SAME answer the online suggest gives, under the ' +
+      'offline field name — one derivation, two surfaces',
+    async () => {
+      const { org, a, b } = await seedCohort()
+      const { agent } = await app.asStaff()
+
+      const slice = await agent.get(
+        sliceUrl({ site: org.siteId, department: org.openDepartmentId, as_of: AS_OF, covers_days: String(COVERS) }),
+      )
+      assertSanity(slice, [200])
+      const body = slice.body as SyncReferenceSliceResponse
+
+      // THE OFFLINE NAME IS A RENAME, NOT A SECOND FIELD: `SuggestedFillRow.segments` online,
+      // `SliceRosterDay.suggested_segments` here, one value. Asserted against the live online
+      // route rather than against a literal clock pair, because the window is WS-A's to decide
+      // and a test that retypes it would fail the day the roster's window moves — which is
+      // exactly the drift a second implementation would cause.
+      for (const date of WINDOW) {
+        const online = await agent
+          .post('/api/attendance/suggest')
+          .query(suggestQuerySchema.parse({ department: org.openDepartmentId, date }))
+        assertSanity(online, [200])
+        const suggested = online.body as SuggestResponse
+        const offlineRows = body.roster_days.filter((row) => row.date === date)
+        expect(offlineRows, `both contracts, every date — ${date}`).toHaveLength(2)
+        for (const contract of [a, b]) {
+          const onlineRow = suggested.rows.find((row) => row.employment_contract_id === contract.id)
+          expect(onlineRow, `the online route answered no row for ${contract.id} on ${date}`).toBeDefined()
+          const offlineRow = offlineRows.find((row) => row.employment_contract_id === contract.id)
+          expect(
+            offlineRow?.suggested_segments,
+            `${contract.id} ${date}: the slice carries the same segments the screen was shown`,
+          ).toEqual(onlineRow?.segments)
+        }
+      }
+    },
+  )
 
   it('`department` omitted = the whole site (department_id null, three contracts, the 8 h contract suggesting 28 800 s)', async () => {
     const { org, a, b, c } = await seedCohort()

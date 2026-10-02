@@ -774,6 +774,14 @@ export {
   loadEffectiveSegments,
   loadSupersededSegments,
 } from './segments/effective-segments.js'
+// PD-673 R5's ONE derivation (`grid/suggested-segments.ts`) — the same answer
+// `POST /attendance/suggest` reads, re-exported for the sync surface, which has to cut the
+// reference slice offline and may NOT keep a second implementation of a suggestion. The
+// refusal half matters as much as the segment half: `SyncRosterDay.suggested_segments` is
+// `null` for exactly the days this function names a reason for, and a null the slice
+// invented locally would be a suggestion nobody refused.
+export { suggestedSegmentsForDate } from './grid/suggested-segments.js'
+export type { SuggestedSegmentsForDay } from './grid/suggested-segments.js'
 export { createPasteService } from './paste.factories.js'
 export { createSuggestService } from './suggest.factories.js'
 export { createDeviceService } from './devices.factories.js'

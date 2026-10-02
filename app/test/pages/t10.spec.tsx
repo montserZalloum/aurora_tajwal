@@ -261,9 +261,14 @@ const MANUAL_REASON_ID = 'RC-T10-MANUAL'
 function buildSlice(scenario: SliceScenario): SyncReferenceSliceResponse {
   const employees = [EMP_A_EMPLOYEE, EMP_B_EMPLOYEE]
   const contracts = [EMP_A_CONTRACT, EMP_B_CONTRACT]
+  // R11: each contract-day now carries `suggested_segments` alongside `suggested_seconds`, so an
+  // offline tablet can show WHAT the day is proposed to be rather than only how many hours that
+  // adds up to. `null` here is the honest value for these two fixture days: neither states a
+  // suggested split, and the field is required precisely so a client cannot confuse «no
+  // suggestion» with «a suggestion the server forgot to send».
   const rosterDays = [
-    { ...EMP_A_WORK_ROW, date: TODAY, version: null },
-    { ...EMP_B_REST_ROW, date: TODAY, version: null },
+    { ...EMP_A_WORK_ROW, date: TODAY, version: null, suggested_segments: null },
+    { ...EMP_B_REST_ROW, date: TODAY, version: null, suggested_segments: null },
   ]
   return {
     reference_slice_id: 'SLICE-OFC-1',

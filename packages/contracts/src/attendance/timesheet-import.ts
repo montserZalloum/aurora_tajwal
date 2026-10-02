@@ -1,12 +1,27 @@
 import { z } from 'zod'
 import { id } from '../common.js'
 
+/**
+ * The fields a timesheet header may be mapped to (PD-673 R11, study §14).
+ *
+ * **`hours` IS GONE, AND ITS ABSENCE IS THE RULE.** D6: «the future timesheet import does not
+ * accept hours-only attendance». An hour total cannot say WHEN anybody was there, and a total
+ * accepted here becomes an attendance record whose times are a fiction — the exact thing R4
+ * bans. A file that carries only hours is refused at the mapping with the Arabic that names the
+ * fix, not silently imported as zeroes.
+ *
+ * `out_date` and `ends_next_day` are the two spellings of «this segment crosses midnight»
+ * (R1). `ends_next_day` is the R1 flag proper and the only way to spell 24 h; `out_date` is
+ * the shape a real export has, where the OUT sits in its own date column. Either one states
+ * the same fact, so both are mapped rather than one being guessed at from the other's absence.
+ */
 export const TIMESHEET_IMPORT_FIELDS = [
   'employee_number',
   'date',
   'in',
   'out',
-  'hours',
+  'out_date',
+  'ends_next_day',
   'reason_code',
   'note',
 ] as const

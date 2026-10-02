@@ -3,10 +3,8 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
-  Hours,
-  type AdjustRecordInput,
-  type ManualEntryInput,
   type MapTimesheetImportInput,
+  type SegmentInput,
   type TimesheetImportHeader,
   type TimesheetImportPreview,
   type TimesheetImportPreviewRow,
@@ -25,6 +23,9 @@ import { createGridService } from '../index.js'
 import { readTimesheetTabularFile, type TimesheetTabularFile } from '../ingestion/import-template-reader.js'
 import { checkManualWrite, type ManualWriteInput, type ManualWriteRefusal } from '../grid/manual-write-rules.js'
 import type { ManualEntryWriteContext } from '../grid/manual-entry.service.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
+import { composeSegmentInput } from '../segments/segment-compose.js'
+import { putRecordSegments } from '../segments/segment-write.service.js'
 
 const MAX_ROWS = 5_000
 const DAY_SECONDS = 86_400
@@ -67,8 +68,22 @@ type RowEvaluation = {
   contractId: string | null
   reasonCodeId: string | null
   note: string | null
-  writeInput: ManualEntryInput | null
-  adjustmentInput: Omit<AdjustRecordInput, 'expected_version'> | null
+  /**
+   * R11: ONE ROW IS ONE SEGMENT, and it is the only thing a row can be. The old shape carried a
+   * `ManualEntryInput` and an `AdjustRecordInput` side by side because a row used to be either
+   * a clock pair OR an hour total, and the verdict chose which pipeline ran it. There is one
+   * pipeline now (WS-D1's segment API) and one unit, so a row carries a segment and the group
+   * carries the SET.
+   */
+  segment: SegmentInput | null
+  /**
+   * The same pair composed to INSTANTS, as ISO strings — the same shape `composeFromTo` and
+   * `ManualWriteInterval.inAt` already use, so nothing on this path re-formats a timestamp.
+   */
+  composed: { inAt: string; outAt: string; seconds: number } | null
+  existing: ExistingAttendance | null
+  /** What the day holds right now. The GROUP compares against this, not the single row. */
+  heldSegments: Array<{ inAt: string; outAt: string }>
 }
 
 function fail(code: string, messageAr: string, messageEn: string, status = 422, details?: Record<string, unknown>): never {
@@ -100,7 +115,12 @@ function suggestedMapping(headers: string[]): Record<string, string> {
     ['date', ['التاريخ', 'date']],
     ['in', ['دخول', 'وقت الدخول', 'in', 'check in']],
     ['out', ['خروج', 'وقت الخروج', 'out', 'check out']],
-    ['hours', ['ساعات', 'عدد الساعات', 'hours', 'duration']],
+    // R11: the two spellings of a segment that crosses midnight. `ends_next_day` is R1's flag
+    // and the only way to say 24 h; `out_date` is the shape a real export has, where the OUT
+    // sits in its own date column. Both are offered because both occur in the field, and
+    // `hours` is DELIBERATELY ABSENT — see TIMESHEET_IMPORT_FIELDS in the contracts.
+    ['out_date', ['تاريخ الخروج', 'خروج تاريخ', 'out date', 'out_date']],
+    ['ends_next_day', ['ينتهي في اليوم التالي', 'ينتهي غدا', 'ends next day', 'ends_next_day']],
     ['reason_code', ['السبب', 'رمز السبب', 'reason', 'reason code']],
     ['note', ['ملاحظة', 'ملاحظات', 'note', 'notes']],
   ]
@@ -184,34 +204,20 @@ function parseTime(display: string, raw: unknown): string | null {
   return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`
 }
 
-function parseHours(display: string, raw: unknown): number | null {
+/**
+ * R11: the `ends_next_day` column, read the way a spreadsheet writes booleans.
+ *
+ * The value is a CELL, not a boolean — an export carries `TRUE`, `1`, `نعم`, a checkbox's
+ * boolean, or nothing at all — so anything that is not plainly false, empty or `0` is a yes.
+ * A cell that cannot be read at all is NOT a yes: a row must never acquire a 24 h segment
+ * because its flag column said something this parser did not understand.
+ */
+function parseFlag(display: string, raw: unknown): boolean {
   const text = display.trim()
-  if (text === '') return null
-  let seconds: number
-  const duration = /^(\d{1,3}):(\d{2})$/.exec(text)
-  if (duration) {
-    const hours = Number(duration[1]); const minutes = Number(duration[2])
-    if (minutes > 59) return null
-    seconds = hours * 3_600 + minutes * 60
-  } else {
-    const decimal = typeof raw === 'number' ? raw : Number(text)
-    if (!Number.isFinite(decimal) || decimal < 0) return null
-    try {
-      seconds = Hours.fromDecimalHours(String(decimal)).seconds
-    } catch {
-      return null
-    }
-  }
-  return Number.isInteger(seconds) && seconds <= DAY_SECONDS ? seconds : null
-}
-
-function durationForInterval(inAt: string, outAt: string): number {
-  const [inHour, inMinute] = inAt.split(':').map(Number)
-  const [outHour, outMinute] = outAt.split(':').map(Number)
-  let end = (outHour ?? 0) * 60 + (outMinute ?? 0)
-  const start = (inHour ?? 0) * 60 + (inMinute ?? 0)
-  if (end <= start) end += 1_440
-  return (end - start) * 60
+  if (raw === true) return true
+  if (text === '') return false
+  if (/^(0|false|no|لا|否)$/i.test(text)) return false
+  return /^(1|true|yes|y|نعم|صح|ص|✓|✔)$/i.test(text)
 }
 
 function timeText(value: Date | string | null): string | null {
@@ -362,11 +368,73 @@ async function existingAttendance(contractId: string, date: string, legalEntityI
   return rows[0] ?? null
 }
 
-function sameValue(existing: ExistingAttendance, input: ManualEntryInput): boolean {
-  if (input.in_at !== undefined && input.out_at !== undefined) {
-    return timeText(existing.manual_in_at) === input.in_at && timeText(existing.manual_out_at) === input.out_at
-  }
-  return input.seconds !== undefined && existing.times_unknown && existing.payable_seconds === input.seconds.seconds
+/**
+ * The day's CURRENT segments, as the effective-segment predicate defines them (R3/R7) — the
+ * same reader the grid uses, so «what the day holds now» cannot mean two things.
+ *
+ * READ WITHIN THE CALLER'S TRANSACTION, unlike `loadEffectiveSegments`, because the confirm
+ * loop holds a `FOR UPDATE` on the import row and re-derives the verdict from it: comparing a
+ * re-import against a snapshot taken outside the lock is how a second confirm of the same file
+ * races its own first pass.
+ */
+async function daySegments(
+  contractId: string,
+  date: string,
+  legalEntityId: string,
+  tx: Tx,
+): Promise<Array<{ inAt: string; outAt: string }>> {
+  const { rows } = await tx.query<{ in_at: Date; out_at: Date }>(
+    `SELECT p.in_at, p.out_at
+       FROM punch_pair p
+      WHERE p.employment_contract_id = $1
+        AND p.entry_date = $2::date
+        AND p.legal_entity_id = $3
+        AND ${effectiveSegmentPredicateForDay('p')}
+   ORDER BY p.in_at, p.out_at`,
+    [contractId, date, legalEntityId],
+  )
+  return rows.map((row) => ({ inAt: row.in_at.toISOString(), outAt: row.out_at.toISOString() }))
+}
+
+/**
+ * R11: AN UNCHANGED ROW IS ONE WHOSE CLOCKS EQUAL THE DAY'S CURRENT TYPED SEGMENTS.
+ *
+ * NOT SECONDS. The old comparison asked «does this total match the stored payable_seconds?»,
+ * which was the only question a totals row could answer. With segments, the honest question is
+ * whether the day already holds THESE instants — a re-import of a night shift is unchanged when
+ * `22:00 → 06:00` is already the day's segment, whatever the day happens to total.
+ *
+ * A day with NO segments never matches, which is what makes the legacy conversion fall out on its
+ * own: a `times_unknown` totals row has nothing to compare against, so the verdict is `update`
+ * and the write goes through the segment API that CONVERTS it — never `unchanged`, even when the
+ * seconds happen to agree.
+ */
+function segmentsEqualDay(
+  proposed: ReadonlyArray<{ inAt: string; outAt: string }>,
+  existing: ReadonlyArray<{ inAt: string; outAt: string }>,
+): boolean {
+  if (proposed.length !== existing.length) return false
+  // BOTH SIDES GO THROUGH `toInstant`, and the reason is not tidiness: the composed instants
+  // arrive as `2026-08-30T08:00:00+03:00` (Amman offset, from `composeFromTo`) while Postgres
+  // hands back a `timestamptz` that `toISOString()` renders in UTC. Those are the same instant
+  // and two different strings, so a bare `===` reports every re-import as a change — which is
+  // precisely the `unchanged` verdict R11 depends on, failing open into a pointless rewrite of an
+  // identical day.
+  const left = proposed
+    .map((segment) => ({ inAt: toInstant(segment.inAt), outAt: toInstant(segment.outAt) }))
+    .toSorted((a, b) => a.inAt.localeCompare(b.inAt))
+  const right = existing
+    .map((segment) => ({ inAt: toInstant(segment.inAt), outAt: toInstant(segment.outAt) }))
+    .toSorted((a, b) => a.inAt.localeCompare(b.inAt))
+  return left.every(
+    (segment, index) =>
+      segment.inAt === right[index]?.inAt && segment.outAt === right[index]?.outAt,
+  )
+}
+
+/** One timestamp in the one form every comparison on this path uses. */
+function toInstant(value: string): string {
+  return new Date(value).toISOString()
 }
 
 async function evaluateRow(
@@ -383,20 +451,48 @@ async function evaluateRow(
   const entryDate = parseDate(dateCell.display, dateCell.raw)
   const inCell = cellValue(row.raw, mapping, 'in')
   const outCell = cellValue(row.raw, mapping, 'out')
-  const hoursCell = cellValue(row.raw, mapping, 'hours')
+  const outDateCell = cellValue(row.raw, mapping, 'out_date')
+  const endsNextDayCell = cellValue(row.raw, mapping, 'ends_next_day')
   const inAt = inCell.display.trim() ? parseTime(inCell.display, inCell.raw) : null
   const outAt = outCell.display.trim() ? parseTime(outCell.display, outCell.raw) : null
   const hasIn = inCell.display.trim() !== ''
   const hasOut = outCell.display.trim() !== ''
-  const hasHours = hoursCell.display.trim() !== ''
-  const seconds = hasHours ? parseHours(hoursCell.display, hoursCell.raw) : null
 
   if (!employeeNumber) errorCodes.push('unknown_employee')
   if (!entryDate) errorCodes.push('invalid_date')
-  if (hasHours && (hasIn || hasOut)) errorCodes.push('invalid_hours')
-  else if (hasHours && seconds === null) errorCodes.push('invalid_hours')
-  else if (!hasHours && (!hasIn || !hasOut || inAt === null || outAt === null)) errorCodes.push('invalid_time')
-  const proposedSeconds = hasHours ? seconds : (inAt && outAt ? durationForInterval(inAt, outAt) : null)
+  // R11: A ROW NEEDS TWO CLOCKS. `hours` is no longer a field, so a row carrying only a total —
+  // or only an IN, which is evidence waiting for a supervisor rather than a segment (R1) — is
+  // `invalid_time` and says so in the same words as every other bad clock.
+  if (!hasIn || !hasOut || inAt === null || outAt === null) errorCodes.push('invalid_time')
+
+  // R11/R1: the two spellings of «this segment ends on the next day». `ends_next_day` is the
+  // flag proper, and `out_date` is the export shape that carries the same fact in its own column.
+  // An `out_date` EQUAL to the entry date states nothing, so it is not read as a crossing —
+  // otherwise every file that repeats the date would be refused.
+  const outDateText = outDateCell.display.trim()
+  const outDate = outDateText ? parseDate(outDateCell.display, outDateCell.raw) : null
+  const endsNextDay = parseFlag(endsNextDayCell.display, endsNextDayCell.raw) ||
+    (outDate !== null && entryDate !== null && outDate > entryDate)
+
+  let segment: SegmentInput | null = null
+  let composed: RowEvaluation['composed'] = null
+  if (inAt !== null && outAt !== null) {
+    segment = { in_at: inAt, out_at: outAt, ...(endsNextDay ? { ends_next_day: true } : {}) }
+    const composedSegment = composeSegmentInput(entryDate ?? '1970-01-01', segment)
+    composed = {
+      inAt: composedSegment.inAt,
+      outAt: composedSegment.outAt,
+      seconds: composedSegment.deviceSeconds,
+    }
+  }
+  // R1, and the reason it is checked HERE rather than left to the segment schema:
+  // «the only spelling of a 24 h segment is equal clocks PLUS `ends_next_day = true`». Without
+  // the flag, `composeFromTo` reads an OUT that is not after its IN as «the next morning», so
+  // `06:00 → 06:00` would quietly become a 24 h day that never said it was one — the same
+  // inference R1 exists to make impossible, reached by a different door. An absent flag is not
+  // a refusal to work late; it is a missing half of a statement, and the row says so.
+  if (inAt !== null && outAt !== null && inAt === outAt && !endsNextDay) errorCodes.push('invalid_time')
+  const proposedSeconds = composed?.seconds ?? null
 
   let person: PersonRow | null = null
   if (employeeNumber && entryDate) {
@@ -421,54 +517,44 @@ async function evaluateRow(
   const note = rowNote || defaultNote
 
   let existing: ExistingAttendance | null = null
-  let writeInput: ManualEntryInput | null = null
-  let adjustmentInput: RowEvaluation['adjustmentInput'] = null
+  let heldSegments: Array<{ inAt: string; outAt: string }> = []
   if (person && entryDate && typeof contract === 'object') {
     existing = await existingAttendance(contract.id, entryDate, scope.principal.legalEntityId, tx)
-    const interval = inAt && outAt ? { in_at: inAt, out_at: outAt } : undefined
-    const candidate: ManualEntryInput = {
-      contract_id: contract.id,
-      entry_date: entryDate,
-      ...(interval ?? (seconds === null ? {} : { seconds: { seconds } })),
-      reason_code_id: reasonCodeId,
-      note,
-      accepted_suggestion: false,
-      suggested_seconds: null,
-    }
-    writeInput = candidate
-    adjustmentInput = {
-      kind: 'correction',
-      ...(interval ?? (seconds === null ? {} : { to_seconds: { seconds } })),
-      reason_code_id: reasonCodeId,
-      note,
-      override_id: null,
-    }
+    heldSegments = await daySegments(contract.id, entryDate, scope.principal.legalEntityId, tx)
 
     if (existing && ['آلي', 'مصلح', 'مرحّل'].includes(existing.source_flag)) {
       errorCodes.push('device_attendance_exists')
-    } else if (existing && sameValue(existing, candidate)) {
-      // An unchanged manual/suggested value is not an adjustment and needs no adjust permission.
-    } else if (existing && !scope.principal.permissions.includes('attendance.adjustment.create')) {
+    }
+    // R11, orchestrator ruling: CONVERTING A LEGACY TOTALS DAY IS AN UPDATE, NEVER `unchanged`.
+    // A `times_unknown` row holds no segment, so `segmentsEqualDay` cannot match it whatever the
+    // seconds say — a 7 h file over a 7 h legacy row still goes through the segment API and
+    // leaves a day with real clocks behind. The permission it needs is the one `PUT
+    // /attendance/{id}/segments` requires (`attendance.adjustment.create`), because writing a
+    // day that already exists IS that act, and a totals row is a day that already exists.
+    if (existing && !scope.principal.permissions.includes('attendance.adjustment.create')) {
       errorCodes.push('adjust_permission')
     }
 
-    const manualCheck: ManualWriteInput = {
-      contract_id: contract.id,
-      entry_date: entryDate,
-      mode: existing ? 'adjust' : 'create',
-      ...(existing ? { record_id: existing.id } : {}),
-      ...(interval ? { interval } : {}),
-      ...(seconds === null ? {} : { seconds }),
-      reason_code_id: reasonCodeId,
-      note,
+    if (composed) {
+      const manualCheck: ManualWriteInput = {
+        contract_id: contract.id,
+        entry_date: entryDate,
+        mode: existing ? 'adjust' : 'create',
+        ...(existing ? { record_id: existing.id } : {}),
+        interval: { in_at: inAt as string, out_at: outAt as string, inAt: composed.inAt, outAt: composed.outAt, seconds: composed.seconds },
+        reason_code_id: reasonCodeId,
+        note,
+      }
+      const refusals = await checkManualWrite(tx, scope, manualCheck)
+      errorCodes.push(...refusals.map(refusalCode))
     }
-    const refusals = await checkManualWrite(tx, scope, manualCheck)
-    errorCodes.push(...refusals.map(refusalCode))
   }
 
   const uniqueCodes = [...new Set(errorCodes)]
   const hasHardError = uniqueCodes.length > 0
-  const same = existing !== null && writeInput !== null && sameValue(existing, writeInput)
+  // The verdict is the GROUP's, decided by `applyGroupVerdicts` (a split shift is one write);
+  // a lone row is its own group, so the same comparison answers it here.
+  const same = existing !== null && composed !== null && segmentsEqualDay([composed], heldSegments)
   const verdict: TimesheetImportPreviewRow['verdict'] = hasHardError
     ? 'reject'
     : same
@@ -503,8 +589,86 @@ async function evaluateRow(
     contractId: typeof contract === 'object' ? contract.id : null,
     reasonCodeId,
     note,
-    writeInput,
-    adjustmentInput,
+    segment,
+    composed,
+    existing,
+    heldSegments,
+  }
+}
+
+/**
+ * THE WRITE UNIT, R11: ONE EMPLOYEE-DAY IS ONE WRITE CARRYING THE WHOLE SET.
+ *
+ * Several rows for one employee and one date are a SPLIT SHIFT, not a conflict — that is the
+ * ordinary shape of a day with a lunch break, and the segment API takes the set in one call
+ * precisely so a supervisor does not have to invent a second write path for it. The grouping
+ * key is therefore the employee-day, and the rows inside it are the segments.
+ */
+function groupByEmployeeDay(evaluations: readonly RowEvaluation[]): Map<string, RowEvaluation[]> {
+  const groups = new Map<string, RowEvaluation[]>()
+  for (const evaluation of evaluations) {
+    if (!evaluation.personId || !evaluation.row.entry_date) continue
+    const key = `${evaluation.personId}\u0000${evaluation.row.entry_date}`
+    const bucket = groups.get(key)
+    if (bucket) bucket.push(evaluation)
+    else groups.set(key, [evaluation])
+  }
+  return groups
+}
+
+/**
+ * R11: THE DUPLICATE KEY IS `(employee, date, in)` — the same IN clock on the same employee-day
+ * is the same segment typed twice.
+ *
+ * It is NOT the employee-day, which is what the old file rejected: that rule made a split
+ * shift unimportable, because the second segment of every split shift looked like a duplicate of
+ * the first. Two rows with DIFFERENT IN clocks on one day are a shift; two rows with the SAME
+ * one are a copy, and the copy is refused because silently keeping one of them would leave the
+ * supervisor believing two things were imported.
+ */
+function markDuplicateRows(evaluations: readonly RowEvaluation[]): void {
+  const byIn = new Map<string, RowEvaluation[]>()
+  for (const evaluation of evaluations) {
+    if (!evaluation.personId || !evaluation.row.entry_date) continue
+    if (evaluation.row.proposed.in_at === null) continue
+    const key = `${evaluation.personId}\u0000${evaluation.row.entry_date}\u0000${evaluation.row.proposed.in_at}`
+    const bucket = byIn.get(key)
+    if (bucket) bucket.push(evaluation)
+    else byIn.set(key, [evaluation])
+  }
+  for (const copies of byIn.values()) {
+    if (copies.length < 2) continue
+    for (const copy of copies) {
+      copy.row.verdict = 'reject'
+      copy.row.error_codes = [...new Set([...copy.row.error_codes, 'duplicate_row'])] as TimesheetRowCode[]
+      copy.row.error_message_ar = copy.row.error_codes.map(rowMessage).join('؛ ')
+    }
+  }
+}
+
+/**
+ * The verdict belongs to the GROUP, because the write does.
+ *
+ * A split shift is written as one set, so «is this day unchanged?» is a question about the SET
+ * against the day's segments, never about one row against the day. Two rows that each look
+ * unchanged against a two-segment day would together be a shorter day, and two rows that each
+ * look changed against a one-segment day may together be the very two segments it already
+ * holds. Both mistakes are impossible once the comparison is made once, over the group.
+ */
+function applyGroupVerdicts(groups: Map<string, RowEvaluation[]>): void {
+  for (const rows of groups.values()) {
+    const writable = rows.filter((row) => row.row.verdict !== 'reject' && row.composed !== null)
+    const lead = writable[0]
+    if (!lead) continue
+    const held = lead.heldSegments
+    const existing = lead.existing
+    const same = existing !== null && segmentsEqualDay(writable.map((row) => row.composed!), held)
+    const verdict: TimesheetImportPreviewRow['verdict'] = same
+      ? 'unchanged'
+      : existing
+        ? 'update'
+        : 'create'
+    for (const row of writable) row.row.verdict = verdict
   }
 }
 
@@ -643,9 +807,23 @@ export function createTimesheetImportService() {
         if (parent.status !== 'preview') fail(DOMAIN_ERROR_CODES.ImportPreviewClaimed, 'لا يمكن تغيير معاينة بدأ تأكيدها', 'the preview is already being confirmed', 409)
         const mapping = body.mapping as Record<string, string>
         const fields = new Set(Object.values(mapping))
-        if (!fields.has('employee_number') || !fields.has('date') ||
-            !((fields.has('in') && fields.has('out')) || fields.has('hours'))) {
-          fail(DOMAIN_ERROR_CODES.ImportPreviewInvalid, 'اربط رقم الموظف والتاريخ والدخول والخروج أو الساعات', 'map employee number, date and either in/out or hours', 422)
+        if (!fields.has('employee_number') || !fields.has('date') || !fields.has('in') || !fields.has('out')) {
+          // R11: `hours` IS NOT AN ALTERNATIVE TO CLOCKS ANY MORE, so the refusal names the fix
+          // rather than offering a field that no longer exists. A file that carries only hours
+          // is told, in Arabic, exactly what to send instead — it is not silently accepted with
+          // zeroes, which is what D6 («the future timesheet import does not accept hours-only
+          // attendance») exists to prevent.
+          const hasClocks = fields.has('in') && fields.has('out')
+          fail(
+            DOMAIN_ERROR_CODES.ImportPreviewInvalid,
+            hasClocks
+              ? 'اربط رقم الموظف والتاريخ ووقت الدخول ووقت الخروج'
+              : 'عمود الساعات لم يعد مقبولًا — أرسل وقت الدخول ووقت الخروج لكل صف',
+            hasClocks
+              ? 'map employee number, date, in and out'
+              : 'the hours column is no longer accepted — send an in and an out time for every row',
+            422,
+          )
         }
         await tx.query('UPDATE timesheet_import SET mapping = $2::jsonb WHERE id = $1', [importId, JSON.stringify(mapping)])
         const storedRows = await loadRows(importId, scope.principal.legalEntityId, tx)
@@ -655,20 +833,9 @@ export function createTimesheetImportService() {
             parent.default_note, scope, tx))
         }
 
-        const groups = new Map<string, RowEvaluation[]>()
-        for (const evaluation of evaluations) {
-          if (!evaluation.personId || !evaluation.row.entry_date) continue
-          const key = `${evaluation.personId}\u0000${evaluation.row.entry_date}`
-          groups.set(key, [...(groups.get(key) ?? []), evaluation])
-        }
-        for (const duplicates of groups.values()) {
-          if (duplicates.length < 2) continue
-          for (const duplicate of duplicates) {
-            duplicate.row.verdict = 'reject'
-            duplicate.row.error_codes = [...new Set([...duplicate.row.error_codes, 'duplicate_row'])] as TimesheetRowCode[]
-            duplicate.row.error_message_ar = duplicate.row.error_codes.map(rowMessage).join('؛ ')
-          }
-        }
+        const groups = groupByEmployeeDay(evaluations)
+        markDuplicateRows(evaluations)
+        applyGroupVerdicts(groups)
 
         for (const evaluation of evaluations) {
           await tx.query(
@@ -733,8 +900,28 @@ export function createTimesheetImportService() {
       const header = await inTransaction((tx) => loadImport(importId, legalEntityId, tx))
       const mapping = header.mapping
       const rows = await inTransaction((tx) => loadRows(importId, legalEntityId, tx))
+      // R11: THE FILE IS APPLIED ONE EMPLOYEE-DAY AT A TIME, NOT ONE ROW AT A TIME.
+      //
+      // `PUT /attendance/{id}/segments` REPLACES the day's typed set — it supersedes what was
+      // there and stands the request in its place. A per-row loop would therefore turn a split
+      // shift into «row 1 creates the day, row 2 replaces it with only row 2», and the first
+      // segment would vanish while both rows reported success. Grouping here is not tidiness: it
+      // is what makes the write mean what the file says.
+      const dayGroups = new Map<string, ImportRowDb[]>()
       for (const stored of rows) {
         if (stored.result_outcome !== null) continue
+        // A row with no contract or no date has nothing to key a day on — it was rejected at
+        // preview, and it gets its own group so it is settled on its own rather than dragging a
+        // real day down with it.
+        const key = stored.contract_id && stored.entry_date
+          ? `${stored.contract_id}\u0000${stored.entry_date}`
+          : `row:${stored.row_no}`
+        const bucket = dayGroups.get(key)
+        if (bucket) bucket.push(stored)
+        else dayGroups.set(key, [stored])
+      }
+
+      for (const group of dayGroups.values()) {
         try {
           await inTransaction(async (tx) => {
             const locked = await tx.query<ImportRowDb>(
@@ -743,80 +930,92 @@ export function createTimesheetImportService() {
                       to_char(out_at, 'HH24:MI') AS out_at, seconds, verdict, error_codes,
                       existing_record_id, existing_record_source, result_outcome, result_code, result_record_id
                  FROM timesheet_import_row
-                WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3 FOR UPDATE`,
-              [importId, stored.row_no, legalEntityId],
+                WHERE import_id = $1 AND legal_entity_id = $2
+                  AND row_no = ANY($3::int[])
+                ORDER BY row_no
+                FOR UPDATE`,
+              [importId, legalEntityId, group.map((row) => row.row_no)],
             )
-            const row = locked.rows[0]
-            if (!row || row.result_outcome !== null) return
-            if (row.verdict === 'reject') {
-              await tx.query(
-                `UPDATE timesheet_import_row SET result_outcome = 'rejected', result_code = $4, applied_at = now()
-                  WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3`,
-                [importId, row.row_no, legalEntityId, row.error_codes[0] ?? null],
-              )
-              return
+            const lockedRows = locked.rows.filter((row) => row.result_outcome === null)
+            if (lockedRows.length === 0) return
+
+            // Re-derived under the lock, not trusted from the preview: another confirm of the same
+            // file may have written this day since, and the verdict has to be about the day as it
+            // stands now or the idempotency answer is a lie.
+            const evaluations: RowEvaluation[] = []
+            for (const row of lockedRows) {
+              evaluations.push(await evaluateRow(row, mapping, header.default_reason_code_id,
+                header.default_note, scope, tx))
             }
-            const evaluation = await evaluateRow(row, mapping, header.default_reason_code_id,
-              header.default_note, scope, tx)
-            if (evaluation.row.verdict === 'reject') {
+            const dayGroup = groupByEmployeeDay(evaluations)
+            markDuplicateRows(evaluations)
+            applyGroupVerdicts(dayGroup)
+            // A group keyed `row:` is a single row that never got a contract or a date — it was
+            // rejected at preview, `groupByEmployeeDay` skips it, and its own `reject` stands.
+
+            const rejected = evaluations.filter((evaluation) => evaluation.row.verdict === 'reject')
+            const writable = evaluations.filter(
+              (evaluation) => evaluation.row.verdict !== 'reject' && evaluation.segment !== null,
+            )
+            for (const evaluation of rejected) {
               await tx.query(
                 `UPDATE timesheet_import_row
-                    SET verdict = 'reject', error_codes = $4, result_outcome = 'rejected',
-                        result_code = $5, applied_at = now()
+                    SET person_id = $4, contract_id = $5, entry_date = $6::date,
+                        verdict = 'reject', error_codes = $7,
+                        result_outcome = 'rejected', result_code = $8, applied_at = now()
                   WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3`,
-                [importId, row.row_no, legalEntityId, evaluation.row.error_codes, evaluation.row.error_codes[0] ?? null],
+                [importId, evaluation.row.row_no, legalEntityId, evaluation.personId, evaluation.contractId,
+                  evaluation.row.entry_date, evaluation.row.error_codes, evaluation.row.error_codes[0] ?? null],
               )
-              return
             }
-            if (evaluation.row.verdict === 'unchanged') {
+            if (writable.length === 0) return
+
+            const unchanged = writable.filter((evaluation) => evaluation.row.verdict === 'unchanged')
+            for (const evaluation of unchanged) {
               await tx.query(
                 `UPDATE timesheet_import_row SET result_outcome = 'unchanged', result_record_id = $4, applied_at = now()
                   WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3`,
-                [importId, row.row_no, legalEntityId, evaluation.row.existing?.id ?? null],
+                [importId, evaluation.row.row_no, legalEntityId, evaluation.row.existing?.id ?? null],
               )
-              return
             }
+            const toWrite = writable.filter((evaluation) => evaluation.row.verdict !== 'unchanged')
+            if (toWrite.length === 0) return
+
+            const lead = toWrite[0]
+            // `toWrite` is non-empty here (the guard above returned otherwise), but the filter
+            // that built it does not narrow the element type, and a group with no lead row has no
+            // set to write — refusing it beats writing `undefined` segments.
+            if (!lead) return
             const writeContext: ManualEntryWriteContext = {
               ...ctx,
               legalEntityId,
               scope,
               provenance: 'timesheet_import',
-              importAudit: { importId, rowNo: row.row_no },
+              importAudit: { importId, rowNo: lead.row.row_no },
             }
-            let recordId: string | null = null
-            let outcome: 'created' | 'updated'
-            if (evaluation.row.verdict === 'create' && evaluation.writeInput) {
-              const result = await createGridService().manualEntry(evaluation.writeInput, writeContext)
-              recordId = result.record.id
-              outcome = 'created'
-            } else if (evaluation.row.verdict === 'update' && evaluation.row.existing && evaluation.adjustmentInput) {
-              const current = await existingAttendanceById(evaluation.row.existing.id, legalEntityId, tx)
-              if (!current) {
-                await tx.query(
-                  `UPDATE timesheet_import_row SET result_outcome = 'rejected', result_code = 'device_attendance_exists', applied_at = now()
-                    WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3`,
-                  [importId, row.row_no, legalEntityId],
-                )
-                return
-              }
-              const adjustInput: AdjustRecordInput = {
-                ...evaluation.adjustmentInput,
-                expected_version: current.version,
-              }
-              const result = await createGridService().adjust(current.id, adjustInput, writeContext)
-              recordId = result.record.id
-              outcome = 'updated'
-            } else {
-              throw new Error(`timesheet row ${row.row_no} has no writable proposal`)
+            // The SET, in the order the file states it — a supervisor reads a split shift top to
+            // bottom, and the segment API orders by start anyway, so the file's order is the one
+            // that survives into the refusal message when a pair is out of order.
+            const segments = toWrite
+              .map((evaluation) => evaluation.segment)
+              .filter((segment): segment is SegmentInput => segment !== null)
+            const reasonCodeId = lead.reasonCodeId ?? header.default_reason_code_id
+            const recordId = lead.row.existing
+              ? await applySegmentSet(lead.row.existing.id, segments, reasonCodeId, lead.note,
+                  writeContext, legalEntityId)
+              : await applySegmentCreate(segments, reasonCodeId, lead.note, lead.contractId,
+                  lead.row.entry_date, writeContext)
+            const outcome = lead.row.existing ? 'updated' : 'created'
+            for (const evaluation of toWrite) {
+              await tx.query(
+                `UPDATE timesheet_import_row
+                    SET person_id = $4, contract_id = $5, entry_date = $6::date,
+                        result_outcome = $7, result_record_id = $8, result_code = NULL, applied_at = now()
+                  WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3`,
+                [importId, evaluation.row.row_no, legalEntityId, evaluation.personId, evaluation.contractId,
+                  evaluation.row.entry_date, outcome, recordId],
+              )
             }
-            await tx.query(
-              `UPDATE timesheet_import_row
-                  SET person_id = $4, contract_id = $5, entry_date = $6::date,
-                      result_outcome = $7, result_record_id = $8, result_code = NULL, applied_at = now()
-                WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3`,
-              [importId, row.row_no, legalEntityId, evaluation.personId, evaluation.contractId,
-                evaluation.row.entry_date, outcome, recordId],
-            )
           })
         } catch (error) {
           if (error instanceof DomainError) {
@@ -825,17 +1024,17 @@ export function createTimesheetImportService() {
               `UPDATE timesheet_import_row
                   SET verdict = 'reject', error_codes = ARRAY[$4]::text[],
                       result_outcome = 'rejected', result_code = $4, applied_at = now()
-                WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3
-                  AND result_outcome IS NULL`,
-              [importId, stored.row_no, legalEntityId, code],
+                WHERE import_id = $1 AND legal_entity_id = $2
+                  AND row_no = ANY($3::int[]) AND result_outcome IS NULL`,
+              [importId, legalEntityId, group.map((row) => row.row_no), code],
             ).then(() => undefined))
           } else {
             await inTransaction((tx) => tx.query(
               `UPDATE timesheet_import_row
                   SET result_outcome = 'failed', applied_at = now()
-                WHERE import_id = $1 AND row_no = $2 AND legal_entity_id = $3
-                  AND result_outcome IS NULL`,
-              [importId, stored.row_no, legalEntityId],
+                WHERE import_id = $1 AND legal_entity_id = $2
+                  AND row_no = ANY($3::int[]) AND result_outcome IS NULL`,
+              [importId, legalEntityId, group.map((row) => row.row_no)],
             ).then(() => undefined))
           }
         }
@@ -884,6 +1083,76 @@ async function existingAttendanceById(id: string, legalEntityId: string, tx: Tx)
     [id, legalEntityId],
   )
   return rows[0] ?? null
+}
+
+/**
+ * R11, CREATE ARM: A DAY THAT DOES NOT EXIST YET IS CREATED WITH ITS SEGMENT SET.
+ *
+ * WS-D1's `POST /attendance/manual` `segments[]` arm, called as a service — not as HTTP, and not
+ * as a hand-rolled insert. PD-588 is the reason the call is a service call: a second pipeline
+ * that happened to produce the same rows would still be a second pipeline, and the day a split
+ * shift, a device collision or the money consequences disagree would be the day it showed.
+ */
+async function applySegmentCreate(
+  segments: SegmentInput[],
+  reasonCodeId: string,
+  note: string | null,
+  contractId: string | null,
+  entryDate: string | null,
+  writeContext: ManualEntryWriteContext,
+): Promise<string> {
+  if (contractId === null || entryDate === null) {
+    throw new Error('a timesheet row with no contract and no date has no writable proposal')
+  }
+  const result = await createGridService().manualEntry(
+    {
+      contract_id: contractId,
+      entry_date: entryDate,
+      segments,
+      reason_code_id: reasonCodeId,
+      note,
+      accepted_suggestion: false,
+      suggested_seconds: null,
+    },
+    writeContext,
+  )
+  return result.record.id
+}
+
+/**
+ * R11, UPDATE ARM: A DAY THAT ALREADY EXISTS IS SUPERSEDED THROUGH THE SEGMENT API —
+ * `PUT /attendance/{id}/segments` (WS-D1), NEVER AN ADJUSTMENT.
+ *
+ * The orchestrator ruling for R11 is explicit: «an imported change of clocks is a segment
+ * change and carries NO adjustment kind — no `correction` in the audit `after`». The old code
+ * called `adjust` with `kind: 'correction'`, which both wrote a different kind of record and
+ * stamped an adjustment kind into the audit trail for what is simply «the file says the day was
+ * 08:00–16:00». The version is re-read here under the same lock the import row holds, because
+ * `PUT …/segments` refuses a stale one rather than overwriting a supervisor who won the race.
+ */
+async function applySegmentSet(
+  recordId: string,
+  segments: SegmentInput[],
+  reasonCodeId: string,
+  note: string | null,
+  writeContext: ManualEntryWriteContext,
+  legalEntityId: string,
+): Promise<string> {
+  const current = await inTransaction((tx) => existingAttendanceById(recordId, legalEntityId, tx))
+  // The same plain `Error` WS-D1 itself throws for a vanished record (`segment-write.service.ts`):
+  // a record that cannot be read back under the import's own lock is an anomaly, not something
+  // the operator did wrong, so it is NOT dressed as a row-level refusal. The confirm loop marks
+  // the group `failed`, which is the honest outcome and keeps it retryable.
+  if (!current) {
+    throw new Error(`attendance_record ${recordId} does not exist`)
+  }
+  const result = await putRecordSegments(
+    recordId,
+    { segments, reason_code_id: reasonCodeId, note, expected_version: current.version },
+    writeContext,
+    legalEntityId,
+  )
+  return result.record.id
 }
 
 function mapDomainError(error: DomainError): TimesheetRowCode {

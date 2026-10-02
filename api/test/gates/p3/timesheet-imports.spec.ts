@@ -12,6 +12,13 @@ import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../suppor
 const DATE = '2026-08-20'
 const HOUR = 3_600
 
+/** The Amman civil date of an instant — the calendar the record is filed in, not UTC. */
+function ammanDate(value: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(value)
+}
+
 describe('bulk manual timesheet import (MA-5)', () => {
   let app: TestApp
 
@@ -41,10 +48,13 @@ describe('bulk manual timesheet import (MA-5)', () => {
     const { agent, userAccountId } = await app.asStaff()
 
     const csv = [
-      'رقم الموظف,التاريخ,دخول,خروج,ساعات',
-      `${person.masterJobNumber},${DATE},08:00,16:00,`,
-      `${person.masterJobNumber},2026-08-21,,,7.5`,
-      `${masterNumberPerson.masterJobNumber},2026-08-22,09:00,17:00,`,
+      'رقم الموظف,التاريخ,دخول,خروج',
+      `${person.masterJobNumber},${DATE},08:00,16:00`,
+      // R11: what used to be a 7.5 h total is now the clock pair that SAYS 7.5 h. The assertion
+      // below is unchanged, and that is the point — the hour total is still honoured, it just
+      // has to arrive as a time range that can say WHEN.
+      `${person.masterJobNumber},2026-08-21,09:00,16:30`,
+      `${masterNumberPerson.masterJobNumber},2026-08-22,09:00,17:00`,
     ].join('\n')
     const uploaded = await agent
       .post('/api/attendance/timesheet-imports')
@@ -56,12 +66,13 @@ describe('bulk manual timesheet import (MA-5)', () => {
     expect(importId).toBeTruthy()
     if (!importId) throw new Error('timesheet upload response omitted id')
 
+    // `hours` IS NOT MAPPED. The field is gone from the contract, so a mapping that still names
+    // it is a 400 at the edge rather than a column quietly accepted below.
     const mapping = {
       'رقم الموظف': 'employee_number',
       التاريخ: 'date',
       دخول: 'in',
       خروج: 'out',
-      ساعات: 'hours',
     }
     const preview = await agent
       .put(`/api/attendance/timesheet-imports/${importId}/preview`)
@@ -98,7 +109,10 @@ describe('bulk manual timesheet import (MA-5)', () => {
     )
     expect(writes.rows).toHaveLength(2)
     expect(writes.rows[0]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 8 * HOUR, times_unknown: false })
-    expect(writes.rows[1]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 7.5 * HOUR, times_unknown: true })
+    // `times_unknown: true` was the old answer for a 7.5 h row, and R11 removes the row that
+    // could produce it. Every imported day now says WHEN it happened, which is what the column
+    // means: a day whose times are unknown is a day this pipeline can no longer create.
+    expect(writes.rows[1]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 7.5 * HOUR, times_unknown: false })
     const masterNumberWrite = await ownerPool().query<{ source_flag: string; payable_seconds: number }>(
       'SELECT source_flag, payable_seconds FROM attendance_record WHERE person_id = $1',
       [masterNumberPerson.id],
@@ -159,8 +173,8 @@ describe('bulk manual timesheet import (MA-5)', () => {
       status: 'proposed',
     })
     const { agent } = await app.asStaff()
-    const csv = `رقم الموظف,التاريخ,دخول,خروج,ساعات\n${person.masterJobNumber},${DATE},08:00,16:00,`
-    const mapping = { 'رقم الموظف': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out', ساعات: 'hours' }
+    const csv = `رقم الموظف,التاريخ,دخول,خروج\n${person.masterJobNumber},${DATE},08:00,16:00`
+    const mapping = { 'رقم الموظف': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out' }
     const uploadAndConfirm = async () => {
       const uploaded = await agent
         .post('/api/attendance/timesheet-imports')
@@ -314,30 +328,53 @@ describe('bulk manual timesheet import (MA-5)', () => {
     void overlapRecord
 
     const { agent } = await app.asStaff()
+
+    // R11's `unchanged` is «these clocks are already the day's segments», so the day it is proved
+    // on has to actually HOLD segments. A `times_unknown` totals row can never be `unchanged`
+    // under the new rule — it holds no segment to match — which is why 2026-08-30 below is
+    // written through the segment API first and the file then re-states it verbatim.
+    const seededDay = await agent.post('/api/attendance/manual').send({
+      contract_id: contract.id,
+      entry_date: '2026-08-30',
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(seededDay.status, seededDay.text).toBe(201)
+
     const lines = [
-      'الرقم الوظيفي,التاريخ,دخول,خروج,ساعات,السبب',
+      'الرقم الوظيفي,التاريخ,دخول,خروج,السبب',
       `${person.masterJobNumber},2026-08-20,08:00,16:00,,`,
-      `${person.masterJobNumber},2026-08-21,,,7.5,`,
+      `${person.masterJobNumber},2026-08-21,09:00,16:30,,`,
       `UNKN-561,2026-08-20,08:00,16:00,,`,
       `${multiPerson.masterJobNumber},2026-08-20,08:00,16:00,,`,
       `${outsidePerson.masterJobNumber},2026-08-20,08:00,16:00,,`,
       `${closedPerson.masterJobNumber},2026-08-20,08:00,16:00,,`,
-      `${person.masterJobNumber},2026-08-24,,,7,`,
-      `${person.masterJobNumber},2026-08-23,,,7,`,
-      `${person.masterJobNumber},2026-08-25,,,6,`,
+      `${person.masterJobNumber},2026-08-24,08:00,15:00,,`,
+      // 2026-08-23 is the LEGACY TOTALS ROW: 5 h, `times_unknown`, no segments. Importing clocks
+      // over it is the conversion PD-673 R11 names — an `update` that gives the day real times,
+      // never `unchanged`, even though 08:00–15:00 is a different 7 h either way.
+      `${person.masterJobNumber},2026-08-23,08:00,15:00,,`,
+      `${person.masterJobNumber},2026-08-30,08:00,16:00,,`,
+      // 2026-08-26 IS THE SPLIT SHIFT. Under the old duplicate rule these two rows were refused
+      // as «يتكرر الموظف في التاريخ نفسه»; under R11 the duplicate key is (employee, date, in),
+      // so two rows with DIFFERENT IN clocks on one day are one day with two segments.
       `${person.masterJobNumber},2026-08-26,08:00,12:00,,`,
       `${person.masterJobNumber},2026-08-26,13:00,17:00,,`,
       `${person.masterJobNumber},2026-08-27,26:00,16:00,,`,
       `${overlapPerson.masterJobNumber},2026-08-20,10:00,17:00,,`,
-      `${person.masterJobNumber},2026-08-28,,,25:00,`,
-      `${person.masterJobNumber},2026-08-29,,,7,MA5_RETIRED`,
+      // EQUAL CLOCKS WITH NO `ends_next_day`. R1: «the only spelling of a 24 h segment is equal
+      // clocks PLUS `ends_next_day = true`», so this is the same refusal as a bad clock rather
+      // than a quiet 24 h day nobody declared.
+      `${person.masterJobNumber},2026-08-28,06:00,06:00,,`,
+      `${person.masterJobNumber},2026-08-29,08:00,15:00,MA5_RETIRED`,
     ]
     const uploaded = await agent.post('/api/attendance/timesheet-imports')
       .field('default_reason_code_id', reasonCodeId)
       .attach('file', Buffer.from(lines.join('\n')), { filename: 'حالات.csv', contentType: 'text/csv' })
     expect(uploaded.status, uploaded.text).toBe(201)
     const importId = (uploaded.body as { id: string }).id
-    const mapping = { 'الرقم الوظيفي': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out', ساعات: 'hours', السبب: 'reason_code' }
+    const mapping = { 'الرقم الوظيفي': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out', السبب: 'reason_code' }
 
     const countsBefore = await ownerPool().query<{ count: number }>(
       'SELECT count(*)::int AS count FROM attendance_record',
@@ -355,11 +392,14 @@ describe('bulk manual timesheet import (MA-5)', () => {
     expect(decision(8)?.error_codes).toContain('device_attendance_exists')
     expect(decision(9)).toMatchObject({ verdict: 'update', error_codes: [] })
     expect(decision(10)).toMatchObject({ verdict: 'unchanged', error_codes: [] })
-    expect(decision(11)?.error_codes).toContain('duplicate_row')
-    expect(decision(12)?.error_codes).toContain('duplicate_row')
+    // The split shift: two rows, one day, two segments, no `duplicate_row`.
+    expect(decision(11)).toMatchObject({ verdict: 'create', error_codes: [] })
+    expect(decision(12)).toMatchObject({ verdict: 'create', error_codes: [] })
     expect(decision(13)?.error_codes).toContain('invalid_time')
     expect(decision(14)?.error_codes).toContain('overlap')
-    expect(decision(15)?.error_codes).toContain('invalid_hours')
+    // Equal clocks with no `ends_next_day` are `invalid_time`, NOT a 24 h day.
+    expect(decision(15)?.error_codes).toContain('invalid_time')
+    expect(decision(15)?.error_codes).not.toContain('duplicate_row')
     expect(decision(16)?.error_codes).toContain('reason_invalid')
     const countsAfterPreview = await ownerPool().query<{ count: number }>(
       'SELECT count(*)::int AS count FROM attendance_record',
@@ -371,30 +411,70 @@ describe('bulk manual timesheet import (MA-5)', () => {
     )
     const confirmed = await agent.post(`/api/attendance/timesheet-imports/${importId}/confirm`).send({})
     expect(confirmed.status, confirmed.text).toBe(200)
-    expect(confirmed.body.counts).toEqual({ created: 2, updated: 1, unchanged: 1, rejected: 11, failed: 0 })
+    // 4 created rows, but 3 RECORDS: rows 11 and 12 are one split-shift day written as one set.
+    expect(confirmed.body.counts).toEqual({ created: 4, updated: 1, unchanged: 1, rejected: 9, failed: 0 })
     expect(confirmed.body.rows).toHaveLength(15)
 
     const writes = await ownerPool().query<{ row_no: number; result_outcome: string; result_record_id: string | null }>(
       'SELECT row_no, result_outcome, result_record_id FROM timesheet_import_row WHERE import_id = $1 ORDER BY row_no',
       [importId],
     )
-    expect(writes.rows.filter((row) => row.result_outcome === 'created').map((row) => row.row_no)).toEqual([2, 3])
+    expect(writes.rows.filter((row) => row.result_outcome === 'created').map((row) => row.row_no)).toEqual([2, 3, 11, 12])
     expect(writes.rows.filter((row) => row.result_outcome === 'updated').map((row) => row.row_no)).toEqual([9])
     expect(writes.rows.filter((row) => row.result_outcome === 'unchanged').map((row) => row.row_no)).toEqual([10])
+    // The split shift is ONE record, and both rows name it. (`row_no` starts at 2, so the two
+    // split rows are the 10th and 11th elements of a zero-indexed array.)
+    expect(writes.rows[9]?.result_record_id).toBe(writes.rows[10]?.result_record_id)
+    expect(writes.rows[9]?.result_record_id).toBeTruthy()
+
+    // THE SPLIT SHIFT LANDED AS TWO SEGMENTS ON ONE DAY.
+    const splitDay = await ownerPool().query<{ in_at: string; out_at: string; origin: string; entry_date: string }>(
+      `SELECT to_char(in_at AT TIME ZONE 'Asia/Amman', 'HH24:MI') AS in_at,
+              to_char(out_at AT TIME ZONE 'Asia/Amman', 'HH24:MI') AS out_at, origin,
+              to_char(entry_date, 'YYYY-MM-DD') AS entry_date
+         FROM punch_pair
+        WHERE employment_contract_id = $1 AND entry_date = '2026-08-26'::date
+          AND superseded_by_pair_id IS NULL
+     ORDER BY in_at`,
+      [contract.id],
+    )
+    expect(splitDay.rows).toEqual([
+      { in_at: '08:00', out_at: '12:00', origin: 'supervisor_typed', entry_date: '2026-08-26' },
+      { in_at: '13:00', out_at: '17:00', origin: 'supervisor_typed', entry_date: '2026-08-26' },
+    ])
+
+    // R11: A CONVERSION IS A SEGMENT CHANGE, NOT AN ADJUSTMENT. The legacy 5 h totals row
+    // became a typed 08:00–15:00 day, so there is NO `attendance_adjustment` for it at all —
+    // the old code wrote one with `kind: 'correction'`, which is exactly the adjustment kind
+    // PD-673 R11 removes from an imported change of clocks.
     const correction = await ownerPool().query<{ kind: string; to_seconds: number }>(
       'SELECT kind, to_seconds FROM attendance_adjustment WHERE attendance_record_id = $1', [manualUpdate.id],
     )
-    expect(correction.rows).toEqual([{ kind: 'correction', to_seconds: 7 * HOUR }])
+    expect(correction.rows).toEqual([])
+    const converted = await ownerPool().query<{ times_unknown: boolean; payable_seconds: number; source_flag: string }>(
+      'SELECT times_unknown, payable_seconds, source_flag FROM attendance_record WHERE id = $1', [manualUpdate.id],
+    )
+    expect(converted.rows[0]).toMatchObject({ times_unknown: false, payable_seconds: 7 * HOUR, source_flag: 'يدوي' })
     const deviceAfter = await ownerPool().query<{ source_flag: string; payable_seconds: number; version: number }>(
       'SELECT source_flag, payable_seconds, version FROM attendance_record WHERE id = $1', [device.id],
     )
     expect(deviceAfter.rows).toEqual(deviceBefore.rows)
-    const updateAudit = await ownerPool().query<{ after: Record<string, unknown> }>(
+    // R11: NO ADJUSTMENT KIND ANYWHERE IN THE TRAIL. The import used to write an
+    // `attendance_adjustment` with `kind: 'correction'` (asserted EMPTY above) and stamped
+    // `kind: 'correction'` into the audit `after`. Now the arm is a segment change, so every
+    // `update` audit on the record — WS-D1's segment audit AND the payable one it triggers —
+    // carries no adjustment kind. Asserting over ALL of them, rather than the newest, is what
+    // makes this a claim about the arm instead of a claim about write ordering.
+    const updateAudits = await ownerPool().query<{ after: Record<string, unknown> }>(
       `SELECT after FROM audit_event WHERE entity_type = 'attendance_record'
-        AND entity_id = $1 AND action = 'update' AND after->>'channel' = 'timesheet_import'
-        ORDER BY at DESC LIMIT 1`, [manualUpdate.id],
+        AND entity_id = $1 AND action = 'update'`,
+      [manualUpdate.id],
     )
-    expect(updateAudit.rows[0]?.after).toMatchObject({ channel: 'timesheet_import', import_id: importId, row_no: 9, kind: 'correction' })
+    expect(updateAudits.rows.length).toBeGreaterThan(0)
+    for (const audit of updateAudits.rows) expect(audit.after).not.toHaveProperty('kind')
+    expect(
+      updateAudits.rows.some((audit) => Array.isArray(audit.after.superseded_segments)),
+    ).toBe(true)
   })
 
   it('reads XLSX Excel serial dates and time fractions', async () => {
@@ -499,13 +579,18 @@ describe('bulk manual timesheet import (MA-5)', () => {
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_NO_ADJUST' })
     const { agent } = await app.asStaffWith(['attendance.attendance_record.manage'])
-    const csv = `الرقم الوظيفي,التاريخ,ساعات\n${person.masterJobNumber},${DATE},7`
+    // Clocks, not a total: under R11 an `adjust_permission` refusal is only reachable for a row
+    // that states a segment, because a row that states a total cannot be stated at all. The day
+    // under the file is a legacy 5 h `times_unknown` totals row, so 08:00–15:00 over it is the
+    // conversion — and converting a day that already exists is the act that needs
+    // `attendance.adjustment.create`, the same permission `PUT /attendance/{id}/segments` asks for.
+    const csv = `الرقم الوظيفي,التاريخ,دخول,خروج\n${person.masterJobNumber},${DATE},08:00,15:00`
     const uploaded = await agent.post('/api/attendance/timesheet-imports')
       .field('default_reason_code_id', reasonCodeId)
       .attach('file', Buffer.from(csv), { filename: 'صلاحية.csv', contentType: 'text/csv' })
     expect(uploaded.status, uploaded.text).toBe(201)
     const importId = (uploaded.body as { id: string }).id
-    const mapping = { 'الرقم الوظيفي': 'employee_number', التاريخ: 'date', ساعات: 'hours' }
+    const mapping = { 'الرقم الوظيفي': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out' }
     const preview = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`).send({ mapping })
     expect(preview.status, preview.text).toBe(200)
     expect(preview.body.rows[0]).toMatchObject({ verdict: 'reject', error_codes: ['adjust_permission'] })
@@ -516,5 +601,141 @@ describe('bulk manual timesheet import (MA-5)', () => {
       'SELECT payable_seconds, version FROM attendance_record WHERE id = $1', [existing.id],
     )
     expect(unchanged.rows[0]).toMatchObject({ payable_seconds: 5 * HOUR, version: 1 })
+  })
+
+  it('refuses an hours-only file AT THE MAPPING, naming the fix in Arabic', async () => {
+    await seedPayrollRuleLayer()
+    const person = await seedPersonFixture({ n: 601, nameAr: 'موظف ملف ساعات' })
+    const contract = await seedContractFixture({ n: 601, personId: person.id })
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-08', hours: 8 })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_HOURS_ONLY' })
+    const { agent } = await app.asStaff()
+    // A REAL-WORLD EXPORT: employee, date, hours. No clocks at all.
+    const csv = ['رقم الموظف,التاريخ,ساعات', `${person.masterJobNumber},${DATE},8`].join('\n')
+    const uploaded = await agent.post('/api/attendance/timesheet-imports')
+      .field('default_reason_code_id', reasonCodeId)
+      .attach('file', Buffer.from(csv), { filename: 'ساعات-فقط.csv', contentType: 'text/csv' })
+    expect(uploaded.status, uploaded.text).toBe(201)
+    const importId = (uploaded.body as { id: string }).id
+
+    // The refusal is at the MAPPING, before any row is judged, and it is the whole point of D6
+    // («the future timesheet import does not accept hours-only attendance»): an hour total cannot
+    // say WHEN anybody was there, and a total accepted here becomes a record whose times are a
+    // fiction — the thing R4 bans. Accepting it as zeroes would be worse than refusing it.
+    const preview = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`)
+      .send({ mapping: { 'رقم الموظف': 'employee_number', التاريخ: 'date' } })
+    expect(preview.status, preview.text).toBe(422)
+    expect(preview.body.code).toBe('ImportPreviewInvalid')
+    expect(preview.body.message_ar).toBe('عمود الساعات لم يعد مقبولًا — أرسل وقت الدخول ووقت الخروج لكل صف')
+
+    // Naming `hours` ANYWAY is refused at the SCHEMA, before the service's own gate runs: the
+    // field is no longer in `TIMESHEET_IMPORT_FIELDS`, so a client that has not re-read the list
+    // is turned away rather than having its column honoured as something else. The generic
+    // validation message is deliberate — the Arabic that names the fix belongs to the gate below,
+    // which is reached when the operator maps a real file that simply has no clocks.
+    const named = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`)
+      .send({ mapping: { 'رقم الموظف': 'employee_number', التاريخ: 'date', ساعات: 'hours' } })
+    expect(named.status).toBe(422)
+    expect(named.body.code).toBe('ValidationFailed')
+
+    // NOTHING WAS WRITTEN. A refused mapping is not a preview that a confirm can act on.
+    const written = await ownerPool().query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM attendance_record WHERE person_id = $1', [person.id],
+    )
+    expect(written.rows[0]?.count).toBe(0)
+  })
+
+  it('reads a 24 h day from `ends_next_day` and from `out_date`, and refuses the same pair twice', async () => {
+    await seedPayrollRuleLayer()
+    const person = await seedPersonFixture({ n: 602, nameAr: 'موظف يوم ٢٤ ساعة' })
+    const contract = await seedContractFixture({ n: 602, personId: person.id })
+    // NO ROSTER COVER FOR THIS PERSON, AND THAT IS THE POINT. A 24 h coverage day is by
+    // definition longer than any rostered shift (`seedRosterCoverFixture` will only name 8, 12
+    // or 16 h), and R11's question here is whether the FILE can state a full day at all — not
+    // whether a full day fits a roster. The other rows in this spec carry their own cover.
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_24H' })
+    const { agent } = await app.asStaff()
+    // THE TWO SPELLINGS OF ONE FACT. `ends_next_day` is R1's flag; `out_date` is the export shape
+    // that carries the same crossing in its own date column. Both must produce the SAME 86 400 s
+    // segment on the IN's date — that they agree is the test.
+    const csv = [
+      'رقم الموظف,التاريخ,دخول,خروج,تاريخ الخروج,ينتهي في اليوم التالي',
+      `${person.masterJobNumber},2026-08-20,06:00,06:00,,1`,
+      `${person.masterJobNumber},2026-08-21,06:00,06:00,2026-08-22,`,
+    ].join('\n')
+    const uploaded = await agent.post('/api/attendance/timesheet-imports')
+      .field('default_reason_code_id', reasonCodeId)
+      .attach('file', Buffer.from(csv), { filename: '٢٤-ساعة.csv', contentType: 'text/csv' })
+    expect(uploaded.status, uploaded.text).toBe(201)
+    const importId = (uploaded.body as { id: string }).id
+    const mapping = {
+      'رقم الموظف': 'employee_number',
+      التاريخ: 'date',
+      دخول: 'in',
+      خروج: 'out',
+      'تاريخ الخروج': 'out_date',
+      'ينتهي في اليوم التالي': 'ends_next_day',
+    }
+    const preview = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`).send({ mapping })
+    expect(preview.status, preview.text).toBe(200)
+    expect(preview.body.rows).toEqual([
+      expect.objectContaining({ row_no: 2, verdict: 'create', proposed: { in_at: '06:00', out_at: '06:00', seconds: 24 * HOUR } }),
+      expect.objectContaining({ row_no: 3, verdict: 'create', proposed: { in_at: '06:00', out_at: '06:00', seconds: 24 * HOUR } }),
+    ])
+    const confirmed = await agent.post(`/api/attendance/timesheet-imports/${importId}/confirm`).send({})
+    expect(confirmed.status, confirmed.text).toBe(200)
+    expect(confirmed.body.counts).toMatchObject({ created: 2, rejected: 0, failed: 0 })
+
+    const segments = await ownerPool().query<{ in_at: Date; out_at: Date; duration_seconds: number; entry_date: string }>(
+      `SELECT in_at, out_at, duration_seconds, to_char(entry_date, 'YYYY-MM-DD') AS entry_date
+         FROM punch_pair WHERE employment_contract_id = $1 AND superseded_by_pair_id IS NULL
+     ORDER BY in_at`,
+      [contract.id],
+    )
+    expect(segments.rows).toHaveLength(2)
+    for (const segment of segments.rows) {
+      // R1: «the only spelling of a 24 h segment is equal clocks plus the day offset», and the
+      // result is 86 400 s ON THE IN'S DATE — never split across two days.
+      expect(segment.duration_seconds).toBe(24 * HOUR)
+    }
+    // `toISOString()` would say the OUT is on the SAME date as the IN (06:00+03:00 is 03:00 UTC),
+    // so every date here is read in the wall clock the record is filed in.
+    expect(ammanDate(segments.rows[0]!.in_at)).toBe('2026-08-20')
+    expect(ammanDate(segments.rows[0]!.out_at)).toBe('2026-08-21')
+    expect(ammanDate(segments.rows[1]!.in_at)).toBe('2026-08-21')
+    expect(ammanDate(segments.rows[1]!.out_at)).toBe('2026-08-22')
+
+    // THE DUPLICATE KEY IS `(employee, date, in)`. The same IN clock twice on one day is one
+    // segment typed twice, and the copy is refused rather than silently dropped — keeping one of
+    // them would leave the supervisor believing two things were imported.
+    const dupe = await seedPersonFixture({ n: 603, nameAr: 'موظف صف مكرر' })
+    const dupeContract = await seedContractFixture({ n: 603, personId: dupe.id })
+    await seedRosterCoverFixture({ contractIds: [dupeContract.id], period: '2026-08', hours: 8 })
+    const dupeReason = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_DUPE_KEY' })
+    const dupeCsv = [
+      'رقم الموظف,التاريخ,دخول,خروج',
+      `${dupe.masterJobNumber},2026-08-20,08:00,12:00`,
+      `${dupe.masterJobNumber},2026-08-20,08:00,16:00`,
+    ].join('\n')
+    const dupeUpload = await agent.post('/api/attendance/timesheet-imports')
+      .field('default_reason_code_id', dupeReason)
+      .attach('file', Buffer.from(dupeCsv), { filename: 'مكرر.csv', contentType: 'text/csv' })
+    expect(dupeUpload.status, dupeUpload.text).toBe(201)
+    const dupeId = (dupeUpload.body as { id: string }).id
+    const dupePreview = await agent.put(`/api/attendance/timesheet-imports/${dupeId}/preview`)
+      .send({ mapping: { 'رقم الموظف': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out' } })
+    expect(dupePreview.status, dupePreview.text).toBe(200)
+    for (const row of dupePreview.body.rows) {
+      expect(row, 'the same IN clock on the same employee-day is a copy').toMatchObject({
+        verdict: 'reject',
+        error_codes: expect.arrayContaining(['duplicate_row']),
+      })
+    }
+    const dupeConfirm = await agent.post(`/api/attendance/timesheet-imports/${dupeId}/confirm`).send({})
+    expect(dupeConfirm.status, dupeConfirm.text).toBe(200)
+    expect(dupeConfirm.body.counts).toMatchObject({ created: 0, rejected: 2 })
+    expect(
+      await ownerPool().query('SELECT id FROM attendance_record WHERE person_id = $1', [dupe.id]),
+    ).toHaveProperty('rows', [])
   })
 })

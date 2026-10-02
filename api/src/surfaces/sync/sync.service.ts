@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { NotFoundException } from '@nestjs/common'
 import {
   DEFAULT_STALENESS_WARNING_DAYS,
@@ -32,9 +31,11 @@ import {
   manualWriteRefusalText,
   raiseQueueItems,
   resolveQueueSlaForEntity,
+  suggestedSegmentsForDate,
   type OfflineCaptureContext,
   type QueueItemSla,
   type QueueItemWrite,
+  type SuggestedSegmentsForDay,
 } from '../../operations/attendance/index.js'
 import { rosterDays, suggestedSeconds } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -51,7 +52,15 @@ import {
 } from './daily-sheet.service.js'
 import { dailySheetSignedHooks } from './sign-hooks.js'
 import type { SyncService } from './index.js'
-import { deriveDayKind, hoursOf, scopedByLegalEntity, sliceStaleness } from './sync-support.js'
+import {
+  deriveDayKind,
+  hoursOf,
+  rosterHashVersion,
+  rosterVersionHashFor,
+  scopedByLegalEntity,
+  sliceHashIsCurrent,
+  sliceStaleness,
+} from './sync-support.js'
 
 /**
  * `POST /api/sync/outbox` — §2.15's replay, its receipts, the conflict that is never
@@ -290,22 +299,27 @@ function isStale(capturedAt: string, sliceGeneratedAt: string, windowDays: numbe
  * never given — a fresh slice issued to a DIFFERENT device must not make this device's stale
  * capture read as fresh). Both are checked against the DEVICE this batch was addressed to,
  * already scoped once by `loadDevice`.
+ *
+ * `roster_version_hash` came back with `generated_at` in PD-673 R11, and for one reason
+ * only: a slice written under an older HASH RULE is not a slice this build can re-validate a
+ * capture against, whatever its age. `processManualEntry` is the consumer; `processSheetSign`
+ * calls this for the tenancy check and reads neither field.
  */
-async function selectSliceGeneratedAt(
+async function selectIssuedSlice(
   tx: Tx,
   sliceId: string,
   deviceId: string,
   legalEntityId: string,
-): Promise<string> {
-  const { rows } = await tx.query<{ generated_at: string }>(
-    `SELECT generated_at::text AS generated_at
+): Promise<{ generatedAt: string; rosterVersionHash: string }> {
+  const { rows } = await tx.query<{ generated_at: string; roster_version_hash: string }>(
+    `SELECT generated_at::text AS generated_at, roster_version_hash
        FROM sync_reference_slice
       WHERE id = $1 AND legal_entity_id = $2 AND issued_to = $3`,
     [sliceId, legalEntityId, deviceId],
   )
   const row = rows[0]
   if (!row) throw new NotFoundException(`sync_reference_slice ${sliceId} does not exist`)
-  return row.generated_at
+  return { generatedAt: row.generated_at, rosterVersionHash: row.roster_version_hash }
 }
 
 /* ---------------------------------------------------------------- the review-queue seam */
@@ -529,6 +543,128 @@ async function raiseManualEntryConflict(
   })
 }
 
+/**
+ * The CONTRACT a queue item is filed under, by id and inside the DEVICE's legal entity — the
+ * only way a `sync_conflict` about a day with no record can name a person, a site and a
+ * department (`review_queue_item`'s own NOT NULLs). Scoped the way `checkManualWrite` scopes
+ * its read, so a command naming a foreign contract cannot file an item into another entity's
+ * queue by id alone.
+ */
+async function selectContractForQueueItem(
+  tx: Tx,
+  contractId: string,
+  legalEntityId: string,
+): Promise<{ person_id: string; site_id: string; department_id: string | null } | null> {
+  const { rows } = await tx.query<{
+    person_id: string
+    site_id: string
+    department_id: string | null
+  }>(
+    `SELECT person_id, site_id, department_id
+       FROM employment_contract
+      WHERE id = $1 AND legal_entity_id = $2`,
+    [contractId, legalEntityId],
+  )
+  return rows[0] ?? null
+}
+
+/**
+ * PD-673 R11's legacy outbox arm: a queued `seconds` capture is PARKED as a `sync_conflict`,
+ * and the rest of the batch replays.
+ *
+ * WHY A CONFLICT AND NOT A REJECTION, which is the whole shape of this decision:
+ *   · `rejected` is a PERMANENT verdict on a command the server can never apply, and it burns
+ *     the key (PD-283). True of `to_seconds` and of an unimplemented `sheet_sign`; false here.
+ *   · a 400 would fail EVERY command in the batch, and one tablet that queued a total on
+ *     Monday would then lose Tuesday's captures too. The batch is per-command precisely so
+ *     this cannot happen.
+ *   · `conflict_queued` says what is actually true: this capture cannot be applied, a human
+ *     has to look at it, and the device may stop carrying it. It is also the outcome a
+ *     supervisor can RESOLVE — re-capture the day with segments, or accept the queued figure
+ *     through T-6 — where a rejection leaves a queue item nothing can be done with.
+ *
+ * THE SERVER SIDE IS `null` AND THAT IS THE POINT. `raiseSyncConflictItem` fills the item
+ * with the record's live values, and here there is no record: this arm writes NOTHING, so
+ * there is no version to compare and no hours to show. A fabricated `server` block would be a
+ * worse lie than an absent one — a reviewer must be able to see that nothing was compared
+ * because nothing existed.
+ *
+ * THE DAY GATES ALREADY RAN, so the contract is expected to exist and to carry a department
+ * (PD-309 excludes department-less contracts from the slice a tablet could capture from).
+ * A contract that does not resolve anyway is a command that can never be filed under anybody,
+ * and that is `SyncCommandRejected`'s own case — a per-command `rejected` receipt, never a
+ * batch failure.
+ */
+async function parkLegacySecondsCommand(
+  tx: Tx,
+  device: DeviceInfo,
+  command: Extract<SyncCommandInput, { kind: 'manual_entry' }>,
+): Promise<{ id: string }> {
+  const contract = await selectContractForQueueItem(
+    tx,
+    command.payload.contract_id,
+    device.legalEntityId,
+  )
+  if (!contract) {
+    throw new SyncCommandRejected(
+      `employment contract ${command.payload.contract_id} does not exist — a legacy seconds ` +
+        'capture cannot be parked against a day belonging to nobody',
+    )
+  }
+
+  const sla = await queueItemSlaFor(device.legalEntityCode, 'sync_conflict')
+  const items: [QueueItemWrite<'sync_conflict'>] = [
+    {
+      kind: 'sync_conflict',
+      // PD-113, unchanged: one open item per subject, so a resend raises no second one — and
+      // a resend never reaches here anyway, `replayOutbox` answers it `duplicate`.
+      subjectRef: { idempotency_key: command.idempotency_key },
+      evidence: {
+        // PD-337's day, so the daily-sheet card can name the day this item is about.
+        entry_date: command.payload.entry_date,
+        offline: {
+          captured_at: command.captured_at,
+          reference_slice_id: command.reference_slice_id,
+          device_client_id: device.id,
+          payload: command.payload,
+        },
+        // NOTHING WAS WRITTEN, SO NOTHING WAS COMPARED — and no record existed to compare
+        // against. The arms are `null` rather than a zeroed record on purpose.
+        server: { version: null, updated_at: null, payable_seconds: null, device_seconds: null },
+        // The one line a reviewer needs, and the reason this is not an ordinary sync_conflict.
+        parked_because: 'legacy_seconds_arm',
+        parked_reason_ar: 'أمر قديم بإجمالي ساعات فقط — لا يحدّد وقت الحضور؛ أعد الإدخال بأوقات الدخول والخروج',
+        parked_reason_en:
+          'queued before the segment model: a total cannot say WHEN. Re-capture this day with ' +
+          'in/out times (or accept a queued figure through T-6).',
+      },
+      personId: contract.person_id,
+      siteId: contract.site_id,
+      departmentId: contract.department_id,
+      legalEntityId: device.legalEntityId,
+      // item 6, the same derivation the other two conflict paths use: a `sync_conflict` with a
+      // null period is invisible to every per-month view of the queue, including phase 5's close.
+      period: command.payload.entry_date.slice(0, 7),
+    },
+  ]
+  await raiseQueueItems(tx, items, () => sla)
+
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item
+      WHERE kind = 'sync_conflict' AND subject_ref ->> 'idempotency_key' = $1
+        AND legal_entity_id = $2`,
+    [command.idempotency_key, device.legalEntityId],
+  )
+  const row = rows[0]
+  if (!row) {
+    throw new Error(
+      `sync.service: sync_conflict item for idempotency_key ${command.idempotency_key} not ` +
+        'found after raiseQueueItems — PD-113 promises one open item per subject',
+    )
+  }
+  return { id: row.id }
+}
+
 /* --------------------------------------------------------------------- manual_entry */
 
 async function processManualEntry(
@@ -538,13 +674,24 @@ async function processManualEntry(
   scope: ScopeContext,
 ): Promise<SyncOutboxResult> {
   return inTransaction(async (tx) => {
-    const sliceGeneratedAt = await selectSliceGeneratedAt(
+    const slice = await selectIssuedSlice(
       tx,
       command.reference_slice_id,
       device.id,
       device.legalEntityId,
     )
-    const staleReference = isStale(command.captured_at, sliceGeneratedAt, device.stalenessWindowDays)
+    const sliceGeneratedAt = slice.generatedAt
+    // PD-182, WIDENED BY ONE TERM IN PD-673 R11. Age is the first question and still the
+    // ordinary one, but a slice written under an older HASH RULE is not re-validatable at any
+    // age: version 1 carried a total per day and no segments, so a capture taken against it
+    // was decided against a shorter answer than this build compares, and a fresh-looking
+    // timestamp says nothing about that. Treating it as «must refresh» is the conservative
+    // honest option the lane chose (`sync-support.ts`'s own comment says why it is not
+    // «equal»): the capture still applies, PD-182's re-walk below runs against the
+    // authoritative roster, and a disagreement is queued instead of being absorbed.
+    const staleReference =
+      isStale(command.captured_at, sliceGeneratedAt, device.stalenessWindowDays) ||
+      !sliceHashIsCurrent(slice.rosterVersionHash)
 
     const interval = command.payload.in_at !== undefined && command.payload.out_at !== undefined
       ? { in_at: command.payload.in_at, out_at: command.payload.out_at }
@@ -588,6 +735,50 @@ async function processManualEntry(
     }
     if (firstRefusal) throw new SyncCommandRejected(manualWriteRefusalText(firstRefusal))
 
+    // PD-673 R11 / §14 (`POST /attendance/manual`: «The `seconds` arm is removed online; the
+    // outbox keeps a legacy parse arm that routes to a `sync_conflict`»). Parked HERE, after
+    // the day gates and before any write, for two reasons that are the same reason:
+    //   · a closed month is still `rejected` (RE-012 pins it) — that refusal is about the DAY,
+    //     and a queue item for a day nobody may write would be a task with no possible finish;
+    //   · a day that already holds a record is still the item-1a conflict above — again about
+    //     the DAY, and §2.15's answer to it is the conflict, not a second opinion about the
+    //     payload.
+    // By here the only question left is «is this payload still expressible», and a total is
+    // not: R11 removes the arm because a total cannot say WHEN, and a record built from one
+    // would be hours nobody can place on a timeline. WS-F removes the ONLINE arm; until then
+    // the tablets in the field still hold these in their outboxes, and this is where they go.
+    //
+    // `seconds` WINS EVEN ALONGSIDE `segments`, deliberately. `manualEntrySyncSchema` carries
+    // no superRefine (only the online `manualEntrySchema` has one, and it says «exactly one
+    // arm»), so a command that names both reaches here. Applying the segments and dropping the
+    // typed total would quietly discard hours a supervisor entered; a `sync_conflict` asks a
+    // human instead. A money-bearing command that says two different things is not one this
+    // build may guess about.
+    //
+    // THE SINGLE-PAIR `in_at`/`out_at` ARM IS NOT TOUCHED HERE. It says WHEN, so R11 does not
+    // reach it, and WS-F is the lane that retires it; a payload that is a from-to capture and
+    // nothing else still applies exactly as it did.
+    if (command.payload.seconds !== undefined) {
+      const item = await parkLegacySecondsCommand(tx, device, command)
+      const receipt = await insertReceipt(tx, {
+        idempotencyKey: command.idempotency_key,
+        deviceClientId: device.id,
+        commandKind: 'manual_entry',
+        // `sync_outbox_receipt_conflict_applied_nothing` (0305:198-199), by the same
+        // reasoning the other two conflict paths use: `applied_at` and `attendance_record_id`
+        // both stay null, and the tablet is told to stop carrying the command.
+        applied: false,
+        result: 'conflict_queued',
+        attendanceRecordId: null,
+        dailySheetId: null,
+        conflictQueueItemId: item.id,
+        capturedAt: command.captured_at,
+        referenceSliceId: command.reference_slice_id,
+        rejectionReason: null,
+      })
+      return replyFromReceipt(receipt)
+    }
+
     const offline: OfflineCaptureContext = {
       channel: 'offline',
       deviceClientId: device.id,
@@ -598,9 +789,19 @@ async function processManualEntry(
     }
     const applied = await applyOfflineManualEntry(command.payload, offline, ctx)
 
-    // PD-182: gated on the SLICE'S AGE, never on `roster_version_hash` — nothing on the
-    // server produces a second hash to compare against. A fresh capture is never
-    // re-validated.
+    // PD-182, AS WIDENED BY PD-673 R11: the gate is the SLICE'S AGE, never a comparison of
+    // two `roster_version_hash` values — nothing on the server produces a second hash to
+    // compare against, so there is no equality to test and a fresh capture is never
+    // re-validated. The one addition is the HASH RULE'S VERSION, which is not a comparison
+    // but a statement about what the device was shown: a version-1 slice carried a total per
+    // day and no segments, so a capture decided against it is re-validated whatever its age.
+    //
+    // WHAT IS COMPARED, PD-673 R5: the SUGGESTION the device was shown against the suggestion
+    // the roster gives now. `suggested_seconds` is that answer for the deprecated total arm
+    // and for every slice written before R11, so it is the pair this comparison reads; the
+    // SEGMENT answer is compared where the server itself holds both sides — the online create
+    // (`manual-entry.service.ts`'s `segmentsEqualFreshSuggestion`, the accepted-suggestion
+    // rule §2.10 names), which a queued segment capture now goes through rather than past.
     //
     // ITEM 4 (review round): nullness is an ANSWER, not an absence. `cached` and `fresh`
     // are both `number | null` — a rest day the device cached (`suggested_seconds: null`)
@@ -626,6 +827,10 @@ async function processManualEntry(
               contract_id: command.payload.contract_id,
               entry_date: command.payload.entry_date,
               reference_slice_id: command.reference_slice_id,
+              // WHY THIS ITEM EXISTS, in the two numbers a reviewer needs: the version the
+              // device captured against and the rule this build writes. `null` is the
+              // pre-version hash, which is why a capture on it was re-validated at all.
+              reference_slice_roster_version: rosterHashVersion(slice.rosterVersionHash),
               slice_generated_at: sliceGeneratedAt,
               captured_at: command.captured_at,
             },
@@ -785,7 +990,7 @@ async function processAdjustment(
 /**
  * PD-323 b / PD-326's offline half — the OTHER act that may create a `daily_sheet` (list's
  * creating READ, `daily-sheet.service.ts`, is the first). The slice is validated FIRST, the
- * same way `processManualEntry`/`processAdjustment` validate it (`selectSliceGeneratedAt`,
+ * same way `processManualEntry`/`processAdjustment` validate it (`selectIssuedSlice`,
  * uncaught — a batch-level 404, not a `rejected` receipt). The department is then resolved
  * under the DEVICE's legal entity (never the session's `ScopeContext`, which
  * `dispatchCommand` does not carry at all) — an unknown or foreign department reads exactly
@@ -804,7 +1009,7 @@ async function processSheetSign(
 ): Promise<SyncOutboxResult> {
   return inTransaction(async (tx) => {
     // The slice is a CLAIM the server checks the SAME way for every command kind
-    // (`processManualEntry`/`processAdjustment`'s own `selectSliceGeneratedAt`): an unknown
+    // (`processManualEntry`/`processAdjustment`'s own `selectIssuedSlice`): an unknown
     // `reference_slice_id`, or one issued to a DIFFERENT device, throws `NotFoundException`
     // here — UNCAUGHT (the catch below recognises only the two signing refusals), so it
     // propagates past `dispatchCommand` and out of `replayOutbox`'s loop entirely, answering
@@ -812,7 +1017,7 @@ async function processSheetSign(
     // unknown slice id reached `insertReceipt` below and failed on the FK instead (a 500),
     // and a slice issued to another device was silently accepted — «the client does not get
     // to assert its own freshness by naming a slice it was never given» applies here too.
-    await selectSliceGeneratedAt(tx, command.reference_slice_id, device.id, device.legalEntityId)
+    await selectIssuedSlice(tx, command.reference_slice_id, device.id, device.legalEntityId)
 
     const { rows: departmentRows } = await tx.query<{ id: string; site_id: string }>(
       'SELECT id, site_id FROM department WHERE id = $1 AND legal_entity_id = $2',
@@ -1407,6 +1612,31 @@ export class PgSyncService implements SyncService {
     // gets the same `source: 'none'` row the online shape carries, so one (contract,
     // date) inside employment is exactly one row.
     const rosterDayRows: SliceRosterDay[] = []
+
+    // PD-673 R5 / R11, §14's Sync row: the slice carries SUGGESTED SEGMENTS per contract-day.
+    // The source is WS-A's `suggestedSegmentsForDate` — the ONE derivation, the same function
+    // `POST /attendance/suggest` reads — reached through this module's own boundary rather
+    // than re-derived here, because a second implementation of «what clocks does the roster
+    // name» is exactly the drift PD-588 exists to prevent.
+    //
+    // ONE CALL PER DATE, NOT PER CONTRACT: the function is already batched over the contracts
+    // of a date (it feeds both SQL functions the way the online endpoint does,
+    // `suggest.service.ts:118-125`), so a per-contract call would re-read the roster per man.
+    // It is a SECOND walk of the window `rosterDays` already made above, and that duplication
+    // is the price of one derivation instead of two: a roster edited between the two reads can
+    // put a work day beside six hours and no expressible window. That pair is HONEST rather
+    // than wrong — `suggest.service.ts:131-135` says so in the same words — and the hash below
+    // covers both answers, so a slice cut across such an edit hashes differently from either
+    // clean cut and the next one disagrees out loud.
+    const suggestionKeyed = contracts.map((contract) => ({
+      employment_contract_id: contract.employment_contract_id,
+      person_id: contract.person_id,
+    }))
+    const suggestedByDate = new Map<string, Map<string, SuggestedSegmentsForDay>>()
+    for (const date of dates) {
+      suggestedByDate.set(date, await suggestedSegmentsForDate(suggestionKeyed, date))
+    }
+
     for (const contract of contracts) {
       for (const date of dates) {
         if (
@@ -1418,12 +1648,27 @@ export class PgSyncService implements SyncService {
         const day = rosterByContractDate.get(`${contract.employment_contract_id}|${date}`) ?? null
         const suggested = day !== null && day.day_kind === 'work' ? day.roster_seconds : null
         const record = recordByContractDate.get(`${contract.employment_contract_id}|${date}`) ?? null
+        // A day OUTSIDE employment is skipped above, so a missing entry here means the roster
+        // names no clocks — which is `null`, never an empty array. `suggestedSegmentsForDate`
+        // answers for EVERY contract it was handed, so a missing map entry is a bug in this
+        // file rather than an answer, and a slice that guessed here would be inventing a
+        // suggestion nobody refused.
+        const offered = suggestedByDate.get(date)?.get(contract.employment_contract_id)
+        if (offered === undefined) {
+          throw new Error(
+            `referenceSlice: suggestedSegmentsForDate answered no row for contract ` +
+              `${contract.employment_contract_id} on ${date} — it was handed that contract`,
+          )
+        }
         rosterDayRows.push({
           employment_contract_id: contract.employment_contract_id,
           person_id: contract.person_id,
           name_ar: contract.person_name_ar,
           suggested_seconds: suggested !== null ? { seconds: suggested } : null,
           suggested_hours: suggested !== null ? hoursOf(suggested) : null,
+          // The OFFLINE NAME for the answer `SuggestedFillRow.segments` carries online; the
+          // rename is the decision WS-D took, not an accident (`SliceRosterDay`'s own comment).
+          suggested_segments: offered.segments,
           kind: deriveDayKind(day?.day_kind ?? null, false, date),
           pattern_code: day?.pattern_code ?? null,
           pattern_name_ar: day?.pattern_name_ar ?? null,
@@ -1482,25 +1727,11 @@ export class PgSyncService implements SyncService {
     // data arrives with its phase (declared green-by-ruling in the falsifier's header).
     const leaveDays: SliceLeaveDay[] = []
 
-    // PD-306: sha-256 over the canonical roster rows, sorted by contract id then date —
-    // the same roster hashes the same under two different slice ids, a changed roster
-    // does not. The explicit sort keeps the hash a function of the ROWS, never of one
-    // query's ORDER BY.
-    const canonical = rosterDayRows
-      .map((row) => [
-        row.employment_contract_id,
-        row.date,
-        row.kind,
-        row.pattern_code,
-        row.source,
-        row.suggested_seconds?.seconds ?? null,
-      ])
-      .toSorted((a, b) =>
-        a[0] === b[0]
-          ? String(a[1]).localeCompare(String(b[1]))
-          : String(a[0]).localeCompare(String(b[0])),
-      )
-    const rosterVersionHash = createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
+    // PD-306's canonical roster hash, and the whole of the rule — including the segment column
+    // and the rule's version — lives in `rosterVersionHashFor` (`sync-support.ts`), so the one
+    // thing a reviewer has to check about a versioned hash is readable in one place and
+    // testable without a database.
+    const rosterVersionHash = rosterVersionHashFor(rosterDayRows)
 
     // The payload object is written FIRST: the slice row's `payload_key` REFERENCES
     // `stored_object(key)`, so the bytes exist before the row that names them.

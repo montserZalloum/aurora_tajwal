@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto'
 import { NotFoundException } from '@nestjs/common'
 import { Dec, Hours, type AttendanceDayKind, type DayKind } from '@tajwal/contracts'
+import type { SliceRosterDay } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import { scoped } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -132,4 +134,91 @@ export function sliceStaleness(
   const seconds = Math.max(0, Math.floor((now.getTime() - generatedAt.getTime()) / 1000))
   const ageDays = Math.floor(seconds / 86400)
   return { age: { seconds }, age_days: ageDays, stale: ageDays > stalenessWindowDays }
+}
+
+/**
+ * THE HASH RULE'S VERSION, in front of the digest rather than beside it: PD-306's
+ * `roster_version_hash` is one `TEXT` column and a device caches the value in IndexedDB, so
+ * the rule that produced a stored hash has to travel WITH the value. A second column would
+ * answer a question this cut-over does not need asked — the only consumer that cares is a
+ * device holding a stored copy, and it holds the string, not the row.
+ *
+ * WHY IT IS BUMPED HERE (PD-673 R1, amended PD-306): the canonical rows now carry
+ * `suggested_segments`, so a digest taken before WS-D was taken over a SHORTER input list.
+ * Comparing the two is meaningless in both directions — equality would be an accident and
+ * inequality would be an artefact of the version, not of the roster. WS-A withheld the field
+ * from `SliceRosterDay` for exactly this reason and named the version bump as the price of
+ * taking it (`packages/contracts/src/attendance/sync.ts`, `SliceRosterDay`).
+ *
+ * WHAT AN OLD HASH MEANS, SPELLED OUT, because this is the decision the plan does not settle:
+ * a stored slice written under an older version is «MUST REFRESH», never «equal» and never
+ * «different». `processManualEntry` therefore widens PD-182's staleness gate with it — a
+ * capture made against such a slice is re-validated against the authoritative roster, which
+ * is the only place a disagreement can be reported. The alternative — treat the old copy as
+ * authoritative — is the silent-trust failure the whole slice mechanism exists to prevent.
+ */
+export const ROSTER_VERSION_HASH_VERSION = 2
+
+/**
+ * PD-306's digest, carrying the rule's version, in the SPELLING THIS BRANCH ALREADY USED for
+ * a versioned hash with no column to put it in: `approved_fingerprint` writes `v2:<hex>`
+ * (`surface/workflow/sheet-fingerprint.ts`, and `gates/inout/fingerprint-version.spec.ts:85`
+ * pins the shape with those words — «the version lives IN the value, so the column needs no
+ * migration»). One convention for «a hash that names its own rule», so a reader who has met
+ * one has met both.
+ */
+export function versionedRosterHash(digest: string): string {
+  return `v${ROSTER_VERSION_HASH_VERSION}:${digest}`
+}
+
+/**
+ * PD-306's canonical roster hash, AS A FUNCTION rather than as eight lines inside the route —
+ * because the rule is now VERSIONED, and a version nobody can call is a version nobody can
+ * test. The input list is the decision, so it lives where a reviewer reads it:
+ *
+ *   contract id · date · kind · pattern code · source · suggested seconds · SUGGESTED SEGMENTS
+ *
+ * Two properties the tuple is built to keep, both from PD-306 and neither optional:
+ *   · THE HASH IS A FUNCTION OF THE ROWS, NEVER OF ONE QUERY'S ORDER — hence the explicit sort
+ *     by contract then date, which is why two slices cut for the same roster under two ids
+ *     agree and a moved roster does not.
+ *   · A SUGGESTION THAT MOVED IS A CHANGE EVEN WHEN THE TOTAL DID NOT. Version 1 hashed the
+ *     seconds and could not see `08:00–16:00` become `10:00–18:00`: the same day, the same
+ *     eight hours, a different statement about when the man was there — which is the whole
+ *     question R11 exists to make expressible. Segments are rendered as one
+ *     `in_at|out_at` join per segment in the order the roster offered them, so the digest is
+ *     a function of the ANSWER and not of an array's identity.
+ */
+export function rosterVersionHashFor(rows: readonly SliceRosterDay[]): string {
+  const canonical = rows
+    .map((row) => [
+      row.employment_contract_id,
+      row.date,
+      row.kind,
+      row.pattern_code,
+      row.source,
+      row.suggested_seconds?.seconds ?? null,
+      row.suggested_segments?.map((segment) => `${segment.in_at}|${segment.out_at}`).join(';') ?? null,
+    ])
+    .toSorted((a, b) =>
+      a[0] === b[0]
+        ? String(a[1]).localeCompare(String(b[1]))
+        : String(a[0]).localeCompare(String(b[0])),
+    )
+  return versionedRosterHash(createHash('sha256').update(JSON.stringify(canonical)).digest('hex'))
+}
+
+/**
+ * The version a STORED hash was written under — `null` for a value written before the hash
+ * carried one, which is version 1 in everything but its spelling. `null` is NOT «unknown» and
+ * is never treated as current: a hash this function cannot date is a hash nobody may rely on.
+ */
+export function rosterHashVersion(hash: string): number | null {
+  const match = /^v(\d+):/.exec(hash)
+  return match?.[1] === undefined ? null : Number(match[1])
+}
+
+/** Whether a capture made against this slice may be trusted without a re-walk. */
+export function sliceHashIsCurrent(hash: string): boolean {
+  return rosterHashVersion(hash) === ROSTER_VERSION_HASH_VERSION
 }

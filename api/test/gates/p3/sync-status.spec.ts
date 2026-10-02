@@ -492,7 +492,13 @@ describe('GET /api/sync/status — P3-T27 (PD-179, PD-302; sync.ts:648-715; PD-3
       expect(Date.parse(slice.generated_at)).toBe(Date.parse(world.s2.generatedAt))
       expect(slice.covers_from).toBe('2026-08-17')
       expect(slice.covers_to).toBe('2026-08-23')
-      expect(slice.roster_version_hash).toMatch(/^[0-9a-f]{64}$/)
+      // PD-673 R1 changed this SHAPE, so the pin changes with it: the hash is
+      // `<rule version>:<sha-256>`, and this spec's fixture writes it through the same
+      // `seedReferenceSliceFixture` default every other slice spec uses — so what is being
+      // asserted is that T-11 reads back the value the server stored, version prefix included.
+      // A bare-digest pin here would have kept passing while the offline surface had no way to
+      // tell a tablet which rule wrote the value it is holding.
+      expect(slice.roster_version_hash).toMatch(/^v\d+:[0-9a-f]{64}$/)
       expect(Number.isInteger(slice.age.seconds)).toBe(true)
       expect(slice.age.seconds).toBeGreaterThanOrEqual(2 * 86_400)
       expect(slice.age.seconds).toBeLessThan(3 * 86_400)

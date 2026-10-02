@@ -31,10 +31,9 @@ import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { manualWriteRefusalError } from './manual-write-rules.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
-import { createPayableService } from '../records/payable.service.js'
+import { putRecordSegments } from '../segments/segment-write.service.js'
 import {
   postAdjustment,
-  rederiveSegmentSeconds,
   rederiveSourceFlag,
 } from '../segments/conflict-resolution.service.js'
 
@@ -747,72 +746,49 @@ async function writeSegmentsForDay(
     existingRecord: RecordRow | null
     reasonCodeId: string
     note: string | null
-    actorId: string
     legalEntityId: string
   },
   ctx: WriteContext,
 ): Promise<{ recordId: string; payableSeconds: number }> {
   const segments = [...args.segments]
-  const first = segments[0] as SegmentInput
-  const rest = segments.slice(1)
+  const personId = await personOfContract(tx, args.legalEntityId, args.contractId)
 
-  // The 24 h arm, and the "first segment needs the punch_pair insert" arm. Everything else
-  // starts on the from-to path, which is the path the existing specs pin.
-  const firstIsPlainPair = first.ends_next_day !== true
+  // R11 / PD-588: ONE PIPELINE, TWO DOORS, BOTH WS-D1's.
+  //
+  // The two arms are exactly the two WS-D1 endpoints, called as services: a day that already
+  // holds a record goes through `PUT /attendance/{id}/segments` (which SUPERSEDES the day's
+  // typed set and stands the request in its place), and a blank day goes through
+  // `POST /attendance/manual`'s `segments[]` arm. Nothing here writes a `punch_pair`, an
+  // `attendance_record` or a supersede pointer by hand any more — that is what removes the
+  // second pipeline, and it is why the 24 h arm is no longer a special case at all.
+  //
+  // **THE 24 h ON A BLANK DAY IS NOW AN ORDINARY CREATE.** The old code refused it with a 422
+  // («يوم 24 ساعة يُسجَّل عبر مدخل الدوام اليدوي بالأوقات») because the from-to create path
+  // cannot express equal clocks, and the honest reason it could not was that this function was
+  // hand-rolling the write. `segments[]` expresses `06:00 → 06:00` with `ends_next_day` as
+  // R1 spells it, so the refusal described the writer rather than the model, and it is gone.
   let recordId: string
-  let personId: string
+  let payableSeconds: number
   if (args.existingRecord !== null) {
-    if (firstIsPlainPair && rest.length === 0) {
-      const adjusted = await createGridService().adjust(
-        args.existingRecord.id,
-        {
-          kind: 'correction',
-          in_at: first.in_at,
-          out_at: first.out_at,
-          reason_code_id: args.reasonCodeId,
-          note: args.note,
-          override_id: null,
-          expected_version: args.existingRecord.version!,
-        },
-        ctx,
-      )
-      return { recordId: adjusted.record.id, payableSeconds: adjusted.record.payable_seconds.seconds }
-    }
-    // A SPLIT or a 24 h restatement on a day that already holds a record: the day's clocks are
-    // REPLACED, so the previous typed pair is superseded rather than added to — a split that
-    // grew beside yesterday's 08:00-18:00 would pay for a day nobody worked.
-    recordId = args.existingRecord.id
-    personId = await personOfContract(tx, args.legalEntityId, args.contractId)
-    await supersedeDayPairs(tx, personId, args.contractId, args.date)
+    const replaced = await putRecordSegments(
+      args.existingRecord.id,
+      {
+        segments,
+        reason_code_id: args.reasonCodeId,
+        note: args.note,
+        expected_version: args.existingRecord.version!,
+      },
+      ctx,
+      args.legalEntityId,
+    )
+    recordId = replaced.record.id
+    payableSeconds = replaced.record.payable_seconds
   } else {
-    // A 24 h FIRST SEGMENT ON A DAY WITH NO RECORD IS THE ONE SHAPE THIS BRANCH CANNOT
-    // WRITE, and the refusal is deliberate rather than a 500 from the schema three frames
-    // down. `manualEntrySchema` refuses equal clocks (PD-12's from-to arm), and creating the
-    // `attendance_record` + its `punch_pair` + the payable declaration by hand here would
-    // DUPLICATE the whole manual-entry write path — the roster gate, the source flag, the
-    // trace — and drift from it on the next change to any of those. `POST /attendance/manual`
-    // with a `segments` arm is WS-D1's, and it is the endpoint that closes this; the cell is
-    // PARSED and CLASSIFIED here (so the operator sees the 24 h verdict and the bound), and
-    // the write names what is missing instead of quietly dropping the day.
-    if (!firstIsPlainPair) {
-      throw new DomainError({
-        code: DOMAIN_ERROR_CODES.ValidationFailed,
-        status: 422,
-        messageAr: 'يوم 24 ساعة يُسجَّل عبر مدخل الدوام اليدوي بالأوقات',
-        messageEn:
-          `paste diff: a 24 h segment on a day with no record needs the multi-segment manual ` +
-          `entry endpoint (WS-D1: POST /attendance/manual with segments). This writer can only ` +
-          `express a from-to pair, and manualEntrySchema refuses equal clocks.`,
-        details: { contract_id: args.contractId, entry_date: args.date, shape: 'segments' },
-      })
-    }
     const created = await createGridService().manualEntry(
       {
         contract_id: args.contractId,
         entry_date: args.date,
-        ...(firstIsPlainPair
-          ? { in_at: first.in_at, out_at: first.out_at }
-          : { in_at: first.in_at, out_at: first.out_at }),
+        segments,
         accepted_suggestion: false,
         suggested_seconds: null,
         reason_code_id: args.reasonCodeId,
@@ -821,28 +797,16 @@ async function writeSegmentsForDay(
       ctx,
     )
     recordId = created.record.id
-    personId = await personOfContract(tx, args.legalEntityId, args.contractId)
+    payableSeconds = created.record.payable_seconds.seconds
   }
 
-  // Every segment past the first, plus a 24 h FIRST (which the from-to path cannot express).
-  const directSegments = firstIsPlainPair && args.existingRecord === null ? rest : segments
-  for (const segment of directSegments) {
-    await insertTypedSegment(tx, {
-      legalEntityId: args.legalEntityId,
-      personId,
-      contractId: args.contractId,
-      entryDate: args.date,
-      segment,
-      reasonCodeId: args.reasonCodeId,
-      note: args.note,
-      actorId: args.actorId,
-    })
-  }
-
-  await rederiveSegmentSeconds(tx, personId, args.contractId, args.date)
+  // `rederiveSegmentSeconds` is GONE and its absence is the point: `putRecordSegments` already
+  // recomputes `device_seconds` from the effective-segment predicate and re-reads payable after
+  // it, so a second recompute here would be a second answer to a question WS-D1 has answered.
+  // `rederiveSourceFlag` STAYS because it is the one derived column WS-D1 does not touch — the
+  // day's origin badge — and paste is a typed edit on a day whose badge has to follow.
   await rederiveSourceFlag(tx, personId, args.contractId, args.date)
-  const trace = await createPayableService().payable(recordId)
-  return { recordId, payableSeconds: trace.payable_seconds.seconds }
+  return { recordId, payableSeconds }
 }
 
 async function personOfContract(tx: Tx, legalEntityId: string, contractId: string): Promise<string> {
@@ -853,62 +817,6 @@ async function personOfContract(tx: Tx, legalEntityId: string, contractId: strin
   const personId = rows[0]?.person_id
   if (!personId) throw new Error(`employment contract ${contractId} does not exist`)
   return personId
-}
-
-/** Supersede the day's typed pairs when a paste RESTATES the day. The pointer column is
- *  `superseded_by_pair_id` (NOT a `superseded_at` timestamp — `effective-segments.ts:35-49`
- *  filters on the pointer, so a timestamp here would leave the old pair looking effective).
- *  Device pairs are left alone: they are evidence, and C4a's T-6 is the act that replaces
- *  those. */
-async function supersedeDayPairs(tx: Tx, personId: string, contractId: string, entryDate: string): Promise<void> {
-  await tx.query(
-    `UPDATE punch_pair
-        SET superseded_by_pair_id = '-', version = version + 1
-      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
-        AND superseded_by_pair_id IS NULL
-        AND held_by_item_id IS NULL
-        AND origin IN ('supervisor_typed', 'roster_suggestion_accepted')`,
-    [personId, contractId, entryDate],
-  )
-}
-
-/** One `supervisor_typed` `punch_pair`, in C4a's insert shape: no device events kept, so the
- *  origin says a person typed it and 1150's `punch_pair_acceptance_is_recorded` trigger then
- *  REQUIRES `accepted_by`/`accepted_at` — which is why the actor is stamped, not left null. */
-async function insertTypedSegment(
-  tx: Tx,
-  args: {
-    legalEntityId: string
-    personId: string
-    contractId: string
-    entryDate: string
-    segment: SegmentInput
-    reasonCodeId: string | null
-    note: string | null
-    actorId: string
-  },
-): Promise<string> {
-  const id = ulid()
-  const inAt = args.segment.ends_next_day === true
-    ? new Date(`${args.entryDate}T${args.segment.in_at}:00+03:00`)
-    : new Date(composeFromTo(args.entryDate, args.segment.in_at, args.segment.out_at).inAt)
-  const outAt = args.segment.ends_next_day === true
-    ? new Date(inAt.getTime() + 24 * 3600 * 1000)
-    : new Date(composeFromTo(args.entryDate, args.segment.in_at, args.segment.out_at).outAt)
-  const seconds = Math.round((outAt.getTime() - inAt.getTime()) / 1000)
-  await tx.query(
-    `INSERT INTO punch_pair
-       (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
-        in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
-        person_id, employment_contract_id, reason_code_id, note, created_by, accepted_by, accepted_at)
-     VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
-             'manual', 'supervisor_typed', 'manual', $7, $8, $9, $10, $11, $11, now())`,
-    [
-      id, args.legalEntityId, inAt.toISOString(), outAt.toISOString(), args.entryDate, seconds,
-      args.personId, args.contractId, args.reasonCodeId, args.note, args.actorId,
-    ],
-  )
-  return id
 }
 
 async function apply(
@@ -1105,7 +1013,6 @@ async function apply(
             existingRecord: record,
             reasonCodeId: input.reason_code_id,
             note: input.note,
-            actorId: ctx.actorId,
             legalEntityId: ctx.legalEntityId,
           }, ctx)
           applied.push({
@@ -1167,7 +1074,6 @@ async function apply(
           existingRecord: null,
           reasonCodeId: input.reason_code_id,
           note: input.note,
-          actorId: ctx.actorId,
           legalEntityId: ctx.legalEntityId,
         }, ctx)
         applied.push({

@@ -1,4 +1,5 @@
 import { ownerPool } from '../../setup.js'
+import { versionedRosterHash } from '../../../src/surfaces/sync/sync-support.js'
 import { fixtureId, seedStoredObjectFixture } from '../p0/index.js'
 import { seedOrgFixture } from '../p1/index.js'
 import { placeholderSha256 } from '../../../db/seed/p3/placeholders.js'
@@ -547,10 +548,19 @@ export async function seedReferenceSliceFixture(
     : null
 
   const rosterVersionHash =
+    // PD-673 R11: the version leads the value, so the DEFAULT is the CURRENT rule's hash and
+    // a slice a fixture writes is one this build would accept. A bare digest — the shape this
+    // helper used to write — is version 1 by `rosterHashVersion`'s own reading, and the replay
+    // treats a version-1 slice as «must refresh», so a default that stayed bare would silently
+    // re-validate every capture in every sync spec and turn a fixture detail into a behaviour.
+    // A spec that needs the OLD rule passes `rosterVersionHash` explicitly, which is the only
+    // honest way to say «this tablet was provisioned before the segment model».
     options.rosterVersionHash ??
-    placeholderSha256(
-      `tajwal-fixture:roster-version:${siteId}:${departmentId ?? '*'}:${coversFrom}:${coversTo}`,
-    )
+      versionedRosterHash(
+        placeholderSha256(
+          `tajwal-fixture:roster-version:${siteId}:${departmentId ?? '*'}:${coversFrom}:${coversTo}`,
+        ),
+      )
 
   await ownerPool().query(
     `INSERT INTO sync_reference_slice

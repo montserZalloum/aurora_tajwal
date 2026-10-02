@@ -201,19 +201,42 @@ describe('PD-673 §14 · a paste cell carries the day\'s segments', () => {
     expect(diff.rows[0]?.status, 'the + marker is accepted, and 24 h is ON the bound').toBe('change')
     expect(diff.rows[0]?.after, '24 h on one entry_date, not refused as over the bound').toBe('24')
 
-    // THE WRITE IS A NAMED SEAM, NOT A SILENT DROP. `manualEntrySchema` refuses equal clocks
-    // and this writer only has a from-to pair to offer, so the apply answers 422 naming
-    // WS-D1's multi-segment endpoint rather than 500-ing from the schema three frames down.
-    // `gates/inout/twenty-four-hour.spec.ts` is the witness that flips when WS-D1 lands.
+    // THE 24 h DAY IS NOW WRITTEN, NOT REFUSED. It used to answer 422 («يوم 24 ساعة يُسجَّل عبر
+    // مدخل الدوام اليدوي بالأوقات») because the seam could only offer a from-to pair, and equal
+    // clocks are not one. The refusal described the WRITER, not the model: `segments[]` with
+    // `ends_next_day` is R1's own spelling of 24 h, so a blank day with a `06:00-06:00+` cell is
+    // an ordinary create through WS-D1's segment API. The endpoint itself was already proved by
+    // `gates/inout/twenty-four-hour.spec.ts`; what was missing was the paste path reaching it,
+    // and that is what this test now pins.
     const applied = await agent.post(`/api/attendance/paste/${diff.diff_id}/apply`).send({
       reason_code_id: reasonCodeId,
       note: null,
       expected_change_count: diff.totals.change,
     } satisfies ApplyPasteInput)
-    expect(applied.status, applied.text).toBe(422)
-    expect(applied.body.code).toBe('ValidationFailed')
-    expect(applied.body.message_ar).toContain('24')
-    expect(await recordOn(world.id, DATE_D1), 'the refused day is not half-written').toBeNull()
+    expect(applied.status, applied.text).toBe(200)
+    expect(applied.body.rows).toEqual([
+      expect.objectContaining({ day: diff.rows[0]?.day, after: '24', created: true }),
+    ])
+
+    // It is a real 24 h SEGMENT on the day, not a totals row that merely reads 24.
+    const record = await recordOn(world.id, DATE_D1)
+    expect(record, 'the 24 h day exists').not.toBeNull()
+    const segments = await segmentsOn(world.id, DATE_D1)
+    expect(segments, 'exactly one segment, and it is the whole day').toHaveLength(1)
+    expect(segments[0]?.duration_seconds).toBe(24 * 3600)
+    expect(clockOf(segments[0]!.in_at)).toBe('06:00')
+    expect(clockOf(segments[0]!.out_at)).toBe('06:00')
+    expect(ammanDateOf(segments[0]!.in_at)).toBe(DATE_D1)
+    // The OUT is the NEXT day — the flag is what puts it there.
+    expect(ammanDateOf(segments[0]!.out_at)).toBe(DATE_D2)
+    const stored = await ownerPool().query<{ times_unknown: boolean; payable_seconds: number }>(
+      'SELECT times_unknown, payable_seconds FROM attendance_record WHERE id = $1',
+      [record!.id],
+    )
+    expect(stored.rows[0], 'a day with a real segment is not `times_unknown`').toMatchObject({
+      times_unknown: false,
+      payable_seconds: 24 * 3600,
+    })
   })
 
   it('equal clocks WITHOUT `+` are refused, and a `+` on different clocks is refused too', async () => {

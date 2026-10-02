@@ -4,6 +4,7 @@ import { pageQuerySchema } from '../pagination.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
 import { adjustRecordSchema, manualEntrySchema, manualEntrySyncSchema } from './record.js'
 import type { GridTotals, SuggestedFillRow } from './grid.js'
+import type { SuggestedSegment } from './segment.js'
 import { dailySheetStatus, instantString } from './enums.js'
 import type {
   AttendanceDayKind,
@@ -288,20 +289,32 @@ export type SliceContract = {
  * T-10 pre-loads the fill, and a null quietly read as 0 pre-loads an absence.
  */
 /**
- * `Omit<…, 'segments' | 'reason'>` IS A DELIBERATE REDUCTION, and WS-A put it here.
+ * `Omit<…, 'segments' | 'reason'>` IS A DELIBERATE RENAME, and WS-A wrote the first half of
+ * this comment to be finished by WS-D. It has.
  *
  * `SuggestedFillRow` gained the two PD-673 R5 fields for `POST /attendance/suggest`, and the
- * sync slice would otherwise inherit them by intersection — which would be a WRITE to the
- * offline surface this workstream must not make: the whole slice is covered by
- * PD-306/PD-308's `roster_version_hash`, so adding a column to it changes the hash of every
- * already-queued command and makes an unplugged tablet reject work it performed correctly.
- * WS-D owns that decision, deliberately, with a version bump and a migration plan for
- * devices that are already in the field; until then the type says NO on this surface rather
- * than the object happening to be short two keys.
+ * sync slice would otherwise inherit them by intersection under the ONLINE names. WS-D took
+ * that decision deliberately (R11, §14: «`manual_entry` payload = the segment shape; the
+ * slice carries suggested segments»), and took it as a RENAME rather than an intersection:
+ * the offline row says `suggested_segments`, so a client that reads the online field name
+ * against an offline row gets `undefined` — «this surface has no such field» — instead of a
+ * value whose version and freshness it was never told about.
  *
- * The omission is also the right product answer, not only the safe one: the slice answers
- * «what should this cell say», which `suggested_seconds` has always answered, and a
- * suggested SEGMENT is a proposal about clocks the offline client has no editor for.
+ * THE PRICE OF THE FIELD IS PAID IN ONE PLACE, ON PURPOSE. The whole slice is covered by
+ * PD-306/PD-308's `roster_version_hash`, so a field ADDED to it changes the hash of every
+ * already-queued command and makes an unplugged tablet reject work it performed correctly.
+ * That is why the hash carries a VERSION, why the version is bumped here, and why a stored
+ * slice under an older version is treated as «must refresh» rather than compared as if it
+ * were equal (`sync.service.ts`'s `rosterHashVersion`, `ROSTER_VERSION_HASH_VERSION`). No
+ * migration is involved: the version travels INSIDE the hash value, because `sync_reference_slice`
+ * has no column for it and this lane does not add tables to a cut-over already in flight.
+ *
+ * THE OMISSION OF `reason` IS STILL DELIBERATE, and it is not an oversight. A refusal reason
+ * (`window_length_mismatch`, `windows_disagree`, the rest of WS-A's closed list) answers «why
+ * can the roster not name clocks»; T-10 shows a shift row, and a blank one reads as «nothing
+ * to fill» — the right answer for a `راحة` day and a lie for a work day whose window
+ * disagrees. `suggested_segments: null` below already says «nothing is proposed»; saying
+ * WHICH of the ten reasons it is comes with the reason list WS-A wrote for the online row.
  */
 export type SliceRosterDay = Omit<SuggestedFillRow, 'segments' | 'reason'> & {
   date: string
@@ -319,6 +332,29 @@ export type SliceRosterDay = Omit<SuggestedFillRow, 'segments' | 'reason'> & {
    * as the grid is online.
    */
   version: number | null
+  /**
+   * WS-A's `suggestedSegmentsForDate` answer for THIS contract-day, under the offline name.
+   *
+   * `null` IS AN ANSWER, and it is the same answer the online row gives: the roster names no
+   * clocks for this day. A rest day, a public holiday, a day with no shift type, a day whose
+   * window length disagrees with `roster_seconds` and a day this person is not rostered all
+   * answer `null`, and none of them is answered by an empty array.
+   *
+   * IT IS THE OFFLINE SEGMENT ARM'S ONLY SOURCE, which is what makes it load-bearing rather
+   * than decorative: R11 makes the offline capture a segment write (§14's Sync row, and
+   * `manual_entry`'s payload is the segment shape), so a supervisor working from a slice that
+   * carried only a TOTAL would be typing a segment set with nothing in front of them — the
+   * fabricated-hours failure the suggestion exists to prevent. T-10 has no other way to know
+   * when the roster expects somebody to arrive.
+   *
+   * NOT DERIVED FROM `suggested_seconds`, and the two may disagree honestly: a boundary
+   * half-day carries six suggested hours beside a window that cannot be expressed, so a row
+   * can read `suggested_seconds: { seconds: 21600 }` and `suggested_segments: null` at once.
+   * `suggest.service.ts:131-135` already says this in words and the rule is copied here
+   * rather than re-derived, because two answers that agree by accident is the failure this
+   * pair exists to make visible.
+   */
+  suggested_segments: readonly SuggestedSegment[] | null
 }
 
 /**
@@ -393,6 +429,22 @@ export type SyncReferenceSliceResponse = {
   covers_from: string
   covers_to: string
   generated_at: string
+  /**
+   * PD-306's sha-256 over the canonical `roster_days`, with the RULE'S VERSION IN FRONT OF
+   * IT: `'v<version>:<64 hex>'` — the spelling `approved_fingerprint` already uses on this
+   * branch for the same reason. It is one string because that is what the column is, and the
+   * version cannot be a second column: the value already has to travel to a device that holds
+   * it in IndexedDB, and a hash whose rule changed underneath a stored copy is worse than no
+   * hash at all.
+   *
+   * A device holding a value from an EARLIER version must treat it as «refresh me», never
+   * as a hash it can compare against a new one: the two digests were taken over different
+   * input lists, so equality between them is an accident and inequality says nothing. The
+   * server applies the same rule to a capture (`processManualEntry`), which is what makes
+   * R11's `suggested_segments` safe to add — WS-A's reason for withholding it
+   * (`SliceRosterDay`'s own comment) was exactly that an unversioned change would make an
+   * unplugged tablet reject work it performed correctly.
+   */
   roster_version_hash: string
 
   /** The server's own now, so clock drift is visible rather than assumed away. */
