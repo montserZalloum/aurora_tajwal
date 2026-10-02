@@ -136,6 +136,11 @@ const SHIPPED_QUEUE_KINDS = new Set<QueueKind>([
   'cross_statement_duplicate',
   'billing_no_rate',
   'billing_correction_choice',
+  // PD-673 WS-C1: `segment_conflict` is raised by the arrival path
+  // (`segments/segment-arrival.ts`), so it is a shipped detector and the rail must not grey it.
+  // It moved here in WS-C3, the lane that gave it its money effects — leaving it out would have
+  // made this list a false statement about the product rather than a fixture gap.
+  'segment_conflict',
 ])
 const NOT_YET_SHIPPED_QUEUE_KINDS = QUEUE_KINDS.filter((kind) => !SHIPPED_QUEUE_KINDS.has(kind))
 

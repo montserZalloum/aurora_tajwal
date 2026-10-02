@@ -57,6 +57,8 @@ import {
   type BillingWriteContext,
 } from "./shared.js";
 import { lockBillingContractPeriod } from "./lock.js";
+// PD-673 R7 — the exempt carve-out for the `segment_conflict` hold.
+import { isFixedPayExempt } from "../../../operations/attendance/facts/fixed-pay-exempt.js";
 import {
   billingClassificationIncomplete,
   readBillingClassificationGaps,
@@ -588,7 +590,7 @@ async function loadSnapshotInputs(
           .then((result: { rows: unknown[] }) => result.rows),
   ]);
 
-  const [contractInputs, openMidnightChoices] = await Promise.all([
+  const [contractInputs, openMidnightChoices, openSegmentConflictsRaw] = await Promise.all([
     contractIds.length === 0
       ? Promise.resolve([])
       : tx.query(
@@ -626,12 +628,61 @@ async function loadSnapshotInputs(
             ORDER BY attendance_record_id, id`,
           [entityId, attendanceIds],
         ).then((result: { rows: unknown[] }) => result.rows),
+    // PD-673 §15.4 — the open `segment_conflict` set, snapshotted beside the midnight choices
+    // for the same reason: a billing run must be REPRODUCIBLE, so «was this record contested
+    // when we priced it» has to be a fact of the run rather than a live re-read that would let
+    // a ticket opened mid-run change an invoice that has already been computed.
+    //
+    // The join is on (person, day) rather than on an id, because a `segment_conflict`'s
+    // `subject_ref` is `{punch_pair_id, person_id, entry_date}` — it names a PAIR, not a record.
+    // The held pair is attributed, so its person+day is the record this run prices, and that is
+    // the record whose lines must stop accruing. Scoped by `ar.id = ANY(attendanceIds)` so the
+    // snapshot only ever names records this run is actually pricing.
+    attendanceIds.length === 0
+      ? Promise.resolve([])
+      : tx.query(
+          `SELECT ar.id AS attendance_record_id,
+                  ar.employment_contract_id,
+                  ar.entry_date::text AS entry_date,
+                  rqi.id AS review_queue_item_id
+             FROM review_queue_item rqi
+             JOIN attendance_record ar
+               ON ar.person_id = rqi.person_id
+              AND ar.entry_date = (rqi.subject_ref->>'entry_date')::date
+            WHERE rqi.legal_entity_id = $1
+              AND rqi.kind = 'segment_conflict'
+              AND rqi.status NOT IN ('resolved', 'void')
+              AND ar.id = ANY($2::text[])
+            ORDER BY ar.id, rqi.id`,
+          [entityId, attendanceIds],
+        ).then((result: { rows: unknown[] }) => result.rows),
   ]);
 
   const snapshotContracts = contractInputs as Array<{
     employment_contract_id: string
     commercial_contract_id: string
   }>;
+
+  // PD-673 R7 — the exempt carve-out, applied while the snapshot is being built so the snapshot
+  // records the DECISION rather than re-deriving it every time a line is priced. A fixed-pay
+  // exempt contract is never held by a conflict, because R9 says its punches are evidence that
+  // never decide what the client is billed. Per record, not per run: the predicate is dated
+  // (WS-X1), so one contract can hold a billable day and be exempt on the next.
+  const openSegmentConflicts: Array<{
+    attendance_record_id: string
+    employment_contract_id: string
+    entry_date: string
+    review_queue_item_id: string
+  }> = []
+  for (const row of openSegmentConflictsRaw as Array<{
+    attendance_record_id: string
+    employment_contract_id: string
+    entry_date: string
+    review_queue_item_id: string
+  }>) {
+    if (await isFixedPayExempt(row.employment_contract_id, row.entry_date)) continue
+    openSegmentConflicts.push(row)
+  }
   await payrollRead.currentRunIdsFor({
     legalEntityId: entityId,
     employmentContractIds: [...new Set(snapshotContracts.map((contract) => contract.employment_contract_id))],
@@ -743,6 +794,10 @@ async function loadSnapshotInputs(
     resolved_rule_sets: resolvedRuleSets,
     title_and_billable_overrides: overrides,
     open_midnight_ph_choices: openMidnightChoices,
+    // PD-673 §15.4 — see the query above. `status NOT IN ('resolved','void')` is what makes the
+    // release a RERUN and nothing more: resolving the ticket removes the record from the next
+    // run's snapshot, and there is no release service that touches an already-issued invoice.
+    open_segment_conflicts: openSegmentConflicts,
     attendance_approval: approvals
       .map((row) => ({
         attendance_record_id: row.attendance_record_id,
@@ -1254,6 +1309,7 @@ async function createAttendanceLines(
   overrides: ExistingOverride[],
   approvalByRecordId: ReadonlyMap<string, { approval_instance_id: string | null; approved_fingerprint: string | null }>,
   midnightChoiceIds: ReadonlySet<string>,
+  openConflictRecordIds: ReadonlySet<string>,
   payrollRead: CurrentPayrollPeriodRead,
 ): Promise<{ lineIds: string[]; noRate: number; held: number }> {
   const classificationById = new Map(classifications.map((classification) => [classification.attendance_record_id, classification]));
@@ -1362,6 +1418,31 @@ async function createAttendanceLines(
     };
     for (const originalDraft of result) {
       const draft: BillingLineDraft = { ...originalDraft };
+      // PD-673 §15.4 — THE CONFLICT HOLD, checked BEFORE the midnight choice on purpose. Both
+      // are `hold_reason === null` races and only one reason can survive on a line, so the order
+      // decides what the client is told is outstanding. A conflict says «we do not yet agree
+      // whose hours these are»; a midnight choice says «we know the hours, we owe a parameter
+      // decision». The first is the more fundamental question, and answering it would not
+      // resolve the second anyway.
+      //
+      // `no_rate` lines are left alone: they are already `held` for a stronger reason (there is
+      // no price to hold at), and overwriting `no_rate` with `segment_conflict` would hide the
+      // missing rate from the `no_rate` counter at :1281 and from the queue item it raises.
+      if (openConflictRecordIds.has(candidate.id) && draft.hold_reason === null) {
+        draft.hold_reason = 'segment_conflict';
+        draft.status = 'held';
+        draft.billable = false;
+        draft.trace_steps = [
+          ...draft.trace_steps,
+          {
+            kind: 'parameter',
+            label: 'segment conflict pending',
+            from: 'review_queue_item:segment_conflict',
+            value: 'false',
+            unit: 'boolean',
+          },
+        ];
+      }
       if (midnightChoiceIds.has(candidate.id) && draft.hold_reason === null) {
         draft.hold_reason = 'midnight_choice_pending';
         draft.status = 'held';
@@ -2288,6 +2369,15 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
             (row) => row.attendance_record_id,
           ),
         );
+        // PD-673 §15.4 — the records whose lines an open conflict freezes. Built from the
+        // snapshot (never re-read live) so a ticket opened after this run started cannot change
+        // a computed invoice; a ticket RESOLVED after it started equally cannot, which is the
+        // release story: rerun, and the record drops out of the new snapshot and prices.
+        const openConflictRecordIds = new Set(
+          (snapshotInput.open_segment_conflicts as Array<{ attendance_record_id: string }>).map(
+            (row) => row.attendance_record_id,
+          ),
+        );
         await createAttendanceLines(
           tx,
           entityId,
@@ -2297,6 +2387,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
           existingOverrides,
           approvalByRecordId,
           openMidnightChoiceIds,
+          openConflictRecordIds,
           payrollRead,
         );
       }

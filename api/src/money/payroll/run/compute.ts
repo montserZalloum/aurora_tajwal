@@ -115,6 +115,9 @@ type RunHalt = {
   employment_contract_id?: string
   reason: string
   queue_item_id?: string | null
+  /** PD-673 §15.4 — EVERY open `segment_conflict` that halted this person, not just the one
+   * `queue_item_id` can name. Absent for every other reason, which has at most one ticket. */
+  conflict_item_ids?: string[]
   rule_ids?: string[]
   summed_net?: string
   payslip_id?: string
@@ -412,6 +415,19 @@ async function evaluateAndPersist(
       employment_contract_id: input.contract.id,
       reason: input.halt.reason,
       rule_ids: input.halt.ruleIds,
+      // PD-673 §15.4 — `queue_item_id` is the run's link back to the ticket that stopped this
+      // person, and T-3 renders it as the action behind the halt. A person can have SEVERAL open
+      // conflicts in one period, and the column is single-valued by design (spec §1.1 predates
+      // this reason), so the EARLIEST-ORDERED conflict wins the field and the rest ride in
+      // `conflict_item_ids`. Both ids are in the halt row; choosing only one and dropping the
+      // rest would leave the second conflict with no way back from the run, and a supervisor
+      // reading the halt would see one ticket and assume it was the whole story.
+      ...(input.halt.reason === 'segment_conflict'
+        ? {
+            queue_item_id: input.halt.conflictItemIds[0] ?? null,
+            conflict_item_ids: input.halt.conflictItemIds,
+          }
+        : {}),
     })
     return { slip, halts }
   }

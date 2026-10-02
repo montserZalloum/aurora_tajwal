@@ -694,7 +694,17 @@ export async function manualPair(
       )
       : { rows: [] as { id: string; source_flag: 'آلي' | 'يدوي' | 'مقترح' | 'مرحّل' | 'مصلح'; device_seconds: number; payable_seconds: number }[] }
     const record = recordRows[0] ?? null
-    const attributionResult = { outcome: attribution.outcome, record_id: recordId } as const
+    // WS-C3: a manual repair CANNOT come back `left_unattributed`, and the narrowing is
+    // deliberate rather than a cast. This path writes a `device_repaired` segment, and
+    // `decideHeldOrEffective` returns before any of the arrival rules for every origin but
+    // `device` — the exempt overlap lives past that gate and is unreachable from here. The
+    // fallback is therefore defensive, not a silent swallow: if a future origin ever reaches
+    // it, the operator sees the worst case (nothing attributed) rather than a record id that
+    // was never written, which is what an unchecked union member would hand the T-6 screen.
+    const attributionResult = {
+      outcome: attribution.outcome === 'ambiguous' ? 'ambiguous' : 'attributed',
+      record_id: recordId,
+    } as const
     await createAuditWriter().write({
       actorId: writeCtx.actorId, actorRole: writeCtx.actorRole, realm: writeCtx.realm,
       legalEntityId: anchor.legal_entity_id,

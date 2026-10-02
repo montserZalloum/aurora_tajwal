@@ -39,6 +39,8 @@ import {
 } from './shared.js'
 import { lockBillingContractPeriod } from './lock.js'
 import { createCurrentPayrollPeriodRead } from '../../payroll/index.js'
+// PD-673 R7 — the exempt carve-out for the `segment_conflict` hold.
+import { isFixedPayExempt } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 import {
   insertBillingLine,
   payrollTraceStep,
@@ -531,7 +533,30 @@ async function setTitleOverride(
         LIMIT 1`,
       [entityId, before.attendance_record_id],
     )
+    const segmentConflict = await tx.query<{ id: string; entry_date: string }>(
+      `SELECT rqi.id, ar.entry_date::text AS entry_date
+         FROM review_queue_item rqi
+         JOIN attendance_record ar
+           ON ar.id = $2
+          AND ar.person_id = rqi.person_id
+          AND ar.entry_date = (rqi.subject_ref->>'entry_date')::date
+        WHERE rqi.legal_entity_id = $1
+          AND rqi.kind = 'segment_conflict'
+          AND rqi.status NOT IN ('resolved', 'void')
+        LIMIT 1`,
+      [entityId, before.attendance_record_id],
+    )
     const context = await loadOverrideContext(tx, entityId, before)
+    // PD-673 R7 — same carve-out as the run, for the same reason: this reprice is a fresh
+    // decision about money, so it re-reads live rather than inheriting the run's snapshot, and a
+    // fixed-pay exempt contract is never frozen by a conflict. The predicate is DATED (WS-X1), so
+    // it is asked about the conflicted day and not about the record or the month.
+    const conflictHolds =
+      segmentConflict.rows[0] !== undefined &&
+      !(await isFixedPayExempt(
+        String(context.candidate.employment_contract_id),
+        segmentConflict.rows[0].entry_date,
+      ))
     const payrollRead = createCurrentPayrollPeriodRead(tx)
     const pricingContext: LinePricerContext = {
       commercialContractId: context.candidate.commercial_contract_id,
@@ -562,6 +587,25 @@ async function setTitleOverride(
       const replacement = { ...drafts[draftIndex]! }
       const decision = billableDecisions.get(String(oldLine.hour_class)) ?? billableDecisions.get('*')
       replacement.billable = replacement.status === 'held' ? false : decision?.billable ?? replacement.billable
+      // PD-673 §15.4 — an open conflict freezes this reprice the same way it froze the run, and
+      // for the same reason: the override may change WHICH title prices the line, but it cannot
+      // settle WHOSE hours they are, so repricing a contested day would produce a number nobody
+      // has agreed to. `hold_reason === null` keeps an existing `no_rate` reason intact.
+      if (conflictHolds && replacement.hold_reason === null) {
+        replacement.hold_reason = 'segment_conflict'
+        replacement.status = 'held'
+        replacement.billable = false
+        replacement.trace_steps = [
+          ...replacement.trace_steps,
+          {
+            kind: 'parameter',
+            label: 'segment conflict pending',
+            from: 'review_queue_item:segment_conflict',
+            value: 'false',
+            unit: 'boolean',
+          },
+        ]
+      }
       if (midnightChoice.rows[0] && replacement.hold_reason === null) {
         replacement.hold_reason = 'midnight_choice_pending'
         replacement.status = 'held'

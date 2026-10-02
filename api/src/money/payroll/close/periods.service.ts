@@ -591,6 +591,43 @@ export async function overrideBlocker(
     })
   }
 
+  // PD-673 §15.4: a `segment_conflict` is NOT waivable, and this is the FIRST of the two
+  // walls — `collectBlockers` refuses to drop the blocker even if a row somehow existed. A
+  // recorded override would tell the accountant «the month is closed over this» while the day
+  // is still contested, which is the one lie this whole mechanism exists to prevent.
+  //
+  // It is refused here as a per-KIND guard on the route rather than by relying on the general
+  // overridable set: a new kind inherits NOTHING. PD-661's guard above is kind-specific for
+  // exactly this reason, and its witness is the proof — the property holds for the kinds
+  // someone wrote a refusal for, not as a general truth about blockers.
+  //
+  // Deliberately NOT `CrossContractOverlapUnresolved`: that class tells the user to «repair
+  // cross-contract overlap and reclassify», which is the wrong instruction for a contested
+  // device day. Same 409, same non-waivable meaning, the right words. Reusing the class would
+  // have been less code and a misleading message.
+  const conflictItem = await appPool().query<{ id: string }>(
+    `SELECT id
+       FROM review_queue_item
+      WHERE id = $1 AND legal_entity_id = $2 AND kind = 'segment_conflict'
+        AND status <> 'resolved' AND period = $3`,
+    [input.queue_item_id, period.legal_entity_id, period.year_month],
+  )
+  if (conflictItem.rows[0]) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr:
+        'لا يمكن تجاوز تعارض الفترات — يُحل التعارض في سجل المراجعة ثم يُعاد الإقفال',
+      messageEn:
+        'a segment conflict cannot be overridden; resolve it on the review queue and re-run the close (PD-673 §15.4)',
+      details: {
+        period_id: period.id,
+        queue_item_id: input.queue_item_id,
+        kind: 'segment_conflict',
+      },
+    })
+  }
+
   const reasonCodeId = input.reason_code_id ?? (await ensureOverrideBlockerReasonCode(period.legal_entity_id))
   const reasonText = input.note ?? 'تجاوز بند حاجب للإقفال'
 

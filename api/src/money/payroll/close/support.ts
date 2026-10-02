@@ -26,6 +26,8 @@ import {
 } from '../../../operations/classification/index.js'
 import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
 import { readCrossContractOverlapBlocksForDepartment } from '../../cross-contract-overlap-gate.js'
+// PD-673 R7 — the exempt carve-out for the `segment_conflict` close blocker.
+import { isFixedPayExempt } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 
 /**
  * P5-T15 — the shared machinery of the close (`accounting_period` is T15's; spec §1.1,
@@ -171,6 +173,11 @@ const HALT_QUEUE_KIND: Record<string, QueueKind> = {
   tax_brackets_empty: 'tax_brackets_missing',
   roster_exceeds_nominal: 'roster_exceeds_nominal',
   override_unmatched: 'negative_net',
+  // PD-673 §15.4 — a real kind, not a fallback: the halted slip links back to the very
+  // `segment_conflict` item that stopped it, so the owner/SLA lookup resolves the ticket the
+  // supervisor actually has to clear. Falling back to `negative_net` would point the accountant
+  // at an unrelated queue and leave the conflict with no owner on T-7.
+  segment_conflict: 'segment_conflict',
 }
 
 /**
@@ -628,6 +635,8 @@ export async function collectBlockers(
     job_no: string | null
     department_name_ar: string | null
     entry_date_label: string | null
+    conflict_contract_id: string | null
+    conflict_entry_date: string | null
   }>(
     `SELECT rqi.id, rqi.kind, rqi.site_id, r.code AS owner_role_code,
             rqi.subject_ref, rqi.period,
@@ -638,11 +647,19 @@ export async function collectBlockers(
               WHEN COALESCE(rqi.subject_ref->>'entry_date', rqi.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
               THEN to_char(COALESCE(rqi.subject_ref->>'entry_date', rqi.subject_ref->>'date')::date, 'DD/MM/YYYY')
               ELSE NULL
-            END AS entry_date_label
+            END AS entry_date_label,
+            -- PD-673 §15.4: a segment_conflict is ABOUT a held pair, so the pair names the
+            -- contract and the day the exemption must be judged on. Read here rather than in a
+            -- follow-up query so the loop below stays a pure in-memory pass over one result set.
+            conflict_pair.employment_contract_id AS conflict_contract_id,
+            conflict_pair.entry_date::text AS conflict_entry_date
        FROM review_queue_item rqi
        LEFT JOIN role r ON r.id = rqi.escalates_to_role_id
        LEFT JOIN person ON person.id = rqi.person_id
        LEFT JOIN department ON department.id = rqi.department_id
+       LEFT JOIN punch_pair conflict_pair
+         ON rqi.kind = 'segment_conflict'
+        AND conflict_pair.id = rqi.subject_ref->>'punch_pair_id'
       WHERE rqi.status <> 'resolved'
         AND rqi.legal_entity_id = $1
         AND rqi.department_id = $2
@@ -654,9 +671,41 @@ export async function collectBlockers(
     // queue_sla v2 row can have blocks_close=false, but it cannot switch off PD-542's close
     // invariant or create a duplicate beside the coverage-derived blocker.
     if (item.kind === 'classification_missing') continue
-    if (overridden.has(item.id)) continue
+    // PD-673 §15.4 · R7 — a fixed-pay exempt contract NEVER blocks close for a conflict. The
+    // arrival path already refuses to raise one for such a contract; this covers the case where
+    // the conflict was raised while the contract was attendance-based and the payroll policy has
+    // since flipped to fixed pay, leaving a ticket nobody can act on by paying. Without this a
+    // department would be stuck behind a blocker whose only resolution contradicts its own
+    // policy. The predicate is DATED (WS-X1), so it is judged on the conflicted day.
+    //
+    // Judged on the HELD PAIR's contract, not on any contract the person holds: a person may be
+    // exempt on one contract and attendance-based on another, and only the pair the conflict is
+    // about determines whether THIS blocker means anything.
+    if (
+      item.kind === 'segment_conflict'
+      && item.conflict_contract_id !== null
+      && item.conflict_entry_date !== null
+      && (await isFixedPayExempt(item.conflict_contract_id, item.conflict_entry_date))
+    ) {
+      continue
+    }
+    // PD-673 §15.4 · NOT OVERRIDABLE. `POST .../override-blocker` must never wave one of these
+    // through: the item is not a judgement call about how to record a day, it is the statement
+    // that the day is still contested, and «approved» would only silence the evidence that it is
+    // contested. `overriddenQueueItemIds` is therefore consulted for every other kind and NOT
+    // for this one — the same asymmetry as `unapprovedDaysBlocker`, which never consults it at
+    // all. The route that ACCEPTS such a request refuses it there (§ `overrideBlocker`), so this
+    // is the second of two walls, not the only one.
+    if (item.kind !== 'segment_conflict' && overridden.has(item.id)) continue
     const resolved = await sla.for(item.kind, item.site_id)
-    if (!resolved.blocks_close) continue
+    // PD-673 §15.4 — `segment_conflict` is forced, NOT resolved from `queue_sla`, and this is the
+    // loop that has to say so. The item is INSERTED with `blocks_close = true` precisely because a
+    // domain invariant must not be switchable from a mutable rule, and `queue.service.ts`'s rail
+    // already forces it for the same reason — but this loop never read the column, it asked the
+    // SLA resolver, and a brand-new kind has no SLA rule yet, so the resolver answered
+    // `blocks_close = false` and every real conflict was silently dropped from the close. Reading
+    // the flag off the rule would have made §15.4's guarantee depend on a site adding a row.
+    if (item.kind !== 'segment_conflict' && !resolved.blocks_close) continue
     // PD-470: the item's OWN escalation role — written at detection from the rule that
     // applied then (P3-FIX-05) — is its owner; the active rule set is the fallback for an
     // item detected before that column was written.
@@ -790,7 +839,17 @@ export async function collectBlockers(
       const kind = HALT_QUEUE_KIND[slip.halt_reason] ?? 'negative_net'
       const resolved = await sla.for(kind, slip.site_id)
       const queueItemId = haltByPerson.get(slip.person_id)?.queue_item_id ?? slip.id
-      if (seen.has(queueItemId) || overridden.has(queueItemId)) continue
+      if (seen.has(queueItemId)) continue
+      // PD-673 §15.4 — not overridable here either, for the same reason as loop (a): an
+      // approved override on a `segment_conflict` must not unblock the close.
+      if (kind !== 'segment_conflict' && overridden.has(queueItemId)) continue
+      // No exempt check on this branch, and that is deliberate rather than an oversight: the
+      // R7 carve-out is enforced at the SOURCE (`readSegmentConflictHalt` in
+      // `payroll/run/inputs.ts`, which asks `isFixedPayExempt` per conflicted day), so a
+      // `segment_conflict` slip can only exist for a day the contract was NOT exempt on. Asking
+      // again here would duplicate a policy decision in a place that cannot see the other
+      // conflicts, and a slip is halted for the person — the wrong place to re-judge one day of
+      // their month.
       items.push({
         kind,
         owner_role: resolved.escalates_to_role,

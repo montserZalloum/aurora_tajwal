@@ -611,7 +611,7 @@ async function assignAttributionContracts(
           legalEntityId: contract.legal_entity_id,
           actorId: ctx.actorId,
         })
-        recordIds.add(upserted.recordId)
+        if (upserted.recordId !== null) recordIds.add(upserted.recordId)
         if (upserted.previousRecordId !== null) recordIds.add(upserted.previousRecordId)
       }
 
@@ -1020,6 +1020,11 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
     // Phase 7's billing detectors raise these two (billing/run/service.ts, corrections/detector.ts).
     'billing_no_rate',
     'billing_correction_choice',
+    // PD-673 WS-C1: `segment_conflict` is raised by the arrival path
+    // (`segments/segment-arrival.ts`), so T-7 must not grey it out as undetected. Added in
+    // WS-C3 alongside the spec's list — the rail and its witness had to move together, because
+    // a rail that greys a kind the code already raises tells the supervisor nothing detects it.
+    'segment_conflict',
   ])
   const rail: ReviewQueueKindRailEntry[] = []
   for (const kind of QUEUE_KINDS) {
@@ -1049,7 +1054,11 @@ async function kindsRail(ctx: ScopeContext): Promise<ReviewQueueKindRailEntry[]>
       due_after_hours: sla.due_after_hours,
       escalates_to_role_id: escalatesToRoleId,
       escalates_to_role_name_ar: escalatesToRoleNameAr,
-      blocks_close: kind === 'cross_contract_overlap' || sla.blocks_close,
+      // PD-673 §15.4 — `segment_conflict` is a domain invariant like PD-661's overlap, so it is
+      // forced here for the same reason the item is INSERTED with `blocks_close = true`: a site
+      // that later edits its `queue_sla` must not be able to quietly unblock closing a month that
+      // still holds a contested day.
+      blocks_close: kind === 'cross_contract_overlap' || kind === 'segment_conflict' || sla.blocks_close,
       queue_sla_rule_id: resolved?.ruleId ?? null,
       detector_shipped: shipped.has(kind),
     })

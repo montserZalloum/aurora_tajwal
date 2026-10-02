@@ -17,6 +17,7 @@ import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { createSnapshotResolver } from '../../../operations/classification/index.js'
+import { isFixedPayExempt } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 import { rosterDays } from '../../../operations/rostering/index.js'
 import type { PremiumWindowInput } from '../index.js'
 
@@ -204,8 +205,18 @@ export type PayrollInputs = {
   }
   authorisationGateOff: boolean
   resolved: Partial<Record<RuleKind, ResolvedRule>>
-  /** A per-subject halt; when set the contract is not priced. */
-  halt: { reason: 'no_rule' | 'ambiguous_rule'; ruleIds: string[] } | null
+  /**
+   * A per-subject halt; when set the contract is not priced.
+   *
+   * PD-673 §15.4 adds `segment_conflict`, which is PERSON-scoped and carries its own
+   * `conflict_item_ids`. It is deliberately NOT a run-wide gate: the PD-661 gate stops the
+   * whole run over a `cross_contract_overlap` and offers no override, so reusing it here
+   * would let ONE person's stray punch zero a whole department's month.
+   */
+  halt:
+    | { reason: 'no_rule' | 'ambiguous_rule'; ruleIds: string[]; conflictItemIds?: never }
+    | { reason: 'segment_conflict'; ruleIds: string[]; conflictItemIds: string[] }
+    | null
   /**
    * PD-562 — populated ONLY when this contract's days resolve MORE THAN ONE rule set
    * (`day_classification.rule_set_id`, now correctly per-date). See
@@ -1138,9 +1149,64 @@ async function classificationSourceStandardDay(
   }
 }
 
+/**
+ * PD-673 §15.4 — the PERSON-SCOPED `segment_conflict` halt.
+ *
+ * An open conflict on ANY day of this run's period halts THIS contract's slip only; every
+ * other subject in the run computes. That asymmetry is the whole point: the conflict means
+ * «this person's day is still contested, so paying it would price a day we have not agreed
+ * on», and the blast radius of a contested day is one person, not a department. Reusing the
+ * run-wide PD-661 `cross_contract_overlap` gate here would zero a whole month over one stray
+ * punch — and that gate is precisely the one that cannot be overridden, so the mistake would
+ * also be unrecoverable without a new run.
+ *
+ * THE EXEMPT CARVE-OUT is evaluated PER CONFLICT, not once for the contract. `isFixedPayExempt`
+ * is a DATED predicate (WS-X1): a contract can be attendance-based on the 1st and fixed-pay from
+ * the 15th, and a conflict on the 3rd is still a real contested day. R7's «a fixed-pay exempt
+ * contract NEVER gets a halt, hold or close block from conflicts» is therefore a statement about
+ * the date the conflict sits on, and reading it as a statement about the contract would silently
+ * let a conflict through after the payroll policy flips — the one case where the carve-out is
+ * wrong.
+ *
+ * `ruleIds` stays on the payload because `compute.ts` writes it into the run's halt row
+ * (`RunHalt.rule_ids`); the conflict ids ride alongside rather than replacing it, so the run row
+ * keeps both the rule that failed and the tickets that caused it.
+ */
+async function readSegmentConflictHalt(
+  window: PeriodWindow,
+  contract: ContractRow,
+): Promise<PayrollInputs['halt']> {
+  // `subject_ref ->> 'entry_date'` is compared as TEXT in ISO form, which is the order `date`
+  // already sorts in; the column itself is `jsonb` so no index is available, and the row count
+  // per person per month is small (a person accumulates conflicts by hand, not by volume).
+  const { rows } = await queryable().query<{ id: string; entry_date: string }>(
+    `SELECT id, subject_ref ->> 'entry_date' AS entry_date
+       FROM review_queue_item
+      WHERE legal_entity_id = $1
+        AND kind = 'segment_conflict'
+        AND status <> 'resolved'
+        AND person_id = $2
+        AND subject_ref ->> 'entry_date' >= $3
+        AND subject_ref ->> 'entry_date' <= $4
+      ORDER BY subject_ref ->> 'entry_date'`,
+    [window.legalEntityId, contract.person_id, window.periodStart, window.periodEnd],
+  )
+  if (rows.length === 0) return null
+
+  // §12.0's predicate, asked once per conflicted day. Sequential on purpose: the answers are
+  // independent and the list is a handful of rows, so a batched query would only trade clarity
+  // for a few milliseconds on a path that runs once per contract per run.
+  const blocking: string[] = []
+  for (const row of rows) {
+    if (await isFixedPayExempt(contract.id, row.entry_date)) continue
+    blocking.push(row.id)
+  }
+  if (blocking.length === 0) return null
+  return { reason: 'segment_conflict', ruleIds: [], conflictItemIds: blocking }
+}
+
 /** One contract-period, fully read. */
-async function readContractInputs(
-  run: RunRow,
+async function readContractInputs(  run: RunRow,
   window: PeriodWindow,
   contract: ContractRow,
   cycle: CycleRow | null = null,
@@ -1251,6 +1317,13 @@ async function readContractInputs(
   ).rows[0]?.gate
   const authorisationGateOff = gate === null || gate === undefined ? false : window.periodEnd < gate
 
+  // PD-673 §15.4 — read LAST and placed FIRST in the `??` chain, so a contested day outranks
+  // every other halt. It is the only halt whose reason names TICKETS rather than a rule, and
+  // the supervisor who can clear it (by resolving the conflict) is the one who should see it
+  // first on T-7; burying it under a `no_rule` would hand the run a reason nobody on the
+  // review queue can act on. The other halts keep their relative order unchanged.
+  const conflictHalt = await readSegmentConflictHalt(window, contract)
+
   return {
     runId: run.id,
     legalEntityId: window.legalEntityId,
@@ -1304,7 +1377,11 @@ async function readContractInputs(
     payrollSetting: await readPayrollSetting(window.legalEntityId),
     authorisationGateOff,
     resolved,
-    halt: halt ?? monthly.halt ?? premiumWindowHalt,
+    halt:
+      conflictHalt ??
+      halt ??
+      monthly.halt ??
+      premiumWindowHalt,
     premiumWindows,
     holidayAllowanceWindowParams,
   }
