@@ -690,6 +690,24 @@ type AdjustmentBeforeRow = {
  * lands — neither column is in `attendance_record_touch`'s watch list beyond the three PD-156
  * already counts, so the version still bumps by exactly one.
  */
+/**
+ * D2's `accepted_by` is a FK to `user_account(id)` (migration 1150), so a job/queue actor —
+ * an offline replay, a sweep, a badge reprocess, a seeded test actor — must never be written
+ * into it verbatim: the insert dies on `punch_pair_accepted_by_fkey` (23503). `created_by` is
+ * plain TEXT (`0300:338`) and keeps the raw actor, so the audit trail is unchanged.
+ *
+ * A missing `user_account` row is NOT an error here. `punch_pair_acceptance_is_recorded` is
+ * DORMANT until WS-F sets `segments_required_from` (`1150:146-148`), and NULL is the honest
+ * answer to «which supervisor pressed this» for a machine act. After the cut-over a typed
+ * segment written by a non-user actor is refused by that trigger, which is the intended
+ * pressure to route machine replays through a real user.
+ */
+async function resolveAcceptingUser(tx: Tx, actorId: string | null | undefined): Promise<string | null> {
+  if (!actorId) return null
+  const { rows } = await tx.query<{ id: string }>('SELECT id FROM user_account WHERE id = $1', [actorId])
+  return rows[0]?.id ?? null
+}
+
 export async function applyOfflineAdjustment(
   recordId: string,
   input: AdjustRecordInput,
@@ -748,6 +766,8 @@ export async function applyOfflineAdjustment(
     // leave behind and `punch_pair_one_manual_per_person_start`'s 23505 (`0300:370-372`) when
     // the standing pair was already manual.
     const reuseExistingPair = before.punch_pair_id !== null && before.in_event_id === null
+    // A machine replay has no `user_account`, and `accepted_by` is a FK to one.
+    const acceptingUser = await resolveAcceptingUser(tx, ctx.actorId)
     let punchPairId: string
     if (reuseExistingPair && before.punch_pair_id !== null) {
       punchPairId = before.punch_pair_id
@@ -783,7 +803,7 @@ export async function applyOfflineAdjustment(
           input.note,
           offline.legalEntityId,
           segmentOrigin('manual', 'يدوي'),
-          ctx.actorId,
+          acceptingUser,
         ],
       )
       // The RECORD's rollup follows the segment, or the two would disagree in the one place a
@@ -819,7 +839,7 @@ export async function applyOfflineAdjustment(
             origin, confidence, person_id, employment_contract_id, reason_code_id, note, created_by,
             accepted_by, accepted_at)
          VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', $12,
-                 'manual', $7, $8, $9, $10, $11, $11, now())`,
+                 'manual', $7, $8, $9, $10, $11, $13, now())`,
         [
           punchPairId,
           offline.legalEntityId,
@@ -833,6 +853,7 @@ export async function applyOfflineAdjustment(
           input.note,
           ctx.actorId,
           origin,
+          acceptingUser,
         ],
       )
       // A from-to correction replaces the effective day span. Keep its earlier pairs and

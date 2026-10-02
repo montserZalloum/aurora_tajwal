@@ -20,6 +20,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
+import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
 import { composeFromTo } from '../offline/offline-capture.js'
 import { effectiveSegmentPredicateForDay } from './effective-segments.js'
@@ -1025,6 +1026,22 @@ export async function replacePunchPair(
 
         const trace = await createPayableService().payable(recordId)
         const after = await readDayTotals(tx, personId, contractId, entryDate)
+
+        // P4-FIX-12a / spec §2.9: a write that moves attendance DISPATCHES the
+        // `attendance_change` classification run on this transaction. A T-6 replace moves the
+        // day's effective segments, so it must reclassify like any other attendance write —
+        // without this the record keeps the classification of the pair it just replaced, and a
+        // PD-661 cross-contract overlap stays open on a day that no longer overlaps. Same
+        // contract as `manual-entry.service.ts` and the offline writers: the consumer never
+        // refuses the write (NoActiveRuleSetError / subject halt / locked day are swallowed
+        // inside the consumer).
+        await attendanceRecordWriteHooks.run({
+          tx,
+          legalEntityId,
+          attendanceRecordIds: [recordId],
+          ctx: writeCtx,
+          reasonCodeId: input.reason_code_id,
+        })
 
         await createAuditWriter().write({
           actorId: writeCtx.actorId, actorRole: writeCtx.actorRole, realm: writeCtx.realm,

@@ -350,6 +350,13 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: PASTE_DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // PD-673 R3/R8: the BR-16 ceiling is measured above the day's EFFECTIVE SEGMENT
+      // seconds, and R3 makes `device_seconds` the Σ of those segments. Seeding only the
+      // `device_seconds` column therefore leaves the day with 0 effective segment seconds, and
+      // the 8 h cell becomes a 28 800 s DISCRETION raise that the 1 h ceiling refuses (422) —
+      // which is the rule working, not a regression. `segmentSeconds` writes the real
+      // `supervisor_typed` pair the assertion below describes.
+      segmentSeconds: 10 * HOUR,
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12APASTE' })
     const { agent, userAccountId } = await app.asStaff()

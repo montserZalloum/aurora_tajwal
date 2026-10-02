@@ -29,6 +29,7 @@ import {
 } from '../index.js'
 import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity, type DailySheetStatus } from './grid-support.js'
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
+import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { manualWriteRefusalError } from './manual-write-rules.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
 import { putRecordSegments } from '../segments/segment-write.service.js'
@@ -1086,6 +1087,28 @@ async function apply(
           created: true,
         })
       }
+    }
+
+    // P4-FIX-12a / spec §2.9: a paste apply MOVES attendance, so it dispatches the
+    // `attendance_change` classification run on this transaction, exactly like a T-1 write and
+    // like T-6's replace-pair. Without it an applied cell leaves the record carrying the
+    // classification it had before the paste — the same defect P4-FIX-12a was opened for, and
+    // one cell's write must classify as loudly as the same number typed into T-1.
+    const writtenRecordIds = [
+      ...new Set(
+        applied
+          .map((row) => row.record_id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+      ),
+    ]
+    if (writtenRecordIds.length > 0) {
+      await attendanceRecordWriteHooks.run({
+        tx,
+        legalEntityId: ctx.legalEntityId,
+        attendanceRecordIds: writtenRecordIds,
+        ctx,
+        reasonCodeId: input.reason_code_id,
+      })
     }
 
     return {

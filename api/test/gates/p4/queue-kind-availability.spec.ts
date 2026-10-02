@@ -50,6 +50,13 @@ const EXPECTED_SHIPPED: readonly QueueKind[] = [
   'cross_statement_duplicate',
   'billing_no_rate',
   'billing_correction_choice',
+  // PD-673 §10 / WS-C1: `segment_conflict` is a new kind the plan adds, and WS-C1 landed the
+  // detector that raises it (`segments/segment-arrival.ts`, the held-or-effective arrival path).
+  // It ships, so the rail must not grey it out — a rail that reports "no detector" for a kind
+  // the arrival path already opens tells the supervisor nothing will ever surface it. The
+  // un-shipped half below is unchanged: `roster_exceeds_nominal` (a halt flag that raises
+  // nothing) and `ss_pot_divergence` (a kind with no detector) are still detector-less.
+  'segment_conflict',
 ]
 
 /** Still drawn, still greyed: a halt flag that never raises an item, and a kind with no detector. */

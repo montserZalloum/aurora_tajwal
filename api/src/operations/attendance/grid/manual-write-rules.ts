@@ -250,16 +250,47 @@ export async function checkManualWrite(
         WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3`,
       [contract.id, input.entry_date, legalEntityId],
     )
-    // §15.5, mixed-origin relaxations. A create used to refuse the whole DAY when a record
-    // already sat on this (person, contract, entry_date), which made a typed morning beside a
-    // device afternoon impossible — the legitimate «the device failed for two hours» case. The
-    // rule is now the non-overlap one: a day that already holds attendance is only refused
-    // when the day's effective segments OVERLAP the interval being typed, which the interval
-    // query below decides from the segments themselves. A totals-only write (`input.seconds`
-    // with no interval) has no interval to compare, so it keeps refusing the existing day:
-    // adding a second untimed figure to a day that already has one has no non-overlap reading.
+    // PD-208: a SECOND `POST /attendance/manual` on the same (contract, day) is 409
+    // `AttendanceRecordExists`, and PD-673 did not change that — a second segment is a
+    // `PUT /attendance/{id}/segments` act, never a second create (§11 R1/R7; the mixed-origin
+    // day is `gates/inout/split-shift.spec.ts`, not this path). It carries the
+    // `attendance_record_id` and `version` the caller's next move
+    // (`PUT /attendance/{id}` with `expected_version`) needs.
+    //
+    // WS-C4b had narrowed the check to totals-only writes (`!input.interval`), letting an
+    // interval create fall through to the overlap query below — where, on a `create`, the
+    // row's OWN segment matches itself and the caller was answered `AttendanceOverlap`.
+    // That narrowed the CODE a same-day duplicate receives, not just whether it was refused.
+    //
+    // The one exception is R7's device refusal: when the existing day holds an effective
+    // DEVICE segment that the typed interval actually OVERLAPS, the overlap query below must
+    // answer `DeviceSegmentExists` («استخدم T-6») rather than the same-day code, because
+    // device evidence is superseded only by a T-6 repair. A typed interval that does NOT
+    // overlap the device day is not a supersession attempt and keeps `AttendanceRecordExists`
+    // — the mixed-origin day `gates/inout/write-admissibility.spec.ts` witnesses.
     const existingDay = rows[0]
-    if (existingDay && !input.interval) refusals.push(sameContractDayRefusal(input, existingDay))
+    if (existingDay) {
+      const typed = intervalOf(input)
+      let overDevice = false
+      if (typed) {
+        const { rows: deviceRows } = await tx.query<{ overlaps: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1
+               FROM punch_pair pp
+              WHERE pp.person_id = $1 AND pp.legal_entity_id = $2
+                AND pp.employment_contract_id = $3
+                AND pp.entry_date BETWEEN ($4::date - 1) AND ($4::date + 1)
+                AND pp.origin IN ('device', 'device_repaired')
+                AND ${effectiveSegmentPredicateForDay('pp')}
+                AND tstzrange(pp.in_at, pp.out_at, '[)')
+                  && tstzrange($5::timestamptz, $6::timestamptz, '[)')
+           ) AS overlaps`,
+          [contract.person_id, legalEntityId, contract.id, input.entry_date, typed.inAt, typed.outAt],
+        )
+        overDevice = deviceRows[0]?.overlaps === true
+      }
+      if (!overDevice) refusals.push(sameContractDayRefusal(input, existingDay))
+    }
   }
 
   const candidate = intervalOf(input)

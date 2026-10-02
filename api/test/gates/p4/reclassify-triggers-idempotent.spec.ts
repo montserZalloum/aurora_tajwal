@@ -329,17 +329,26 @@ describe('reclassify-triggers-idempotent · the §2.9 triggers, idempotency and 
 
     // Both versions total ten hours and keep the envelope at 08:00–19:00; only the
     // inter-pair gaps move. The runner must see the exact intervals in its input hash.
-    await ownerPool().query(
-      `UPDATE punch_pair
-          SET out_at = $2::timestamptz, duration_seconds = 18000
-        WHERE id = $1`,
-      [originalPairs[0]!.id, `${DATE}T13:00:00+03:00`],
-    )
+    //
+    // ORDER MATTERS since PD-673 R7: `punch_pair_effective_segments_do_not_overlap` (migration
+    // 1151) refuses two effective segments of one person that overlap, and this UPDATE is its
+    // own autocommitting statement, so the constraint is checked when that statement ends.
+    // Widening the first pair first (11:00 → 13:00) would transiently overlap the still-untouched
+    // second pair (12:00–19:00) and die on 23P01. Moving the second pair's start out of the way
+    // first (12:00 → 14:00) then widening the first (11:00 → 13:00) reaches the SAME final state
+    // — 08:00–13:00 and 14:00–19:00, a one-hour gap moved from 11:00–12:00 to 13:00–14:00 —
+    // with no intermediate overlap, which is exactly the condition R7 makes legal.
     await ownerPool().query(
       `UPDATE punch_pair
           SET in_at = $2::timestamptz, duration_seconds = 18000
         WHERE id = $1`,
       [originalPairs[1]!.id, `${DATE}T14:00:00+03:00`],
+    )
+    await ownerPool().query(
+      `UPDATE punch_pair
+          SET out_at = $2::timestamptz, duration_seconds = 18000
+        WHERE id = $1`,
+      [originalPairs[0]!.id, `${DATE}T13:00:00+03:00`],
     )
 
     const second = await runner.reclassify(world.recordId, CTX)

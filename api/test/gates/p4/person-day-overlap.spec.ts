@@ -387,6 +387,28 @@ async function repairThroughT1(recordId: string, inAt: string, outAt: string, co
   return response
 }
 
+/**
+ * PD-673 R7 amended PD-256/618/619: «a from-to correction no longer supersedes device
+ * segments; superseding device evidence is a T-6 act only». T-1's from-to therefore answers
+ * 409 `DeviceSegmentExists` («استخدم T-6») over a device pair, so a PD-661 repair of DEVICE
+ * evidence goes through T-6's own replace-pair route. PD-661's claim is unchanged by that:
+ * the original punches stay as evidence, the overlap is repaired, and the money gate releases.
+ */
+async function repairDevicePairThroughT6(pairId: string, inAt: string, outAt: string, code: string) {
+  const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code })
+  const { rows } = await ownerPool().query<{ version: number }>(
+    'SELECT version FROM punch_pair WHERE id = $1',
+    [pairId],
+  )
+  const { agent } = await app.asStaff()
+  return await agent.post(`/api/punches/pairs/${pairId}/replace`).send({
+    segments: [{ in_at: inAt, out_at: outAt }],
+    reason_code_id: reasonCodeId,
+    note: 'PD-661 overlap repair — T-6',
+    expected_version: rows[0]?.version,
+  })
+}
+
 describe('PD-661 · person-day cross-contract overlap', () => {
   it('uses exact whole-second overlap precision for detection and stored seconds', () => {
     const summary = summarizeCrossContractIntervals([
@@ -1779,7 +1801,10 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     )
     expect(originalEvents.rows[0]?.count).toBe('2')
 
-    const repaired = await repairThroughT1(attributed.record_id, '16:00', '20:00', 'PD661DEVICEFIX')
+    // PD-673 R7: this is DEVICE evidence, so the repair is T-6's replace-pair, not a T-1
+    // from-to (which now refuses with `DeviceSegmentExists`). PD-661's claim is unchanged —
+    // evidence kept, overlap repaired, money gate released.
+    const repaired = await repairDevicePairThroughT6(pair.id, '16:00', '20:00', 'PD661DEVICEFIX')
     expect(repaired.status, repaired.text).toBe(200)
     expect(await openOverlapItems(world)).toHaveLength(0)
     const { rows } = await ownerPool().query<{
@@ -1790,24 +1815,37 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       out_time: string
       event_count: string
     }>(
+      // The CURRENT pair is the day's EFFECTIVE segment, not `attendance_record.punch_pair_id`.
+      // PD-239 froze that column (it is not written by `record-upsert.ts` and every reader moved
+      // to a MIN/MAX join over the day's pairs), and T-6's replace is a segment act, not a
+      // record-pointer rewrite — so `punch_pair_id` stays whatever pairing left there. PD-661's
+      // claims are unchanged: the OLD pair is superseded BY the current one, the current pair
+      // carries the repaired clocks, and both original punch events survive as evidence.
       `SELECT old.superseded_by_pair_id AS old_pair_replaced_by,
-              ar.punch_pair_id AS current_pair_id, current.pairing_method AS current_pair_method,
+              current.id AS current_pair_id, current.pairing_method AS current_pair_method,
               to_char(current.in_at AT TIME ZONE 'Asia/Amman', 'HH24:MI') AS in_time,
               to_char(current.out_at AT TIME ZONE 'Asia/Amman', 'HH24:MI') AS out_time,
               (SELECT count(*)::text FROM punch_event WHERE id = ANY($2::text[])) AS event_count
          FROM attendance_record ar
          JOIN punch_pair old ON old.id = $1
-         JOIN punch_pair current ON current.id = ar.punch_pair_id
+         JOIN punch_pair current
+           ON current.employment_contract_id = ar.employment_contract_id
+          AND current.entry_date = ar.entry_date
+          AND current.superseded_by_pair_id IS NULL
+          AND current.held_by_item_id IS NULL
         WHERE ar.id = $3`,
       [pair.id, [inEvent.id, outEvent.id], attributed.record_id],
     )
-    expect(rows[0]).toMatchObject({
-      old_pair_replaced_by: rows[0]?.current_pair_id,
+    expect(rows[0], 'the day must hold exactly one effective segment after the replace').toMatchObject({
+      old_pair_replaced_by: expect.any(String),
       current_pair_method: 'manual',
       in_time: '16:00',
       out_time: '20:00',
       event_count: '2',
     })
+    expect(rows[0]?.old_pair_replaced_by, 'the replaced pair is superseded BY the current one').toBe(
+      rows[0]?.current_pair_id,
+    )
     expect((await currentPersonDay(world)).overlap_seconds).toBe(0)
   })
 })

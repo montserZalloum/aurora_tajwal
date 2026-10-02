@@ -206,23 +206,24 @@ async function insertFailedRequest(
 }
 
 async function ageGapRecord(recordId: string): Promise<void> {
-  const client = await ownerPool().connect()
+  // Each statement autocommits on its own — deliberately NOT wrapped in one transaction.
+  // `attendance_record` carries a DEFERRABLE INITIALLY DEFERRED constraint trigger
+  // (`attendance_record_has_effective_segment`, migration 1150, PD-673 R1), so an UPDATE
+  // inside an open transaction leaves a *pending trigger event* on the table and the next
+  // `ALTER TABLE ... ENABLE TRIGGER` is refused with `0A000: cannot ALTER TABLE
+  // "attendance_record" because it has pending trigger events`. Autocommit lets the deferred
+  // trigger fire at the end of the UPDATE's own transaction, so the re-enable finds none.
+  // Same shape as `ageRecords` in review-fixes-request-drain-and-sweep.spec.ts.
+  await ownerPool().query('ALTER TABLE attendance_record DISABLE TRIGGER attendance_record_touch')
   try {
-    await client.query('BEGIN')
-    await client.query('ALTER TABLE attendance_record DISABLE TRIGGER attendance_record_touch')
-    await client.query(
+    await ownerPool().query(
       `UPDATE attendance_record
           SET updated_at = now() - (($2::int) * interval '1 minute')
         WHERE id = $1`,
       [recordId, CLASSIFICATION_MISSING_DEFAULTS.graceMinutes + 1],
     )
-    await client.query('ALTER TABLE attendance_record ENABLE TRIGGER attendance_record_touch')
-    await client.query('COMMIT')
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined)
-    throw error
   } finally {
-    client.release()
+    await ownerPool().query('ALTER TABLE attendance_record ENABLE TRIGGER attendance_record_touch')
   }
 }
 
