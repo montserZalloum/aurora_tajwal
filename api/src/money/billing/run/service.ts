@@ -37,6 +37,8 @@ import {
   type BillingRunService,
 } from "../index.js";
 import { createCurrentPayrollPeriodRead, type CurrentPayrollPeriodRead } from "../../payroll/index.js";
+import { createRestEntitlementCalculator } from "../../payroll/rest.factories.js";
+import type { ContractDayInput } from "../../payroll/index.js";
 import { NotFoundException } from "@nestjs/common";
 import { appPool } from "../../../platform/db/pool.js";
 import { readCrossContractOverlapBlocksForRecords } from "../../cross-contract-overlap-gate.js";
@@ -1725,6 +1727,92 @@ async function missingHolidayRecognition(subject: RecognitionSubject, entryDate:
 }
 
 /**
+ * ONE read of the facts both exempt-billing sources need: the billing-face projection with
+ * its per-day breakdown, the approved leave over the period, and the contract's employment
+ * window. `rosterRequiredHours` and `exemptRestEntitlementSeconds` are the two consumers, and
+ * they must not each grow their own walk — §12.3's «one implementation, no second walk» is
+ * about the ANSWER, and two walks over the roster is how two answers start to differ.
+ *
+ * `face = 'billing'` (PD-118's face distinction) and refreshed INSIDE the caller's
+ * transaction, because the invoice is priced from the roster as it stands, not from whatever
+ * was last materialised (R13 requires the projection read in the run's transaction).
+ */
+async function readBillingProjection(
+  tx: DbClient,
+  employmentContractId: string,
+  period: string,
+): Promise<{
+  legalEntityId: string
+  effectiveFrom: string
+  effectiveTo: string | null
+  requiredSeconds: number
+  inputsHash: string
+  breakdown: Array<{ date: string; day_kind: string | null; required_seconds: number; roster_seconds: number }>
+  leaveOn(date: string): boolean
+  leaveTypeCodeOn(date: string): string
+} | null> {
+  const { rows: contractRows } = await tx.query<{
+    legal_entity_id: string
+    effective_from: string
+    effective_to: string | null
+  }>(
+    `SELECT ec.legal_entity_id,
+            to_char(ec.effective_from, 'YYYY-MM-DD') AS effective_from,
+            to_char(ec.effective_to, 'YYYY-MM-DD') AS effective_to
+       FROM employment_contract ec WHERE ec.id = $1`,
+    [employmentContractId],
+  );
+  const contract = contractRows[0];
+  if (contract === undefined) return null;
+
+  await refreshRosteringProjection(tx, {
+    contractIds: [employmentContractId],
+    periods: [period],
+    // No absence reduction: the projection stays the plain roster, and the leave arithmetic
+    // is each source's own (R13 says the projection is not leave-aware).
+    absenceReductionSeconds: {},
+  });
+  const { rows } = await tx.query<{
+    required_seconds: number | string
+    inputs_hash: string
+    breakdown: Array<{ date: string; day_kind: string | null; required_seconds: number; roster_seconds: number }>
+  }>(
+    `SELECT required_seconds, inputs_hash, breakdown
+       FROM rostering_projection
+      WHERE employment_contract_id = $1 AND period = $2 AND face = 'billing'`,
+    [employmentContractId, period],
+  );
+  const projection = rows[0];
+  if (projection === undefined) return null;
+
+  const { rows: leaveRows } = await tx.query<{ from_date: string; to_date: string; code: string }>(
+    `SELECT to_char(lr.from_date, 'YYYY-MM-DD') AS from_date,
+            to_char(lr.to_date, 'YYYY-MM-DD') AS to_date, lt.code
+       FROM leave_request lr
+       JOIN leave_type lt ON lt.id = lr.leave_type_id
+      WHERE lr.employment_contract_id = $1
+        AND lr.status = 'approved'
+        AND lr.from_date <= ($2::date + INTERVAL '1 month' - INTERVAL '1 day')
+        AND lr.to_date >= $2::date
+      ORDER BY lr.from_date`,
+    [employmentContractId, `${period}-01`],
+  );
+  const covering = (date: string) =>
+    leaveRows.find((row) => row.from_date <= date && date <= row.to_date);
+
+  return {
+    legalEntityId: contract.legal_entity_id,
+    effectiveFrom: contract.effective_from,
+    effectiveTo: contract.effective_to,
+    requiredSeconds: Number(projection.required_seconds),
+    inputsHash: projection.inputs_hash,
+    breakdown: projection.breakdown,
+    leaveOn: (date) => covering(date) !== undefined,
+    leaveTypeCodeOn: (date) => covering(date)?.code ?? '',
+  };
+}
+
+/**
  * PD-673 R13 — «المطلوب» for one exempt contract and period, from the rostering projection.
  *
  * Three reads, in this order and for stated reasons:
@@ -1749,50 +1837,114 @@ async function rosterRequiredHours(
   employmentContractId: string,
   period: string,
 ): Promise<{ requiredSeconds: number; leaveDeductedSeconds: number; inputsHash: string }> {
-  await refreshRosteringProjection(tx, {
-    contractIds: [employmentContractId],
-    periods: [period],
-    // No absence reduction: the projection must stay the plain roster, and the leave
-    // subtraction below is this source's own arithmetic, not the projection's.
-    absenceReductionSeconds: {},
-  });
-  const { rows } = await tx.query<{
-    required_seconds: number | string
-    inputs_hash: string
-    breakdown: Array<{ date: string; day_kind: string | null; required_seconds: number | string }>
-  }>(
-    `SELECT required_seconds, inputs_hash, breakdown
-       FROM rostering_projection
-      WHERE employment_contract_id = $1 AND period = $2 AND face = 'billing'`,
-    [employmentContractId, period],
-  );
-  const projection = rows[0];
-  if (projection === undefined) return { requiredSeconds: 0, leaveDeductedSeconds: 0, inputsHash: '' };
-
-  const { rows: leaveRows } = await tx.query<{ from_date: string; to_date: string }>(
-    `SELECT to_char(lr.from_date, 'YYYY-MM-DD') AS from_date,
-            to_char(lr.to_date, 'YYYY-MM-DD') AS to_date
-       FROM leave_request lr
-      WHERE lr.employment_contract_id = $1
-        AND lr.status = 'approved'
-        AND lr.from_date <= ($2::date + INTERVAL '1 month' - INTERVAL '1 day')
-        AND lr.to_date >= ($2::date)`,
-    [employmentContractId, `${period}-01`],
-  );
-  const onLeave = (date: string): boolean =>
-    leaveRows.some((row) => row.from_date <= date && date <= row.to_date);
+  const projection = await readBillingProjection(tx, employmentContractId, period);
+  if (projection === null) return { requiredSeconds: 0, leaveDeductedSeconds: 0, inputsHash: '' };
 
   let leaveDeductedSeconds = 0;
   for (const entry of projection.breakdown) {
     if (entry.day_kind !== 'work') continue;
-    if (!onLeave(entry.date)) continue;
+    if (!projection.leaveOn(entry.date)) continue;
     leaveDeductedSeconds += Number(entry.required_seconds);
   }
   return {
-    requiredSeconds: Math.max(0, Number(projection.required_seconds) - leaveDeductedSeconds),
+    requiredSeconds: Math.max(0, projection.requiredSeconds - leaveDeductedSeconds),
     leaveDeductedSeconds,
-    inputsHash: projection.inputs_hash,
+    inputsHash: projection.inputsHash,
   };
+}
+
+/**
+ * PD-673 R13 / OD-7 — the rest ENTITLEMENT of a fixed-pay exempt contract, in billable
+ * seconds, priced by the SAME pure `rest_proration` rule payroll prices.
+ *
+ * NOT A NEW RULE. `createRestEntitlementCalculator()` is the one `rest_proration`
+ * implementation (`templates/rest-proration.ts`), and it is pure: it is handed
+ * `ContractDayInput[]` plus the resolved rule's parameters and returns the entitled seconds.
+ * Payroll hands it a list built from classified days; this hands it the same list built from
+ * the ROSTER, which for an exempt contract is not a shortcut but the whole truth — R9 means
+ * the contract has no records, so `basicSeconds`/`actualSeconds` are 0 on every day and the
+ * only inputs that can move the answer are the roster kind, the day's own pattern seconds,
+ * the employment window and approved leave. All four are here.
+ *
+ * The `rest_proration` PARAMETERS come from the rule resolver, not from a constant, so a site
+ * that proration-weights its weeks gets the same answer on an exempt contract as on an
+ * attendance-based one. A contract with no resolvable `rest_proration` pays 0 here rather
+ * than throwing: the run must not fail because a contract it is not pricing has no rule.
+ */
+async function exemptRestEntitlementSeconds(
+  tx: DbClient,
+  employmentContractId: string,
+  period: string,
+  personId: string | null,
+): Promise<number> {
+  const projection = await readBillingProjection(tx, employmentContractId, period);
+  if (projection === null) return 0;
+
+  let parameters: Record<string, unknown> = {};
+  let ruleId: string | null = null;
+  try {
+    const resolution = await createResolver().resolve(
+      'rest_proration',
+      { employment_contract_id: employmentContractId, person_id: personId, legal_entity_id: projection.legalEntityId },
+      `${period}-01`,
+    );
+    parameters = resolution.parameters;
+    ruleId = resolution.step.ruleId ?? null;
+  } catch (error) {
+    // EXACTLY what payroll does with an absent rule: `input.resolved.rest_proration?.parameters
+    // ?? {}` (`run/compute.ts:535`). The calculator then applies its own schema defaults, so a
+    // site with no `rest_proration` rule gets the SAME answer here as it does on payroll rather
+    // than a second, billing-only reading of what «no rule» means. Only an AMBIGUOUS rule is
+    // worth refusing the run over.
+    if (!(error instanceof NoRuleResolves)) throw error;
+  }
+
+  const days: ContractDayInput[] = projection.breakdown.map((entry) => ({
+    date: entry.date,
+    isoWeekday: isoWeekdayOf(entry.date),
+    rosterDayKind:
+      entry.day_kind === 'work' || entry.day_kind === 'rest' || entry.day_kind === 'public_holiday'
+        ? entry.day_kind
+        : 'unassigned',
+    // The rest rule is about what the pattern DEMANDED on a day, which is the pattern's own
+    // hours — a public holiday keeps them (PRD-INV-22) even though it contributes 0 toRequired.
+    patternSeconds: entry.roster_seconds,
+    hasRecord: false,
+    basicSeconds: 0,
+    actualSeconds: 0,
+    qualifiesAsWorkedDay: false,
+    approvedLeave: projection.leaveOn(entry.date)
+      ? { leaveTypeCode: projection.leaveTypeCodeOn(entry.date), countsTowardRestWeek: true }
+      : null,
+    employed: entry.date >= projection.effectiveFrom && entry.date < (projection.effectiveTo ?? '9999-12-31'),
+    // No classification row exists for an exempt contract, so there is no per-date rule set
+    // to attribute — and the single resolved parameter set above is the one that prices it.
+    ruleSetId: null,
+  }));
+
+  const employedDays = days.filter((day) => day.employed).length;
+  const rosterSeconds = days
+    .filter((day) => day.employed && (day.rosterDayKind === 'work' || day.rosterDayKind === 'public_holiday'))
+    .reduce((sum, day) => sum + (day.patternSeconds ?? 0), 0);
+
+  return createRestEntitlementCalculator().compute({
+    employmentContractId,
+    personId: personId ?? '',
+    periodRef: period,
+    attendanceType: 'شهري',
+    calendarDays: days.length,
+    employedDays,
+    rosterSeconds,
+    days,
+    parameters,
+    ruleId,
+  }).entitledSeconds;
+}
+
+/** ISO weekday, 1 = Monday … 7 = Sunday (the rostering convention, `cycle.ts`). */
+function isoWeekdayOf(date: string): number {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
 }
 
 async function createAdditionalLines(
@@ -1890,11 +2042,19 @@ async function createAdditionalLines(
       // billing_no_rate queue item: that queue is about an already-written line.
       continue;
     }
-    const entitledSeconds = await payrollRead.restEntitlementSeconds({
-      legalEntityId: entityId,
-      employmentContractId: String(subject.employment_contract_id),
-      period,
-    });
+    const restContractId = String(subject.employment_contract_id);
+    // Payroll's `rest_entitlement` exists for monthly ATTENDANCE-based contracts only, so an
+    // exempt one has no row and `entitledSeconds` is 0. R13 / OD-7 says the exempt contract's
+    // rest is billed by this source itself, so the SAME pure `rest_proration` rule that
+    // payroll prices is priced here — fed from the roster, with no new quantity rule invented.
+    const exempt = await isFixedPayExempt(restContractId, `${period}-01`);
+    const entitledSeconds = exempt
+      ? await exemptRestEntitlementSeconds(tx, restContractId, period, subject.person_id)
+      : await payrollRead.restEntitlementSeconds({
+          legalEntityId: entityId,
+          employmentContractId: restContractId,
+          period,
+        });
     if (entitledSeconds <= 0) continue;
     const alreadyInvoiced = await tx.query(
       `SELECT 1 FROM billing_line

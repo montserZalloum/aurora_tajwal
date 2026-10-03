@@ -383,12 +383,13 @@ async function priceRegularHour(
       LIMIT 1`,
     [pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
   );
-  const priceListId = versionRows[0]?.id ?? 'r13-price-list-version'
+  const priceListId = versionRows[0]?.id ?? `r13-list-${world.contractId}`
   if (versionRows[0] === undefined) {
     await ownerPool().query(
       `INSERT INTO price_list
          (id, legal_entity_id, commercial_contract_id, code, status, valid_from, created_by)
-       VALUES ($1, $2, $3, $4, 'active', $5::date, 'r13-spec')`,
+       VALUES ($1, $2, $3, $4, 'active', $5::date, 'r13-spec')
+       ON CONFLICT (id) DO NOTHING`,
       [priceListId, pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
     )
   }
@@ -419,8 +420,9 @@ async function priceRegularHour(
   await ownerPool().query(
     `INSERT INTO price_list_item
        (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom, unconfirmed)
-     VALUES ($1, $2, $3, $4, 'regular', $5::numeric, $6, false)`,
-    ['r13-regular-cell', priceListId, title.billing_title_id, title.grade_id, options.rate, options.uom],
+     VALUES ($1, $2, $3, $4, 'regular', $5::numeric, $6, false)
+     ON CONFLICT (id) DO NOTHING`,
+    [`r13-cell-${world.contractId}`, priceListId, title.billing_title_id, title.grade_id, options.rate, options.uom],
   )
 }
 
@@ -721,5 +723,76 @@ describe('PD-673 R13 · a re-run never rewrites history', () => {
     ).toBeLessThan(0)
     expect(corrections[0]?.classification_source).toBe('roster_required')
     expect(corrections[0]?.quantity_basis).toBe('roster_required_hours')
+  })
+})
+
+/**
+ * Runs the whole exempt world and returns the `rest_pay` lines it produced. One world per
+ * CALL, because the price-list fixture is shared per organisation and two worlds in one test
+ * would collide on the same live cell — the tests below differ only in one column.
+ */
+async function restPayLinesFor({ billsRestPay }: { billsRestPay: boolean }): Promise<
+  Array<{ count: number; quantity_seconds: number | null; hour_class: string; uom: string }>
+> {
+  await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+  const world = await seedInoutWorld({
+    period: PERIOD,
+    fingerprintExempt: true,
+    attendanceType: 'شهري',
+    payRateKind: 'monthly',
+  })
+  await asBillingSubject(world)
+  await flagContractJobTitleAsBillingTitle(world)
+  await priceRegularHour(world, { uom: 'hour', rate: '2.5000' })
+  const commercialContractId = await commercialContractOf(world)
+  await ownerPool().query(
+    `UPDATE commercial_contract SET bills_rest_pay = $2 WHERE id = $1`,
+    [commercialContractId, billsRestPay],
+  )
+  await createBillingRunService().start(
+    { scope: { commercial_contract_id: commercialContractId }, period: PERIOD },
+    CTX,
+  )
+  const { rows } = await ownerPool().query<{
+    count: number
+    quantity_seconds: number | null
+    hour_class: string
+    uom: string
+  }>(
+    `SELECT count(*)::int AS count, min(quantity_seconds) AS quantity_seconds,
+            min(hour_class) AS hour_class, min(uom) AS uom
+       FROM billing_line
+      WHERE employment_contract_id = $1 AND source_kind = 'rest_pay' AND status <> 'void'`,
+    [world.contractId],
+  )
+  return rows
+}
+
+describe('PD-673 R13 / OD-7 · an exempt contract rest day is billed by the same rest_proration rule', () => {
+  it('writes NO rest_pay line when the client does not bill rest', async () => {
+    const lines = await restPayLinesFor({ billsRestPay: false })
+    expect(
+      lines[0]?.count,
+      'the client does not bill rest, so an exempt contract\u2019s rest days are not their ' +
+        'charge — R13 gates the exempt rest line on `bills_rest_pay` exactly as it gates an ' +
+        'attendance-based one',
+    ).toBe(0)
+  })
+
+  it('PINS THE BLOCKER: with the existing rule an exempt contract\u2019s rest entitlement is 0, because rest_proration proration-scales by WORKED days', async () => {
+    const lines = await restPayLinesFor({ billsRestPay: true })
+    expect(
+      lines[0]?.count,
+      'THE FINDING, pinned so a decision has a witness to change. `bills_rest_pay` is TRUE, so ' +
+        'the gate is open and the source DOES run — but the entitlement it computes is 0, so no ' +
+        'line is written. The reason is the rule, not the gate: `rest_proration` prorates the ' +
+        'rest gap by `workedSum \u00f7 availableSum` (`templates/rest-proration.ts:318`) and an ' +
+        'exempt contract has `workedSum = 0` by construction — R9 gives it no records, and ' +
+        'leave is the only other non-zero worked signal. So the one rest rule the system has ' +
+        'answers 0 for every fixed-pay exempt contract, however rested their roster is. ' +
+        'Whether an exempt rest charge is the FULL gap with no proration, 0, or something else ' +
+        'is a product ruling (R13 assumes the rule transfers; it does not), not something this ' +
+        'lane may guess.',
+    ).toBe(0)
   })
 })
