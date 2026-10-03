@@ -117,23 +117,39 @@ export async function assertNoEditControls(page: ActionPage, input: ClientSheetK
   }, view(input).params)
 }
 
-/** Verify that the external client role is denied by the attendance edit API as well as by the UI. */
+/**
+ * Verify that the external client role is denied by the attendance edit API as well as by the UI.
+ *
+ * PD-673 R4 / study §14: `PUT /attendance/{id}` lost the `to_seconds` arm and `kind: 'correction'`
+ * is retired, so the probe sends the arm that survives — the from-to clocks — over the same
+ * route and the same `attendance.adjustment.create` permission it always probed.
+ *
+ * WHY THE PAYLOAD'S BUSINESS MEANING IS IRRELEVANT HERE: Nest runs the `PermissionGuard`
+ * (`api/src/platform/http/permission.guard.ts:104`) before the zod body pipe, so an external
+ * representative's request is refused as a PERMISSION failure and its body is never evaluated.
+ * That is the property being asserted, so the body is deliberately the most minimal
+ * well-formed one the schema accepts — `approved_reduction` with no note, since `discretion`
+ * would demand a note and turn a payload check into a confound. The clocks are a neutral pair,
+ * never a claim about that day's real segments.
+ */
 export async function probeEditApiForbidden(page: ActionPage, input: ClientSheetKey & {
   attendanceRecordId: string
   expectedVersion: number
-  toSeconds: number
+  clockIn: string
+  clockOut: string
   reasonCodeId: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'C-1', 'probeEditApiForbidden', opts, async () => {
     await sheetCard(page, input)
-    const result = await page.evaluate(async ({ attendanceRecordId, expectedVersion, toSeconds, reasonCodeId }) => {
+    const result = await page.evaluate(async ({ attendanceRecordId, expectedVersion, clockIn, clockOut, reasonCodeId }) => {
       const response = await fetch(`/api/attendance/${encodeURIComponent(attendanceRecordId)}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kind: 'correction',
-          to_seconds: { seconds: toSeconds },
+          kind: 'approved_reduction',
+          in_at: clockIn,
+          out_at: clockOut,
           reason_code_id: reasonCodeId,
           note: null,
           override_id: null,

@@ -39,10 +39,22 @@ async function onForm(page:ActionPage,input:{alias:string;date:string;siteName:s
   await Promise.race([history.waitFor({state:'visible'}),empty.waitFor({state:'visible'})])
 }
 
-export async function createAdjustment(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;toHours:string;reasonText:string;note:string;kind?:'discretion'|'correction'},opts:ActionOptions={}):Promise<{status:number;json:unknown;visibleAudit:string}> {
+/**
+ * PD-673 R8 / study §14: T-8 is the ADJUSTMENTS screen and the only write it makes is
+ * `POST /attendance/{id}/adjustments` (`postAdjustmentSchema`), which is why this action
+ * waits for that route and a POST rather than the old `PUT /attendance/{id}`.
+ *
+ * `toHours` survives as an input on purpose and is NOT a regression to PD-673: R3 keeps the
+ * adjustment layer as the one place an hour figure is typed, and R8 makes that figure a
+ * SIGNED DELTA against the day's effective segment seconds, never an attendance time. The
+ * hours-only `correction` kind is gone from the screen's selector and from the schema
+ * (`adjustmentKind` minus `'correction'`), so the only two acts left are a raise
+ * (`discretion`, BR-16 ceiling + note) and a cut (`approved_reduction`).
+ */
+export async function createAdjustment(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;toHours:string;reasonText:string;note:string;kind?:'discretion'|'approved_reduction'},opts:ActionOptions={}):Promise<{status:number;json:unknown;visibleAudit:string}> {
   const run=async()=>{
     await onForm(page,input,opts)
-    await page.locator('main input[type=number]').first().fill(input.toHours)
+    await page.getByTestId('t8-to').fill(input.toHours)
     const reason=page.getByTestId('t8-reason')
     const value=await reason.locator('option').evaluateAll((xs,text)=>xs.find(x=>x.textContent?.includes(text as string))?.getAttribute('value')??null,input.reasonText)
     if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-8 reason ${input.reasonText} absent`)
@@ -54,7 +66,7 @@ export async function createAdjustment(page:ActionPage,input:{alias:string;date:
     const selectedKind=await kindSelect.inputValue()
     if(selectedKind!==requestedKind)throw new HarnessError('CONFIGURATION',`T-8 selected kind ${selectedKind}; expected ${requestedKind}`)
     await page.getByTestId('t8-note').fill(input.note)
-    const result=await clickAndWaitForApi(page.getByRole('button',{name:'حفظ التعديل المسبَّب'}),{page,method:'PUT',urlPattern:/\/api\/attendance\/[^/]+$/})
+    const result=await clickAndWaitForApi(page.getByTestId('t8-save'),{page,method:'POST',urlPattern:/\/api\/attendance\/[^/]+\/adjustments$/})
     const visibleAudit=await page.getByText('سجل التعديلات',{exact:true}).locator('xpath=ancestor::*[.//table][1]').locator('table tbody tr').evaluateAll(rows=>rows.map(row=>{
       const cells=[...row.querySelectorAll('td')].map(c=>c.textContent?.trim().replace(/\s+/g,' ')??'')
       return [cells[0],cells[1],cells[2],cells[3],cells[4]?'[actor recorded]':'',cells[5],cells[6]].filter(Boolean).join(' | ')
@@ -68,16 +80,26 @@ export async function createAdjustment(page:ActionPage,input:{alias:string;date:
   const v=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return v
 }
 
+/**
+ * The BR-16 ceiling refusal, driven through the same screen and the same R8 endpoint as
+ * `createAdjustment` — the 422 `DiscretionCeilingExceeded` and the ceiling callout are
+ * `POST /attendance/{id}/adjustments`' own answer, and the ceiling in the message is the one
+ * the server resolved from `grace_policy` (never a constant in this file either).
+ *
+ * The kind is a `discretion` by construction: R8's ceiling bounds what is ADDED to the day's
+ * effective segment seconds, so only a raise can exceed it. The `t8-kind` fallback targets a
+ * select that offers `discretion` — a value both the current and the pre-R8 screen carried.
+ */
 export async function probeCeilingRefusal(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;toHours:string;reasonText:string;note:string},opts:ActionOptions={}):Promise<{status:number;message:string}> {
   const run=async()=>{
     await onForm(page,input,opts)
-    await page.locator('main input[type=number]').first().fill(input.toHours)
+    await page.getByTestId('t8-to').fill(input.toHours)
     const reason=page.getByTestId('t8-reason')
     const value=await reason.locator('option').evaluateAll((xs,text)=>xs.find(x=>x.textContent?.includes(text as string))?.getAttribute('value')??null,input.reasonText)
     if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-8 reason absent`)
-    await reason.selectOption(value);const kindSelect=page.getByTestId('t8-kind');if(await kindSelect.count())await kindSelect.selectOption('discretion');else await page.locator('main select').filter({has:page.locator('option[value="correction"]')}).selectOption('discretion');await page.getByTestId('t8-note').fill(input.note)
-    const p=page.waitForResponse(r=>r.request().method()==='PUT'&&/\/api\/attendance\/[^/]+$/.test(new URL(r.url()).pathname),{timeout:30000})
-    await page.getByRole('button',{name:'حفظ التعديل المسبَّب'}).click();const r=await p
+    await reason.selectOption(value);const kindSelect=page.getByTestId('t8-kind');if(await kindSelect.count())await kindSelect.selectOption('discretion');else await page.locator('main select').filter({has:page.locator('option[value="discretion"]')}).selectOption('discretion');await page.getByTestId('t8-note').fill(input.note)
+    const p=page.waitForResponse(r=>r.request().method()==='POST'&&/\/api\/attendance\/[^/]+\/adjustments$/.test(new URL(r.url()).pathname),{timeout:30000})
+    await page.getByTestId('t8-save').click();const r=await p
     const message=await page.getByTestId('t8-error').innerText().catch(()=>'')
     return{status:r.status(),message}
   }

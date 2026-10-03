@@ -225,6 +225,63 @@ describe('WS-F · PD-673 R4 — the hours-only write arms are refused', () => {
     }
   })
 
+  it('the cut-over trigger itself refuses a typed segment with no acceptance recorded', async () => {
+    // This is the PROOF that the enforcement is real rather than dormant, and it is the same
+    // enforcement `segment-write.service.ts` had to satisfy. Written as a raw INSERT on
+    // purpose: it is a DB rule, so the only honest way to test it is to ask the DB.
+    //
+    // It also documents what F1's date flips on: with `segments_required_from` set, a
+    // `supervisor_typed` row that names nobody is refused. Before the cut-over the very same
+    // statement succeeds, which is exactly why a suite run against an unset gate proves
+    // nothing about a typed segment writer.
+    const world = await seedInoutWorld({ period: PERIOD })
+    const { rows } = await ownerPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM employment_contract WHERE id = $1',
+      [world.contractId],
+    )
+    const legalEntityId = rows[0]!.legal_entity_id
+
+    // A 23514 is the trigger's own ERRCODE (`1150_attendance_segments.sql:154-160`). A row that
+    // lands instead means the gate is shut and every other assertion in this file is passing
+    // for the wrong reason.
+    let raised: string | null = null
+    try {
+      await ownerPool().query(
+        `INSERT INTO punch_pair
+           (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+            origin, confidence, person_id, employment_contract_id, created_by,
+            accepted_by, accepted_at)
+         VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, 3600, 'manual',
+                 'supervisor_typed', 'manual', $6, $7, $8, NULL, NULL)`,
+        [
+          'wsf-trigger-probe-1',
+          legalEntityId,
+          `${DAY}T06:00:00+03:00`,
+          `${DAY}T07:00:00+03:00`,
+          DAY,
+          world.personId,
+          world.contractId,
+          null,
+        ],
+      )
+    } catch (error) {
+      raised = (error as { code?: string }).code ?? String(error)
+      // Leave nothing behind: this statement may succeed on a run with the gate shut.
+      await ownerPool().query('DELETE FROM punch_pair WHERE id = $1', ['wsf-trigger-probe-1'])
+    }
+
+    if (process.env.TAJWAL_SEGMENTS_REQUIRED_FROM) {
+      expect(
+        raised,
+        'with the cut-over gate open, a supervisor_typed row must name accepted_by/accepted_at',
+      ).toBe('23514')
+    } else {
+      // Gate shut (the shipped default): the same row is ACCEPTED, which is the whole reason
+      // the enforcement cannot be taken on trust from a normal test run.
+      expect(raised, 'the gate is shut unless a cut-over date is set').toBeNull()
+    }
+  })
+
   it('a legacy offline `seconds` command PARKS as a sync_conflict and leaves the rest of the batch applied', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })

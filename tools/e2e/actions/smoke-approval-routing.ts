@@ -329,7 +329,10 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const preparer = await pageFor('U-121')
       const sheetRowsBeforeManual = guardedQuery(`SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
         WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '2026-08-03'`)
-      const created = await t2.createManualWorkerDay(preparer, { date, site: site!, department: department!, worker, hours: '1.5', reason }, { config, evidence: 'shot', evidenceKey: 'c2-u4-t2-manual' })
+      // PD-673 R1: the day is typed as SEGMENT CLOCKS (08:00–09:30 — the same 1.5 h the
+      // retired `seconds` body carried), because `POST /attendance/manual` no longer takes
+      // a total and the T-2 row is the shared segment row.
+      const created = await t2.createManualWorkerDay(preparer, { date, site: site!, department: department!, worker, clockIn: '08:00', clockOut: '09:30', reason }, { config, evidence: 'shot', evidenceKey: 'c2-u4-t2-manual' })
       if (created.status < 200 || created.status >= 300) throw new Error('T-2 preparer could not create the U4 manual worker-day')
       const sheetRowsAfterManual = guardedQuery(`SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
         WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '2026-08-03'`)
@@ -464,7 +467,11 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       if (!month.rows.length) throw new Error('C-2 monthly client sheet list is empty')
       const approval = await c1.approveSheet(clientRep, { date: approveDate, department: c01Department, route: 'final' }, { config })
       if (approval.status < 200) throw new Error('C-1 final client approval failed')
-      const [recordId, versionText, toSecondsText, reasonCodeId] = safePipeValues(`SELECT ar.id || E'\\t' || ar.version || E'\\t' || COALESCE(ar.payable_seconds,ar.device_seconds,0) || E'\\t' || (SELECT id FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL ORDER BY code LIMIT 1)
+      // PD-673 R4: the probe body is the from-to arm that survived on `PUT /attendance/{id}`
+      // (no `to_seconds`, no `correction` kind). The 403 comes from the permission guard,
+      // which runs before the body is validated — so these clocks are never evaluated and
+      // the fixture no longer has to hand the action an hours figure.
+      const [recordId, versionText, reasonCodeId] = safePipeValues(`SELECT ar.id || E'\\t' || ar.version || E'\\t' || (SELECT id FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL ORDER BY code LIMIT 1)
         FROM attendance_record ar
         WHERE ar.department_id=(SELECT id FROM department WHERE code='CEM-D03') AND ar.entry_date=DATE '${approveDate}'
         ORDER BY ar.id LIMIT 1`, 'C-1 external edit permission probe fixture')
@@ -473,7 +480,8 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         department: c01Department,
         attendanceRecordId: recordId!,
         expectedVersion: Number(versionText),
-        toSeconds: Number(toSecondsText),
+        clockIn: '08:00',
+        clockOut: '16:00',
         reasonCodeId: reasonCodeId!,
       }, { config, evidence: 'shot', evidenceKey: 'c1-edit-api-403' })
       if (editRefusal.status !== 403) throw new Error('External C-1 edit API was not refused with HTTP 403')
@@ -516,19 +524,24 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         WHERE d.code='CEM-D03' AND ds.status='open' AND ds.sheet_date>=DATE '2026-08-12'
           AND EXISTS (SELECT 1 FROM attendance_record ar WHERE ar.department_id=d.id AND ar.entry_date=ds.sheet_date
             AND NOT EXISTS (SELECT 1 FROM attendance_adjustment aa WHERE aa.attendance_record_id=ar.id))`, 'T8 empty-history smoke date')
-      const [alias, correctionHours] = safePipeValues(`SELECT p.name_ar || E'\\t' || to_char((floor(GREATEST(COALESCE(ar.device_seconds,0)-900,0)::numeric/900)*900)/3600,'FM999990.00')
+      // PD-673 R8: the target below the day's own hours is a CUT, so the surviving kind is
+      // `approved_reduction` — `correction` is retired and a raise would be a `discretion`
+      // measured against BR-16's ceiling. R8 measures a reduction against the day's EFFECTIVE
+      // segment seconds, so a legacy totals-only day (hours, no segments) is refused here by
+      // the server's own rule; that refusal is a product answer, not a harness gap.
+      const [alias, targetHours] = safePipeValues(`SELECT p.name_ar || E'\\t' || to_char((floor(GREATEST(COALESCE(ar.device_seconds,0)-900,0)::numeric/900)*900)/3600,'FM999990.00')
         FROM attendance_record ar JOIN person p ON p.id=ar.person_id
         WHERE ar.department_id=(SELECT id FROM department WHERE code='CEM-D03') AND ar.entry_date=DATE '${date}'
           AND NOT EXISTS (SELECT 1 FROM attendance_adjustment aa WHERE aa.attendance_record_id=ar.id)
-        ORDER BY p.name_ar LIMIT 1`, 'T8 worker and correction hours')
+        ORDER BY p.name_ar LIMIT 1`, 'T8 worker and reduction target hours')
       const adjustmentReason = oneValue(`SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY code LIMIT 1`, 'T8 correction reason')
       const adjusted = await t8.createAdjustment(await pageFor('U-140'), {
         alias: alias!, date, siteName: c01Site, departmentName: c01Department,
-        toHours: correctionHours!, reasonText: adjustmentReason,
-        note: 'فحص إجراء T-8 من المكتبة', kind: 'correction',
+        toHours: targetHours!, reasonText: adjustmentReason,
+        note: 'فحص إجراء T-8 من المكتبة', kind: 'approved_reduction',
       }, { config })
       const persisted = await t8.readAdjustments(await pageFor('U-140'), { alias: alias!, date, siteName: c01Site, departmentName: c01Department }, { config })
-      if (adjusted.status < 200 || adjusted.status >= 300 || !persisted.rows.length) throw new Error('T-8 correction did not persist from an initially empty history state')
+      if (adjusted.status < 200 || adjusted.status >= 300 || !persisted.rows.length) throw new Error('T-8 adjustment did not persist from an initially empty history state')
     }
     process.stdout.write(`PASS ${token} ${Date.now() - started}ms\nSUMMARY 1/1 PASS\n`)
   } finally {
