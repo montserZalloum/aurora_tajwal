@@ -341,7 +341,10 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
   })
 
   it('returned authority covers a paste apply and stamps the adjustment audit', async () => {
-    const world = await seedRoutingWorld(app)
+    // PD-673 R8 / BR-16: the paste ceiling is the day's effective SEGMENT seconds. A totals-only
+    // world would make a 7 h paste a raise over a 0 ceiling, so the day is seeded as the attended
+    // 8 h day it is meant to be and the paste lands as an ordinary correction.
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { attendedSegmentSeconds: 28_800 })
     const { middle, actor } = await internalMiddle(app, world, 8307)
     await returnSheetToMiddle(world, middle, actor)
     const reasonCodeId = await adjustmentReason()
@@ -364,9 +367,15 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
     expect(applied.status, applied.text).toBe(200)
     expect(applied.body.rows).toHaveLength(1)
     const recordId = applied.body.rows[0].record_id as string
+    // A bare number on a day that already has a record is an ADJUSTMENT under R8, not a segment
+    // replace, so the edit's own audit row is the `attendance_adjustment` one. The grant belongs
+    // there rather than on the record's recompute audit, which is written by the payable hook and
+    // says nothing about who acted.
     const { rows: audit } = await ownerPool().query<{ after: Record<string, any> }>(
-      `SELECT after FROM audit_event WHERE entity_type = 'attendance_record' AND entity_id = $1
-        ORDER BY at DESC, id DESC LIMIT 1`, [recordId],
+      `SELECT ae.after FROM audit_event ae
+         WHERE ae.entity_type = 'attendance_adjustment'
+           AND ae.entity_id IN (SELECT id FROM attendance_adjustment WHERE attendance_record_id = $1)
+         ORDER BY ae.at DESC, ae.id DESC LIMIT 1`, [recordId],
     )
     expect(audit[0]?.after.workflow_edit).toMatchObject({ instance_id: expect.any(String), cycle: 1 })
   })

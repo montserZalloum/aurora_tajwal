@@ -80,7 +80,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       kind: 'manual_entry',
       captured_at: ammanInstant(CLOSED_DATE, '19:00'),
       reference_slice_id: slice.id,
-      payload: { contract_id: contract.id, entry_date: CLOSED_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: reasonCodeId, note: null },
+      payload: { contract_id: contract.id, entry_date: CLOSED_DATE, segments: [{ in_at: '08:00', out_at: '16:00' }], accepted_suggestion: false, suggested_seconds: null, reason_code_id: reasonCodeId, note: null },
     }
     const body: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 
@@ -113,7 +113,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       kind: 'manual_entry',
       captured_at: ammanInstant(OPEN_DATE, '19:00'),
       reference_slice_id: slice.id,
-      payload: { contract_id: contract.id, entry_date: OPEN_DATE, seconds: { seconds: 8 * 3600 }, accepted_suggestion: false, suggested_seconds: null, reason_code_id: reasonCodeId, note: null },
+      payload: { contract_id: contract.id, entry_date: OPEN_DATE, segments: [{ in_at: '08:00', out_at: '16:00' }], accepted_suggestion: false, suggested_seconds: null, reason_code_id: reasonCodeId, note: null },
     }
     const body: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 
@@ -136,7 +136,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
     const payload = {
       contract_id: contract.id,
       entry_date: CLOSED_DATE,
-      seconds: { seconds: 8 * 3600 },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       accepted_suggestion: false,
       suggested_seconds: null,
       reason_code_id: reasonCodeId,
@@ -179,6 +179,10 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 28800,
+      // PD-673 R1: an attended day needs at least one effective segment. A totals-only seed is
+      // refused by `attendance_record_needs_effective_segment` the moment the cut-over gate is
+      // armed, so the day under correction is seeded as the attended 8 h day it is.
+      segmentSeconds: 28800,
     })
     await ownerPool().query(
       `UPDATE accounting_period SET year_month = $2, status = 'proposed', proposed_at = now() WHERE id = $1`,
@@ -298,7 +302,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       payload: {
         contract_id: world.contract.id,
         entry_date: entryDate,
-        seconds: { seconds: 8 * 3600 },
+        segments: [{ in_at: '08:00', out_at: '16:00' }],
         accepted_suggestion: false,
         suggested_seconds: null,
         reason_code_id: reasonCodeId,
@@ -358,7 +362,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       payload: {
         contract_id: world.contract.id,
         entry_date: date,
-        seconds: { seconds: 8 * 3600 },
+        segments: [{ in_at: '08:00', out_at: '16:00' }],
         accepted_suggestion: false,
         suggested_seconds: null,
         reason_code_id: reasonCodeId,

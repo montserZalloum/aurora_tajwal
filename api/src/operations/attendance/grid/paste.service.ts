@@ -16,13 +16,14 @@ import {
   type SegmentInput,
   type SourceFlag,
 } from '@tajwal/contracts'
-import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { createAuthService, type ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
   checkManualWrite,
   composeFromTo,
   createGridService,
+  mayEditViaWorkflow,
   orderedGridContracts,
   withAttendanceSheetChangeBatch,
   type PasteService,
@@ -748,6 +749,8 @@ async function writeSegmentsForDay(
     reasonCodeId: string
     note: string | null
     legalEntityId: string
+    /** PD-654: the principal whose permission decides whether a grant is even needed. */
+    scope: ScopeContext
   },
   ctx: WriteContext,
 ): Promise<{ recordId: string; payableSeconds: number }> {
@@ -771,6 +774,30 @@ async function writeSegmentsForDay(
   let recordId: string
   let payableSeconds: number
   if (args.existingRecord !== null) {
+    // PD-654, and THE HALF OF IT THAT THE WS-D1 REFACTOR DROPPED.
+    //
+    // The permission question and the PROVENANCE question are two questions, and the old
+    // `GridService.adjust` door answered both: `authorizeManualEdit` returned the grant, and
+    // `workflowEditAudit` wrote it onto the audit row. Pointing this arm at `putRecordSegments`
+    // kept the first (a paste cell still needs a day's authority) and lost the second, because
+    // that service writes its own audit and had no grant to be told about.
+    //
+    // So the grant is resolved HERE, in the same terms `authorizeManualEdit` used — a principal
+    // that already holds `attendance.adjustment.create` needs no grant and gets no stamp, which is
+    // what keeps the ordinary preparer paste byte-identical to main — and handed to the writer.
+    // This asks and records; it does NOT add a new refusal. A caller with neither the permission
+    // nor a returned station is refused upstream by the route's own permission guard, exactly as
+    // before, so this restores the audit trail without inventing a second authorization pipeline.
+    const grant = createAuthService().can(args.scope.principal, 'attendance.adjustment.create')
+      ? null
+      : await mayEditViaWorkflow({
+          tx,
+          legalEntityId: args.legalEntityId,
+          contractId: args.contractId,
+          entryDate: args.date,
+          actorId: ctx.actorId,
+          realm: ctx.realm,
+        })
     const replaced = await putRecordSegments(
       args.existingRecord.id,
       {
@@ -781,6 +808,7 @@ async function writeSegmentsForDay(
       },
       ctx,
       args.legalEntityId,
+      grant,
     )
     recordId = replaced.record.id
     payableSeconds = replaced.record.payable_seconds
@@ -1015,6 +1043,7 @@ async function apply(
             reasonCodeId: input.reason_code_id,
             note: input.note,
             legalEntityId: ctx.legalEntityId,
+            scope,
           }, ctx)
           applied.push({
             employment_contract_id: row.employmentContractId,
@@ -1076,6 +1105,7 @@ async function apply(
           reasonCodeId: input.reason_code_id,
           note: input.note,
           legalEntityId: ctx.legalEntityId,
+          scope,
         }, ctx)
         applied.push({
           employment_contract_id: row.employmentContractId,

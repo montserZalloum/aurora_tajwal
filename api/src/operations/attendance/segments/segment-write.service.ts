@@ -8,7 +8,8 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
-import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
+import { workflowEditAuditBlock } from '../workflow-edit-authority.js'
+import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
 import { effectiveSegmentPredicateForDay } from './effective-segments.js'
 import { entryDateForSegment } from './entry-date.js'
@@ -71,6 +72,22 @@ export async function putRecordSegments(
   input: PutRecordSegmentsInput,
   writeCtx: WriteContext,
   legalEntityId: string,
+  /**
+   * PD-654: «returned authority» provenance for this write, when the caller resolved one.
+   *
+   * THIS PARAMETER EXISTS BECAUSE THE PASTE PATH LOST IT. On main a paste cell that changed a day
+   * already holding a record went through `GridService.adjust`, and `manual-entry.service.ts`'s
+   * `workflowEditAudit` stamped the returning station's `instance_id`/`cycle` onto the audit row.
+   * WS-D1's refactor pointed that same cell at THIS function instead, and this function writes its
+   * own audit — so the write kept working and the PROVENANCE silently evaporated. A returned
+   * middle station holder's edit and a holder of the plain `attendance.adjustment.create`
+   * permission produced byte-identical audit rows, which is precisely the distinction PD-654
+   * exists to keep: «who authorised this edit, and under whose name».
+   *
+   * Optional because a caller that holds the permission directly has no grant to record, and that
+   * must stay the common case rather than a new refusal.
+   */
+  workflowEdit?: WorkflowEditAudit | null,
 ): Promise<PutRecordSegmentsResult> {
   return inTransaction((tx) =>
     withAttendanceSheetChangeBatch(
@@ -331,6 +348,9 @@ export async function putRecordSegments(
             superseded_segments: superseded,
             device_seconds: afterRecord.device_seconds,
             payable_seconds: after.payable_seconds.seconds,
+            // PD-654: the returning station that authorised this, when the caller resolved one.
+            // See `workflowEdit` above — this row is the only place that fact survives.
+            ...workflowEditAuditBlock(workflowEdit),
           },
           reason: writeCtx.reason ?? input.note ?? 'record segments replaced',
           reasonCodeId: input.reason_code_id,

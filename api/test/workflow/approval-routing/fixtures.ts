@@ -9,7 +9,7 @@ import { seedChainFixture, type SeedChainStationOption } from '../../fixtures/p6
 export async function seedRoutingWorld(
   app: TestApp,
   dates: string[] = ['2026-09-01'],
-  options: { clientFinal?: boolean; n?: number } = {},
+  options: { clientFinal?: boolean; n?: number; attendedSegmentSeconds?: number } = {},
 ) {
   const n = options.n ?? 1
   const org = await seedOrgFixture({ n })
@@ -31,6 +31,18 @@ export async function seedRoutingWorld(
       entryDate,
       payableSeconds: 28_800,
       deviceSeconds: 28_800,
+      // PD-673 R8 / BR-16: the paste ceiling is the day's EFFECTIVE SEGMENT seconds, not
+      // `device_seconds`. A totals-only row has no pairs, so its ceiling is 0 and every paste
+      // above it is a «raise» that must carry a note. Post-cut-over (every row segment-backed)
+      // the real shape of an attended 8 h day is ONE `supervisor_typed` pair.
+      //
+      // OPT-IN, NOT THE DEFAULT: `x-changes`' D7 counts `punch_pair` rows after a 500-badge
+      // import and asserts one per worker, and a seeded pair on this world's own contract is
+      // counted there too. A default would make that 501 and quietly change another lane's
+      // assertion; a spec that needs a segment base asks for one.
+      ...(options.attendedSegmentSeconds === undefined
+        ? {}
+        : { segmentSeconds: options.attendedSegmentSeconds }),
     })
     const sheet = await seedDailySheetFixture({
       departmentId: org.openDepartmentId,

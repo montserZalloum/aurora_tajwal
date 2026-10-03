@@ -14,12 +14,13 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
-import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { createAuthService, type ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
-import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
+import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
+import { mayEditViaWorkflow, workflowEditAuditBlock } from '../workflow-edit-authority.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
 import { composeFromTo } from '../offline/offline-capture.js'
@@ -1291,6 +1292,31 @@ export async function postAdjustment(
         const fromSeconds = pre.adjustments.at(-1)?.running_seconds.seconds ?? pre.rounding.to.seconds
 
         const adjustmentId = ulid()
+        // PD-654: the RETURNED AUTHORITY for this adjustment, when the caller is here on one.
+        //
+        // WS-D1 pointed the paste's bare-number door here instead of `GridService.adjust`, and
+        // that function's `workflowEditAudit` — the one place a returned station holder's
+        // `instance_id`/`cycle` reached the audit trail — stayed behind in the old door. So a
+        // middle station holder returning a sheet to edit a day produced an adjustment row
+        // indistinguishable from one made by anyone else holding the permission.
+        //
+        // Resolved HERE rather than passed in, on `manual-entry.service.ts`'s own terms: a
+        // principal that already holds `attendance.adjustment.create` needs no grant and gets no
+        // stamp, so the ordinary privileged caller is byte-identical to before, while the
+        // returned holder's edit now carries the station it came from.
+        const grant: WorkflowEditAudit | null = createAuthService().can(
+          scopeCtx.principal,
+          'attendance.adjustment.create',
+        )
+          ? null
+          : await mayEditViaWorkflow({
+              tx,
+              legalEntityId,
+              contractId: before.employment_contract_id,
+              entryDate: before.entry_date,
+              actorId: writeCtx.actorId,
+              realm: writeCtx.realm,
+            })
         const { rows: inserted } = await tx.query<{ at: Date }>(
           `INSERT INTO attendance_adjustment
              (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note,
@@ -1325,6 +1351,8 @@ export async function postAdjustment(
             to_seconds: requestedTo,
             payable_seconds: { seconds: trace.payable_seconds.seconds },
             override_id: input.override_id,
+            // PD-654: the station that authorised this edit, when there was one.
+            ...workflowEditAuditBlock(grant),
           },
           reason: writeCtx.reason ?? input.note ?? `adjustment posted: ${input.kind}`,
           reasonCodeId: input.reason_code_id,
