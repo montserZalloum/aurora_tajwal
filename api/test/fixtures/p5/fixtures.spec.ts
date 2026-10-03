@@ -115,6 +115,15 @@ describe('p5 fixtures · the month composes with the landed phase-4 runner', () 
         WHERE person_id = $1 AND entry_date = ANY($2::date[])`,
       [month.person.id, EID_2026],
     )
+    // ⚠ CROSS-LANE DEPENDENCY, LANE F4 — THIS ASSERTION IS FAILING UNTIL F4 LANDS.
+    //
+    // It is left asserting the product's INTENDED behaviour, not the current one, on purpose:
+    // `ph_allowance` is still priced from a zero-hour record (`sources/roster-comparison.ts:66`),
+    // and R10 removed the only such records from this fixture. F4's option (a) takes the
+    // holiday ALLOWANCE off the roster's holiday dates instead, which is what makes this pass
+    // again. Asserting 0 here would enshrine the regression as the expectation and hand F4 a
+    // test that has to be read backwards; leaving it true keeps the failure legible as the
+    // missing reader rather than as a wrong fixture.
     expect(Number(rows[0]?.ph ?? '0')).toBeGreaterThan(0)
   })
 })

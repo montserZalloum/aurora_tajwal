@@ -163,11 +163,14 @@ function mayPlans(a: ContractRow, b: ContractRow): TimedPlan[] {
 
 /** The July JPMC half: a small span of segments inside JPMC-D01's own roster work days. */
 function julyPlans(jpmc: ContractRow): TimedPlan[] {
+  // 08:00 → 16:00 IS the 8 h the roster asked for, and the two have to agree:
+  // `punch_pair_duration_is_exact` CHECKs `duration_seconds` against the instants, so a
+  // window and a length written by hand drift apart the moment one of them is edited.
   return ['2026-07-12', '2026-07-13', '2026-07-14'].map((entryDate) => ({
     contract: jpmc,
     entryDate,
     inAt: `${entryDate}T08:00:00+03:00`,
-    outAt: `${entryDate}T20:00:00+03:00`,
+    outAt: `${entryDate}T16:00:00+03:00`,
     durationSeconds: ORDINARY_DAY_SECONDS,
   }))
 }
@@ -261,10 +264,10 @@ async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<voi
        SELECT r.id, r.person_id, r.contract_id, r.site_id, r.department_id, r.entry_date::date,
               r.payable_seconds, r.payable_seconds, 'يدوي', NULL, r.punch_pair_id,
               r.manual_in_at::timestamptz, r.manual_out_at::timestamptz, false,
-              r.captured_at::timestamptz, $10, r.captured_at::timestamptz,
+              r.captured_at::timestamptz, $12, r.captured_at::timestamptz,
               r.captured_at::timestamptz
          FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::date[],
-                     $7::int[], $8::text[], $9::timestamptz[], $10::timestamptz[])
+                     $7::int[], $8::text[], $9::timestamptz[], $10::timestamptz[], $11::timestamptz[])
               AS r(id, person_id, contract_id, site_id, department_id, entry_date,
                    payable_seconds, punch_pair_id, manual_in_at, manual_out_at, captured_at)
        -- RE-012/0724, same reasoning as p3/month.ts's loader: a re-seed's row already
@@ -285,6 +288,7 @@ async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<voi
         pairIds,
         manualInAts,
         manualOutAts,
+        capturedAts,
         SEED_ACTOR,
       ],
     )
