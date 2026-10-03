@@ -193,6 +193,18 @@ export async function countPatternAndWorked(
     }
   }
 
+  // PD-673 R10 — VERDICT: NO CHANGE, AND THE NUMERATOR LOSES NOTHING. Both arms of this
+  // walk were already counting WORKED days rather than RECORDED days, which is why the day
+  // states that R10 deletes do not shrink it:
+  //   · the classified arm asks for `basic_seconds > 0`, and a typed-zero record's
+  //     classification has `basic_seconds = 0` — it was never in this numerator;
+  //   · the fallback arm asks for `payable_seconds > 0`, and a typed-zero record is 0 for the
+  //     same reason.
+  // So a work day with no attendance contributed nothing before and contributes nothing now.
+  // What changes is only WHERE the day came from, and for this reader that is unobservable.
+  // A reduced day — segments that exist but whose payable an adjustment cut to 0 (R10) — is
+  // also correctly still excluded: it is a REDUCED DAY, not a full one, and this ratio has
+  // always wanted worked days.
   const worked =
     (anyClassified.rows[0]?.n ?? 0) > 0
       ? classified

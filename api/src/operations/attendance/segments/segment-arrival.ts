@@ -212,41 +212,63 @@ export async function decideHeldOrEffective(
   }
 
   // A SECOND EXISTENCE TEST, AND IT IS NOT A FALLBACK — IT IS THE PRE-CUT-OVER SHAPE OF THE
-  // SAME LAW. A supervisor who ACCEPTS a roster suggestion is sent a `seconds` body and
-  // re-walked against the server's fresh suggestion (`manual-entry.service.ts:551-558`), so
-  // the approved attendance that day is a TOTAL with no clocks behind it and therefore NO
-  // `punch_pair` at all: there is no interval for the operator above to compare against, and
-  // asking whether a 10:00→14:00 device pair «overlaps» 12 approved hours is not a question
-  // the data can answer.
+  // SAME LAW, and post-cut-over it is DEAD. A supervisor who ACCEPTS a roster suggestion used
+  // to be sent a `seconds` body and re-walked against the server's fresh suggestion
+  // (`manual-entry.service.ts:551-558`), so the approved attendance that day was a TOTAL with
+  // no clocks behind it and therefore NO `punch_pair` at all: there was no interval for the
+  // operator above to compare against, and asking whether a 10:00→14:00 device pair «overlaps»
+  // 12 approved hours is not a question the data could answer.
   //
-  // The arrival is therefore not PROVEN admissible, and L-1's rule is «keep both, detect the
-  // conflict, never add the hours, never change pay silently, open a clear review». Losing
-  // the approved 12 h to a Σ recompute is exactly the silent change L-1 forbids, so a device
-  // pair arriving on a day whose approved attendance is a clock-less total is HELD.
+  // The arrival was therefore not PROVEN admissible, and L-1's rule is «keep both, detect the
+  // conflict, never add the hours, never change pay silently, open a clear review». Losing the
+  // approved 12 h to a Σ recompute is exactly the silent change L-1 forbids, so a device pair
+  // arriving on a day whose approved attendance is a clock-less total was HELD.
+  //
+  // PD-673 R10 REMOVES THAT SHAPE: an accepted suggestion or a typed entry is now SEGMENTS
+  // (`origin` typed/accepted), so the operator above compares the arriving pair against real
+  // intervals and L-1 HOLDS THROUGH SEGMENTS — which is the branch that runs from the cut-over
+  // on, and the one `segment-arrival.spec.ts` witnesses with the cut-over set. `times_unknown`
+  // is false on every row from the cut-over on, so the probe below matches nothing.
+  //
+  // IT IS KEPT ANYWAY, AND IT CANNOT LOOSEN ANYTHING. It is gated on the cut-over so that
+  // `arrivingPairDecision` is a pure function of the DATA, not of when it happened to run —
+  // a legacy row must still be held while a legacy row exists. Every arm of this function is
+  // «held» or «not held»; this one can only ADD a hold, never remove one, so a stale probe
+  // could at worst hold a pair one day longer and never let a conflict through.
   //
   // `NOT EXISTS … effective pair on this contract-day` is what stops this from firing on a day
   // that DOES have segments: a record whose hours come from real segments is already answered
   // by the operator above, and holding a second device pair on a mixed-origin day would refuse
   // the legitimate §15.2 row.
-  const { rows: approvedTotal } = await tx.query<{ id: string; device_seconds: number; source_flag: string }>(
-    `SELECT ar.id, ar.device_seconds, ar.source_flag
-       FROM attendance_record ar
-      WHERE ar.person_id = $1
-        AND ar.employment_contract_id = $2
-        AND ar.entry_date = $3::date
-        AND ar.device_seconds > 0
-        AND ar.times_unknown
-      AND NOT EXISTS (
-            SELECT 1 FROM punch_pair p
-             WHERE p.person_id = ar.person_id
-               AND p.employment_contract_id = ar.employment_contract_id
-               AND p.entry_date = ar.entry_date
-               AND ${effectiveSegmentPredicate('p', 2)}
-               AND ${effectiveSegmentPredicateForDay('p')}
-          )
-      LIMIT 1`,
-    [arriving.personId, arriving.contractId, arriving.entryDate],
+  // A MISSING ROW IS THE PRE-CUT-OVER ANSWER, exactly as in payroll's `ssDayCount`. The
+  // single-row cut-over table is a business table, so an emptied table (a test's `truncateAll`)
+  // must not be read as «the cut-over is on» — that would silently drop the legacy hold.
+  const { rows: cutoverRows } = await tx.query<{ segments_required_from: string | null }>(
+    `SELECT segments_required_from::text AS segments_required_from
+       FROM attendance_segment_cutover WHERE id`,
   )
+  const preCutOverShape = (cutoverRows[0]?.segments_required_from ?? null) === null
+  const { rows: approvedTotal } = preCutOverShape
+    ? await tx.query<{ id: string; device_seconds: number; source_flag: string }>(
+        `SELECT ar.id, ar.device_seconds, ar.source_flag
+           FROM attendance_record ar
+          WHERE ar.person_id = $1
+            AND ar.employment_contract_id = $2
+            AND ar.entry_date = $3::date
+            AND ar.device_seconds > 0
+            AND ar.times_unknown
+          AND NOT EXISTS (
+              SELECT 1 FROM punch_pair p
+               WHERE p.person_id = ar.person_id
+                 AND p.employment_contract_id = ar.employment_contract_id
+                 AND p.entry_date = ar.entry_date
+                 AND ${effectiveSegmentPredicate('p', 2)}
+                 AND ${effectiveSegmentPredicateForDay('p')}
+            )
+          LIMIT 1`,
+        [arriving.personId, arriving.contractId, arriving.entryDate],
+      )
+    : { rows: [] as { id: string; device_seconds: number; source_flag: string }[] }
   const total = approvedTotal[0]
   if (total) {
     const itemId = await raiseSegmentConflictAgainstApprovedTotal(tx, arriving, row, total)

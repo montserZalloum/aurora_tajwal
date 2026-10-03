@@ -42,6 +42,10 @@ import { useDepartmentsOfSites, useSites } from '../../api/org'
 import { Name } from '../../ui/Name'
 import { fmtDate, MONTHS_AR } from '../../lib/format'
 import { currentPeriod, periodParts, shiftPeriod } from '../../lib/business-date'
+import {
+  CLASSIFICATION_GAP_LABEL_AR,
+  CLASSIFICATION_GAP_TONE_AR,
+} from '../../lib/classification-gap-label'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, usePage } from '../../api/query-plumbing'
 import { useMe } from '../../api/auth'
@@ -504,7 +508,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'gap',
       header: 'التصنيف',
-      render: (gap) => <Badge tone={gap.gap === 'missing' ? 'amber' : 'red'}>{gap.gap === 'missing' ? 'ناقص' : 'قديم'}</Badge>,
+      // PD-673 R10: three kinds, not two — the shared map, because a two-way ternary labels an
+      // unassessed DAY «قديم», which is a different problem entirely (see
+      // `lib/classification-gap-label.ts`).
+      render: (gap) => (
+        <Badge tone={CLASSIFICATION_GAP_TONE_AR[gap.gap]}>{CLASSIFICATION_GAP_LABEL_AR[gap.gap]}</Badge>
+      ),
+    },
+    {
+      // The server's per-row instruction for an unassessed day: this person, this date, and the
+      // two things that can be done about it. Shown rather than re-derived, so payroll and
+      // billing cannot tell an operator two different things about the same day.
+      key: 'action',
+      header: 'المطلوب',
+      render: (gap) =>
+        gap.message_ar ? (
+          <span className="text-[10px] text-amber-800">{gap.message_ar}</span>
+        ) : (
+          <span className="text-slate-400">—</span>
+        ),
     },
     {
       key: 'halt',

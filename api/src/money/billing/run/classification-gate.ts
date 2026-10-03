@@ -6,6 +6,11 @@ import {
   type ClassificationIncompleteDetails,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import {
+  legalEntityGateScope,
+  readUnassessedDayGaps,
+  unassessedDayMessageAr,
+} from '../../../operations/attendance/facts/unassessed-day-gaps.js'
 import { appPool } from '../../../platform/db/pool.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import type { BillingWriteContext } from './shared.js'
@@ -29,7 +34,20 @@ import type { BillingWriteContext } from './shared.js'
  * THE POPULATION IS THE RUN'S OWN RECORDS. Coverage is read over the candidates' contracts
  * and the billing month, then narrowed to the approved, in-scope records this run selects:
  * an unapproved record, or a record attributed to another work package, is not billed here
- * and does not hold this run.
+ * and does not hold this run. The PD-673 R10 day gaps are read over the same contracts over
+ * the same month, and are NOT narrowed to candidate records — a day with no record has no id
+ * to narrow by, and that is the whole reason it needs its own gap.
+ *
+ * ## PD-673 R10: A DAY THAT HAS NO RECORD IS NOW A GAP OF ITS OWN
+ * Before the cut-over, a day the person did not attend still produced a typed-zero record,
+ * and a record with no `day_classification` row was a missing-classification gap like any
+ * other. R10 deletes that row, so the finished rostered work day that nobody has decided
+ * about is invisible to a record-keyed check — and a billing run would then quietly price the
+ * period without it. The owner ruled (3 Oct 2026) that this is a LOUD REFUSAL, never a silent
+ * drop, so `readUnassessedDayGaps` adds it: `pending` and `not_assessed` work days, finished
+ * days only, exempt contract-days excluded (R13). A day RESOLVED as `absent` by the absence
+ * policy is not a gap — the policy is the decision — and neither are leave, rest or a public
+ * holiday, which never asked for attendance.
  *
  * The gate only reads. It does not reclassify (the import queue and the classification
  * sweep own that, PD-542) and has no override: nothing may be invoiced from a day whose
@@ -88,7 +106,19 @@ export async function readBillingClassificationGaps(
     [contractIds, from, to],
   )
   const gaps = rows.filter((row) => candidateIds.has(row.attendance_record_id))
-  if (gaps.length === 0) return null
+
+  // PD-673 R10 — the DAY gaps. 0408's function is record-keyed, and after the cut-over the day
+  // that most needs to be priced and the day that has no record at all are the same day. This
+  // is the loud refusal for it: the run stops, naming the person and the date, instead of
+  // billing the period as if the undecided day did not exist.
+  const dayGaps = await readUnassessedDayGaps(tx, legalEntityGateScope(entityId, to), {
+    legalEntityId: entityId,
+    contractIds,
+    from,
+    to,
+  })
+
+  if (gaps.length === 0 && dayGaps.length === 0) return null
 
   const missing = gaps.filter((gap) => gap.gap === 'missing').length
   const stale = gaps.length - missing
@@ -106,16 +136,31 @@ export async function readBillingClassificationGaps(
     missing,
     stale,
     halted,
-    gaps: shown.map((gap) => ({
-      contract: gap.employment_contract_id,
-      attendance_record_id: gap.attendance_record_id,
-      person_name_ar: people.get(gap.employment_contract_id)?.person_name_ar ?? null,
-      job_no: people.get(gap.employment_contract_id)?.job_no ?? null,
-      date: gap.entry_date,
-      gap: gap.gap,
-      halt: gap.halt,
-    })),
-    total_gaps: gaps.length,
+    // Day gaps ride in the same list as the record gaps, so one refusal carries every reason
+    // the run cannot proceed and the operator fixes them in one pass. The record count stays
+    // the record count — a day with no record is not a record, and must not be counted as one.
+    unassessed_days: dayGaps.length,
+    gaps: [
+      ...shown.map((gap) => ({
+        contract: gap.employment_contract_id,
+        attendance_record_id: gap.attendance_record_id,
+        person_name_ar: people.get(gap.employment_contract_id)?.person_name_ar ?? null,
+        job_no: people.get(gap.employment_contract_id)?.job_no ?? null,
+        date: gap.entry_date,
+        gap: gap.gap,
+        halt: gap.halt,
+      })),
+      ...dayGaps.slice(0, Math.max(0, GAP_DETAIL_LIMIT - shown.length)).map((gap) => ({
+        contract: gap.employment_contract_id,
+        person_name_ar: gap.person_name_ar,
+        job_no: gap.job_no,
+        date: gap.date,
+        gap: 'unassessed_day' as const,
+        halt: null,
+        message_ar: unassessedDayMessageAr(gap),
+      })),
+    ],
+    total_gaps: gaps.length + dayGaps.length,
     scope: scopeDetails(scope, period),
   }
 }

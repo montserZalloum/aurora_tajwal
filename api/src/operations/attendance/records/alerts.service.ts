@@ -167,6 +167,17 @@ async function personDay(
     // the COALESCE above reads NULL) — never merely `times_unknown` alone.
     // PD-240: `false` only when EVERY contributor supplies BOTH instants — an open pair (out_at
     // NULL) degrades the check exactly as a missing in_at does.
+    //
+    // PD-673 R10 — VERDICT: NO CHANGE. `contributionsFor` already reads its instants through
+    // `effectiveSegmentPredicateForDay`, so post-cut-over they come from real IN/OUT segments
+    // and `times_unknown` is `false` on every row: the `times_unknown ||` arm is the
+    // pre-cut-over shape of what `in_at === null || out_at === null` already says, and both
+    // arms now agree. The `rows.length === 0` early return is also right after the cut-over: a
+    // day state (absent, leave, rest, holiday, exempt) has no record, so it contributes no
+    // seconds and raises nothing — which is correct, because both thresholds here are about an
+    // IMPOSSIBLE SPAN of attendance, and a span needs attendance. A day with no attendance is
+    // not an over-16h day, and its undecidedness is spoken for by the PD-673 R10 day gap in
+    // the payroll and billing gates, not by an alert.
     const degraded = rows.some((row) => row.times_unknown || row.in_at === null || row.out_at === null)
 
     const contributions: PersonDayContribution[] = rows.map((row) => ({

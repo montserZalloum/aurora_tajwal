@@ -30,6 +30,18 @@ import type { CycleWindowBreachDetector } from '../index.js'
  * `cycle_window_breach` is registered in 0500:87 and is NOT a close blocker by default
  * (spec §3 lists the blocking kinds and this is not among them). When no `queue_sla` rule
  * resolves (an in-process probe) the honest all-null shape is written, never a guess.
+ *
+ * ## PD-673 R10: A DAY WITH NO RECORD CANNOT BREACH, AND THAT IS THE POINT
+ * This detector asks «was attendance recorded outside the declared window?» — a question
+ * about EVIDENCE, not about the person. After the cut-over the days that produce no record are
+ * day states (R10): absent, leave, rest, holiday, exempt. None of them is late attendance, so
+ * none of them is a breach, and the narrowing is correct rather than a gap in coverage.
+ *
+ * The case that would worry me is a device pair arriving late and never becoming a record. It
+ * is already covered elsewhere and not by this detector: a file arriving after the window stays
+ * UNATTRIBUTED (PD-565) and is parked as evidence, which is the correct outcome for a closed
+ * period — the money question «is this day in this cycle?» is answered by the day gap in
+ * `run/service.ts` instead, naming the day rather than a record. No change is made here.
  */
 
 async function slaForEntity(tx: Tx, legalEntityId: string): Promise<QueueItemSla> {

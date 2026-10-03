@@ -156,6 +156,52 @@ describe('P-2 classification refusal and override (PD-542 · plan §E)', () => {
       .toBe(`/payroll/close?department=${DEPARTMENT_ID}&period=${PERIOD}`)
   })
 
+  it('PD-673 R10: an unassessed DAY renders as its own kind with the server instruction, not as «قديم»', async () => {
+    // The regression this pins: the screen used to render `gap === 'missing' ? 'ناقص' : 'قديم'`,
+    // so the third kind fell through to «قديم» — «stale», which is a different problem (an
+    // out-of-date classification) and tells the operator nothing about the undecided day.
+    serveBase({ start: {
+      status: 409,
+      body: {
+        code: 'ClassificationIncomplete',
+        message_ar: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب',
+        message_en: 'classification is incomplete',
+        details: {
+          missing: 0,
+          stale: 0,
+          halted: 0,
+          unassessed_days: 1,
+          gaps: [{
+            contract: '01EMPLOYMENTCONTRACT000001',
+            person_name_ar: 'سلمى الحسن',
+            job_no: 'JOB-104',
+            date: '2026-09-04',
+            gap: 'unassessed_day',
+            halt: null,
+            message_ar: 'سلمى الحسن بتاريخ 2026-09-04: يوم دوام بلا حضور وبلا سياسة غياب تساويه: سجّل الحضور أو فعّل سياسة الغياب ثم أعد الحساب',
+          }],
+          total_gaps: 1,
+          scope: { accounting_period_id: PERIOD_ID, pay_cycle_id: null },
+        },
+        trace_id: 'TRACE-PD542-1',
+      },
+    } })
+    mount()
+    await startMonthlyRun()
+
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.classificationRefusal)).toBeTruthy())
+    expect(document.body.textContent).toContain('يوم دوام لم يُحسم')
+    expect(
+      document.body.textContent,
+      'the refusal must carry the per-row instruction, or the operator is told what is wrong ' +
+        'and not what to do',
+    ).toContain('سجّل الحضور أو فعّل سياسة الغياب')
+    expect(
+      document.body.textContent?.includes('قديم'),
+      'the unassessed day must not be labelled stale — that is a different problem',
+    ).toBe(false)
+  })
+
   it('renders person-day names, job number, date and contracts for the non-overridable overlap 409', async () => {
     serveBase({ start: {
       status: 409,

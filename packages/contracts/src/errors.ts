@@ -817,6 +817,13 @@ export type ClassificationIncompleteDetails = {
   missing: number
   stale: number
   halted: number
+  /**
+   * PD-673 R10: how many of the gaps are UNASSESSED DAYS rather than records — finished
+   * rostered work days with no record whose day-facts state is `pending` or `not_assessed`.
+   * Counted separately because there is no record id to name, and because the operator's two
+   * remedies differ (record attendance, or resolve the day / configure the absence policy).
+   */
+  unassessed_days?: number
   gaps: Array<{
     contract: string
     /** Billing's refusal names the record; payroll's names the contract-day. */
@@ -824,8 +831,18 @@ export type ClassificationIncompleteDetails = {
     person_name_ar: string | null
     job_no: string | null
     date: string
-    gap: 'missing' | 'stale'
+    /**
+     * `missing` / `stale` are RECORD gaps (0408). `unassessed_day` is the PD-673 R10 day gap:
+     * a finished rostered work day with no attendance record at all, which post-cut-over no
+     * record-keyed check can see.
+     */
+    gap: 'missing' | 'stale' | 'unassessed_day'
     halt: Record<string, unknown> | null
+    /**
+     * `unassessed_day` gaps only: the one-line operator instruction naming this person and
+     * this date, so the UI can render «what to do» per row without re-deriving the day state.
+     */
+    message_ar?: string
   }>
   total_gaps: number
   scope?: Record<string, string | null>
@@ -833,12 +850,12 @@ export type ClassificationIncompleteDetails = {
 
 const CLASSIFICATION_INCOMPLETE_MESSAGES = {
   payroll: {
-    ar: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف سجلات الحضور',
-    en: 'payroll run start refused because classification coverage is incomplete',
+    ar: 'لا يمكن بدء الرواتب قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب',
+    en: 'payroll run start refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy',
   },
   billing: {
-    ar: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف سجلات الحضور',
-    en: 'billing run refused because classification coverage is incomplete',
+    ar: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب',
+    en: 'billing run refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy',
   },
 } as const
 

@@ -107,6 +107,28 @@ function canonicalRow(row: SheetSnapshotRow): readonly unknown[] {
   ]
 }
 
+/** The position of `times_unknown` inside the frozen v1 row, so the v2 row stays one edit. */
+const TIMES_UNKNOWN_INDEX = 8
+
+/**
+ * v2's row, and the ONLY difference from `canonicalRow` above: `times_unknown` is GONE.
+ *
+ * PD-673 R10 — after the cut-over an approved TOTAL with no clocks behind it does not exist,
+ * so `times_unknown` is `false` on every row of every environment by the time v2 is computed.
+ * Hashing a column that is constant is not harmless, it is misleading: a future `true` could
+ * only mean a pre-cut-over shape had leaked into a post-cut-over sheet, and a fingerprint that
+ * carried the column would treat that leak as ordinary content and stay approved. The field
+ * stays on `SheetSnapshotRow` because v1 still reads it (§23.1: «v1 stays computable; stored
+ * approvals compare against v1») and v1 must not change by one byte.
+ *
+ * `first_in_at` / `last_out_at` STAY: `loadDailySheetSnapshot` computes them from effective
+ * segments (`effectiveSegmentPredicateForDay`), so they are segment-backed post-cut-over and
+ * still carry information.
+ */
+function canonicalRowV2(row: SheetSnapshotRow): readonly unknown[] {
+  return canonicalRow(row).filter((_value, index) => index !== TIMES_UNKNOWN_INDEX)
+}
+
 /** The version `buildSheetFingerprint` writes, and the only one new approvals carry. */
 export const SHEET_FINGERPRINT_VERSION = 2
 
@@ -133,11 +155,11 @@ export function buildSheetFingerprintV1(rows: readonly SheetSnapshotRow[]): stri
     .digest('hex')
 }
 
-/** v2: the v1 material plus each record's open `segment_conflict` ids, behind a version tag. */
+/** v2: the v1 material minus `times_unknown`, plus each record's open `segment_conflict` ids. */
 export function buildSheetFingerprint(rows: readonly SheetSnapshotRow[]): string {
   const material = JSON.stringify([
     SHEET_FINGERPRINT_VERSION,
-    orderedRows(rows).map((row) => [...canonicalRow(row), [...(row.open_segment_conflict_ids ?? [])]]),
+    orderedRows(rows).map((row) => [...canonicalRowV2(row), [...(row.open_segment_conflict_ids ?? [])]]),
   ])
   return `v${SHEET_FINGERPRINT_VERSION}:${createHash('sha256').update(material).digest('hex')}`
 }

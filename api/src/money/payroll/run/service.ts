@@ -38,6 +38,11 @@ import {
   readClassificationCoverage,
   readClassificationCoverageGaps,
 } from '../../../operations/classification/index.js'
+import {
+  legalEntityGateScope,
+  readUnassessedDayGaps,
+  unassessedDayMessageAr,
+} from '../../../operations/attendance/facts/unassessed-day-gaps.js'
 import { computeRun, ensureActor, markRunFailed, notifyRunFinished } from './compute.js'
 import {
   computeInputsHash,
@@ -427,6 +432,8 @@ async function applyClassificationOverride(args: {
   ruleSetVersion: number
   contractIds: string[]
   coverage: Awaited<ReturnType<typeof readClassificationCoverage>>['coverage']
+  /** PD-673 R10 — unassessed work days waived with the record gaps, recorded for the audit. */
+  unassessedDays: number
   reasonCodeId: string
   input: NonNullable<StartPayrollRunInput['classification_override']>
   ctx: WriteContext
@@ -441,6 +448,7 @@ async function applyClassificationOverride(args: {
     missing: args.coverage.missing,
     stale: args.coverage.stale,
     halted: args.coverage.halted,
+    unassessed_days: args.unassessedDays,
     contract_ids: args.contractIds,
   }
   const overrideId = ulid()
@@ -453,8 +461,8 @@ async function applyClassificationOverride(args: {
       overrideId,
       args.legalEntityId,
       JSON.stringify(subjectRef),
-      JSON.stringify({ decision: 'classification_incomplete', missing: args.coverage.missing, stale: args.coverage.stale }),
-      JSON.stringify({ decision: 'classification_gaps_waived', missing: args.coverage.missing, stale: args.coverage.stale }),
+      JSON.stringify({ decision: 'classification_incomplete', missing: args.coverage.missing, stale: args.coverage.stale, unassessed_days: args.unassessedDays }),
+      JSON.stringify({ decision: 'classification_gaps_waived', missing: args.coverage.missing, stale: args.coverage.stale, unassessed_days: args.unassessedDays }),
       args.reasonCodeId,
       note,
       args.ctx.actorId,
@@ -719,21 +727,50 @@ export function createPayrollRunService(dependencies: {
             throw refusal
           }
           if (approvalBlocker) throw new BlockingItems({ items: [approvalBlocker] })
-          const totalGaps = classified.coverage.missing + classified.coverage.stale
+          // PD-673 R10 — the DAY gaps join the record gaps in this ONE check, so a finished
+          // rostered work day with no record and no decision about it stops payroll exactly the
+          // way a missing classification does, and is waived by the SAME PD-542 override under
+          // the same reason code. The override's behaviour is deliberately unchanged: it still
+          // asks for a reason, still requires `payroll.run.override_classification`, and still
+          // records the waived counts in the override row (now including the day count).
+          const dayGaps = await readUnassessedDayGaps(
+            tx,
+            legalEntityGateScope(scope.legalEntityId, classified.window.to),
+            {
+              legalEntityId: scope.legalEntityId,
+              contractIds: classified.contractIds,
+              from: classified.window.from,
+              to: classified.window.to,
+            },
+          )
+          const totalGaps =
+            classified.coverage.missing + classified.coverage.stale + dayGaps.length
           if (totalGaps > 0) {
             const gapPeople = await readPayrollClassificationGapPeople(tx, scope.legalEntityId, classified.gaps)
             const refusalDetails: ClassificationIncompleteDetails = {
               missing: classified.coverage.missing,
               stale: classified.coverage.stale,
               halted: classified.coverage.halted,
-              gaps: classified.gaps.map((gap) => ({
-                contract: gap.employment_contract_id,
-                person_name_ar: gapPeople.get(gap.employment_contract_id)?.person_name_ar ?? null,
-                job_no: gapPeople.get(gap.employment_contract_id)?.job_no ?? null,
-                date: gap.entry_date,
-                gap: gap.gap,
-                halt: gap.halt,
-              })),
+              unassessed_days: dayGaps.length,
+              gaps: [
+                ...classified.gaps.map((gap) => ({
+                  contract: gap.employment_contract_id,
+                  person_name_ar: gapPeople.get(gap.employment_contract_id)?.person_name_ar ?? null,
+                  job_no: gapPeople.get(gap.employment_contract_id)?.job_no ?? null,
+                  date: gap.entry_date,
+                  gap: gap.gap,
+                  halt: gap.halt,
+                })),
+                ...dayGaps.map((gap) => ({
+                  contract: gap.employment_contract_id,
+                  person_name_ar: gap.person_name_ar,
+                  job_no: gap.job_no,
+                  date: gap.date,
+                  gap: 'unassessed_day' as const,
+                  halt: null,
+                  message_ar: unassessedDayMessageAr(gap),
+                })),
+              ],
               total_gaps: totalGaps,
               scope: {
                 accounting_period_id: scope.accountingPeriodId,
@@ -798,6 +835,7 @@ export function createPayrollRunService(dependencies: {
               ruleSetVersion: ruleSet.version,
               contractIds: classified.contractIds,
               coverage: classified.coverage,
+              unassessedDays: dayGaps.length,
               reasonCodeId,
               input: input.classification_override,
               ctx,
