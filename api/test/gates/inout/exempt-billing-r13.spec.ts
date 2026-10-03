@@ -223,6 +223,110 @@ describe('PD-673 R13 · a fixed-pay exempt contract is never billed from attenda
   })
 })
 
+describe('PD-673 R13 · the lump_sum branch: a monthly price has never been proven to fire', () => {
+  it('writes a lump_sum line for a uom=month price-list item, once per contract × item × period', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    await asBillingSubject(world)
+    await flagContractJobTitleAsBillingTitle(world)
+
+    // The WS-A spike found 0 `uom = 'month'` items anywhere in dev / fresh / QA, and said
+    // `lump_sum` «emits nothing today and needs a first-run proof before WS-F relies on it».
+    // This is that proof, and it is the R13 (1) branch: a monthly price bills the existing
+    // `lump_sum` line and needs no attendance at all — so this world writes NO record and
+    // still expects a charge.
+    const { rows: pointerRows } = await ownerPool().query<{
+      legal_entity_id: string
+      commercial_contract_id: string
+      code: string
+    }>(
+      `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id, pl.code
+         FROM employment_contract ec
+         JOIN work_package wp ON wp.id = ec.work_package_id
+         JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+         JOIN price_list pl ON pl.id = cc.price_list_id
+        WHERE ec.id = $1`,
+      [world.contractId],
+    )
+    const pointer = pointerRows[0]
+    if (pointer === undefined) throw new Error('lump_sum proof: the contract has no price-list pointer')
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, status, valid_from, created_by)
+       VALUES ('r13-lump-list', $1, $2, $3, 'active', $4::date, 'r13-spec')`,
+      [pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
+    )
+    const { rows: titleRows } = await ownerPool().query<{
+      billing_title_id: string | null
+      grade_id: string | null
+    }>(
+      `SELECT ec.grade_id, CASE
+                WHEN ec.billing_title_id IS NOT NULL THEN ec.billing_title_id
+                WHEN jt.is_billing_title THEN ec.job_title_id
+                ELSE NULL
+              END AS billing_title_id
+         FROM employment_contract ec
+         JOIN job_title jt ON jt.id = ec.job_title_id
+        WHERE ec.id = $1`,
+      [world.contractId],
+    )
+    const titleId = titleRows[0]?.billing_title_id
+    const gradeId = titleRows[0]?.grade_id
+    if (titleId == null) throw new Error('lump_sum proof: no billing title to price')
+    // The `lump_sum` read selects the monthly item by LIST and uom, not by grade, so the cell
+    // only needs the one the contract carries to satisfy `price_list_item.grade_id`.
+    if (gradeId == null) throw new Error('lump_sum proof: the contract has no grade for the price cell')
+    await ownerPool().query(
+      `INSERT INTO price_list_item
+         (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom, unconfirmed)
+       VALUES ('r13-lump-item', 'r13-lump-list', $1, $2, 'regular', '900.0000', 'month', false)`,
+      [titleId, gradeId],
+    )
+
+    const { rows: before } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM attendance_record WHERE employment_contract_id = $1`,
+      [world.contractId],
+    )
+    expect(before[0]?.count, 'R13 (1) — a monthly price bills a lump sum and needs NO attendance').toBe(0)
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+
+    const { rows } = await ownerPool().query<{
+      source_kind: string
+      uom: string
+      quantity: string | null
+      unit_rate: string | null
+      classification_source: string
+      quantity_basis: string
+      status: string
+    }>(
+      `SELECT source_kind, uom, quantity, unit_rate, classification_source, quantity_basis, status
+         FROM billing_line
+        WHERE commercial_contract_id = $1 AND source_kind = 'lump_sum' AND status <> 'void'`,
+      [pointer.commercial_contract_id],
+    )
+    expect(
+      rows,
+      'R13 (1) — a contract priced MONTHLY bills the existing `lump_sum` line, one per ' +
+        'contract × price-list item × period. No attendance is involved, which is the proof ' +
+        'that the branch fires at all',
+    ).toHaveLength(1)
+    expect(rows[0]?.uom).toBe('month')
+    expect(Number(rows[0]?.unit_rate)).toBe(900)
+    // A lump sum is a period charge for a period's service, not a measurement of hours, so
+    // its basis stays `actual_attendance`'s default: the enum's job is to say what the
+    // quantity IS, and a month is neither attendance nor rostered hours.
+    expect(rows[0]?.quantity_basis).toBe('actual_attendance')
+  })
+})
 /** The work package's commercial contract — the run's scope. */
 async function commercialContractOf(world: InoutWorld): Promise<string> {
   const { rows } = await ownerPool().query<{ commercial_contract_id: string }>(
