@@ -70,7 +70,7 @@ const EXEMPT_RULES = {
  * without the first the run has no subject to bill — the same two steps
  * `gates/inout/holiday-allowance.spec.ts` states for the same reason.
  */
-async function asBillingSubject(world: InoutWorld): Promise<void> {
+async function asBillingSubject(world: InoutWorld): Promise<string> {
   const { rows } = await ownerPool().query<{ work_package_id: string }>(
     `SELECT wp.id AS work_package_id
        FROM employment_contract ec
@@ -95,6 +95,7 @@ async function asBillingSubject(world: InoutWorld): Promise<void> {
       WHERE employment_contract_id = $1 AND period = $2`,
     [world.contractId, PERIOD],
   )
+  return workPackageId
 }
 
 /**
@@ -616,5 +617,109 @@ describe('PD-673 R13 · the roster_required charge is المطلوب, not attend
         'NOT leave-aware (its absence source is NoAbsences), so the deduction is this ' +
         'source own arithmetic, per day',
     ).toBe(after.required_seconds - deducted)
+  })
+})
+
+describe('PD-673 R13 · a re-run never rewrites history', () => {
+  it('leaves an INVOICED roster_required line untouched and records a changed roster as a correction', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    const workPackageId = await asBillingSubject(world)
+    await flagContractJobTitleAsBillingTitle(world)
+    await priceRegularHour(world, { uom: 'hour', rate: '2.5000' })
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+    const { rows: first } = await ownerPool().query<{ id: string; quantity_seconds: number }>(
+      `SELECT id, quantity_seconds FROM billing_line
+        WHERE employment_contract_id = $1 AND source_kind = 'roster_required' AND status = 'draft'`,
+      [world.contractId],
+    )
+    const originalId = first[0]?.id
+    expect(originalId, 'the first run prices the rostered hours as a draft').toBeTruthy()
+
+    // The client takes delivery: this line is now INVOICED and the client holds it. The
+    // invoice is drafted over the commercial contract and then issued, which is the
+    // two-step an operator follows — a draft is a proposal, only `issue` moves the lines.
+    const { createInvoiceService } = await import('../../../src/money/billing/index.js')
+    const { seedUser } = await import('../../fixtures/p0/index.js')
+    const issuer = await seedUser({ id: 'R13-ISSUER' })
+    const issuerContext = { ...CTX, actorId: issuer.id } as never
+    const commercialContractId = await commercialContractOf(world)
+    const draft = await createInvoiceService().createDraft(
+      {
+        commercial_contract_id: commercialContractId,
+        work_package_id: world.workPackageId,
+        period: PERIOD,
+      },
+      issuerContext,
+    )
+    await createInvoiceService().issue(draft.invoice.id, {}, issuerContext)
+    const { rows: invoiced } = await ownerPool().query<{ status: string; quantity_seconds: number }>(
+      `SELECT status, quantity_seconds FROM billing_line WHERE id = $1`,
+      [originalId],
+    )
+    expect(
+      invoiced[0]?.status,
+      'the original must be INVOICED, or the rest of this witness is theatre',
+    ).toBe('invoiced')
+    const invoicedQuantity = Number(invoiced[0]?.quantity_seconds ?? 0)
+
+    // The roster changes: the contract is employed for half the month, so المطلوب falls.
+    await ownerPool().query(
+      `UPDATE employment_contract SET effective_to = $2::date WHERE id = $1`,
+      [world.contractId, `${PERIOD}-15`],
+    )
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+
+    // 1. The invoiced line is UNTOUCHED — same status, same quantity. Not voided, not edited.
+    const { rows: after } = await ownerPool().query<{ status: string; quantity_seconds: number }>(
+      `SELECT status, quantity_seconds FROM billing_line WHERE id = $1`,
+      [originalId],
+    )
+    expect(
+      after[0]?.status,
+      'R-5 / §2.4 — an INVOICED line is never edited and never voided. The client holds this ' +
+        'document; the only honest way to move the number is a signed Δ beside it',
+    ).toBe('invoiced')
+    expect(Number(after[0]?.quantity_seconds)).toBe(invoicedQuantity)
+
+    // 2. And the movement IS recorded, as an adjustment against that exact line.
+    const { rows: corrections } = await ownerPool().query<{
+      adjusts_billing_line_id: string
+      quantity_seconds: number
+      source_kind: string
+      classification_source: string
+      quantity_basis: string
+    }>(
+      `SELECT adjusts_billing_line_id, quantity_seconds, source_kind, classification_source,
+              quantity_basis
+         FROM billing_line
+        WHERE employment_contract_id = $1 AND source_kind = 'adjustment' AND status <> 'void'`,
+      [world.contractId],
+    )
+    expect(
+      corrections,
+      '§12.4 «Corrections compare against a fresh projection, not attendance» — a changed ' +
+        'roster on an already-invoiced contract must be visible as a correction, not swallowed ' +
+        'by a silent skip',
+    ).toHaveLength(1)
+    expect(corrections[0]?.adjusts_billing_line_id).toBe(originalId)
+    expect(
+      Number(corrections[0]?.quantity_seconds),
+      'a shorter employment window charges FEWER hours, so the Δ is negative',
+    ).toBeLessThan(0)
+    expect(corrections[0]?.classification_source).toBe('roster_required')
+    expect(corrections[0]?.quantity_basis).toBe('roster_required_hours')
   })
 })

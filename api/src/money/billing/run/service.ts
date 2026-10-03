@@ -1965,15 +1965,28 @@ async function createAdditionalLines(
     // the month is billed as exempt. `loadAttendance` excluded its records, so this is the
     // ONLY thing that can bill it.
     if (!(await isFixedPayExempt(contractId, `${period}-01`))) continue;
-    const alreadyInvoiced = await tx.query(
-      `SELECT 1 FROM billing_line
+    const alreadyInvoiced = await tx.query<{
+      id: string
+      quantity_seconds: number | null
+      person_id: string | null
+      employment_contract_id: string | null
+      work_package_id: string | null
+      department_id: string | null
+      billing_title_id: string | null
+      grade_id: string | null
+      price_list_item_id: string | null
+      uom: string
+    }>(
+      `SELECT id, quantity_seconds, person_id, employment_contract_id, work_package_id,
+              department_id, billing_title_id, grade_id, price_list_item_id, uom
+         FROM billing_line
         WHERE legal_entity_id = $1 AND employment_contract_id = $2
           AND source_kind = 'roster_required' AND period_of_work = $3
           AND adjusts_billing_line_id IS NULL AND status = 'invoiced'
         LIMIT 1`,
       [entityId, contractId, period],
     );
-    if (alreadyInvoiced.rows[0]) continue;
+    const invoiced = alreadyInvoiced.rows[0];
 
     const rosteredHours = await rosterRequiredHours(tx, contractId, period);
     if (rosteredHours.requiredSeconds <= 0) continue;
@@ -1991,6 +2004,77 @@ async function createAdditionalLines(
       uom: 'hour',
       workDate: `${period}-01`,
     });
+
+    // ── AN INVOICED LINE IS NEVER TOUCHED. A CHANGED ROSTER BECOMES A CORRECTION ──────────
+    // §12.4: «Corrections compare against a fresh projection, not attendance», and R-5's rule
+    // that an INVOICED line is never edited or voided applies to every kind, not only the
+    // attendance ones. So the draft → void + rewrite path above is for lines that are still
+    // drafts; once the client holds one, the only honest move is a signed Δ against it.
+    if (invoiced !== undefined) {
+      const delta = rosteredHours.requiredSeconds - Number(invoiced.quantity_seconds ?? 0);
+      if (delta === 0) continue;
+      // `lineAmount` is the run's own money arithmetic, so the 4-dp `amount` is the
+      // truncation of the full-precision `exact` and `billing_line_amount_is_truncated_exact`
+      // holds by construction rather than by a second hand-rolled rounding.
+      const money = lineAmount({ quantitySeconds: delta, quantity: null, unitRate: rate.unit_rate });
+      const traceId = newTraceId();
+      // Direct INSERT, the way `corrections/credit-note.service.ts:263` writes an adjustment:
+      // `insertBillingLines` hardcodes `adjusts_billing_line_id` to NULL for every manual line,
+      // and changing that shared hot path to serve one kind is a worse trade than a second
+      // writer that the table's own `billing_line_subject_by_kind` already allows.
+      await tx.query(
+        `INSERT INTO billing_line
+           (id, legal_entity_id, source_kind, person_id, employment_contract_id, entry_date,
+            period_of_work, work_package_id, commercial_contract_id, department_id,
+            billing_title_id, grade_id, hour_class, classification_source, quantity_basis,
+            quantity_seconds, quantity, uom, unit_rate, rate_source, price_list_item_id,
+            exact_amount, amount, billable, hold_reason, status, trace_id, run_id,
+            adjusts_billing_line_id)
+         VALUES ($1, $2, 'adjustment', $3, $4, NULL, $5, $6, $7, $8, $9, $10,
+                 'regular', 'roster_required', 'roster_required_hours',
+                 $11, NULL, 'hour', $12, 'price_list', $13, $14, $15, $16, NULL, 'draft', $17, $18, $19)`,
+        [
+          newId(),
+          entityId,
+          invoiced.person_id,
+          invoiced.employment_contract_id,
+          period,
+          invoiced.work_package_id,
+          subject.commercial_contract_id,
+          invoiced.department_id,
+          invoiced.billing_title_id,
+          invoiced.grade_id,
+          delta,
+          rate.unit_rate,
+          invoiced.price_list_item_id,
+          money?.exactAmount ?? null,
+          money?.amount ?? null,
+          true,
+          traceId,
+          runId,
+          invoiced.id,
+        ],
+      );
+      await insertTrace(
+        tx,
+        traceId,
+        { employment_contract_id: contractId, period },
+        { billing_line_id: invoiced.id },
+        [
+          {
+            kind: 'formula',
+            label: 'roster_required_correction',
+            from: `rostering_projection:${contractId}:${period}:billing:${rosteredHours.inputsHash}`,
+            value: String(delta),
+            unit: 'seconds',
+          },
+        ],
+        'billing',
+        1,
+      );
+      continue;
+    }
+
     const traceId = newTraceId();
     // The provenance R13 asks the run to keep: the projection's own hash and the leave slice
     // that moved the number, so a re-run can EXPLAIN the quantity rather than only reproduce
