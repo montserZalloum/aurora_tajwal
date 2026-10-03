@@ -1039,6 +1039,17 @@ export async function seedAttendanceMonthFixture(
   const inAts: string[] = []
   const outAts: string[] = []
   const durationSecondsColumn: number[] = []
+  // R1 + `1151`'s `punch_pair_effective_segments_do_not_overlap`: one person's day is a
+  // SEQUENCE, and every derived window ends at the same clock — so a person holding two
+  // contracts (ordinary: an addendum, a split contract, the `over_16h_person_day` case) used to
+  // place both segments on the same minutes and be refused by the exclusion constraint, and by
+  // `punch_pair_one_manual_per_person_start` before that. The caller cannot say «after whatever I
+  // already have» because it cannot know what that is, so the INSERT below SEQUENCES the derived
+  // windows per person and day: each is placed after the last effective segment of that
+  // person-day, keeping the caller's LENGTH and moving only where the day places it.
+  // `device_seconds` is the Σ of the lengths, so no money moves. It is done IN SQL, over both
+  // the rows already committed and the earlier rows of this same batch, because that is one
+  // statement for 14,136 rows and it cannot miss a case a key-by-key loop in JS would.
   for (const contract of contracts) {
     for (const day of days) {
       const entryDate = dateOf(options.period, day)
@@ -1077,17 +1088,58 @@ export async function seedAttendanceMonthFixture(
     // needs no acceptor (1150:154-160 asks `accepted_by` of the two human origins only).
     if (secondsPerDay > 0) {
       await client.query(
-        `INSERT INTO punch_pair
+        // R1/R7 — SEQUENCE the derived windows per (person, entry_date). `anchor` is where this
+        // row's window has to start: its own derived IN, moved past (a) the last effective
+        // segment the person already has on that day and (b) the OUT of every EARLIER row of this
+        // same batch on that day, taken in pair_id order. The window's LENGTH is untouched, so
+        // `duration_seconds` and the record's `device_seconds` are still the caller's figure.
+        //
+        // This is the one place the batch helper sequences, and it is in SQL because the batch can
+        // be 14,136 rows: a per-row lookup would make the fixture measure itself. Doing it here
+        // also covers the case a loop in the caller cannot express — a person's SECOND contract
+        // seeded by a LATER call (`seedPayrollMonthFixture` per contract), whose windows have to
+        // follow the first call's committed ones, which is what `punch_pair_one_manual_per_person_start`
+        // and `punch_pair_effective_segments_do_not_overlap` were both refusing.
+        `WITH batch AS (
+           SELECT s.*, row_number() OVER (
+                    PARTITION BY s.person_id, s.entry_date ORDER BY s.pair_id) AS seq
+             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
+                         $7::timestamptz[], $8::int[])
+                  AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
+                       duration)
+         ),
+         anchored AS (
+           SELECT b.*,
+                  GREATEST(
+                    b.in_at::timestamptz,
+                    COALESCE(existing.last_out_at, b.in_at::timestamptz),
+                    COALESCE(
+                      (SELECT max(p2.out_at)
+                         FROM batch p2
+                        WHERE p2.person_id = b.person_id
+                          AND p2.entry_date = b.entry_date
+                          AND p2.seq < b.seq),
+                      b.in_at::timestamptz)) AS anchor
+             FROM batch b
+             LEFT JOIN LATERAL (
+               SELECT max(p.out_at) AS last_out_at
+                 FROM punch_pair p
+                WHERE p.person_id = b.person_id
+                  AND p.entry_date = b.entry_date
+                  AND p.superseded_by_pair_id IS NULL
+                  AND p.held_by_item_id IS NULL
+                  AND p.out_at IS NOT NULL
+             ) existing ON TRUE
+         )
+         INSERT INTO punch_pair
            (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
             out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
             origin, confidence, person_id, employment_contract_id, created_by)
-         SELECT s.pair_id, s.legal_entity_id, NULL, NULL, NULL, NULL,
-                s.in_at::timestamptz, s.out_at::timestamptz, s.entry_date::date, s.duration,
-                'state_machine', 'device', 'machine', s.person_id, s.contract_id, $9::text
-           FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
-                       $7::timestamptz[], $8::int[])
-                AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
-                     duration)
+         SELECT a.pair_id, a.legal_entity_id, NULL, NULL, NULL, NULL,
+                a.anchor, a.anchor + make_interval(secs => a.duration),
+                a.entry_date::date, a.duration,
+                'state_machine', 'device', 'machine', a.person_id, a.contract_id, $9::text
+           FROM anchored a
          ON CONFLICT (id) DO NOTHING`,
         [
           pairIds,
