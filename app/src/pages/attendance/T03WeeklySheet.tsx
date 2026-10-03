@@ -12,9 +12,9 @@ import { Modal } from '../../ui/Modal'
 import type { ScreenDef } from '../../nav/screens'
 import { Hours, type SegmentInput } from '@tajwal/contracts'
 import {
-  useAdjust,
   useGrid,
   useManualEntry,
+  usePostAdjustment,
   usePutRecordSegments,
   type GridCell,
   type GridContractRow,
@@ -45,6 +45,9 @@ import { useFlash } from '../../lib/use-flash'
 import { useSiteDepartmentScope } from './site-department-scope'
 import { TESTIDS } from '../../testids'
 import { manualWriteErrorMessage } from './manual-write-messages'
+// R8's two hour kinds, in the shared Arabic words T-1's F2 editor uses — one product vocabulary
+// for one decision, so the two screens that post this endpoint cannot spell it two ways.
+import { HOUR_ADJUSTMENT_KIND_AR, hourAdjustmentKinds } from './T01/logic'
 
 /**
  * T-3 — كشف الدوام الأسبوعي للقسم (`docs/screens.md:101`: «نفس اليومي، بمدى
@@ -155,13 +158,16 @@ function indexByContract(grid: GridResponse | null): Map<string, RowEntry> {
   return map
 }
 
+/**
+ * The modal's target. A LEGACY `times_unknown` row opens it to restate its HOURS (R8's separate
+ * act, on a day whose times do not move); a device or mixed row opens it read-only, to say where
+ * the repair happens (R7). Neither writes a `seconds` body any more, so the record id is
+ * `string | null` only because the read-only device modal carries the same shape.
+ */
 type EditingCell = {
-  contractId: string
-  /** `GridCell.date` — the manual entry's `entry_date`, taken from the cell, never re-derived. */
   date: string
   name: string
   jobTitle: string
-  /** Which write the commit makes (grid.ts:198-205): no record → POST /manual; a record → PUT /{id}. */
   recordId: string | null
   /** §2.15's optimistic concurrency — sent back as `expected_version`. NEVER defaulted (PD-288). */
   version: number | null
@@ -200,6 +206,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [segmentCell, setSegmentCell] = useState<SegmentCellEntry | null>(null)
   const [editHours, setEditHours] = useState('')
   const [editReason, setEditReason] = useState('')
+  /**
+   * R8: WHICH KIND OF HOURS ACT — a raise or a cut, and the SERVER decides which one the numbers
+   * allow (`postAdjustmentSchema`, record.ts:614-622). Asked, never derived: inferring «discretion»
+   * from a number that went up would put the product decision in the screen.
+   */
+  const [editKind, setEditKind] = useState<'discretion' | 'approved_reduction'>('discretion')
   const [editNote, setEditNote] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
 
@@ -298,10 +310,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const manualEntry = useManualEntry()
-  const adjust = useAdjust()
+  // PD-673 R8: the HOURS endpoint. `useAdjust` (`PUT /attendance/{id}` with
+  // `to_seconds` + `kind: 'correction'`) is gone from this screen — it restated a whole day in
+  // decimal hours, which is the shape R1/R3 retired.
+  const postAdjustment = usePostAdjustment()
   // PD-673 R1: the write a day that ALREADY has a record uses when its SEGMENTS change.
   const putSegments = usePutRecordSegments()
-  const writePending = manualEntry.isPending || adjust.isPending || putSegments.isPending
+  const writePending = manualEntry.isPending || postAdjustment.isPending || putSegments.isPending
 
   function changeWeek(delta: number) { setWeekStart((w) => addDaysIso(w, delta * 7)) }
 
@@ -314,7 +329,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    *
    *   exempt          → nothing at all; the cell already says «معفى»
    *   device, mixed   → a READ-ONLY note and a way to T-6 (§15 resolves it there)
-   *   legacy          → the hours modal (PD-126: real hours, no clocks — yet)
+   *   legacy          → R8's HOURS act, on a day whose TIMES do not move (PD-126: real hours, no
+   *                     clocks — yet). Restating those hours is an adjustment with a reason and a
+   *                     note, NOT a correction of what happened: `PUT /attendance/{id}`'s
+   *                     `to_seconds` arm is gone, and `POST /{id}/adjustments` is its successor.
    *   blank, accepted → the shared CLOCK sheet, seeded from the day itself
    */
   function openEditor(entry: RowEntry, iso: string) {
@@ -358,7 +376,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
 
     setEditing({
-      contractId,
       date: cell.date,
       name: entry.group.name_ar,
       jobTitle: entry.row.job_title_ar,
@@ -367,11 +384,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       hours: cell.hours,
       model,
     })
-    // Only a legacy `times_unknown` record ever SEES the decimal box now (PD-126): it
-    // has real hours and no clocks, and the box is the only thing that can speak for it
-    // until someone types the clocks it never had.
+    // Only a legacy `times_unknown` record ever SEES the decimal box now (PD-126): it has real
+    // hours and no clocks, and the box is the only thing that can speak for it until someone
+    // types the clocks it never had.
     setEditHours(model.state === 'legacy' ? (cell.hours ?? '') : '')
     setEditReason('')
+    setEditKind('discretion')
     // A NEW adjustment must not inherit the previous one's justification (PD-288).
     setEditNote('')
     setEditError(null)
@@ -430,6 +448,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
+  /**
+   * R8's HOURS ACT, and the ONLY hours write on this screen: `POST /attendance/{id}/adjustments`
+   * on a LEGACY `times_unknown` record — the payable target in the package's `{ seconds }` shape,
+   * with the supervisor's kind of act (a raise / a cut) that the server CHECKS against the figures
+   * (record.ts:614-622).
+   *
+   * TWO ARMS ARE GONE, both of which stated a whole day in decimal hours and neither of which the
+   * contracts accept any more: the `to_seconds` `PUT /attendance/{id}` correction, and the
+   * `POST /attendance/manual { seconds }` create. The create arm was ALSO unreachable — `legacy`
+   * requires a record (`segmentRowModel`), so `recordId` is never null on this path, and a day with
+   * no record takes `saveSegments` (a `segments` body) instead.
+   */
   function saveEditor() {
     const ed = editing
     if (!ed || writePending) return
@@ -437,17 +467,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // nothing else. A device or mixed day is evidence (R7) — an hours write here would
     // silently re-state a day the supervisor never typed.
     if (ed.model.state !== 'legacy') return
+    if (ed.recordId === null) { setEditError('سجل اليوم غير موجود على الشبكة — أعد التحميل'); return }
     const text = editHours.trim()
     // Unchanged — a string compare against the cell's own text, no parsing: no write
     // (PD-288; subsumes INV-7's blank-on-blank no-op).
     if (text === (ed.hours ?? '')) { setEditing(null); return }
-    if (ed.recordId !== null && text === '') {
+    if (text === '') {
       setEditError('سجل موجود لا يُلغى من هنا — blank ≠ صفر (PRD-INV-7)')
       return
     }
     const parsed = parseHoursDraft(text)
     if (!parsed.ok) { setEditError(parsed.error); return }
-    const seconds = parsed.seconds
     const reason = editReason
     const note = editNote.trim() === '' ? null : editNote.trim()
     const onError = (err: ApiError) => setEditError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
@@ -460,40 +490,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setEditError('أضف ملاحظة لهذا السبب قبل الحفظ')
       return
     }
-    if (ed.recordId !== null) {
-      // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
-      if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
-      // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
-      adjust.mutate(
-        {
-          id: ed.recordId,
-          body: {
-            kind: 'correction',
-            to_seconds: seconds,
-            reason_code_id: reason,
-            note,
-            override_id: null,
-            expected_version: ed.version,
-          },
-        },
-        { onSuccess, onError },
-      )
-    } else {
-      // A typed create is a manual assertion; the picker guard above requires a reason,
-      // and the server rechecks that it is a live attendance-correction code.
-      manualEntry.mutate(
-        {
-          contract_id: ed.contractId,
-          entry_date: ed.date,
-          seconds,
-          accepted_suggestion: false,
-          suggested_seconds: null,
+    // BR-16, and `postAdjustmentSchema`'s own superRefine (record.ts:651-659): a raise carries
+    // the sentence somebody has to defend, so it is refused here rather than at the server.
+    if (editKind === 'discretion' && !note) {
+      setEditError('الإضافة تحتاج ملاحظة توضّح سببها قبل الحفظ')
+      return
+    }
+    // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
+    if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
+    postAdjustment.mutate(
+      {
+        id: ed.recordId,
+        body: {
+          kind: editKind,
+          to_seconds: parsed.seconds,
           reason_code_id: reason,
           note,
+          override_id: null,
+          expected_version: ed.version,
         },
-        { onSuccess, onError },
-      )
-    }
+      },
+      { onSuccess, onError },
+    )
   }
 
   function cellTooltip(name: string, cell: GridCell, locked: boolean): string {
@@ -773,11 +791,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </div>
             {editing.model.state === 'legacy' ? (
               <>
-                {/* PD-126: a legacy `times_unknown` record has REAL hours and NO clocks,
-                    so the decimal box is the only thing that can speak for it — and it is
-                    the ONLY day that still sees one (PD-673 R1). */}
+                {/* PD-126: a legacy `times_unknown` record has REAL hours and NO clocks, so the
+                    decimal box is the only thing that can speak for it — and it is the ONLY day that
+                    still sees one (PD-673 R1). What it now WRITES is R8's adjustment, not a
+                    correction: the kind below is the supervisor's statement of a raise or a cut, and
+                    the server checks it against the day's numbers (record.ts:614-622). */}
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="الساعات المعتمدة الجديدة" required>
+                  <Field label="الساعات المعتمدة الجديدة" required hint="لا يغيّر أوقات الدخول والخروج">
                     <Input numeric type="number" step="0.25" value={editHours} onChange={(e) => setEditHours(e.target.value)} className="text-center" />
                   </Field>
                   <Field label="رمز السبب" required>
@@ -787,6 +807,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     </Select>
                   </Field>
                 </div>
+                <Field label="نوع التعديل" hint="يتحقق الخادم أن الرقم إضافة أم خصم" required>
+                  <Select data-testid={TESTIDS.t3.kind} value={editKind} onChange={(e) => setEditKind(e.target.value as 'discretion' | 'approved_reduction')}>
+                    {hourAdjustmentKinds().map((kind) => <option key={kind} value={kind}>{HOUR_ADJUSTMENT_KIND_AR[kind]}</option>)}
+                  </Select>
+                </Field>
                 <Field label="ملاحظة المشرف التفصيلية (سجل التدقيق)" hint={reasonRows.find((row) => row.id === editReason)?.requires_note ? 'مطلوبة لهذا السبب' : undefined}>
                   <Textarea data-testid={TESTIDS.t3.note} rows={2} value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="اكتب سبب التعديل بالتفصيل..." />
                 </Field>

@@ -365,7 +365,7 @@ function installMock({
         response = batchResponseSchema.parse({ batch_id: '01BATCH000000000000P5T16', approved_count: (body as { expected_count: number }).expected_count, excluded: [], duration_ms: 18 })
       }
     }
-    else if (method === 'PUT' && /^\/api\/attendance\/[^/]+$/.test(url.pathname) && adjustmentRefused) {
+    else if (method === 'PUT' && (/^\/api\/attendance\/[^/]+$/.test(url.pathname) || /^\/api\/attendance\/[^/]+\/segments$/.test(url.pathname)) && adjustmentRefused) {
       status = 403
       response = { code: 'ReturnedSheetEditDenied', message_ar: 'لا يتيح الخادم تعديل هذا الصف الآن.', message_en: 'edit is not allowed now' }
     }
@@ -622,17 +622,34 @@ describe('T-16 attendance approval inbox', () => {
     expect(mock.validationFailures).toEqual([])
   })
 
-  it('offers correction only on an editable returned internal sheet and shows the server refusal in Arabic', async () => {
+  /**
+   * PD-673 R1/R8: the correction this screen offers is a correction of WHAT HAPPENED, so it is a
+   * clock pair per period on `PUT /attendance/{id}/segments` — the `to_seconds` + `kind:
+   * 'correction'` body this row used to send is retired, and a server refusal must still arrive
+   * in the supervisor's own words.
+   */
+  it('offers the segment correction only on an editable returned internal sheet and shows the server refusal in Arabic', async () => {
     const mock = installMock({ detailPatch: { can_edit_returned: true }, adjustmentRefused: true })
     mount()
     await openReturnedSheet()
     fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
-    fireEvent.change(await screen.findByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
-    fireEvent.click(screen.getByTestId(TESTIDS.dialog.confirm))
+    const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
+    expect(within(dialog).queryByTestId(TESTIDS.t16.editHours)).toBeNull()
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editSegmentIn), { target: { value: '08:00' } })
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editSegmentOut), { target: { value: '16:00' } })
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
 
-    await screen.findByText('لا يتيح الخادم تعديل هذا الصف الآن.')
-    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}`)!
-    expect(adjustRecordSchema.parse(call.body)).toMatchObject({ kind: 'correction', reason_code_id: IDS.correctionReason, expected_version: 3 })
+    // The segment modal carries the refusal in BOTH its draft-error and its mutation-error slots,
+    // so the words are looked up as a set rather than as a single node.
+    expect((await screen.findAllByText('لا يتيح الخادم تعديل هذا الصف الآن.')).length).toBeGreaterThan(0)
+    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}/segments`)!
+    expect(putRecordSegmentsSchema.parse(call.body)).toMatchObject({
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
+      reason_code_id: IDS.correctionReason,
+      expected_version: 3,
+    })
+    expect(mock.calls.some((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}`)).toBe(false)
     expect(mock.validationFailures).toEqual([])
   })
 
@@ -740,22 +757,40 @@ describe('T-16 attendance approval inbox', () => {
     expect(mock.validationFailures).toEqual([])
   })
 
-  it('keeps the hours box for a legacy totals-only row and offers it no clocks', async () => {
+  /**
+   * PD-673 R1/R4 on a legacy `times_unknown` row: it holds real hours and NO clocks, and the
+   * editor it is offered is the ONE clock pair it never got — saving those segments converts the
+   * record in place (R4, study §18.3: the same act T-1 un-hides on a legacy cell). The decimal box
+   * this row used to be given was the retired hours-only write (`to_seconds` with
+   * `kind: 'correction'`), and the row's own READ is untouched: «بلا أوقات» and its hours still say
+   * what the server holds.
+   */
+  it('corrects a legacy totals-only row with the clock pair it never had, and still reads «بلا أوقات»', async () => {
     const mock = installMock({ detailPatch: { can_edit_returned: true } })
     mount()
     await openReturnedSheet()
 
     fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
     const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
-    expect((within(dialog).getByTestId(TESTIDS.t16.editHours) as HTMLInputElement).value).toBe('8.0')
-    expect(within(dialog).queryByTestId(TESTIDS.t16.editSegmentIn)).toBeNull()
-    expect(within(dialog).queryByTestId(TESTIDS.t16.segmentAdd)).toBeNull()
+    expect(within(dialog).queryByTestId(TESTIDS.t16.editHours)).toBeNull()
+    // ONE empty pair, not a pre-filled claim: nobody knows when he was here, and inventing a
+    // clock for him is the thing R1 exists to stop.
+    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentIn) as HTMLInputElement).value).toBe('')
+    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentOut) as HTMLInputElement).value).toBe('')
+    expect(within(dialog).getByTestId(TESTIDS.t16.segmentAdd)).toBeTruthy()
     expect(screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record)).textContent).toBe('بلا أوقات')
+    expect(within(screen.getByTestId(TESTIDS.t16.workerRow)).getByText('8.0')).toBeTruthy()
 
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editSegmentIn), { target: { value: '08:00' } })
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editSegmentOut), { target: { value: '16:00' } })
     fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
     fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
-    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}`)).toBe(true))
-    expect(mock.calls.some((entry) => entry.path === `/api/attendance/${IDS.record}/segments`)).toBe(false)
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}/segments`)).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}/segments`)!
+    expect(putRecordSegmentsSchema.parse(call.body).segments).toEqual([{ in_at: '08:00', out_at: '16:00' }])
+    // The retired hours body is not sent beside it.
+    expect(mock.calls.some((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}`)).toBe(false)
     expect(mock.validationFailures).toEqual([])
   })
 

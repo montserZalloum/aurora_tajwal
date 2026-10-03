@@ -104,11 +104,16 @@ export const PERSON_DAY_ALERT_AR: Record<GridPersonAlert['kind'], string> = {
   geographic_implausibility: 'تعذّر جغرافي',
 }
 
-/** `adjustRecordSchema.kind` excludes 'grace' (record.ts:412) — grace is what the RULE does, never a person. */
+/**
+ * The labels for the kinds a person may WRITE. `adjustRecordSchema.kind` excludes 'grace'
+ * (record.ts:412) — grace is what the RULE does, never a person — and PD-673 R8 excludes
+ * 'correction' too: a correction of what happened is a change of TIMES, which is
+ * `PUT /attendance/{id}/segments`, not an hours act. A screen that still needs to name a
+ * HISTORIC `correction` row in a ledger labels it in its own map (T-8's `STEP_KIND_LABEL`).
+ */
 export type AdjustmentWriteKind = AdjustRecordInput['kind']
 export const ADJUSTMENT_WRITE_KINDS = ADJUSTMENT_KINDS.filter((k): k is AdjustmentWriteKind => k !== 'grace')
 export const ADJUSTMENT_KIND_AR: Record<AdjustmentWriteKind, string> = {
-  correction: 'تصحيح',
   discretion: 'تقدير (BR-16)',
   repair: 'إصلاح',
   // PD-673 R8: an approved reduction is a reduction, with a reason and an approver, applied

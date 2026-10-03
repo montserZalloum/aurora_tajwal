@@ -305,6 +305,9 @@ export const TESTIDS = {
     segmentSave: 'dialog-confirm', segmentCancel: 'dialog-cancel',
     exemptRow: 't2-exempt', deviceLink: 't2-device-link', conflictBadge: 't2-conflict',
     editDialog: 'dialog-edit-attendance', editHours: 't2-edit-hours', editReason: 't2-edit-reason', editNote: 't2-edit-note',
+    // PD-673 R8: the row's hours act is `POST /attendance/{id}/adjustments`, and its KIND is the
+    // supervisor's statement of intent (a raise / a cut) that the server checks against the numbers.
+    editKind: 't2-edit-kind',
     manualReason: 't2-manual-reason', manualNote: 't2-manual-note',
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
     approvalPath: 't2-approval-path', completedApproval: 't2-completed-approval', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
@@ -408,6 +411,9 @@ export const TESTIDS = {
   t5: { downloadReport: 't5-download-report' },
   t3: {
     reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
+    // PD-673 R8: the legacy row's hours act posts `POST /attendance/{id}/adjustments`, and its kind
+    // is the supervisor's own statement (a raise / a cut) that the server checks against the figures.
+    kind: 't3-edit-kind',
     // PD-673 R1, §20 (T-3): a week cell answers «WHEN was he here?», so it carries the day's
     // IN–OUT pair and a segment count for a split, beside the server's hours string.
     segmentCell: 't3-segment-cell', exemptCell: 't3-exempt-cell', segmentSheet: 'dialog-t3-segments',

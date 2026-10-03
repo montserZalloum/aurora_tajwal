@@ -25,9 +25,9 @@ import { Hours } from '@tajwal/contracts'
 import type { SegmentInput, SourceFlag } from '@tajwal/contracts'
 import {
   useAcceptOutOfRoster,
-  useAdjust,
   useGrid,
   useManualEntry,
+  usePostAdjustment,
   usePutRecordSegments,
   useSuggest,
   type GridContractRow,
@@ -43,10 +43,21 @@ import type { ApiError } from '../../api/client'
 import { KIND_TINT } from './cell-styles'
 import { parseHoursDraft } from './hours-draft'
 import { isDayChange } from './T02/logic'
+// R8's two hour kinds, in the words the supervisor picks them by. The labels live in T-1's
+// logic module because T-1's F2 editor is the other screen that posts this endpoint, and a
+// screen must not spell its own second version of the same product word.
+import { HOUR_ADJUSTMENT_KIND_AR, hourAdjustmentKinds } from './T01/logic'
 
 /** T-6, the punch inspector — `app/src/nav/screens.ts:132`. Named here because the §20 device
  *  link is the one control that has to leave T-2, and a `#/…` hash is not a route in this app. */
 const T6_ROUTE = '/attendance/punch-inspector'
+
+/**
+ * R8's two hour kinds as the picker offers them: the endpoint's own vocabulary, in the shared
+ * Arabic words (`T01/logic.ts`'s `HOUR_ADJUSTMENT_KIND_AR`), so T-2 and T-1 cannot drift into
+ * two spellings of «the supervisor said this was a raise».
+ */
+const HOUR_KIND_OPTIONS = hourAdjustmentKinds().map((value) => ({ value, label: HOUR_ADJUSTMENT_KIND_AR[value] }))
 import { cn } from '../../lib/utils'
 import { fmtDate, dayOfWeekAr } from '../../lib/format'
 import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
@@ -81,10 +92,12 @@ import { useMe } from '../../api/auth'
  * `useManualEntry` with `accepted_suggestion: true` and the suggestion's own
  * `suggested_seconds` when the text is unchanged from what the server suggested
  * (PD-140 — the server re-walks the roster against what the client was SHOWN), else
- * `accepted_suggestion: false` with the typed seconds (`Hours.fromDecimalHours`, never
- * `Number()`/`parseFloat()` — INV-5). A cell WITH a record commits through the modal
- * as `useAdjust` (`kind: 'correction'`, the `expected_version` the cell shipped —
- * never defaulted, PD-288).
+ * `accepted_suggestion: false` with the typed clock PAIR (PD-673 R1 — the wire shape is
+ * `segments`, never a `seconds` body). A cell WITH a record commits through the modal
+ * as `usePostAdjustment` (R8 — the payable hours of a day whose times do not move, with
+ * the `expected_version` the cell shipped, never defaulted, PD-288); a cell with NO
+ * record opens the clock sheet instead, because a day that never had attendance has no
+ * hours to restate.
  *
  * The DS-59 lock comes ONLY from the server (PD-143): the day's sheet row reporting
  * `status !== 'open'`, or a local `justSigned` flag set exclusively in the sign
@@ -116,14 +129,17 @@ const SOURCE_TONE: Record<SourceFlag | 'مقترح' | 'غير مسجل', 'emeral
 
 type RowEntry = { group: GridPersonGroup; row: GridContractRow }
 
+/**
+ * The row's HOURS editor — R8's separate act, and only ever on a day that HAS a record
+ * (`POST /attendance/{id}/adjustments` is by id; a blank day has none, and reaches the clock
+ * sheet instead — see `openEditor`).
+ */
 type EditingCell = {
-  contractId: string
   name: string
   jobTitle: string
-  /** `GridCell.date` — the manual entry's `entry_date`, taken from the cell, never re-derived. */
+  /** The record the hours act is posted against, and the day it belongs to. */
+  recordId: string
   date: string
-  /** Which write the commit makes (grid.ts:198-205): no record → POST /manual; a record → PUT /{id}. */
-  recordId: string | null
   /** §2.15's optimistic concurrency — sent back as `expected_version`. NEVER defaulted (PD-288). */
   version: number | null
   /** The cell's own hours string at open — the dirty check compares against it, no parsing. */
@@ -156,6 +172,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [segmentEntry, setSegmentEntry] = useState<{ entry: RowEntry; drafts: SegmentDraft[] } | null>(null)
   const [editHours, setEditHours] = useState('')
   const [editReason, setEditReason] = useState('')
+  /**
+   * R8: WHAT KIND OF HOURS ACT THIS IS — a raise or a cut, and the SERVER decides which one the
+   * numbers allow (`postAdjustmentSchema`, record.ts:614-622). The client does not derive it from
+   * the two figures: choosing «discretion» because the number went up would put a product
+   * decision in a screen, and a mismatch must be refused in Arabic rather than quietly folded.
+   */
+  const [editKind, setEditKind] = useState<'discretion' | 'approved_reduction'>('discretion')
   const [editNote, setEditNote] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
 
@@ -222,7 +245,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the writes ──────────────────────────────────────────────────────────────
   const manualEntry = useManualEntry()
-  const adjust = useAdjust()
+  // PD-673 R8: the hours endpoint. `useAdjust` (`PUT /attendance/{id}`'s `to_seconds` arm) is
+  // gone from this screen — an hours act is R8's SEPARATE endpoint, and a `correction` that
+  // restated a whole day in decimal hours is exactly what R1/R3 retired.
+  const postAdjustment = usePostAdjustment()
   const acceptOutOfRoster = useAcceptOutOfRoster()
   // PD-673 R1: the write a day that ALREADY has a record uses when its segments change.
   const putSegments = usePutRecordSegments()
@@ -230,7 +256,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const signSheet = useRouteSignSheet()
   const approvalAct = useApprovalAct()
   const signPending = signSheet.isPending || approvalAct.isPending
-  const writePending = manualEntry.isPending || adjust.isPending || acceptOutOfRoster.isPending
+  const writePending = manualEntry.isPending || postAdjustment.isPending || acceptOutOfRoster.isPending
 
   // A new (department, day) discards every day-scoped local fact: the suggestion
   // prefill, the edits, and the just-signed flag all belong to the day they name.
@@ -404,13 +430,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     )
   }
 
-  // ── the per-row editor (a record's adjustment — the modal supplies reason + note) ──
-  function openEditor(entry: RowEntry, hoursText?: string) {
+  // ── the per-row editor (a record's hours adjustment — the modal supplies reason + note) ──
+  /**
+   * THE ROW'S ONE EDIT ACT, and WHICH editor it opens is the cell's own state (PD-673 R1/R8).
+   *
+   *   no record yet → the CLOCK SHEET, the one editor a day with no attendance has. A blank day
+   *     has no times to correct and no hours to restate, so the hours box that used to sit here
+   *     could only ever file `POST /attendance/manual { seconds }` — a day stated as a duration
+   *     with nothing that says WHEN (R1), a body `manualEntrySchema` no longer accepts.
+   *   has a record  → the HOURS box, which is R8's SEPARATE act: the payable hours of a day
+   *     whose times do not move, posted to `POST /attendance/{id}/adjustments`. The TIMES of a
+   *     day that has them are edited from the segment cell beside it (`openSegmentSheet`).
+   */
+  function openEditor(entry: RowEntry) {
     if (writePending || sheetLocked) return
     const cell = entry.row.cells[day - 1]
     if (!cell || cell.locked) return
+    if (cell.record_id === null) { openSegmentSheet(entry); return }
     setEditing({
-      contractId: entry.row.employment_contract_id,
       name: entry.group.name_ar,
       jobTitle: entry.row.job_title_ar,
       date: cell.date,
@@ -418,25 +455,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       version: cell.version,
       hours: cell.hours,
     })
-    setEditHours(hoursText ?? cell.hours ?? '')
+    setEditHours(cell.hours ?? '')
     setEditReason('')
+    setEditKind('discretion')
     // A NEW adjustment must not inherit the previous one's justification (PD-288).
     setEditNote('')
     setEditError(null)
   }
 
+  /**
+   * `POST /attendance/{id}/adjustments` (PD-673 R8, §14) — THE ONLY HOURS WRITE ON THIS SCREEN.
+   *
+   * `to_seconds` here is the PAYABLE TARGET in the package's `{ seconds }` shape, and `kind` is
+   * the supervisor's statement of intent that the server CHECKS against the numbers
+   * (record.ts:614-622). There is no `seconds` body and no `to_seconds kind: 'correction'` left:
+   * both stated a whole day in decimal hours, which R1/R3 retired.
+   */
   function saveEditor() {
     const ed = editing
     if (!ed || writePending) return
     const text = editHours.trim()
     if (text === (ed.hours ?? '')) { setEditing(null); return } // unchanged — no request
-    if (ed.recordId !== null && text === '') {
+    if (text === '') {
       setEditError('لا يمكن حذف سجل موجود من هذا الحقل؛ اترك الساعات كما هي أو أدخل صفراً.')
       return
     }
     const parsed = parseHoursDraft(text)
     if (!parsed.ok) { setEditError(parsed.error); return }
-    const seconds = parsed.seconds
     const reason = editReason
     const note = editNote.trim() === '' ? null : editNote.trim()
     const onError = (err: ApiError) => setEditError(manualWriteErrorMessage(err, 'تعذّر حفظ التعديل'))
@@ -444,44 +489,35 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       setEditing(null)
       flash('تم تثبيت التعديل وربطه بسجل التدقيق.')
     }
-    if (ed.recordId !== null) {
-      // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
-      if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
-      // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
-      if (!reason) { setEditError('اختر رمز السبب'); return }
-      if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
-        setEditError('أضف ملاحظة لهذا السبب قبل الحفظ')
-        return
-      }
-      adjust.mutate(
-        {
-          id: ed.recordId,
-          body: {
-            kind: 'correction',
-            to_seconds: seconds,
-            reason_code_id: reason,
-            note,
-            override_id: null,
-            expected_version: ed.version,
-          },
-        },
-        { onSuccess, onError },
-      )
-    } else {
-      const s = suggestions.get(ed.contractId)
-      manualEntry.mutate(
-        {
-          contract_id: ed.contractId,
-          entry_date: ed.date,
-          seconds,
-          accepted_suggestion: false,
-          suggested_seconds: s?.suggested_seconds ?? null,
-          reason_code_id: reason || null,
-          note,
-        },
-        { onSuccess, onError },
-      )
+    // §5.8's reason discipline binds the ADJUSTMENT: no reason, no write.
+    if (!reason) { setEditError('اختر رمز السبب'); return }
+    if (reasonRows.find((row) => row.id === reason)?.requires_note && !note) {
+      setEditError('أضف ملاحظة لهذا السبب قبل الحفظ')
+      return
     }
+    // BR-16, and `postAdjustmentSchema`'s own superRefine (record.ts:651-659): a raise is only
+    // defensible with the sentence somebody has to stand behind, so the client refuses it before
+    // the server does rather than after.
+    if (editKind === 'discretion' && !note) {
+      setEditError('الإضافة تحتاج ملاحظة توضّح سببها قبل الحفظ')
+      return
+    }
+    // PD-288: `expected_version` is never defaulted — a null version refuses the commit.
+    if (ed.version === null) { setEditError('نسخة السجل غير معروفة — أعد تحميل الشبكة'); return }
+    postAdjustment.mutate(
+      {
+        id: ed.recordId,
+        body: {
+          kind: editKind,
+          to_seconds: parsed.seconds,
+          reason_code_id: reason,
+          note,
+          override_id: null,
+          expected_version: ed.version,
+        },
+      },
+      { onSuccess, onError },
+    )
   }
 
   // ── §5.3.8(1) — the out-of-roster acceptance is a POSITIVE act (FR-ATT-6) ─────
@@ -621,7 +657,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           <div className="flex items-center gap-2 ms-auto">
             <span className="flex items-center gap-1 text-[11px] text-slate-500">
-              <Code className="bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 font-bold">F2</Code> تعديل الساعات
+              <Code className="bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 font-bold">F2</Code> تعديل اليوم
             </span>
             <span className="flex items-center gap-1 text-[11px] text-slate-500">
               <Code className="bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5 text-slate-700 font-bold">Enter</Code> حفظ والتالي
@@ -898,7 +934,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           {cellLocked ? (
                             <IconButton data-testid={TESTIDS.t2.edit} icon={<Lock className="w-3.5 h-3.5" />} disabled touch title="مغلق عن التعديل المباشر" />
                           ) : (
-                            <IconButton data-testid={TESTIDS.t2.edit} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openEditor(entry)} touch title="تعديل / إضافة ملاحظة" />
+                            <IconButton data-testid={TESTIDS.t2.edit} icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => openEditor(entry)} touch title={cell.record_id === null ? 'إدخال أوقات الدوام' : 'تعديل ساعات الدوام المعتمدة'} />
                           )}
                         </div>
                       </td>
@@ -930,6 +966,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         }}
       />
 
+      {/* R8: the hours act, on a day that has a record. The kind picker travels with it — a
+          raise and a cut are different statements about the same number, and the server checks
+          which one the figures allow (`postAdjustmentSchema`, record.ts:614-622). */}
       <AttendanceAdjustmentDialog
         testId={TESTIDS.t2.editDialog}
         open={!!editing}
@@ -943,6 +982,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         hours={editHours}
         onHoursChange={setEditHours}
         hoursTestId={TESTIDS.t2.editHours}
+        kindId={editKind}
+        onKindChange={setEditKind}
+        kindTestId={TESTIDS.t2.editKind}
+        kinds={HOUR_KIND_OPTIONS}
         reasonId={editReason}
         onReasonChange={setEditReason}
         reasons={reasonRows}

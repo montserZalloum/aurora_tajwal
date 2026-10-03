@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildGridRows, daysInMonth, SITES } from '@tajwal/seed-data'
-import { actSchema, dailySheetChangeEventSchema, listDailySheetsQuerySchema, signSheetSchema, unsignedSheetDaysQuerySchema } from '@tajwal/contracts'
+import { actSchema, dailySheetChangeEventSchema, listDailySheetsQuerySchema, manualEntrySchema, postAdjustmentSchema, signSheetSchema, unsignedSheetDaysQuerySchema } from '@tajwal/contracts'
 import type {
   DailySheetApprovalResponse,
   DepartmentRow,
@@ -188,6 +188,33 @@ function findOutOfRosterDay(): { date: string; jobNo: string } {
     `packages/seed-data no longer generates an unlocked 'خارج الروستر' day for ${DEPT} in ` +
       `${YEAR}-${MONTH} — t02.spec.tsx's out-of-roster fixture needs a different department`,
   )
+}
+
+/**
+ * The first UNLOCKED August day that HOLDS a record, and the first that does not — the two arms
+ * of the row editor (PD-673 R1/R8), which is decided by exactly that: a day with a record gets
+ * R8's hours act, a day with none gets the clock sheet. Computed from the same `buildGridRows`
+ * call the sheet renders from, for the same reason as `findOutOfRosterDay()` above: a hand-typed
+ * day could name a cell the seed never produces, and the assertion would then be about nothing.
+ */
+function findRecordAndBlankDays(): { withRecord: { date: string; jobNo: string }; blank: { date: string; jobNo: string } } {
+  const rows = buildGridRows('JPMC', DEPT, YEAR, MONTH)
+  let withRecord: { date: string; jobNo: string } | null = null
+  let blank: { date: string; jobNo: string } | null = null
+  for (const row of rows) {
+    for (const cell of row.days) {
+      if (cell.locked) continue
+      if (cell.hours === null) blank ??= { date: cell.date, jobNo: row.jobNo }
+      else withRecord ??= { date: cell.date, jobNo: row.jobNo }
+    }
+  }
+  if (!withRecord || !blank) {
+    throw new Error(
+      `packages/seed-data no longer generates both a recorded and a blank unlocked day for ${DEPT} ` +
+        `in ${YEAR}-${MONTH} — t02.spec.tsx's row-editor fixtures need a different department`,
+    )
+  }
+  return { withRecord, blank }
 }
 
 /**
@@ -1358,5 +1385,103 @@ describe('T-2 never collapses a split day through the inline fast path', () => {
       `opening the sheet wrote ${writes.length - before} request(s) (${writes.join(', ')}) — the ` +
         'fast path filed the capture before the supervisor ever confirmed the second period',
     ).toBe(before)
+  })
+})
+
+// ── the row editor: segments on a day without a record, R8's adjustment on one with it ──────
+
+/**
+ * PD-673 R1/R8 on the row's ONE edit act. The hours dialog used to carry `PUT /attendance/{id}`
+ * with `to_seconds` + `kind: 'correction'`, and on a day with no record it carried
+ * `POST /attendance/manual { seconds }` — two ways of stating a whole day in decimal hours, which
+ * R1/R3 retired, and neither of which the contracts accept any more. What remains is R8's
+ * `POST /attendance/{id}/adjustments` on a day that HAS a record, and the clock sheet on a day
+ * that has none.
+ */
+describe("T-2's row editor states a day as times, or as an R8 adjustment — never as hours alone", () => {
+  it('posts a recorded day as an R8 adjustment with the supervisor\'s kind, and never to the retired endpoint', async () => {
+    const { withRecord } = findRecordAndBlankDays()
+    const adjustments: string[] = []
+    // The dialog's OWN picker domain (`audit.ts:37` — a strict `{ id, name_ar, requires_note }`
+    // projection, not the full reason-code row), so the dialog renders its options.
+    serve('GET', /^\/api\/attendance\/correction-reasons(\?|$)/, { body: { rows: [{ id: REASON_CODE_ROW.id, name_ar: REASON_CODE_ROW.name_ar, requires_note: false }] } })
+    serve('POST', /^\/api\/attendance\/[^/]+\/adjustments(?:\?|$)/, (match) => {
+      adjustments.push(match.input)
+      return { body: { record_id: 'REC-T02', version: 2, payable_seconds: { seconds: 27_000 } } }
+    })
+    mount()
+    fireEvent.change(screen.getByDisplayValue(DEFAULT_DATE), { target: { value: withRecord.date } })
+
+    const row = await waitFor(() => rowFor(withRecord.jobNo))
+    fireEvent.click(within(row).getByTestId(TESTIDS.t2.edit))
+    const dialog = await screen.findByTestId(TESTIDS.t2.editDialog)
+    // The kind is asked for in words, because the server checks the figures against it.
+    const kind = within(dialog).getByTestId(TESTIDS.t2.editKind) as HTMLSelectElement
+    expect([...kind.options].map((option) => option.value)).toEqual(['discretion', 'approved_reduction'])
+
+    // A value the row cannot already hold, so the dirty check is not what refuses the first save.
+    const hoursInput = within(dialog).getByTestId(TESTIDS.t2.editHours) as HTMLInputElement
+    const typed = hoursInput.value === '7.25' ? '7.5' : '7.25'
+    const typedSeconds = typed === '7.25' ? 26_100 : 27_000
+    fireEvent.change(hoursInput, { target: { value: typed } })
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t2.editReason), { target: { value: REASON_CODE_ROW.id } })
+    // BR-16 / `postAdjustmentSchema`'s superRefine (record.ts:651-659): a raise with no note is
+    // refused HERE, and no request is made.
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.t2.save))
+    expect(adjustments).toEqual([])
+    expect(within(dialog).getByText('الإضافة تحتاج ملاحظة توضّح سببها قبل الحفظ')).toBeTruthy()
+
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t2.editNote), { target: { value: 'ساعة غياب لم تُسجَّل على الجهاز' } })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.t2.save))
+
+    await waitFor(() => expect(adjustments).toHaveLength(1))
+    // The call itself, not the last one on the wire: a successful adjustment invalidates the grids
+    // (api/attendance.ts), so a GET follows it out.
+    const [adjustment] = callsTo('POST', /^\/api\/attendance\/[^/]+\/adjustments(?:\?|$)/)
+    const body = JSON.parse(String(adjustment!.init.body)) as Record<string, unknown>
+    expect(postAdjustmentSchema.parse(body)).toEqual({
+      kind: 'discretion',
+      // The payable TARGET in the package's own `{ seconds }` shape — never a float.
+      to_seconds: { seconds: typedSeconds },
+      reason_code_id: REASON_CODE_ROW.id,
+      note: 'ساعة غياب لم تُسجَّل على الجهاز',
+      override_id: null,
+      expected_version: 1,
+    })
+    // And the two retired bodies are gone from this screen for good.
+    expect(callsTo('PUT', /^\/api\/attendance\/[^/]+(?:\?|$)/)).toHaveLength(0)
+    expect(callsTo('POST', /^\/api\/attendance\/manual(?:\?|$)/)).toHaveLength(0)
+  })
+
+  it('opens the clock sheet — not a hours box — on a day that has no record, and saves it as segments', async () => {
+    const { blank } = findRecordAndBlankDays()
+    // The dialog's OWN picker domain (`audit.ts:37` — a strict `{ id, name_ar, requires_note }`
+    // projection, not the full reason-code row), so the dialog renders its options.
+    serve('GET', /^\/api\/attendance\/correction-reasons(\?|$)/, { body: { rows: [{ id: REASON_CODE_ROW.id, name_ar: REASON_CODE_ROW.name_ar, requires_note: false }] } })
+    serve('POST', /^\/api\/attendance\/manual(?:\?|$)/, { body: { record_id: 'REC-T02', version: 1, payable_seconds: { seconds: 28_800 } } })
+    mount()
+    fireEvent.change(screen.getByDisplayValue(DEFAULT_DATE), { target: { value: blank.date } })
+
+    const row = await waitFor(() => rowFor(blank.jobNo))
+    fireEvent.click(within(row).getByTestId(TESTIDS.t2.edit))
+    // R1: a day with no record has no hours to restate. The honest editor is the clock pair, the
+    // same sheet the segment cell opens — never a `seconds` body.
+    const sheet = await screen.findByTestId(TESTIDS.t2.segmentSheet)
+    expect(screen.queryByTestId(TESTIDS.t2.editHours)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t2.editDialog)).toBeNull()
+
+    fireEvent.change(screen.getByTestId(TESTIDS.t2.manualReason), { target: { value: REASON_CODE_ROW.id } })
+    fireEvent.change(within(sheet).getByTestId(TESTIDS.t2.segmentIn), { target: { value: '07:30' } })
+    fireEvent.change(within(sheet).getByTestId(TESTIDS.t2.segmentOut), { target: { value: '15:30' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.t2.segmentSave))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/attendance\/manual(?:\?|$)/)
+      if (posts.length === 0) throw new Error('the blank day was saved with no POST /api/attendance/manual')
+      return posts
+    })
+    const wire = JSON.parse(String(post!.init.body)) as Record<string, unknown>
+    expect(manualEntrySchema.parse(wire).segments).toEqual([{ in_at: '07:30', out_at: '15:30' }])
+    expect(Object.hasOwn(wire, 'seconds'), 'the manual entry stated the day in hours alone').toBe(false)
   })
 })
