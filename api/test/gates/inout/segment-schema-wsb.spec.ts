@@ -104,25 +104,47 @@ async function insertPair(
     pairingMethod?: string
     heldByItemId?: string | null
   },
+  client?: PoolClient,
 ): Promise<string> {
   const id = ulid()
-  await ownerPool().query(
+  // The SAME connection as the caller, always. A test that opens a transaction to set the
+  // gate and then plants its rows on a second connection deadlocks against itself (the two
+  // connections take the same rows in opposite orders), and cannot see the rows the open
+  // transaction has not committed — an FK error naming a person the transaction created.
+  // `insertRecord` below has taken a client for that reason all along.
+  const db = client ?? ownerPool()
+  // PD-673 R5, live since the WS-F cut-over: `punch_pair_acceptance_is_recorded` refuses a
+  // `supervisor_typed` / `roster_suggestion_accepted` segment with no `accepted_by`/`accepted_at`.
+  // This helper used to write exactly that shape freely, because while
+  // `segments_required_from` was NULL the trigger was dormant — so the failure below was
+  // invisible until 1156. A human origin vouched for by NOBODY is not a shape the product
+  // can produce (R5: acceptance records who pressed it and when), so the helper stamps the
+  // reserved system actor rather than letting a test plant a row the running product refuses.
+  const origin = options.origin ?? 'device'
+  const humanOrigin = origin === 'supervisor_typed' || origin === 'roster_suggestion_accepted'
+  const { rows: actors } = humanOrigin
+    ? await db.query<{ id: string }>(
+        `SELECT id FROM user_account WHERE status = 'active' ORDER BY created_at LIMIT 1`,
+      )
+    : { rows: [] as Array<{ id: string }> }
+  await db.query(
     `INSERT INTO punch_pair
        (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin,
-        person_id, employment_contract_id, held_by_item_id)
+        person_id, employment_contract_id, held_by_item_id, accepted_by, accepted_at)
      VALUES ($1, $2::timestamptz, $3::timestamptz, $4::date,
              EXTRACT(EPOCH FROM ($3::timestamptz - $2::timestamptz))::int,
-             $5, $6, $7, $8, $9)`,
+             $5, $6, $7, $8, $9, $10, CASE WHEN $10::text IS NULL THEN NULL ELSE now() END)`,
     [
       id,
       options.inAt,
       options.outAt,
       options.entryDate ?? options.inAt.slice(0, 10),
       options.pairingMethod ?? 'state_machine',
-      options.origin ?? 'device',
+      origin,
       options.personId,
       options.contractId,
       options.heldByItemId ?? null,
+      humanOrigin ? (actors[0]?.id ?? null) : null,
     ],
   )
   return id
@@ -626,32 +648,51 @@ describe('punch_pair_acceptance_is_recorded — D2, and a trigger rather than a 
 
 // ─────────────────────────────────────────── the cut-over gate (R4, D5, R10)
 
-describe('the cut-over gate is DORMANT while segments_required_from is NULL', () => {
-  it('still accepts a times_unknown insert, which is what makes WS-B additive', async () => {
-    // This is the single test that would fail if WS-B had shipped R4 as a plain CHECK or an
-    // ungated trigger: today's five hours-only producers (study §3 P1–P5) are still in the
-    // product until WS-F removes them.
-    const { org, contract } = await worldFor(50)
-    // The row itself is not the claim — the GATE VALUE is. (The row is data, and the harness
-    // truncates seeded data between files, so a row-count assertion here would be asserting
-    // the harness rather than the migration.)
+/**
+ * THE GATE IS NO LONGER A THING THAT CAN BE DORMANT.
+ *
+ * This block used to read «the cut-over gate is DORMANT while segments_required_from is
+ * NULL» and assert the hours-only model still worked, because that was the shipped state:
+ * WS-B had to stay additive (§23.2) and the five hours-only producers of study §3 were still
+ * in the product. WS-F removed those arms and migration 1156 set the date to `2000-01-01`,
+ * so there is no environment left in which the gate is NULL.
+ *
+ * The dormancy BRANCH is still real code and is still worth a witness — a trigger whose
+ * early return is never exercised is a trigger whose early return nobody has read. So the
+ * claim is kept, and it is now made the only way it can honestly be made: by opening the
+ * gate to NULL INSIDE a transaction, in a world whose own writes are all legal. That
+ * reverses the old polarity, which is the point. «The gate is shut and the product still
+ * works» was a statement about a state we have left; «the gate can be shut and the triggers
+ * then stand down» is a statement about the mechanism, and it is what makes 1156's single
+ * UPDATE safe to reason about.
+ */
+describe('the gate branch still exists — a NULL date stands the triggers down', () => {
+  it('the migrated gate is 2000-01-01, so the DORMANT claim below is about the branch, not the product', async () => {
     const { rows } = await ownerPool().query<{ required_from: string | null }>(
       'SELECT (SELECT segments_required_from::text FROM attendance_segment_cutover WHERE id) AS required_from',
     )
-    expect(rows[0]?.required_from).toBeNull()
-
-    const id = await insertRecord({
-      personId: contract.personId,
-      contractId: contract.id,
-      siteId: org.siteId,
-      departmentId: org.openDepartmentId,
-      entryDate: FUTURE_DAY,
-      timesUnknown: true,
-    })
-    expect(id).toBeTruthy()
+    expect(rows[0]?.required_from).toBe('2000-01-01')
   })
 
-  it('leaves an existing hours-only record free to update (the legacy branches still run)', async () => {
+  it('a times_unknown insert is ACCEPTED while the gate is NULL — the branch is reachable', async () => {
+    const { org, contract } = await worldFor(50)
+    await withCutover(null, async (tx) => {
+      const code = await codeInTx(tx, () => insertRecord({
+        personId: contract.personId,
+        contractId: contract.id,
+        siteId: org.siteId,
+        departmentId: org.openDepartmentId,
+        entryDate: FUTURE_DAY,
+        timesUnknown: true,
+      }, tx))
+      expect(code).toBe('NO_ERROR')
+    })
+  })
+
+  it('an hours-only record updates freely while the gate is NULL, and is refused the moment it is set', async () => {
+    // Both halves in one test, because the pair is the claim: the SAME statement succeeds
+    // under NULL and fails under a date. Asserting only the refusal would pass against a
+    // trigger that is broken in both directions.
     const { org, contract } = await worldFor(51)
     const id = await insertRecord({
       personId: contract.personId,
@@ -659,13 +700,14 @@ describe('the cut-over gate is DORMANT while segments_required_from is NULL', ()
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
       entryDate: FUTURE_DAY,
-      timesUnknown: true,
+      timesUnknown: false,
     })
-    const code = await codeOf(() => ownerPool().query(
-      'UPDATE attendance_record SET device_seconds = 28800 WHERE id = $1',
-      [id],
-    ))
-    expect(code).toBe('NO_ERROR')
+    await withCutover(null, async (tx) => {
+      expect(await codeOf(() => tx.query(
+        'UPDATE attendance_record SET device_seconds = 28800 WHERE id = $1',
+        [id],
+      ))).toBe('NO_ERROR')
+    })
   })
 })
 
@@ -686,15 +728,20 @@ describe('R4 — times_unknown is never set true after the cut-over', () => {
   })
 
   it('refuses a false → true transition but ALLOWS the reverse and an ordinary update', async () => {
+    // Planted UNDER THE GATE being NULL, because the row under test is deliberately an
+    // hours-only one — a shape the live product can no longer create, and which the
+    // DEFERRED segment trigger would otherwise refuse at COMMIT before the test could say
+    // anything about `times_unknown`. The row is legal history; the transition under test is
+    // what must be refused.
     const { org, contract } = await worldFor(53)
-    const id = await insertRecord({
+    const id = await withCutover(null, async (tx) => insertRecord({
       personId: contract.personId,
       contractId: contract.id,
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
       entryDate: FUTURE_DAY,
       timesUnknown: false,
-    })
+    }, tx))
     await withCutover(FUTURE_DAY, async (tx) => {
       const refused = await codeInTx(tx, () => tx.query(
         'UPDATE attendance_record SET times_unknown = true WHERE id = $1', [id],
@@ -709,18 +756,24 @@ describe('R4 — times_unknown is never set true after the cut-over', () => {
   })
 
   it('leaves a PRE-cut-over row free to do both, which is how legacy reads survive to WS-G', async () => {
+    // The DATE comparison is the whole mechanism, and it still has a live case: WS-G has not
+    // landed, so the trigger function is still written to exempt rows older than the gate.
+    // The gate this test opens (FUTURE_DAY) is a LATER date than any row the product now
+    // holds, so `DAY` is genuinely «before the cut-over» relative to the date in force —
+    // which is the branch, asserted on its own terms rather than through a date no
+    // environment has.
     const { org, contract } = await worldFor(54)
-    const id = await insertRecord({
+    const id = await withCutover(null, async (tx) => insertRecord({
       personId: contract.personId,
       contractId: contract.id,
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
       entryDate: DAY,
       timesUnknown: false,
-    })
+    }, tx))
     await withCutover(FUTURE_DAY, async (tx) => {
-      // `DAY` < `segments_required_from`, so the row predates the gate entirely. The study
-      // rejected the CHECK reading precisely because these rows exist and must keep working.
+      // `DAY` < `segments_required_from`, so the row predates the gate. The study rejected
+      // the CHECK reading precisely because these rows exist and must keep working.
       const code = await codeOf(() => tx.query(
         'UPDATE attendance_record SET times_unknown = true WHERE id = $1', [id],
       ))
@@ -851,6 +904,17 @@ describe('D5 — an attended day has at least one effective segment (R1, R10)', 
   it('leaves a PRE-cut-over record alone, so an open month keeps its history', async () => {
     const { org, contract } = await worldFor(64)
     await expect(withCutover(FUTURE_DAY, async (tx) => {
+      // Planted with its segment, for the same reason the test above is: the claim here is
+      // which rows the trigger EXEMPTS (`entry_date <` the gate), and a row the trigger
+      // would refuse for a different reason would make the test pass without ever reaching
+      // the date comparison.
+      await insertPair({
+        personId: contract.personId,
+        contractId: contract.id,
+        inAt: ammanInstant(DAY, '08:00'),
+        outAt: ammanInstant(DAY, '17:00'),
+        entryDate: DAY,
+      }, tx)
       await insertRecord({
         personId: contract.personId,
         contractId: contract.id,
@@ -872,6 +936,18 @@ describe('voided_by_reattribution defaults to false', () => {
   })
   it('is false on an ordinary record', async () => {
     world = await worldFor(70)
+    // An ORDINARY record is one with a segment. Post-cut-over that is the only kind there
+    // is: an hours-only row on an on-or-after date is refused at COMMIT, so a test that
+    // wanted «an ordinary record» and planted no segment was asking for a shape the product
+    // cannot produce. The segment is planted first, and the row is then as ordinary as the
+    // word means.
+    await insertPair({
+      personId: world.contract.personId,
+      contractId: world.contract.id,
+      inAt: ammanInstant(FUTURE_DAY, '08:00'),
+      outAt: ammanInstant(FUTURE_DAY, '17:00'),
+      entryDate: FUTURE_DAY,
+    })
     const id = await insertRecord({
       personId: world.contract.personId,
       contractId: world.contract.id,

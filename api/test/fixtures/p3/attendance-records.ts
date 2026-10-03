@@ -124,6 +124,19 @@ function attendanceFixtureId(prefix: string, ...parts: readonly string[]): strin
  */
 const FIXTURE_SHIFT_END_HOUR = 20
 
+/**
+ * The standard fixture day: 08:00 → 20:00 Asia/Amman, i.e. 12 hours ending at
+ * `FIXTURE_SHIFT_END_HOUR` (see `derivedSegmentInstants`).
+ *
+ * The LENGTH is a fixture convention, not a product rule: nothing in PD-673 says a day is
+ * 8 or 12 hours, and a segment's duration is whatever the two instants say. What matters is
+ * that a caller who names no hours still gets a NON-EMPTY segment, because R1 makes an
+ * attended day one or more complete segments and the cut-over has no hours-only row left to
+ * fall back on. Kept as one named constant rather than an inline 8×3600 so a spec that
+ * asserts on the derived instants has a single place to read the convention from.
+ */
+const FIXTURE_SHIFT_SECONDS = 8 * 60 * 60
+
 /** Roster-free derived instants for a day of `seconds`, ending 20:00 Asia/Amman (see above). */
 export function derivedSegmentInstants(entryDate: string, seconds: number): {
   inAt: string
@@ -555,14 +568,29 @@ export async function seedAttendanceRecordFixture(
     // evidence at a time the caller did not type.
     segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed' }]
   } else {
-    const derived = options.deviceSeconds ?? 0
-    segments =
-      derived > 0
-        ? (() => {
-            const { inAt, outAt } = derivedSegmentInstants(options.entryDate, derived)
-            return [{ inAt, outAt, origin: 'device' as const }]
-          })()
-        : []
+    // A CALLER THAT NAMED NO HOURS GETS A REAL DAY (PD-673 R1, owner ruling 1).
+    //
+    // This is the branch every pre-cut-over fixture caller lands in, and it used to write
+    // `device_seconds` with no segment behind it. That was legal only while
+    // `attendance_segment_cutover.segments_required_from` was NULL; since 1156 the DEFERRED
+    // trigger refuses the row at COMMIT, so such a caller is not asking for «a record with
+    // no hours» — there is no such row any more — it is asking for a record, and the only
+    // honest shape of a record is a segment.
+    //
+    // The distinction that matters is NAMED versus UNNAMED, and it is the difference between
+    // a fixture default and a spec's business intent:
+    //   · `deviceSeconds` absent  → the caller never said how long. Defaulting to the
+    //     fixture's standard shift keeps «this contract-day has an attendance record», which
+    //     is what all of these callers are for (billing, classification, approval, payroll
+    //     plumbing — they need the ROW to exist, not the hours to be zero).
+    //   · `deviceSeconds: 0` named → the caller is asserting a typed zero, which is exactly
+    //     the shape R10 retires. Left as `segments: []` so the refusal stays VISIBLE, and the
+    //     spec that needs it is converted deliberately rather than silently defaulted away.
+    //     `payableSeconds` is untouched throughout: a day that was worked and then adjusted
+    //     down to nothing is R10's reduced day, and it is the caller that says so.
+    const derived = options.deviceSeconds ?? FIXTURE_SHIFT_SECONDS
+    const { inAt, outAt } = derivedSegmentInstants(options.entryDate, derived)
+    segments = [{ inAt, outAt, origin: 'device' as const }]
   }
   const segmentSecondsTotal = segments === false
     ? null

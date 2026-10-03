@@ -239,8 +239,17 @@ export function appRolePool(): pg.Pool {
  * would cascade the whole schema away and leave later inserts with no default to
  * resolve. It is reference data owned by the migration, not state owned by a test.
  * Everything seeded by `pnpm db:seed` is fair game and gets truncated.
+ *
+ * `attendance_segment_cutover` joins them for the same reason and a sharper one: it is a
+ * migration-owned singleton whose VALUE is the cut-over itself (PD-673 WS-F ruling 1,
+ * migration 1156). Truncating it would leave the table empty, and every trigger that reads
+ * it treats a missing row exactly like a NULL date — dormant. So a truncated
+ * `attendance_segment_cutover` does not fail a test; it silently turns the whole segment
+ * model off for that test, and a suite that runs green that way has proved nothing about
+ * the product it claims to cover. It is restored (not hardcoded) in `truncateAll()` below,
+ * from the row the migration wrote.
  */
-const PRESERVED = new Set(['legal_entity', 'rostering_refresh_consumer'])
+const PRESERVED = new Set(['legal_entity', 'rostering_refresh_consumer', 'attendance_segment_cutover'])
 
 /** Every table the migrations created, excluding the runner's own bookkeeping. */
 export async function businessTables(): Promise<string[]> {
@@ -367,6 +376,50 @@ export async function truncateAll(): Promise<void> {
      VALUES ('system', default_legal_entity_id(), 'staff', 'system', 'النظام', 'active', true)
      ON CONFLICT DO NOTHING`,
   )
+  // PD-673 WS-F: the cut-over gate, restored with the value MIGRATION 1156 wrote.
+  //
+  // The table is in PRESERVED, so the truncate above cannot reach the row — this is the
+  // belt to that braces, and it is here because PRESERVED is a name list a future edit can
+  // drop. A test (or an older harness) that empties the table outright is the failure mode
+  // worth surviving: an absent row reads as «the gate is NULL» inside all three of 1150's
+  // triggers, so the segment model would be off and the test would still pass.
+  //
+  // READ, NOT COPIED. The date lives in exactly one place — the migration — and a second
+  // literal here would be a value that can drift from the one the product runs, which is
+  // the accident this whole lane exists to prevent. Captured once, in the `beforeAll`
+  // below, after migrations have run.
+  if (cutoverDate !== undefined) {
+    await ownerPool().query(
+      `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
+       ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
+      [cutoverDate],
+    )
+  }
+}
+
+/**
+ * The cut-over date as the migration set it, read once after migrations and then reused by
+ * every `truncateAll()`. `null` is a legitimate answer (a database migrated before 1156), and
+ * it is stored as `null` rather than left `undefined` precisely so the restore above runs
+ * with a NULL date instead of quietly not running: a missing restore and a NULL gate are the
+ * same dormancy, and only the former is a harness bug.
+ */
+let cutoverDate: string | null | undefined
+
+async function readCutoverDate(): Promise<string | null> {
+  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
+    'SELECT segments_required_from::text AS segments_required_from FROM attendance_segment_cutover WHERE id',
+  )
+  if (rows.length === 0) {
+    // No singleton row at all: 1150 inserts it and nothing re-creates it. Restoring a NULL
+    // date keeps the table well-formed for the next read, and the guard below turns the
+    // anomaly into a loud failure rather than a suite that runs with the gate shut.
+    throw new Error(
+      'attendance_segment_cutover holds no singleton row: the cut-over gate is unreadable, and every '
+        + 'segment trigger treats that as dormant (PD-673 WS-F)',
+    )
+  }
+  return rows[0].segments_required_from
 }
 
 /**
@@ -393,6 +446,9 @@ beforeAll(async () => {
     })
     migrated = true
   }
+  // After migrations, because 1156 is what sets the date: read it once here and let every
+  // per-test truncation restore it. See `cutoverDate` at the restore.
+  cutoverDate = await readCutoverDate()
   await ensureReferenceData()
 })
 
