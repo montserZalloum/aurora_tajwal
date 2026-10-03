@@ -411,6 +411,7 @@ describe('sync-segments-replay.spec.ts — PD-673 R11 §14: the outbox segment p
         sourceFlag: 'يدوي',
       })
       const before = await readRecordsForDay(world.contractId, LATER_WORK_DAY)
+      const beforePairs = await readPunchPairs(world.contractId, LATER_WORK_DAY)
 
       const key = 'p3-sync-segments-replay-existing-day-key-1'
       const commands: SyncCommandInput[] = [
@@ -447,10 +448,19 @@ describe('sync-segments-replay.spec.ts — PD-673 R11 §14: the outbox segment p
       expect(after[0]?.id).toBe(record.id)
       expect(
         await readPunchPairs(world.contractId, LATER_WORK_DAY),
-        'the queued segments were NOT written: `putRecordSegments` requires an ' +
-          '`expected_version` a `manual_entry` command does not carry, and choosing one for it ' +
-          'would be last-writer-wins on money-bearing hours — the one outcome §2.15 forbids',
-      ).toEqual([])
+        'the queued segments were NOT written — and the reason is STRONGER than "no expected_version, ' +
+          'so no write". The replay never reaches a segment write at all: `putRecordSegments` is not ' +
+          'on this path. `checkManualWrite` in mode `create` answers `AttendanceRecordExists` ' +
+          '(manual-write-rules.ts:136-151, sameContractDayRefusal) and `processManualEntry` raises the ' +
+          'item-1a `sync_conflict` (sync.service.ts:705-741) BEFORE any write. So there is no version ' +
+          'to choose and no last-writer-wins on money-bearing hours — the one outcome §2.15 forbids.',
+      ).toEqual(beforePairs)
+      // The office's own evidence is still standing, unchanged and un-superseded. Asserted
+      // rather than assumed: a bare `[]` would ALSO have passed had the day's own segment been
+      // lost, which is the opposite of what this file is guarding.
+      expect(beforePairs.map((pair) => pair.origin), 'the day is segment-backed (PD-673 R1)').toEqual([
+        'device',
+      ])
     },
   )
 

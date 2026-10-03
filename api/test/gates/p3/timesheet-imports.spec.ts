@@ -246,7 +246,7 @@ describe('bulk manual timesheet import (MA-5)', () => {
     expect(stored.rows[0]?.status).toBe('expired')
   })
 
-  it('mixes all MA-5 row decisions, writes only creates and corrections, and keeps device evidence unchanged', async () => {
+  it('mixes all MA-5 row decisions, writes only creates and segment changes, and keeps device evidence unchanged', async () => {
     const person = await seedPersonFixture({ n: 561, nameAr: 'موظف حالات الاستيراد' })
     const contract = await seedContractFixture({ n: 561, personId: person.id })
     if (!contract.departmentId) throw new Error('timesheet fixture needs a department')
@@ -255,6 +255,26 @@ describe('bulk manual timesheet import (MA-5)', () => {
     const retiredReasonId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_RETIRED' })
     await ownerPool().query('UPDATE reason_code SET retired_at = now() WHERE id = $1', [retiredReasonId])
 
+    // The day the UPDATE arm is proved on must be a SUPERVISOR'S, and must hold a TYPED segment.
+    // Both halves used to be false and the combination is what this test is actually about.
+    //
+    // R11 routes an update of an existing day through the segment API
+    // (`putRecordSegments`, timesheet-import.service.ts:1149-1151), not through an
+    // adjustment — so the update arm is now subject to R8, and R8's rule is that a segment may
+    // not LENGTHEN a day past its evidence. This row is `08:00–15:00` (25 200 s); seeded as a
+    // machine day it carries 5 h of DEVICE evidence, so the import is correctly refused with
+    // `SegmentExceedsEvidence` «لا يمكن تمديد الدوام بعد أوقات البصمة» and the counts read
+    // `updated: 0`. Seeded as a TYPED day at 09:00–14:00 it carries 5 h of the supervisor's own
+    // evidence, the lengthening stays inside it, and the row is what the test has always meant:
+    // a file re-timing a day that already exists.
+    //
+    // The old fixture's own comment called it «the LEGACY TOTALS ROW: 5 h, times_unknown, no
+    // segments» — a state PD-673's cut-over abolished (R1/R4, and the 2 Oct supersession of
+    // PD-126/PD-140), and one this fixture can no longer produce. `deviceSeconds` is the Σ of
+    // segments (R3), so 09:00–14:00 is the same 5 h, now with the clocks behind it.
+    //
+    // NOT COVERED HERE, and not lost: R8's own refusal is `gates/inout/segment-exceeds-evidence.spec.ts`,
+    // and the device-day refusal is row 8 below plus `p3/manual-write-rules.spec.ts:675`.
     const manualUpdate = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: contract.departmentId,
@@ -262,6 +282,13 @@ describe('bulk manual timesheet import (MA-5)', () => {
       sourceFlag: 'يدوي',
       deviceSeconds: 5 * HOUR,
       payableSeconds: 5 * HOUR,
+      segments: [
+        {
+          inAt: '2026-08-23T09:00:00+03:00',
+          outAt: '2026-08-23T14:00:00+03:00',
+          origin: 'supervisor_typed',
+        },
+      ],
     })
     await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
@@ -327,9 +354,11 @@ describe('bulk manual timesheet import (MA-5)', () => {
     const { agent } = await app.asStaff()
 
     // R11's `unchanged` is «these clocks are already the day's segments», so the day it is proved
-    // on has to actually HOLD segments. A `times_unknown` totals row can never be `unchanged`
-    // under the new rule — it holds no segment to match — which is why 2026-08-30 below is
-    // written through the segment API first and the file then re-states it verbatim.
+    // on has to actually HOLD segments. A row that holds no segment can never be `unchanged`
+    // under the new rule — it has nothing to match — which is why 2026-08-30 below is written
+    // through the segment API first and the file then re-states it verbatim. (It used to say
+    // `times_unknown`, a state the cut-over abolished; the argument is unchanged and now has no
+    // dead vocabulary in it.)
     const seededDay = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-08-30',

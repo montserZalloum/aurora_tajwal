@@ -421,10 +421,27 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 employeeCount: 1,
               })
 
-              // Day 6's record ALREADY EXISTS before the week's script starts — a day the
-              // machine had already captured, `version` 1 (INSERT starts at 1, PD-156).
-              // This is what `centralTablet` corrects and what `awayTablet`'s own,
-              // never-applied day-6 command targets.
+              // Day 6's record ALREADY EXISTS before the week's script starts, `version` 1
+              // (INSERT starts at 1, PD-156). This is what `centralTablet` corrects and what
+              // `awayTablet`'s own, never-applied day-6 command targets.
+              //
+              // IT IS A SUPERVISOR'S DAY, not a machine's — `origin: 'supervisor_typed'` — and
+              // that is load-bearing rather than cosmetic. The whole subject of this file is
+              // §2.15's «a fresh central edit must win, and the away tablet's stale guess must be
+              // queued, never applied», and R7 now decides it first: an offline from-to may not
+              // supersede DEVICE evidence (`manual-write-rules.ts`'s adjust-mode exemption covers
+              // human origins only, so a device pair on the contract-day raises
+              // `DeviceSegmentExists` «يوجد حضور من الجهاز لهذا الوقت — استخدم T-6» BEFORE
+              // `expected_version` is ever read). Seeded as 'آلي', this day would be refused as a
+              // T-6 act and the test would report `rejected` for a reason that has nothing to do
+              // with freshness — the exact confusion this file's title rules out. On a TYPED day
+              // the correction is admissible, so the run below reaches the version check and
+              // proves what it means to prove.
+              //
+              // R7's own refusal is not uncovered by this: `p3/manual-write-rules.spec.ts`
+              // (create and adjust) and `gates/inout/write-admissibility.spec.ts` both assert
+              // `DeviceSegmentExists` and the exact Arabic string. This file keeps asserting the
+              // never-LWW half, which nothing else does.
               const day6Date = dateOf(JULY, 11)
               const day6Record = await seedAttendanceRecordFixture({
                 employmentContractId: contract.contractId,
@@ -432,7 +449,14 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 entryDate: day6Date,
                 deviceSeconds: 28_800,
                 payableSeconds: 28_800,
-                sourceFlag: 'آلي',
+                sourceFlag: 'يدوي',
+                segments: [
+                  {
+                    inAt: ammanInstant(day6Date, '08:00'),
+                    outAt: ammanInstant(day6Date, '16:00'),
+                    origin: 'supervisor_typed',
+                  },
+                ],
               })
               expect(day6Record.version, 'INSERT starts at 1 (0301:91)').toBe(1)
               expect(

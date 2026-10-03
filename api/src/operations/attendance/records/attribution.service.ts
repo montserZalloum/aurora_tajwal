@@ -2,6 +2,7 @@ import type { AttributionOutcome, AttributionService } from '../index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
+import { resolveSettledAttributionAmbiguousItems } from '../queues/attribution-queue-reconciliation.js'
 import { upsertAttributedRecord } from './record-upsert.js'
 import { createPayableService } from './payable.service.js'
 import { withAttendanceSheetChangeBatch } from './sheet-change-hooks.js'
@@ -308,6 +309,15 @@ async function attribute(
   const payable = createPayableService()
   if (previousRecordId !== null) await payable.payable(previousRecordId)
   await payable.payable(recordId)
+  // The chain answered, so a step-4 item raised for this person-day on an EARLIER run may now
+  // have nothing left to decide. Settle it here — inside this transaction, so the attribution
+  // and the closure of its queue item commit or roll back together (the same pairing precedent,
+  // `resolvePairedUnpairedPunchItems`). Its own doc carries why a stale item is money-bearing
+  // after the cut-over; the reader half is `loadHoldingItems` in `facts/day-facts.ts`.
+  await resolveSettledAttributionAmbiguousItems(tx, pair.legalEntityId, {
+    personId: pair.personId,
+    entryDate: pair.entryDate,
+  })
   return {
     outcome: 'attributed',
     record_id: recordId,

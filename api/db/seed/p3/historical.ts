@@ -157,7 +157,22 @@ function mayPlans(a: ContractRow, b: ContractRow): TimedPlan[] {
       durationSeconds: CROSSING_SECONDS,
     },
     { contract: a, entryDate: '2026-05-26', inAt: '2026-05-26T06:00:00+03:00', outAt: '2026-05-26T14:00:00+03:00', durationSeconds: ORDINARY_DAY_SECONDS },
-    { contract: b, entryDate: '2026-05-27', inAt: '2026-05-27T06:00:00+03:00', outAt: '2026-05-27T14:00:00+03:00', durationSeconds: ORDINARY_DAY_SECONDS },
+    // B's HALF OF THE CROSS-CONTRACT DAYS, and the reason these two contracts exist together.
+    // T-4 reconciles a person-MONTH across the contracts a person holds, and the only thing
+    // that exercises it is a day BOTH contracts carry attendance on — so the two days below
+    // are the witness, not filler. They were here before the cut-over: on `cfa01019` these were
+    // `totals` rows for `b` on 2026-05-24 and 2026-05-26, and converting them to segment-backed
+    // plans moved `b` to 05-27, which quietly left contract B with no shared day at all. The
+    // gate's read-only witness caught it the moment the payroll refusal that had been masking
+    // the whole file was fixed.
+    //
+    // R7 (1151) is why the hours are what they are and not a copy of A's: one person's
+    // effective segments never overlap, so B works the hours A does not. On 2026-05-24 A is on
+    // the crossing night 18:00 → 06:00, so B takes 06:00–14:00; on 2026-05-26 A takes
+    // 06:00–14:00, so B takes 14:00–22:00. Same person, same day, two contracts, no overlap —
+    // which is the whole claim the witness exists to make.
+    { contract: b, entryDate: CROSSING_ENTRY_DATE, inAt: '2026-05-24T06:00:00+03:00', outAt: '2026-05-24T14:00:00+03:00', durationSeconds: ORDINARY_DAY_SECONDS },
+    { contract: b, entryDate: '2026-05-26', inAt: '2026-05-26T14:00:00+03:00', outAt: '2026-05-26T22:00:00+03:00', durationSeconds: ORDINARY_DAY_SECONDS },
   ]
 }
 
