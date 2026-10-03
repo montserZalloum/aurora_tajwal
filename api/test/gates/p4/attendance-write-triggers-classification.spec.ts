@@ -92,6 +92,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  */
 
 const PERIOD = '2026-05'
+const PRE_EFFECTIVE_NEXT_DATE = '2026-02-15'
+const NEXT_DATE = '2026-05-15'
 const DATE = '2026-05-14'
 const MANUAL_DATE = '2026-05-15'
 const PASTE_DATE = '2026-05-16'
@@ -283,14 +285,30 @@ describe('attendance writes trigger a synchronous attendance_change classificati
   it('PUT /attendance/{id} (a re-time) commits a completed record-scoped attendance_change run with the write', async () => {
     const world = await seedWorld()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AADJ' })
+    const { agent, userAccountId } = await app.asStaff()
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
       entryDate: DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // PD-673 R7 amends PD-256/PD-618/PD-619: a from-to re-time no longer supersedes DEVICE
+      // segments — it is refused 409 «استخدم T-6», and superseding device evidence became a T-6
+      // act. Every write below is a from-to, so the day these writes act on is TYPED: a re-time
+      // replaces a typed segment by superseding it, which is the route that still carries this
+      // file's subject (the write commits, THEN the classification trigger fires).
+      // `a from-to over a DEVICE day is refused and names T-6` below pins the new refusal.
+      segments: [
+        {
+          // 10 h from 20:00, so it ends 06:00 the NEXT day — R1's 24 h-or-less rule with the
+          // clock crossing midnight, which is why the out instant is not on `DATE`.
+          inAt: `${DATE}T20:00:00+03:00`,
+          outAt: `${NEXT_DATE}T06:00:00+03:00`,
+          origin: 'supervisor_typed',
+          acceptedBy: userAccountId,
+        },
+      ],
     })
-    const { agent, userAccountId } = await app.asStaff()
 
     const response = await putRetime(agent as Agent, record.id, {
       reason_code_id: reasonCodeId,
@@ -347,6 +365,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
   it('POST /attendance/{id}/accept-out-of-roster commits a completed record-scoped attendance_change run', async () => {
     const world = await seedWorld()
     const uncovered = await seedUncoveredContract(world)
+    const { agent, userAccountId } = await app.asStaff()
     const record = await seedAttendanceRecordFixture({
       employmentContractId: uncovered.contractId,
       departmentId: world.departmentId,
@@ -358,7 +377,6 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       record.outOfRoster,
       'fixture precondition: the uncovered contract-day must be out_of_roster for the accept route to apply',
     ).toBe(true)
-    const { agent, userAccountId } = await app.asStaff()
 
     const response = await (agent as Agent)
       .post(`/api/attendance/${record.id}/accept-out-of-roster`)
@@ -630,8 +648,23 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // PD-673 R7 amends PD-256/PD-618/PD-619: a from-to re-time no longer supersedes DEVICE
+      // segments — it is refused 409 «استخدم T-6», and superseding device evidence became a T-6
+      // act. Every write below is a from-to, so the day these writes act on is TYPED: a re-time
+      // replaces a typed segment by superseding it, which is the route that still carries this
+      // file's subject (the write commits, THEN the classification trigger fires).
+      // `a from-to over a DEVICE day is refused and names T-6` below pins the new refusal.
+      segments: [
+        {
+          // 10 h from 20:00, so it ends 06:00 the NEXT day — R1's 24 h-or-less rule with the
+          // clock crossing midnight, which is why the out instant is not on `DATE`.
+          inAt: `${DATE}T20:00:00+03:00`,
+          outAt: `${NEXT_DATE}T06:00:00+03:00`,
+          origin: 'supervisor_typed',
+          acceptedBy: userAccountId,
+        },
+      ],
     })
-    const { agent, userAccountId } = await app.asStaff()
 
     const response = await putRetime(agent as Agent, record.id, {
       reason_code_id: reasonCodeId,
@@ -682,8 +715,17 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
-      // R8: the base for the reduction — see the first case in this file.
-      segmentSeconds: 10 * HOUR,
+      // R8: the base for the reduction — see the first case in this file. R7/R1 make it a TYPED
+      // segment (a re-time replaces a typed one), and `1150` requires that segment to name its
+      // accepting supervisor, so it is spelled out rather than derived.
+      segments: [
+        {
+          inAt: `${PRE_EFFECTIVE_DATE}T20:00:00+03:00`,
+          outAt: `${PRE_EFFECTIVE_NEXT_DATE}T06:00:00+03:00`,
+          origin: 'supervisor_typed',
+          acceptedBy: userAccountId,
+        },
+      ],
     })
     const effectiveWrite = await putRetime(agent as Agent, effective.id, {
       reason_code_id: reasonCodeId,
@@ -701,8 +743,17 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: PRE_EFFECTIVE_DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
-      // R8: the base for the reduction — see the first case in this file.
-      segmentSeconds: 10 * HOUR,
+      // R8: the base for the reduction — see the first case in this file. R7/R1 make it a TYPED
+      // segment (a re-time replaces a typed one), and `1150` requires that segment to name its
+      // accepting supervisor, so it is spelled out rather than derived.
+      segments: [
+        {
+          inAt: `${PRE_EFFECTIVE_DATE}T20:00:00+03:00`,
+          outAt: `${PRE_EFFECTIVE_NEXT_DATE}T06:00:00+03:00`,
+          origin: 'supervisor_typed',
+          acceptedBy: userAccountId,
+        },
+      ],
     })
     const earlyWrite = await putRetime(agent as Agent, nothing.id, {
       reason_code_id: reasonCodeId,
@@ -725,14 +776,30 @@ describe('attendance writes trigger a synchronous attendance_change classificati
   it('a locked contract-day still answers the HTTP write and reports locked_skipped = 1 with no day_classification', async () => {
     const world = await seedWorld()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12ALOCK' })
+    const { agent, userAccountId } = await app.asStaff()
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
       entryDate: DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // PD-673 R7 amends PD-256/PD-618/PD-619: a from-to re-time no longer supersedes DEVICE
+      // segments — it is refused 409 «استخدم T-6», and superseding device evidence became a T-6
+      // act. Every write below is a from-to, so the day these writes act on is TYPED: a re-time
+      // replaces a typed segment by superseding it, which is the route that still carries this
+      // file's subject (the write commits, THEN the classification trigger fires).
+      // `a from-to over a DEVICE day is refused and names T-6` below pins the new refusal.
+      segments: [
+        {
+          // 10 h from 20:00, so it ends 06:00 the NEXT day — R1's 24 h-or-less rule with the
+          // clock crossing midnight, which is why the out instant is not on `DATE`.
+          inAt: `${DATE}T20:00:00+03:00`,
+          outAt: `${NEXT_DATE}T06:00:00+03:00`,
+          origin: 'supervisor_typed',
+          acceptedBy: userAccountId,
+        },
+      ],
     })
-    const { agent, userAccountId } = await app.asStaff()
 
     // SEAM (see the file header): the lock is installed PROCESS-WIDE in the classification
     // module — exactly how phase 5 installs its `accounting_period` lock into the production
