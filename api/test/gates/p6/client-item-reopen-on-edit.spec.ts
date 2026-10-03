@@ -41,11 +41,17 @@ describe('gates/p6 · external client approval uses the sheet path', () => {
     const { rows: beforeEdit } = await ownerPool().query<{ version: number }>(
       'SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id],
     )
-    const edited = await editor.agent.put(`/api/attendance/${world.records[0]!.id}`).send({
-      kind: 'correction',
+    // The editor moves HOURS, not what happened: the day was real and 8 h were credited, and
+    // what must go back to the client is 7 h. PD-673 R8 retired `correction` as a payable
+    // target and made this an `approved_reduction` on `POST /attendance/{id}/adjustments` —
+    // the arm that still carries a `to_seconds` target. R8's base is the day's EFFECTIVE
+    // SEGMENT SECONDS, so the world fixture must seed `segmentSeconds: 28_800`: a 25 200 s
+    // target measured against the legacy totals-only day (base 0) would be refused.
+    const edited = await editor.agent.post(`/api/attendance/${world.records[0]!.id}/adjustments`).send({
+      kind: 'approved_reduction',
       to_seconds: { seconds: 25_200 },
       reason_code_id: reasonCodeId,
-      note: null,
+      note: 'خصم متفق عليه',
       override_id: null,
       expected_version: beforeEdit[0]!.version,
     })

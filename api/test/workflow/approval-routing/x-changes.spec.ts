@@ -51,6 +51,18 @@ async function resetReconciliationCursor() {
   )
 }
 
+/**
+ * The post-submit edit every test in this file makes: «8 h were credited, N seconds are
+ * payable». PD-673 R4/R8 retired the hours-only `to_seconds` arm of `PUT /attendance/{id}` and
+ * moved a payable target to `POST /attendance/{id}/adjustments`, which still takes one — and
+ * the surviving kind for a CUT is `approved_reduction` (`correction` is retired, and a raise
+ * would be a `discretion` carrying BR-16's ceiling). R8 measures the base ABOVE THE DAY'S
+ * EFFECTIVE SEGMENT SECONDS, so the world fixture must seed `segmentSeconds: 28_800`: every
+ * target here is below 28 800 s, and against the legacy totals-only day (base 0) each one
+ * would be refused as a reduction that reduces nothing. `note` is optional for this kind but
+ * supplied, because R8's reduction is «a reduction somebody approved» and the reason is the
+ * part a reader needs later.
+ */
 async function adjust(
   agent: Agent,
   recordId: string,
@@ -61,11 +73,11 @@ async function adjust(
     'SELECT version FROM attendance_record WHERE id = $1',
     [recordId],
   )
-  return agent.put(`/api/attendance/${recordId}`).send({
-    kind: 'correction',
+  return agent.post(`/api/attendance/${recordId}/adjustments`).send({
+    kind: 'approved_reduction',
     to_seconds: { seconds: toSeconds },
     reason_code_id: reasonCodeId,
-    note: null,
+    note: 'خصم متفق عليه',
     override_id: null,
     expected_version: rows[0]!.version,
   })
@@ -371,9 +383,16 @@ describe('X · attendance approval sheet change handling', () => {
       expect(imported.status, imported.text).toBe(201)
       expect(imported.body.result).toBe('accepted')
       const { rows } = await ownerPool().query<{ count: number }>(
+        // PD-673 R7 (study §11, §15 L-1): «one effective segment per contract» is the effective
+        // PREDICATE, and a device pair that collides with a standing typed segment is stored
+        // HELD — kept as evidence, never counted, never summed. `superseded_by_pair_id IS NULL`
+        // alone is no longer that predicate: it would count the held pair and report 501 for
+        // the world's own contract, which is the collision D7 is about rather than a second
+        // landed day.
         `SELECT count(*)::int AS count FROM punch_pair
           WHERE employment_contract_id = ANY($1::text[])
-            AND entry_date = $2::date AND superseded_by_pair_id IS NULL`,
+            AND entry_date = $2::date AND superseded_by_pair_id IS NULL
+            AND held_by_item_id IS NULL AND out_at IS NOT NULL`,
         [contractIds, date],
       )
       expect(rows[0]?.count).toBe(500)

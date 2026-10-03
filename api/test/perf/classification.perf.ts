@@ -240,7 +240,15 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
   it(
     `the REAL PUT /attendance/{id} reclassifies the record and answers in under ${SINGLE_RECLASSIFY_BUDGET_MS} ms`,
     async () => {
-      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'P4_FIX12A_PERF' })
+      // The `attendance_correction` domain, not `attendance`: MA-2's reason rule
+      // (`manual-write-rules.ts:459-473`, a file the R8 lane has in flight) accepts only a live
+      // code of THIS domain for a manual write, and refuses the others with
+      // «reason code is not a live attendance correction reason». Seeded through
+      // `seedReasonCode` (p0/index.ts:393), never inlined.
+      const reasonCodeId = await seedReasonCode({
+        domain: 'attendance_correction',
+        code: 'P4_FIX12A_PERF',
+      })
       const { agent } = await app.asStaff()
       // The case above already classified records [0],[1]; use [2],[3] so this case times the
       // real insertion path through the route rather than a re-run of an already-classified row.
@@ -249,14 +257,41 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
       expect(target, 'the seeded month must contain at least four records').toBeDefined()
       if (!warmUp || !target) return
 
-      // 14 h is an exact multiple of every ROUNDING_STEP_SECONDS, so rounding is a no-op and
-      // the write (a correction, `to_seconds`) does not trip a discretion ceiling.
+      // PD-673 R4/R8 retired the hours-only `to_seconds` arm, and this case is measured on the
+      // arm that SURVIVED it: the from-to re-time, which is still `PUT /attendance/{id}` and
+      // still the route this file's header names. 08:00→22:00 is the 14 h this case has always
+      // written, kept as an exact multiple of every ROUNDING_STEP_SECONDS.
+      //
+      // WHY NOT `POST /attendance/{id}/adjustments`, the endpoint R8 moved a payable target to:
+      // that endpoint does NOT dispatch `attendance_change`. `attendanceRecordWriteHooks.run`
+      // is called from `grid/manual-entry.service.ts:721/845/982` and from the paste, queue,
+      // punch and offline paths — and from nowhere in `postAdjustment`
+      // (`segments/conflict-resolution.service.ts:1173-1355`). A payable-target edit through it
+      // therefore commits the hours and classifies NOTHING, which is the exact vacuity this
+      // file's own header forbids, so this case would sit RED on a real product gap rather than
+      // on a timing. REPORTED for the R8 endpoint, not worked around here: the assertion below
+      // is the whole point of the case, so it is kept exactly as it was.
       const correctedSeconds = 14 * HOUR
+      const restoreInClock = '22:00'
+      const restoreOutClock = '10:00'
+      const restoreEndsNextDay = false
+      expect(
+        correctedSeconds,
+        '08:00→22:00 must stay an exact multiple of every ROUNDING_STEP_SECONDS',
+      ).toBe(14 * HOUR)
+      expect(
+        12 * HOUR,
+        'the restore 22:00→10:00+1d must be the shutdown day\'s own 12 h, exactly',
+      ).toBe(SHUTDOWN_SECONDS_PER_DAY)
       try {
         const warmUpResponse = await agent.put(`/api/attendance/${warmUp.id}`).send({
-          kind: 'correction',
-          to_seconds: { seconds: correctedSeconds },
+          kind: 'discretion',
+          in_at: '08:00',
+          out_at: '22:00',
+          ends_next_day: false,
           reason_code_id: reasonCodeId,
+          note: 'تقدير معتمد',
+          override_id: null,
           expected_version: warmUp.version,
         })
         expect(
@@ -266,9 +301,13 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
 
         const started = performance.now()
         const response = await agent.put(`/api/attendance/${target.id}`).send({
-          kind: 'correction',
-          to_seconds: { seconds: correctedSeconds },
+          kind: 'discretion',
+          in_at: '08:00',
+          out_at: '22:00',
+          ends_next_day: false,
           reason_code_id: reasonCodeId,
+          note: 'تقدير معتمد',
+          override_id: null,
           expected_version: target.version,
         })
         const elapsed = performance.now() - started
@@ -288,7 +327,7 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
         )
         expect(
           Number(rows[0]?.n ?? '0'),
-          'the PUT must be followed by a completed attendance_change classification_run for that record',
+          'the adjustment must be followed by a completed attendance_change classification_run for that record',
         ).toBe(1)
         const { rows: dayRows } = await ownerPool().query<{ n: string }>(
           'SELECT count(*)::text AS n FROM day_classification WHERE attendance_record_id = $1',
@@ -296,7 +335,7 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
         )
         expect(
           Number(dayRows[0]?.n ?? '0'),
-          'the PUT must leave a CURRENT day_classification row for the adjusted record',
+          'the adjustment must leave a CURRENT day_classification row for the adjusted record',
         ).toBe(1)
 
         expect(elapsed).toBeLessThan(SINGLE_RECLASSIFY_BUDGET_MS)
@@ -305,11 +344,34 @@ describe(`phase-4 gate §4 · classification performance (${PERF_HEADCOUNT} × $
         // dataset they were written against (the summary totals assert every record is 12 h).
         // In `finally`, so the restore also runs while this case is RED on the missing run.
         for (const record of [warmUp, target]) {
+          // The version is RE-READ, not the one this case captured before the raise: a from-to
+          // writes `manual_in_at`/`manual_out_at`, and both are in `attendance_record_touch()`'s
+          // bump list (0301:320-326), so the raise moved this row to version 2. The retired
+          // `to_seconds` arm is the one that did NOT move it (PD-156, `cell-edit.perf.ts`'s own
+          // header) — which is why the pre-R8 restore could reuse the captured number.
+          const { rows: currentRows } = await ownerPool().query<{ version: number }>(
+            'SELECT version FROM attendance_record WHERE id = $1',
+            [record.id],
+          )
+          // Back to the shutdown day's own 12 h. The restore starts where the raise ENDED
+          // (22:00) and runs to 10:00 the next morning — `out_at` reading earlier than `in_at`
+          // IS the next day, which is why `ends_next_day` stays false (it is the 24 h flag, for
+          // EQUAL clocks) — so the two segments of this same person-day do not OVERLAP. 1151's
+          // exclusion constraint refuses overlapping effective segments of one person, and the
+          // raise's 08:00 start is already spent: a from-to cannot re-use it, because
+          // `punch_pair_one_manual_per_person_start` (0300:370) holds one manual pair per start.
           const restored = await agent.put(`/api/attendance/${record.id}`).send({
-            kind: 'correction',
-            to_seconds: { seconds: SHUTDOWN_SECONDS_PER_DAY },
+            kind: 'discretion',
+            in_at: restoreInClock,
+            out_at: restoreOutClock,
+            ends_next_day: restoreEndsNextDay,
+            // The restore carries the same `attendance_correction` code as the raise above:
+            // MA-2's reason rule (`manual-write-rules.ts:447-448`) ends `checkManualWrite`,
+            // so it applies to a CUT as much as to a raise.
             reason_code_id: reasonCodeId,
-            expected_version: record.version,
+            note: 'إعادة إلى يوم الإيقاف',
+            override_id: null,
+            expected_version: currentRows[0]!.version,
           })
           expect(restored.status, `restore PUT /attendance/{id} failed: ${restored.text}`).toBe(200)
         }

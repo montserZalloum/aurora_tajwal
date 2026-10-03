@@ -31,6 +31,12 @@ export async function seedRoutingWorld(
       entryDate,
       payableSeconds: 28_800,
       deviceSeconds: 28_800,
+      // PD-673 R1 + the owner's 3 Oct cut-over ruling (immediate, 2000-01-01): every
+      // attendance row in every environment must be segment-backed, so a totals-only row is
+      // no longer a legal fact to seed — `attendance_record_has_effective_segment` (1150)
+      // refuses it. The row this world wants is an 8 h attended day, so it now says WHEN.
+      // Without this the whole approval-routing world fails to seed the moment the gate opens.
+      segmentSeconds: 28_800,
     })
     const sheet = await seedDailySheetFixture({
       departmentId: org.openDepartmentId,
