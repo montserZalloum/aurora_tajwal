@@ -323,6 +323,7 @@ async function priceListItem(
     input.gradeId,
     input.hourClass,
     personId,
+    input.uom ?? null,
   ])
   const cached = cache?.get(cacheKey)
   if (cached !== undefined) return cached
@@ -344,6 +345,9 @@ async function priceListItem(
         AND pli.hour_class = $6
         AND pli.person_id IS NOT DISTINCT FROM $7::text
         AND pli.archived_at IS NULL
+        -- PD-673 R13 / §12.4: the CELL unit is part of the cell identity, so a monthly
+        -- price can never be read as an hourly rate. A null uom is no unit requirement.
+        AND ($8::text IS NULL OR pli.uom = $8::text)
       ORDER BY pli.id
       LIMIT 1`,
     [
@@ -354,6 +358,7 @@ async function priceListItem(
       input.gradeId,
         input.hourClass,
         personId,
+      input.uom ?? null,
       ],
     )
     .then(({ rows }) => rows[0])
@@ -405,6 +410,7 @@ async function departmentPriceListItem(
     input.gradeId,
     input.hourClass,
     input.personId,
+    input.uom ?? null,
   ])
   const cached = cache?.get(cacheKey)
   if (cached !== undefined) return cached
@@ -432,6 +438,8 @@ async function departmentPriceListItem(
         AND pli.hour_class = $7
         AND pli.person_id IS NULL
         AND pli.archived_at IS NULL
+        -- The same cell-unit rule as the contract price list (PD-673 R13 / §12.4).
+        AND ($8::text IS NULL OR pli.uom = $8::text)
       WHERE cc.id = $1
       ORDER BY pli.id
       LIMIT 1`,
@@ -443,6 +451,7 @@ async function departmentPriceListItem(
       input.billingTitleId,
       input.gradeId,
       input.hourClass,
+      input.uom ?? null,
     ],
     )
     .then(({ rows }) => rows[0])

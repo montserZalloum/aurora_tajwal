@@ -69,6 +69,7 @@ import type {
   SourceKind,
   Uom,
 } from '@tajwal/contracts'
+import type { BillingQuantityBasis } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 
@@ -141,6 +142,17 @@ export type RateResolverInput = {
   gradeId: string | null
   hourClass: HourClass
   workDate: string
+  /**
+   * PD-673 R13 / study §12.4 item 3: the unit the price-list CELL must carry, or null for
+   * no unit requirement.
+   *
+   * The cell lookup used to select on hour class alone, so a `uom = 'month'` cell could be
+   * read as an HOURLY rate — a month priced per hour. Every labour line is `uom = 'hour'`
+   * (`0703_billing_lines.sql`: the `rest_pay`/`holiday_unworked` branch requires it), so
+   * every labour call site passes `'hour'`. A `lump_sum` does NOT come through here: it
+   * carries its own selected `uom = 'month'` cell and price (`createAdditionalLines`).
+   */
+  uom?: Uom | null
   /** A non-labor item prices from `non_labor_item`, never the price list (§2.2 step 4b). */
   nonLaborItemId?: string | null
 }
@@ -186,6 +198,12 @@ export type BillingLineDraft = {
   grade_id: string | null
   hour_class: HourClass
   classification_source: string
+  /**
+   * PD-673 R13 (1155): what the quantity is a measurement OF. `actual_attendance` is the
+   * default and the meaning of every line that predates the column; `roster_required_hours`
+   * is «المطلوب» from the rostering projection. The two never appear on one line.
+   */
+  quantity_basis: BillingQuantityBasis
   quantity_seconds: number | null
   quantity: string | null
   uom: Uom

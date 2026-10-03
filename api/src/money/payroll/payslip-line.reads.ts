@@ -1,4 +1,5 @@
 import type { Tx } from '../../platform/db/tx.js'
+import { readUnworkedHolidayAllowances } from '../../operations/holiday/allowance.reads.js'
 
 /**
  * The billing sibling's narrow payroll read (P7-T09, W2-5 / delta item 6).  Payroll
@@ -47,6 +48,19 @@ export type CurrentPayrollPeriodRead = {
 }
 
 const VERSION_PRIORITY = `CASE pr.version_kind WHEN 'payment' THEN 3 WHEN 'post_audit' THEN 2 ELSE 1 END`
+
+/**
+ * The last day of a `YYYY-MM` period, inclusive. The holiday computation reads a closed
+ * window, so the end is inclusive here — `readUnworkedHolidayAllowances` takes `from`/`to`
+ * as dates, not the half-open `entry_date < start + 1 month` the old SQL used.
+ */
+function periodEndOf(period: string): string {
+  const [year, month] = period.split('-').map((part) => Number.parseInt(part, 10))
+  if (year === undefined || month === undefined || Number.isNaN(year) || Number.isNaN(month)) {
+    throw new Error(`payslip-line.reads: '${period}' is not a YYYY-MM period`)
+  }
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+}
 
 async function currentRunId(
   tx: Tx,
@@ -181,8 +195,37 @@ export function createCurrentPayrollPeriodRead(tx: Tx): CurrentPayrollPeriodRead
     },
 
     async holidayAllowance(input) {
+      // PD-673 §12.4b option (a). The DATED figures come from the shared per-date
+      // computation (`readUnworkedHolidayAllowances`), which reads roster + leave + attendance
+      // and is the same function payroll's own entitlement is built from. They used to come
+      // from `day_classification.ph_allowance_seconds`, which only exists for a day that has
+      // an `attendance_record` — and after cut-over an unworked holiday has none (R10), so
+      // that source made the `holiday_unworked` line silently disappear.
+      //
+      // Payroll's AGGREGATE `holiday_allowance` line stays exactly what it was: the
+      // cross-check. It is not the quantity's source, because it is monthly-only (BR-23:
+      // `enabled = false` or a non-`شهري` type yields 0) and because whether the EMPLOYEE is
+      // paid an allowance is not the same question as whether the CLIENT is billed for an
+      // unworked holiday — that one is the client's recognition, applied by the billing run.
+      // So an absent or zero aggregate is a normal state, not an empty answer, and the dated
+      // figures are still returned. `reconciled` / `unmatchedSeconds` keep their meaning: they
+      // report the gap when there IS an aggregate to compare against.
+      const dated = await readUnworkedHolidayAllowances(
+        tx,
+        input.employmentContractId,
+        `${input.period}-01`,
+        periodEndOf(input.period),
+      )
       const runId = await runFor(input)
-      if (!runId) return []
+      if (!runId) {
+        return dated.map((allowance) => ({
+          holidayDate: allowance.holidayDate,
+          quantitySeconds: allowance.allowanceSeconds,
+          aggregateSeconds: 0,
+          reconciled: true,
+          unmatchedSeconds: 0,
+        }))
+      }
       const { rows } = await tx.query<{
         line_id: string
         quantity_seconds: number | string
@@ -201,35 +244,24 @@ export function createCurrentPayrollPeriodRead(tx: Tx): CurrentPayrollPeriodRead
         [input.legalEntityId, runId, input.employmentContractId, input.period],
       )
       const total = BigInt(String(rows[0]?.quantity_seconds ?? 0))
-      if (total === 0n) return []
+      if (total === 0n && dated.length === 0) return []
 
-      // Payroll persists one aggregate holiday-allowance line.  The day classification
-      // keeps the per-date allowance seconds used to build it; use those dates when they
-      // are available so recognition is evaluated per holiday rather than per contract.
-      const byDate = await tx.query<{ holiday_date: string; quantity_seconds: number | string }>(
-        `SELECT dc.entry_date::text AS holiday_date, dc.ph_allowance_seconds AS quantity_seconds
-           FROM day_classification dc
-           JOIN employment_contract ec ON ec.id = dc.employment_contract_id
-          WHERE dc.legal_entity_id = $1
-            AND ec.legal_entity_id = $1
-            AND dc.employment_contract_id = $2
-            AND dc.entry_date >= $3::date
-            AND dc.entry_date < ($3::date + INTERVAL '1 month')
-            AND dc.ph_allowance_seconds > 0
-          ORDER BY dc.entry_date ASC, dc.id ASC`,
-        [input.legalEntityId, input.employmentContractId, `${input.period}-01`],
-      )
-      const dated = byDate.rows.map((row) => ({
-        holidayDate: row.holiday_date,
-        quantitySeconds: Number(row.quantity_seconds),
+      // The per-date figures are the shared computation's (above), so recognition is
+      // evaluated per holiday rather than per contract. The aggregate stays the
+      // cross-check, and an aggregate with no dated row behind it still reports as one
+      // unreconciled row exactly as before — the billing run reads `unmatchedSeconds` to
+      // refuse to bill an allowance payroll cannot account for.
+      const datedRows = dated.map((allowance) => ({
+        holidayDate: allowance.holidayDate,
+        quantitySeconds: allowance.allowanceSeconds,
       }))
-      const datedTotal = dated.reduce(
+      const datedTotal = datedRows.reduce(
         (sum, row) => sum + BigInt(String(row.quantitySeconds)),
         0n,
       )
-      const reconciled = dated.length > 0 && datedTotal === total
+      const reconciled = total === 0n ? true : datedTotal === total
       const unmatched = total >= datedTotal ? total - datedTotal : datedTotal - total
-      if (dated.length === 0) {
+      if (datedRows.length === 0) {
         return [{
           holidayDate: null,
           quantitySeconds: Number(total),
@@ -238,7 +270,7 @@ export function createCurrentPayrollPeriodRead(tx: Tx): CurrentPayrollPeriodRead
           unmatchedSeconds: Number(total),
         }]
       }
-      return dated.map((row) => ({
+      return datedRows.map((row) => ({
         ...row,
         aggregateSeconds: Number(total),
         reconciled,

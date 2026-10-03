@@ -32,7 +32,14 @@ import {
  */
 
 const ENUMS: Array<[string, readonly string[], readonly string[]]> = [
-  ['SOURCE_KINDS', SOURCE_KINDS, ['attendance', 'rest_pay', 'holiday_unworked', 'lump_sum', 'non_labor', 'adjustment']],
+  [
+    'SOURCE_KINDS',
+    SOURCE_KINDS,
+    // PD-673 R13 appended `roster_required` (migration 1155): a fixed-pay exempt contract's
+    // charge at the roster's «المطلوب». Same shape as the `segment_conflict` precedent below —
+    // the enum follows the migration's CHECK, and the migration follows the decision.
+    ['attendance', 'rest_pay', 'holiday_unworked', 'lump_sum', 'non_labor', 'adjustment', 'roster_required'],
+  ],
   ['BILLING_LINE_STATUSES', BILLING_LINE_STATUSES, ['draft', 'held', 'invoiced', 'void']],
   [
     'HOLD_REASONS',
@@ -46,7 +53,10 @@ const ENUMS: Array<[string, readonly string[], readonly string[]]> = [
   [
     'BILLING_CLASSIFICATION_SOURCES',
     BILLING_CLASSIFICATION_SOURCES,
-    ['roster_comparison', 'checkout_threshold', 'calendar', 'none'],
+    // PD-673 R13 / migration 1155 appended `roster_required`: the quantity came from the
+    // rostering projection, not from a classification of attendance. `none` stays the value
+    // for a line whose hours came from neither.
+    ['roster_comparison', 'checkout_threshold', 'calendar', 'none', 'roster_required'],
   ],
   ['BILLING_FACES', BILLING_FACES, ['billing']],
   ['INVOICE_STATUSES', INVOICE_STATUSES, ['draft', 'issued', 'credited', 'superseded', 'cancelled']],

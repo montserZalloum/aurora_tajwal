@@ -643,6 +643,9 @@ function draftOf(
     grade_id: context.gradeId,
     hour_class: bucket.hourClass,
     classification_source: classification.source_code,
+    // Every attendance-priced line measures actual attendance (PD-673 R13); the rostered
+    // basis is reachable only through the manual `roster_required` writer.
+    quantity_basis: 'actual_attendance',
     quantity_seconds: bucket.seconds,
     quantity: null,
     uom: 'hour',

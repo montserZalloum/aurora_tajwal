@@ -10,7 +10,7 @@ import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 
 /**
- * `gates/inout/holiday-allowance.spec.ts` — PD-673 §7's holiday case, and WS-F.
+ * `gates/inout/holiday-allowance.spec.ts` — PD-673 §7's holiday case, and WS-F option (a).
  *
  * ## The rule under test
  * §7 lists what a public holiday is allowed to be: «`public_holiday` kind → `ph_allowance =
@@ -49,8 +49,8 @@ type HolidayLine = {
   quantity_seconds: number | null
 }
 
-describe('PD-673 · the unworked-holiday allowance needs no attendance record (flips in WS-F)', () => {
-  it.fails('PD-673 xfail (flips in WS-F): an attendance-based worker with NO record on a recognised public holiday still gets the unworked-holiday line; today only a ZERO record produces it', async () => {
+describe('PD-673 · the unworked-holiday allowance needs no attendance record (option (a))', () => {
+  it('PD-673 §12.4b: an attendance-based worker with NO record on a recognised public holiday still gets the unworked-holiday line; it is computed from roster + day state, not from a zero record', async () => {
     await seedPayrollRuleLayer()
 
     // The client that bills holidays: Eid 2026, recognised at the site. The worker is
@@ -86,6 +86,43 @@ describe('PD-673 · the unworked-holiday allowance needs no attendance record (f
       [month.contract.id, PH_DATE],
     )
 
+    // The billing run's manual-line subject read (`createAdditionalLines`) reaches a
+    // contract through `employment_contract → work_package → commercial_contract`, and
+    // `seedPayrollMonthFixture` does not put the contract on a work package — so without
+    // this the contract is not a billing subject at all and NO `holiday_unworked` line can
+    // be written, whatever the allowance says. Stated here rather than in the shared p5
+    // fixture: the fixture is WS-F5's, and this witness only needs the linkage.
+    await ownerPool().query(
+      `UPDATE employment_contract SET work_package_id = $1 WHERE id = $2`,
+      [month.org.workPackageId, month.contract.id],
+    )
+    // …and that UPDATE re-dirties the rostering projection, which the classification-coverage
+    // gate reports as `stale` until the consumer has caught up. Consume it the way the run
+    // itself does, so the witness is about the holiday line and not about a refresh this
+    // spec caused (the same two steps `p7/run-classification-gate.spec.ts` uses).
+    await ownerPool().query(
+      `INSERT INTO rostering_refresh_consumption (employment_contract_id, period, consumer, consumed_generation)
+       SELECT employment_contract_id, period, 'classification', generation
+         FROM rostering_projection_refresh_queue
+        WHERE employment_contract_id = $1 AND period = $2`,
+      [month.contract.id, PERIOD],
+    )
+
+    // The client's per-contract recognition (FR-FRI-11) is what decides an unworked holiday
+    // is billable at all, and it is a COMMERCIAL option — the site calendar marking the day a
+    // PH does not bill it. The fixture marks the pattern day but writes no recognition, so
+    // state the recognised case explicitly rather than leaving it to the fallback rule.
+    await ownerPool().query(
+      `INSERT INTO client_holiday_recognition
+         (commercial_contract_id, holiday_id, recognised, billing_treatment, created_by)
+       SELECT $1, h.id, true, 'as_holiday', 'wsa-wit-holiday'
+         FROM holiday h
+        WHERE h.date = $2::date
+        ON CONFLICT (commercial_contract_id, holiday_id) DO UPDATE
+           SET recognised = true, billing_treatment = 'as_holiday'`,
+      [month.org.commercialContractId, PH_DATE],
+    )
+
     // Precondition, stated rather than assumed: there is genuinely no record on the holiday.
     const { rows: records } = await ownerPool().query<{ entry_date: string }>(
       `SELECT entry_date::text AS entry_date FROM attendance_record
@@ -103,30 +140,36 @@ describe('PD-673 · the unworked-holiday allowance needs no attendance record (f
       CTX,
     )
 
+    // The `holiday_unworked` line is a PERIOD line: `manualLineDraft` writes
+    // `entry_date: subject.entry_date`, and the recognition subject read hands it a NULL, so
+    // the recognised dates are what selects which holidays were billed, not what the line
+    // carries. The quantity is the sum of the billable days' own rostered seconds.
     const { rows: lines } = await ownerPool().query<HolidayLine>(
       `SELECT source_kind, hour_class, entry_date::text AS entry_date, quantity_seconds
          FROM billing_line
         WHERE commercial_contract_id = $1 AND person_id = $2
           AND hour_class = 'holiday_unworked'
-          AND status <> 'void'
-          AND entry_date = $3::date`,
-      [month.org.commercialContractId, month.person.id, PH_DATE],
+          AND period_of_work = $3
+          AND status <> 'void'`,
+      [month.org.commercialContractId, month.person.id, PERIOD],
     )
 
     // §7 — «`ph_allowance = R` if they did not work it». The rostered hours of the holiday
-    // are billable whether or not a device was present. Today the day has no record, the
-    // roster-comparison source never sees it, and the allowance is simply not written.
+    // are billable whether or not a device was present. The other four Eid days (25, 27, 28,
+    // 30) ARE in `workedDays`, so they are worked holidays and are not the allowance's
+    // business; 2026-05-26 is the one unworked day, and the line is its own rostered hours.
     expect(
       lines,
       'PD-673 §7 — a recognised public holiday with NO attendance record is still billable at ' +
-        'the rostered hours. Today `phAllowance: actual === 0 ? roster.seconds : 0` ' +
-        '(roster-comparison.ts:66) is only reachable from a day that HAS a record, so a ' +
-        'wholly unrecorded holiday produces no `holiday_unworked` line',
+        'the rostered hours. The allowance is computed from roster + day state ' +
+        '(operations/holiday/unworked-allowance.ts), never from a record whose zero hours ' +
+        'used to be the only way to say «the person did not work it»',
     ).toHaveLength(1)
     expect(
       lines[0]?.quantity_seconds,
-      'the allowance is the rostered seconds of the day — the nominal, not a device total',
-    ).toBeGreaterThan(0)
+      'the allowance is the rostered seconds of the unworked day — the nominal, not a device ' +
+        'total, and only the one day nobody worked',
+    ).toBe(ONE_DAY_SECONDS)
   })
 })
 
@@ -134,3 +177,6 @@ describe('PD-673 · the unworked-holiday allowance needs no attendance record (f
 const ALL_DAYS_EXCEPT_26 = Array.from({ length: 31 }, (_, index) => index + 1).filter(
   (day) => day !== 26,
 )
+
+/** The fixture's own rostered day (8 h), so the assertion is a stated figure, not a guess. */
+const ONE_DAY_SECONDS = 28_800

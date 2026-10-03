@@ -33,6 +33,7 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, onCommit, type Tx } from '../../../platform/db/tx.js'
 import { publishEvent } from '../../../platform/sse.js'
 import { rosterDays, type RosterDay } from '../../../operations/rostering/index.js'
+import { fixedPayExemptVerdicts } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 import { createRateResolver } from '../pricing.factories.js'
 import { costAmount, lineAmount, ratioPct } from '../amounts.js'
 import { billingFaceSplit } from '../classification/billing-face.js'
@@ -767,6 +768,9 @@ async function saleRateFor(
     billingTitleId: input.billingTitleId,
     gradeId: input.gradeId,
     hourClass: input.hourClass,
+    // Profitability values DELIVERED hours, so its rate must be an hourly rate — a monthly
+    // cell read as one would state a cost per hour the client never agreed (PD-673 R13).
+    uom: 'hour',
     workDate: input.workDate,
   })
   const rate = 'unit_rate' in resolution ? new Dec(resolution.unit_rate) : null
@@ -928,11 +932,36 @@ async function readCoverageDeliveredRows(
       ORDER BY department_id, ar.entry_date, bc.attendance_record_id`,
     coverageValues,
   )
-  return rows.map((row) => ({
-    ...row,
-    actual_seconds: Number(row.actual_seconds),
-    overtime_seconds: Number(row.overtime_seconds),
-  }))
+  // PD-673 R13 / study §12.4: profitability counts DELIVERED hours, and a fixed-pay exempt
+  // employee's charge is never delivered hours — the commercial contract prices it (a
+  // `lump_sum`, a `roster_required` line). Counting an exempt contract-day's hours here would
+  // put a cost and a revenue on the same engagement that the client never bought as time.
+  //
+  // This is a DEFENCE, not the mechanism: `loadAttendance` already excludes exempt
+  // contract-days, so a `billing_classification` row for one is not written by the run today.
+  // It is here because profitability reads the TABLE, not the run's candidate set, so any
+  // other writer of that table — or a row from before the exclusion landed — would otherwise
+  // reach the report silently. One predicate, the same dated per-contract verdict every other
+  // exempt-aware caller uses, and per contract-DAY because a contract can be billable on one
+  // day and exempt on the next (WS-X1).
+  const contractIds = [...new Set(rows.map((row) => row.employment_contract_id))];
+  const verdicts = await fixedPayExemptVerdicts(
+    contractIds,
+    `${period}-01`,
+    new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0))
+      .toISOString()
+      .slice(0, 10),
+  );
+  return rows
+    .filter(
+      (row) =>
+        verdicts.get(`${row.employment_contract_id}|${row.entry_date}`)?.exempt !== true,
+    )
+    .map((row) => ({
+      ...row,
+      actual_seconds: Number(row.actual_seconds),
+      overtime_seconds: Number(row.overtime_seconds),
+    }))
 }
 
 function groupDeclarations(rows: readonly CoverageDeclaration[]): CoverageDepartment[] {
