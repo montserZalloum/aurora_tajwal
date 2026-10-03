@@ -323,6 +323,18 @@ function contractDays(input: PayrollInputs): ContractDayInput[] {
  * `undefined` when there is nothing to window (absent `holidayAllowanceWindowParams`, or
  * the period's own continuity/denial-cutoff verdict already forfeits the WHOLE
  * allowance) — the caller then falls back to `holiday.allowanceSeconds`, unchanged.
+ *
+ * PD-673 §12.4b: the `ruleSetId === null` skip below is NOT "a day with no rule set" any
+ * more. Before the cut-over an unworked holiday carried a zero-hour record, so
+ * classification stamped a set on it and it grouped like any other PH day. After the
+ * cut-over it has no record and no classification row at all, and skipping every null day
+ * dropped it from the windows while the aggregate — which counts all employed PH days
+ * regardless of the set — kept it, so the windows no longer summed to the aggregate and the
+ * allowance silently vanished from a multi-rule-set month. The set now arrives on the day
+ * instead: `run/inputs.ts`'s `ruleSetInForceOn` resolves, for an unrecorded holiday, the set
+ * in force on ITS OWN date, using the same `classification_source` resolution the classifier
+ * stamps. A date that genuinely resolves no set still lands here as `null` and is still
+ * skipped — that is the truthful answer, not a defect to paper over.
  */
 function holidayAllowanceWindowsFor(
   input: PayrollInputs,
