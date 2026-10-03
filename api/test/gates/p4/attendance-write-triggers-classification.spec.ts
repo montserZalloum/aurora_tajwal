@@ -550,6 +550,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     expect(first.outcome).toBe('attributed')
     if (first.outcome !== 'attributed') return
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'BDA12REPAIR' })
+    const { userAccountId } = await app.asStaff()
     const slice = await seedReferenceSliceFixture({
       siteId: world.siteId, departmentId: world.departmentId, issuedTo: 'BD-A12-TABLET',
       coversFrom: `${PERIOD}-01`, coversTo: `${PERIOD}-31`, employeeCount: 1,
@@ -564,7 +565,14 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       channel: 'offline', deviceClientId: slice.issuedTo ?? 'BD-A12-TABLET',
       legalEntityId: world.legalEntityId, referenceSliceId: slice.id,
       capturedAt: `${MANUAL_DATE}T18:00:00+03:00`, staleReference: false,
-    }, READ_CTX))
+      // PD-673 R1/R5: the actor is the tablet's LOGGED-IN SUPERVISOR, which is what the sync
+      // path passes (`sync.service.ts` forwards the authenticated principal of the device
+      // session). `resolveAcceptingUser` looks the actor up in `user_account` and a typed
+      // segment written by anyone else is refused by `punch_pair_acceptance_is_recorded` — the
+      // pressure to route replays through a real user. `READ_CTX`'s literal is not a
+      // `user_account` row, so this replay runs as the session's own staff user, exactly as
+      // production does. Every assertion below is unchanged.
+    }, { ...READ_CTX, actorId: userAccountId }))
 
     const replayed = await createAttributionService().attribute(devicePair.id)
     expect(replayed.outcome).toBe('attributed')

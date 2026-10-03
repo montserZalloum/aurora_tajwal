@@ -450,9 +450,15 @@ describe('PD-673 §12.2 · the duplicates detector asks about segment OVERLAP, n
 
     // Equal-length halves that TOUCH but never overlap: `[08:00,12:00)` and `[12:00,16:00)`.
     // Equal seconds, no shared instant — the exact shape the old detector refused.
+    //
+    // PD-673 R1/R7: the spans sit on 2026-05-13, a day the two month fixtures leave empty
+    // (they sow `workedDays: [14]`), so these two ARE the person's effective segments for that
+    // day. Seeded on 2026-05-14 they would have shared `in_at` with the fixture's own segments
+    // and been refused by `punch_pair_one_manual_per_person_start` before the detector ever ran.
+    // A back-to-back split shift needs no other evidence on the day, and it gets none.
     await seedSegments(month.person.id, [
-      { contractId: month.contract.id, from: 8, to: 12 },
-      { contractId: second.contract.id, from: 12, to: 16 },
+      { contractId: month.contract.id, from: 8, to: 12, entryDate: '2026-05-13' },
+      { contractId: second.contract.id, from: 12, to: 16, entryDate: '2026-05-13' },
     ])
 
     const { queueItemIds } = await createDuplicateDetector().detect({ periodRef: PERIOD }, CTX)
@@ -695,9 +701,12 @@ async function seedSegments(
                EXTRACT(EPOCH FROM ($3::timestamptz - $2::timestamptz))::int,
                'state_machine', 'device', $5, $6, NULL)`,
       [
-        `wsx2-seg-${span.contractId}-${pad2(span.from)}`,
-        `${day}T${pad2(span.from)}:00:00+03`,
-        `${day}T${pad2(span.to)}:00:00+03`,
+        `wsx2-seg-${span.contractId}-${pad2(span.entryDate ?? day)}-${pad2(span.from)}`,
+        // The INSTANTS have to sit on the same day as `entry_date`. Building them from the
+        // helper's default day instead is how a span asked for on 2026-05-12 landed on
+        // 2026-05-14 and collided with the month fixture's segments there.
+        `${span.entryDate ?? day}T${pad2(span.from)}:00:00+03`,
+        `${span.entryDate ?? day}T${pad2(span.to)}:00:00+03`,
         span.entryDate ?? day,
         personId,
         span.contractId,
