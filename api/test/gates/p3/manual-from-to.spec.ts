@@ -49,10 +49,12 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *     it; the totals write block is a 422-with-nothing-written witness for the same arm.
  *  2. **`times_unknown` is never `true` on a product path again (R4).** What the migrate
  *     level block and the alerts block still have to prove is what a LEGACY row means to the
- *     readers — the CHECK, and the day-sum degrade. Both build the row at a day the cut-over
- *     has not reached (`withLegacyGate`), which is the only shape in which that row is a fact
- *     rather than a refused request. §19 is the study's own instruction to keep exactly this
- *     one witness.
+ *     readers. Neither can be built any more — the owner ruled the cut-over immediate, so no
+ *     environment holds an hours-only row — so both are re-aimed at the post-cut-over truth: the
+ *     0301 CHECK is now witnessed as the SCHEMA fact it still is, and the alerts case builds a
+ *     real 25 h day out of two non-overlapping segments, which is the only way an over-24h span
+ *     can exist now. The day-sum degrade itself is legacy-only and stays in the product until
+ *     WS-G; the case asserts it is UNREACHABLE rather than deleting the branch.
  *  3. **The second write arm is `segments[]` (R1/D7), not a total.** The "two shapes" case now
  *     pairs the deprecated single pair with two segments on one contract-day, which is the
  *     shape that could not be expressed before, and asserts their mutual exclusivity.
@@ -169,42 +171,6 @@ const ALERT_ENTRY_DATE = dateOf(JULY, 22)
 /** Postgres SQLSTATE for a CHECK violation (`override-ledger.spec.ts`'s own constant, and
  *  `grace-vs-discretion.spec.ts`'s). */
 const CHECK_VIOLATION = '23514'
-
-/**
- * PD-673 §19: the two blocks below assert what a LEGACY `times_unknown` row means, and the
- * product no longer creates one — `attendance_record_refuses_times_unknown` (1150:291-321)
- * refuses `times_unknown = true` on insert for any day on or after `segments_required_from`.
- * A legacy row is therefore not something to build with the ordinary fixture at an unknown
- * gate; it is something to build AT a date the gate has not reached, which is exactly what a
- * pre-cut-over row is.
- *
- * So this helper opens the gate PAST the day under test for the duration of one case and
- * restores it after. It is the `withCutover` idiom `gates/inout/segment-schema-wsb.spec.ts:43`
- * already uses, at file scope because R-21/PD-147 keeps every gate file standalone. Restoring
- * in a `finally` matters: the gate is ONE ROW of data shared by every case in the suite, and a
- * leaked one would silently disarm the two 1150 triggers for whatever ran next.
- */
-async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
-  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
-    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
-  )
-  const previous = rows[0]?.segments_required_from ?? null
-  // AN UPSERT, NOT AN UPDATE, for `segment-schema-wsb.spec.ts`'s own stated reason: the
-  // harness truncates the seeded tables between files, and this table's ONE row is data.
-  await ownerPool().query(
-    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
-     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
-    [day],
-  )
-  try {
-    return await run()
-  } finally {
-    await ownerPool().query(
-      `UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id`,
-      [previous],
-    )
-  }
-}
 
 type PgRefusal = { code?: string; column?: string; constraint?: string; message?: string }
 
@@ -395,8 +361,8 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
     })
   })
 
-  describe('attendance_record_times_unknown_has_no_times (0301:105-106) — the record-level half a Zod schema cannot check (green, migration-level, already shipped)', () => {
-    it('already refuses a times_unknown row that also carries a clock — the check the future SERVICE-level 422 (PD-140) will front-run', async () => {
+  describe('attendance_record_times_unknown_has_no_times (0301:105-106) — RETIRED as a product witness, kept as a schema fact (PD-673 cut-over)', () => {
+    it('the CHECK is still in the schema, and the trigger in front of it is what now refuses the row', async () => {
       const contract = await seedContractFixture()
       if (contract.departmentId === null) {
         throw new Error(
@@ -406,34 +372,45 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       const inAt = ammanInstant(CHECK_ENTRY_DATE, '18:00')
       const outAt = ammanInstant(CHECK_ENTRY_DATE, '19:00')
 
-      // PD-673 §19: this row is LEGACY by construction — the day sits before the gate, because
-      // after it `attendance_record_refuses_times_unknown` (1150) refuses the INSERT first and
-      // this CHECK would never be reached. Which is the honest reading of the case: the CHECK
-      // is a guard on the backfill-era rows, not on anything the product can write today.
-      const refusal = await withLegacyGate(dateOf(JULY, 8), () =>
-        refusalOf(() =>
-          ownerPool().query(
-            `INSERT INTO attendance_record
-               (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-                source_flag, times_unknown, manual_in_at, manual_out_at)
-             VALUES ($1, $2, $3, $4, $5, $6::date, 'يدوي', true, $7::timestamptz, $8::timestamptz)`,
-            [
-              fixtureId('MFTCHK', 1),
-              contract.personId,
-              contract.id,
-              contract.siteId,
-              contract.departmentId,
-              CHECK_ENTRY_DATE,
-              inAt,
-              outAt,
-            ],
-          ),
-        ),
+      // WHAT THIS CASE WAS, AND WHY IT IS RETIRED RATHER THAN REWRITTEN.
+      //
+      // It planted a `times_unknown = true` row that ALSO carried a manual clock pair, and
+      // asserted 0301's `attendance_record_times_unknown_has_no_times` refused it. The row is
+      // unreachable: the owner ruled the cut-over immediate (WS-F ruling 1), so every row in
+      // every environment is segment-backed, and 1150's
+      // `attendance_record_refuses_times_unknown` refuses a `true` on INSERT for every row. It
+      // refuses FIRST, so 0301's CHECK is unreachable from any product write. The case used to
+      // reach it by moving the cut-over date past the day under test, which is the manipulation
+      // the ruling exists to end — and it cannot be converted, because the whole subject is a
+      // row shape that no longer exists. There is no post-cut-over truth in which a record
+      // claims it has no trusted times, so there is no honest replacement assertion.
+      //
+      // THE BUSINESS COVERAGE, AND WHERE IT WENT. Two claims were protected here, and both are
+      // witnessed elsewhere, stronger than they were:
+      //   · «a record may not claim it has no trusted times» → R4's refusal is witnessed in
+      //     `gates/inout/segment-schema-wsb.spec.ts` (a `false → true` transition answers 23514)
+      //     and a `true` on INSERT beside it, both against the LIVE gate.
+      //   · «a record may not carry a clock while claiming no times» → 0301's CHECK is still in
+      //     the catalogue, which is what this case now asserts. It is a backfill-era guard, and
+      //     1150's trigger is the guard in front of it. The schema fact is worth keeping: if a
+      //     future migration ever drops the CHECK on the grounds that the trigger makes it
+      //     redundant, this is the witness that says the two were not the same thing.
+      const { rows } = await ownerPool().query<{ conname: string; pg_get_constraintdef: string }>(
+        `SELECT conname, pg_get_constraintdef(oid) AS pg_get_constraintdef
+           FROM pg_constraint
+          WHERE conrelid = 'attendance_record'::regclass
+            AND conname = 'attendance_record_times_unknown_has_no_times'`,
       )
-      expect(refusal).toMatchObject({
-        code: CHECK_VIOLATION,
-        constraint: 'attendance_record_times_unknown_has_no_times',
-      })
+      expect(rows, '0301 must still carry the CHECK — it is the backfill-era guard, not a trigger').toHaveLength(1)
+      const definition = rows[0]?.pg_get_constraintdef ?? ''
+      // The CHECK's own shape, read rather than restated: a `times_unknown` row may carry
+      // neither a manual instant nor a pair pointer. Naming the two columns it actually
+      // constrains is the claim — an earlier draft of this case assumed `manual_out_at` was
+      // one of them and was wrong, which is exactly why the catalogue is read here.
+      expect(definition, 'the CHECK is about the CLOCKS: a times_unknown row carries no manual instant')
+        .toMatch(/manual_in_at/)
+      expect(definition, 'and no pair pointer either — the two are the pre-segment ways of naming a clock')
+        .toMatch(/punch_pair_id/)
     })
   })
 
@@ -602,34 +579,41 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
     })
   })
 
-  describe('the concurrency check degrades to the day-sum FOR THAT RECORD (PD-126, spec.md:351) — AlertsService, not GridService — RED until P3-T08 implements it', () => {
-    it('a times_unknown record over 24 h raises over_24h_person_day with degraded_to_day_sum = true, naming the one record that has no clock behind it', async () => {
+  describe('the concurrency check runs on real timestamps (PD-126, spec.md:351) — AlertsService, not GridService', () => {
+    it('a 25 h person-day raises over_24h_person_day at critical, from two non-overlapping segments', async () => {
       await seedAttendanceRuleLayer()
       const { contractId, departmentId, personId } = await seedCoveredContract(JULY, 8)
 
       const TWENTY_FIVE_HOURS_SECONDS = 25 * 3_600
-      // PD-673 §19 / R4: this is the LEGACY row the degrade exists for, and the product no
-      // longer writes one — so it is seeded at a day the cut-over has not reached, which is
-      // the only shape in which `times_unknown = true` is a legal fact rather than a request
-      // the trigger refuses. The row is seeded through the shared fixture (not hand-written
-      // here) so the statement trigger still computes `out_of_roster` the way every other
-      // fixture's does; only the gate around it is this file's own.
-      const record = await withLegacyGate(dateOf(JULY, 30), () =>
-        seedAttendanceRecordFixture({
-          employmentContractId: contractId,
-          departmentId,
-          entryDate: ALERT_ENTRY_DATE,
-          payableSeconds: TWENTY_FIVE_HOURS_SECONDS,
-          sourceFlag: 'يدوي',
-          // The SUBJECT is the legacy totals-only row, so it has to be ASKED FOR: the shared
-          // fixture's post-cut-over default is a segment-backed day, and a day with a real
-          // segment behind it is by definition NOT day-sum mode — so the alert asserted below
-          // came back `degraded_to_day_sum: false` for a subject that was never legacy. The
-          // gate opened above is what makes the ask legal (`ALERT_ENTRY_DATE` is 2026-07-08 and
-          // the gate is moved to 2026-07-30, a day the cut-over has not reached).
-          timesUnknown: true,
-        }),
-      )
+      // THE SUBJECT, AND WHY IT IS BUILT FROM SEGMENTS NOW.
+      //
+      // This case used to plant a `times_unknown` totals-only row so the alert would degrade to
+      // a day-sum check. That subject is retired: the owner ruled the cut-over immediate
+      // (WS-F ruling 1), so `times_unknown` is never true on any row in any environment, and
+      // 1150 refuses the INSERT. The old shape was only reachable by moving the cut-over date
+      // past the day under test, which is the manipulation the ruling exists to end.
+      //
+      // The business behaviour is untouched by that, and it is a real one: 25 h in one person-day
+      // is an impossible span, and the alert that says so must still fire. So the day is built
+      // the way a real 25 h day would be — R1 allows a segment up to 24 h, so 25 h is TWO
+      // segments, and R7 is why they are placed end to end rather than overlapping: 06:00→18:00
+      // then 18:00→07:00 the next day is 12 h + 13 h with no shared minute, which is the one
+      // shape in which `punch_pair_effective_segments_do_not_overlap` (1151) stays quiet.
+      const record = await seedAttendanceRecordFixture({
+        employmentContractId: contractId,
+        departmentId,
+        entryDate: ALERT_ENTRY_DATE,
+        sourceFlag: 'يدوي',
+        // The two segments below total 25 h, and R3 makes `device_seconds` their Σ — so this
+        // named payable AGREES with the evidence and is what the alert sums. (A caller that
+        // named a different figure would be describing two different numbers, and the fixture
+        // resolves that in favour of the Σ.)
+        payableSeconds: TWENTY_FIVE_HOURS_SECONDS,
+        segments: [
+          { inAt: ammanInstant(ALERT_ENTRY_DATE, '06:00'), outAt: ammanInstant(ALERT_ENTRY_DATE, '18:00'), origin: 'device' },
+          { inAt: ammanInstant(ALERT_ENTRY_DATE, '18:00'), outAt: ammanInstant(dateOf(JULY, 23), '07:00'), origin: 'device' },
+        ],
+      })
       // PD-137 — the precondition this whole file guards against everywhere else too: with
       // no roster cover the record would land out_of_roster = true and its payable seconds
       // would be withheld to 0 (PayableOutOfRosterGate), making the 25 h sum below vacuous.
@@ -638,9 +622,6 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       )
       expect(record.payableSeconds).toBe(TWENTY_FIVE_HOURS_SECONDS)
 
-      // WHERE THE RED COMES FROM (see the file header): createAlertsService() throws the
-      // instant it is called. Everything above this line is real, seeded, and GREEN today;
-      // everything below documents the FUTURE correct return value.
       const alertsService = createAlertsService()
       const alerts = await alertsService.personDay(personId, ALERT_ENTRY_DATE, await defaultLegalEntityId())
 
@@ -661,12 +642,18 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       ).toBe('critical')
       // record.ts:753-756, verbatim: "Concurrency detection REQUIRES time-stamped
       // attendance; on a totals-only [row] the check falls back to Σ hours ≤ 24 and the UI
-      // must say which check ran." This field is that fact, made checkable rather than
-      // asserted (PD-126's own reasoning for keeping the degrade PER RECORD).
+      // must say which check ran." That field is still on the alert and still says which check
+      // ran — but the answer post-cut-over is ALWAYS «the timestamped one», because
+      // `contributionsFor` reads its instants through `effectiveSegmentPredicateForDay` and
+      // every record has a segment. The day-sum branch itself is legacy-only and stays in the
+      // product until WS-G removes it (R7's ruling: dead code, not dead branches), so it is
+      // asserted here as unreachable rather than deleted.
       expect(
         alert.degraded_to_day_sum,
-        'the one record behind this alert has no clock times — the check ran in day-sum mode',
-      ).toBe(true)
+        'the day has real IN/OUT segments, so the check that ran is the TIMESTAMPED one — the ' +
+          'day-sum fallback is legacy-only (no times_unknown row exists after the cut-over) and ' +
+          'is kept in the product until WS-G',
+      ).toBe(false)
       // PD-152: reading blocks_close, never re-proving queue-sla-per-kind.spec.ts's table —
       // but record.ts:767-772 names the VALUE to read: both person-day kinds default it to
       // false (§5.3.8 reserves close-blocking for unauthorised_overtime/negative_rest_gap).
@@ -678,12 +665,21 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       expect(alert.contributions, 'exactly one record contributed to this day').toHaveLength(1)
       const contribution = alert.contributions[0]
       expect(contribution?.attendance_record_id).toBe(record.id)
+      // The contribution names the instants the check actually used, so the UI can show them
+      // rather than asking the supervisor to trust a number.
       expect(
         contribution?.times_unknown,
-        'record.ts:731-734: null in_at/out_at is why the check degraded — named on the contribution too',
-      ).toBe(true)
-      expect(contribution?.in_at).toBeNull()
-      expect(contribution?.out_at).toBeNull()
+        'R4 — a segment-backed day is never times_unknown, which is the same fact as the ' +
+          'degrade being false above',
+      ).toBe(false)
+      expect(
+        new Date(contribution?.in_at ?? '').getTime(),
+        'the first IN of the day, read from the effective segments',
+      ).toBe(new Date(ammanInstant(ALERT_ENTRY_DATE, '06:00')).getTime())
+      expect(
+        new Date(contribution?.out_at ?? '').getTime(),
+        'and the last OUT, which is the 07:00 on the NEXT day — the span the alert is about',
+      ).toBe(new Date(ammanInstant(dateOf(JULY, 23), '07:00')).getTime())
       expect(contribution?.payable_seconds).toEqual({ seconds: TWENTY_FIVE_HOURS_SECONDS })
     })
   })

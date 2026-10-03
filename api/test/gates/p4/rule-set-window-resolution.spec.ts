@@ -659,15 +659,48 @@ describe('PD-351 case 3 · the classification runner and live path resolve per r
   it('PUT /attendance/{id} on a May record opens an attendance_change run against v1', async () => {
     const world = await seedClassificationBase({ v1To: '2026-06-01', v2From: '2026-06-01' })
     await seedRosterCoverFixture({ contractIds: [world.contractId], period: '2026-05', hours: 8 })
+    // The staff account comes FIRST, because a `supervisor_typed` segment must name its acceptor
+    // (R1/R5, `punch_pair_acceptance_is_recorded`) and the fixture resolves «some active staff
+    // account in this legal entity» rather than inventing one.
+    const { agent, userAccountId } = await app.asStaff()
+    // WHY THE DAY IS TYPED RATHER THAN DERIVED — and it is R7 doing the forcing, not a fixture
+    // preference. This case used to seed `payableSeconds`/`deviceSeconds` and name no instants,
+    // which pre-cut-over wrote hours on the row and nothing else. Post-cut-over a record must be
+    // segment-backed (R1, owner ruling 1), so the fixture gives it a real segment — a `device`
+    // one, because that is the shape it derives by default. And a from-to re-time over DEVICE
+    // evidence is refused by R7 with 409 «استخدم T-6»: PD-256/618/619 were amended so that
+    // superseding device evidence is a T-6 act and only a T-6 act. The old case died on that
+    // refusal before the runner was ever asked, which is the correct product behaviour and the
+    // wrong subject for this case.
+    //
+    // A SUPERVISOR-TYPED day is the subject that fits. The re-time arm's whole point is
+    // correcting a person's own claim, so a typed day is what it is for, and the two are on the
+    // same endpoint this case has always used. The 12 h → 9 h move is a SHORTENING, so R8's
+    // ceiling («a typed edit may not lengthen the day past its evidence») stays satisfied.
+    //
+    // THE SEEDED START IS 07:00, NOT 08:00, and that is a constraint rather than a preference:
+    // `punch_pair_one_manual_per_person_start` is UNIQUE on `(person_id, entry_date, in_at)`
+    // for every row with no `in_event_id` and no supersede, and it is an IMMEDIATE index (only
+    // 1151's exclusion constraint is `DEFERRABLE`). A re-time that opens at the same clock the
+    // standing typed segment already holds is therefore refused at its own INSERT with 23505,
+    // before the supersede that would have freed the key. Moving the re-time's start is not
+    // available — 08:00 → 17:00 is the payload the case has always sent and the hours are not
+    // what it measures — so the SEED moves instead.
     const may = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
       entryDate: '2026-05-20',
       payableSeconds: 10 * HOUR,
-      deviceSeconds: 10 * HOUR,
+      segments: [
+        {
+          inAt: '2026-05-20T07:00:00+03:00',
+          outAt: '2026-05-20T20:00:00+03:00',
+          origin: 'supervisor_typed',
+          acceptedBy: userAccountId,
+        },
+      ],
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'PD351WRITE' })
-    const { agent } = await app.asStaff()
 
     const response = await (agent as Agent)
       .put(`/api/attendance/${may.id}`)
@@ -675,8 +708,8 @@ describe('PD-351 case 3 · the classification runner and live path resolve per r
         // PD-673 R8: `PUT /attendance/{id}` no longer takes a payable target — the re-time arm
         // is all it has. The subject of this case is WHICH rule set the run the write opens
         // resolves (v1, the window the May day sits in), not that the hours were stated as a
-        // total, so 08:00 → 17:00 says the same 9 h the old `to_seconds` said and keeps the
-        // `attendance_change` dispatch this case measures.
+        // total, so 08:00 → 17:00 is a real re-time of the typed 08:00 → 20:00 above and keeps
+        // the `attendance_change` dispatch this case measures.
         kind: 'repair',
         in_at: '08:00',
         out_at: '17:00',

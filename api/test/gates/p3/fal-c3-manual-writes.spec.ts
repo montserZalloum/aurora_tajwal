@@ -70,13 +70,13 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *
  * PD-673 R1/R4 turned this one case into THREE, because the shape it was written against is no
  * longer reachable from the product: the `seconds` create that MADE the subject is refused at
- * the schema, and `attendance_record_refuses_times_unknown` (1150) refuses the INSERT for any
- * day the cut-over has reached. So (D5b) builds the legacy row the way study §19 prescribes — at
- * a day the gate has not reached, via `withLegacyGate` — and the correction is then an ordinary
- * post-cut-over write; (D5) creates the day as the segment it now is, because the property it
- * proves is about the pair and nothing about the totals shape; and the third case is the REFUSAL
- * of the retired arm, which is what keeps a new `times_unknown` row from existing to be
- * corrected.
+ * the schema, and `attendance_record_refuses_times_unknown` (1150) refuses the INSERT for every
+ * day now that the cut-over is immediate. So (D5b) creates the day as a `supervisor_typed`
+ * segment — a person's own claim about their hours, the post-cut-over shape closest to what the
+ * legacy total was — and the from-to correction is then an ordinary write; (D5) creates the day
+ * as the segment it now is, because the property it proves is about the pair and nothing about
+ * the totals shape; and the third case is the REFUSAL of the retired arm, which is what keeps a
+ * new `times_unknown` row from existing to be corrected.
  *
  * The 28,800 / 32,400 below are DIFFERENCES of two `ammanInstant()`s (`manual-from-to.spec.ts`'s
  * own idiom), never retyped.
@@ -289,33 +289,6 @@ async function readVersion(recordId: string): Promise<number | null> {
     [recordId],
   )
   return rows[0]?.version ?? null
-}
-
-/**
- * PD-673 §19, the same `withCutover` idiom `gates/inout/segment-schema-wsb.spec.ts:43` uses: a
- * LEGACY `times_unknown` row is not a thing the ordinary fixture can build at an unknown
- * cut-over, it is a thing to build at a date the gate has not reached. The gate is ONE ROW of
- * data shared by every case in the suite, so it is restored in a `finally` — a leaked one would
- * silently disarm 1150's two triggers for whatever ran next.
- */
-async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
-  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
-    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
-  )
-  const previous = rows[0]?.segments_required_from ?? null
-  await ownerPool().query(
-    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
-     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
-    [day],
-  )
-  try {
-    return await run()
-  } finally {
-    await ownerPool().query(
-      'UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id',
-      [previous],
-    )
-  }
 }
 
 async function countRecordsForContractDay(contractId: string, entryDate: string): Promise<number> {
@@ -543,62 +516,67 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
     })
   })
 
-  describe('F3 — a from-to PUT over a legacy totals record, and the pair UPDATE-in-place (PD-256 D5/D5b)', () => {
-    it('(D5b) a LEGACY totals-only row corrected with in_at/out_at answers 200: times_unknown false, a real pair, the composed device_seconds', async () => {
-      const { contractId, departmentId, personId } = await seedCoveredContract()
+  describe('F3 — a from-to PUT over a real record, and the pair UPDATE-in-place (PD-256 D5/D5b)', () => {
+    it('(D5b) a supervisor-typed day corrected with in_at/out_at answers 200: times_unknown false, a real pair, the composed device_seconds', async () => {
+      const { contractId, personId } = await seedCoveredContract()
       const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FALC3F3B' })
       const { agent } = await app.asStaff()
 
-      // PD-673 R1/R4: the product no longer WRITES this row — `times_unknown` is never true on
-      // a product path again, and `attendance_record_refuses_times_unknown` (1150:291-321)
-      // refuses the INSERT outright for any day the cut-over has reached. So the SUBJECT of
-      // D5b is built the way §19 says a legacy witness is built: at a day the gate has not
-      // reached, which is the only shape in which «a record with hours and no clock behind
-      // them» is a fact about the past rather than a request. The correction itself is a
-      // post-cut-over write, and that is the whole point: this is the shape the backfill left
-      // behind, being corrected by the product as it stands.
-      const legacy = await withLegacyGate(dateOf(PERIOD, 9), () =>
-        seedAttendanceRecordFixture({
-          employmentContractId: contractId,
-          departmentId,
-          entryDate: ENTRY_DATE,
-          deviceSeconds: EXACT_SHIFT_SECONDS,
-          // The SUBJECT is the legacy shape, so it must be ASKED FOR. The fixture's post-cut-over
-          // default is a segment-backed day, so omitting this built an ordinary record and the
-          // very next assertion — «this row has no clock behind it» — was false. The gate opened
-          // above is what makes the ask legal: `ENTRY_DATE` is 2026-07-06 and the gate is moved to
-          // 2026-07-09, so the day is one the cut-over has NOT reached and 1150's trigger is
-          // dormant for it. Naming the day here rather than opening the gate to `ENTRY_DATE`
-          // itself is deliberate: the gate stays on for the CORRECTION that follows, which is the
-          // part of this test that is about the product as it stands today.
-          timesUnknown: true,
-        }),
-      )
-      const { rows: before } = await ownerPool().query<{ times_unknown: boolean; punch_pair_id: string | null }>(
-        'SELECT times_unknown, punch_pair_id FROM attendance_record WHERE id = $1',
-        [legacy.id],
-      )
-      expect(before[0], 'the SUBJECT: a legacy totals-only record (PD-207), with no pair behind it').toEqual({
-        times_unknown: true,
-        punch_pair_id: null,
+      // THE SUBJECT, AND WHY IT IS A TYPED DAY NOW RATHER THAN A LEGACY TOTAL.
+      //
+      // D5b used to plant a `times_unknown` totals-only row — hours with no clock behind them —
+      // and then correct it with a from-to PUT, proving the correction synthesises a real pair
+      // and composes `device_seconds` from it. That row is gone: the owner ruled the cut-over
+      // immediate (WS-F ruling 1), so no environment holds an hours-only record, 1150 refuses
+      // the INSERT, and the only way to build the old subject was to move the cut-over date past
+      // the day under test. That is the manipulation the ruling exists to end.
+      //
+      // The claim survives with a post-cut-over subject, and it is the same claim: a day whose
+      // hours a SUPERVISOR stated (a `supervisor_typed` segment, R1's origin for a person's own
+      // claim) is corrected by a from-to re-time, and the correction produces a real segment and
+      // a `device_seconds` composed from it. That is the ordinary post-cut-over correction, and it
+      // is the one the product actually serves.
+      //
+      // THE ORIGINAL CLOCKS ARE 06:00 → 14:00, NOT 07:00 → 15:00, and that is a constraint:
+      // `punch_pair_one_manual_per_person_start` is UNIQUE on `(person_id, entry_date, in_at)`
+      // for rows with no `in_event_id` and no supersede, and it is an IMMEDIATE index (only
+      // 1151's exclusion constraint is `DEFERRABLE`). A re-time opening at the same clock the
+      // standing typed segment already holds is refused at its own INSERT with 23505, before the
+      // supersede that would have freed the key. The correction's own 07:00 → 15:00 is the
+      // payload this case has always sent, so the ORIGINAL moves.
+      const created = await agent.post('/api/attendance/manual').send({
+        contract_id: contractId,
+        entry_date: ENTRY_DATE,
+        segments: [{ in_at: '06:00', out_at: '14:00' }],
+        reason_code_id: reasonCodeId,
       })
+      assertSanity(created, [201])
+      const createdBody = created.body as WriteResultBody
+      const { rows: typed } = await ownerPool().query<{ times_unknown: boolean; punch_pair_id: string | null }>(
+        'SELECT times_unknown, punch_pair_id FROM attendance_record WHERE id = $1',
+        [createdBody.record?.id],
+      )
+      expect(typed[0], 'the SUBJECT: a day whose hours are a person\'s own claim, with a segment behind it').toMatchObject({
+        times_unknown: false,
+      })
+      expect(typed[0]?.punch_pair_id, 'R4 — the row is never times_unknown, and it has a real pair').toBeTruthy()
 
       const inAt = ammanInstant(ENTRY_DATE, '07:00')
       const firstOutAt = ammanInstant(ENTRY_DATE, '15:00')
       const firstDuration = expectedDurationSeconds(inAt, firstOutAt)
 
-      const first = await agent.put(`/api/attendance/${legacy.id}`).send({
+      const first = await agent.put(`/api/attendance/${createdBody.record?.id}`).send({
         kind: 'repair',
         in_at: '07:00',
         out_at: '15:00',
         reason_code_id: reasonCodeId,
         note: NOTE,
-        expected_version: legacy.version,
+        expected_version: createdBody.record?.version,
       })
       assertSanity(first, [200])
       expect(first.status, 'D5b: never a 23514 (attendance_record_times_unknown_has_no_times) wearing a 500').toBe(200)
       const firstBody = first.body as WriteResultBody
-      expect(firstBody.record?.times_unknown, 'the record now has a clock — and can no longer be legacy').toBe(false)
+      expect(firstBody.record?.times_unknown, 'the record carries a clock — and was never legacy to begin with').toBe(false)
       const pairId = firstBody.record?.punch_pair_id
       expect(typeof pairId, 'a from-to correction synthesises a real punch_pair (PD-108)').toBe('string')
       expect(firstBody.record?.device_seconds).toEqual({ seconds: firstDuration })
@@ -607,9 +585,15 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
 
       const { rows: pairsAfter } = await ownerPool().query<{ n: string; total: string | null }>(
         `SELECT count(*)::text AS n, sum(duration_seconds)::text AS total
-           FROM punch_pair WHERE person_id = $1 AND entry_date = $2::date`,
+           FROM punch_pair
+          WHERE person_id = $1 AND entry_date = $2::date
+            AND superseded_by_pair_id IS NULL`,
         [personId, ENTRY_DATE],
       )
+      // R2: the SUPERSEDED typed segment is still stored — it is evidence, not litter — so the
+      // count is of what COUNTS. The old case could assert a bare `count(*) = 1` only because
+      // its subject had no segment to supersede; post-cut-over the correct claim is one
+      // EFFECTIVE segment, and the superseded one stays readable forever.
       expect(Number(pairsAfter[0]?.n), 'the correction left exactly ONE effective segment on the day').toBe(1)
       expect(Number(pairsAfter[0]?.total)).toBe(firstDuration)
     })

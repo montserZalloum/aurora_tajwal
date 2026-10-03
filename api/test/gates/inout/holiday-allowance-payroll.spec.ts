@@ -55,27 +55,21 @@ const PERIOD = P5_PERIOD_MAY
 const ONE_DAY_SECONDS = 28_800
 
 /**
- * Arms the cut-over singleton, mid-test. NOT COMMITTED — this lane's cut-over check.
+ * The cut-over is already ON for this world, and this file does not touch it.
  *
- * WHY MID-TEST RATHER THAN A `beforeEach`: `test/setup.ts` `truncateAll` empties every table
- * except `legal_entity` / `rostering_refresh_consumer`, so the row 1150 inserts is gone before
- * every test and `psql` would not survive. But arming it in a `beforeEach` makes
- * `seedPayrollMonthFixture` itself fail — its records are not segment-backed, and F1's
- * trigger refuses them (`an attended day needs at least one effective segment`). Converting
- * that fixture to segments is F5's, not this lane's.
+ * It used to arm the singleton mid-test, after the world was seeded, on the reasoning that
+ * `test/setup.ts`'s `truncateAll` empties every table except `legal_entity` /
+ * `rostering_refresh_consumer` — so the row 1150 inserts was gone before every test. That is
+ * still true, and the same setup function now RE-SEEDS the singleton at the live value after
+ * truncating (`setup.ts:393`), so the gate is `2000-01-01` for every test in the suite. Writing
+ * that same date again was a no-op that only looked load-bearing, and it was the last
+ * in-test write to `attendance_segment_cutover` outside the sanctioned setup path.
  *
- * Arming it AFTER the world is seeded is the sharper test anyway: the claim under test is that
- * payroll's READ of the allowance survives having no record, and payroll inserts no attendance
- * rows, so the deferred trigger never fires again for this world. The world is therefore
- * post-cut-over in every respect that can change the answer.
+ * Seeding the world first is still the right ORDER — not because the gate needs arming
+ * afterwards, but because the claim under test is that payroll's READ of the allowance survives
+ * having no record, and payroll inserts no attendance rows, so R1's deferred trigger never fires
+ * again for this world. The world is post-cut-over in every respect that can change the answer.
  */
-async function armCutover(): Promise<void> {
-  await ownerPool().query(
-    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, '2000-01-01'::date)
-     ON CONFLICT (id) DO UPDATE SET segments_required_from = '2000-01-01'::date`,
-  )
-}
-
 describe('PD-673 R10 · the unworked-holiday allowance survives having no record, and both sides agree', () => {
   it('pays the employee AND bills the client for a recognised public holiday with no record, and the two reconcile', async () => {
     await seedPayrollRuleLayer({
@@ -130,8 +124,6 @@ describe('PD-673 R10 · the unworked-holiday allowance survives having no record
         'holiday. If `phZeroRecords: false` still left rows, the witness would pass through ' +
         'the old record-keyed path and prove nothing',
     ).toHaveLength(0)
-
-    await armCutover()
 
     // ── PAYROLL: the employee is paid the allowance ────────────────────────────────────────
     const run = await createPayrollRunService().start(

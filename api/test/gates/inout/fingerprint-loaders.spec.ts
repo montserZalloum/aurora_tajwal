@@ -12,6 +12,7 @@ import {
   postDeviceImport,
   postManualSegment,
   queueItemsForPerson,
+  readSegments,
 } from '../../fixtures/inout/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
@@ -196,8 +197,45 @@ describe('PD-673 WS-C3 Delta 1 · the two sheet-snapshot loaders are one fact', 
       // AFTER the approval. A POST to `/attendance/manual` would have been refused (409
       // `AttendanceRecordExists` — the day has a record, and a record is edited, not
       // duplicated), so the importer is the honest way to move a day's content without a
-      // conflict: one afternoon pair, well clear of the rostered window, so the arrival path
-      // finds nothing to overlap and raises no ticket.
+      // conflict: one pair placed clear of the day's own segment, so the arrival path finds
+      // nothing to overlap and raises no ticket.
+      //
+      // WHY «clear of the day's own segment» AND NOT A HARDCODED AFTERNOON. The fixture day is
+      // a DERIVED window ending at 20:00 (`p3/attendance-records.ts:125`), so the day already
+      // holds 12:00 → 20:00. A pair at 19:00 → 20:00 used to be «well clear of the rostered
+      // window» because pre-cut-over the day carried HOURS, not clocks — there was nothing to
+      // overlap. Post-cut-over the day is segment-backed (R1), so that same pair overlaps the
+      // effective segment and the arrival path correctly stores it HELD and opens a
+      // `segment_conflict` (R7) — which made this «NON-conflict change» case test the
+      // opposite of what its name says. The fix keeps the INTENT (a change with no conflict
+      // anywhere) and moves the pair after the day's real end rather than weakening the
+      // assertion about conflicts.
+      const [daySegment] = await readSegments(
+        ownerPool(),
+        person.person.id,
+        person.contract.id,
+        EDIT_DATE,
+      )
+      expect(daySegment, 'the fixture day must have a segment for this case to place a pair beside').toBeDefined()
+      const dayEnd = new Date(daySegment!.out_at)
+      expect(
+        dayEnd.getTime(),
+        'the fixture day is a derived window ending 20:00 Asia/Amman (p3/attendance-records.ts:125) — ' +
+          'if this ever moves, LATE_IN below has to move with it',
+      ).toBe(new Date(`${EDIT_DATE}T20:00:00+03:00`).getTime())
+      // Stated as CLOCKS, not as instants, because that is what the importer takes, and the
+      // no-overlap claim is asserted below rather than assumed from a comment. 22:00 → 23:00 is
+      // two hours clear of the day's end: far enough that no clock, roster or grouping rule can
+      // pull the pair back into the effective segment, and still the same calendar day, so the
+      // sheet for EDIT_DATE is the one that moves.
+      const LATE_IN = '22:00'
+      const LATE_OUT = '23:00'
+      expect(
+        new Date(`${EDIT_DATE}T${LATE_IN}:00+03:00`).getTime(),
+        'the late pair must not overlap the day\'s effective segment, or R7 correctly stores it ' +
+          'HELD and this case stops being about a NON-conflict change',
+      ).toBeGreaterThanOrEqual(dayEnd.getTime())
+
       const device = await ensureDeviceFixture('D1-NOCONFLICT-DEV', { siteId: person.org.siteId })
       await seedIdentifierFixture({
         personId: person.person.id,
@@ -216,8 +254,8 @@ describe('PD-673 WS-C3 Delta 1 · the two sheet-snapshot loaders are one fact', 
         period: PERIOD,
       }
       const imported = await postDeviceImport(agent, world, [
-        { date: EDIT_DATE, time: '19:00', state: 'Check In', badge: 'D1NOCONF', serial: 'D1-NOCONFLICT-DEV' },
-        { date: EDIT_DATE, time: '20:00', state: 'Check Out', badge: 'D1NOCONF', serial: 'D1-NOCONFLICT-DEV' },
+        { date: EDIT_DATE, time: LATE_IN, state: 'Check In', badge: 'D1NOCONF', serial: 'D1-NOCONFLICT-DEV' },
+        { date: EDIT_DATE, time: LATE_OUT, state: 'Check Out', badge: 'D1NOCONF', serial: 'D1-NOCONFLICT-DEV' },
       ])
       expect(imported.status, `the late import must be accepted — got ${imported.status} (${imported.text})`).toBe(201)
       expect(

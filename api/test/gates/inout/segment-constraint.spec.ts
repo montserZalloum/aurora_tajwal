@@ -146,14 +146,28 @@ describe('PD-673 WS-C · the effective-segment exclusion constraint (migration 1
     // transaction — which is exactly what `DEFERRABLE INITIALLY DEFERRED` exists to allow.
     // The assertion is that the TRANSACTION COMMITS, and that one effective segment survives.
     const replacementId = `wsc1-replacement-${Date.now()}`
+    // R1/R5 + `punch_pair_acceptance_is_recorded` (1150, live since the WS-F cut-over): a
+    // `supervisor_typed` segment is an acceptance ACT, so it names a real `user_account` that
+    // pressed it and when. The replacement below is exactly the shape the from-to correction
+    // writes, so it must be a shape the running product can write — a typed segment vouched
+    // for by nobody is not one, and the trigger refuses it before the deferral is ever asked.
+    const { rows: acceptors } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM user_account
+        WHERE legal_entity_id = (SELECT legal_entity_id FROM punch_pair WHERE id = $1)
+          AND realm = 'staff' AND status = 'active'
+        ORDER BY created_at LIMIT 1`,
+      [devicePair!.id],
+    )
+    const acceptorId = acceptors[0]?.id
+    expect(acceptorId, 'the world must hold an active staff account to accept a typed segment').toBeTruthy()
     await inTransaction(async (tx) => {
       await tx.query(
         `INSERT INTO punch_pair
            (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
-            origin, confidence, person_id, employment_contract_id)
+            origin, confidence, person_id, employment_contract_id, accepted_by, accepted_at)
          VALUES ($1, (SELECT legal_entity_id FROM punch_pair WHERE id = $2),
                  $3::timestamptz, $4::timestamptz, $5::date, 14400, 'manual',
-                 'supervisor_typed', 'manual', $6, $7)`,
+                 'supervisor_typed', 'manual', $6, $7, $8, $9::timestamptz)`,
         [
           replacementId,
           devicePair!.id,
@@ -162,6 +176,8 @@ describe('PD-673 WS-C · the effective-segment exclusion constraint (migration 1
           ENTRY_DATE,
           world.personId,
           world.contractId,
+          acceptorId,
+          `${ENTRY_DATE}T21:00:00+03:00`,
         ],
       )
       await tx.query(
