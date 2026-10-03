@@ -20,6 +20,7 @@ import {
 } from '../../fixtures/p3/index.js'
 import { seedLeaveRequestFixture, seedLeaveTypesFixture } from '../../fixtures/p5/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * Phase 1 of the attendance-policy work — the day facts G-21 consumes (24 Sep 2026).
@@ -246,23 +247,31 @@ async function unattributedPair(contract: { id: string; personId: string }, date
 }
 
 describe('attendance day facts — absence, and the days that can never be one', () => {
-  it('an unattended work day is absent, judged by the absence rule; a zero-hour record is not attendance', async () => {
+  it('an unattended work day is absent, judged by the absence rule; post-cut-over it is not even a record', async () => {
     const ruleIds = await activatePolicies()
     const ctx = await scopeFor()
-    const { org, contract } = await coveredContract()
-    await seedAttendanceRecordFixture({
-      employmentContractId: contract.id,
-      departmentId: org.openDepartmentId,
-      entryDate: dateOf(JULY, 7),
-      deviceSeconds: 0,
-      payableSeconds: 0,
-    })
+    const { contract } = await coveredContract()
 
     const empty = await factOn(ctx, contract.id, DAY)
     expect(empty).toMatchObject({ status: 'absent', absence_rule_id: ruleIds[2], pending_reasons: [] })
-    expect((await factOn(ctx, contract.id, dateOf(JULY, 7))).status, 'zero hours never count as attendance').toBe(
-      'absent',
+    // PD-673 R10: an unattended work day is a DAY STATE, so there is no row behind it at all.
+    // The case used to seed `deviceSeconds: 0, payableSeconds: 0` and lean on the verdict;
+    // after cut-over that is not a record — `attendance_record_has_effective_segment` refuses
+    // a segment-less one at COMMIT — so the seed is gone and the SAME protected behaviour is
+    // carried by the reader instead: `day-facts.ts` already treats «no record, or zero hours
+    // only» alike (`status: 'absent'`), and the row count below is what makes the two
+    // indistinguishable to a client.
+    const { rows } = await ownerPool().query<{ records: string }>(
+      `SELECT count(*)::text AS records
+         FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = ANY($2::date[])`,
+      [contract.id, [DAY, dateOf(JULY, 7)]],
     )
+    expect(rows[0]?.records, 'zero hours are a day state, never a record').toBe('0')
+    expect(
+      (await factOn(ctx, contract.id, dateOf(JULY, 7))).status,
+      'zero hours never count as attendance',
+    ).toBe('absent')
   })
 
   it('an unresolved review item holds the day as pending by default, and as absent when the policy says so', async () => {

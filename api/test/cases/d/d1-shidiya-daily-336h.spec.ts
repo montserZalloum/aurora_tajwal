@@ -80,16 +80,16 @@ async function bulkSeedRecords(
        SELECT 'PPRF-' || $2 || '-' || g.d, (g.d || 'T20:00:00+03:00')::timestamptz - make_interval(secs => g.sec),
               (g.d || 'T20:00:00+03:00')::timestamptz, g.d::date, g.sec,
               'state_machine', 'device', 'machine', $1, $2, 'fixture'
-         FROM unnest($5::text[], $6::int[]) AS g(d, sec)
+         FROM unnest($3::text[], $4::int[]) AS g(d, sec)
        ON CONFLICT (id) DO NOTHING`,
-      [
-        personId,
-        contractId,
-        siteId,
-        departmentId,
-        records.map((r) => r.date),
-        records.map((r) => r.seconds),
-      ],
+      // A `punch_pair` names a person, a contract and a window — there is no site or department
+      // column on it, so this statement binds FOUR parameters. It used to bind the record
+      // statement's six ($5/$6 included), leaving $3 and $4 declared and unreferenced: Parse
+      // could give an unreferenced placeholder no type and refused the statement outright with
+      // «could not determine data type of parameter $3» before a single row was written.
+      // (product code, `api/src/operations/attendance/**`, has no such statement — the defect
+      // was here, in the spec's own seed SQL, so classification (a): convert, no product edit.)
+      [personId, contractId, records.map((r) => r.date), records.map((r) => r.seconds)],
     )
     await client.query(
       `INSERT INTO attendance_record

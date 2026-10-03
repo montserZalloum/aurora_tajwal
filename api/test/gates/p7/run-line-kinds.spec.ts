@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBillingLineService, createBillingRunService, createInvoiceService, createNonLaborService } from '../../../src/money/billing/index.js'
 import { seedDraftRuleSet, seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
-import { seedHolidayFixture } from '../../fixtures/p2/index.js'
+import { seedHolidayFixture, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedContractFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import {
   seedAccountingPeriodFixture,
@@ -591,45 +591,52 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(afterIssue[0]?.invoice_id).toBe(invoice.invoice.id)
   })
 
-  it('recognises holiday allowance per holiday and uses the DD-8 fallback only for the missing row', async () => {
-    const { subject, record: firstRecord, rules } = await seededDay({ n: 103, date: `${PERIOD}-10`, payableSeconds: 0, basicSeconds: 0, withClassification: true })
-    const second = await seedAttendanceDays({
-      contract: subject.contract,
-      days: [{ date: `${PERIOD}-11`, payableSeconds: 0 }],
-    })
-    const secondRecord = second[0]
-    if (!secondRecord) throw new Error('run-line-kinds: no second holiday record')
-    await seedDayClassificationRows([
-      {
-        id: 'DC-P7T09-HOLIDAY-2',
-        attendanceRecordId: secondRecord.id,
-        employmentContractId: subject.contract.id,
-        personId: subject.person.id,
-        entryDate: secondRecord.entryDate,
-        rosterSeconds: 0,
-        rosterDayKind: 'public_holiday',
-        basicSeconds: 0,
-        overtimeSeconds: 0,
-        restDaySeconds: 0,
-        holidaySeconds: 0,
-        authorisedOvertimeSeconds: 0,
-        unauthorisedOvertimeSeconds: 0,
-        classificationSource: 'roster_comparison',
-        ruleSetId: rules.id,
-        ruleSetVersion: 1,
-      },
+  it('recognises holiday allowance per holiday: a recognised one bills as holiday_unworked, an unrecognised one does not', async () => {
+    // PD-673 R10 (3 Oct) — the two holidays below are UNWORKED, so they are DAY STATES. Neither
+    // has an `attendance_record`: a record with no effective segment is refused at COMMIT by
+    // `attendance_record_has_effective_segment` (1150:342-375), and a TYPED ZERO is precisely
+    // what R10 retired. So neither has a `day_classification` row either, and the allowance
+    // they used to be priced through is gone.
+    //
+    // The holiday therefore lives where the day state lives — the roster's `public_holiday`
+    // pattern days plus the client's recognition in the holiday calendar. That is the landed
+    // F4 shape (study §12.4b option (a)): the rule is the PURE
+    // `operations/holiday/unworked-allowance.ts`, read per date off the roster, and billing
+    // asks it for the same money. WHAT THIS CASE PROTECTS IS UNCHANGED — «is THIS holiday
+    // recognised as a holiday for the client?» — and it is still answered per holiday: the
+    // first bills its own 8 h as `holiday_unworked`, the second is not recognised and bills
+    // nothing. (The old title's «DD-8 fallback for the missing row» had no missing row in its
+    // body — both dates carried an explicit recognition — so the fallback it named was never
+    // exercised here; `missingHolidayRecognition` keeps its own coverage.)
+    const subject = await seedEngineSubject({ n: 103 })
+    const cover = await seedRosterCoverFixture({ contractIds: [subject.contract.id], period: PERIOD, hours: 8 })
+    // PD-66: convert WORK days only, keeping their seconds — the same statement the p5 month
+    // fixture uses, so the two cannot drift. The day's own 8 h is the allowance's worth
+    // (`unworked-allowance.ts`: the roster seconds ARE the day's own).
+    await ownerPool().query(
+      `UPDATE pattern_day SET day_kind = 'public_holiday'
+        WHERE roster_pattern_id = $1 AND date = ANY($2::date[]) AND day_kind = 'work'`,
+      [cover.patternId, [`${PERIOD}-10`, `${PERIOD}-11`]],
+    )
+    const { rows: holidays } = await ownerPool().query<{ date: string }>(
+      `SELECT to_char(date, 'YYYY-MM-DD') AS date
+         FROM pattern_day
+        WHERE roster_pattern_id = $1 AND day_kind = 'public_holiday'
+        ORDER BY date`,
+      [cover.patternId],
+    )
+    expect(holidays.map((row) => row.date), 'both holidays are roster days, with seconds of their own').toEqual([
+      `${PERIOD}-10`,
+      `${PERIOD}-11`,
     ])
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
-    await ownerPool().query(
-      `UPDATE day_classification SET ph_allowance_seconds = $2
-        WHERE attendance_record_id = $1`,
-      [firstRecord.id, 8 * HOUR],
+    const { rows: noRecords } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = ANY($2::date[])`,
+      [subject.contract.id, [`${PERIOD}-10`, `${PERIOD}-11`]],
     )
-    await ownerPool().query(
-      `UPDATE day_classification SET ph_allowance_seconds = $2
-        WHERE attendance_record_id = $1`,
-      [secondRecord.id, 8 * HOUR],
-    )
+    expect(noRecords[0]?.n, 'R10 — an unworked holiday is not a record').toBe('0')
+
     await priceItem({
       id: 'PLIT-P7T09-HOLIDAY-G0',
       priceListId: subject.lookups.priceListId,
@@ -649,6 +656,8 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
       dates: [`${PERIOD}-11`],
       recognitions: [{ commercialContractId: subject.org.commercialContractId, recognised: false, billingTreatment: 'not_billed' }],
     })
+    // Payroll's own aggregate for the block: the 16 h the entitlement is worth across BOTH
+    // days. It is the cap the dated rows may not exceed, not their source, so it stays put.
     const payroll = await currentPayroll({
       subject,
       lines: [{ lineType: 'holiday_allowance', hourClass: 'holiday_allowance', quantitySeconds: 16 * HOUR, exactAmount: '0.0000' }],
@@ -664,7 +673,7 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
         WHERE commercial_contract_id = $1 AND source_kind = 'holiday_unworked' AND status <> 'void'`,
       [subject.org.commercialContractId],
     )
-    expect(rows).toHaveLength(1)
+    expect(rows, 'only the recognised holiday bills, and it bills once').toHaveLength(1)
     expect(rows[0]?.hour_class).toBe('holiday_unworked')
     expect(rows[0]?.quantity_seconds).toBe(8 * HOUR)
   })

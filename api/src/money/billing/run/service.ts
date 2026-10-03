@@ -173,7 +173,7 @@ function periodStart(period: string): string {
 
 /** The last day of a `YYYY-MM` period, inclusive — the far end of the run's window. */
 function periodEnd(period: string): string {
-  const [year, month] = period.split("-").map((part) => Number.parseInt(part, 10));
+  const [year, month] = period.split("-").map(Number);
   if (year === undefined || month === undefined || Number.isNaN(year) || Number.isNaN(month)) {
     throw new Error(`Invalid billing period: ${period}`);
   }

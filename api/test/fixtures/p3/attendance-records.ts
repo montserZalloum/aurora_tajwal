@@ -137,6 +137,13 @@ const FIXTURE_SHIFT_END_HOUR = 20
  */
 const FIXTURE_SHIFT_SECONDS = 8 * 60 * 60
 
+/**
+ * R1: a SEGMENT may last up to 24 h. A person-DAY may be longer than that — `1150` names the
+ * state `over_24h_person_day` — so a day over this is several consecutive segments, never one
+ * window the product itself refuses to record. See `seedAttendanceMonthFixture`.
+ */
+const MAX_SEGMENT_SECONDS = 24 * 60 * 60
+
 /** Roster-free derived instants for a day of `seconds`, ending 20:00 Asia/Amman (see above). */
 export function derivedSegmentInstants(entryDate: string, seconds: number): {
   inAt: string
@@ -1001,6 +1008,21 @@ export async function seedAttendanceMonthFixture(
   }
   const payable = options.payable ?? true
   const payableSeconds = payable ? secondsPerDay : 0
+  if (secondsPerDay === 0) {
+    // PD-673 R10: a day that records no hours is a DAY STATE, not a record. Since 1156 there is
+    // no such row to write — `attendance_record_has_effective_segment` refuses it at COMMIT, and
+    // a zero-length window is not a segment either (`punch_pair_order` needs `out_at > in_at`).
+    // Say so here, where the caller can still act, instead of 33 minutes later at COMMIT.
+    //
+    // «I reduced a worked day to zero» is `payable: false` with a real `secondsPerDay` — a
+    // REDUCED DAY, segments and all. That is the only way to say «this day paid nothing».
+    throw new Error(
+      'seedAttendanceMonthFixture: secondsPerDay 0 asks for a record with no hours in it, and ' +
+        'PD-673 R10 retires that row: an unworked day is a day STATE with no record, while a ' +
+        'worked day reduced to nothing is `payable: false` with a real secondsPerDay. Drop the ' +
+        'day from `days` (or the zero from the caller\'s grid) — there is no shape left to write.',
+    )
+  }
   const monthLength = daysInMonth(options.period)
   const days = options.days ?? Array.from({ length: monthLength }, (_, i) => i + 1)
   // The DEFAULT is bounded by the month; the caller's array has to be bounded too. `dateOf`
@@ -1059,23 +1081,88 @@ export async function seedAttendanceMonthFixture(
   // through a loop would measure the loop, not the grid.
   const pairIds: string[] = []
   const legalEntityIds: string[] = []
+  // The pair INSERT's OWN copies of the three columns the record INSERT also carries. A day with
+  // `over_24h_person_day` writes SEVERAL pairs and ONE record, so the two statements need arrays
+  // of different lengths — and `unnest` PADS the shorter one with NULLs, which is how a
+  // `punch_pair.entry_date NOT NULL` violation arrives from a batch that looks perfectly
+  // consistent. One array per row of each statement, no sharing.
+  const pairPersonIds: string[] = []
+  const pairContractIds: string[] = []
+  const pairEntryDates: string[] = []
   const inAts: string[] = []
   const outAts: string[] = []
   const durationSecondsColumn: number[] = []
-  // R1 + `1151`'s `punch_pair_effective_segments_do_not_overlap`: one person's day is a
-  // SEQUENCE, and every derived window ends at the same clock — so a person holding two
-  // contracts (ordinary: an addendum, a split contract, the `over_16h_person_day` case) used to
-  // place both segments on the same minutes and be refused by the exclusion constraint, and by
-  // `punch_pair_one_manual_per_person_start` before that. The caller cannot say «after whatever I
-  // already have» because it cannot know what that is, so the INSERT below SEQUENCES the derived
-  // windows per person and day: each is placed after the last effective segment of that
-  // person-day, keeping the caller's LENGTH and moving only where the day places it.
-  // `device_seconds` is the Σ of the lengths, so no money moves. It is done IN SQL, over both
-  // the rows already committed and the earlier rows of this same batch, because that is one
-  // statement for 14,136 rows and it cannot miss a case a key-by-key loop in JS would.
-  for (const contract of contracts) {
-    for (const day of days) {
-      const entryDate = dateOf(options.period, day)
+  // R1 + `1151`'s `punch_pair_effective_segments_do_not_overlap`: one person's TIMELINE is a
+  // sequence, so the derived windows are placed one after another. The anchor is computed HERE,
+  // in JS, and the INSERT below writes it as given. `device_seconds` is the Σ of the lengths, so
+  // moving a window never moves the money.
+  //
+  // ONE lookup for the whole batch: the person's effective segments, per `(person, entry_date)`,
+  // because R7 draws the exclusion over the CLOCK RANGES and not over `(person, entry_date)`. A
+  // window that reaches back into an earlier day has to clear that day: 05/shutdown's 29.5 h day
+  // (`106200` s) starts the day before its own, and an anchor scoped to the same date cannot see
+  // what it is about to run into.
+  //
+  // The per-day grouping is load-bearing, and the first version of this got it wrong. «The
+  // person's last segment so far» as ONE number per person is only right if a person's days are
+  // seeded in calendar order — they are not. 05/maint seeds a person's SECOND contract after the
+  // first, so one number carried that person's day 31 across to the second contract's day 1 and
+  // pushed a month of windows past the contract's own end date, where they stopped counting
+  // (basic hours short by 6–10 h per person, 135 defects). The floor is therefore «the end of
+  // this person's timeline UP TO AND INCLUDING this day», which is why the rows come back per
+  // day and are consumed by a pointer that only moves forward.
+  const { rows: priorSegmentRows } = await ownerPool().query<{
+    person_id: string
+    entry_date: string
+    last_out_at: string
+  }>(
+    `SELECT p.person_id, p.entry_date::text AS entry_date, max(p.out_at) AS last_out_at
+       FROM punch_pair p
+      WHERE p.person_id = ANY($1::text[])
+        AND p.superseded_by_pair_id IS NULL
+        AND p.held_by_item_id IS NULL
+        AND p.out_at IS NOT NULL
+      GROUP BY p.person_id, p.entry_date
+      ORDER BY p.person_id, p.entry_date`,
+    [[...new Set(contracts.map((row) => row.person_id))]],
+  )
+  const priorByPerson = new Map<string, Array<{ date: string; endMs: number }>>()
+  for (const row of priorSegmentRows) {
+    // `::text`, not the DATE itself: the driver hands a DATE back as a JS Date at local
+    // midnight, and this comparison is a plain 'YYYY-MM-DD' string compare against `dateOf()`.
+    const list = priorByPerson.get(row.person_id) ?? []
+    list.push({ date: row.entry_date, endMs: new Date(row.last_out_at).getTime() })
+    priorByPerson.set(row.person_id, list)
+  }
+  // The walk is per PERSON, ascending by date, and within a date in the caller's contract order
+  // (`Array.prototype.sort` is stable, so a comparator that only looks at the date keeps it). That
+  // is what lets two contracts of one person share a day without sharing minutes: the second
+  // one's window is anchored after the first one's. Each row is independent in the INSERTs below
+  // (they are `unnest`ed positionally, never read back in array order), so the order of the walk
+  // changes nothing except where the windows land.
+  const orderedDays = [...days].sort((a, b) => a - b)
+  const plan = contracts.flatMap((contract) =>
+    orderedDays.map((day) => ({ contract, entryDate: dateOf(options.period, day) })),
+  )
+  const planByPerson = new Map<string, typeof plan>()
+  for (const row of plan) {
+    const list = planByPerson.get(row.contract.person_id) ?? []
+    list.push(row)
+    planByPerson.set(row.contract.person_id, list)
+  }
+  for (const rows of planByPerson.values()) {
+    rows.sort((a, b) => (a.entryDate < b.entryDate ? -1 : a.entryDate > b.entryDate ? 1 : 0))
+    const prior = priorByPerson.get(rows[0]!.contract.person_id) ?? []
+    let priorIndex = 0
+    let cursor = Number.NEGATIVE_INFINITY
+    for (const { contract, entryDate } of rows) {
+      // Everything this person already has, up to and including this day. A LATER day is not in
+      // the way: seeding is not calendar order, and a window has only to clear the days before
+      // it. `entry_date` is a DATE, compared as the 'YYYY-MM-DD' text it is.
+      while (priorIndex < prior.length && prior[priorIndex]!.date <= entryDate) {
+        cursor = Math.max(cursor, prior[priorIndex]!.endMs)
+        priorIndex += 1
+      }
       ids.push(attendanceFixtureId('ATRF', contract.id, entryDate))
       personIds.push(contract.person_id)
       contractColumn.push(contract.id)
@@ -1085,14 +1172,31 @@ export async function seedAttendanceMonthFixture(
       // Same derivation as the single-row helper, and for the same reason: `0301:79`'s
       // `now()` default would stamp 14,136 rows with the minute the perf run started.
       capturedAts.push(`${entryDate}T20:00:00+03:00`)
-      // R1/R3: the segment behind the record. `duration_seconds` is the caller's figure, and
-      // `device_seconds` in the INSERT below is the same number — one statement, one truth.
-      const { inAt, outAt } = derivedSegmentInstants(entryDate, secondsPerDay)
-      pairIds.push(attendanceFixtureId('PPRF', contract.id, entryDate, '0'))
-      legalEntityIds.push(contract.legal_entity_id)
-      inAts.push(inAt)
-      outAts.push(outAt)
-      durationSecondsColumn.push(secondsPerDay)
+      // R1/R3: the segment(s) behind the record. R1 caps ONE segment at 24 h while a person-DAY
+      // may exceed it — `1150` names that state `over_24h_person_day` — so a long day is
+      // SEVERAL segments, not one impossible one. Equal chunks keep the arithmetic obvious and
+      // leave a day at or under 24 h as the single segment it always was.
+      const chunkCount = Math.ceil(secondsPerDay / MAX_SEGMENT_SECONDS)
+      const chunkSeconds = Math.ceil(secondsPerDay / chunkCount)
+      const dayIn = new Date(derivedSegmentInstants(entryDate, secondsPerDay).inAt).getTime()
+      for (let chunk = 0; chunk < chunkCount; chunk += 1) {
+        // AFTER this person's timeline up to this day, never before it. An ordinary 8/12 h day
+        // starts later in the day than the day before ended, so its own derived IN already wins
+        // and NOTHING moves; only a window that would reach backwards is pushed forward, and its
+        // length is untouched.
+        const anchor = Math.max(dayIn, cursor)
+        const last = chunk === chunkCount - 1
+        const duration = last ? secondsPerDay - chunk * chunkSeconds : chunkSeconds
+        pairIds.push(attendanceFixtureId('PPRF', contract.id, entryDate, String(chunk)))
+        legalEntityIds.push(contract.legal_entity_id)
+        pairPersonIds.push(contract.person_id)
+        pairContractIds.push(contract.id)
+        pairEntryDates.push(entryDate)
+        inAts.push(new Date(anchor).toISOString())
+        outAts.push(new Date(anchor + duration * 1000).toISOString())
+        durationSecondsColumn.push(duration)
+        cursor = anchor + duration * 1000
+      }
     }
   }
 
@@ -1111,65 +1215,33 @@ export async function seedAttendanceMonthFixture(
     // needs no acceptor (1150:154-160 asks `accepted_by` of the two human origins only).
     if (secondsPerDay > 0) {
       await client.query(
-        // R1/R7 — SEQUENCE the derived windows per (person, entry_date). `anchor` is where this
-        // row's window has to start: its own derived IN, moved past (a) the last effective
-        // segment the person already has on that day and (b) the OUT of every EARLIER row of this
-        // same batch on that day, taken in pair_id order. The window's LENGTH is untouched, so
-        // `duration_seconds` and the record's `device_seconds` are still the caller's figure.
-        //
-        // This is the one place the batch helper sequences, and it is in SQL because the batch can
-        // be 14,136 rows: a per-row lookup would make the fixture measure itself. Doing it here
-        // also covers the case a loop in the caller cannot express — a person's SECOND contract
-        // seeded by a LATER call (`seedPayrollMonthFixture` per contract), whose windows have to
-        // follow the first call's committed ones, which is what `punch_pair_one_manual_per_person_start`
-        // and `punch_pair_effective_segments_do_not_overlap` were both refusing.
-        `WITH batch AS (
-           SELECT s.*, row_number() OVER (
-                    PARTITION BY s.person_id, s.entry_date ORDER BY s.pair_id) AS seq
-             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
-                         $7::timestamptz[], $8::int[])
-                  AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
-                       duration)
-         ),
-         anchored AS (
-           SELECT b.*,
-                  GREATEST(
-                    b.in_at::timestamptz,
-                    COALESCE(existing.last_out_at, b.in_at::timestamptz),
-                    COALESCE(
-                      (SELECT max(p2.out_at)
-                         FROM batch p2
-                        WHERE p2.person_id = b.person_id
-                          AND p2.entry_date = b.entry_date
-                          AND p2.seq < b.seq),
-                      b.in_at::timestamptz)) AS anchor
-             FROM batch b
-             LEFT JOIN LATERAL (
-               SELECT max(p.out_at) AS last_out_at
-                 FROM punch_pair p
-                WHERE p.person_id = b.person_id
-                  AND p.entry_date = b.entry_date
-                  AND p.superseded_by_pair_id IS NULL
-                  AND p.held_by_item_id IS NULL
-                  AND p.out_at IS NOT NULL
-             ) existing ON TRUE
-         )
-         INSERT INTO punch_pair
+        // R1/R7 — the windows are ALREADY sequenced: the loop above walked each person's
+        // timeline and pushed the anchor it reached as `in_at`, so this statement writes it as
+        // given and derives `out_at` from it. That is one statement for 14,136 rows with no
+        // per-row round trip, and it removes a trap the previous in-SQL version had: it took
+        // `max(out_at)` over the earlier rows of the SAME batch, which are raw, so a row that
+        // had itself been pushed forward was still used at its un-pushed position — and the next
+        // row was then anchored behind it. One statement cannot see its own earlier rows, which
+        // is exactly why the arithmetic is done before the statement.
+        `INSERT INTO punch_pair
            (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
             out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
             origin, confidence, person_id, employment_contract_id, created_by)
-         SELECT a.pair_id, a.legal_entity_id, NULL, NULL, NULL, NULL,
-                a.anchor, a.anchor + make_interval(secs => a.duration),
-                a.entry_date::date, a.duration,
-                'state_machine', 'device', 'machine', a.person_id, a.contract_id, $9::text
-           FROM anchored a
+         SELECT s.pair_id, s.legal_entity_id, NULL, NULL, NULL, NULL,
+                s.in_at::timestamptz, s.in_at::timestamptz + make_interval(secs => s.duration),
+                s.entry_date::date, s.duration,
+                'state_machine', 'device', 'machine', s.person_id, s.contract_id, $9::text
+           FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
+                       $7::timestamptz[], $8::int[])
+                AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
+                     duration)
          ON CONFLICT (id) DO NOTHING`,
         [
           pairIds,
           legalEntityIds,
-          personIds,
-          contractColumn,
-          entryDates,
+          pairPersonIds,
+          pairContractIds,
+          pairEntryDates,
           inAts,
           outAts,
           durationSecondsColumn,

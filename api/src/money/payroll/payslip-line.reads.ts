@@ -55,7 +55,7 @@ const VERSION_PRIORITY = `CASE pr.version_kind WHEN 'payment' THEN 3 WHEN 'post_
  * as dates, not the half-open `entry_date < start + 1 month` the old SQL used.
  */
 function periodEndOf(period: string): string {
-  const [year, month] = period.split('-').map((part) => Number.parseInt(part, 10))
+  const [year, month] = period.split('-').map(Number)
   if (year === undefined || month === undefined || Number.isNaN(year) || Number.isNaN(month)) {
     throw new Error(`payslip-line.reads: '${period}' is not a YYYY-MM period`)
   }

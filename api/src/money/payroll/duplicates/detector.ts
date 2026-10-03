@@ -209,6 +209,29 @@ export function createDuplicateDetector(): DuplicateDetector {
         // `effectiveSegmentPredicateForDay` is R3's/R7's single definition of «effective»
         // (attributed, not superseded, not held, complete), read through the module barrel so
         // this legacy guard cannot drift from the eleven other readers.
+        //
+        // POST-CUT-OVER, «THE SAME HOURS ON TWO RECORDS» IS R7's PROTECTION, NOT THIS
+        // DETECTOR'S (owner, 3 Oct 2026; immediate cut-over, migration 1156). The harm PRD-INV-4
+        // names cannot be reached any more, and it is worth being exact about why, because an
+        // earlier version of this comment claimed a second live shape and added a rule for it
+        // that was wrong twice over — it flagged the one legitimate case and could not reach the
+        // case it aimed at.
+        //
+        // The only way to pay one shift twice is to have two EFFECTIVE SEGMENTS of one person
+        // covering the same minutes, and R7 forbids exactly that: `1151`'s
+        // `punch_pair_effective_segments_do_not_overlap` refuses the row, and a device pair that
+        // overlaps something already effective is stored HELD with a critical `segment_conflict`
+        // (`operations/attendance/segments/segment-arrival.ts`) — held, so it is not effective, so
+        // it is not priced. A typed copy of a shift's instants onto a second contract is refused
+        // at write admissibility, and a device copy is HELD. Neither becomes a second effective
+        // copy, so there is nothing here to detect.
+        //
+        // «One device file read as two contracts» is NOT an exception: WS-B attributes a pair to
+        // exactly ONE contract, so a genuine split shift (08:00–12:00 on A, 12:00–16:00 on B) is
+        // two pairs from ONE `import_batch_id` with equal payable and no overlap. Any rule keyed
+        // on the batch flags that legitimate double shift; any rule keyed on the instants is
+        // R7's and already holds. What is left here is the pre-cut-over corpus, kept readable
+        // until WS-G retires it.
         const { rows: dayRows } = await tx.query<{
           person_id: string
           entry_date: string
@@ -235,6 +258,10 @@ export function createDuplicateDetector(): DuplicateDetector {
                ON db.attendance_record_id = b.id AND db.basic_seconds > 0
             WHERE to_char(a.entry_date, 'YYYY-MM') = $1
               AND (
+                -- The legacy corpus, kept readable until WS-G: at least ONE of the two records
+                -- carries no effective segment, so there are no instants for 1151 to compare
+                -- and «the same hours twice» is all there is to go on. Post-cut-over no row can
+                -- satisfy this — see the note above; the protection is R7's, not this rule's.
                 NOT EXISTS (
                   SELECT 1 FROM punch_pair pa
                    WHERE pa.employment_contract_id = a.employment_contract_id
