@@ -1757,8 +1757,7 @@ async function createAdditionalLines(
     priceListItemId: string | null,
     traceId: string,
     usageId: string | null = null,
-  ) => {
-    const draft = manualLineDraft(kind, hourClass, subject, period, quantitySeconds, quantity, rate, priceListItemId);
+  ) => {    const draft = manualLineDraft(kind, hourClass, subject, period, quantitySeconds, quantity, rate, priceListItemId);
     const line = await insertBillingLine(tx, entityId, runId, traceId, null, draft, null, usageId);
     if (draft.hold_reason === 'no_rate') noRateQueueItems.push(noRateQueueItemForLine(entityId, line, draft, period));
     await insertTrace(
@@ -1856,7 +1855,14 @@ async function createAdditionalLines(
       .filter((allowance) => allowance.holidayDate !== null)
       .reduce((sum, allowance) => sum + BigInt(String(allowance.quantitySeconds)), 0n);
     const payrollTotalSeconds = BigInt(String(allowances[0]?.aggregateSeconds ?? 0));
-    const capToPayrollAggregate = datedTotalSeconds > payrollTotalSeconds;
+    // PD-673 §12.4b option (a) — the cap is a SAFETY NET, not the quantity's source. It
+    // exists so the dated figures can never bill more than payroll's own aggregate
+    // `holiday_allowance` line accounted for. A ZERO aggregate is not that case: payroll's
+    // allowance is monthly-only (BR-23) and is absent entirely when no run has been priced,
+    // while whether the CLIENT is billed for an unworked holiday is the recognition
+    // question this loop answers. Capping to zero there would silently drop the line and
+    // put R10 back — so the cap applies only when there is an aggregate to cap to.
+    const capToPayrollAggregate = payrollTotalSeconds > 0n && datedTotalSeconds > payrollTotalSeconds;
     let remainingAllowanceSeconds = allowances.reduce(
       (sum, allowance) => sum + BigInt(String(allowance.quantitySeconds)),
       0n,
