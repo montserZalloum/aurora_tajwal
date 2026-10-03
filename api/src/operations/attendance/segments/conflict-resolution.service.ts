@@ -19,7 +19,11 @@ import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
-import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
+import {
+  setAttendanceSheetChangeCause,
+  withAttendanceSheetChangeBatch,
+  type WorkflowEditAudit,
+} from '../records/sheet-change-hooks.js'
 import { authorizeWorkflowEdit, workflowEditAuditBlock } from '../workflow-edit-authority.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
@@ -1314,6 +1318,16 @@ export async function postAdjustment(
           actorId: writeCtx.actorId,
           realm: writeCtx.realm,
         })
+        // 3. WHOSE authority was it, and on WHOSE BEHALF? — the same grant, published to the
+        //    sheet-change cause so the `returned_holder_edit` EVENT carries it.
+        //
+        //    The audit row below is not enough on its own. `sheet-recheck.ts` reads
+        //    `details.acting_for_user_id` from the CAUSE, not from the audit trail, so an
+        //    R8 adjustment made by a delegate under returned-holder authority produced an
+        //    approval event saying `acting_for_user_id: null` — the trail could not say whose
+        //    authority was spent. The grant is resolved inside this callback (the batch cause
+        //    is built before it), so the cause is updated here rather than at the call site.
+        setAttendanceSheetChangeCause(tx, { workflowEdit: grant })
         const { rows: inserted } = await tx.query<{ at: Date }>(
           `INSERT INTO attendance_adjustment
              (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note,

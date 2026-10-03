@@ -45,7 +45,8 @@ import { OPTION_PAGE, qs, truncatedOf, useAmbientClient } from './query-plumbing
  *   **A WRITE INVALIDATES AND REFETCHES, never patches a cell in place**
  *   (`grid.ts:26-31`): a write moves facts the client cannot recompute (a typed
  *   0 on a work day may become `غياب`; accepting an out-of-roster day changes
- *   payability). So `useManualEntry` / `useAdjust` / `useApplyPaste` invalidate
+ *   payability). So `useManualEntry` / `usePutRecordSegments` / `usePostAdjustment` /
+ *   `useApplyPaste` invalidate
  *   every grid query on success. `useSuggest` and `usePasteDiff` are the two
  *   exceptions, because they are NOT writes — §2.10's suggestion "writes
  *   nothing" and `PasteDiffPreview.written` is `false` by construction; the
@@ -366,28 +367,6 @@ export function useInvalidateGrid(): () => void {
 }
 
 /**
- * `PUT /attendance/{id}` — an adjustment on an EXISTING record, carrying the
- * `expected_version` the cell shipped (`GridCell.version`, grid.ts:202-214).
- */
-export function useAdjust(): UseMutationResult<
-  AttendanceWriteResult,
-  ApiError,
-  { id: string; body: AdjustRecordInput }
-> {
-  const { client } = useAmbientClient()
-  return useMutation(
-    {
-      mutationFn: ({ id, body }: { id: string; body: AdjustRecordInput }) =>
-        api.put<AttendanceWriteResult>(`/attendance/${id}`, body),
-      onSuccess: () => {
-        void client.invalidateQueries({ queryKey: KEYS.gridsAll() })
-      },
-    },
-    client,
-  )
-}
-
-/**
  * `PUT /attendance/{id}/segments` and `POST /attendance/{id}/adjustments` answer with
  * shapes the package does not publish (they are `segment-write.service.ts`'s
  * `PutRecordSegmentsResult` and `conflict-resolution.service.ts`'s `PostAdjustmentResult`).
@@ -421,7 +400,8 @@ export type PostAdjustmentResult = {
  * blank day uses `useManualEntry` with `segments` instead, because the create endpoint
  * is body-scoped and this one is by id.
  *
- * `attendance.adjustment.create` server-side — the same authority as `useAdjust`, and
+ * `attendance.adjustment.create` server-side — the same authority the retired
+ * `PUT /attendance/{id}` arm had, and
  * the reason there is no separate «can edit segments» permission to gate in the UI.
  */
 export function usePutRecordSegments(): UseMutationResult<
@@ -444,8 +424,9 @@ export function usePutRecordSegments(): UseMutationResult<
 
 /**
  * `POST /attendance/{id}/adjustments` (PD-673 R8, §14) — the ONLY way T-1 changes the
- * HOURS of a day without changing its TIMES. `useAdjust` stays for the deprecated
- * `PUT /attendance/{id}` arm, which WS-F removes.
+ * HOURS of a day without changing its TIMES. It is also the only remaining client for that
+ * authority: the deprecated `PUT /attendance/{id}` arm is gone from this module, server and
+ * client both, so nothing here can send a raw seconds value that bypasses the check below.
  *
  * `discretion` is a RAISE and `approved_reduction` is a cut, and THE SERVER CHECKS WHICH
  * ONE THE NUMBERS ALLOW — a `approved_reduction` above the day's effective segment

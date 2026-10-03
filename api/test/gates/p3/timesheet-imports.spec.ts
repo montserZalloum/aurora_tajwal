@@ -262,7 +262,6 @@ describe('bulk manual timesheet import (MA-5)', () => {
       sourceFlag: 'يدوي',
       deviceSeconds: 5 * HOUR,
       payableSeconds: 5 * HOUR,
-      timesUnknown: true,
     })
     await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
@@ -271,7 +270,6 @@ describe('bulk manual timesheet import (MA-5)', () => {
       sourceFlag: 'يدوي',
       deviceSeconds: 6 * HOUR,
       payableSeconds: 6 * HOUR,
-      timesUnknown: true,
     })
     const device = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
@@ -280,7 +278,6 @@ describe('bulk manual timesheet import (MA-5)', () => {
       sourceFlag: 'آلي',
       deviceSeconds: 4 * HOUR,
       payableSeconds: 4 * HOUR,
-      timesUnknown: true,
     })
 
     const multiPerson = await seedPersonFixture({ n: 562 })
@@ -575,7 +572,6 @@ describe('bulk manual timesheet import (MA-5)', () => {
       sourceFlag: 'يدوي',
       deviceSeconds: 5 * HOUR,
       payableSeconds: 5 * HOUR,
-      timesUnknown: true,
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_NO_ADJUST' })
     const { agent } = await app.asStaffWith(['attendance.attendance_record.manage'])

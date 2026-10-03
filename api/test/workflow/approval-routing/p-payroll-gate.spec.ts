@@ -37,6 +37,55 @@ import { seedPermissions } from '../../../db/seed/access-control.js'
 const PERIOD = '2026-09'
 const HOURS = 8 * 60 * 60
 
+/**
+ * A «direct SQL content change» on one attendance day, post-cut-over.
+ *
+ * The two tests below need the sheet's fingerprint to move, because the whole point of a
+ * completed approval is that a later edit re-opens it. Until the cut-over the cheapest way
+ * to move it was `SET times_unknown = NOT times_unknown`, and that answer is now closed for
+ * two independent reasons: R4's trigger makes a `true` unwriteable, and fingerprint v2
+ * (`surfaces/workflow/sheet-fingerprint.ts`) dropped the column from the row entirely — a
+ * column that is constant on every row of every environment cannot carry a change.
+ *
+ * So the change is made where the fingerprint actually reads: the day's effective segment.
+ * The OUT clock moves one hour later, `duration_seconds` with it, and nothing else is
+ * touched. It is deliberately raw SQL rather than a product call — these tests are about a
+ * change that arrives OUTSIDE the approval path, which is the failure mode `changed_after_approval`
+ * exists to catch, and routing it through T-6 would test the router instead.
+ *
+ * The segment is moved, not created: `attendance_record_has_effective_segment` (1150) is
+ * DEFERRED to COMMIT and would refuse a record whose day has no effective segment, and the
+ * exclusion constraint (1151) would refuse an overlapping one. Extending an existing segment
+ * is the one «the day changed» that is legal all the way to COMMIT.
+ */
+async function moveSegmentOut(db: { query: (sql: string, values?: unknown[]) => Promise<unknown> }, recordId: string): Promise<void> {
+  const { rowCount } = await db.query(
+    `UPDATE punch_pair
+        SET out_at = out_at + interval '1 hour',
+            duration_seconds = duration_seconds + 3600
+      WHERE id = (
+        SELECT pp.id
+          FROM punch_pair pp
+          JOIN attendance_record ar
+            ON ar.person_id = pp.person_id
+           AND ar.employment_contract_id = pp.employment_contract_id
+           AND ar.entry_date = pp.entry_date
+         WHERE ar.id = $1
+           AND pp.superseded_by_pair_id IS NULL
+           AND pp.held_by_item_id IS NULL
+           AND pp.out_at IS NOT NULL
+         ORDER BY pp.id
+         LIMIT 1)`,
+    [recordId],
+  )
+  if (rowCount !== 1) {
+    throw new Error(
+      `moveSegmentOut: record ${recordId} has no effective segment to move, so this test could not `
+        + 'produce the content change it is about (PD-673 R1 — every attended day is segment-backed)',
+    )
+  }
+}
+
 function payrollContext(actorId: string, legalEntityId: string) {
   return {
     actorId,
@@ -600,10 +649,18 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const completedInstance = beforeEvents[0]
     if (!completedInstance) throw new Error('stale approval case has no completed approval instance')
 
-    await ownerPool().query(
-      'UPDATE attendance_record SET times_unknown = NOT times_unknown WHERE id = $1',
-      [changedRecord.id],
-    )
+    // A DIRECT CONTENT CHANGE, expressed the only way the post-cut-over model can express
+    // one. This used to flip `times_unknown`, which was the cheapest possible «the day's
+    // content moved» and stayed valid while the hours-only model shipped. Two things ended
+    // that: R4 makes a `true` unwriteable (1150's trigger, live since the cut-over), and
+    // fingerprint v2 no longer hashes the column at all — a toggle of a constant changes no
+    // fingerprint, so the test would have gone green while proving nothing.
+    //
+    // The segment's OUT clock is the honest content now: it is what the fingerprint reads
+    // (`first_in_at`/`last_out_at`, from the effective-segment LATERAL) and what R1 says
+    // attendance is. Moved by direct SQL on purpose — that is what makes it a «direct content
+    // change» rather than a re-run through a product path, which is what this file is about.
+    await moveSegmentOut(ownerPool(), changedRecord.id)
     const { rows: afterEvents } = await ownerPool().query<{ event_count: number }>(
       'SELECT count(*)::int AS event_count FROM approval_instance_event WHERE instance_id = $1',
       [completedInstance.instance_id],
@@ -664,7 +721,10 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       [month.contract.id, `${PERIOD}-10`],
     )).rows[0]?.id
     if (!recordId) throw new Error('approval-basis fixture has no attendance record')
-    await ownerPool().query('UPDATE attendance_record SET times_unknown = NOT times_unknown WHERE id = $1', [recordId])
+    // The same «direct content change» the test above makes, and for the same reason:
+    // `times_unknown` is unwritable after the cut-over and unhashed by fingerprint v2, so a
+    // segment clock is the change that actually moves the sheet.
+    await moveSegmentOut(ownerPool(), recordId)
     const stale = (await readAttendanceDayApprovals(ownerPool(), {
       legalEntityId: month.org.legalEntityId,
       fromDate: `${PERIOD}-01`,

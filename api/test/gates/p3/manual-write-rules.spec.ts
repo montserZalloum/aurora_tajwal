@@ -533,7 +533,6 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
         entryDate: totalsDate,
         deviceSeconds: 13 * HOUR,
         payableSeconds: 13 * HOUR,
-        timesUnknown: true,
       }),
     )
     const overDay = await agent.post('/api/attendance/manual').send({

@@ -49,7 +49,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
-      deviceSeconds: 0,
+      deviceSeconds: 28800,
       payableSeconds: 0,
     })
 
@@ -64,7 +64,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
-      deviceSeconds: 0,
+      deviceSeconds: 28800,
       payableSeconds: 0,
     })
 
@@ -111,7 +111,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
-      deviceSeconds: 0,
+      deviceSeconds: 28800,
       payableSeconds: 0,
     })
 
@@ -126,7 +126,14 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
       entryDate: OPEN_ENTRY_DATE,
-      deviceSeconds: 0,
+      // A REAL DAY, not a zero row. Every record in this file used to be seeded at
+      // `deviceSeconds: 0` because the subject is the closed-period GUARD on a subsequent
+      // UPDATE, and the hours were never the point. Since the WS-F cut-over that is not a
+      // row: `attendance_record_has_effective_segment` refuses an hours-only record at COMMIT,
+      // so the seed failed before the guard was ever reached and the test proved nothing.
+      // Giving the day real hours keeps the subject exactly as it was — the guard still sees
+      // an UPDATE against a frozen month.
+      deviceSeconds: 28800,
       payableSeconds: 0,
     })
 
@@ -141,7 +148,7 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
       employmentContractId: contract.id,
       departmentId: contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
-      deviceSeconds: 0,
+      deviceSeconds: 28800,
       payableSeconds: 0,
     })
     await expect(

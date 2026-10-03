@@ -124,6 +124,19 @@ function attendanceFixtureId(prefix: string, ...parts: readonly string[]): strin
  */
 const FIXTURE_SHIFT_END_HOUR = 20
 
+/**
+ * The standard fixture day: 08:00 → 20:00 Asia/Amman, i.e. 12 hours ending at
+ * `FIXTURE_SHIFT_END_HOUR` (see `derivedSegmentInstants`).
+ *
+ * The LENGTH is a fixture convention, not a product rule: nothing in PD-673 says a day is
+ * 8 or 12 hours, and a segment's duration is whatever the two instants say. What matters is
+ * that a caller who names no hours still gets a NON-EMPTY segment, because R1 makes an
+ * attended day one or more complete segments and the cut-over has no hours-only row left to
+ * fall back on. Kept as one named constant rather than an inline 8×3600 so a spec that
+ * asserts on the derived instants has a single place to read the convention from.
+ */
+const FIXTURE_SHIFT_SECONDS = 8 * 60 * 60
+
 /** Roster-free derived instants for a day of `seconds`, ending 20:00 Asia/Amman (see above). */
 export function derivedSegmentInstants(entryDate: string, seconds: number): {
   inAt: string
@@ -140,6 +153,22 @@ type SegmentInsertContext = {
   personId: string
   employmentContractId: string
   entryDate: string
+  /**
+   * These windows were DERIVED from a length, not stated by the caller
+   * (`derivedSegmentInstants`), so the fixture may move them.
+   *
+   * One person's day is a SEQUENCE (R1), and `1151`'s
+   * `punch_pair_effective_segments_do_not_overlap` refuses two effective segments covering the
+   * same minutes. Every derived window ends at the same clock, so two records for one person
+   * on one day — two contracts, which is ordinary (an addendum, a split contract) and is the
+   * `over_16h_person_day` case several specs exist to test — used to collide. The caller
+   * cannot express «after whatever I already have», because it cannot know what that is, so
+   * the fixture places a derived window after the last effective segment of that person's day.
+   *
+   * ONLY for derived windows, and only the START moves: a caller who stated its own instants
+   * has said exactly when the work happened, and the fixture has no business moving that.
+   */
+  windowsAreDerived?: boolean
 }
 
 /**
@@ -211,10 +240,37 @@ async function insertSegments(
 
   let effectiveSeconds = 0
   const pairIds: string[] = []
+
+  // SEQUENCE A DERIVED DAY AFTER THE ONE THIS PERSON ALREADY HAS. See `windowsAreDerived`.
+  // One lookup, and only when the caller left the window to us — a stated window is never
+  // moved, because a stated instant is evidence and a derived one is a convention.
+  let derivedOffsetMs = 0
+  if (context.windowsAreDerived && segments.length > 0) {
+    const { rows } = await client.query<{ last_out_at: string | null }>(
+      `SELECT max(out_at) AS last_out_at
+         FROM punch_pair
+        WHERE person_id = $1
+          AND entry_date = $2
+          AND superseded_by_pair_id IS NULL
+          AND held_by_item_id IS NULL
+          AND in_at IS NOT NULL
+          AND out_at IS NOT NULL`,
+      [personId, entryDate],
+    )
+    const lastOut = rows[0]?.last_out_at ? new Date(rows[0].last_out_at).getTime() : null
+    if (lastOut !== null) {
+      const firstIn = new Date(segments[0]!.inAt).getTime()
+      if (firstIn <= lastOut) derivedOffsetMs = lastOut - firstIn
+    }
+  }
+
   for (const [index, segment] of segments.entries()) {
     const origin = segment.origin ?? 'device'
-    const inAt = new Date(segment.inAt)
-    const outAt = new Date(segment.outAt)
+    // The SEQUENCE offset applies to the whole window, so the LENGTH the caller asked for is
+    // unchanged — only where the day places it. `device_seconds` is the Σ of these durations
+    // (R3), so moving the window must not move the money.
+    const inAt = new Date(new Date(segment.inAt).getTime() + derivedOffsetMs)
+    const outAt = new Date(new Date(segment.outAt).getTime() + derivedOffsetMs)
     if (Number.isNaN(inAt.getTime()) || Number.isNaN(outAt.getTime())) {
       throw new Error(
         `insertSegments: segment ${index} of ${employmentContractId} on ${entryDate} has an ` +
@@ -534,6 +590,12 @@ export async function seedAttendanceRecordFixture(
   // a caller that only ever passed hours is segment-backed without changing its call.
   const segmentSeconds = options.segmentSeconds
   let segments: readonly AttendanceSegmentFixture[] | false
+  /**
+   * Set only by the LENGTH-derived branch: those clocks are the fixture's choice, so
+   * `insertSegments` may slide the window to sequence after the person's other work that day.
+   * A caller who stated instants keeps them. See `SegmentInsertContext.windowsAreDerived`.
+   */
+  let windowsAreDerived = false
   if (options.segments === false) {
     // An explicit opt-out: a legacy negative probe, and the ONLY way to write an untimed row
     // this helper offers. It is refused at COMMIT once the cut-over date is set — see
@@ -555,14 +617,43 @@ export async function seedAttendanceRecordFixture(
     // evidence at a time the caller did not type.
     segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed' }]
   } else {
-    const derived = options.deviceSeconds ?? 0
-    segments =
-      derived > 0
-        ? (() => {
-            const { inAt, outAt } = derivedSegmentInstants(options.entryDate, derived)
-            return [{ inAt, outAt, origin: 'device' as const }]
-          })()
-        : []
+    // A CALLER THAT NAMED NO HOURS GETS A REAL DAY (PD-673 R1, owner ruling 1).
+    //
+    // This is the branch every pre-cut-over fixture caller lands in, and it used to write
+    // `device_seconds` with no segment behind it. That was legal only while
+    // `attendance_segment_cutover.segments_required_from` was NULL; since 1156 the DEFERRED
+    // trigger refuses the row at COMMIT, so such a caller is not asking for «a record with
+    // no hours» — there is no such row any more — it is asking for a record, and the only
+    // honest shape of a record is a segment.
+    //
+    // The distinction that matters is NAMED versus UNNAMED, and it is the difference between
+    // a fixture default and a spec's business intent:
+    //   · `deviceSeconds` absent  → the caller never said how long. Defaulting to the
+    //     fixture's standard shift keeps «this contract-day has an attendance record», which
+    //     is what all of these callers are for (billing, classification, approval, payroll
+    //     plumbing — they need the ROW to exist, not the hours to be zero).
+    //   · `deviceSeconds: 0` named → the caller is asserting a typed zero, which is exactly
+    //     the shape R10 retires. Left as `segments: []` so the refusal stays VISIBLE, and the
+    //     spec that needs it is converted deliberately rather than silently defaulted away.
+    //     `payableSeconds` is untouched throughout: a day that was worked and then adjusted
+    //     down to nothing is R10's reduced day, and it is the caller that says so.
+    //
+    // `??` CANNOT express this. `options.deviceSeconds ?? FIXTURE_SHIFT_SECONDS` substitutes
+    // for `null`/`undefined` only, so an explicit `0` survives — and a zero-length window is
+    // not «no segment», it is a segment from 20:00 to 20:00, which `punch_pair_order` (0300)
+    // refuses with `out_at > in_at`. The named/unnamed distinction is a `typeof` question, not
+    // a nullish one.
+    const named = options.deviceSeconds
+    if (named !== undefined && named <= 0) {
+      segments = []
+    } else {
+      const { inAt, outAt } = derivedSegmentInstants(options.entryDate, named ?? FIXTURE_SHIFT_SECONDS)
+      segments = [{ inAt, outAt, origin: 'device' as const }]
+      // The window is OURS, not the caller's: the caller named a length and we chose the
+      // clocks. `insertSegments` may therefore place it after whatever else this person has
+      // that day, so two records for one person stop colliding (see `windowsAreDerived`).
+      windowsAreDerived = true
+    }
   }
   const segmentSecondsTotal = segments === false
     ? null
@@ -708,6 +799,7 @@ export async function seedAttendanceRecordFixture(
           personId,
           employmentContractId: options.employmentContractId,
           entryDate: options.entryDate,
+          windowsAreDerived,
         },
         segments,
       )

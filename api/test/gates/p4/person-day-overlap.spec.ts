@@ -897,7 +897,6 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       entryDate: DAY,
       deviceSeconds: HOUR,
       payableSeconds: HOUR,
-      timesUnknown: true,
     })
     await createClassificationRunner().run(
       { scope: 'person', ref: world.personId, period: P5_PERIOD_MAY },

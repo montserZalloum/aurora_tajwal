@@ -67,7 +67,27 @@ export async function withAttendanceSheetChangeBatch<T>(
   const existing = pendingByTx.get(tx)
   if (existing) {
     existing.depth += 1
+    // A NESTED batch contributes what only IT knows, and the two things it can contribute are
+    // independent fields — the merge below is deliberately per-field rather than the old
+    // `if (cause.actorId && !existing.cause.actorId)` whole-cause overwrite.
+    //
+    // The old guard read «only adopt the nested cause when the batch has no actor yet». That
+    // is backwards for delegation: the OUTER batch always has an `actorId` (the request's
+    // actor), so a nested `workflowEdit` — which is the only carrier of
+    // `actingForUserId` — was discarded on every returned-holder edit a delegate made. The
+    // event then recorded `acting_for_user_id: null` (`sheet-recheck.ts:404`) for an edit that
+    // was in fact made on someone's behalf, so the approval trail could not say who the
+    // delegate was acting for. E4 asserts exactly that value.
+    //
+    // `actorId` keeps its old first-wins rule on purpose: the batch's actor is the actor of
+    // the request, and a nested write that names one is a detail, not a replacement.
+    if (cause.workflowEdit && !existing.cause.workflowEdit) {
+      existing.cause = { ...existing.cause, workflowEdit: cause.workflowEdit }
+    }
     if (cause.actorId && !existing.cause.actorId) existing.cause = { ...existing.cause, ...cause }
+    if (cause.reasonCodeIds && !existing.cause.reasonCodeIds) {
+      existing.cause = { ...existing.cause, reasonCodeIds: cause.reasonCodeIds }
+    }
     try {
       return await work()
     } finally {

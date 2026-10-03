@@ -27,14 +27,53 @@ async function adjust(
     'SELECT version FROM attendance_record WHERE id = $1',
     [recordId],
   )
-  return agent.put(`/api/attendance/${recordId}`).send({
-    kind: 'correction',
+  // R8's SEPARATE ENDPOINT, not the retired `PUT /attendance/{id}`.
+  //
+  // This file is about WHO may edit an attendance record while it is in a workflow — E1's
+  // returned-holder rights, the external refusal, the delegate. The business intent is the
+  // authority question, and R8 moved the route without moving the authority: the endpoint
+  // below carries the SAME `attendance.adjustment.create` permission the `PUT` arm did
+  // (`manual-entry.controller.ts:129`), precisely so an operator who could raise hours under
+  // the old contract can under the new one. So this is a route change, not a change of what
+  // is being tested.
+  //
+  // `kind: 'discretion'` is R8's name for what the old `correction` meant here: hours raised
+  // WITH authority, which is the whole subject of this file. It carries a mandatory note
+  // (BR-16) alongside the reason code — the code is a dropdown, the note is the human
+  // sentence, and the schema refuses one without the other. The note is Arabic, like every
+  // other operator-facing string.
+  return agent.post(`/api/attendance/${recordId}/adjustments`).send({
+    kind: 'discretion',
     to_seconds: { seconds },
     reason_code_id: reasonCodeId,
-    note: null,
+    note: 'تصحيح ساعات الغياب بإشراف المشرف',
     override_id: null,
     expected_version: rows[0]!.version,
   })
+}
+
+/**
+ * The `workflow_edit` audit block of the LAST adjustment posted against a record.
+ *
+ * R8 moved the audit's home with the endpoint: the retired `PUT /attendance/{id}` wrote its
+ * after-image on `attendance_record`, while an R8 adjustment is its own domain object and
+ * `conflict-resolution.service.ts:1337-1353` writes the block on `attendance_adjustment`,
+ * keyed by the adjustment's own id. So the query follows the ADJUSTMENT rather than the
+ * record — same assertion («which station authorised this, and on whose behalf»), read from
+ * the row the product writes it to.
+ */
+async function lastEditAudit(recordId: string): Promise<{ after: Record<string, any> }[]> {
+  const { rows } = await ownerPool().query<{ after: Record<string, any> }>(
+    `SELECT ae.after
+       FROM attendance_adjustment adj
+       JOIN audit_event ae
+         ON ae.entity_type = 'attendance_adjustment' AND ae.entity_id = adj.id
+      WHERE adj.attendance_record_id = $1
+      ORDER BY ae.at DESC, ae.id DESC
+      LIMIT 1`,
+    [recordId],
+  )
+  return rows
 }
 
 async function internalMiddle(
@@ -106,12 +145,7 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
 
     const edited = await adjust(actor.agent, world.records[0]!.id, reasonCodeId)
     expect(edited.status, edited.text).toBe(200)
-    const { rows: audit } = await ownerPool().query<{ after: Record<string, any> }>(
-      `SELECT after FROM audit_event
-        WHERE entity_type = 'attendance_record' AND entity_id = $1 AND after ? 'workflow_edit'
-        ORDER BY at DESC, id DESC LIMIT 1`,
-      [world.records[0]!.id],
-    )
+    const audit = await lastEditAudit(world.records[0]!.id)
     expect(audit[0]?.after.workflow_edit).toMatchObject({ instance_id: expect.any(String), cycle: 1 })
 
     const sent = await actor.agent.post(`/api/approvals/${middle.id}/act`).send({
@@ -238,12 +272,7 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
 
     const edited = await adjust(delegate.agent, world.records[0]!.id, await adjustmentReason())
     expect(edited.status, edited.text).toBe(200)
-    const { rows: audit } = await ownerPool().query<{ after: Record<string, any> }>(
-      `SELECT after FROM audit_event
-        WHERE entity_type = 'attendance_record' AND entity_id = $1
-        ORDER BY at DESC, id DESC LIMIT 1`,
-      [world.records[0]!.id],
-    )
+    const audit = await lastEditAudit(world.records[0]!.id)
     expect(audit[0]?.after.workflow_edit).toMatchObject({
       instance_id: expect.any(String),
       cycle: 1,
@@ -278,7 +307,12 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
     const created = await actor.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-09-01',
-      seconds: { seconds: 28_800 },
+      // A SEGMENT, not a total (PD-673 R1/D7). The `seconds` arm of the online shape is gone —
+      // a day with no clock cannot be recorded, because an hours-only record is refused at
+      // COMMIT once the cut-over date is set. 08:00→16:00 is the same 28,800 s the old body
+      // asked for, so the authority question this test is about is unchanged; only the way a
+      // day is stated has moved.
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       accepted_suggestion: false,
       suggested_seconds: null,
       reason_code_id: await adjustmentReason(),

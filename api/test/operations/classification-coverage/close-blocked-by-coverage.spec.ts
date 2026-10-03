@@ -54,7 +54,6 @@ async function seedGap(
     entryDate: `${PERIOD}-05`,
     deviceSeconds: HOURS,
     payableSeconds: HOURS,
-    timesUnknown: true,
   })
   // PD-624: the day is approved through payroll intake, so this file's close sees only the
   // classification gap it is about, not an `unapproved_days` blocker beside it.

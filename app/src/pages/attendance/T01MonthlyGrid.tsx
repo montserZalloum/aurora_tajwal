@@ -86,7 +86,7 @@ import {
 /**
  * T-1 — شبكة الدوام الشهرية (موظف × يوم). PRD §6.4.1. WIRED (P3-T14):
  * the grid is `GET /api/attendance/grid` and every write goes through the
- * server (`useManualEntry` / `useAdjust` / `usePasteDiff` / `useApplyPaste`,
+ * server (`useManualEntry` / `usePutRecordSegments` / `usePasteDiff` / `useApplyPaste`,
  * `../../api/attendance.ts`). NOTHING on this screen is computed from the
  * rows being rendered: every total, alert, lock and count below arrives on
  * the payload (`grid.ts`'s header comment is the field-by-field list of the
@@ -586,9 +586,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /**
    * THE THREE WRITES F2 CAN MAKE, and no fourth. `manualEntry` is a day with no record;
    * `putSegments` is a TIME change on a day that has one (R1); `postAdjustment` is an HOUR
-   * change that is not a time change (R8). `useAdjust` — the deprecated
-   * `PUT /attendance/{id}` with its `to_seconds` arm — is deliberately NOT imported any
-   * more: T-1 is the surface that would have sent it, and PD-673 retires it here.
+   * change that is not a time change (R8). The retired `PUT /attendance/{id}` with its
+   * `to_seconds` arm has no hook left in this module at all: T-1 is the surface that would
+   * have sent it, PD-673 R8 retires it, and the WS-F cut-over removed the client half.
    */
   const putSegments = usePutRecordSegments()
   const postAdjustment = usePostAdjustment()

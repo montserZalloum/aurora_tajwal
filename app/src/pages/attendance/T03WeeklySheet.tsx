@@ -310,9 +310,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   const manualEntry = useManualEntry()
-  // PD-673 R8: the HOURS endpoint. `useAdjust` (`PUT /attendance/{id}` with
-  // `to_seconds` + `kind: 'correction'`) is gone from this screen — it restated a whole day in
-  // decimal hours, which is the shape R1/R3 retired.
+  // PD-673 R8: the HOURS endpoint. The retired `PUT /attendance/{id}` (with
+  // `to_seconds` + `kind: 'correction'`) is gone from this screen and from the client API
+  // altogether — it restated a whole day in decimal hours, which is the shape R1/R3 retired.
   const postAdjustment = usePostAdjustment()
   // PD-673 R1: the write a day that ALREADY has a record uses when its SEGMENTS change.
   const putSegments = usePutRecordSegments()

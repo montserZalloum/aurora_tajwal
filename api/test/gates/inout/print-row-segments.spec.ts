@@ -173,7 +173,6 @@ async function seedWorld(): Promise<World> {
     entryDate: SHEET_DATE,
     deviceSeconds: 28_800,
     payableSeconds: 28_800,
-    timesUnknown: true,
   })
   if (legacyRecord.outOfRoster) {
     throw new Error('seedWorld: row C came back out of roster — the cover did not apply (PD-137)')

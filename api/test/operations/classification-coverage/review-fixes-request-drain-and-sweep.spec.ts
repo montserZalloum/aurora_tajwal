@@ -47,7 +47,6 @@ async function seedWorld(n: number, recordDates: readonly string[] = []): Promis
       entryDate,
       deviceSeconds: EIGHT_HOURS,
       payableSeconds: EIGHT_HOURS,
-      timesUnknown: true,
     })
   }
   return { org, person, contract, record }

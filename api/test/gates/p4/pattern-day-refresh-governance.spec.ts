@@ -73,7 +73,6 @@ async function seedPatternWorld(n: number, periods: readonly string[] = [PERIOD]
     entryDate: EDIT_DATE,
     deviceSeconds: HOURS,
     payableSeconds: HOURS,
-    timesUnknown: true,
   })
   await seedAttendanceRuleLayer()
   await createClassificationRunner().run({ scope: 'person', ref: person.id, period: PERIOD }, CTX)

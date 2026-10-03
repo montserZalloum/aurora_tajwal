@@ -70,7 +70,6 @@ async function seedGapWorld(
     entryDate: `${period}-05`,
     deviceSeconds: HOURS,
     payableSeconds: HOURS,
-    timesUnknown: true,
   })
   return { org, person, contract, record }
 }

@@ -562,7 +562,6 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
           employmentContractId: contractId,
           departmentId,
           entryDate: ENTRY_DATE,
-          timesUnknown: true,
           deviceSeconds: EXACT_SHIFT_SECONDS,
         }),
       )

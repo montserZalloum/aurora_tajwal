@@ -71,7 +71,6 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
       entryDate: `${PERIOD}-05`,
       deviceSeconds: HOURS,
       payableSeconds: HOURS,
-      timesUnknown: true,
     })
     await seedChainFixture({
       n: 62401,

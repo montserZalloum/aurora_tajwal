@@ -14,6 +14,29 @@ import { createTestApp, type TestApp } from '../support/app.js'
 /**
  * INV-7 — «no record = no row; blank is not zero».
  *
+ * ## PD-673 R10 — WHAT THIS FILE USED TO MEAN, AND WHAT IT MEANS NOW
+ *
+ * `gate.md:40` and `PRD.md:932` are quoted verbatim below, and both describe a world with a
+ * **stored zero**: «a recorded zero is a row with `payable_seconds = 0`» and «`0` = a
+ * recorded zero-hour day». That row existed — an hours-only `attendance_record` with
+ * `device_seconds = 0`.
+ *
+ * **R10 retires it, and the reason is R1.** A row with no segment behind it is refused at
+ * COMMIT by `attendance_record_has_effective_segment` once the WS-F cut-over date is set, so
+ * the four row-reading predicates this file polices still exist and still work — but the
+ * THIRD state they were told about can no longer be written. The three meanings of
+ * `payable_seconds = 0` survive; the *zero-length* one becomes a **reduced day**: a day that
+ * was worked, with real segments, whose payable an adjustment brought to zero.
+ *
+ * So the first half of INV-7 is now carried by the day STATE (absence, leave, rest, public
+ * holiday, and R13's fixed-pay exempt contract) rather than by a numeric column, and this
+ * file's job is unchanged: a day that was on the roster and produced no money is NOT the same
+ * as a day with no record, and the grid must still render the two differently.
+ *
+ * Every `deviceSeconds: 0` below was a stored zero and is now a reduced day. That is a change
+ * of the SPEC's business surface, not of its intent, and it is called out here because a
+ * reader diffing this file against `gate.md` deserves to know why the two no longer match.
+ *
  * `gate.md:40`, verbatim: "no record = no row; a recorded zero is a row with
  * `payable_seconds = 0`; the grid renders blank vs `0` distinctly; a count predicate over
  * `entry_date` existence ignores the numeric value." `PRD.md:932` (`PRD-INV-7`): "`NULL` = no
@@ -289,11 +312,19 @@ async function seedScenario(): Promise<Scenario> {
   // Meaning (1). Deliberately NOT out-of-roster (P2 is covered) and NOT مقترح
   // (source_flag defaults to 'آلي') — the two kinds month.ts already calls "the recorded
   // zero" that this file's zero must not be.
+  //
+  // PD-673 R10, restated: this row used to be `device_seconds = 0, payable_seconds = 0` — a
+  // STORED ZERO. That is not a shape any writer can produce since the cut-over (R1 refuses a
+  // record with no effective segment at COMMIT), and R10 retires it as a way to say anything.
+  // A worked day whose pay was adjusted to nothing is a REDUCED DAY: real segments, payable
+  // 0. The invariant under test is unchanged — a day that was on the roster and produced no
+  // money is not the same as a day with no record — but it is now expressed in a shape the
+  // product can hold, which is the whole of what R10 changed.
   const recordedZero = await seedAttendanceRecordFixture({
     employmentContractId: p2.id,
     departmentId,
     entryDate: D1,
-    deviceSeconds: 0,
+    deviceSeconds: EIGHT_HOURS_SECONDS,
     payableSeconds: 0,
   })
 
@@ -307,13 +338,14 @@ async function seedScenario(): Promise<Scenario> {
     payableSeconds: 0,
   })
 
-  // Meaning (3). No evidence at all — device_seconds stays 0 too — and the roster's own
-  // number rides along in suggested_seconds.
+  // Meaning (3). The roster's own number rides along in suggested_seconds and the day is a
+  // REDUCED DAY like the one above — R10 again: a suggested day still needs a segment behind
+  // it, so `device_seconds` is the length of the day and the payable is what was not paid.
   const suggested = await seedAttendanceRecordFixture({
     employmentContractId: p4.id,
     departmentId,
     entryDate: D3,
-    deviceSeconds: 0,
+    deviceSeconds: EIGHT_HOURS_SECONDS,
     payableSeconds: 0,
     sourceFlag: 'مقترح',
     suggestedSeconds: EIGHT_HOURS_SECONDS,
@@ -490,7 +522,9 @@ describe('INV-7 · no record = no row; blank is not zero (gate.md:40, PRD-INV-7)
       // (1), (2) and (3) sit side by side and read as one comparable set; the DB read-back
       // that actually proves the row exists lives in the earlier describe.
       expect(scenario.recordedZero.payableSeconds).toBe(0)
-      expect(scenario.recordedZero.deviceSeconds).toBe(0)
+      // R10: a reduced day has the LENGTH of the day, not a stored zero. The zero that still
+      // exists is the payable one, and that is the one this file has always been about.
+      expect(scenario.recordedZero.deviceSeconds).toBe(EIGHT_HOURS_SECONDS)
       expect(scenario.recordedZero.outOfRoster).toBe(false)
     })
 
@@ -507,7 +541,9 @@ describe('INV-7 · no record = no row; blank is not zero (gate.md:40, PRD-INV-7)
 
     it('meaning (3): the مقترح zero — the roster spoke, nothing was captured', async () => {
       expect(scenario.suggested.payableSeconds).toBe(0)
-      expect(scenario.suggested.deviceSeconds).toBe(0)
+      // R10 again — the suggested day is a reduced day, so it carries its length; the number
+      // that is zero is the payable, and the roster's own number rides in `suggestedSeconds`.
+      expect(scenario.suggested.deviceSeconds).toBe(EIGHT_HOURS_SECONDS)
       // P4 WAS roster-covered — a مقترح row is not automatically out of roster.
       expect(scenario.suggested.outOfRoster).toBe(false)
 

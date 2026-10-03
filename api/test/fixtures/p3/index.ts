@@ -1293,6 +1293,13 @@ export async function seedCorpusIdentitiesFixture(
 // ------------------------------------------------------------------------ §A.2.9 punch_pair
 
 export type SeedPunchPairOptions = {
+  /**
+   * PD-673 R5: the user who accepted a `supervisor_typed` / `roster_suggestion_accepted`
+   * segment. Omit it and the helper resolves an active staff account, because the
+   * `punch_pair_acceptance_is_recorded` trigger refuses a human origin nobody vouched for
+   * once the cut-over date is set.
+   */
+  acceptedBy?: string | null
   /** With `inEventPunchedAt`, or neither: the FK is composite and the CHECK is on the pair. */
   inEventId?: string | null
   inEventPunchedAt?: string | null
@@ -1389,6 +1396,32 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
   // its own origin table is how a test ends up asserting a value no writer can produce.
   const origin = options.origin ?? segmentOrigin(pairingMethod, null)
 
+  // PD-673 R5, live since the WS-F cut-over: `punch_pair_acceptance_is_recorded` refuses a
+  // `supervisor_typed` / `roster_suggestion_accepted` segment that names no accepting user.
+  // While `segments_required_from` was NULL the trigger was dormant, so this helper wrote
+  // those origins freely and the failure only appeared when 1156 set the date.
+  //
+  // A HUMAN origin vouched for by nobody is not a shape the product can produce, so the
+  // acceptor is resolved here — once, only for the origins that need one, and only when the
+  // caller did not name it. A machine segment carries neither column, so it is unaffected.
+  const needsAcceptor = origin === 'supervisor_typed' || origin === 'roster_suggestion_accepted'
+  let acceptedBy: string | null = null
+  if (needsAcceptor && options.acceptedBy === undefined) {
+    const { rows: acceptors } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM user_account WHERE realm = 'staff' AND status = 'active' ORDER BY created_at LIMIT 1`,
+    )
+    acceptedBy = acceptors[0]?.id ?? null
+    if (acceptedBy === null) {
+      throw new Error(
+        'seedPunchPairFixture: a supervisor_typed / roster_suggestion_accepted segment must name ' +
+          'an accepting user (PD-673 R5, enforced by punch_pair_acceptance_is_recorded), and no ' +
+          'active staff account exists. Seed one with seedUserFixture, or pass `acceptedBy`.',
+      )
+    }
+  } else if (needsAcceptor) {
+    acceptedBy = options.acceptedBy ?? null
+  }
+
   if ((inEventId === null) !== (inEventPunchedAt === null)) {
     throw new Error(
       'seedPunchPairFixture: inEventId and inEventPunchedAt travel together or not at all ' +
@@ -1472,12 +1505,14 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
     `INSERT INTO punch_pair
        (id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
         in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
-        person_id, employment_contract_id, import_batch_id, reason_code_id, note, created_by)
+        person_id, employment_contract_id, import_batch_id, reason_code_id, note, created_by,
+        accepted_by, accepted_at)
      VALUES ($1, $2, $3::timestamptz, $4, $5::timestamptz, $6::timestamptz, $7::timestamptz,
              $8::date,
              CASE WHEN $7::timestamptz IS NULL THEN NULL
                   ELSE EXTRACT(EPOCH FROM ($7::timestamptz - $6::timestamptz))::int END,
-             $9, $17, $10, $11, $12, $13, $14, $15, $16)
+             $9, $17, $10, $11, $12, $13, $14, $15, $16,
+             $18, CASE WHEN $18::text IS NULL THEN NULL ELSE now() END)
      RETURNING id, legal_entity_id,
                in_event_id, in_event_punched_at::text AS in_event_punched_at,
                out_event_id, out_event_punched_at::text AS out_event_punched_at,
@@ -1503,6 +1538,7 @@ export async function seedPunchPairFixture(options: SeedPunchPairOptions): Promi
       options.note ?? null,
       FIXTURE_ACTOR,
       origin,
+      acceptedBy,
     ],
   )
 
