@@ -462,9 +462,18 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx),
     )
     // The reclassification writer runs phase-4 recheck before the P2 gate reads the
-    // predicate, so its normal workflow result is returned rather than a hookless stale
+    // predicate, so the sheet comes back at the preparer rather than as a hookless stale
     // fingerprint. Either way, start is blocked on the post-classification state.
-    expect(unapprovedEntry(refusal)).toMatchObject({ reason_counts: { returned: 1 } })
+    //
+    // The reason is `changed_after_approval`, and it is the CAUSE, not the consequence. The
+    // recheck (`restartCompleted`) supersedes the completed instance and opens a fresh
+    // `returned` one, so reading the state name reported «a human sent it back» — a fact
+    // nobody did — and made `start` disagree with close, proposeClose and freeze, which never
+    // re-classify and all still say `changed_after_approval`. What moved is the sheet, and the
+    // refusal says so. `attendance-approval-predicate.ts` recovers it from the superseded
+    // predecessor's fingerprint; a genuine human return keeps the same instance, which was
+    // never `completed`, so it has no predecessor to point at and still reads `returned`.
+    expect(unapprovedEntry(refusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
   })
 
   it('resolves approval from the record department when it differs from the contract department', async () => {

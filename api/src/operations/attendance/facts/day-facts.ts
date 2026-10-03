@@ -294,7 +294,36 @@ async function loadHoldingItems(
       WHERE q.kind = ANY($4::text[])
         AND q.status <> 'resolved'
         AND q.subject_ref ->> 'person_id' = ANY($1::text[])
-        AND (q.subject_ref ->> 'entry_date')::date BETWEEN $2::date AND $3::date`,
+        AND (q.subject_ref ->> 'entry_date')::date BETWEEN $2::date AND $3::date
+        -- PD-673: a hold whose SUBJECT no longer exists must not hold a day (owner ruling,
+        -- 3 Oct). attribution_ambiguous is raised about a person-day's UNATTRIBUTED punch
+        -- pair: the thing that needs deciding is «which contract does this pair belong to».
+        -- Once every pair on that person-day carries a contract, the ambiguity is settled in
+        -- fact and the open item is stale — it describes a decision that can no longer be made,
+        -- and its only admissible resolution says so out loud, refusing with
+        -- «there is no current unattributed punch pair left on this person-day»
+        -- (queue.service.ts's assignAttributionContracts). Left counting, it makes the day
+        -- pending forever, and under the cut-over (R10) a pending day with no record is an
+        -- unassessed_day gap that refuses the whole payroll/billing run for a day nothing is
+        -- waiting to decide: the second contract reads pending, its payment run can never
+        -- start, and the unassessed-day gate reports it forever.
+        --
+        -- The predicate is deliberately the SAME one the refusal uses, so the reader and the
+        -- writer cannot disagree about what «the subject still exists» means, and it is
+        -- superseded_by_pair_id IS NULL for the same reason the refusal is: a superseded
+        -- pair is evidence, not a pending decision. The other three kinds are untouched —
+        -- a punch that is still there is still waiting to be paired, whatever the contract.
+        AND NOT (
+          q.kind = 'attribution_ambiguous'
+          AND NOT EXISTS (
+            SELECT 1 FROM punch_pair pp
+             WHERE pp.legal_entity_id = q.legal_entity_id
+               AND pp.person_id = q.subject_ref ->> 'person_id'
+               AND pp.entry_date = (q.subject_ref ->> 'entry_date')::date
+               AND pp.employment_contract_id IS NULL
+               AND pp.superseded_by_pair_id IS NULL
+          )
+        )`,
     [[...personIds], from, to, [...PRESENCE_HOLDING_KINDS]],
   )
   const out = new Map<string, QueueKind[]>()

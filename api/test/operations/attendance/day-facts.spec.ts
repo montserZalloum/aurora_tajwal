@@ -222,6 +222,29 @@ describe('attendance day facts — lateness is counted by the resolved policy', 
   })
 })
 
+/**
+ * The SUBJECT of an `attribution_ambiguous` item, which the hold genuinely needs since PD-673.
+ *
+ * The item is raised by step 4 of the chain about «the UNATTRIBUTED punch pair(s) on this
+ * person-day» — that is the decision a human is being asked to make, and the only thing the
+ * item's one admissible resolution can act on. PD-673's ruling (3 Oct 2026) is therefore also a
+ * reading rule, not only a writer rule: «a hold whose subject no longer exists is stale and must
+ * not hold a day», and `loadHoldingItems` in `facts/day-facts.ts` applies it with the very
+ * predicate `assignAttributionContracts` refuses on. A row with no `employment_contract_id` IS
+ * that subject; without one, these two tests were asserting that an empty shell holds a day,
+ * which is the defect they would have been protecting.
+ */
+async function unattributedPair(contract: { id: string; personId: string }, date: string) {
+  const pair = await seedPunchPairFixture({
+    inAt: ammanInstant(date, '08:00'),
+    outAt: ammanInstant(date, '15:00'),
+    entryDate: date,
+    personId: contract.personId,
+  })
+  expect(pair.employment_contract_id, 'the pair is unattributed — that is the subject').toBeNull()
+  return pair
+}
+
 describe('attendance day facts — absence, and the days that can never be one', () => {
   it('an unattended work day is absent, judged by the absence rule; a zero-hour record is not attendance', async () => {
     const ruleIds = await activatePolicies()
@@ -246,6 +269,7 @@ describe('attendance day facts — absence, and the days that can never be one',
     await activatePolicies()
     const ctx = await scopeFor()
     const { contract } = await coveredContract()
+    await unattributedPair(contract, DAY)
     await seedReviewQueueItemFixture({
       kind: 'attribution_ambiguous',
       subjectRef: { person_id: contract.personId, entry_date: DAY },
@@ -261,6 +285,7 @@ describe('attendance day facts — absence, and the days that can never be one',
     await activatePolicies({ absence: { incomplete_day: 'absent' } })
     const ctx = await scopeFor()
     const { contract } = await coveredContract()
+    await unattributedPair(contract, DAY)
     await seedReviewQueueItemFixture({
       kind: 'attribution_ambiguous',
       subjectRef: { person_id: contract.personId, entry_date: DAY },
