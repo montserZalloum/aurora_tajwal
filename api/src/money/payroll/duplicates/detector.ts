@@ -210,28 +210,28 @@ export function createDuplicateDetector(): DuplicateDetector {
         // (attributed, not superseded, not held, complete), read through the module barrel so
         // this legacy guard cannot drift from the eleven other readers.
         //
-        // ...AND, SINCE THE IMMEDIATE CUT-OVER (owner, 3 Oct), THE OTHER SHAPE THE SAME
-        // BUSINESS HARM STILL TAKES. With `segments_required_from = '2000-01-01'` there is no
-        // legacy row left anywhere, so on its own the guard above matches nothing and this
-        // detector is dead — and the harm PRD-INV-4 names («the same hours paid twice across
-        // two records/statements») is NOT gone. It moved.
+        // POST-CUT-OVER, «THE SAME HOURS ON TWO RECORDS» IS R7's PROTECTION, NOT THIS
+        // DETECTOR'S (owner, 3 Oct 2026; immediate cut-over, migration 1156). The harm PRD-INV-4
+        // names cannot be reached any more, and it is worth being exact about why, because an
+        // earlier version of this comment claimed a second live shape and added a rule for it
+        // that was wrong twice over — it flagged the one legitimate case and could not reach the
+        // case it aimed at.
         //
-        // R7 removed the OVERLAP, not the DUPLICATE. Two effective segments of one person
-        // cannot cover the same minutes (1151 refuses it, and a device overlap arrives HELD
-        // with a `segment_conflict`), but a device file ingested twice — the same
-        // `import_batch_id` attributed once to each of two contracts — produces two records
-        // whose segments are SEQUENTIAL, so the constraint is satisfied, both are priced, and
-        // one shift is paid twice in two statements. Nothing else in the model catches that:
-        // the exclusion constraint is about the clock, and the arrival path is about ONE pair
-        // meeting an existing segment, not one file landing on two contracts.
+        // The only way to pay one shift twice is to have two EFFECTIVE SEGMENTS of one person
+        // covering the same minutes, and R7 forbids exactly that: `1151`'s
+        // `punch_pair_effective_segments_do_not_overlap` refuses the row, and a device pair that
+        // overlaps something already effective is stored HELD with a critical `segment_conflict`
+        // (`operations/attendance/segments/segment-arrival.ts`) — held, so it is not effective, so
+        // it is not priced. A typed copy of a shift's instants onto a second contract is refused
+        // at write admissibility, and a device copy is HELD. Neither becomes a second effective
+        // copy, so there is nothing here to detect.
         //
-        // So the post-cut-over half asks the question R7 leaves open: do these two records'
-        // effective segments come from the SAME IMPORTED STATEMENT? A legitimate cross-contract
-        // split shift does not — two shifts are two imports, or two devices, or one device and
-        // one typed segment — and the study's own WS-F list requires exactly that negative
-        // control («a legitimate cross-contract split shift raises nothing»). `IS NOT NULL` is
-        // load-bearing: two segments with no batch are two segments of unknown provenance, and
-        // «unknown» is not «the same file».
+        // «One device file read as two contracts» is NOT an exception: WS-B attributes a pair to
+        // exactly ONE contract, so a genuine split shift (08:00–12:00 on A, 12:00–16:00 on B) is
+        // two pairs from ONE `import_batch_id` with equal payable and no overlap. Any rule keyed
+        // on the batch flags that legitimate double shift; any rule keyed on the instants is
+        // R7's and already holds. What is left here is the pre-cut-over corpus, kept readable
+        // until WS-G retires it.
         const { rows: dayRows } = await tx.query<{
           person_id: string
           entry_date: string
@@ -260,7 +260,8 @@ export function createDuplicateDetector(): DuplicateDetector {
               AND (
                 -- The legacy corpus, kept readable until WS-G: at least ONE of the two records
                 -- carries no effective segment, so there are no instants for 1151 to compare
-                -- and «the same hours twice» is all there is to go on.
+                -- and «the same hours twice» is all there is to go on. Post-cut-over no row can
+                -- satisfy this — see the note above; the protection is R7's, not this rule's.
                 NOT EXISTS (
                   SELECT 1 FROM punch_pair pa
                    WHERE pa.employment_contract_id = a.employment_contract_id
@@ -271,23 +272,6 @@ export function createDuplicateDetector(): DuplicateDetector {
                   SELECT 1 FROM punch_pair pb
                    WHERE pb.employment_contract_id = b.employment_contract_id
                      AND pb.entry_date = b.entry_date
-                     AND ${effectiveSegmentPredicateForDay('pb')}
-                )
-                -- Post-cut-over: ONE IMPORTED FILE, TWO CONTRACTS. R7 makes this reachable
-                -- rather than impossible — the two windows are sequential, so 1151 is happy —
-                -- and nothing else raises it.
-                OR EXISTS (
-                  SELECT 1
-                    FROM punch_pair pa
-                    JOIN punch_pair pb
-                      ON pb.import_batch_id = pa.import_batch_id
-                     AND pb.employment_contract_id <> pa.employment_contract_id
-                   WHERE pa.employment_contract_id = a.employment_contract_id
-                     AND pa.entry_date = a.entry_date
-                     AND pa.import_batch_id IS NOT NULL
-                     AND pb.employment_contract_id = b.employment_contract_id
-                     AND pb.entry_date = b.entry_date
-                     AND ${effectiveSegmentPredicateForDay('pa')}
                      AND ${effectiveSegmentPredicateForDay('pb')}
                 )
               )
