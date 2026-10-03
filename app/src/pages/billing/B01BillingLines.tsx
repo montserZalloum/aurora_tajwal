@@ -38,6 +38,10 @@ import { usePage } from '../../api/query-plumbing'
 import { businessToday, currentPeriod } from '../../lib/business-date'
 import { fmtDate } from '../../lib/format'
 import { Badge } from '../../ui/Badge'
+import {
+  CLASSIFICATION_GAP_LABEL_AR,
+  CLASSIFICATION_GAP_TONE_AR,
+} from '../../lib/classification-gap-label'
 import { Callout, Card, KpiCard } from '../../ui/Card'
 import { DataTable, type Col } from '../../ui/DataTable'
 import { Field, Select, Textarea } from '../../ui/Field'
@@ -293,7 +297,25 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'gap',
       header: 'التصنيف',
-      render: (gap) => <Badge tone={gap.gap === 'missing' ? 'amber' : 'red'}>{gap.gap === 'missing' ? 'ناقص' : 'قديم'}</Badge>,
+      // PD-673 R10: three kinds, not two — the shared map, because a two-way ternary labels an
+      // unassessed DAY «قديم», which is a different problem entirely (see
+      // `lib/classification-gap-label.ts`).
+      render: (gap) => (
+        <Badge tone={CLASSIFICATION_GAP_TONE_AR[gap.gap]}>{CLASSIFICATION_GAP_LABEL_AR[gap.gap]}</Badge>
+      ),
+    },
+    {
+      // PD-673 R10: the billing refusal has NO override, so this row is the only instruction the
+      // operator gets. It must therefore say what to do, which is why the server sends
+      // `message_ar` and the screen shows it instead of inventing advice per row.
+      key: 'action',
+      header: 'المطلوب',
+      render: (gap) =>
+        gap.message_ar ? (
+          <span className="text-[10px] text-amber-800">{gap.message_ar}</span>
+        ) : (
+          <span className="text-slate-400">—</span>
+        ),
     },
   ]
 

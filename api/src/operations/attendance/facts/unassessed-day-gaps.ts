@@ -60,6 +60,12 @@ import { fixedPayExemptVerdicts } from './fixed-pay-exempt.js'
 
 type Queryable = Pick<Pool, 'query'>
 
+/**
+ * The `(contract, day)` identity a gap is keyed by. One definition, so the fact and the record
+ * side of the comparison below cannot disagree about which day is which.
+ */
+const dayKey = (contractId: string, date: string): string => `${contractId}|${date}`
+
 /** Why a finished day is undecided. Mirrors day-facts' own status vocabulary. */
 export type UnassessedDayState = 'pending' | 'not_assessed'
 
@@ -99,6 +105,14 @@ export async function readUnassessedDayGaps(
   ctx: ScopeContext,
   input: UnassessedDayGapQuery,
 ): Promise<UnassessedDayGap[]> {
+  // ONE SNAPSHOT, and `q` is not the reader that matters. `attendanceDayFacts` and
+  // `fixedPayExemptVerdicts` read through their own `queryable()`, which is `currentTx() ??
+  // appPool()` — and both consumers call this INSIDE their transaction, so `currentTx()` IS
+  // the run's transaction and the facts, the exempt verdicts and `q` below are the same
+  // snapshot. A record written earlier in the same run transaction is therefore visible here,
+  // which is what makes the comparison against `attendance_record` below safe. Threading `q`
+  // deeper would buy nothing: those two functions take no pool, and adding one to satisfy a
+  // symmetry that already holds would be a wider change than the problem.
   const contractIds = [...new Set(input.contractIds)]
   if (contractIds.length === 0) return []
 
@@ -122,10 +136,43 @@ export async function readUnassessedDayGaps(
     to,
   })
 
+  // «HAS A RECORD» IS NOT A GAP — THE RULE IS STRICTLY «NO RECORD» (PD-673 R10, reduced days).
+  //
+  // `attendanceDayFacts` answers «present» only for `payable_seconds > 0`, so a day that HAS a
+  // record whose payable is 0 falls through its absence-policy branch and reads `not_assessed`
+  // or `pending` — which is CORRECT for what that function is asked (did the person attend? no).
+  // It is the WRONG ANSWER for this gate. Two shapes land there, and neither is an undecided
+  // day:
+  //   · the REDUCED DAY of R10 — segments exist and an approved adjustment
+  //     (`approved_reduction`, PD-648) brings the payable to 0. The day happened, was
+  //     approved, and is priced from its classification;
+  //   · a device day whose payable is 0 for a rule reason.
+  // Both are records, so both are already inside the record-keyed half's population: if their
+  // `day_classification` is missing or stale, 0408's function says so, and that is the gap the
+  // operator must fix. Gapping them here as well would DOUBLE-REPORT one day as two unrelated
+  // problems and, worse, would hold a run on a day that is already accounted for.
+  //
+  // SHELLS COUNT AS A RECORD, deliberately. `voided_by_reattribution` (PD-619) is a record
+  // whose totals were re-attributed to the SURVIVOR on the same person-day, so the day is not an
+  // undecided day state; and 0408's function reads `attendance_record` WITHOUT filtering shells,
+  // so filtering them here would open a blind spot where a shell exists, its classification does
+  // not, and neither half reports anything. Symmetry with the record-keyed half is the
+  // invariant: a contract-day with a row is that half's business, never this one's.
+  const { rows: recordedRows } = await q.query<{ employment_contract_id: string; entry_date: string }>(
+    `SELECT DISTINCT ar.employment_contract_id, ar.entry_date::text AS entry_date
+       FROM attendance_record ar
+      WHERE ar.employment_contract_id = ANY($1::text[])
+        AND ar.entry_date BETWEEN $2::date AND $3::date
+        AND ar.employment_contract_id IS NOT NULL`,
+    [attendanceBased, input.from, to],
+  )
+  const recorded = new Set(recordedRows.map((row) => dayKey(row.employment_contract_id, row.entry_date)))
+
   const gaps: UnassessedDayGap[] = []
   for (const fact of facts) {
     if (fact.status !== 'pending' && fact.status !== 'not_assessed') continue
     if (verdicts.get(`${fact.employment_contract_id}|${fact.date}`)?.exempt === true) continue
+    if (recorded.has(dayKey(fact.employment_contract_id, fact.date))) continue
     gaps.push({
       employment_contract_id: fact.employment_contract_id,
       person_name_ar: null,

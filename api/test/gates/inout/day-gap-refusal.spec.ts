@@ -9,12 +9,14 @@ import {
   buildSheetFingerprintV1,
   type SheetSnapshotRow,
 } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import {
   seedAttendanceDays,
   seedDayClassificationRows,
   seedEngineSubject,
   seedRoster,
+  setPayableSeconds,
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
@@ -57,6 +59,17 @@ const NO_ABSENCE_POLICY = { absence_policy: { enabled: false } } as const
  * NOT the right scope here — and reading the contract's is the honest scope for a gate reader
  * that is handed a population rather than an actor.
  */
+/**
+ * Whether the cut-over date is set. The table is truncated per test, so a MISSING row is the
+ * pre-cut-over answer — the same reading `ssDayCount` and `segment-arrival` use.
+ */
+async function cutoverIsOn(): Promise<boolean> {
+  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
+    `SELECT segments_required_from::text AS segments_required_from FROM attendance_segment_cutover WHERE id`,
+  )
+  return (rows[0]?.segments_required_from ?? null) !== null
+}
+
 async function entityOf(contractId: string): Promise<string> {
   const { rows } = await ownerPool().query<{ id: string }>(
     'SELECT legal_entity_id AS id FROM employment_contract WHERE id = $1',
@@ -232,6 +245,133 @@ describe('PD-673 R10 · an unassessed work day is a gap of its own', () => {
     })
 
     expect(gaps, 'a day that has not happened yet cannot be undecided').toEqual([])
+  })
+})
+
+/**
+ * A roster with exactly ONE work day in the month, so the only day that can be a gap is the one
+ * a witness controls. Without this the untouched work days of the rest of July would be gaps in
+ * their own right and the assertion would be about them rather than about the day under test.
+ */
+async function rosterOnlyDay(contractId: string, workDay: string): Promise<void> {
+  const restDates = Array.from({ length: 31 }, (_, index) => `${PERIOD}-${String(index + 1).padStart(2, '0')}`)
+    .filter((date) => date !== workDay)
+  await seedRosterCoverFixture({ contractIds: [contractId], period: PERIOD, hours: 8, restDates })
+}
+
+describe('PD-673 R10 · a day that HAS a record is never an unassessed-day gap', () => {
+  it('a REDUCED day — segments exist, an approved reduction brings payable to 0 — is priced, not refused', async () => {
+    // The reduced day of R10. The data shape is what an `approved_reduction` adjustment (PD-648)
+    // produces — a record whose segments are intact and whose payable is 0 — written directly
+    // through the payable-layer fixture rather than by driving the whole adjustment service,
+    // because the GATE must not care how the 0 arrived.
+    const { ruleSetId } = await seedPayrollRuleLayer({
+      parameters: NO_ABSENCE_POLICY,
+      taxBrackets: false,
+      ssBounds: false,
+    })
+    const subject = await seedEngineSubject({ n: 906 })
+    const day = `${PERIOD}-06`
+    await rosterOnlyDay(subject.contract.id, day)
+    await seedEffectiveSegment({ personId: subject.person.id, employmentContractId: subject.contract.id, entryDate: day })
+    const records = await seedAttendanceDays({ contract: subject.contract, days: [{ date: day, payableSeconds: 8 * HOUR }] })
+    await setPayableSeconds(records[0]!.id, 0)
+    await seedDayClassificationRows([
+      {
+        id: `DC-F3-REDUCED-${day}`,
+        attendanceRecordId: records[0]!.id,
+        employmentContractId: subject.contract.id,
+        personId: subject.person.id,
+        entryDate: day,
+        rosterSeconds: 8 * HOUR,
+        rosterDayKind: 'work' as const,
+        basicSeconds: 8 * HOUR,
+        overtimeSeconds: 0,
+        restDaySeconds: 0,
+        holidaySeconds: 0,
+        authorisedOvertimeSeconds: 0,
+        unauthorisedOvertimeSeconds: 0,
+        classificationSource: 'roster_comparison' as const,
+        ruleSetId,
+        ruleSetVersion: 1,
+      },
+    ])
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+
+    const entity = await entityOf(subject.contract.id)
+    const gaps = await readUnassessedDayGaps(ownerPool(), legalEntityGateScope(entity, DAY.to), {
+      legalEntityId: entity,
+      contractIds: [subject.contract.id],
+      from: DAY.from,
+      to: DAY.to,
+    })
+
+    expect(
+      gaps.map((gap) => gap.date),
+      'day-facts reads a payable-0 day as `not_assessed`, which is right for «did the person ' +
+        'attend?» and wrong for this gate: the day HAS a record, so 0408 already owns it',
+    ).not.toContain(day)
+
+    // And the RUN is not held for it. The claim under test is specifically «not for an
+    // unassessed day», so the assertion is on the refusal's own gap list rather than on whether
+    // a refusal happened at all: this fixture's classification can be reported STALE (it is
+    // stamped before the rule layer is re-activated), and a stale classification is a
+    // legitimate, unrelated refusal that 0408 owns.
+    const started = await createBillingRunService()
+      .start(
+        { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+        writeCtx(),
+      )
+      .catch((error: unknown) => error)
+    const runGapKinds = ((started as { details?: { gaps?: Array<{ gap: string }> } }).details?.gaps ?? [])
+      .map((gap) => gap.gap)
+    expect(
+      runGapKinds.filter((kind) => kind === 'unassessed_day'),
+      'a reduced day is priced from its classification — holding the run on it as an ' +
+        'unassessed day would report one accounted-for day as an undecided one',
+    ).toEqual([])
+  })
+
+  // PRE-CUT-OVER ONLY, and the skip is the finding rather than a dodge: a record with no segment
+  // is ILLEGAL once `segments_required_from` is set (R1's own trigger rejects it), so this shape
+  // cannot exist in a cut-over world and there is nothing for the rule to decide there. The
+  // reduced-day witness above is the post-cut-over half of the same rule.
+  it('a PRE-EXISTING typed-zero record (no segments) is not double-reported either', async () => {
+    // The pre-cut-over shape: the record carries no segment, which is legal ONLY while
+    // `segments_required_from IS NULL`. It still has a record, so the same rule applies and the
+    // day is 0408's business, not this gate's.
+    await seedPayrollRuleLayer({ parameters: NO_ABSENCE_POLICY, taxBrackets: false, ssBounds: false })
+    const subject = await seedEngineSubject({ n: 907 })
+    const day = `${PERIOD}-06`
+    await rosterOnlyDay(subject.contract.id, day)
+
+    // Read INSIDE the test, not at module scope: the cut-over table is truncated per test, so a
+    // module-level read would run before this file's first truncation and answer for whatever
+    // the previous file left behind.
+    if (await cutoverIsOn()) {
+      // Past the cut-over this shape cannot exist — R1's own trigger rejects it — and THAT is
+      // the fact worth asserting here, rather than skipping the case silently.
+      await expect(
+        seedAttendanceDays({ contract: subject.contract, days: [{ date: day, payableSeconds: 8 * HOUR }] }),
+      ).rejects.toThrow(/effective segment/)
+      return
+    }
+
+    const records = await seedAttendanceDays({ contract: subject.contract, days: [{ date: day, payableSeconds: 8 * HOUR }] })
+    await setPayableSeconds(records[0]!.id, 0)
+
+    const entity = await entityOf(subject.contract.id)
+    const gaps = await readUnassessedDayGaps(ownerPool(), legalEntityGateScope(entity, DAY.to), {
+      legalEntityId: entity,
+      contractIds: [subject.contract.id],
+      from: DAY.from,
+      to: DAY.to,
+    })
+
+    expect(
+      gaps,
+      'the cut-over is irrelevant to this rule: «no record» is the test, not «no segment»',
+    ).toEqual([])
   })
 })
 
