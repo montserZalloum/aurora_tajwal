@@ -58,7 +58,10 @@ import {
 } from "./shared.js";
 import { lockBillingContractPeriod } from "./lock.js";
 // PD-673 R7 — the exempt carve-out for the `segment_conflict` hold.
-import { isFixedPayExempt } from "../../../operations/attendance/facts/fixed-pay-exempt.js";
+import {
+  fixedPayExemptVerdicts,
+  isFixedPayExempt,
+} from "../../../operations/attendance/facts/fixed-pay-exempt.js";
 import {
   billingClassificationIncomplete,
   readBillingClassificationGaps,
@@ -160,6 +163,15 @@ function assertPeriod(period: string): void {
 
 function periodStart(period: string): string {
   return `${period}-01`;
+}
+
+/** The last day of a `YYYY-MM` period, inclusive — the far end of the run's window. */
+function periodEnd(period: string): string {
+  const [year, month] = period.split("-").map((part) => Number.parseInt(part, 10));
+  if (year === undefined || month === undefined || Number.isNaN(year) || Number.isNaN(month)) {
+    throw new Error(`Invalid billing period: ${period}`);
+  }
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
 type ScopeKind = "commercial_contract" | "work_package" | "site" | "department";
@@ -344,7 +356,18 @@ async function loadAttendance(
     `,
     [entityId, start, start, scopeRef(request.scope)],
   );
-  return rows;
+  // PD-673 §12.4 «Exclusion placement» / R13: a fixed-pay exempt contract is excluded HERE,
+  // before the approval, overlap and classification gates, so stray records of an exempt
+  // person can never produce an hourly line and can never refuse a run. The verdict is the
+  // one dated per-contract predicate every exempt-aware caller uses, asked in ONE batched
+  // call rather than per row — a contract can be billable on one day and exempt on the next
+  // (WS-X1), so the exclusion is per contract-DAY, not per contract.
+  const contractIds = [...new Set(rows.map((row) => row.employment_contract_id))];
+  const verdicts = await fixedPayExemptVerdicts(contractIds, start, periodEnd(request.period));
+  const exemptOn = (employmentContractId: string, entryDate: string): boolean =>
+    verdicts.get(`${employmentContractId}|${entryDate}`)?.exempt === true;
+
+  return rows.filter((candidate) => !exemptOn(candidate.employment_contract_id, candidate.entry_date));
 }
 
 async function loadClassifications(tx: DbClient, entityId: string, ids: string[]): Promise<Classification[]> {
@@ -1802,6 +1825,10 @@ async function createAdditionalLines(
       billingTitleId: subject.billing_title_id ?? '',
       gradeId: subject.grade_id,
       hourClass: 'rest_pay',
+      // PD-673 R13: the cell must be an HOURLY cell — `0703_billing_lines.sql` already
+      // requires `uom = 'hour'` for this line kind, so the resolver is told the same thing
+      // instead of being free to read a monthly cell as an hourly rate.
+      uom: 'hour',
       workDate: `${period}-01`,
     });
     await writeManual(
@@ -1919,6 +1946,9 @@ async function createAdditionalLines(
       billingTitleId: subject.billing_title_id ?? '',
       gradeId: subject.grade_id,
       hourClass: 'holiday_unworked',
+      // As with `rest_pay`: the line is `uom = 'hour'` by the table's own constraint, so the
+      // cell is resolved as an hourly one (PD-673 R13).
+      uom: 'hour',
       workDate: `${period}-01`,
     });
     await writeManual(

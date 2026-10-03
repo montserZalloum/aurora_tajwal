@@ -287,6 +287,10 @@ async function loadSaleRates(
         billingTitleId: subject.billing_title_id,
         gradeId: subject.grade_id,
         hourClass,
+        // Sale rates are per hour (PD-673 R13 / §12.4): a monthly cell is not an hourly
+        // rate, and the corrections path must price a correction the same way the original
+        // line was priced or the delta is computed against two different units.
+        uom: 'hour',
         workDate: `${statement.period}-01`,
       })
       if (resolvedRate(resolution)) rates[hourClass] = new Dec(resolution.unit_rate)

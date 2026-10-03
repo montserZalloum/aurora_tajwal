@@ -141,6 +141,17 @@ export type RateResolverInput = {
   gradeId: string | null
   hourClass: HourClass
   workDate: string
+  /**
+   * PD-673 R13 / study §12.4 item 3: the unit the price-list CELL must carry, or null for
+   * no unit requirement.
+   *
+   * The cell lookup used to select on hour class alone, so a `uom = 'month'` cell could be
+   * read as an HOURLY rate — a month priced per hour. Every labour line is `uom = 'hour'`
+   * (`0703_billing_lines.sql`: the `rest_pay`/`holiday_unworked` branch requires it), so
+   * every labour call site passes `'hour'`. A `lump_sum` does NOT come through here: it
+   * carries its own selected `uom = 'month'` cell and price (`createAdditionalLines`).
+   */
+  uom?: Uom | null
   /** A non-labor item prices from `non_labor_item`, never the price list (§2.2 step 4b). */
   nonLaborItemId?: string | null
 }

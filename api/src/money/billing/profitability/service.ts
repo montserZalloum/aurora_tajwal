@@ -767,6 +767,9 @@ async function saleRateFor(
     billingTitleId: input.billingTitleId,
     gradeId: input.gradeId,
     hourClass: input.hourClass,
+    // Profitability values DELIVERED hours, so its rate must be an hourly rate — a monthly
+    // cell read as one would state a cost per hour the client never agreed (PD-673 R13).
+    uom: 'hour',
     workDate: input.workDate,
   })
   const rate = 'unit_rate' in resolution ? new Dec(resolution.unit_rate) : null
