@@ -133,6 +133,15 @@ export type SeedPayrollMonthOptions = {
   primary?: boolean
   /** Default `true`; `false` seeds the month and skips the runner. */
   classify?: boolean
+  /**
+   * The DEVICE length of a `zeroSecondDays` day, in seconds. Default 28 800 (8 h).
+   *
+   * Post-cut-over a `zeroSecondDays` day is R10's REDUCED DAY: real segments, and a payable
+   * adjusted to zero. So it needs a length, and this is where a case states one when the
+   * default shift is not what it means. `payable_seconds` is 0 regardless — that is the point
+   * of the day.
+   */
+  reducedDaySeconds?: number
   /** Default `true`; `false` keeps the legacy untitled, unpriced contract for negative controls. */
   billingReady?: boolean
   /** `completed` by default for normal payroll fixtures; approval-gate cases opt into `unsigned`. */
@@ -314,12 +323,26 @@ export async function seedPayrollMonthFixture(
     dayCount = recordCount
   }
   if (zeroSecondDays.length > 0) {
+    // A REDUCED DAY (PD-673 R10), not a row with no hours in it.
+    //
+    // This used to seed `secondsPerDay: 0`, which wrote a record with `device_seconds = 0` and
+    // no segment behind it — the shape R1 refuses at COMMIT once the cut-over date is set, and
+    // the shape R10 retires as a way to SAY anything: a day that was worked and then adjusted
+    // down to nothing is a day that HAS segments and pays zero. `payable: false` is exactly
+    // that — the device seconds are recorded, `payable_seconds` stays 0 — and the 8 h default
+    // is this fixture's standard day (see `seedAttendanceMonthFixture`), so the reduced day is
+    // an ordinary shift that was not paid rather than a number that was never measured.
+    //
+    // What this CHANGES is the argument `cases/g/g4-zero-vs-blank-decides-money` used to make:
+    // it could no longer point at a stored `0` and say «this zero is what the money turned on».
+    // The R10 answer is that there is no such row — the day is absence, and the state carries
+    // the meaning. That spec was rewritten to say so.
     const { recordCount } = await seedAttendanceMonthFixture({
       contractIds: [contract.id],
       period: options.period,
-      secondsPerDay: 0,
+      secondsPerDay: options.reducedDaySeconds ?? 28_800,
       days: zeroSecondDays,
-      payable: true,
+      payable: false,
     })
     dayCount = recordCount
   }

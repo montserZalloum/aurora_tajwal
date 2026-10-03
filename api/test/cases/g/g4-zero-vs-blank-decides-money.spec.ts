@@ -11,6 +11,27 @@ import { ownerPool } from '../../setup.js'
 /**
  * Case **G4** — `cases/g/g4-zero-vs-blank-decides-money.spec.ts`.
  *
+ * ## PD-673 R10 — WHY THE FIX IN `spec.md:539` IS NOW PART OF THE PRODUCT
+ *
+ * This case exists because a TYPED ZERO used to decide money: مجدي صبح had zero-hour days
+ * TYPED IN, each one a row, and SS paid for them; عبد العظيم, identical on paper, had no rows
+ * and paid nothing. `spec.md:539` prescribed the fix as a counting rule — «a typed zero-hour
+ * day is a record and counts as a day only if the classification says `day_kind = work`».
+ *
+ * **R10 goes further, and this case is written to that.** Post-cut-over there is no typed
+ * zero-hour day to count: `attendance_record_has_effective_segment` refuses a record with no
+ * effective segment at COMMIT, so the row that carried the −59.62 cannot be created. A day
+ * that was worked and then adjusted to zero is a REDUCED DAY — real segments, payable 0 — and
+ * a day that was not worked is a day STATE (absence, leave, rest, public holiday, or R13's
+ * fixed-pay exempt contract), not a row with a zero in it.
+ *
+ * So «zero vs blank» is no longer a distinction two numbers make; it is a distinction two
+ * **shapes** make, and the gap between them is a refusal rather than a special case in a
+ * counter. The case's own subject — that the two are not interchangeable and that money must
+ * not turn on a stored zero — is unchanged and is what the assertions below still prove. What
+ * changed is that the fix is enforced by a constraint rather than by a predicate, which is
+ * why the fixture seeds `zeroSecondDays` as reduced days (see `fixtures/p5/month.ts`).
+ *
  * `docs/phases/phase-5-payroll/gate.md:57` (§2.2, Group G):
  *
  *   > `g4-zero-vs-blank-decides-money.spec.ts` | مجدي صبح: typed zeros are not days ⇒ **no**
