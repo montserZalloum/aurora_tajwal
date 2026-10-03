@@ -475,9 +475,15 @@ describe(
             ).toBe(2)
 
             // THE TABLET'S COMMAND — captured BEFORE the central edit, carrying the STALE
-            // version (1) it last saw. `to_seconds` differs from the seeded 28,800
-            // deliberately (CONVENTIONS §5's "test input, not a golden number") so "not
-            // applied" is a comparison, never a coincidence.
+            // version (1) it last saw. PD-673 R8 moved this command off the retired
+            // `to_seconds`/`correction` pair and onto the from-to re-time arm, which is the
+            // one adjustment a tablet can still queue: a queued re-time is applied through
+            // `applyOfflineAdjustment` exactly as before, and — this is the part that matters
+            // here — `sync.service.ts` runs the `expected_version` check BEFORE it refuses
+            // either retired arm, so a STALE version is still answered `conflict_queued` and
+            // never `rejected`. The times differ from the seeded 28,800 deliberately
+            // (CONVENTIONS §5's "test input, not a golden number") so "not applied" is a
+            // comparison, never a coincidence.
             const reasonCodeId = await seedReasonCode({
               domain: 'attendance_correction',
               code: 'SYNC_CONFLICT_CORRECTION',
@@ -489,8 +495,9 @@ describe(
               reference_slice_id: slice.id,
               attendance_record_id: record.id,
               payload: {
-                kind: 'correction',
-                to_seconds: { seconds: 27_000 },
+                kind: 'repair',
+                in_at: '08:00',
+                out_at: '15:30',
                 reason_code_id: reasonCodeId,
                 note: null,
                 override_id: null,
@@ -549,7 +556,7 @@ describe(
             ).toEqual(expectedTotals)
 
             // ---- "NOT APPLIED", HALF 1 — the record is byte-for-byte what the central edit
-            // left it: never the tablet's 27,000, never a THIRD version. ----
+            // left it: never the tablet's 08:00 → 15:30 (27,000 s), never a THIRD version. ----
             const afterReply = await readRecordSnapshot(record.id)
             expect(
               afterReply,
@@ -574,7 +581,8 @@ describe(
             )
             expect(
               adjustmentRows[0]?.n,
-              'a correction that never applied writes no attendance_adjustment row',
+              'an adjustment that never applied writes no attendance_adjustment row — the from-to ' +
+                "arm's fold row (PD-619) is written by the same call that would have moved the times",
             ).toBe('0')
 
             // ---- "NOT APPLIED", HALF 2 — the sync_conflict item is real, keyed by the

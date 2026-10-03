@@ -818,13 +818,17 @@ describe('PD-673 R1 — tapping a week cell corrects the day\'s SEGMENTS', () =>
       if (posts.length === 0) throw new Error('saving a blank day sent no POST /api/attendance/manual')
       return posts
     })
-    const body = manualEntrySchema.parse(JSON.parse(String(call!.init.body)))
+    const wire = JSON.parse(String(call!.init.body)) as Record<string, unknown>
+    const body = manualEntrySchema.parse(wire)
 
     // R1/§14: the wire shape is CLOCKS on the segment list, and it is the ONLY statement of
     // the day — `manualEntrySchema` refuses `seconds` beside `segments` (`record.ts:394-402`),
     // and no client may divide by 3600 to invent the hours (INV-5: the server sends them).
     expect(body.segments).toEqual([{ in_at: '07:30', out_at: '15:30' }])
-    expect(body.seconds, 'the manual entry sent a `seconds` body beside its `segments`').toBeUndefined()
+    // Read on the WIRE, not on the parsed body: `seconds` is no longer a member of the schema,
+    // so a parsed-body read could only ever be `undefined` — the assertion that matters is that
+    // the request that left the browser never carried the key in the first place.
+    expect(Object.hasOwn(wire, 'seconds'), 'the manual entry sent a `seconds` body beside its `segments`').toBe(false)
     expect(body).not.toHaveProperty('to_seconds')
     expect(body.contract_id).toBe('CT-SEG-1')
     // `entry_date` is the CELL's own date — never re-derived from the week it was clicked in.

@@ -38,6 +38,25 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * a `punch_pair`… so the totals path needs a second service write path that creates no
  * pair"*).
  *
+ * ## What PD-673 changed in this file (R1/R4/R8, study §11/§19)
+ *
+ * Everything above describes the state BEFORE the IN/OUT model landed, and is kept as the
+ * record's own history rather than rewritten. Three consequences run through the cases:
+ *
+ *  1. **The totals arm is gone from `POST /attendance/manual`.** `manualEntryBaseSchema` no
+ *     longer has a `seconds` key, so the arm that PD-140 built this file's second half around
+ *     is now an UNKNOWN KEY, refused at parse. The first schema block is a refusal witness for
+ *     it; the totals write block is a 422-with-nothing-written witness for the same arm.
+ *  2. **`times_unknown` is never `true` on a product path again (R4).** What the migrate
+ *     level block and the alerts block still have to prove is what a LEGACY row means to the
+ *     readers — the CHECK, and the day-sum degrade. Both build the row at a day the cut-over
+ *     has not reached (`withLegacyGate`), which is the only shape in which that row is a fact
+ *     rather than a refused request. §19 is the study's own instruction to keep exactly this
+ *     one witness.
+ *  3. **The second write arm is `segments[]` (R1/D7), not a total.** The "two shapes" case now
+ *     pairs the deprecated single pair with two segments on one contract-day, which is the
+ *     shape that could not be expressed before, and asserts their mutual exclusivity.
+ *
  * ## How this file reads «assert the Zod refusal … and assert the SERVICE 422 separately»
  *
  * `record.ts:233-244`'s own doc comment on `manualEntrySchema` says the eligibility check —
@@ -151,6 +170,42 @@ const ALERT_ENTRY_DATE = dateOf(JULY, 22)
  *  `grace-vs-discretion.spec.ts`'s). */
 const CHECK_VIOLATION = '23514'
 
+/**
+ * PD-673 §19: the two blocks below assert what a LEGACY `times_unknown` row means, and the
+ * product no longer creates one — `attendance_record_refuses_times_unknown` (1150:291-321)
+ * refuses `times_unknown = true` on insert for any day on or after `segments_required_from`.
+ * A legacy row is therefore not something to build with the ordinary fixture at an unknown
+ * gate; it is something to build AT a date the gate has not reached, which is exactly what a
+ * pre-cut-over row is.
+ *
+ * So this helper opens the gate PAST the day under test for the duration of one case and
+ * restores it after. It is the `withCutover` idiom `gates/inout/segment-schema-wsb.spec.ts:43`
+ * already uses, at file scope because R-21/PD-147 keeps every gate file standalone. Restoring
+ * in a `finally` matters: the gate is ONE ROW of data shared by every case in the suite, and a
+ * leaked one would silently disarm the two 1150 triggers for whatever ran next.
+ */
+async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
+  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
+    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
+  )
+  const previous = rows[0]?.segments_required_from ?? null
+  // AN UPSERT, NOT AN UPDATE, for `segment-schema-wsb.spec.ts`'s own stated reason: the
+  // harness truncates the seeded tables between files, and this table's ONE row is data.
+  await ownerPool().query(
+    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
+     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
+    [day],
+  )
+  try {
+    return await run()
+  } finally {
+    await ownerPool().query(
+      `UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id`,
+      [previous],
+    )
+  }
+}
+
 type PgRefusal = { code?: string; column?: string; constraint?: string; message?: string }
 
 /** `import-biotime-idempotent.spec.ts`'s own helper, replicated: throws — failing the case
@@ -240,22 +295,44 @@ type PunchPairReadBack = {
 }
 
 describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140', () => {
-  describe('manualEntrySchema — "either seconds or a clock, never both, never neither" (green, already shipped)', () => {
-    it('refuses seconds together with in_at/out_at (record.ts:329-336)', () => {
-      const result = manualEntrySchema.safeParse({
+  describe('manualEntrySchema — the arms PD-673 left standing: "segments, or the deprecated single pair, never both, never neither"', () => {
+    it('refuses the retired totals arm outright, with or without a clock beside it (PD-673 R1/R8)', () => {
+      // PD-673: `seconds` is not a deprecated arm on this route any more — it is not a field.
+      // `manualEntryBaseSchema` is a `strictObject` and the totals key is gone from it, so the
+      // refusal is an UNKNOWN KEY rather than the old "two statements of one day" refinement.
+      // Both bodies below are refused for the same reason, and that is the point: a client
+      // built against PD-140's contract must not be able to smuggle a total through by
+      // dressing it up as a from-to entry.
+      const withClock = manualEntrySchema.safeParse({
         contract_id: fixtureId('MFTC', 1),
         entry_date: ENTRY_DATE,
         in_at: '18:00',
         out_at: '06:00',
         seconds: { seconds: 28_800 },
       })
-      expect(result.success, 'PD-140: two statements of one day let the server choose').toBe(false)
-      if (!result.success) {
-        expect(result.error.issues.some((issue) => issue.path.includes('seconds'))).toBe(true)
+      expect(withClock.success, 'PD-673: the totals arm is not a field on manualEntrySchema').toBe(false)
+      if (!withClock.success) {
+        expect(
+          withClock.error.issues.some((issue) => issue.code === 'unrecognized_keys' && issue.keys.includes('seconds')),
+          `the refusal must NAME the retired arm: ${JSON.stringify(withClock.error.issues)}`,
+        ).toBe(true)
+      }
+
+      const totalAlone = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: ENTRY_DATE,
+        seconds: { seconds: 28_800 },
+        reason_code_id: fixtureId('MFTC', 2),
+      })
+      expect(totalAlone.success, 'a body whose only statement is a total states nothing about the day').toBe(false)
+      if (!totalAlone.success) {
+        expect(
+          totalAlone.error.issues.some((issue) => issue.code === 'unrecognized_keys' && issue.keys.includes('seconds')),
+        ).toBe(true)
       }
     })
 
-    it('refuses neither seconds nor in_at/out_at, and refuses a half from-to entry (record.ts:322-328, :338-343)', () => {
+    it('refuses neither segments nor in_at/out_at, and refuses a half from-to entry', () => {
       const nothing = manualEntrySchema.safeParse({
         contract_id: fixtureId('MFTC', 1),
         entry_date: ENTRY_DATE,
@@ -276,7 +353,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       }
     })
 
-    it('accepts a well-formed from-to body and a well-formed totals body — the two shapes PD-140 actually grants', () => {
+    it('accepts a well-formed from-to body and a well-formed segment body — the two shapes that remain', () => {
       const fromTo = manualEntrySchema.safeParse({
         contract_id: fixtureId('MFTC', 1),
         entry_date: ENTRY_DATE,
@@ -286,13 +363,35 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       })
       expect(fromTo.success, fromTo.success ? '' : JSON.stringify(fromTo.error.issues)).toBe(true)
 
-      const totals = manualEntrySchema.safeParse({
+      // PD-673 R1/D7: the arm that replaced the totals one. TWO segments on ONE contract-day is
+      // the shape that could not be expressed before — a split shift — so this is the positive
+      // that stands where the totals arm's positive used to, and it asserts the one thing the
+      // totals arm never could: the day is made of statements of TIME.
+      const segments = manualEntrySchema.safeParse({
         contract_id: fixtureId('MFTC', 1),
         entry_date: TOTALS_ENTRY_DATE,
-        seconds: { seconds: 28_800 },
+        segments: [
+          { in_at: '22:00', out_at: '02:00' },
+          { in_at: '03:00', out_at: '07:00' },
+        ],
         reason_code_id: fixtureId('MFTC', 2),
       })
-      expect(totals.success, totals.success ? '' : JSON.stringify(totals.error.issues)).toBe(true)
+      expect(segments.success, segments.success ? '' : JSON.stringify(segments.error.issues)).toBe(true)
+
+      // …and the exclusivity that makes the pair of them one call: a segment beside the
+      // deprecated single pair is two statements of one day (R1/D7, `record.ts:399-407`).
+      const both = manualEntrySchema.safeParse({
+        contract_id: fixtureId('MFTC', 1),
+        entry_date: TOTALS_ENTRY_DATE,
+        in_at: '22:00',
+        out_at: '07:00',
+        segments: [{ in_at: '22:00', out_at: '02:00' }],
+        reason_code_id: fixtureId('MFTC', 2),
+      })
+      expect(both.success, 'the server must not choose between two statements of one day').toBe(false)
+      if (!both.success) {
+        expect(both.error.issues.some((issue) => issue.path.includes('segments'))).toBe(true)
+      }
     })
   })
 
@@ -307,22 +406,28 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       const inAt = ammanInstant(CHECK_ENTRY_DATE, '18:00')
       const outAt = ammanInstant(CHECK_ENTRY_DATE, '19:00')
 
-      const refusal = await refusalOf(() =>
-        ownerPool().query(
-          `INSERT INTO attendance_record
-             (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-              source_flag, times_unknown, manual_in_at, manual_out_at)
-           VALUES ($1, $2, $3, $4, $5, $6::date, 'يدوي', true, $7::timestamptz, $8::timestamptz)`,
-          [
-            fixtureId('MFTCHK', 1),
-            contract.personId,
-            contract.id,
-            contract.siteId,
-            contract.departmentId,
-            CHECK_ENTRY_DATE,
-            inAt,
-            outAt,
-          ],
+      // PD-673 §19: this row is LEGACY by construction — the day sits before the gate, because
+      // after it `attendance_record_refuses_times_unknown` (1150) refuses the INSERT first and
+      // this CHECK would never be reached. Which is the honest reading of the case: the CHECK
+      // is a guard on the backfill-era rows, not on anything the product can write today.
+      const refusal = await withLegacyGate(dateOf(JULY, 8), () =>
+        refusalOf(() =>
+          ownerPool().query(
+            `INSERT INTO attendance_record
+               (id, person_id, employment_contract_id, site_id, department_id, entry_date,
+                source_flag, times_unknown, manual_in_at, manual_out_at)
+             VALUES ($1, $2, $3, $4, $5, $6::date, 'يدوي', true, $7::timestamptz, $8::timestamptz)`,
+            [
+              fixtureId('MFTCHK', 1),
+              contract.personId,
+              contract.id,
+              contract.siteId,
+              contract.departmentId,
+              CHECK_ENTRY_DATE,
+              inAt,
+              outAt,
+            ],
+          ),
         ),
       )
       expect(refusal).toMatchObject({
@@ -431,7 +536,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
     })
   })
 
-  describe('POST /api/attendance/manual — the totals-only shape (gate.md:59 corrected second half, PD-126) — RED until P3-T11 registers the controller', () => {
+  describe('POST /api/attendance/manual — the retired totals arm is REFUSED (PD-673 R1/R4; gate.md:59 second half, PD-126)', () => {
     let app: TestApp
 
     beforeAll(async () => {
@@ -442,7 +547,7 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       await app?.close()
     })
 
-    it('a seconds-only body on a blank day stores times_unknown with no clock times and no punch_pair', async () => {
+    it('a seconds-only body is 422 and writes nothing: an attended day is segments, so a day sum alone is not a day', async () => {
       await seedAttendanceRuleLayer()
       const { contractId } = await seedCoveredContract(JULY, 8)
       const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MANUALTOTALS' })
@@ -454,37 +559,46 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
         seconds: { seconds: 28_800 },
         reason_code_id: reasonCodeId,
       })
-      assertSanity(response, [404, 201])
+      assertSanity(response, [404, 422])
       expect(
         response.status,
-        `POST /api/attendance/manual (seconds-only, totals path): got ${response.status}`,
-      ).toBe(201)
+        `POST /api/attendance/manual (seconds-only, retired totals arm): got ${response.status}`,
+      ).toBe(422)
 
-      const body = response.body as ManualEntryPostBody
-      expect(body.record?.entry_date).toBe(TOTALS_ENTRY_DATE)
-      // §2a / PD-126, verbatim: a record with NO TIMES stores times_unknown — for the
-      // RECORD, never for a site (there is no site flag to read this off — PD-126).
-      expect(
-        body.record?.times_unknown,
-        'PD-126: times_unknown is a property of the record, reserved for a day with no clock',
-      ).toBe(true)
-      expect(body.record?.manual_in_at, '0301:105-106 — a times_unknown row carries no clock').toBeNull()
-      expect(body.record?.manual_out_at).toBeNull()
-      expect(
-        body.record?.punch_pair_id,
-        'PD-140: the totals path creates NO punch_pair — 0301:105-106 forbids one on a ' +
-          'times_unknown row, unlike the from-to path where spec.md:359 makes one mandatory',
-      ).toBeNull()
-      expect(body.record?.source_flag, 'still a manual entry, still يدوي — accepted_suggestion was not sent').toBe(
-        'يدوي',
+      // The refusal has to NAME the retired arm, or the supervisor who typed 8 h into a grid
+      // cell is told their body is wrong and not what to type instead. The body's own message
+      // is the only place that is said, so it is what is asserted.
+      const envelope = response.body as {
+        code?: string
+        message_en?: string
+        details?: { fields?: Array<{ path?: unknown }> }
+      }
+      expect(envelope.code, 'a retired arm is a validation refusal, not a domain conflict').toBe(
+        'ValidationFailed',
       )
       expect(
-        body.record?.out_of_roster,
-        'PD-137 — a roster cover was seeded; an out-of-roster record here would be a fixture error',
-      ).toBe(false)
-      // Deliberately NOT asserted here: a device_seconds or payable_seconds NUMBER for this
-      // row — see the file header's "open question" section. Only the shape PD-126/§2a
-      // actually name is asserted above.
+        JSON.stringify(envelope.details?.fields ?? []),
+        'the field error must name `seconds` — the arm that was sent',
+      ).toContain('seconds')
+      expect(
+        JSON.stringify(envelope.details?.fields ?? []),
+        'the field error must point at the arm that replaced it',
+      ).toContain('segments')
+
+      // NOTHING was written: the whole point of a 422 at the body is that the day is still
+      // blank, so a 422 that left a totals row behind would be the old behaviour with a new
+      // status code.
+      const { rows } = await ownerPool().query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM attendance_record
+          WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+        [contractId, TOTALS_ENTRY_DATE],
+      )
+      expect(rows[0]?.n, 'the refused body wrote no record').toBe('0')
+      const { rows: pairs } = await ownerPool().query<{ n: string }>(
+        'SELECT count(*)::text AS n FROM punch_pair WHERE employment_contract_id = $1 AND entry_date = $2::date',
+        [contractId, TOTALS_ENTRY_DATE],
+      )
+      expect(pairs[0]?.n, 'and no segment either — a day sum is not a shift').toBe('0')
     })
   })
 
@@ -494,14 +608,22 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
       const { contractId, departmentId, personId } = await seedCoveredContract(JULY, 8)
 
       const TWENTY_FIVE_HOURS_SECONDS = 25 * 3_600
-      const record = await seedAttendanceRecordFixture({
-        employmentContractId: contractId,
-        departmentId,
-        entryDate: ALERT_ENTRY_DATE,
-        timesUnknown: true,
-        payableSeconds: TWENTY_FIVE_HOURS_SECONDS,
-        sourceFlag: 'يدوي',
-      })
+      // PD-673 §19 / R4: this is the LEGACY row the degrade exists for, and the product no
+      // longer writes one — so it is seeded at a day the cut-over has not reached, which is
+      // the only shape in which `times_unknown = true` is a legal fact rather than a request
+      // the trigger refuses. The row is seeded through the shared fixture (not hand-written
+      // here) so the statement trigger still computes `out_of_roster` the way every other
+      // fixture's does; only the gate around it is this file's own.
+      const record = await withLegacyGate(dateOf(JULY, 30), () =>
+        seedAttendanceRecordFixture({
+          employmentContractId: contractId,
+          departmentId,
+          entryDate: ALERT_ENTRY_DATE,
+          timesUnknown: true,
+          payableSeconds: TWENTY_FIVE_HOURS_SECONDS,
+          sourceFlag: 'يدوي',
+        }),
+      )
       // PD-137 — the precondition this whole file guards against everywhere else too: with
       // no roster cover the record would land out_of_roster = true and its payable seconds
       // would be withheld to 0 (PayableOutOfRosterGate), making the 25 h sum below vacuous.

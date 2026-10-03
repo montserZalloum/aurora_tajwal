@@ -302,9 +302,12 @@ function manualEntryCommand(options: {
   }
 }
 
-/** `adjustRecordSchema`-shaped `adjustment` command, `kind: 'correction'`, from-to
- *  (`in_at`/`out_at`) so it lands on `manual_in_at`/`manual_out_at` — two of PD-156's seven
- *  version-bumping columns. Never `to_seconds` (R-43's trap; see the header). */
+/** `adjustRecordSchema`-shaped `adjustment` command, from-to (`in_at`/`out_at`) so it lands on
+ *  `manual_in_at`/`manual_out_at` — two of PD-156's seven version-bumping columns. Never
+ *  `to_seconds` (R-43's trap; see the header), and since PD-673 R8 never `kind: 'correction'`
+ *  either: the sync route raises that command's OWN `rejected` receipt now, so a tablet holding
+ *  one would be answered «refused» instead of the `conflict_queued` this file is about. `repair`
+ *  is the kind the from-to arm persists (PD-619's neutral fold row). */
 function correctionCommand(options: {
   key: string
   attendanceRecordId: string
@@ -322,7 +325,7 @@ function correctionCommand(options: {
     reference_slice_id: options.referenceSliceId,
     attendance_record_id: options.attendanceRecordId,
     payload: {
-      kind: 'correction',
+      kind: 'repair',
       in_at: options.inAt,
       out_at: options.outAt,
       reason_code_id: options.reasonCodeId,
@@ -498,12 +501,12 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                 [day6Record.id],
               )
               expect(repairAdjustments).toHaveLength(1)
-              expect(repairAdjustments[0]).toMatchObject({ kind: 'correction', reason_code_id: reasonCodeId })
+              expect(repairAdjustments[0]).toMatchObject({ kind: 'repair', reason_code_id: reasonCodeId })
               const detailAfterRepair = await centralAgent.get(`/api/attendance/${day6Record.id}`)
               expect(detailAfterRepair.status, detailAfterRepair.text).toBe(200)
               expect(detailAfterRepair.body.adjustments).toHaveLength(1)
               expect(detailAfterRepair.body.adjustments[0]).toMatchObject({
-                kind: 'correction', from_seconds: { seconds: repairAdjustments[0]?.from_seconds },
+                kind: 'repair', from_seconds: { seconds: repairAdjustments[0]?.from_seconds },
                 to_seconds: { seconds: repairAdjustments[0]?.to_seconds },
               })
               const gridAfterRepair = await centralAgent.get('/api/attendance/grid')

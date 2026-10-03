@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ulid } from 'ulid'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import type { ManualEntryWriteContext } from '../../../src/operations/attendance/grid/manual-entry.service.js'
-import { createGridService } from '../../../src/operations/attendance/grid.factories.js'
+import { postAdjustment } from '../../../src/operations/attendance/segments/conflict-resolution.service.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { readAttendanceDayApprovalPredicate } from '../../../src/kernel/approval/index.js'
@@ -21,7 +21,6 @@ describe('P4 change hook lock order', () => {
 
   it('completes approval and adjustment interleavings without an attendance-row lock cycle (20 two-connection barriers)', async () => {
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'P4_LOCK_ORDER' })
-    const grid = createGridService()
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8500 + attempt })
       const chain = await configureRoutingChain(world, 8500 + attempt, [
@@ -93,17 +92,38 @@ describe('P4 change hook lock order', () => {
           scope,
           provenance: 'grid',
         }
-        return grid.adjust(world.records[0]!.id, {
-          kind: 'correction',
-          to_seconds: { seconds: 25_200 },
-          reason_code_id: reasonCodeId,
-          note: null,
-          override_id: null,
-          expected_version: rows[0]!.version,
-        }, context)
+        // PD-673 R4/R8: the hours-only write moved to `POST /attendance/{id}/adjustments`,
+        // which is the endpoint that still takes a `to_seconds` target, and it runs the SAME
+        // `withAttendanceSheetChangeBatch` change hook whose lock order this test is about.
+        // The surviving kind for «8 h were credited, 7 h are payable» is `approved_reduction`
+        // — `correction` is retired (R8) and a raise would be a `discretion` under BR-16.
+        // ITS BASE IS THE DAY'S EFFECTIVE SEGMENT SECONDS (R8), so the world fixture must
+        // seed `segmentSeconds: 28_800`: a 25 200 s target measured against the legacy
+        // totals-only day (base 0) would be refused as a reduction that reduces nothing.
+        return postAdjustment(
+          world.records[0]!.id,
+          {
+            kind: 'approved_reduction',
+            to_seconds: { seconds: 25_200 },
+            reason_code_id: reasonCodeId,
+            note: 'خصم متفق عليه',
+            override_id: null,
+            expected_version: rows[0]!.version,
+          },
+          context,
+          scope,
+        )
       })
       const [adjustResult] = await Promise.all([writer, approval])
-      expect(adjustResult.trace_id).toEqual(expect.any(String))
+      // R8's endpoint answers with the adjustment it wrote rather than a write trace, so the
+      // proof that the writer returned normally is the row itself and the payable it moved —
+      // which is more than the `trace_id` this asserted before, not less.
+      expect(adjustResult.adjustment).toMatchObject({
+        kind: 'approved_reduction',
+        to_seconds: 25_200,
+      })
+      expect(adjustResult.adjustment.id).toEqual(expect.any(String))
+      expect(adjustResult.record.payable_seconds, 'the interleaved write actually landed').toBe(25_200)
 
       const { rows: instance } = await ownerPool().query<{ id: string; cycle: number; state: string }>(
         'SELECT id, cycle, state FROM approval_instance WHERE daily_sheet_id = $1 ORDER BY cycle DESC LIMIT 1', [sheet.id],

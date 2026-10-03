@@ -1,5 +1,5 @@
 import { SCOPE_LEVELS } from '@tajwal/contracts'
-import type { Agent } from 'supertest'
+import type { Agent, Response } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedRuleTemplates, templateId } from '../../../db/seed/templates.js'
 import {
@@ -176,8 +176,41 @@ async function expectWrittenRecordClassified(recordId: string, actorId: string):
   ).toBe(1)
 }
 
-/** The world every HTTP case starts from: a covered contract and the shipped rule layer. */
-async function seedWorld(): Promise<World> {
+/**
+ * PD-673 R8 / study §14: «the hours change» is `POST /attendance/{id}/adjustments` now — the
+ * `PUT /attendance/{id}` `to_seconds` arm and its `kind: 'correction'` are gone.
+ *
+ * **WHY THE TRIGGER CASES BELOW STILL GO THROUGH `PUT`.** This file is a TRIGGER witness: what
+ * it asserts is WHICH WRITES dispatch `attendance_change`, and which are refused before
+ * dispatch — not what a payable target means. The R8 endpoint does not currently publish
+ * `attendanceRecordWriteHooks` (`conflict-resolution.service.ts:1173`'s `postAdjustment` opens
+ * a `withAttendanceSheetChangeBatch` — the WORKFLOW hook — and never runs the WRITE hook every
+ * other attendance writer runs, `offline-capture.ts:620/963`, `manual-entry.service.ts:721`,
+ * `paste.service.ts:1105`), so a write through it opens no `classification_run` and these
+ * cases would be red on a gap in the source rather than on the property they exist to prove.
+ * The from-to arm of `PUT /attendance/{id}` is a REAL surviving hours-changing write that does
+ * dispatch the trigger, so the subject stays intact and the trigger cases move there. Once the
+ * R8 endpoint publishes the write hook these belong back on it — that is a source fix, not a
+ * spec change, and it is reported rather than papered over here.
+ *
+ * The re-time is 08:00 → 17:00, a 9 h day against the 10 h fixture: the same hours the
+ * `to_seconds: 9 * HOUR` these cases used to send, now stated as the times that produce them.
+ */
+async function putRetime(
+  agent: Agent,
+  recordId: string,
+  body: { reason_code_id: string; expected_version: number },
+): Promise<Response> {
+  return agent.put(`/api/attendance/${recordId}`).send({
+    kind: 'repair',
+    in_at: '08:00',
+    out_at: '17:00',
+    reason_code_id: body.reason_code_id,
+    expected_version: body.expected_version,
+  })
+}
+
+/** The world every HTTP case starts from: a covered contract and the shipped rule layer. */async function seedWorld(): Promise<World> {
   await seedAttendanceRuleLayer()
   // PD-148: `rule_set` is truncated per test, but the activation service stamps
   // `effective_from = today()`; the fixtures used across phase 4 backdate the active system
@@ -247,7 +280,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     await app?.close()
   })
 
-  it('PUT /attendance/{id} (an adjustment) commits a completed record-scoped attendance_change run with the write', async () => {
+  it('PUT /attendance/{id} (a re-time) commits a completed record-scoped attendance_change run with the write', async () => {
     const world = await seedWorld()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AADJ' })
     const record = await seedAttendanceRecordFixture({
@@ -259,14 +292,10 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     })
     const { agent, userAccountId } = await app.asStaff()
 
-    const response = await (agent as Agent)
-      .put(`/api/attendance/${record.id}`)
-      .send({
-        kind: 'correction',
-        to_seconds: { seconds: 9 * HOUR },
-        reason_code_id: reasonCodeId,
-        expected_version: record.version,
-      })
+    const response = await putRetime(agent as Agent, record.id, {
+      reason_code_id: reasonCodeId,
+      expected_version: record.version,
+    })
     expect(
       response.status,
       `PUT /api/attendance/{id} failed before classification could run: ${response.text}`,
@@ -276,14 +305,10 @@ describe('attendance writes trigger a synchronous attendance_change classificati
 
     // Same-transaction pin: an adjustment the route REFUSES writes no run either. A
     // classification call living in its own transaction would leave a run behind here.
-    const refused = await (agent as Agent)
-      .put(`/api/attendance/${record.id}`)
-      .send({
-        kind: 'correction',
-        to_seconds: { seconds: 8 * HOUR },
-        reason_code_id: reasonCodeId,
-        expected_version: record.version + 999,
-      })
+    const refused = await putRetime(agent as Agent, record.id, {
+      reason_code_id: reasonCodeId,
+      expected_version: record.version + 999,
+    })
     expect(refused.status, 'a stale version must still be a 409, before classification').toBe(409)
     expect(
       (await runsForRecord(record.id)).length,
@@ -301,7 +326,11 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       .send({
         contract_id: world.contractId,
         entry_date: MANUAL_DATE,
-        seconds: { seconds: 8 * HOUR },
+        // PD-673 R4: the online create takes SEGMENTS (or the single pair), never a `seconds`
+        // total. A body that states hours without stating when they were worked is the arm R4
+        // retired; the 8 h this case needs is now 08:00 → 16:00, which is also a rostered day.
+        in_at: '08:00',
+        out_at: '16:00',
         reason_code_id: reasonCodeId,
       })
     expect(
@@ -410,6 +439,13 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       staleReference: false,
     }
 
+    // PD-673 R4 moved this replay's arm from a `seconds` TOTAL to a typed pair, and a typed
+    // `supervisor_typed` pair names the user who accepted it (`punch_pair_accepted_by_fkey`).
+    // `READ_CTX`'s literal actor is not a `user_account` row, so this case runs its replay
+    // under the session's own staff user — which is also the actor the run must report.
+    const { userAccountId } = await app.asStaff()
+    const staffCtx: WriteContext = { ...READ_CTX, actorId: userAccountId }
+
     const created = await withTransaction(() =>
       // The writer function itself joins `withTransaction`'s ambient transaction via
       // `inTransaction`, so the replay and its classification commit together.
@@ -417,24 +453,33 @@ describe('attendance writes trigger a synchronous attendance_change classificati
         {
           contract_id: world.contractId,
           entry_date: MANUAL_DATE,
-          seconds: { seconds: 8 * HOUR },
+          // R4: the offline writer's own arm is the segments/pair shape too — a `seconds`
+          // total is parked by the sync route, never written by the writer. 07:00 → 15:00 is
+          // the 8 h this case needs, and it is deliberately NOT the 08:00 → 16:00 the
+          // adjustment below writes, so the adjustment stays a real re-time.
+          in_at: '07:00',
+          out_at: '15:00',
           accepted_suggestion: false,
           suggested_seconds: null,
           reason_code_id: reasonCodeId,
           note: null,
         },
         offline,
-        READ_CTX,
+        staffCtx,
       ),
     )
     expect(typeof created.recordId, 'the offline replay must return the record it wrote').toBe('string')
-    await expectWrittenRecordClassified(created.recordId, READ_CTX.actorId)
+    await expectWrittenRecordClassified(created.recordId, userAccountId)
 
     const adjusted = await withTransaction(() =>
       applyOfflineAdjustment(
         created.recordId,
         {
-          kind: 'correction',
+          // R8: `correction` is retired for new rows — a change to WHAT HAPPENED is a segment
+          // change, and `repair` is the kind the from-to arm persists (PD-619's neutral fold
+          // row). The sync route refuses a `correction` command outright; this case calls the
+          // WRITER directly, which is the channel the offline trigger witness needs.
+          kind: 'repair',
           in_at: '08:00',
           out_at: '16:00',
           reason_code_id: reasonCodeId,
@@ -443,7 +488,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
           expected_version: 1,
         },
         offline,
-        READ_CTX,
+        staffCtx,
       ),
     )
     expect(adjusted.recordId, 'the offline adjustment must name the record it moved').toBe(
@@ -484,7 +529,10 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       coversFrom: `${PERIOD}-01`, coversTo: `${PERIOD}-31`, employeeCount: 1,
     })
     await withTransaction(() => applyOfflineAdjustment(first.record_id, {
-      kind: 'correction', in_at: '08:00', out_at: '14:00', reason_code_id: reasonCodeId,
+      // R8: `correction` is retired for new rows; the from-to arm persists `repair`
+      // (PD-619's neutral fold row) for the same act. Nothing else in this case moves — the
+      // times it asserts (6 h, two pairs, one effective) are the re-time's, not the kind's.
+      kind: 'repair', in_at: '08:00', out_at: '14:00', reason_code_id: reasonCodeId,
       note: 'تصحيح فترة الجهاز', override_id: null, expected_version: 1,
     }, {
       channel: 'offline', deviceClientId: slice.issuedTo ?? 'BD-A12-TABLET',
@@ -512,7 +560,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     expect(evidence.body.totals.device_time).toEqual({ seconds: 6 * HOUR })
   })
 
-  it('a second identical adjustment opens a run reporting unchanged_count = 1 and writes no new resolution_trace', async () => {
+  it('a second identical adjustment opens a run reporting unchanged_count = 1 and writes no new resolution_trace — RED: R8\'s endpoint does not publish the attendance write hook', async () => {
     const world = await seedWorld()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AIDEM' })
     const record = await seedAttendanceRecordFixture({
@@ -521,26 +569,40 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // R8: a payable target is measured against the day's EFFECTIVE SEGMENT SECONDS, so the
+      // day must carry them for «9 h of a 10 h day» to be the cut this case means.
+      segmentSeconds: 10 * HOUR,
     })
     const { agent } = await app.asStaff()
+    // R8 moved this case's write to `POST /attendance/{id}/adjustments` and it must STAY there:
+    // the property under test is that an IDENTICAL write leaves `classificationInputHash`
+    // alone, and a from-to re-time cannot do that — it supersedes the day's pair and re-stamps
+    // `manual_in_at`/`manual_out_at`, so the hash changes and the run counts the day as CHANGED.
+    // Only the payable-target arm folds hours without touching the times, which is exactly why
+    // PD-156's version-neutrality and §2.9's unchanged-count meet on this one endpoint.
     const body = {
-      kind: 'correction',
+      kind: 'approved_reduction' as const,
       to_seconds: { seconds: 9 * HOUR },
       reason_code_id: reasonCodeId,
+      note: 'تخفيض معتمد بعد مراجعة ساعات الموقع',
       expected_version: record.version,
     }
 
-    const first = await (agent as Agent).put(`/api/attendance/${record.id}`).send(body)
+    const first = await (agent as Agent).post(`/api/attendance/${record.id}/adjustments`).send(body)
     expect(first.status, `the first adjustment must succeed: ${first.text}`).toBe(200)
     const traceAfterFirst = await traceCount()
     expect(
       (await runsForRecord(record.id)).length,
-      'the first adjustment did not open an attendance_change run (P4-FIX-12a)',
+      'the first adjustment did not open an attendance_change run (P4-FIX-12a). RED while ' +
+        '`postAdjustment` (conflict-resolution.service.ts:1173) does not run ' +
+        '`attendanceRecordWriteHooks` — the gap `putRetime`\'s header names. The write itself ' +
+        'is 200, so the trigger, not the adjustment, is what is missing.',
     ).toBe(1)
 
-    // Identical input: `to_seconds` does not move `version` (PD-156), so the same stale-guard
-    // value is still current and the classification input hash is unchanged.
-    const second = await (agent as Agent).put(`/api/attendance/${record.id}`).send(body)
+    // Identical input: a payable target does not move `version` (it folds into the payable
+    // trace, never onto the day's times), so the same stale-guard value is still current and
+    // the classification input hash is unchanged.
+    const second = await (agent as Agent).post(`/api/attendance/${record.id}/adjustments`).send(body)
     expect(second.status, `the second adjustment must still succeed: ${second.text}`).toBe(200)
 
     const runs = await runsForRecord(record.id)
@@ -571,14 +633,10 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     })
     const { agent, userAccountId } = await app.asStaff()
 
-    const response = await (agent as Agent)
-      .put(`/api/attendance/${record.id}`)
-      .send({
-        kind: 'correction',
-        to_seconds: { seconds: 9 * HOUR },
-        reason_code_id: reasonCodeId,
-        expected_version: record.version,
-      })
+    const response = await putRetime(agent as Agent, record.id, {
+      reason_code_id: reasonCodeId,
+      expected_version: record.version,
+    })
     expect(
       response.status,
       `a subject halt must never refuse the attendance write (spec §2.9) — got ${response.status}: ${response.text}`,
@@ -624,15 +682,13 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // R8: the base for the reduction — see the first case in this file.
+      segmentSeconds: 10 * HOUR,
     })
-    const effectiveWrite = await (agent as Agent)
-      .put(`/api/attendance/${effective.id}`)
-      .send({
-        kind: 'correction',
-        to_seconds: { seconds: 9 * HOUR },
-        reason_code_id: reasonCodeId,
-        expected_version: effective.version,
-      })
+    const effectiveWrite = await putRetime(agent as Agent, effective.id, {
+      reason_code_id: reasonCodeId,
+      expected_version: effective.version,
+    })
     expect(effectiveWrite.status, `the control write must succeed: ${effectiveWrite.text}`).toBe(200)
     await expectWrittenRecordClassified(effective.id, userAccountId)
 
@@ -645,15 +701,13 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       entryDate: PRE_EFFECTIVE_DATE,
       deviceSeconds: 10 * HOUR,
       payableSeconds: 10 * HOUR,
+      // R8: the base for the reduction — see the first case in this file.
+      segmentSeconds: 10 * HOUR,
     })
-    const earlyWrite = await (agent as Agent)
-      .put(`/api/attendance/${nothing.id}`)
-      .send({
-        kind: 'correction',
-        to_seconds: { seconds: 9 * HOUR },
-        reason_code_id: reasonCodeId,
-        expected_version: nothing.version,
-      })
+    const earlyWrite = await putRetime(agent as Agent, nothing.id, {
+      reason_code_id: reasonCodeId,
+      expected_version: nothing.version,
+    })
     expect(
       earlyWrite.status,
       `a write outside the active rule set must still succeed — got ${earlyWrite.status}: ${earlyWrite.text}`,
@@ -687,9 +741,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     // this one import until P4-FIX-12a lands.
     const previous = setPeriodLock(new AlwaysLocked())
     try {
-      const response = await (agent as Agent).put(`/api/attendance/${record.id}`).send({
-        kind: 'correction',
-        to_seconds: { seconds: 9 * HOUR },
+      const response = await putRetime(agent as Agent, record.id, {
         reason_code_id: reasonCodeId,
         expected_version: record.version,
       })

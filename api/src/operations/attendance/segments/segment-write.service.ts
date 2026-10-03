@@ -223,6 +223,10 @@ export async function putRecordSegments(
         const superseded = daySegments
           .filter((row) => row.origin === 'supervisor_typed' || row.origin === 'roster_suggestion_accepted')
           .map((row) => row.id)
+        // R5's `suggested_in_at`/`suggested_out_at` for the replacement: the ACCEPTED row being
+        // retired is what the screen showed, so its instants are what «accepted» referred to. A
+        // typed (not accepted) row is not a proposal, and editing one records no suggestion.
+        const supersededAccepted = daySegments.find((row) => row.origin === 'roster_suggestion_accepted') ?? null
         const added: string[] = []
         for (let i = 0; i < composed.length; i += 1) added.push(ulid())
         const firstAdded = added[0] ?? null
@@ -257,7 +261,7 @@ export async function putRecordSegments(
                 origin, confidence, person_id, employment_contract_id, created_by,
                 accepted_by, accepted_at, suggested_in_at, suggested_out_at)
              VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5::date, $6, 'manual', 'supervisor_typed',
-                     'manual', $7, $8, $9, NULL, NULL, NULL, NULL)`,
+                     'manual', $7, $8, $9, $10, now(), $11, $12)`,
             [
               pairId,
               legalEntityId,
@@ -268,6 +272,22 @@ export async function putRecordSegments(
               before.person_id,
               before.employment_contract_id,
               writeCtx.actorId,
+              // PD-673 R5 / WS-F: A `supervisor_typed` SEGMENT IS AN ACCEPTANCE ACT, and 1150's
+              // `punch_pair_acceptance_is_recorded` trigger refuses one without `accepted_by` AND
+              // `accepted_at` from the cut-over date onward. This insert used to write both as
+              // NULL, which passed only because the cut-over gate is dormant until lane F1 sets
+              // the date — the exact shape the trigger exists to forbid.
+              //
+              // `created_by` and `accepted_by` are the same actor, which is the point: a person
+              // asserting a shift is the one who accepted it, and `conflict-resolution.service.ts`
+              // binds both from one id for the same reason.
+              writeCtx.actorId,
+              // R5 also keeps the instants that were SHOWN, so a later reader can see what the
+              // supervisor agreed to. They come from the ACCEPTED row being replaced, because
+              // that is what the screen showed; with nothing accepted on the day there was no
+              // proposal, and the typed pair is its own evidence.
+              supersededAccepted?.in_at ?? null,
+              supersededAccepted?.out_at ?? null,
             ],
           )
         }

@@ -2,11 +2,12 @@ import {
   adjustRecordSchema,
   attendanceRecordDetailSchema,
   gracePolicyParameters,
+  postAdjustmentSchema,
   roundingParameters,
   Hours,
   type TargetingSubject,
 } from '@tajwal/contracts'
-import type { Agent } from 'supertest'
+import type { Agent, Response } from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createOverrideService } from '../../../src/kernel/audit/index.js'
 import { createPayableService } from '../../../src/operations/attendance/index.js'
@@ -309,6 +310,18 @@ function assertSanity(response: { status: number; text: string }, allowed: reado
   )
 }
 
+/**
+ * PD-673 R8 / study §14: every «the hours change» write in this file now goes to
+ * `POST /attendance/{id}/adjustments` (`conflict-resolution.service.ts:1173`), NOT to
+ * `PUT /attendance/{id}`'s retired `to_seconds` arm. One helper so the endpoint, the path
+ * and the sanity guard cannot drift apart across the four cases that share them — the same
+ * reason the file's other three fixtures do not share a day: the grace case and the
+ * discretion cases must not be able to pass on the same world.
+ */
+async function postAdjustmentTo(agent: Agent, recordId: string, body: Record<string, unknown>): Promise<Response> {
+  return agent.post(`/api/attendance/${recordId}/adjustments`).send(body)
+}
+
 describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
   let app: TestApp
 
@@ -392,17 +405,21 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
 
   describe('discretion: a human deciding, on the record — BR-16 requires a reason code AND a note (0301:194-195)', () => {
     it('the schema refuses a discretion with no reason code, and refuses one with a code but no note — the other half of "required" (green, already shipped)', () => {
+      // PD-673 R8 / study §14: BR-16's note rule moved to `postAdjustmentSchema` with the
+      // payable-target arm, and this case follows it there. `adjustRecordSchema` is now the
+      // re-time body and owns no `note` requirement at all, so a `discretion` on it is not
+      // the same decision any more — the `kind` label survives there, the hours target does not.
       const base = {
         kind: 'discretion' as const,
         to_seconds: { seconds: NOMINAL_SHIFT_SECONDS + DISCRETION_SECONDS },
         expected_version: 1,
       }
 
-      const noReasonCode = adjustRecordSchema.safeParse(base)
+      const noReasonCode = postAdjustmentSchema.safeParse(base)
       expect(
         noReasonCode.success,
-        'reason_code_id has no default and no .nullable() (record.ts:427) — required for ' +
-          'every kind but grace',
+        'reason_code_id has no default and no .nullable() (record.ts:696) — required for every ' +
+          'kind on the R8 endpoint',
       ).toBe(false)
       if (!noReasonCode.success) {
         expect(noReasonCode.error.issues.some((issue) => issue.path.includes('reason_code_id'))).toBe(
@@ -411,20 +428,20 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       }
 
       const REASON_CODE_ID = fixtureId('GVDRSN', 1)
-      const noNote = adjustRecordSchema.safeParse({ ...base, reason_code_id: REASON_CODE_ID, note: null })
+      const noNote = postAdjustmentSchema.safeParse({ ...base, reason_code_id: REASON_CODE_ID, note: null })
       expect(
         noNote.success,
-        'BR-16 (record.ts:74-79): a reason code alone is a dropdown; the note is the sentence ' +
+        'BR-16 (record.ts:713-720): a reason code alone is a dropdown; the note is the sentence ' +
           'somebody defends',
       ).toBe(false)
       if (!noNote.success) {
-        // Precise about WHICH refusal fired (record.ts:498-505's own `path: ['note']`) —
+        // Precise about WHICH refusal fired (record.ts:719's own `path: ['note']`) —
         // this case's positive control (`complete`, below) already shows a code alone is
         // not enough on its own; this pins the refusal to the note, not to some other field.
         expect(noNote.error.issues.some((issue) => issue.path.includes('note'))).toBe(true)
       }
 
-      const complete = adjustRecordSchema.safeParse({
+      const complete = postAdjustmentSchema.safeParse({
         ...base,
         reason_code_id: REASON_CODE_ID,
         note: 'مدير المشروع اعتمد نصف ساعة إضافية بعد اجتماع طارئ مع العميل',
@@ -433,6 +450,47 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         complete.success,
         'a required field is only required if something refuses without it — this is the other half',
       ).toBe(true)
+
+      // PD-673 R8: the same payload is now REFUSED by the re-time schema, and the refusal has
+      // to name BOTH retired arms — a client that sent the old body has to be able to tell
+      // which half moved. `to_seconds` is an UNRECOGNIZED key (not a wrong value — no
+      // payable target exists on this shape at all), and `correction` is not a kind this
+      // shape has. A 422 that said only «invalid body» would let a client think it had sent a
+      // malformed re-time, which is the one reading R8 forbids: a body that states a total in
+      // hours is a different ACT, on a different endpoint.
+      const retiredArm = adjustRecordSchema.safeParse(base)
+      expect(
+        retiredArm.success,
+        'PD-673 R8: the payable-target arm left `adjustRecordSchema` — a total in hours is ' +
+          '`POST /attendance/{id}/adjustments` now',
+      ).toBe(false)
+      if (!retiredArm.success) {
+        expect(
+          retiredArm.error.issues.some(
+            (issue) => issue.code === 'unrecognized_keys' && issue.path.length === 0,
+          ),
+          'the refusal names `to_seconds` as an unrecognized key on the re-time schema',
+        ).toBe(true)
+      }
+      const retiredKind = adjustRecordSchema.safeParse({
+        kind: 'correction',
+        in_at: '08:00',
+        out_at: '16:15',
+        reason_code_id: REASON_CODE_ID,
+        note: null,
+        expected_version: 1,
+      })
+      expect(
+        retiredKind.success,
+        'PD-673 R8: `correction` left the re-time schema too — a change to WHAT HAPPENED is a ' +
+          'segment change, and the re-time arm is not it',
+      ).toBe(false)
+      if (!retiredKind.success) {
+        expect(
+          retiredKind.error.issues.some((issue) => issue.path[0] === 'kind'),
+          'the refusal names `kind`, so the client is told the label moved rather than guessing',
+        ).toBe(true)
+      }
     })
 
     it('attendance_adjustment_discretion_has_reason already refuses the same shape at the database, not only at the schema (green — migration-level, already shipped)', async () => {
@@ -479,13 +537,18 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         departmentId,
         entryDate: ENTRY_DATE,
         deviceSeconds: NOMINAL_SHIFT_SECONDS,
+        // PD-673 R8: the base the ceiling is measured above is the day's EFFECTIVE SEGMENT
+        // SECONDS (`conflict-resolution.service.ts:1221-1229`), so the day has to actually
+        // HAVE its segments. A totals-only fixture would measure the 45 minutes against zero
+        // and the case would be about a different question than the one it asks.
+        segmentSeconds: NOMINAL_SHIFT_SECONDS,
       })
       const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'DISCRETION' })
       const NOTE = 'مدير المشروع اعتمد نصف ساعة إضافية بعد اجتماع طارئ مع العميل'
       const requestedTo = NOMINAL_SHIFT_SECONDS + DISCRETION_SECONDS
 
       const agent: Agent = (await app.asStaff()).agent
-      const response = await agent.put(`/api/attendance/${record.id}`).send({
+      const response = await postAdjustmentTo(agent, record.id, {
         kind: 'discretion',
         to_seconds: { seconds: requestedTo },
         reason_code_id: reasonCodeId,
@@ -495,25 +558,29 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       assertSanity(response, [404, 200])
       expect(
         response.status,
-        `PUT /api/attendance/{id} (45-minute discretion): got ${response.status}`,
+        `POST /api/attendance/{id}/adjustments (45-minute discretion): got ${response.status}`,
       ).toBe(200)
 
+      // R8's endpoint answers with raw seconds on a `record` key rather than the re-time
+      // route's `SecondsObject`s under `payable` (`PostAdjustmentResult`,
+      // conflict-resolution.service.ts:1098-1111). The NUMBERS are what this case is about,
+      // and they are the same numbers the old arm produced.
       const body = response.body as {
         adjustment?: {
           kind?: string
-          from_seconds?: unknown
-          to_seconds?: unknown
+          from_seconds?: number
+          to_seconds?: number
           reason_code_id?: string
           note?: string
         }
-        payable?: { payable_seconds?: unknown }
+        record?: { payable_seconds?: number }
       }
       expect(body.adjustment?.kind).toBe('discretion')
-      expect(body.adjustment?.from_seconds).toEqual({ seconds: NOMINAL_SHIFT_SECONDS })
-      expect(body.adjustment?.to_seconds).toEqual({ seconds: requestedTo })
+      expect(body.adjustment?.from_seconds).toBe(NOMINAL_SHIFT_SECONDS)
+      expect(body.adjustment?.to_seconds).toBe(requestedTo)
       expect(body.adjustment?.reason_code_id).toBe(reasonCodeId)
       expect(body.adjustment?.note).toBe(NOTE)
-      expect(body.payable?.payable_seconds).toEqual({ seconds: requestedTo })
+      expect(body.record?.payable_seconds).toBe(requestedTo)
     })
   })
 
@@ -528,6 +595,9 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
           departmentId,
           entryDate: ENTRY_DATE,
           deviceSeconds: NOMINAL_SHIFT_SECONDS,
+          // R8: the base is the day's effective segment seconds, so the day must HAVE them —
+          // the 1 h 30 below is measured above this, not above a totals-only zero.
+          segmentSeconds: NOMINAL_SHIFT_SECONDS,
         })
         expect(
           record.outOfRoster,
@@ -555,7 +625,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         const NOTE = 'طلب تجاوز سقف السماح بساعة ونصف بعد نوبة إضافية بموافقة المدير المباشر'
 
         const agent: Agent = (await app.asStaff()).agent
-        const response = await agent.put(`/api/attendance/${record.id}`).send({
+        const response = await postAdjustmentTo(agent, record.id, {
           kind: 'discretion',
           to_seconds: { seconds: requestedTo },
           reason_code_id: reasonCodeId,
@@ -565,8 +635,8 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         assertSanity(response, [404, 422])
         expect(
           response.status,
-          `PUT /api/attendance/{id} (gate.md:56 literal — 1 h 30 over the 1.0 h ceiling): got ` +
-            `${response.status}`,
+          `POST /api/attendance/{id}/adjustments (gate.md:56 literal — 1 h 30 over the 1.0 h ` +
+            `ceiling): got ${response.status}`,
         ).toBe(422)
 
         // Same shape as the overridden-ceiling case below, minus the override half — that
@@ -589,6 +659,10 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
           seconds: GATE_ROW_REQUESTED_DISCRETION_SECONDS,
         })
         expect(details.requested_to_seconds).toEqual({ seconds: requestedTo })
+        // The field KEEPS the name `device_seconds` while the number under it is now the
+        // day's EFFECTIVE SEGMENT SECONDS (R8, `conflict-resolution.service.ts:1221-1229`) —
+        // the same 8 h here, because this fixture's segments ARE its device hours. The number
+        // is the one the operator needs («how many hours was the day worth?») either way.
         expect(details.device_seconds).toEqual({ seconds: NOMINAL_SHIFT_SECONDS })
         expect(
           details.ceiling_rule_id,
@@ -628,13 +702,15 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
           departmentId,
           entryDate: ENTRY_DATE,
           deviceSeconds: NOMINAL_SHIFT_SECONDS,
+          // R8: the base the excess above is measured from — see the literal case above.
+          segmentSeconds: NOMINAL_SHIFT_SECONDS,
         })
         const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'DISCRETION_CEILING' })
         const NOTE = 'طلب تجاوز سقف السماح بعد عمل إضافي بموافقة مدير الموقع'
 
         const agent: Agent = (await app.asStaff()).agent
 
-        const refused = await agent.put(`/api/attendance/${record.id}`).send({
+        const refused = await postAdjustmentTo(agent, record.id, {
           kind: 'discretion',
           to_seconds: { seconds: requestedTo },
           reason_code_id: reasonCodeId,
@@ -644,11 +720,14 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         assertSanity(refused, [404, 422])
         expect(
           refused.status,
-          `PUT /api/attendance/{id} (above the resolved ceiling, no override): got ${refused.status}`,
+          `POST /api/attendance/{id}/adjustments (above the resolved ceiling, no override): got ` +
+            `${refused.status}`,
         ).toBe(422)
 
         // No `code` assertion here — see the header's "ONE GAP FOUND AND NOT FIXED": no
-        // DomainErrorCode names this refusal yet.
+        // DomainErrorCode names this refusal yet. R8 has since NAMED it: this endpoint
+        // raises `DiscretionCeilingExceeded`, and BD-B13 below pins that, so the gap this
+        // comment records is closed for this route and only this route.
         const details = refused.body.details as {
           ceiling_seconds?: unknown
           discretion_ceiling_hours?: string
@@ -698,7 +777,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         )
         expect(approved.status).toBe('approved')
 
-        const allowed = await agent.put(`/api/attendance/${record.id}`).send({
+        const allowed = await postAdjustmentTo(agent, record.id, {
           kind: 'discretion',
           to_seconds: { seconds: requestedTo },
           reason_code_id: reasonCodeId,
@@ -709,14 +788,24 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
         assertSanity(allowed, [404, 200])
         expect(
           allowed.status,
-          `PUT /api/attendance/{id} (above ceiling, with an approved override): got ${allowed.status}`,
+          `POST /api/attendance/{id}/adjustments (above ceiling, with an approved override): got ` +
+            `${allowed.status}`,
         ).toBe(200)
         const allowedBody = allowed.body as {
-          adjustment?: { override_id?: string }
-          payable?: { payable_seconds?: unknown }
+          adjustment?: { to_seconds?: number }
+          record?: { payable_seconds?: number }
         }
-        expect(allowedBody.adjustment?.override_id).toBe(approved.id)
-        expect(allowedBody.payable?.payable_seconds).toEqual({ seconds: requestedTo })
+        expect(allowedBody.adjustment?.to_seconds).toBe(requestedTo)
+        expect(allowedBody.record?.payable_seconds).toBe(requestedTo)
+        // R8's response does not echo `override_id` back (`PostAdjustmentResult` carries no
+        // such field), so the override is proved where it actually has to be: ON THE ROW.
+        // A 200 alone would only say the ceiling was not applied, not that the approval that
+        // lifted it is the one somebody will read in T-8's trail months later.
+        const persistedOverride = await ownerPool().query<{ override_id: string | null; note: string | null }>(
+          'SELECT override_id, note FROM attendance_adjustment WHERE attendance_record_id = $1',
+          [record.id],
+        )
+        expect(persistedOverride.rows).toEqual([{ override_id: approved.id, note: NOTE }])
       })
     })
   })
@@ -729,23 +818,51 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       departmentId,
       entryDate: ENTRY_DATE,
       deviceSeconds: NOMINAL_SHIFT_SECONDS,
+      // R8: the ceiling is measured above the day's effective segment seconds, and BD-B13's
+      // whole claim is that a raise above «what the day recorded» is governed — so the day
+      // has to actually record 8 h, or the case would be a raise above zero.
+      segmentSeconds: NOMINAL_SHIFT_SECONDS,
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'NUMERIC_CEILING' })
     const agent: Agent = (await app.asStaff()).agent
     const requestedTo = NOMINAL_SHIFT_SECONDS + GATE_ROW_REQUESTED_DISCRETION_SECONDS
     const body = {
-      kind: 'correction',
+      kind: 'discretion',
       to_seconds: { seconds: requestedTo },
       reason_code_id: reasonCodeId,
       override_id: null,
       expected_version: record.version,
     }
 
-    const missingNote = await agent.put(`/api/attendance/${record.id}`).send({ ...body, note: null })
+    // THE ROW BD-B13 USED TO WALK, kept as its own assertion. It used to be a 422 for the
+    // missing NOTE while `kind: 'correction'` was still accepted; R8 retired that arm, so
+    // this refusal is now the arm itself: `PUT /attendance/{id}` has no payable target, and
+    // `correction` is not a kind this shape has. Asserted rather than dropped because BD-B13's
+    // claim («a numeric change to a total is governed») is only honest once it says WHICH
+    // request is refused, and a reader who sent the old body deserves a test that names it.
+    const retiredArm = await agent.put(`/api/attendance/${record.id}`).send({
+      kind: 'correction',
+      to_seconds: { seconds: requestedTo },
+      reason_code_id: reasonCodeId,
+      override_id: null,
+      expected_version: record.version,
+    })
+    expect(retiredArm.status, retiredArm.text).toBe(422)
+    expect(retiredArm.body.code).toBe('ValidationFailed')
+    expect(
+      retiredArm.body.message_en ?? '',
+      'the refusal names the retired arm, so a client that still sends it learns why',
+    ).toContain('"to_seconds"')
+    expect(
+      retiredArm.body.message_en ?? '',
+      'and it names the kinds that survived, so «send one of these instead» is answerable',
+    ).toContain('approved_reduction')
+
+    const missingNote = await postAdjustmentTo(agent, record.id, { ...body, note: null })
     expect(missingNote.status).toBe(422)
     expect(missingNote.body.code).toBe('ValidationFailed')
 
-    const aboveCeiling = await agent.put(`/api/attendance/${record.id}`).send({
+    const aboveCeiling = await postAdjustmentTo(agent, record.id, {
       ...body,
       note: 'طلب منح ساعة ونصف فوق وقت الجهاز المسجل',
     })
@@ -762,7 +879,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
     )
     expect(persisted.rows).toHaveLength(0)
 
-    const governed = await agent.put(`/api/attendance/${record.id}`).send({
+    const governed = await postAdjustmentTo(agent, record.id, {
       ...body,
       to_seconds: { seconds: NOMINAL_SHIFT_SECONDS + DISCRETION_SECONDS },
       note: 'نصف ساعة إضافية مبررة ضمن سقف التقدير المعتمد',
@@ -785,17 +902,23 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       entryDate: ENTRY_DATE,
       deviceSeconds: NOMINAL_SHIFT_SECONDS,
       sourceFlag: 'يدوي',
+      // R8: the base is the day's effective segment seconds ON EVERY ORIGIN — that is the
+      // sentence that supersedes PD-615 — so a `يدوي` day needs its segments too.
+      segmentSeconds: NOMINAL_SHIFT_SECONDS,
     })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MANUAL_RAISE' })
     const requestedTo = NOMINAL_SHIFT_SECONDS + GATE_ROW_REQUESTED_DISCRETION_SECONDS
+    const agent: Agent = (await app.asStaff()).agent
 
     // THE OLD ROW, KEPT AS ITS OWN ASSERTION: BD-B13 Delta 1 used to hold that a raise on
     // `يدوي` stayed a note-free `correction`, because PD-615/PD-270 read the `آلي/مصلح/مرحّل`
     // set as «only these are device-evidenced». PD-673 R8 SUPERSEDES that: the ceiling is
     // measured above the day's EFFECTIVE SEGMENT SECONDS on EVERY origin, so a raise is a
-    // `discretion` here too — and BR-16's note is required with it.
-    const withoutNote = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
-      kind: 'correction',
+    // `discretion` here too — and BR-16's note is required with it. The `correction` LABEL
+    // went with the arm: `POST /attendance/{id}/adjustments` takes only `discretion` and
+    // `approved_reduction`, because a correction of *what happened* is a segment change now.
+    const withoutNote = await postAdjustmentTo(agent, record.id, {
+      kind: 'discretion',
       to_seconds: { seconds: requestedTo },
       reason_code_id: reasonCodeId,
       note: null,
@@ -807,13 +930,16 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       'R8 — a raise on a typed origin is a discretion, so BR-16\'s note is mandatory on it too',
     ).toBe(422)
     expect(withoutNote.body.code).toBe('ValidationFailed')
-    expect(withoutNote.body.details?.field, 'the refusal names the field that is missing').toBe('note')
+    expect(
+      withoutNote.body.details?.fields?.some((field: { path: string }) => field.path === 'note'),
+      'the refusal names the field that is missing',
+    ).toBe(true)
 
     // WITH the note it is now governed, and the BR-16 CEILING bites on a `يدوي` origin — which
     // is the half of R8 that has no equivalent in the old row: PD-615 read this origin as
     // non-device-evidenced and applied no ceiling to it at all.
-    const overCeiling = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
-      kind: 'correction',
+    const overCeiling = await postAdjustmentTo(agent, record.id, {
+      kind: 'discretion',
       to_seconds: { seconds: requestedTo },
       reason_code_id: reasonCodeId,
       note: 'ساعة تقديرية على يوم مكتوب يدوياً',
@@ -831,11 +957,29 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
       'the resolved 1.0000 h ceiling from the seeded grace_policy',
     ).toEqual({ seconds: 3600 })
 
-    // UNDER the ceiling it lands, as a `discretion` — never as the `correction` the caller
-    // asked for. The arm is still accepted (deprecated); WS-F removes it.
-    const requestedToUnderCeiling = NOMINAL_SHIFT_SECONDS + 30 * 60
-    const withNote = await (await app.asStaff()).agent.put(`/api/attendance/${record.id}`).send({
+    // UNDER the ceiling it lands, as a `discretion` — and the `correction` the caller used to
+    // be able to ask for is REFUSED by name, which is what R8 replaced (the old comment here
+    // said «the arm is still accepted (deprecated); WS-F removes it» — WS-F has now landed
+    // and the answer is a refusal, not a silent re-labelling).
+    const retiredKind = await agent.put(`/api/attendance/${record.id}`).send({
       kind: 'correction',
+      in_at: '08:00',
+      out_at: '16:15',
+      reason_code_id: reasonCodeId,
+      note: 'ساعة تقديرية على يوم مكتوب يدوياً',
+      override_id: null,
+      expected_version: record.version,
+    })
+    expect(
+      retiredKind.status,
+      'R8: `correction` is not a kind the re-time body has — a change to WHAT HAPPENED is a ' +
+        'segment change, and the payable target moved to the adjustments endpoint',
+    ).toBe(422)
+    expect(retiredKind.body.code).toBe('ValidationFailed')
+
+    const requestedToUnderCeiling = NOMINAL_SHIFT_SECONDS + 30 * 60
+    const withNote = await postAdjustmentTo(agent, record.id, {
+      kind: 'discretion',
       to_seconds: { seconds: requestedToUnderCeiling },
       reason_code_id: reasonCodeId,
       note: 'نصف ساعة تقديرية على يوم مكتوب يدوياً',
@@ -845,7 +989,7 @@ describe('grace-vs-discretion — gate.md:56; PD-137, PD-138, PD-148', () => {
     expect(withNote.status, withNote.text).toBe(200)
     expect(
       withNote.body.adjustment.kind,
-      'R8 supersedes PD-615: the kind the caller sent is NOT the kind that is stored',
+      'R8 supersedes PD-615: the kind that gets stored is the one the endpoint decides on',
     ).toBe('discretion')
     const stored = await ownerPool().query<{ kind: string; to_seconds: number; note: string | null }>(
       'SELECT kind, to_seconds, note FROM attendance_adjustment WHERE attendance_record_id = $1',

@@ -46,8 +46,9 @@ import { manualWriteErrorMessage } from './manual-write-messages'
  *   **approved_reduction ↓** a cut, with a reason code and the approving person.
  *
  * The hours-only `correction` kind is NOT here. A correction of *what happened* is a SEGMENT
- * change and it happens on T-6 (R8); `PUT /attendance/{id}` (`useAdjust`) still exists for
- * T-1/T-2/T-3/T-16's cells, but this screen never calls it.
+ * change and it happens on T-6 (R8); `PUT /attendance/{id}` (`useAdjust`) is the retired arm
+ * T-1/T-2/T-3/T-16 have all left — every one of them posts R8's `POST /{id}/adjustments`
+ * instead, and this screen never calls the retired one either.
  *
  * The screen has no grid of its own — the record it adjusts, and the `expected_version` §2.15
  * demands, come from the DEPARTMENT GRID for the current month (`useGrid`): picking an
@@ -76,6 +77,10 @@ import { manualWriteErrorMessage } from './manual-write-messages'
 /** The trace can carry a rule-driven `grace` step — label it too. */
 const STEP_KIND_LABEL: Record<(typeof ADJUSTMENT_KINDS)[number], string> = {
   grace: 'سماح',
+  // PD-673 R8 retired `correction` as a WRITABLE kind, so it is no longer in the shared write
+  // labels — but rows written by the older screens are still evidence in this ledger, and the
+  // log must keep naming them in words.
+  correction: 'تصحيح',
   ...ADJUSTMENT_KIND_AR,
 }
 

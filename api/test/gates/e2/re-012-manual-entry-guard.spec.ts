@@ -15,12 +15,20 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * whole-batch case; `re-012-offline-sync-guard.spec.ts` owns the offline arm over the real
  * wire; `re-012-db-trigger-guard.spec.ts` owns the database backstop. This file is the one
  * place that proves the THREE `manual-entry.controller.ts` routes refuse up front.
+ *
+ * PD-673: every body below is stated in SEGMENTS — `segments[]` on the create, `in_at`/`out_at`
+ * on the adjustment — because the totals arm and `to_seconds` are gone from both routes (R8).
+ * What this file asserts is the PERIOD gate, never the body shape, so the swap changes only
+ * what the request says about the day (07:00–15:00 stands in for the 8 h the retired `seconds`
+ * bodies meant) and leaves the gate, its code and `details.year_month` as the subject.
  */
 
 const CLOSED_MONTH = P5_PERIOD_MAY
 const CLOSED_DATE = `${CLOSED_MONTH}-12`
 const OPEN_MONTH = '2026-06'
 const OPEN_DATE = `${OPEN_MONTH}-12`
+/** 8 h, the hours the retired `seconds: {seconds: 8 * 3600}` bodies meant (PD-673). */
+const EIGHT_HOUR_SEGMENT = [{ in_at: '07:00', out_at: '15:00' }]
 
 async function seedWorld(n: number, monthStatus: 'closed' | 'open' | 'proposed') {
   const org = await seedOrgFixture()
@@ -67,7 +75,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const res = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: CLOSED_DATE,
-      seconds: { seconds: 8 * 3600 },
+      segments: EIGHT_HOUR_SEGMENT,
       reason_code_id: reasonCodeId,
     })
     expect(res.status, res.text).toBe(409)
@@ -80,7 +88,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const res = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: OPEN_DATE,
-      seconds: { seconds: 8 * 3600 },
+      segments: EIGHT_HOUR_SEGMENT,
       reason_code_id: reasonCodeId,
     })
     expect(res.status, res.text).toBeLessThan(300)
@@ -91,7 +99,7 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
     const body = {
       contract_id: contract.id,
       entry_date: CLOSED_DATE,
-      seconds: { seconds: 8 * 3600 },
+      segments: EIGHT_HOUR_SEGMENT,
       reason_code_id: reasonCodeId,
     }
     const refused = await agent.post('/api/attendance/manual').send(body)
@@ -116,10 +124,17 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+      // PD-673 R1: an attended day IS its segments, so the fixture day carries one real
+      // `supervisor_typed` pair (`attendance-records.ts`'s own `segmentSeconds`). A totals
+      // row with no pair is not a day this schema holds after the cut-over, and the fixture
+      // refuses to build one — which is the point: the hours this file puts on a record are
+      // always hours somebody can name a clock for.
+      segmentSeconds: 28800,
     })
     const res = await agent.put(`/api/attendance/${record.id}`).send({
-      kind: 'correction',
-      to_seconds: { seconds: 7 * 3600 },
+      kind: 'repair',
+      in_at: '07:00',
+      out_at: '15:00',
       reason_code_id: reasonCodeId,
       expected_version: record.version,
     })
@@ -135,10 +150,17 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       entryDate: OPEN_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+      // PD-673 R1: an attended day IS its segments, so the fixture day carries one real
+      // `supervisor_typed` pair (`attendance-records.ts`'s own `segmentSeconds`). A totals
+      // row with no pair is not a day this schema holds after the cut-over, and the fixture
+      // refuses to build one — which is the point: the hours this file puts on a record are
+      // always hours somebody can name a clock for.
+      segmentSeconds: 28800,
     })
     const res = await agent.put(`/api/attendance/${record.id}`).send({
-      kind: 'correction',
-      to_seconds: { seconds: 7 * 3600 },
+      kind: 'repair',
+      in_at: '07:00',
+      out_at: '15:00',
       reason_code_id: reasonCodeId,
       expected_version: record.version,
     })
@@ -153,10 +175,17 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+      // PD-673 R1: an attended day IS its segments, so the fixture day carries one real
+      // `supervisor_typed` pair (`attendance-records.ts`'s own `segmentSeconds`). A totals
+      // row with no pair is not a day this schema holds after the cut-over, and the fixture
+      // refuses to build one — which is the point: the hours this file puts on a record are
+      // always hours somebody can name a clock for.
+      segmentSeconds: 28800,
     })
     const body = {
-      kind: 'correction',
-      to_seconds: { seconds: 7 * 3600 },
+      kind: 'repair',
+      in_at: '07:00',
+      out_at: '15:00',
       reason_code_id: reasonCodeId,
       expected_version: record.version,
     }
@@ -181,6 +210,12 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+      // PD-673 R1: an attended day IS its segments, so the fixture day carries one real
+      // `supervisor_typed` pair (`attendance-records.ts`'s own `segmentSeconds`). A totals
+      // row with no pair is not a day this schema holds after the cut-over, and the fixture
+      // refuses to build one — which is the point: the hours this file puts on a record are
+      // always hours somebody can name a clock for.
+      segmentSeconds: 28800,
     })
     const res = await agent.post(`/api/attendance/${record.id}/accept-out-of-roster`).send({})
     expect(res.status, res.text).toBe(409)
@@ -195,6 +230,12 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       entryDate: OPEN_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+      // PD-673 R1: an attended day IS its segments, so the fixture day carries one real
+      // `supervisor_typed` pair (`attendance-records.ts`'s own `segmentSeconds`). A totals
+      // row with no pair is not a day this schema holds after the cut-over, and the fixture
+      // refuses to build one — which is the point: the hours this file puts on a record are
+      // always hours somebody can name a clock for.
+      segmentSeconds: 28800,
     })
     const res = await agent.post(`/api/attendance/${record.id}/accept-out-of-roster`).send({})
     expect(res.status, res.text).toBeLessThan(300)
@@ -208,6 +249,12 @@ describe('RE-012/PD-565 — online manual entry, adjust, accept-out-of-roster re
       entryDate: CLOSED_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+      // PD-673 R1: an attended day IS its segments, so the fixture day carries one real
+      // `supervisor_typed` pair (`attendance-records.ts`'s own `segmentSeconds`). A totals
+      // row with no pair is not a day this schema holds after the cut-over, and the fixture
+      // refuses to build one — which is the point: the hours this file puts on a record are
+      // always hours somebody can name a clock for.
+      segmentSeconds: 28800,
     })
     const refused = await agent.post(`/api/attendance/${record.id}/accept-out-of-roster`).send({})
     expect(refused.status, refused.text).toBe(409)

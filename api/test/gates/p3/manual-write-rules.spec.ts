@@ -1,9 +1,11 @@
+import { ulid } from 'ulid'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
 import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedLookupsFixture, seedOrgFixture, seedPersonFixture, seedSiteGeoFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
+  ATTENDANCE_FIXTURE_ACTOR,
   seedAttendanceRecordFixture,
   seedImportBatchFixture,
   seedPunchEventsFixture,
@@ -19,6 +21,17 @@ const HOUR = 3_600
 const MANAGE = 'attendance.attendance_record.manage'
 const ADJUST = 'attendance.adjustment.create'
 
+/**
+ * PD-673 R5/WS-D: acceptance is «the submitted segments equal the server's fresh suggestion»,
+ * so the two accept cases below need the roster's own WINDOW, not a number. `seedRosterCover
+ * Fixture({ hours: 8 })` covers with `officeId`, whose window is 07:00→15:00
+ * (`p2/index.ts`'s `COVER_SHIFT_BY_HOURS` and its shift table). `FRESH_SUGGESTION` is that
+ * window verbatim; `STALE_SUGGESTION` is 7 h that is NOT it, which is what makes the second
+ * case a stale reference rather than a second acceptance.
+ */
+const FRESH_SUGGESTION = [{ in_at: '07:00', out_at: '15:00' }]
+const STALE_SUGGESTION = [{ in_at: '08:00', out_at: '15:00' }]
+
 type WriteBody = {
   record?: { id: string; source_flag: string; corrected?: boolean }
   adjustment?: { id: string; kind: string; from_seconds: { seconds: number }; to_seconds: { seconds: number } } | null
@@ -27,7 +40,9 @@ type WriteBody = {
    *  message is what tells them WHICH screen to go to next. */
   message_ar?: string
   details?: {
-    fields?: Array<{ path: string }>
+    /** PD-673: `code` and `message_en` are what say WHICH arm was retired, so a refusal
+     *  witness asserts them and not only the `path`. */
+    fields?: Array<{ path: string; code?: string; message_en?: string }>
     other_contract_id?: string
     other_interval?: { in_at: string; out_at: string }
     /** R7: the origin of the segment the write collided with, on a `DeviceSegmentExists`. */
@@ -127,6 +142,81 @@ async function seedAutomaticPair(
   return pair.id
 }
 
+/**
+ * PD-673 R1/D5: an attended day is ONE OR MORE COMPLETE SEGMENTS, so a seeded record whose
+ * hours are meant to be a real attended day needs a real segment on it — 1150's
+ * `attendance_record_has_effective_segment` refuses a post-cut-over record with none, and the
+ * fixture's `segmentSeconds` is the ordinary way to give it one.
+ *
+ * This helper is for the two cases below that `segmentSeconds` CANNOT express, because both
+ * are about WHICH segment a write reaches: that option always ends the pair at 20:00, and in
+ * these two the window has to sit clear of the hours under test or the segment the case is
+ * about would be reported first. The columns are the fixture's own
+ * (`attendance-records.ts:433-446`), including the `accepted_by`/`accepted_at` that 1150's
+ * `punch_pair_acceptance_is_recorded` requires of a `supervisor_typed` origin.
+ */
+/**
+ * PD-673 §19, and the same `withCutover` idiom `gates/inout/segment-schema-wsb.spec.ts:43`
+ * uses: a LEGACY `times_unknown` row is not a thing the ordinary fixture can build at an
+ * unknown cut-over, it is a thing to build at a date the gate has not reached. The gate is ONE
+ * ROW of data shared by every case in the suite, so it is restored in a `finally` — a leaked
+ * one would silently disarm 1150's two triggers for whatever ran next.
+ */
+async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
+  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
+    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
+  )
+  const previous = rows[0]?.segments_required_from ?? null
+  // AN UPSERT, NOT AN UPDATE, for `segment-schema-wsb.spec.ts`'s own stated reason: the
+  // harness truncates the seeded tables between files, and this table's ONE row is data.
+  await ownerPool().query(
+    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
+     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
+    [day],
+  )
+  try {
+    return await run()
+  } finally {
+    await ownerPool().query(
+      'UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id',
+      [previous],
+    )
+  }
+}
+
+async function seedTypedSegment(
+  personId: string,
+  contractId: string,
+  entryDate: string,
+  inAt: string,
+  outAt: string,
+): Promise<string> {
+  const { rows: entRows } = await ownerPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM employment_contract WHERE id = $1',
+    [contractId],
+  )
+  const legalEntityId = entRows[0]?.legal_entity_id
+  if (!legalEntityId) throw new Error(`no employment_contract ${contractId} to attribute a typed segment to`)
+  const { rows: userRows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+    [legalEntityId],
+  )
+  const acceptedBy = userRows[0]?.id
+  if (!acceptedBy) throw new Error(`no user_account in legal entity ${legalEntityId} to accept a typed segment`)
+  const pairId = ulid()
+  await ownerPool().query(
+    `INSERT INTO punch_pair
+       (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
+        in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+        person_id, employment_contract_id, reason_code_id, note, created_by, accepted_by, accepted_at)
+     VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date,
+             EXTRACT(EPOCH FROM ($4::timestamptz - $3::timestamptz))::int,
+             'manual', 'supervisor_typed', 'manual', $6, $7, NULL, NULL, $8, $9, now())`,
+    [pairId, legalEntityId, inAt, outAt, entryDate, personId, contractId, ATTENDANCE_FIXTURE_ACTOR, acceptedBy],
+  )
+  return pairId
+}
+
 describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
   let app: TestApp
 
@@ -205,9 +295,16 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     )
     expect(classifications[0]?.count).toBe(1)
 
+    // PD-673 R8: the payable-target arm is gone from this route, so «the day now pays 8 h»
+    // is said as the TIMES that make it 8 h — a from-to correction from the created
+    // 08:00–17:00 (9 h) to 08:00–16:00. `kind: 'repair'` is the label R8 leaves on a
+    // correction of what happened, and it is in `record.corrected`'s own set
+    // (`manual-entry.service.ts:187`), so the flag this case asserts still means «a human
+    // re-stated this day».
     const adjusted = await agent.put(`/api/attendance/${recordId}`).send({
-      kind: 'correction',
-      to_seconds: { seconds: 8 * HOUR },
+      kind: 'repair',
+      in_at: '08:00',
+      out_at: '16:00',
       reason_code_id: reasonCodeId,
       note: null,
       override_id: null,
@@ -215,6 +312,14 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     })
     expect(adjusted.status, adjusted.text).toBe(200)
     expect((adjusted.body as WriteBody).record?.corrected).toBe(true)
+    const { rows: historyRows } = await ownerPool().query<{ kind: string; from_seconds: number; to_seconds: number }>(
+      'SELECT kind, from_seconds, to_seconds FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [recordId],
+    )
+    // PD-619: the from-to arm writes a NEUTRAL history row (from = to = the composed figure),
+    // so the fold cannot pay the correction twice — and R8 names the row `repair`.
+    expect(historyRows).toHaveLength(1)
+    expect(historyRows[0]).toMatchObject({ kind: 'repair', from_seconds: 8 * HOUR, to_seconds: 8 * HOUR })
     const { rows: adjustAudits } = await ownerPool().query<{
       actor_id: string
       reason: string | null
@@ -235,7 +340,20 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       reason_code_id: reasonCodeId,
     })
     expect(adjustAudits[0]?.before).toBeTruthy()
-    expect(adjustAudits[0]?.after).toMatchObject({ channel: 'grid', kind: 'correction' })
+    // PD-673 R8: the retired `kind` label is gone from this route's audit, and what replaced
+    // it is STRONGER evidence — the audit now carries the before/after CLOCK INSTANTS, which
+    // is the whole difference between «the hours moved» and «the day now says 08:00–16:00».
+    expect(adjustAudits[0]?.after).toMatchObject({ channel: 'grid', device_seconds: 8 * HOUR })
+    const { rows: afterClocks } = await ownerPool().query<{ in_at: Date; out_at: Date }>(
+      'SELECT manual_in_at AS in_at, manual_out_at AS out_at FROM attendance_record WHERE id = $1',
+      [recordId],
+    )
+    expect(afterClocks[0]?.in_at.toISOString()).toBe(
+      new Date(`${ENTRY_DATE}T08:00:00+03:00`).toISOString(),
+    )
+    expect(afterClocks[0]?.out_at.toISOString()).toBe(
+      new Date(`${ENTRY_DATE}T16:00:00+03:00`).toISOString(),
+    )
 
     // Payroll visibility is asserted through the production reader, not a hand-written query:
     // api/src/money/payroll/run/inputs.ts:1201 `readPayrollInputs`.
@@ -261,35 +379,54 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const recordId = (created.body as WriteBody).record?.id
     expect(recordId).toBeTruthy()
     const changed = await agent.put(`/api/attendance/${recordId}`).send({
-      kind: 'correction', in_at: '08:00', out_at: '16:00',
+      kind: 'repair', in_at: '08:00', out_at: '16:00',
       reason_code_id: reasonCodeId, note: null, override_id: null, expected_version: 1,
     })
     expect(changed.status, changed.text).toBe(200)
+    // PD-673 R8: the `kind` on this row is `repair` now — `correction` is retired for new rows
+    // because a correction of WHAT HAPPENED is a segment change, and this is one.
     expect((changed.body as WriteBody).adjustment).toMatchObject({
-      kind: 'correction', from_seconds: { seconds: 8 * HOUR }, to_seconds: { seconds: 8 * HOUR },
+      kind: 'repair', from_seconds: { seconds: 8 * HOUR }, to_seconds: { seconds: 8 * HOUR },
     })
   })
 
-  it('stores a totals-only create as times_unknown', async () => {
+  it('REFUSES a totals-only create with 422: attendance is segments, so a day sum alone is not a day (PD-673 R1/R4)', async () => {
     await seedPayrollRuleLayer()
     const contract = await seedContractFixture()
     if (contract.departmentId === null) throw new Error('manual rule fixture: contract needs a department')
     await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MAA_TOTALS_ONLY' })
     const { agent } = await app.asStaff()
+    // The retired arm, sent exactly as PD-140's contract taught clients to send it: the whole
+    // point of this case is that a client that has NOT been rebuilt gets a refusal, not a write.
     const response = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: ENTRY_DATE,
       seconds: { seconds: 8 * HOUR },
       reason_code_id: reasonCodeId,
     })
-    expect(response.status, response.text).toBe(201)
-    const recordId = (response.body as WriteBody).record?.id
-    const { rows } = await ownerPool().query<{ times_unknown: boolean; manual_in_at: Date | null; punch_pair_id: string | null }>(
-      'SELECT times_unknown, manual_in_at, punch_pair_id FROM attendance_record WHERE id = $1',
-      [recordId],
+    // PD-673 R4: this arm is no longer a second write path, it is not a request. The rule it
+    // used to assert — «a totals-only create stores times_unknown» — described a product
+    // behaviour the model removed, so the case is kept as the REFUSAL of that arm: the
+    // operator who types 8 h into a cell is told the field is gone, and the day is left blank
+    // rather than written as a row with no clock behind it.
+    expect(response.status, response.text).toBe(422)
+    expect((response.body as WriteBody).code).toBe('ValidationFailed')
+    const fields = (response.body as WriteBody).details?.fields ?? []
+    expect(
+      fields.some((f) => f.code === 'unrecognized_keys' && (f.message_en ?? '').includes('seconds')),
+      `the refusal must name the RETIRED arm, and it does: ${JSON.stringify(fields)}`,
+    ).toBe(true)
+    expect(
+      fields.some((f) => f.path === 'segments' && (f.message_en ?? '').includes('segments')),
+      'and the arm that replaced it — a client is told what to type, not only that it was wrong',
+    ).toBe(true)
+    expect(await countRecords(contract.id, ENTRY_DATE), 'a refused body writes no record').toBe(0)
+    const { rows: pairs } = await ownerPool().query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM punch_pair WHERE employment_contract_id = $1 AND entry_date = $2::date',
+      [contract.id, ENTRY_DATE],
     )
-    expect(rows[0]).toMatchObject({ times_unknown: true, manual_in_at: null, punch_pair_id: null })
+    expect(pairs[0]?.count, 'and no segment — a day sum is not a shift').toBe(0)
   })
 
   it('refuses dates outside the contract window and suspended contracts before writing', async () => {
@@ -304,7 +441,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       const response = await agent.post('/api/attendance/manual').send({
         contract_id: contract.id,
         entry_date: date,
-        seconds: { seconds: 8 * HOUR },
+        segments: [{ in_at: '08:00', out_at: '16:00' }],
         reason_code_id: reasonCodeId,
       })
       expect(response.status, response.text).toBe(422)
@@ -324,7 +461,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const closed = await agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: ENTRY_DATE,
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       reason_code_id: reasonCodeId,
     })
     expect(closed.status, closed.text).toBe(409)
@@ -341,11 +478,14 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       entryDate: '2026-09-10',
       deviceSeconds: 8 * HOUR,
       payableSeconds: 8 * HOUR,
+      // R1/D5: 8 h of a day is a segment, not a number. Sized to the hours the case states, so
+      // the effective segment sum and the record's own seconds agree.
+      segmentSeconds: 8 * HOUR,
     })
     const duplicate = await agent.post('/api/attendance/manual').send({
       contract_id: duplicateContract.id,
       entry_date: '2026-09-10',
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       reason_code_id: reasonCodeId,
     })
     expect(duplicate.status, duplicate.text).toBe(409)
@@ -365,6 +505,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       sourceFlag: 'يدوي',
       manualInAt: `${ENTRY_DATE}T08:00:00+03:00`,
       manualOutAt: `${ENTRY_DATE}T17:00:00+03:00`,
+      segmentSeconds: 9 * HOUR,
     })
     const { agent } = await app.asStaff()
     const overlap = await agent.post('/api/attendance/manual').send({
@@ -378,21 +519,27 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     expect((overlap.body as WriteBody).code).toBe('AttendanceOverlap')
     expect(await countRecords(world.contractBId, ENTRY_DATE)).toBe(0)
 
-    // A totals-only record has no interval to overlap, but its payable hours still count
-    // toward the person's shared day total across both contracts.
+    // A record with no interval to overlap still counts its payable hours toward the person's
+    // shared day total across both contracts. PD-673 R1/D5: the product no longer writes such
+    // a row — an attended day is segments now — but the DAY-SUM over that shape is exactly
+    // what the backfill-era rows still do, so the row is built LEGACY (§19): at a day the
+    // cut-over has not reached, which is the only shape in which `times_unknown = true` is a
+    // fact rather than a request 1150's `attendance_record_refuses_times_unknown` refuses.
     const totalsDate = '2026-08-25'
-    await seedAttendanceRecordFixture({
-      employmentContractId: world.contractAId,
-      departmentId: world.departmentId,
-      entryDate: totalsDate,
-      deviceSeconds: 13 * HOUR,
-      payableSeconds: 13 * HOUR,
-      timesUnknown: true,
-    })
+    await withLegacyGate('2026-08-27', () =>
+      seedAttendanceRecordFixture({
+        employmentContractId: world.contractAId,
+        departmentId: world.departmentId,
+        entryDate: totalsDate,
+        deviceSeconds: 13 * HOUR,
+        payableSeconds: 13 * HOUR,
+        timesUnknown: true,
+      }),
+    )
     const overDay = await agent.post('/api/attendance/manual').send({
       contract_id: world.contractBId,
       entry_date: totalsDate,
-      seconds: { seconds: 12 * HOUR },
+      segments: [{ in_at: '05:00', out_at: '17:00' }],
       reason_code_id: reasonCodeId,
     })
     expect(overDay.status, overDay.text).toBe(422)
@@ -412,6 +559,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       sourceFlag: 'يدوي',
       manualInAt: '2026-08-24T22:00:00+03:00',
       manualOutAt: '2026-08-25T06:00:00+03:00',
+      segmentSeconds: 8 * HOUR,
     })
     const { agent } = await app.asStaff()
     const response = await agent.post('/api/attendance/manual').send({
@@ -476,7 +624,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       // from-to is refused 409 with the T-6 message — and the device pair is left completely
       // alone, because a refused write must not have moved anything on its way out.
       const response = await agent.put(`/api/attendance/${record.id}`).send({
-        kind: 'correction',
+        kind: 'repair',
         in_at: item.correctedIn,
         out_at: item.correctedOut,
         reason_code_id: reasonCodeId,
@@ -556,7 +704,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const { agent } = await app.asStaff()
 
     const response = await agent.put(`/api/attendance/${record.id}`).send({
-      kind: 'correction',
+      kind: 'repair',
       in_at: '05:00',
       out_at: '13:00',
       reason_code_id: reasonCodeId,
@@ -623,6 +771,17 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       manualInAt: '2026-08-27T15:00:00+03:00',
       manualOutAt: '2026-08-27T18:00:00+03:00',
     })
+    // PD-673 R1/D5: a record whose hours are a MANUAL interval still needs an effective segment
+    // of its own on that day. 15:30–18:00 is inside the record's own clock, and it is placed
+    // there rather than at 15:00 for one reason: the read orders candidates by `in_at, contract_id`
+    // (`manual-write-rules.ts:344`), and a segment starting at the same instant as the record's
+    // manual interval would be a coin toss for `LIMIT 1`. Starting half an hour later keeps the
+    // RECORD the answer this case asserts, and keeps clear of contract A's 18:00–20:00 device
+    // pair so 1151's no-overlap constraint holds.
+    await seedTypedSegment(
+      world.personId, world.contractBId, '2026-08-27',
+      '2026-08-27T15:30:00+03:00', '2026-08-27T18:00:00+03:00',
+    )
     const manualTarget = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
       departmentId: world.departmentId,
@@ -632,7 +791,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       sourceFlag: 'آلي',
     })
     const manualOverlap = await agent.put(`/api/attendance/${manualTarget.id}`).send({
-      kind: 'correction', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
+      kind: 'repair', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
       note: null, override_id: null, expected_version: manualTarget.version,
     })
     expect(manualOverlap.status, manualOverlap.text).toBe(409)
@@ -652,7 +811,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     // corrected day itself is no longer exempted from the overlap check and would be reported
     // first (the read orders by `in_at`), masking the next-day segment this test exists to
     // prove is still counted. The corrected day therefore carries a record with hours but no
-    // interval, which is exactly the shape that leaves the next-day pair as the only candidate.
+    // DEVICE interval, which is what leaves the next-day pair as the only device candidate.
     await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-29', '2026-08-29T00:00:00+03:00', '2026-08-29T03:00:00+03:00')
     const target = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
@@ -662,9 +821,17 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       payableSeconds: 8 * HOUR,
       sourceFlag: 'آلي',
     })
+    // PD-673 R1/D5: …and it does need an effective segment, or the schema refuses to hold the
+    // day at all. 02:00–04:00 is placed BEFORE the correction's own hours (08:00 → 00:30) for
+    // exactly the reason the device pair is absent: a segment the correction reaches would be
+    // ordered first and become the answer, and the answer this case wants is the 08-29 pair.
+    await seedTypedSegment(
+      world.personId, world.contractAId, '2026-08-28',
+      '2026-08-28T02:00:00+03:00', '2026-08-28T04:00:00+03:00',
+    )
     const { agent } = await app.asStaff()
     const response = await agent.put(`/api/attendance/${target.id}`).send({
-      kind: 'correction', in_at: '08:00', out_at: '00:30', reason_code_id: reasonCodeId,
+      kind: 'repair', in_at: '08:00', out_at: '00:30', reason_code_id: reasonCodeId,
       note: null, override_id: null, expected_version: target.version,
     })
     expect(response.status, response.text).toBe(409)
@@ -686,7 +853,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const missing = await missingReason.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: ENTRY_DATE,
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
     })
     expect(missing.status, missing.text).toBe(422)
     expect((missing.body as WriteBody).details?.fields).toEqual(
@@ -697,7 +864,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const wrongDomain = await missingReason.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-08-21',
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       reason_code_id: wrongDomainId,
     })
     expect(wrongDomain.status, wrongDomain.text).toBe(422)
@@ -707,7 +874,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const retired = await missingReason.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-08-22',
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       reason_code_id: retiredId,
     })
     expect(retired.status, retired.text).toBe(422)
@@ -716,7 +883,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const noNote = await missingReason.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-08-23',
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       reason_code_id: noteRequiredId,
     })
     expect(noNote.status, noNote.text).toBe(422)
@@ -726,7 +893,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const accepted = await missingReason.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: freshDate,
-      seconds: { seconds: 8 * HOUR },
+      segments: FRESH_SUGGESTION,
       suggested_seconds: { seconds: 8 * HOUR },
       accepted_suggestion: true,
     })
@@ -736,7 +903,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const stale = await missingReason.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-08-26',
-      seconds: { seconds: 7 * HOUR },
+      segments: STALE_SUGGESTION,
       suggested_seconds: { seconds: 8 * HOUR },
       accepted_suggestion: true,
     })
@@ -878,6 +1045,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       entryDate: ENTRY_DATE,
       deviceSeconds: 8 * HOUR,
       payableSeconds: 8 * HOUR,
+      segmentSeconds: 8 * HOUR,
     })
     const outsideOrg = await seedOrgFixture({ n: 2 })
     const outsideContract = await seedContractFixture({ n: 2, orgN: 2 })
@@ -905,15 +1073,16 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const create = await scoped.post('/api/attendance/manual').send({
       contract_id: target.id,
       entry_date: '2026-08-21',
-      seconds: { seconds: 8 * HOUR },
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       reason_code_id: reasonCodeId,
     })
     expect(create.status, create.text).toBe(404)
     expect(await countRecords(target.id, '2026-08-21')).toBe(0)
 
     const adjust = await scoped.put(`/api/attendance/${record.id}`).send({
-      kind: 'correction',
-      to_seconds: { seconds: 8 * HOUR },
+      kind: 'repair',
+      in_at: '08:00',
+      out_at: '16:00',
       reason_code_id: reasonCodeId,
       note: null,
       override_id: null,
@@ -938,7 +1107,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       const foreignCreate = await foreign.agent.post('/api/attendance/manual').send({
         contract_id: target.id,
         entry_date: '2026-08-22',
-        seconds: { seconds: 8 * HOUR },
+        segments: [{ in_at: '08:00', out_at: '16:00' }],
         reason_code_id: reasonCodeId,
       })
       expect(foreignCreate.status, foreignCreate.text).toBe(404)

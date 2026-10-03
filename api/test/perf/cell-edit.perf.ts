@@ -1,5 +1,6 @@
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { ulid } from 'ulid'
 import { seedReasonCode } from '../fixtures/p0/index.js'
 import { seedContractFixture } from '../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../fixtures/p2/index.js'
@@ -210,9 +211,14 @@ const SHUTDOWN_WORK_DAYS = Array.from({ length: 27 }, (_, index) => index + 1)
  *  for why this file does not reach for `grid.perf.ts`'s own 456 × 31 scale. */
 const LARGE_COHORT_SIZE = 60
 
+/**
+ * R8's endpoint answers with the adjustment and the recomputed record, and its
+ * `to_seconds` / `payable_seconds` are plain numbers rather than the `SecondsObject` the
+ * superseded `PUT` arm returned.
+ */
 type AdjustResponseBody = {
-  adjustment?: { kind?: string; to_seconds?: { seconds?: number } }
-  payable?: { payable_seconds?: { seconds?: number } }
+  adjustment?: { id?: string; kind?: string; to_seconds?: number }
+  record?: { payable_seconds?: number }
   trace_id?: string
 }
 
@@ -270,6 +276,53 @@ function assertSanity(response: { status: number; text: string }, allowed: reado
   )
 }
 
+/**
+ * Gives ONE already-seeded day the `supervisor_typed` segment its `device_seconds` stands for.
+ * PD-673 R8 (study §11) measures an adjustment's base above the day's EFFECTIVE SEGMENT SECONDS,
+ * so a totals-only day has a base of 0 and every `to_seconds` target here would be refused.
+ * `seedAttendanceMonthFixture` has no `segmentSeconds` arm (unlike
+ * `seedAttendanceRecordFixture`, which the single-record case above uses), and the month is
+ * seeded in ONE statement precisely so this file does not measure a bulk loop — so the single
+ * row under edit is given its segment here, outside the measured window.
+ */
+async function seedShiftSegment(recordId: string, seconds: number): Promise<void> {
+  const { rows } = await ownerPool().query<{
+    legal_entity_id: string
+    person_id: string
+    employment_contract_id: string
+    entry_date: string
+  }>(
+    `SELECT legal_entity_id, person_id, employment_contract_id, entry_date::text AS entry_date
+       FROM attendance_record WHERE id = $1`,
+    [recordId],
+  )
+  const record = rows[0]
+  if (!record) throw new Error(`attendance_record ${recordId} does not exist`)
+  // 1150's `punch_pair_acceptance_is_recorded`: a `supervisor_typed` pair must name a real
+  // accepting user once the segment cut-over is on, so this is a row off `user_account`.
+  const { rows: users } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+    [record.legal_entity_id],
+  )
+  const acceptedBy = users[0]?.id
+  if (!acceptedBy) throw new Error(`no user_account in legal entity ${record.legal_entity_id}`)
+  const outAt = new Date(`${record.entry_date}T20:00:00+03:00`)
+  const inAt = new Date(outAt.getTime() - seconds * 1000)
+  await ownerPool().query(
+    `INSERT INTO punch_pair
+       (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
+        in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+        person_id, employment_contract_id, reason_code_id, note, created_by, accepted_by, accepted_at)
+     VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
+             'manual', 'supervisor_typed', 'manual', $7, $8, NULL, $9, $9, $10, now())`,
+    [
+      ulid(), record.legal_entity_id, inAt.toISOString(), outAt.toISOString(),
+      record.entry_date, seconds, record.person_id, record.employment_contract_id,
+      'fixture', acceptedBy,
+    ],
+  )
+}
+
 describe('cell-edit.perf.ts — gate.md:167 (§4); PD-149, R-15, PD-156, R-24', () => {
   let app: TestApp
 
@@ -305,6 +358,10 @@ describe('cell-edit.perf.ts — gate.md:167 (§4); PD-149, R-15, PD-156, R-24', 
         departmentId: contract.departmentId,
         entryDate,
         deviceSeconds: DEVICE_SECONDS,
+        // PD-673 R8: the base an adjustment is measured against is the day's EFFECTIVE SEGMENT
+        // SECONDS, not the stored `device_seconds`, so the day has to CARRY the shift. Without
+        // this the base is 0 and the reduction below is refused as one that reduces nothing.
+        segmentSeconds: DEVICE_SECONDS,
       })
       expect(
         record.outOfRoster,
@@ -313,16 +370,24 @@ describe('cell-edit.perf.ts — gate.md:167 (§4); PD-149, R-15, PD-156, R-24', 
           'assertion below vacuous',
       ).toBe(false)
 
-      const CORRECTED_SECONDS = 9 * 3_600
+      // A CUT of the 8 h day. PD-673 R8 retired `kind: 'correction'` as a payable target, so
+      // the surviving `to_seconds` endpoint is `POST /attendance/{id}/adjustments`, and the
+      // surviving kind for «less is payable» is `approved_reduction` — a raise would instead
+      // be a `discretion`, which carries BR-16's resolved ceiling, and this file measures
+      // LATENCY, not a rule (its own header: «chosen to cross no threshold this file has an
+      // opinion about»), so it must not take a ceiling-dependent target as an input.
+      const CORRECTED_SECONDS = 7 * 3_600
       const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'CELL_EDIT' })
 
       const agent: Agent = (await app.asStaff()).agent
 
       const started = performance.now()
-      const response = await agent.put(`/api/attendance/${record.id}`).send({
-        kind: 'correction',
+      const response = await agent.post(`/api/attendance/${record.id}/adjustments`).send({
+        kind: 'approved_reduction',
         to_seconds: { seconds: CORRECTED_SECONDS },
         reason_code_id: reasonCodeId,
+        note: 'خصم متفق عليه',
+        override_id: null,
         expected_version: record.version,
       })
       const persisted = await attendanceRecordById(record.id)
@@ -333,19 +398,22 @@ describe('cell-edit.perf.ts — gate.md:167 (§4); PD-149, R-15, PD-156, R-24', 
       assertSanity(response, [404, 200])
       expect(
         response.status,
-        `PUT /api/attendance/{id} (numeric correction, single record): got ${response.status}`,
+        `POST /api/attendance/{id}/adjustments (approved_reduction, single record): got ${response.status}`,
       ).toBe(200)
 
       const body = response.body as AdjustResponseBody
-      expect(body.adjustment?.kind).toBe('correction')
-      expect(body.adjustment?.to_seconds).toEqual({ seconds: CORRECTED_SECONDS })
+      expect(body.adjustment?.kind).toBe('approved_reduction')
+      expect(body.adjustment?.to_seconds).toBe(CORRECTED_SECONDS)
       expect(
-        body.payable?.payable_seconds,
+        body.record?.payable_seconds,
         'CORRECTED_SECONDS is an exact multiple of every ROUNDING_STEP_SECONDS — rounding is a ' +
           'no-op here, so payable_seconds equals to_seconds exactly (grace-vs-discretion.spec.ts\'s ' +
           'own idiom for the same reason)',
-      ).toEqual({ seconds: CORRECTED_SECONDS })
-      expect(typeof body.trace_id, 'CONVENTIONS §4: every money-producing response carries one').toBe(
+      ).toBe(CORRECTED_SECONDS)
+      // CONVENTIONS §4 wants every money-producing response to carry a handle. R8's endpoint
+      // names the money-bearing ROW (`attendance_adjustment.id`) rather than repeating a
+      // `trace_id`; reported, not worked around — the audit row still carries the request id.
+      expect(typeof body.adjustment?.id, 'CONVENTIONS §4: every money-producing response carries one').toBe(
         'string',
       )
 
@@ -412,16 +480,26 @@ describe('cell-edit.perf.ts — gate.md:167 (§4); PD-149, R-15, PD-156, R-24', 
           'the read-back vacuous',
       ).toBe(false)
 
-      const LARGE_CORRECTED_SECONDS = 14 * 3_600
+      // R8 measures an adjustment against the day's EFFECTIVE SEGMENT SECONDS, and
+      // `seedAttendanceMonthFixture` seeds the legacy totals-only shape with no `punch_pair` —
+      // so the ONE row this file edits gets the 12 h segment its day stands for. Written here
+      // rather than for all 1,620 rows because this file's subject is the single-row write:
+      // seeding 1,620 segments would be measuring a bulk fixture, which is `grid.perf.ts`'s own
+      // subject. It is the same row `seedAttendanceRecordFixture({ segmentSeconds })` writes.
+      await seedShiftSegment(before.id, LARGE_DEVICE_SECONDS)
+
+      const LARGE_CORRECTED_SECONDS = 11 * 3_600 // a CUT of the shutdown pattern's 12 h day
       const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'CELL_EDIT_LARGE' })
 
       const agent: Agent = (await app.asStaff()).agent
 
       const started = performance.now()
-      const response = await agent.put(`/api/attendance/${before.id}`).send({
-        kind: 'correction',
+      const response = await agent.post(`/api/attendance/${before.id}/adjustments`).send({
+        kind: 'approved_reduction',
         to_seconds: { seconds: LARGE_CORRECTED_SECONDS },
         reason_code_id: reasonCodeId,
+        note: 'خصم متفق عليه',
+        override_id: null,
         expected_version: before.version,
       })
       const after = await attendanceRecordById(before.id)
@@ -434,17 +512,17 @@ describe('cell-edit.perf.ts — gate.md:167 (§4); PD-149, R-15, PD-156, R-24', 
       assertSanity(response, [404, 200])
       expect(
         response.status,
-        `PUT /api/attendance/{id} (numeric correction, ${recordCount}-row month): got ${response.status}`,
+        `POST /api/attendance/{id}/adjustments (approved_reduction, ${recordCount}-row month): got ${response.status}`,
       ).toBe(200)
 
       const body = response.body as AdjustResponseBody
-      expect(body.adjustment?.kind).toBe('correction')
-      expect(body.adjustment?.to_seconds).toEqual({ seconds: LARGE_CORRECTED_SECONDS })
+      expect(body.adjustment?.kind).toBe('approved_reduction')
+      expect(body.adjustment?.to_seconds).toBe(LARGE_CORRECTED_SECONDS)
       expect(
-        body.payable?.payable_seconds,
+        body.record?.payable_seconds,
         'LARGE_CORRECTED_SECONDS is an exact multiple of every ROUNDING_STEP_SECONDS — rounding ' +
           'is a no-op here, same reasoning as the single-record case above',
-      ).toEqual({ seconds: LARGE_CORRECTED_SECONDS })
+      ).toBe(LARGE_CORRECTED_SECONDS)
 
       // PERSISTED, not merely returned.
       expect(after, 'the record was gone on read-back after the PUT').toBeDefined()

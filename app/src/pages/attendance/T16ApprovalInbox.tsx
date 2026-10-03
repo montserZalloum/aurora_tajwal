@@ -4,7 +4,7 @@ import { CheckCheck, Inbox, MoonStar, Pencil, Plus, Send, Trash2, XCircle } from
 import { Hours, putRecordSegmentsSchema } from '@tajwal/contracts'
 import type { ApprovalInboxRow, DailySheetWorkerApprovalRow } from '@tajwal/contracts'
 import { useMe } from '../../api/auth'
-import { useAdjust, usePutRecordSegments } from '../../api/attendance'
+import { usePutRecordSegments } from '../../api/attendance'
 import {
   useApprovalAct,
   useApprovalBatch,
@@ -19,11 +19,9 @@ import {
 import type { ApiError } from '../../api/client'
 import { dayOfWeekAr, fmtDate, fmtDateTime } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
-import { parseHoursDraft } from './hours-draft'
 import { ApprovalPath } from '../../ui/ApprovalPath'
 import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
-import { AttendanceAdjustmentDialog } from '../../ui/AttendanceAdjustmentDialog'
 import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
 import { Callout, Card } from '../../ui/Card'
@@ -158,7 +156,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [rejectReasonId, setRejectReasonId] = useState('')
   const [rejectNote, setRejectNote] = useState('')
   const [editingWorker, setEditingWorker] = useState<DailySheetWorkerApprovalRow | null>(null)
-  const [editHours, setEditHours] = useState('')
   const [editSegments, setEditSegments] = useState<SegmentDraft[]>([])
   const [editReasonId, setEditReasonId] = useState('')
   const [editNote, setEditNote] = useState('')
@@ -199,7 +196,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const approve = useApprovalAct()
   const reject = useApprovalReject()
   const batch = useApprovalBatch()
-  const adjust = useAdjust()
   const putSegments = usePutRecordSegments()
 
   useEffect(() => {
@@ -215,13 +211,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const reasonRows = reasons.data?.rows ?? []
   const correctionReasonRows = correctionReasons.data?.rows ?? []
   /**
-   * WHICH EDITOR, decided by the day and by nothing else (PD-673 R1). A row that carries
-   * segments is corrected as SEGMENTS — a clock pair per period — because a correction of what
-   * happened is a change of times, and a decimal-hours box cannot say WHICH time moved. A row
-   * with no segments is a legacy totals-only capture (PD-126), which has real hours and no IN
-   * to edit, so it keeps the hours box. Guessing either way would invent a claim.
+   * WHICH EDITOR, decided by the day and by nothing else (PD-673 R1). A RETURNED sheet is
+   * corrected as SEGMENTS — a clock pair per period — on every row that can be corrected, because
+   * a correction of what happened is a change of times and a decimal-hours box cannot say WHICH
+   * time moved (R8). A legacy totals-only row (PD-126) has real hours and no clocks, so the editor
+   * offers it the one EMPTY pair it never got: saving segments converts the record in place (R4,
+   * study §18.3), which is the same act T-1 un-hides on a legacy cell. Guessing either way would
+   * invent a claim.
+   *
+   * R9 is the one row that opens NOTHING: an exempt contract-day is not measured by the clock, so
+   * a clock pair on it would be a claim the contract cannot make.
    */
-  const editingHasSegments = (editingWorker?.segments.length ?? 0) > 0
+  const editingExempt = editingWorker?.contract_exempt === true
   const canSaveSegments = editReasonId !== '' && editSegments.some(isDraftComplete)
   const selectedRejectReason = reasonRows.find((reason) => reason.id === rejectReasonId)
   const noteRequired = selectedRejectReason?.requires_note === true
@@ -314,11 +315,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function openWorkerEdit(row: DailySheetWorkerApprovalRow) {
+    // R9: an exempt contract-day has no attendance to correct, so it is not offered an editor.
+    if (row.contract_exempt) return
     setEditingWorker(row)
-    setEditSegments(row.segments.map(draftOfSegment))
-    // The legacy box is prefilled with the server's own seconds read back as hours — never a
-    // float division, and never blank, so saving an unchanged row is a no-op rather than a zero.
-    setEditHours(row.segments.length > 0 ? '' : hoursText(row.payable_seconds))
+    // R1/R4: the day as it stands — its own segments, or ONE EMPTY PAIR for a legacy totals-only
+    // row, whose hours are real and whose clocks were never captured. Saving that pair is the
+    // conversion R4 allows, and it writes SEGMENTS, never a `seconds` or `to_seconds` body.
+    setEditSegments(row.segments.length > 0 ? row.segments.map(draftOfSegment) : [emptyDraft()])
     setEditReasonId('')
     setEditNote('')
     setEditError('')
@@ -332,14 +335,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!editingWorker || !detailData?.can_edit_returned || !editReasonId) return
     const note = editNote.trim() || null
     if (isRequiredNote(correctionReasonRows, editReasonId) && !note) { setEditError('أضف ملاحظة لهذا السبب قبل الحفظ'); return }
-    if (editingHasSegments) { saveSegmentEdit(note); return }
-    const parsed = parseHoursDraft(editHours)
-    if (!parsed.ok) { setEditError(parsed.error); return }
-    setEditError('')
-    adjust.mutate({
-      id: editingWorker.attendance_record_id,
-      body: { kind: 'correction', to_seconds: parsed.seconds, reason_code_id: editReasonId, note, override_id: null, expected_version: editingWorker.version },
-    }, { onSuccess: () => { setEditingWorker(null); void detail.refetch() }, onError: (error) => setEditError(error.messageAr || 'تعذّر حفظ التعديل') })
+    // THE ONLY WRITE on this dialog, whatever the row held before it: segments (PD-673 R1/R8).
+    saveSegmentEdit(note)
   }
 
   /**
@@ -398,7 +395,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // a person reading it — «08:00–12:00 · 14:00–18:00» is the day; two clocks are not.
     { key: 'segments', header: 'أوقات الحضور', render: (row) => <span data-testid={childTestId(TESTIDS.t16.workerSegments, row.attendance_record_id)}>{segmentsTextOf(row)}</span> },
     { key: 'source', header: 'مصدر الساعات', render: (row) => row.source_flag === 'manual' ? 'إدخال يدوي' : row.source_flag === 'suggested' ? 'مقترح' : 'مسجّل' },
-    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
+    // R9: an exempt contract-day is corrected by nobody — «قراءة فقط» says so, exactly as the
+    // «تعديل» button already does for a sheet this station may not edit.
+    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' && !row.contract_exempt ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
   ]
 
   return (
@@ -511,12 +510,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {batch.error && <Callout tone="red" title="تعذّر اعتماد الكشوف">{arabicError(batch.error, 'تعذّر اعتماد الكشوف')}</Callout>}
       </Modal>
 
-      {/* PD-673 R1: the day that HAS segments is corrected as segments. Two ≥44 px clocks per
-          period, «إضافة فترة» for the second half of a split shift, and the explicit
-          «ينتهي في اليوم التالي» that is the only spelling of a 24-hour day. */}
+      {/* PD-673 R1: THE DAY IS CORRECTED AS SEGMENTS, on every correctable row — a legacy
+          totals-only one included, which opens on the one empty pair it never had (R4, §18.3).
+          Two ≥44 px clocks per period, «إضافة فترة» for the second half of a split shift, and the
+          explicit «ينتهي في اليوم التالي» that is the only spelling of a 24-hour day. */}
       <Modal
         data-testid={TESTIDS.t16.editDialog}
-        open={!!editingWorker && editingHasSegments}
+        open={!!editingWorker && !editingExempt}
         onClose={() => setEditingWorker(null)}
         title="تصحيح أوقات العامل"
         icon={<Pencil className="h-4 w-4 text-blue-300" />}
@@ -600,35 +600,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         {putSegments.error && <Callout tone="red" title="تعذّر حفظ التعديل">{arabicError(putSegments.error, 'تعذّر حفظ التعديل')}</Callout>}
       </Modal>
-
-      {/* The legacy totals-only row (PD-126): real hours, no IN to edit, so the old numeric box
-          is the honest editor and it stays. */}
-      <AttendanceAdjustmentDialog
-        testId={TESTIDS.t16.editDialog}
-        open={!!editingWorker && !editingHasSegments}
-        onClose={() => setEditingWorker(null)}
-        pending={adjust.isPending}
-        title="تعديل ساعات العامل"
-        icon={<Pencil className="h-4 w-4 text-blue-300" />}
-        personName={editingWorker?.person_name_ar ?? ''}
-        date={detailData?.sheet_date}
-        hours={editHours}
-        onHoursChange={setEditHours}
-        hoursTestId={TESTIDS.t16.editHours}
-        reasonId={editReasonId}
-        onReasonChange={setEditReasonId}
-        reasons={correctionReasonRows}
-        reasonTestId={TESTIDS.t16.editReason}
-        note={editNote}
-        onNoteChange={setEditNote}
-        noteTestId={TESTIDS.t16.editNote}
-        error={correctionReasons.isError ? arabicError(correctionReasons.error, 'تعذّر تحميل أسباب التعديل') : editError}
-        onSave={saveEdit}
-        saveTestId={TESTIDS.dialog.confirm}
-        saveLabel="حفظ التعديل"
-        canSave={!!editReasonId}
-      />
-
     </Page>
   )
 }

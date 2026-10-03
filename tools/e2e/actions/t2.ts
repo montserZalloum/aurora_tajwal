@@ -66,9 +66,27 @@ export async function materialiseDailySheetFromT2(page: ActionPage, input: Daily
   })
 }
 
-/** Create one worker-day from the T-2 grid as the department preparer. */
+/**
+ * Create one worker-day from the T-2 grid as the department preparer.
+ *
+ * PD-673 R4 / study §14: the day is written as SEGMENTS, so the input is the pair of clocks
+ * the row now types (`t2-segment-in` / `t2-segment-out`) and NOT an hour total — `seconds` is
+ * gone from `manualEntrySchema`, and R4 says no path creates attendance times from a total.
+ * The old `hours` input has no control to fill any more: the row's cell is the shared segment
+ * row (`SegmentCell.tsx`), whose fast path is Enter on either clock.
+ *
+ * The inline row is R1's ONE-segment act, and the write it performs is the screen's: a day
+ * with no record is `POST /attendance/manual` with `segments`, a day that already holds one is
+ * `PUT /attendance/{id}/segments` (the one-record-per-contract-day key refuses a second
+ * create). Both are the same R1 segment write, so the action waits for either and reports
+ * which one landed through the returned `method` / `url`.
+ *
+ * A 24 h day (equal clocks) is NOT reachable from here: R1's only spelling of 86,400 s is
+ * equal clocks PLUS `ends_next_day`, and the flag lives on the multi-segment sheet
+ * (`t2-segment-ends-next-day`), not on the inline pair.
+ */
 export async function createManualWorkerDay(page: ActionPage, input: DailySheetScope & {
-  worker: string; hours: string; reason: string; note?: string
+  worker: string; clockIn: string; clockOut: string; reason: string; note?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'T-2', 'createManualWorkerDay', opts, async () => {
     await selectDailySheet(page, input)
@@ -87,16 +105,27 @@ export async function createManualWorkerDay(page: ActionPage, input: DailySheetS
       if (!input.note) throw new HarnessError('CONFIGURATION', 'The selected T-2 manual-entry reason requires a note.')
       await note.fill(input.note)
     }
-    const hours = rows.getByTestId('t2-hours')
-    const responsePromise = page.waitForResponse((response) =>
-      response.request().method() === 'POST' && /\/api\/attendance\/manual(?:\?|$)/.test(new URL(response.url()).pathname),
-      { timeout: opts.config?.timeoutMs ?? 30_000 },
-    )
-    await hours.fill(input.hours)
-    await hours.press('Enter')
+    const clockIn = rows.getByTestId('t2-segment-in')
+    const clockOut = rows.getByTestId('t2-segment-out')
+    // A device day (R7) and a split day (§16) render no inline clock pair — one is T-6's act
+    // and the other is the multi-segment sheet's — so say which, instead of failing later on
+    // a fill timeout that reads like a broken selector.
+    if (await clockIn.count() !== 1 || await clockOut.count() !== 1) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `T-2 offers no inline segment clocks for ${input.worker} on ${input.date}; a device day is corrected in T-6 (R7) and a split day through the multi-segment sheet.`)
+    }
+    const responsePromise = page.waitForResponse((response) => {
+      if (response.request().method() !== 'POST' && response.request().method() !== 'PUT') return false
+      const path = new URL(response.url()).pathname
+      return /\/api\/attendance\/manual(?:\?|$)/.test(path) || /\/api\/attendance\/[^/]+\/segments(?:\?|$)/.test(path)
+    }, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await clockIn.fill(input.clockIn)
+    await clockOut.fill(input.clockOut)
+    // Enter on the OUT clock is the row's accept act («حفظ والتالي» on a tablet, where the
+    // cell has no save button) — the same act on either clock.
+    await clockOut.press('Enter')
     const response = await responsePromise
     const payload = await response.json().catch(() => ({})) as Record<string, unknown>
-    if (!response.ok()) throw new ProductError('API_NON_2XX', `T-2 manual attendance returned HTTP ${response.status()}.`, { status: response.status(), payload })
+    if (!response.ok()) throw new ProductError('API_NON_2XX', `T-2 segment write returned HTTP ${response.status()}.`, { status: response.status(), payload })
     return { status: response.status(), url: response.url(), method: response.request().method(), json: payload }
   })
 }

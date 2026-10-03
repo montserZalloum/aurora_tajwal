@@ -1,4 +1,3 @@
-import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -11,7 +10,6 @@ import {
   type AttendanceRecordExistsDetails,
   type AttendanceRecordRow,
   type AttendanceWriteResult,
-  type DiscretionCeilingExceededDetails,
   type FieldError,
   type ManualEntryInput,
   type SourceFlag,
@@ -41,8 +39,6 @@ import {
   type QueueItemSla,
   type QueueItemWrite,
 } from '../index.js'
-import { suggestedSeconds } from '../../rostering/index.js'
-import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { assertManualWrite, type ManualWriteInterval } from './manual-write-rules.js'
 import { hasFullDayWindowFor } from '../segments/entry-date.js'
 import { composeSegmentInput } from '../segments/segment-compose.js'
@@ -145,38 +141,6 @@ async function selectExistingRecordForContractDay(
  */
 async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryDate: string): Promise<void> {
   await assertNoFrozenPeriod(tx, { contractIds: [contractId], from: entryDate, to: entryDate })
-}
-
-/**
- * THE BR-16 BASE AFTER PD-673 R8 — Σ EFFECTIVE SEGMENTS, falling back to the stored column
- * only when the day has no segment at all.
- *
- * R8 measures the ceiling above «the day's effective segment seconds» on EVERY origin, so
- * the base cannot keep coming from the stored `device_seconds` on a row whose segments say
- * otherwise. The `effectiveSegmentPredicateForDay` clause is the SAME one the grid, the
- * pairing reconciliation and the T-4 read use, which is what makes a held or superseded pair
- * invisible to the money layer for a structural reason instead of because this function
- * remembered to skip it (§15.5).
- *
- * The fallback matters and is not a convenience: a day typed entirely through a pre-PD-673
- * `PUT /attendance/{id}` `to_seconds` call has an adjustment and no segment, and refusing to
- * measure a ceiling against it would leave `0` as the base and refuse every raise on it. A
- * zero is wrong in the other direction — a day can carry a positive total with no segment —
- * so the stored column stands in exactly there and nowhere else.
- */
-async function effectiveSegmentSecondsOfDay(
-  tx: Tx,
-  before: { personId: string; employmentContractId: string; entryDate: string; deviceSeconds: number },
-): Promise<number> {
-  const { rows } = await tx.query<{ total: number | null }>(
-    `SELECT SUM(duration_seconds)::int AS total
-       FROM punch_pair
-      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
-        AND ${effectiveSegmentPredicateForDay('punch_pair')}`,
-    [before.personId, before.employmentContractId, before.entryDate],
-  )
-  const total = rows[0]?.total
-  return total === null || total === undefined ? before.deviceSeconds : total
 }
 
 type FullRecordDbRow = {
@@ -350,14 +314,6 @@ async function loadRecordForAdjust(
     personId: row.person_id,
     employmentContractId: row.employment_contract_id,
   }
-}
-
-async function isOverrideApproved(tx: Tx, overrideId: string, legalEntityId: string): Promise<boolean> {
-  const { rows } = await tx.query<{ status: string }>(
-    'SELECT status FROM "override" WHERE id = $1 AND legal_entity_id = $2',
-    [overrideId, legalEntityId],
-  )
-  return rows[0]?.status === 'approved'
 }
 
 /** `reason_code.requires_note` is a catalogue rule for T-8's adjustment writer. Keep the
@@ -641,24 +597,21 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
     let effectiveInput = input
     let staleReference = false
     if (input.accepted_suggestion) {
-      // WS-D: the SEGMENT arm compares SEGMENTS, because that is the grain the roster
-      // proposes at now (§14's `suggestedSegments`). A totals arm compares seconds, and a
-      // client that sends `segments` with `accepted_suggestion` is claiming it accepted what
-      // T-1 was shown — so what has to match is the set of instants the server would offer,
-      // not a number. The freshness walk is still a REAL re-walk: a suggestion that has moved
-      // since the screen loaded leaves the day `supervisor_typed` and the reason mandatory,
-      // which is the same outcome `stale_reference` has always produced.
-      if (input.segments !== undefined) {
-        const unchangedFreshSegments = await segmentsEqualFreshSuggestion(tx, input)
-        staleReference = !unchangedFreshSegments
-      } else {
-        const currentSuggestion = await suggestedSeconds(input.contract_id, input.entry_date, tx)
-        const unchangedFreshSuggestion =
-          currentSuggestion !== null &&
-          input.seconds?.seconds === currentSuggestion &&
-          input.suggested_seconds?.seconds === currentSuggestion
-        staleReference = !unchangedFreshSuggestion
-      }
+      // WS-D / PD-673 R5: the SEGMENT arm compares SEGMENTS, because that is the grain the
+      // roster proposes at now (§14's `suggestedSegments`). The freshness walk is a REAL
+      // re-walk: a suggestion that has moved since the screen loaded leaves the day
+      // `supervisor_typed` and the reason mandatory, which is the same outcome
+      // `stale_reference` has always produced.
+      //
+      // WS-F: A BODY THAT IS NOT SEGMENTS IS NEVER AN ACCEPTANCE. R5 defines acceptance as
+      // «the submitted segments equal the server's fresh suggestion», and the retired totals
+      // arm was the one shape that had a number to compare instead. So the from-to arm below
+      // lands `stale_reference` and the reason becomes mandatory — the same verdict a moved
+      // suggestion has always produced, and the one that keeps `roster_suggestion_accepted`
+      // a claim about instants rather than about a sum.
+      const unchangedFreshSegments =
+        input.segments !== undefined && (await segmentsEqualFreshSuggestion(tx, input))
+      staleReference = !unchangedFreshSegments
       if (staleReference) effectiveInput = { ...input, accepted_suggestion: false }
     }
     if (effectiveInput.segments !== undefined) {
@@ -688,6 +641,9 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
         })
       }
     } else {
+      // The from-to arm (PD-12). WS-F removed the totals arm, so `seconds` is no longer a
+      // question `assertManualWrite` is asked here: a day that states WHEN is checked by its
+      // interval alone.
       const interval: ManualWriteInterval | undefined =
         effectiveInput.in_at !== undefined && effectiveInput.out_at !== undefined
           ? { in_at: effectiveInput.in_at, out_at: effectiveInput.out_at }
@@ -697,7 +653,6 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
         entry_date: effectiveInput.entry_date,
         mode: 'create',
         interval,
-        seconds: effectiveInput.seconds?.seconds,
         reason_code_id: effectiveInput.reason_code_id,
         note: effectiveInput.note,
         accepted_suggestion: effectiveInput.accepted_suggestion,
@@ -820,7 +775,6 @@ async function adjust(
       mode: 'adjust',
       record_id: recordId,
       interval,
-      seconds: input.to_seconds?.seconds,
       reason_code_id: input.reason_code_id,
       note: input.note,
     })
@@ -856,156 +810,29 @@ async function adjust(
 
     await assertAdjustmentNoteIfRequired(tx, input.reason_code_id, ctx.legalEntityId, input.note)
 
-    let adjustment: AttendanceAdjustmentRow | null = null
-    // Deferred so `after.payable_seconds` is read off the TRAILING trace — the number the
-    // fold actually landed on — never the requested target (PD-250's own collateral fix).
-    let pendingAudit: { adjustmentId: string; base: number; kind: typeof input.kind } | null = null
-
-    if (input.to_seconds !== undefined) {
-      const requestedTo = input.to_seconds.seconds
-      // PD-270/BD-B13: only device-evidenced sources turn a numeric target above
-      // device_seconds into discretion. On يدوي/مقترح, that column holds typed or
-      // suggested hours, so a raise remains a correction (PD-588). From-to capture
-      // fixes run through the separate branch below.
-      // ── PD-673 R8 SUPERSEDES PD-615 HERE, AND THIS ARM IS THE ONLY PLACE THAT CHANGES. ──
-      //
-      // PD-615/PD-270/BD-B13 turned a numeric target above `device_seconds` into a
-      // `discretion` ONLY on a device-evidenced source (PD-588's آلي/مصلح/مرحّل test), and
-      // left it a `correction` on the typed and suggested origins. R8 inverts the premise:
-      // the ceiling is measured above the day's EFFECTIVE SEGMENT SECONDS on EVERY origin, so
-      // a raise is a `discretion` wherever the row is sourced from — a `correction` is a
-      // change to WHAT HAPPENED, and hours past the segments are not that. A from-to capture
-      // fix still keeps its requested kind; that is the branch below.
-      const effectiveKind = requestedTo > before.deviceSeconds ? 'discretion' : input.kind
-
-      if (effectiveKind === 'discretion') {
-        if (input.note === null) {
-          throw new DomainError({
-            code: DOMAIN_ERROR_CODES.ValidationFailed,
-            status: 422,
-            messageAr: 'الساعات التي تتجاوز ما سجّله الجهاز تحتاج ملاحظة تبرّر التقدير',
-            messageEn: `attendance_record ${recordId}: numeric discretion requires a note under BR-16`,
-            details: { attendance_record_id: recordId, field: 'note' },
-          })
-        }
-        // The SAME subject the payable layer resolves `grace_policy` against — the shared
-        // runtime builder, so the ceiling checked here and the one station D applies agree.
-        const subject = await recordSubject(tx, recordId)
-        if (!subject) throw new Error(`attendance_record ${recordId} has no targeting subject`)
-        const resolution = await createResolver().resolve('grace_policy', subject, before.entryDate)
-        const ceilingParams = gracePolicyParameters.parse(resolution.parameters)
-        const ceilingSeconds = Hours.fromDecimalHours(ceilingParams.discretion_ceiling_hours).seconds
-        // The base is the day's EFFECTIVE SEGMENT SECONDS (R8), not the stored column: a
-        // stored `device_seconds` on a legacy total, or one that still counts a held or
-        // superseded pair, is not what the ceiling should be measured against. The predicate
-        // is the same one every reader uses, so a held pair is outside the base for the same
-        // structural reason it is invisible to the grid.
-        const baseSeconds = await effectiveSegmentSecondsOfDay(tx, before)
-        const excessSeconds = requestedTo - baseSeconds
-        const aboveCeiling = excessSeconds > ceilingSeconds
-        const overrideApproved =
-          input.override_id !== null && (await isOverrideApproved(tx, input.override_id, ctx.legalEntityId))
-
-        if (aboveCeiling && !overrideApproved) {
-          throw new DomainError({
-            code: DOMAIN_ERROR_CODES.DiscretionCeilingExceeded,
-            status: 422,
-            messageAr: `تجاوز الطلب سقف السماح بالتقدير (${ceilingParams.discretion_ceiling_hours} ساعة)`,
-            messageEn:
-              `attendance_record ${recordId}: a discretion of ${excessSeconds}s exceeds the ` +
-              `resolved ceiling of ${ceilingSeconds}s with no approved override attached`,
-            details: {
-              attendance_record_id: recordId,
-              kind: effectiveKind,
-              device_seconds: { seconds: baseSeconds },
-              requested_to_seconds: { seconds: requestedTo },
-              excess_seconds: { seconds: excessSeconds },
-              ceiling_seconds: { seconds: ceilingSeconds },
-              ceiling_rule_id: resolution.rule.id,
-              discretion_ceiling_hours: ceilingParams.discretion_ceiling_hours,
-            } satisfies DiscretionCeilingExceededDetails,
-          })
-        }
-      }
-
-      // PD-250: the running base this new row folds against — a fresh recompute, in the SAME
-      // transaction, never `pre.payable_seconds` (0 whenever the out-of-roster gate withholds,
-      // `payable.service.ts:361`, or on a record the layer has never touched, `0301:46`'s own
-      // DEFAULT) and never `withheld_seconds` (equal to the base only incidentally).
-      const pre = await createPayableService().payable(recordId)
-      const fromSeconds = pre.adjustments.at(-1)?.running_seconds.seconds ?? pre.rounding.to.seconds
-
-      const adjustmentId = ulid()
-      const { rows } = await tx.query<{ at: Date }>(
-        `INSERT INTO attendance_adjustment
-           (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note,
-            override_id, actor_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         RETURNING at`,
-        [
-          adjustmentId,
-          recordId,
-          effectiveKind,
-          fromSeconds,
-          requestedTo,
-          input.reason_code_id,
-          input.note,
-          input.override_id,
-          ctx.actorId,
-        ],
-      )
-      const at = rows[0]?.at ?? new Date()
-      adjustment = mapAdjustmentRow(adjustmentId, recordId, { ...input, kind: effectiveKind }, fromSeconds, requestedTo, at, ctx.actorId)
-      pendingAudit = { adjustmentId, base: fromSeconds, kind: effectiveKind }
-    } else {
-      const offline: OfflineCaptureContext = {
-        channel: 'online',
-        legalEntityId: ctx.legalEntityId,
-        capturedAt: new Date().toISOString(),
-        provenance: ctx.provenance ?? 'grid',
-        importAudit: ctx.importAudit,
-        workflowEdit: workflowEdit ?? undefined,
-      }
-      const applied = await applyOfflineAdjustment(recordId, input, offline, ctx)
-      // PD-619: from-to repairs now write a neutral fold row in the same transaction.
-      // Return its persisted identity and instant just as the to_seconds arm does.
-      adjustment = mapAdjustmentRow(
-        applied.adjustmentId, recordId, input, applied.adjustmentSeconds,
-        applied.adjustmentSeconds, applied.adjustmentAt, ctx.actorId,
-      )
+    // PD-673 R8 / WS-F: THE PAYABLE-TARGET ARM IS GONE FROM THIS ROUTE. A body that states a
+    // total in hours said nothing about WHAT HAPPENED, and R8 makes that a different act:
+    // `POST /attendance/{id}/adjustments` (discretion / approved_reduction) writes a signed
+    // delta above the day's effective segment seconds, and a change to the times is this
+    // from-to arm or a segment edit. `kind: 'correction'` went with it — R8 retires it for new
+    // rows, because a correction of what happened is a segment change.
+    const offline: OfflineCaptureContext = {
+      channel: 'online',
+      legalEntityId: ctx.legalEntityId,
+      capturedAt: new Date().toISOString(),
+      provenance: ctx.provenance ?? 'grid',
+      importAudit: ctx.importAudit,
+      workflowEdit: workflowEdit ?? undefined,
     }
+    const applied = await applyOfflineAdjustment(recordId, input, offline, ctx)
+    // PD-619: from-to repairs write a neutral fold row in the same transaction. Return its
+    // persisted identity and instant so the caller reads one shape either way.
+    const adjustment = mapAdjustmentRow(
+      applied.adjustmentId, recordId, input, applied.adjustmentSeconds,
+      applied.adjustmentSeconds, applied.adjustmentAt, ctx.actorId,
+    )
 
     const trace = await createPayableService().payable(recordId)
-
-    if (pendingAudit) {
-      const { rows: reasonRows } = await tx.query<{ name_ar: string }>(
-        'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
-        [input.reason_code_id, ctx.legalEntityId],
-      )
-      await createAuditWriter().write({
-        actorId: ctx.actorId,
-        legalEntityId: ctx.legalEntityId,
-        actorRole: ctx.actorRole,
-        realm: ctx.realm,
-        entityType: 'attendance_record',
-        entityId: recordId,
-        action: 'update',
-        before: { payable_seconds: pendingAudit.base },
-        after: {
-          payable_seconds: trace.payable_seconds.seconds,
-          adjustment_id: pendingAudit.adjustmentId,
-          kind: pendingAudit.kind,
-          channel: ctx.provenance ?? 'grid',
-          ...workflowEditAudit(workflowEdit),
-          ...(ctx.importAudit ? { import_id: ctx.importAudit.importId, row_no: ctx.importAudit.rowNo } : {}),
-        },
-        reason: input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null,
-        reasonCodeId: input.reason_code_id,
-        ip: ctx.ip ?? null,
-        station: ctx.station ?? null,
-        requestId: ctx.requestId,
-      })
-    }
 
     const record = await loadFullRecordRow(tx, recordId, ctx.legalEntityId)
 
@@ -1026,7 +853,7 @@ async function adjust(
     })
 
     return { record, adjustment, payable: trace, trace_id: trace.trace_id }
-    },
+  },
   ))
   await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, input.in_at !== undefined && input.out_at !== undefined))
   scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)

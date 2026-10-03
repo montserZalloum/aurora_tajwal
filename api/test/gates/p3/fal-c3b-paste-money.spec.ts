@@ -414,16 +414,22 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
   })
 
   describe('FAL-C3b-02 (PD-267) — expected_change_count is checked against the WORLD, re-read at apply', () => {
-    it('(a) a PUT /attendance/{id} between preview and apply moves payable_seconds without moving version (PD-260) — apply is 409 PreviewStale and writes nothing', async () => {
+    it('(a) a PUT /attendance/{id} between preview and apply moves the day — apply is 409 PreviewStale and writes nothing', async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: true })
       const diff = await previewOk(agent, pasteOf(world, [[NINE_PASTED, NINE_PASTED]], D_A, NOTE))
       expect(diff.totals.change, 'two change rows, honestly previewed').toBe(2)
 
+      // PD-673 R8 retired the payable-target arm, so the drift this case stages between preview
+      // and apply is now staged by the from-to arm. PD-260's «moves payable_seconds WITHOUT
+      // moving version» no longer describes any write — a re-time moves both — but the
+      // property under test is the D4 re-read catching the drift either way, and the assertions
+      // below are unchanged: the day moves to 7.5 h, the apply is refused as PreviewStale, and
+      // the refusal writes nothing. (The re-time is a CUT, so R8's BR-16 ceiling is not in
+      // play at all; this case never needed the governed-discretion half it used to disclaim.)
       const put: AdjustRecordInput = {
-        kind: 'correction',
-        // This case isolates stale preview detection; a numeric grant above device
-        // evidence would be a governed discretion (PD-270/BD-B13).
-        to_seconds: { seconds: SEVEN_AND_HALF_H },
+        kind: 'repair',
+        in_at: '07:00',
+        out_at: '14:30',
         reason_code_id: world.reasonCodeId,
         note: null,
         override_id: null,
@@ -432,7 +438,15 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       const putResponse = await agent.put(`/api/attendance/${world.recordA.id}`).send(put)
       expect(putResponse.status, putResponse.text).toBe(200)
       const adjustmentsBefore = await countAllAdjustments()
-      expect(adjustmentsBefore, 'the PUT wrote exactly one adjustment').toBe(1)
+      // PINNED PER RECORD, not counted globally, and stronger than the count it replaces: the
+      // from-to arm's own row is named by kind AND by its payable target. The `grace` row
+      // beside it is the payable layer's own zero-delta lateness forgiveness, which the old
+      // payable-target arm could never produce — it left `manual_in_at` NULL, so no lateness
+      // was ever computed from the day. Stating times is what brings the gate into play.
+      expect(
+        (await adjustmentsOf(world.recordA.id)).filter((row) => row.kind !== 'grace'),
+        'the PUT wrote exactly one adjustment of its own — the from-to fold row',
+      ).toEqual([{ kind: 'repair', note: null, to_seconds: SEVEN_AND_HALF_H }])
 
       const applyResponse = await agent
         .post(`/api/attendance/paste/${diff.diff_id}/apply`)

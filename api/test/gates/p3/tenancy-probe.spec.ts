@@ -691,11 +691,15 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
         deviceSeconds: 8 * 3_600,
       })
       const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'T29PROBE9' })
-      // adjustRecordSchema (record.ts:418-508): kind excludes only 'grace' — 'correction'
-      // needs no BR-16 note.
+      // PD-673 R8: `adjustRecordSchema` is the re-time body now — no `to_seconds`, and `kind`
+      // excludes 'grace' AND 'correction'. `repair` is the kind the from-to arm persists
+      // (PD-619's neutral fold row) and needs no BR-16 note, so the probe stays a probe: the
+      // only thing under test is that the FOREIGN call is a tenancy 404, not that the body is
+      // a legal one. 08:00 → 08:15 states the same quarter-hour the old `8 h + 900 s` asked for.
       const body = {
-        kind: 'correction',
-        to_seconds: { seconds: 8 * 3_600 + 900 },
+        kind: 'repair',
+        in_at: '08:00',
+        out_at: '08:15',
         reason_code_id: reasonCodeId,
         expected_version: record.version,
       }
