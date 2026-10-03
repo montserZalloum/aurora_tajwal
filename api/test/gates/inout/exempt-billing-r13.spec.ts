@@ -727,6 +727,37 @@ describe('PD-673 R13 · a re-run never rewrites history', () => {
 })
 
 /**
+ * Rostered REST days for the exempt contract's pattern.
+ *
+ * WHY THIS IS NEEDED, AND IT IS NOT COSMETIC: `seedInoutWorld` rosters every day of the month
+ * as a work day, so its roster is 12 h × 31 and the monthly nominal (8 h × 31) is EXCEEDED —
+ * `rest_proration` answers `roster_exceeds_nominal`, gap 0, entitlement 0, and there is
+ * provably no rest to bill. That is a truthful answer about THAT world, and it is why the
+ * earlier pinned `0` witness was not a clean measurement: the unprorated mode alone could not
+ * have turned it green, because the gap itself was 0.
+ *
+ * A rest entitlement needs a roster that actually rests. Five Fridays (1, 8, 15, 22, 29 May
+ * 2026) become rest days, leaving 26 rostered work days at 8 h = 208 h against a nominal of
+ * 8 h × 31 = 248 h, so the gap is 40 h. `day_kind`/`seconds` live on `pattern_day`, the
+ * materialised roster the `rostering_day()` projection function reads, so this is the same row
+ * the product reads — not a test-only side table.
+ */
+const REST_DAYS = [1, 8, 15, 22, 29] as const
+
+async function markRestDays(world: InoutWorld): Promise<void> {
+  await ownerPool().query(
+    `UPDATE pattern_day pd
+        SET day_kind = 'rest', seconds = 0, shift_type_id = NULL
+       FROM roster_pattern rp
+      WHERE pd.roster_pattern_id = rp.id
+        AND rp.id IN (SELECT roster_pattern_id FROM pattern_assignment
+                       WHERE employment_contract_id = $1)
+        AND pd.date = ANY($2::date[])`,
+    [world.contractId, REST_DAYS.map((day) => `2026-05-${String(day).padStart(2, '0')}`)],
+  )
+}
+
+/**
  * Runs the whole exempt world and returns the `rest_pay` lines it produced. One world per
  * CALL, because the price-list fixture is shared per organisation and two worlds in one test
  * would collide on the same live cell — the tests below differ only in one column.
@@ -740,8 +771,12 @@ async function restPayLinesFor({ billsRestPay }: { billsRestPay: boolean }): Pro
     fingerprintExempt: true,
     attendanceType: 'شهري',
     payRateKind: 'monthly',
+    // 8 h, not the fixture's 12 h default: 12 h × 31 days over an 8 h nominal is
+    // `roster_exceeds_nominal` whatever the proration does. See `markRestDays`.
+    hours: 8,
   })
   await asBillingSubject(world)
+  await markRestDays(world)
   await flagContractJobTitleAsBillingTitle(world)
   await priceRegularHour(world, { uom: 'hour', rate: '2.5000' })
   const commercialContractId = await commercialContractOf(world)
@@ -779,20 +814,24 @@ describe('PD-673 R13 / OD-7 · an exempt contract rest day is billed by the same
     ).toBe(0)
   })
 
-  it('PINS THE BLOCKER: with the existing rule an exempt contract\u2019s rest entitlement is 0, because rest_proration proration-scales by WORKED days', async () => {
+  it('bills the FULL unprorated rest when the client does bill rest (owner ruling 3 Oct 2026)', async () => {
     const lines = await restPayLinesFor({ billsRestPay: true })
     expect(
       lines[0]?.count,
-      'THE FINDING, pinned so a decision has a witness to change. `bills_rest_pay` is TRUE, so ' +
-        'the gate is open and the source DOES run — but the entitlement it computes is 0, so no ' +
-        'line is written. The reason is the rule, not the gate: `rest_proration` prorates the ' +
-        'rest gap by `workedSum \u00f7 availableSum` (`templates/rest-proration.ts:318`) and an ' +
-        'exempt contract has `workedSum = 0` by construction — R9 gives it no records, and ' +
-        'leave is the only other non-zero worked signal. So the one rest rule the system has ' +
-        'answers 0 for every fixed-pay exempt contract, however rested their roster is. ' +
-        'Whether an exempt rest charge is the FULL gap with no proration, 0, or something else ' +
-        'is a product ruling (R13 assumes the rule transfers; it does not), not something this ' +
-        'lane may guess.',
-    ).toBe(0)
+      '`bills_rest_pay` is TRUE, so the gate is open and the exempt source bills rest. This test ' +
+        'USED TO PIN 0 and it is the witness the owner ruling changed: a fixed-pay exempt ' +
+        'contract priced hourly bills the rest entitlement IN FULL, as if the month were fully ' +
+        'worked, through the same calculator in an explicit unprorated mode.',
+    ).toBe(1)
+    expect(
+      Number(lines[0]?.quantity_seconds ?? 0),
+      'the FULL gap, exactly: nominal 8 h x 31 employed days = 248 h, minus the rostered 26 work ' +
+        'days x 8 h = 208 h, is a 40 h gap = 144 000 s. Prorated it would be 0, because an exempt ' +
+        'contract has sum(worked) = 0 by construction (R9: no records), so every weighting the ' +
+        'rule might name answers 0. The gap, `nominal_day_hours` and `min_qualifying_days` are ' +
+        'still the resolved rule values read from the rule set, never a constant. The ' +
+        'attendance-based counterpart is pinned at 127 384 s (still prorated) in ' +
+        '`money/payroll/rest-and-holiday.unit.spec.ts`.',
+    ).toBe(144_000)
   })
 })

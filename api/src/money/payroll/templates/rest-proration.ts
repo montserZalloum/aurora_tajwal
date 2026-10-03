@@ -171,7 +171,17 @@ function prorationLabel(kind: 'weekly' | 'monthly' | 'none'): string {
 }
 
 /** The §4.5 `detail.from` string the evaluator carries onto the trace step. */
-function restFrom(kind: 'weekly' | 'monthly' | 'none', gapHours: string, ratio: string): string {
+function restFrom(
+  kind: 'weekly' | 'monthly' | 'none',
+  gapHours: string,
+  ratio: string,
+  unprorated = false,
+): string {
+  // PD-673 R13: when the exempt caller asked for the full gap, say THAT — claiming a weekly or
+  // monthly proration ran at ratio 1 would be a trace that lies about how the figure was reached.
+  if (unprorated) {
+    return `PD-673 R13 exempt rest: full gap ${gapHours}h, unprorated (rule weighting: ${kind})`
+  }
   if (kind === 'weekly') return `BR-6a weekly proration: gap ${gapHours}h × ratio ${ratio}`
   if (kind === 'monthly') return `BR-6a monthly proration: gap ${gapHours}h × ratio ${ratio}`
   return `BR-6a rest entitlement: gap ${gapHours}h (no proration)`
@@ -299,7 +309,25 @@ export function createRestEntitlementCalculator(): RestEntitlementCalculator {
       let rationalWorked = 0
       let rationalAvailable = 0
 
-      if (prorationKind === 'weekly') {
+      if (input.proration === 'unprorated') {
+        // PD-673 R13/OD-7, owner ruling 3 Oct 2026 (study, last appendix item 4): a fixed-pay
+        // EXEMPT contract priced hourly bills the rest entitlement IN FULL, as if the month
+        // were fully worked. The rule's own `weighting` still decides nothing here because the
+        // proration it names is attendance-relative, and R9 gives an exempt contract no
+        // attendance — `Σworked` is structurally 0, so every weighting answers 0 for a contract
+        // whose roster may be fully rested, and 0 is not a price. What the rule still owns is
+        // everything upstream of the ratio: the gap, `nominal_day_hours`, `min_qualifying_days`,
+        // `enabled`, the employment window and the leave, all computed unchanged above.
+        //
+        // The rational is 1 ÷ 1 rather than null so the pricer's ONE division stays exact
+        // (PD-380): the entitlement is the gap, undivided, and must not decay through a decimal.
+        ratio = new Dec(1)
+        ratioTrace =
+          'PD-673 R13 exempt: full rostered rest, unprorated — the month is billed as fully ' +
+          'worked, so the rule\'s worked ÷ available proration is not applied'
+        rationalWorked = 1
+        rationalAvailable = 1
+      } else if (prorationKind === 'weekly') {
         let workedSum = 0
         let availableSum = 0
         for (const week of groupByWeek(input.days)) {
@@ -342,7 +370,12 @@ export function createRestEntitlementCalculator(): RestEntitlementCalculator {
       const clamped = ratio.greaterThan(1) ? new Dec(1) : ratio
       const completionRatio = clamped.toDecimalPlaces(12, Dec.ROUND_DOWN).toString()
       const entitledSeconds = Hours.fromSeconds(gapSeconds).scale(clamped).seconds
-      const from = restFrom(prorationKind, gapHours, ratio6(clamped))
+      const from = restFrom(
+        prorationKind,
+        gapHours,
+        ratio6(clamped),
+        input.proration === 'unprorated',
+      )
 
       return {
         employedDays: input.employedDays,

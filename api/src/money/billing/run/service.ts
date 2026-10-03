@@ -1870,6 +1870,16 @@ async function rosterRequiredHours(
  * that proration-weights its weeks gets the same answer on an exempt contract as on an
  * attendance-based one. A contract with no resolvable `rest_proration` pays 0 here rather
  * than throwing: the run must not fail because a contract it is not pricing has no rule.
+ *
+ * WHY `proration: 'unprorated'` (owner ruling, 3 Oct 2026 — study, last appendix item 4): the
+ * rule the calculator applies is proration-relative, and R9 leaves an exempt contract no
+ * attendance, so `Σworked` is structurally 0 and EVERY weighting answers 0 — a price of 0 for
+ * a contract whose roster may be fully rested. R13/OD-7 says exempt billing reads the ROSTER
+ * and never attendance, and «المطلوب» is priced the same way, so the month is billed as fully
+ * worked. It is a MODE on the one calculator: the gap, `nominal_day_hours`,
+ * `min_qualifying_days`, `enabled`, the employment window and the leave are all still computed
+ * exactly as attendance-based payroll computes them — only the worked ÷ available division is
+ * skipped, and only for this caller.
  */
 async function exemptRestEntitlementSeconds(
   tx: DbClient,
@@ -1883,9 +1893,22 @@ async function exemptRestEntitlementSeconds(
   let parameters: Record<string, unknown> = {};
   let ruleId: string | null = null;
   try {
+    // The SAME subject payroll resolves against (`kernel/identity`'s `contractSubject` — the
+    // builder phase 4's runner and payroll's own `subjectFor` also use), so one vector decides
+    // every rule. A hand-built three-field subject silently resolved NOTHING here and fell
+    // through to `NoRuleResolves` → `{}` → the calculator's own defaults, which is how an exempt
+    // contract could be priced against a nominal nobody chose.
+    const subject = await contractSubject(tx, {
+      employmentContractId,
+      date: `${period}-01`,
+    });
     const resolution = await createResolver().resolve(
       'rest_proration',
-      { employment_contract_id: employmentContractId, person_id: personId, legal_entity_id: projection.legalEntityId },
+      subject ?? {
+        employment_contract_id: employmentContractId,
+        person_id: personId,
+        legal_entity_id: projection.legalEntityId,
+      },
       `${period}-01`,
     );
     parameters = resolution.parameters;
@@ -1938,6 +1961,7 @@ async function exemptRestEntitlementSeconds(
     days,
     parameters,
     ruleId,
+    proration: 'unprorated',
   }).entitledSeconds;
 }
 

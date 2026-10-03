@@ -412,6 +412,88 @@ describe('rest_proration · min_qualifying_days and the proration kinds', () => 
   })
 })
 
+/**
+ * PD-673 R13/OD-7, owner ruling 3 Oct 2026 (study, last appendix item 4): a fixed-pay EXEMPT
+ * contract bills its rest entitlement IN FULL, unprorated — «as if the month were fully
+ * worked». The mode is EXPLICIT and belongs to the caller, not to the rule: `weighting:
+ * 'none'` above reaches the same ratio by a different route (the SITE chose no proration),
+ * whereas here the site still has a `rest_proration` rule and the exempt contract still has no
+ * attendance, so the rule's own proration is skipped for this one caller.
+ *
+ * WHY IT MUST BE EXPLICIT: `Σworked` is 0 by construction for an exempt contract (R9 — no
+ * records, leave is the only other worked signal), so EVERY weighting — weekly, monthly, none —
+ * answers 0 for a contract whose roster may be fully rested. A price of 0 is not a rest charge.
+ *
+ * THE THREE FACTS THIS FILE PINS:
+ *   1. no records + the default mode ⇒ 0 (the attendance-relative answer, unchanged, and the
+ *      reason the mode exists at all);
+ *   2. no records + `unprorated` ⇒ the FULL gap, 40 h — never a constant, the gap the same
+ *      rule computes from the same roster;
+ *   3. an attendance-based month + the default mode ⇒ STILL PRORATED (127 384 s, not 144 000),
+ *      so nothing about ordinary payroll moved.
+ */
+describe('rest_proration · PD-673 R13 exempt mode: full rostered rest, unprorated', () => {
+  /** An exempt roster: the same month, rest days, and NO attendance at all (R9). */
+  const exemptDays = buildMonth({ restDays: FRIDAYS })
+
+  it('no attendance + the default mode is still 0 — the attendance-relative answer, untouched', () => {
+    const result = rest().compute(restInput(exemptDays))
+
+    expect(
+      result.entitledSeconds,
+      'with no records `Σworked` is 0, so the rule prorates to nothing. This is the pre-existing ' +
+        'behaviour and it must NOT change: it is the whole reason the mode has to be asked for ' +
+        'explicitly rather than becoming the default',
+    ).toBe(0)
+    expect(result.gapSeconds, 'the gap is still computed — only the division is skipped').toBe(40 * HOUR)
+  })
+
+  it('no attendance + unprorated ⇒ the FULL gap, from the rule and the roster, not a constant', () => {
+    const result = rest().compute(restInput(exemptDays, REST_PARAMS, { proration: 'unprorated' }))
+
+    expect(result.gapSeconds, '8 × 31 = 248 nominal − 26 × 8 = 208 roster = gap 40 h').toBe(40 * HOUR)
+    expect(
+      result.entitledSeconds,
+      'the month is billed as fully worked, so the entitlement is the whole gap',
+    ).toBe(40 * HOUR)
+    expect(result.completionRatio).toBe('1')
+    expect(
+      result.entitledRational,
+      '1 ÷ 1 rather than null, so the pricer keeps its ONE exact division (PD-380) instead of ' +
+        'decaying the gap through a decimal',
+    ).toEqual({ gapSeconds: 40 * HOUR, workedSum: 1, availableSum: 1 })
+    expect(
+      result.traceDetail.from,
+      'the trace names the mode rather than claiming a weekly proration ran at ratio 1',
+    ).toContain('PD-673 R13 exempt rest')
+  })
+
+  it('an ATTENDANCE-BASED month on the same rule is still prorated, not full', () => {
+    // Three unworked work days (4–6 May) out of 26 available: 23 ÷ 26.
+    const attendedDays = buildMonth({
+      restDays: FRIDAYS,
+      workedDays: MAY_WORK_DAYS.filter((day) => day !== 4 && day !== 5 && day !== 6),
+    })
+    const byAttendance = rest().compute(restInput(attendedDays))
+    const unprorated = rest().compute(
+      restInput(attendedDays, REST_PARAMS, { proration: 'unprorated' }),
+    )
+
+    expect(
+      byAttendance.entitledSeconds,
+      '144000 × 23 ÷ 26 = 127384.615… ⇒ 127384 (floor) — ordinary payroll is UNCHANGED',
+    ).toBe(127_384)
+    expect(
+      unprorated.entitledSeconds,
+      'the same roster and the same rule, priced as fully worked instead',
+    ).toBe(40 * HOUR)
+    expect(
+      unprorated.entitledSeconds,
+      'the mode is the ONLY difference: same days, same parameters, different answer',
+    ).not.toBe(byAttendance.entitledSeconds)
+  })
+})
+
 describe('rest_proration · leave, a worked Friday, and the attendance-type gate', () => {
   it('an approved annual leave day counts as worked (FR-FRI-12)', () => {
     const days = buildMonth({

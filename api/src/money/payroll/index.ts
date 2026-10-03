@@ -510,6 +510,20 @@ export type RestEntitlementInput = {
   /** The resolved `rest_proration` rule's merged parameters (weighting, min_qualifying_days, partial_week_handling, nominal_day_hours, enabled). */
   parameters: Record<string, unknown>
   ruleId: string | null
+  /**
+   * How the completion ratio is reached. Absent means `by_attendance` — the ordinary
+   * `Σworked ÷ Σavailable` proration every attendance-based run has always used, and the
+   * default here so no existing caller can change behaviour by omission.
+   *
+   * `unprorated` bills the FULL gap, as if the month were fully worked, while every other
+   * parameter still comes from the resolved rule. It exists for ONE caller: PD-673 R13/OD-7's
+   * billing of a fixed-pay EXEMPT contract, which by R9 has no attendance at all — so the
+   * worked ÷ available proration answers 0 for a contract whose roster may be fully rested,
+   * and 0 is not a price (owner ruling, 3 Oct 2026, study last appendix item 4). It is a MODE
+   * on the one calculator, not a second rule and not a second quantity: gap, nominal day,
+   * `min_qualifying_days` and the roster are all computed exactly as before.
+   */
+  proration?: 'by_attendance' | 'unprorated'
 }
 
 /** T07 — the `rest_entitlement` row's values (0505), all durations integer seconds. */
