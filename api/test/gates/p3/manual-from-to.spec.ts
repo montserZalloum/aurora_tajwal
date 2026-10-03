@@ -621,6 +621,13 @@ describe('manual-from-to.spec.ts — gate.md:59; PD-12, PD-108, PD-126, PD-140',
           entryDate: ALERT_ENTRY_DATE,
           payableSeconds: TWENTY_FIVE_HOURS_SECONDS,
           sourceFlag: 'يدوي',
+          // The SUBJECT is the legacy totals-only row, so it has to be ASKED FOR: the shared
+          // fixture's post-cut-over default is a segment-backed day, and a day with a real
+          // segment behind it is by definition NOT day-sum mode — so the alert asserted below
+          // came back `degraded_to_day_sum: false` for a subject that was never legacy. The
+          // gate opened above is what makes the ask legal (`ALERT_ENTRY_DATE` is 2026-07-08 and
+          // the gate is moved to 2026-07-30, a day the cut-over has not reached).
+          timesUnknown: true,
         }),
       )
       // PD-137 — the precondition this whole file guards against everywhere else too: with
