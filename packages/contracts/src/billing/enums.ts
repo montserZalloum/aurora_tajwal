@@ -47,7 +47,7 @@ export const HOUR_CLASS_LABEL_AR = {
 
 // ------------------------------------------------------------------ line vocabulary
 
-/** `billing_line.source_kind` (0703:54-56), migration order. */
+/** `billing_line.source_kind` (0703:54-56), migration order. 1155 adds `roster_required`. */
 export const SOURCE_KINDS = [
   'attendance',
   'rest_pay',
@@ -55,6 +55,10 @@ export const SOURCE_KINDS = [
   'lump_sum',
   'non_labor',
   'adjustment',
+  // PD-673 R13: a fixed-pay exempt contract's charge at the roster's «المطلوب». Beside
+  // `rest_pay`/`holiday_unworked` (a day entitlement) and not `attendance` (a measurement
+  // of what happened) — it is neither, and saying so in the kind is the point.
+  'roster_required',
 ] as const
 export type SourceKind = (typeof SOURCE_KINDS)[number]
 export const sourceKind = z.enum(SOURCE_KINDS)
@@ -65,6 +69,7 @@ export const SOURCE_KIND_LABEL_AR = {
   lump_sum: 'مقطوع',
   non_labor: 'غير عمالة',
   adjustment: 'تسوية',
+  roster_required: 'حسب الساعات المطلوبة في الروستر — ليست حضورًا فعليًا',
 } as const satisfies Record<SourceKind, string>
 
 /** `billing_line.status` (0703:132-133): R-5 — credited/superseded are NOT line statuses. */
@@ -135,9 +140,15 @@ export const UOM_LABEL_AR = {
  * `billing_classification.source_code` is the classification module's key (0702:50-52);
  * `billing_line.classification_source` (0703:82-83) widens it with `none` for a line
  * whose hours did not come from a classification (rest_pay, lump_sum, non_labor,
- * adjustment). The three source values are REUSED, never redeclared.
+ * adjustment) and, since PD-673 R13 (1155), with `roster_required` for a fixed-pay
+ * exempt contract's charge at the roster's «المطلوب». The classification source values are
+ * REUSED, never redeclared; the two billing-only values are the ones this module owns.
  */
-export const BILLING_CLASSIFICATION_SOURCES = [...CLASSIFICATION_SOURCES, 'none'] as const
+export const BILLING_CLASSIFICATION_SOURCES = [
+  ...CLASSIFICATION_SOURCES,
+  'none',
+  'roster_required',
+] as const
 export type BillingClassificationSource = (typeof BILLING_CLASSIFICATION_SOURCES)[number]
 export const billingClassificationSource = z.enum(BILLING_CLASSIFICATION_SOURCES)
 export const BILLING_CLASSIFICATION_SOURCE_LABEL_AR = {
@@ -145,7 +156,25 @@ export const BILLING_CLASSIFICATION_SOURCE_LABEL_AR = {
   checkout_threshold: 'شرائح وقت الانصراف',
   calendar: 'تقويم العطل',
   none: 'غير مرتبط بتصنيف',
+  roster_required: 'الساعات المطلوبة في الروستر',
 } as const satisfies Record<BillingClassificationSource, string>
+
+/**
+ * PD-673 R13 «Line provenance» (1155): what a line's quantity is a measurement OF.
+ *
+ * `actual_attendance` is every line that existed before this enum and the default of
+ * `billing_line.quantity_basis`, so no backfill can be wrong. `roster_required_hours` is
+ * «المطلوب» from the rostering projection — a fixed-pay exempt contract's charge, which is
+ * NOT a device total and NOT actual attendance, and the label says so on the invoice. The
+ * two never appear on the same line; `billing_line_roster_required_basis` enforces it.
+ */
+export const BILLING_QUANTITY_BASES = ['actual_attendance', 'roster_required_hours'] as const
+export type BillingQuantityBasis = (typeof BILLING_QUANTITY_BASES)[number]
+export const billingQuantityBasis = z.enum(BILLING_QUANTITY_BASES)
+export const BILLING_QUANTITY_BASIS_LABEL_AR = {
+  actual_attendance: 'الحضور الفعلي',
+  roster_required_hours: 'الساعات المطلوبة في الروستر',
+} as const satisfies Record<BillingQuantityBasis, string>
 
 /** `billing_classification.face` (0702:54): the billing face; the payroll face is day_classification. */
 export const BILLING_FACES = ['billing'] as const

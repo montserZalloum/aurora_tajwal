@@ -69,6 +69,7 @@ import type {
   SourceKind,
   Uom,
 } from '@tajwal/contracts'
+import type { BillingQuantityBasis } from '@tajwal/contracts'
 import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 
@@ -197,6 +198,12 @@ export type BillingLineDraft = {
   grade_id: string | null
   hour_class: HourClass
   classification_source: string
+  /**
+   * PD-673 R13 (1155): what the quantity is a measurement OF. `actual_attendance` is the
+   * default and the meaning of every line that predates the column; `roster_required_hours`
+   * is «المطلوب» from the rostering projection. The two never appear on one line.
+   */
+  quantity_basis: BillingQuantityBasis
   quantity_seconds: number | null
   quantity: string | null
   uom: Uom

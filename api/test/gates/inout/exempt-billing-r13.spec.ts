@@ -59,7 +59,6 @@ const CTX: WriteContext = {
 
 const PERIOD = '2026-05'
 const STRAY_DAY = `${PERIOD}-12`
-
 /** §12.0's third clause — the resolved policy that makes a flagged MONTHLY contract exempt. */
 const EXEMPT_RULES = {
   fingerprint_exempt_policy: { enabled: true, policy: 'fixed_salary_no_premiums' },
@@ -237,3 +236,281 @@ async function commercialContractOf(world: InoutWorld): Promise<string> {
   if (id === undefined) throw new Error('exempt-billing-r13: no commercial contract for the world')
   return id
 }
+
+/**
+ * The `regular`-hour-class price cell for this world's title, inserted on the commercial
+ * contract's in-force price list. `uom` is a parameter because the SECOND witness's whole
+ * claim is that a `uom = 'month'` cell is not an hourly rate — so the two tests differ in
+ * exactly one column of one row.
+ */
+async function priceRegularHour(
+  world: InoutWorld,
+  options: { uom: 'hour' | 'month'; rate: string },
+): Promise<void> {
+  const { rows: pointerRows } = await ownerPool().query<{
+    legal_entity_id: string
+    commercial_contract_id: string
+    code: string
+  }>(
+    `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id, pl.code
+       FROM employment_contract ec
+       JOIN work_package wp ON wp.id = ec.work_package_id
+       JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+       JOIN price_list pl ON pl.id = cc.price_list_id
+      WHERE ec.id = $1`,
+    [world.contractId],
+  );
+  const pointer = pointerRows[0]
+  if (pointer === undefined) throw new Error('exempt-billing-r13: the contract has no price-list pointer')
+
+  // PD-500/R-25 lineage: the resolver reads the pointer's DATED version in force on the
+  // work date, not the pointer. The world fixture seeds a pointer with no such version, so
+  // the witness writes one — a cell on the pointer would be a cell no run ever reads, which
+  // is a silent way to test nothing.
+  const { rows: versionRows } = await ownerPool().query<{ id: string }>(
+    `SELECT pl.id
+       FROM price_list pl
+      WHERE pl.legal_entity_id = $1 AND pl.commercial_contract_id = $2 AND pl.code = $3
+        AND pl.status <> 'draft'
+        AND pl.valid_from <= $4::date
+        AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
+      ORDER BY pl.valid_from DESC
+      LIMIT 1`,
+    [pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
+  );
+  const priceListId = versionRows[0]?.id ?? 'r13-price-list-version'
+  if (versionRows[0] === undefined) {
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, status, valid_from, created_by)
+       VALUES ($1, $2, $3, $4, 'active', $5::date, 'r13-spec')`,
+      [priceListId, pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
+    )
+  }
+
+  const { rows: titleRows } = await ownerPool().query<{
+    billing_title_id: string | null
+    grade_id: string | null
+  }>(
+    // The SAME title rule the run's subject read uses (phase-1 FR-BIL-1): an explicit
+    // `billing_title_id`, else the job title when it is flagged as a billing title. The
+    // seeded world has no explicit one, so the cell has to follow the fallback or it would
+    // price a title the run never asked for.
+    `SELECT ec.grade_id,
+            CASE
+              WHEN ec.billing_title_id IS NOT NULL THEN ec.billing_title_id
+              WHEN jt.is_billing_title THEN ec.job_title_id
+              ELSE NULL
+            END AS billing_title_id
+       FROM employment_contract ec
+       JOIN job_title jt ON jt.id = ec.job_title_id
+      WHERE ec.id = $1`,
+    [world.contractId],
+  );
+  const title = titleRows[0]
+  if (title?.billing_title_id == null) {
+    throw new Error('exempt-billing-r13: the seeded contract has no billing title to price')
+  }
+  await ownerPool().query(
+    `INSERT INTO price_list_item
+       (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom, unconfirmed)
+     VALUES ($1, $2, $3, $4, 'regular', $5::numeric, $6, false)`,
+    ['r13-regular-cell', priceListId, title.billing_title_id, title.grade_id, options.rate, options.uom],
+  )
+}
+
+/**
+ * The run's subject read requires a billing title, and its only source is
+ * `employment_contract.billing_title_id` or a job title flagged `is_billing_title`. The
+ * seeded world's title is neither, so without this the contract is not a billing subject and
+ * no line of any kind can be written — the same fixture gap the work-package linkage above
+ * covers, and stated here rather than by editing a fixture another lane owns.
+ */
+async function flagContractJobTitleAsBillingTitle(world: InoutWorld): Promise<void> {
+  await ownerPool().query(
+    `UPDATE job_title SET is_billing_title = true
+      WHERE id = (SELECT job_title_id FROM employment_contract WHERE id = $1)`,
+    [world.contractId],
+  )
+}
+
+type RosterRequiredLine = {
+  source_kind: string
+  hour_class: string
+  uom: string
+  classification_source: string
+  quantity_basis: string
+  quantity_seconds: number | null
+  status: string
+  hold_reason: string | null
+  unit_rate: string | null
+}
+
+async function rosterRequiredLines(world: InoutWorld): Promise<RosterRequiredLine[]> {
+  const { rows } = await ownerPool().query<RosterRequiredLine>(
+    `SELECT source_kind, hour_class, uom, classification_source, quantity_basis,
+            quantity_seconds, status, hold_reason, unit_rate
+       FROM billing_line
+      WHERE employment_contract_id = $1 AND source_kind = 'roster_required' AND status <> 'void'`,
+    [world.contractId],
+  )
+  return rows
+}
+
+/**
+ * The projection's own «المطلوب» for the world — the number the line must equal.
+ *
+ * READ AFTER THE RUN, deliberately: the run is what refreshes the projection inside its own
+ * transaction (R13), so before the run there is nothing here to compare against. That is not
+ * a weakness of the check — it is the point that the number on the line is the projection the
+ * invoice was written from, and a stale materialisation cannot quietly become the charge.
+ */
+async function billingProjectionRequiredSeconds(
+  world: InoutWorld,
+): Promise<{ required_seconds: number; work_days: number }> {
+  const { rows } = await ownerPool().query<{
+    required_seconds: number | string
+    work_days: number | string
+  }>(
+    `SELECT p.required_seconds,
+            (SELECT count(*) FROM jsonb_array_elements(p.breakdown) e
+              WHERE e->>'day_kind' = 'work') AS work_days
+       FROM rostering_projection p
+      WHERE p.employment_contract_id = $1 AND p.period = $2 AND p.face = 'billing'`,
+    [world.contractId, PERIOD],
+  )
+  return {
+    required_seconds: Number(rows[0]?.required_seconds ?? 0),
+    work_days: Number(rows[0]?.work_days ?? 0),
+  }
+}
+
+describe('PD-673 R13 · the roster_required charge is المطلوب, not attendance', () => {
+  it('bills the exempt contract its rostered required hours at the hourly rate, and says so on the line', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    await asBillingSubject(world)
+    await flagContractJobTitleAsBillingTitle(world);
+    await priceRegularHour(world, { uom: 'hour', rate: '2.5000' })
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+
+    // Precondition, read AFTER the run because the run is what materialises the projection
+    // (R13 reads it in the run's own transaction). The witness needs employed work days to
+    // charge for, or a `roster_required` line of 0 seconds would prove nothing.
+    const projection = await billingProjectionRequiredSeconds(world)
+    expect(projection.work_days, 'the witness needs employed work days to charge for').toBeGreaterThan(0)
+    expect(projection.required_seconds).toBeGreaterThan(0)
+
+    const lines = await rosterRequiredLines(world)
+    expect(
+      lines,
+      'R13 §12.4 item 3 — a fixed-pay exempt contract whose price is HOURLY is billed a ' +
+        '`roster_required` line: its quantity is «المطلوب» from the rostering projection, ' +
+        'never a device total and never actual attendance',
+    ).toHaveLength(1)
+    const line = lines[0]!
+    expect(line.quantity_seconds).toBe(projection.required_seconds)
+    expect(line.hour_class, 'basic hour class, never overtime — there is no attendance to be late').toBe('regular')
+    expect(line.uom).toBe('hour')
+    expect(line.classification_source).toBe('roster_required')
+    expect(line.quantity_basis).toBe('roster_required_hours')
+    // `unit_rate` is NUMERIC(40,20), so the value is the rate and not its 2-dp spelling.
+    expect(Number(line.unit_rate)).toBe(2.5)
+    expect(line.status, 'a priced line is a draft, not a hold').toBe('draft')
+  })
+
+  it('does not read a uom = month cell as the hourly rate (the cell unit is part of the cell)', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    await asBillingSubject(world)
+    // The ONLY cell for this title/grade/hour class, and it is priced per MONTH. Before the
+    // `uom` filter it was returned as this line's hourly rate, i.e. a month priced per hour.
+    await flagContractJobTitleAsBillingTitle(world);
+    await priceRegularHour(world, { uom: 'month', rate: '900.0000' })
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+
+    const lines = await rosterRequiredLines(world)
+    expect(lines, 'the line is still written — the quantity does not depend on the rate').toHaveLength(1)
+    expect(
+      lines[0]?.unit_rate,
+      'a uom=month cell must never price an hourly line. The run HOLDS the line ' +
+        '(no_rate, a hold and never a zero) because no HOURLY rate exists, rather than ' +
+        'silently charging the price of a month per hour',
+    ).toBeNull()
+    expect(lines[0]?.status).toBe('held')
+    expect(lines[0]?.hold_reason).toBe('no_rate')
+  })
+
+  it('subtracts approved leave days from «المطلوب» over the per-day breakdown, paid and unpaid alike', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    await asBillingSubject(world)
+    await flagContractJobTitleAsBillingTitle(world);
+    await priceRegularHour(world, { uom: 'hour', rate: '2.5000' })
+
+    // One approved leave day covering the witness's stray-worked day, so the deduction lands
+    // on a day the projection actually counts as work. The `leave_type` is created here
+    // because the world fixture seeds a person and a contract but no leave types.
+    await ownerPool().query(
+      `INSERT INTO leave_type (id, code, name_ar, counts_toward_rest_week, annual_entitlement_days, carries_over, expires_with_contract_year)
+       VALUES ('r13-leave-type', 'r13', 'إجازة Witness', true, 14, false, false)
+       ON CONFLICT (id) DO NOTHING`,
+    )
+    await ownerPool().query(
+      `INSERT INTO leave_request
+         (id, employment_contract_id, person_id, leave_type_id, from_date, to_date, days, status, decided_at)
+       VALUES ('r13-leave', $1, $2, 'r13-leave-type', $3::date, $3::date, 1, 'approved', now())`,
+      [world.contractId, world.personId, STRAY_DAY],
+    )
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+
+    const lines = await rosterRequiredLines(world)
+    expect(lines).toHaveLength(1)
+    // Read after the run (the run materialises the projection): the plain «المطلوب» the
+    // roster says, and the slice of it the leave day accounts for.
+    const after = await billingProjectionRequiredSeconds(world)
+    const { rows: leaveDay } = await ownerPool().query<{ required_seconds: number | string }>(
+      `SELECT (e->>'required_seconds')::int AS required_seconds
+         FROM rostering_projection p, jsonb_array_elements(p.breakdown) e
+        WHERE p.employment_contract_id = $1 AND p.period = $2 AND p.face = 'billing'
+          AND e->>'date' = $3 AND e->>'day_kind' = 'work'`,
+      [world.contractId, PERIOD, STRAY_DAY],
+    )
+    const deducted = Number(leaveDay[0]?.required_seconds ?? 0)
+    expect(deducted, 'the leave day must be one the projection counts as required work').toBeGreaterThan(0)
+    expect(
+      lines[0]?.quantity_seconds,
+      'R13 §12.4 — «it is restricted to the contract employed days, and excludes leave ' +
+        'days (paid and unpaid), subtracted over the per-day breakdown». The projection is ' +
+        'NOT leave-aware (its absence source is NoAbsences), so the deduction is this ' +
+        'source own arithmetic, per day',
+    ).toBe(after.required_seconds - deducted)
+  })
+})
