@@ -534,7 +534,8 @@ async function insertPunchPairs(rows: readonly PunchPairRow[]): Promise<void> {
     `INSERT INTO punch_pair
        (id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
         in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
-        person_id, employment_contract_id, import_batch_id, created_by, created_at)
+        person_id, employment_contract_id, import_batch_id, created_by, created_at,
+        accepted_by, accepted_at, legal_entity_id)
      SELECT r.id, r.in_event_id,
             CASE WHEN r.in_event_id IS NOT NULL THEN r.in_at::timestamptz END,
             r.out_event_id,
@@ -554,7 +555,24 @@ async function insertPunchPairs(rows: readonly PunchPairRow[]): Promise<void> {
                 THEN 'roster_suggestion_accepted'
               ELSE 'supervisor_typed'
             END,
-            r.confidence, r.person_id, r.contract_id, r.batch_id, $13, r.out_at::timestamptz
+            r.confidence, r.person_id, r.contract_id, r.batch_id, $13, r.out_at::timestamptz,
+            -- PD-673 R1/R5: the two HUMAN origins (supervisor_typed, roster_suggestion_accepted)
+            -- must record who accepted them once WS-F's cut-over date is set
+            -- (punch_pair_acceptance_is_recorded, 1150:154-160 — a trigger, so pre-cut-over rows
+            -- keep updating). A machine origin records nobody, hence the CASE on the same
+            -- origin expression as the column above. The acceptor is the active staff account of
+            -- the contract's own legal entity; accepted_at is the pair's own out-time, the
+            -- instant the typed out-time closed it — the same reading as created_at.
+            CASE WHEN r.pairing_method IN ('state_machine', 'roster_window', 'filo_row', 'filo_night_repair', 'manual_completion', 'manual_pair')
+                 THEN NULL
+                 ELSE (SELECT ua.id FROM user_account ua
+                        JOIN employment_contract ec ON ec.legal_entity_id = ua.legal_entity_id
+                       WHERE ec.id = r.contract_id AND ua.realm = 'staff' AND ua.status = 'active'
+                       ORDER BY ua.created_at LIMIT 1) END,
+            CASE WHEN r.pairing_method IN ('state_machine', 'roster_window', 'filo_row', 'filo_night_repair', 'manual_completion', 'manual_pair')
+                 THEN NULL
+                 ELSE r.out_at::timestamptz END,
+            (SELECT ec.legal_entity_id FROM employment_contract ec WHERE ec.id = r.contract_id)
        FROM unnest($1::text[], $2::text[], $3::timestamptz[], $4::text[], $5::timestamptz[],
                    $6::date[], $7::int[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[])
             AS r(id, in_event_id, in_at, out_event_id, out_at, entry_date, duration_seconds,
@@ -847,14 +865,25 @@ export async function loadAttendanceMonth(): Promise<void> {
     })
   }
 
+  /**
+   * PD-673 R10: AN UNACCEPTED SUGGESTION IS NOT A RECORD. It used to push a typed zero —
+   * `device_seconds = 0`, `payable_seconds = 0`, `source_flag = 'مقترح'`, and a
+   * `suggested_seconds` carrying the roster's number — so the month contained days that
+   * asserted «nobody punched, and the roster says 8 h» while having no instants behind it.
+   * That is the ambiguity R1 removes, and `attendance_record_has_effective_segment` (1150:342-
+   * 375) refuses such a row at COMMIT once WS-F's cut-over date is set.
+   *
+   * So the day is now expressed the way the product expresses it — as a day state: the roster
+   * still says 8 h, and `attendance_record` says nothing at all until someone ACCEPTS. A reader
+   * that needs the suggestion asks the roster (`suggestedSecondsForRosterDay`), which is where
+   * the number lives, and the «did they accept?» question is answered by a row existing rather
+   * than by a zero in one. The day is still a WORK day for every downstream count, so this
+   * only removes the record, not the day.
+   */
   function pushSuggested(contract: ContractRow, date: string, rosterSeconds: number | null): void {
-    records.push({
-      id: attendanceRecordId(contract.id, date), personId: contract.personId, contractId: contract.id,
-      siteId: contract.siteId, departmentId: contract.departmentId, entryDate: date,
-      deviceSeconds: 0, payableSeconds: 0, sourceFlag: 'مقترح', suggestedSeconds: rosterSeconds,
-      punchPairId: null, manualInAt: null, manualOutAt: null,
-      capturedAt: ammanInstant(addDaysStr(date, 1), 7, 0),
-    })
+    void contract
+    void date
+    void rosterSeconds
   }
 
   /** A from-to entry: no `punch_event` rows, but — PD-12, repeated by PD-108 — it DOES

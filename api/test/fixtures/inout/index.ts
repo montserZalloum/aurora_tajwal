@@ -34,6 +34,11 @@ import {
 } from '../p1/index.js'
 import { seedRosterCoverFixture } from '../p2/index.js'
 import { ownerPool } from '../../setup.js'
+// PD-673 R1: the accepted arm must post the SEGMENT the server proposes (§14's
+// `suggestedSegments`), because that is what the freshness walk compares
+// (`segmentsEqualFreshSuggestion`). Reading the same function the service re-reads keeps this
+// fixture honest: a moved suggestion still fails on D2, as the old totals arm did.
+import { suggestedSegmentsForDate } from '../../../src/operations/attendance/grid/suggested-segments.js'
 import {
   buildCsvUploadFixture,
   ensureDeviceFixture,
@@ -365,16 +370,51 @@ export async function putRecordSegments(
 export async function postAcceptedSuggestion(
   options: Omit<PostManualSegmentOptions, 'inClock' | 'outClock'> & { hours: number },
 ): Promise<ManualPostResult> {
-  const seconds = options.hours * HOUR
+  // PD-673 R1: THE ACCEPTED ARM SENDS THE SEGMENT THE SERVER PROPOSED, not a number.
+  //
+  // It used to post `seconds` + `suggested_seconds`, which is the totals arm: the row that
+  // lands is `times_unknown = true` with no instants behind it — the state R4 retires, and the
+  // one `attendance_record_has_effective_segment` (1150:342-375) refuses at COMMIT once WS-F's
+  // cut-over date is set. It is also not what a client does any more: WS-D made the SUGGESTION
+  // a set of instants (§14's `suggestedSegments`), and the freshness walk compares exactly that
+  // (`segmentsEqualFreshSuggestion`, manual-entry.service.ts:596-618).
+  //
+  // So the fixture asks the server what it would offer, and accepts THAT — which is also the
+  // honest way to keep this a real freshness test: the instants come from the same
+  // `suggestedSegmentsForDate` the service re-reads, so a moved suggestion still flips the row
+  // to `supervisor_typed` and fails on D2, exactly as the totals arm did.
+  const { rows: contractRows } = await ownerPool().query<{ person_id: string }>(
+    'SELECT person_id FROM employment_contract WHERE id = $1',
+    [options.world.contractId],
+  )
+  const personId = contractRows[0]?.person_id
+  if (!personId) {
+    throw new Error(`postAcceptedSuggestion: no employment_contract ${options.world.contractId}`)
+  }
+  const answers = await suggestedSegmentsForDate(
+    [{ employment_contract_id: options.world.contractId, person_id: personId }],
+    options.entryDate,
+  )
+  const offered = answers.get(options.world.contractId)
+  if (!offered || offered.segments === null) {
+    throw new Error(
+      `postAcceptedSuggestion: the roster offers no suggestion for ${options.world.contractId} ` +
+        `on ${options.entryDate}, so there is nothing to accept. Seed a rostering day for this ` +
+        "contract first — the old totals arm could «accept» a number the roster never proposed.",
+    )
+  }
   const response = await options.agent.post('/api/attendance/manual').send({
     contract_id: options.world.contractId,
     entry_date: options.entryDate,
-    seconds: { seconds },
-    suggested_seconds: { seconds },
+    segments: offered.segments.map((segment) => ({
+      in_at: segment.in_at,
+      out_at: segment.out_at,
+    })),
     reason_code_id: options.reasonCodeId,
     accepted_suggestion: true,
     note: options.note ?? null,
   })
+  void options.hours
   return { status: response.status, text: response.text, body: response.body as ManualPostResult['body'] }
 }
 

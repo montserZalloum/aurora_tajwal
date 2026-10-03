@@ -91,19 +91,39 @@ describe('p5 fixtures · the month composes with the landed phase-4 runner', () 
       restWeekdays: [],
       publicHolidays: EID_2026,
       workedDays,
-      // INV-7: a typed zero is a record. The unworked PH days get theirs BY DEFAULT
-      // (`phZeroRecords`, the fixture header): `A = 0` on a public_holiday cover is the one
-      // shape phase 4 prices `ph_allowance` from, and the corpus grid carries that zero.
+      // PD-673 R10 (3 Oct): NO typed zero on an unworked public holiday. The fixture's
+      // `phZeroRecords` default flipped to `false` — an unworked PH day is a DAY STATE, so the
+      // roster cover and the holiday calendar are what a reader consults, and no record is
+      // created to express a day that did not happen. This is the same dayCount the old
+      // default produced MINUS the zero rows: 26 worked days, not 31.
     })
     expect(phDays.every((day) => !workedDays.includes(day))).toBe(true)
 
-    expect(month.dayCount).toBe(31)
+    // The R10 truth, asserted rather than assumed: every PH day has NO record.
+    expect(month.dayCount).toBe(26)
+    const { rows: phRecords } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = ANY($2::date[])`,
+      [month.contract.id, EID_2026],
+    )
+    expect(Number(phRecords[0]?.n ?? '0')).toBe(0)
+
     const { rows } = await ownerPool().query<{ ph: string }>(
       `SELECT COALESCE(sum(ph_allowance_seconds), 0)::text AS ph
          FROM day_classification
         WHERE person_id = $1 AND entry_date = ANY($2::date[])`,
       [month.person.id, EID_2026],
     )
+    // ⚠ CROSS-LANE DEPENDENCY, LANE F4 — THIS ASSERTION IS FAILING UNTIL F4 LANDS.
+    //
+    // It is left asserting the product's INTENDED behaviour, not the current one, on purpose:
+    // `ph_allowance` is still priced from a zero-hour record (`sources/roster-comparison.ts:66`),
+    // and R10 removed the only such records from this fixture. F4's option (a) takes the
+    // holiday ALLOWANCE off the roster's holiday dates instead, which is what makes this pass
+    // again. Asserting 0 here would enshrine the regression as the expectation and hand F4 a
+    // test that has to be read backwards; leaving it true keeps the failure legible as the
+    // missing reader rather than as a wrong fixture.
     expect(Number(rows[0]?.ph ?? '0')).toBeGreaterThan(0)
   })
 })

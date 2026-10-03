@@ -57,6 +57,15 @@ export const shutdownContractId = (i: number): string => walkId('shutdown_contra
 export const shutdownAssignmentId = (i: number): string => walkId('shutdown_assignment', String(i))
 export const shutdownAttendanceId = (contractId: string, entryDate: string): string =>
   walkId('shutdown_attendance', `${contractId}@${entryDate}`)
+/**
+ * PD-673 R1: the DEVICE segment behind one shutdown attendance row. Derived from the same
+ * (contract, date) key as the record so the two are found together on a re-seed, and
+ * deliberately a DIFFERENT namespace from `shutdown_attendance` — a pair and the record that
+ * sums it are different rows with different lifetimes (a pair can be superseded and a record
+ * cannot, §13), and sharing one id would make a re-seed that repairs one silently repair both.
+ */
+export const shutdownPunchPairId = (contractId: string, entryDate: string): string =>
+  walkId('shutdown_punch_pair', `${contractId}@${entryDate}`)
 export const shutdownPatternId = (): string => walkId('shutdown_pattern', '2026-04-01..2026-05-31')
 
 export const WALK_SHUTDOWN_HEADCOUNT = 456

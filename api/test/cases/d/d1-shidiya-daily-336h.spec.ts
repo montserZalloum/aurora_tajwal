@@ -66,6 +66,31 @@ async function bulkSeedRecords(
   try {
     await client.query('BEGIN')
     await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    // PD-673 R1: the DEVICE segment behind each of these 336 h. `source_flag` is 'آلي' and the
+    // hours are the machine's, so what stands behind them is the machine's own pairing — and
+    // `attendance_record_has_effective_segment` (1150:342-375) refuses a record with no
+    // effective pair at COMMIT once WS-F's cut-over date is set. Written in the same
+    // transaction, on the same fixed 20:00 window the shared fixture derives, and with
+    // `device_seconds` (the INSERT below) as this pair's own length — R3's Σ, never a second
+    // number that could drift from it.
+    await client.query(
+      `INSERT INTO punch_pair
+         (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+          person_id, employment_contract_id, created_by)
+       SELECT 'PPRF-' || $2 || '-' || g.d, (g.d || 'T20:00:00+03:00')::timestamptz - make_interval(secs => g.sec),
+              (g.d || 'T20:00:00+03:00')::timestamptz, g.d::date, g.sec,
+              'state_machine', 'device', 'machine', $1, $2, 'fixture'
+         FROM unnest($5::text[], $6::int[]) AS g(d, sec)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        personId,
+        contractId,
+        siteId,
+        departmentId,
+        records.map((r) => r.date),
+        records.map((r) => r.seconds),
+      ],
+    )
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
