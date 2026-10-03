@@ -326,9 +326,14 @@ export async function applyOfflineManualEntry(
     let manualInAt: string | null = null
     let manualOutAt: string | null = null
     let deviceSeconds: number
-    // PD-207: the BODY SHAPE, decided once for both channels — never the old "site mode"
-    // (PD-126 struck that reading), and independent of `accepted_suggestion`.
-    const timesUnknown = input.seconds !== undefined
+    // PD-673 R4 / WS-F: `times_unknown` IS NEVER SET TRUE BY A PRODUCT PATH AGAIN. The flag
+    // used to be decided by the BODY SHAPE (`input.seconds !== undefined`) — the totals arm
+    // said «I do not know when», so the row was stored as a total with no clocks. That arm is
+    // gone, so the only writer of a `true` left is the §19 legacy unit witness behind a
+    // test-only setting. Legacy rows keep updating freely and convert in place when segments
+    // are saved; 1150's `attendance_record_refuses_times_unknown` trigger is what enforces
+    // this after the cut-over, and this line is the code-side half of the same rule.
+    const timesUnknown = false
     // PD-206: the channel lives in these three columns, never in `pairing_method`.
     const capturedOffline = offline.channel === 'offline'
     const referenceSliceId = offline.channel === 'offline' ? offline.referenceSliceId : null
@@ -489,12 +494,10 @@ export async function applyOfflineManualEntry(
           acceptedSuggestion ? manualOutAt : null,
         ],
       )
-    } else if (input.seconds !== undefined) {
-      deviceSeconds = input.seconds.seconds
     } else {
-      // manualEntrySchema's superRefine guarantees exactly one of the three shapes.
+      // manualEntrySchema's superRefine guarantees exactly one of the two shapes.
       throw new Error(
-        'applyOfflineManualEntry: manualEntrySchema guarantees segments xor in_at/out_at xor seconds',
+        'applyOfflineManualEntry: manualEntrySchema guarantees segments xor in_at/out_at',
       )
     }
 
@@ -724,18 +727,15 @@ export async function applyOfflineAdjustment(
       workflowEdit: offline.workflowEdit ?? null,
     },
     async () => {
-    if (input.to_seconds !== undefined) {
-      throw new Error(
-        'applyOfflineAdjustment: a payable-target correction (`to_seconds`) can move ' +
-          'payable_seconds only through the payable layer — attendance_payable_only_by_layer() ' +
-          '(0301) refuses any other writer, and createPayableService() still throws, owed by ' +
-          'P3-T08. Only the from-to correction (in_at/out_at) is implemented here.',
-      )
-    }
+    // PD-673 R8 / WS-F: THE PAYABLE-TARGET ARM IS GONE. `adjustRecordSchema` no longer
+    // carries `to_seconds`, so this function only ever re-times a day. The old guard that
+    // refused `to_seconds` here is gone with it: an offline command that carried one is now
+    // refused where it is PARSED (`adjustRecordSyncSchema` accepts it only so the sync route
+    // can raise that command's own `rejected` receipt instead of failing the whole batch).
     if (input.in_at === undefined || input.out_at === undefined) {
-      // adjustRecordSchema's superRefine guarantees to_seconds xor in_at/out_at.
+      // adjustRecordSchema's superRefine guarantees in_at and out_at together.
       throw new Error(
-        'applyOfflineAdjustment: adjustRecordSchema guarantees to_seconds xor in_at/out_at',
+        'applyOfflineAdjustment: adjustRecordSchema guarantees in_at and out_at',
       )
     }
 

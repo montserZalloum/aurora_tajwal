@@ -519,7 +519,6 @@ export function manualEntryRuleInput(
     contract_id: input.contract_id,
     entry_date: input.entry_date,
     interval,
-    seconds: input.seconds?.seconds,
     reason_code_id: input.reason_code_id,
     note: input.note,
     accepted_suggestion: input.accepted_suggestion,

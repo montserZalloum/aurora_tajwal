@@ -317,7 +317,7 @@ export type AttendanceRecordDetailResponse = z.infer<typeof attendanceRecordDeta
  *  named once so `paste.service.ts` cites it instead of copying it (PD-272's sibling). */
 export const MANUAL_ENTRY_MAX_SECONDS = 86_400
 
-const manualEntryShapeSchema = z
+const manualEntryBaseSchema = z
   .strictObject({
     contract_id: id,
     entry_date: dateString,
@@ -338,14 +338,6 @@ const manualEntryShapeSchema = z
      */
     segments: segmentInputsSchema.optional(),
     /**
-     * The totals path, as `{ seconds }` — the same shape as `adjustRecordSchema.to_seconds`
-     * and as every other duration in this module, for the same reason: a bare integer is the
-     * one shape a caller holding an `Hours` cannot send, and what it reaches for instead is
-     * decimal hours in a JS number. ≤ 24 h, checked in the refinement rather than by a local
-     * copy of `secondsObject` carrying its own bounds.
-     */
-    seconds: secondsObject.optional(),
-    /**
      * True when the supervisor accepted «المقترح» unchanged (§2.10). The server maps it to
      * `source_flag = 'مقترح'` — UNLESS the reference the client was shown was stale, in
      * which case the record is `'يدوي'` regardless; the client does not get to assert its
@@ -365,7 +357,19 @@ const manualEntryShapeSchema = z
     reason_code_id: id.nullable().default(null),
     note: reasonText.nullable().default(null),
   })
-  .superRefine((entry, ctx) => {
+
+/**
+ * «EXACTLY ONE ARM, AND IT SAYS WHEN» — the rule both the online and the legacy-sync shapes
+ * share.
+ *
+ * `seconds` is counted here by DUCK-TYPING rather than by a per-shape flag, and that is the
+ * whole trick: the ONLINE shape has no such field, so the check can never fire for an HTTP
+ * client, while the legacy sync shape — which exists only so a pre-cut-over command can be
+ * PARKED rather than failing its batch — counts it as a real arm. Reading it off the value
+ * instead of declaring it twice is what keeps the two shapes from drifting into disagreeing
+ * about what a valid capture is.
+ */
+const manualEntryArms = (entry: Record<string, unknown>, ctx: z.RefinementCtx): void => {
     const hasTotal = entry.seconds !== undefined
     const hasIn = entry.in_at !== undefined
     const hasOut = entry.out_at !== undefined
@@ -378,6 +382,11 @@ const manualEntryShapeSchema = z
         path: [hasIn ? 'out_at' : 'in_at'],
       })
     }
+    // The segment arm is a SECOND statement of one day, so it is exclusive with the from-to
+    // arm for the same reason the old totals arm was: the server must not choose between two
+    // statements the caller sent. A caller that sends one segment in the array and one in
+    // `in_at`/`out_at` has written the shift down twice, and silently honouring one of them
+    // loses the other.
     if (hasTotal && (hasIn || hasOut)) {
       ctx.addIssue({
         code: 'custom',
@@ -387,48 +396,33 @@ const manualEntryShapeSchema = z
         path: ['seconds'],
       })
     }
-    // The segment arm is a THIRD statement of one day, so it is exclusive with the other two
-    // for the same reason: the server must not choose between two statements the caller sent.
-    // A caller that sends one segment in the array and one in `in_at`/`out_at` has written the
-    // shift down twice, and silently honouring one of them loses the other.
     if (hasSegments && (hasTotal || hasIn || hasOut)) {
       ctx.addIssue({
         code: 'custom',
         message:
-          'send segments, or the deprecated in_at/out_at or seconds arm — never together. ' +
+          'send segments, or the deprecated in_at/out_at, never together. ' +
           'Three statements of one day let the server choose which one the supervisor meant.',
         path: ['segments'],
       })
     }
     if (!hasTotal && !hasIn && !hasOut && !hasSegments) {
-      // Named on BOTH arms. The segment arm is the one WS-D wants a client pointed at, but the
-      // from-to and `seconds` arms are still accepted (deprecated, removed in WS-F) and a
-      // caller holding either of them must not be told the only field in the schema is
-      // `segments`. One issue per absent arm, so a client is told what it may send rather than
-      // which of its two spellings the server happened to prefer.
+      // Named on BOTH arms, so a client is told what it may send rather than which of its
+      // two spellings the server happened to prefer.
       ctx.addIssue({
         code: 'custom',
         message:
-          'nothing to record: send segments, or the deprecated in_at and out_at, or seconds',
+          hasTotal
+            ? 'a seconds capture states a total, not a time — send segments instead'
+            : 'nothing to record: send segments, or the deprecated in_at and out_at',
         path: ['in_at'],
       })
       ctx.addIssue({
         code: 'custom',
-        message: 'nothing to record: send segments, or the deprecated in_at/out_at or seconds',
+        message: hasTotal
+          ? 'a seconds capture states a total, not a time — send segments instead'
+          : 'nothing to record: send segments, or the deprecated in_at/out_at',
         path: ['segments'],
       })
-    }
-    if (entry.seconds !== undefined) {
-      const { seconds } = entry.seconds
-      if (seconds < 0 || seconds > MANUAL_ENTRY_MAX_SECONDS) {
-        ctx.addIssue({
-          code: 'custom',
-          message:
-            'seconds must be between 0 and 86400 seconds — a day cannot pay more than a day, ' +
-            'and §2.12 validates a pasted cell the same way',
-          path: ['seconds', 'seconds'],
-        })
-      }
     }
     if (hasIn && hasOut && entry.out_at === entry.in_at && entry.ends_next_day !== true) {
       ctx.addIssue({
@@ -449,10 +443,38 @@ const manualEntryShapeSchema = z
         path: ['ends_next_day'],
       })
     }
-  })
+}
 
-/** Sync parses this shape so a missing reason can be refused per command, not as a whole batch. */
-export const manualEntrySyncSchema = manualEntryShapeSchema
+/** The online create body: the arms, and nothing that only the legacy sync shape carries. */
+const manualEntryShapeSchema = manualEntryBaseSchema.superRefine(manualEntryArms)
+
+/**
+ * PD-673 R4 / WS-F: the sync envelope's LEGACY parse arm, kept ONLY so a tablet that queued a
+ * `seconds` capture before the cut-over gets a `sync_conflict` (a per-command outcome a human
+ * resolves) instead of a parse failure that fails the WHOLE outbox batch — study §23's risk
+ * row, and the one reason this shape still names `seconds` after the online arm is gone.
+ *
+ * It parses, and it never writes: `parkLegacySecondsCommand` (`sync.service.ts`) is reached by
+ * exactly the presence of this field and persists nothing at all. A client pointed at this
+ * shape is pointed at the wrong one — `POST /attendance/manual` takes `manualEntrySchema`,
+ * which no longer has a `seconds` arm.
+ */
+// Built from the BASE, not from the refined online shape, and then given the SAME arm rule —
+// so a legacy command carrying `seconds` is a VALID command that gets parked, which is the
+// difference between «this capture cannot be applied» and «this tablet lost Tuesday»
+// (study §23). Reusing the rule rather than restating it is what keeps a half-entry or a
+// double-statement capture refused on BOTH shapes.
+export const manualEntrySyncSchema = manualEntryBaseSchema
+  .extend({
+  /**
+   * The retired totals arm, accepted for PARSING ONLY. Bounds are deliberately not
+   * re-checked: a command that fails to parse here would fail its whole batch, and a queued
+   * total is going to be parked either way, so the only question worth asking is whether it
+   * carried one.
+   */
+    seconds: secondsObject.optional(),
+  })
+  .superRefine(manualEntryArms)
 
 /** A manual entry requires a reason unless the supervisor accepts the suggestion unchanged. */
 export const manualEntrySchema = manualEntryShapeSchema.superRefine((entry, ctx) => {
@@ -507,26 +529,17 @@ export type AttendanceRecordExistsDetails = {
  * unless attached to an override» has to be attachable in the same request that is being
  * refused, or the operator has no way to answer the refusal.
  */
-export const adjustRecordSchema = z
+const adjustRecordBaseSchema = z
   .strictObject({
     /** An intent label, not authority to grant hours: for a numeric `to_seconds`
      * above stored `device_seconds` on a device-evidenced source (آلي/مصلح/مرحّل),
      * the service persists `discretion` and applies BR-16 even when the caller
      * submits `correction` (PD-270/BD-B13). A from-to
      * capture correction keeps its requested kind. */
-    kind: adjustmentKind.exclude(['grace']),
+    kind: adjustmentKind.exclude(['grace', 'correction']),
     /**
-     * The payable target, as `{ seconds }` — the same shape as every other duration in this
-     * module, as `Hours.toJSON()`, and as the `requested_to_seconds` the 422 below echoes
-     * back. A bare integer here is the one shape a caller holding an `Hours` cannot send,
-     * and what it reaches for instead is decimal hours in a JS number.
-     * ≤ 24 h — a day cannot pay more than a day, and §2.12 validates pasted cells the same
-     * way — checked in the refinement below rather than by a local copy of `secondsObject`
-     * carrying its own bounds, because a second definition of the unit is how two modules
-     * come to disagree about what a second is.
+     * Clock times, same reading as `manualEntrySchema`; `out_at < in_at` still means midnight.
      */
-    to_seconds: secondsObject.optional(),
-    /** Clock times, same reading as `manualEntrySchema`; `out_at < in_at` still means midnight. */
     in_at: timeString.optional(),
     out_at: timeString.optional(),
     /**
@@ -559,7 +572,14 @@ export const adjustRecordSchema = z
      */
     expected_version: z.int().min(1),
   })
-  .superRefine((adjustment, ctx) => {
+
+/**
+ * The adjustment's arm rules, shared by the online body and the legacy-sync one for the same
+ * reason as `manualEntryArms`: the legacy shape counts `to_seconds` as an arm so a queued
+ * command parses and gets its OWN `rejected` receipt, and the online body has no such field
+ * for that check to fire on. Restated per shape, the two would drift.
+ */
+const adjustRecordArms = (adjustment: Record<string, unknown>, ctx: z.RefinementCtx): void => {
     const hasTarget = adjustment.to_seconds !== undefined
     const hasIn = adjustment.in_at !== undefined
     const hasOut = adjustment.out_at !== undefined
@@ -583,21 +603,9 @@ export const adjustRecordSchema = z
     if (!hasTarget && !hasIn && !hasOut) {
       ctx.addIssue({
         code: 'custom',
-        message: 'nothing to adjust: send to_seconds, or in_at and out_at',
-        path: ['to_seconds'],
+        message: 'nothing to adjust: send in_at and out_at',
+        path: ['in_at'],
       })
-    }
-    if (adjustment.to_seconds !== undefined) {
-      const { seconds } = adjustment.to_seconds
-      if (seconds < 0 || seconds > MANUAL_ENTRY_MAX_SECONDS) {
-        ctx.addIssue({
-          code: 'custom',
-          message:
-            'to_seconds must be between 0 and 86400 seconds — a day cannot pay more than a day, ' +
-            'and §2.12 validates a pasted cell the same way',
-          path: ['to_seconds', 'seconds'],
-        })
-      }
     }
     if (hasIn && hasOut && adjustment.in_at === adjustment.out_at && adjustment.ends_next_day !== true) {
       ctx.addIssue({
@@ -630,7 +638,35 @@ export const adjustRecordSchema = z
         path: ['note'],
       })
     }
+}
+
+/** The online adjust body: the arms, with no `to_seconds` and no `correction` kind. */
+export const adjustRecordSchema = adjustRecordBaseSchema.superRefine(adjustRecordArms)
+
+/**
+ * PD-673 R4 / WS-F: the sync envelope's LEGACY parse arm for a queued adjustment, the sibling
+ * of `manualEntrySyncSchema` and for the same reason — `syncOutboxSchema` parses the WHOLE
+ * `commands[]` array at the controller, so one unparseable command fails every command in the
+ * batch. A tablet holding a pre-cut-over `to_seconds` (or `kind: 'correction'`) command must
+ * get that command's own `rejected` receipt, which is what `sync.service.ts` raises for a
+ * payable-target offline write, and never lose Tuesday's captures to Monday's.
+ *
+ * Accepted for PARSING ONLY. `adjustRecordSchema` is what an HTTP client is pointed at, and it
+ * no longer has this arm; the replay is refused, never applied.
+ */
+// Built from the BASE and given the same arm rule, exactly as `manualEntrySyncSchema` is —
+// which is why it uses `extend` rather than `safeExtend`: the base carries no refinement, and
+// this arm genuinely OVERRIDES `kind`, which `safeExtend` cannot do (it types an override of an
+// existing key as `never`).
+export const adjustRecordSyncSchema = adjustRecordBaseSchema
+  .extend({
+    /** The retired payable-target arm, parsed so the command can be refused per command. */
+    to_seconds: secondsObject.optional(),
+    /** Retired for new rows by R8; still readable on old commands so they reject, not 400. */
+    kind: adjustmentKind.exclude(['grace']),
   })
+  .superRefine(adjustRecordArms)
+
 export type AdjustRecordInput = z.infer<typeof adjustRecordSchema>
 
 /**

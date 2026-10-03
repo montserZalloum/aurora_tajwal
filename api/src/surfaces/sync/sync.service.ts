@@ -4,6 +4,7 @@ import {
   DOMAIN_ERROR_CODES,
   DomainError,
   type AttendanceType,
+  type AdjustRecordInput,
   type QueueKind,
   type SliceContract,
   type SliceEmployee,
@@ -904,7 +905,6 @@ async function processAdjustment(
       mode: 'adjust',
       record_id: command.attendance_record_id,
       interval,
-      seconds: command.payload.to_seconds?.seconds,
       reason_code_id: command.payload.reason_code_id,
       note: command.payload.note,
     })
@@ -948,10 +948,21 @@ async function processAdjustment(
     // not implement yet (P3-T08).
     if (command.payload.to_seconds !== undefined) {
       throw new SyncCommandRejected(
-        'a payable-target correction (to_seconds) cannot be applied through the offline ' +
-          'replay — payable_seconds moves only through the payable layer ' +
-          '(attendance_payable_only_by_layer, 0301), and that layer does not exist yet ' +
-          '(P3-T08). Resend as a from-to correction (in_at/out_at) instead.',
+        'a payable-target correction (to_seconds) was queued before the segment model — ' +
+          'payable_seconds moves only through the payable layer ' +
+          '(attendance_payable_only_by_layer, 0301), and a total cannot say WHEN. Resend as a ' +
+          'from-to correction (in_at/out_at) or an adjustment on ' +
+          'POST /attendance/{id}/adjustments instead.',
+      )
+    }
+    // PD-673 R8 retires `correction` for new rows, so a queued one is refused here rather
+    // than written: a correction of WHAT HAPPENED is a segment change (R8), and this route
+    // re-times a day. Same per-command `rejected` receipt as the arm above, never a
+    // batch-level 400 — that is why `adjustRecordSyncSchema` still parses the shape.
+    if (command.payload.kind === 'correction') {
+      throw new SyncCommandRejected(
+        "kind 'correction' was retired by PD-673 R8 — a correction of what happened is a " +
+          'segment change. Resend as a from-to correction (in_at/out_at) instead.',
       )
     }
 
@@ -966,9 +977,14 @@ async function processAdjustment(
       // own creation). Nothing here reads this field.
       staleReference: false,
     }
+    // The two refusals above are the ONLY way to reach this line, so the retired
+    // payable-target arm is destructured away rather than passed down. The cast is the
+    // price of `adjustRecordSyncSchema` accepting the arm (so a pre-cut-over command gets
+    // its own receipt instead of failing the batch); the runtime narrowing is the guards.
+    const { to_seconds: _retiredPayableTarget, ...payload } = command.payload
     const applied = await applyOfflineAdjustment(
       command.attendance_record_id,
-      command.payload,
+      payload as AdjustRecordInput,
       offline,
       ctx,
     )

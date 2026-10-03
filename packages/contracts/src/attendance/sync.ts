@@ -2,7 +2,10 @@ import { z } from 'zod'
 import { dateString, id, secondsObject } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 import type { AttendanceType, SecondsObject } from '../common.js'
-import { adjustRecordSchema, manualEntrySchema, manualEntrySyncSchema } from './record.js'
+import {
+  adjustRecordSyncSchema,
+  manualEntrySyncSchema,
+} from './record.js'
 import type { GridTotals, SuggestedFillRow } from './grid.js'
 import type { SuggestedSegment } from './segment.js'
 import { dailySheetStatus, instantString } from './enums.js'
@@ -568,10 +571,17 @@ export type UnsignedSheetDaysResponse = z.infer<typeof unsignedSheetDaysResponse
  * «somebody added a fourth kind to `enums.ts` and gave it no payload» into a compile error.
  * A fourth kind with no command behind it is not hypothetical — it is what the prototype
  * ships today (T-11's «بصمة يدوية», OB-4, which no endpoint accepts).
+ *
+ * WS-F: BOTH payload arms here are the LEGACY-parse shapes (`manualEntrySyncSchema`,
+ * `adjustRecordSyncSchema`), not the HTTP ones. This map answers «what may a device still be
+ * carrying», and study §23's risk row is explicit that a tablet holding a pre-cut-over
+ * `seconds` command gets a parked `sync_conflict` and never a batch-level 400 — which is only
+ * true if the envelope still PARSES the arm it is going to park. The online schemas
+ * (`manualEntrySchema`, `adjustRecordSchema`) are the ones the writers on this build use.
  */
 export const SYNC_COMMAND_PAYLOAD_SCHEMAS = {
-  manual_entry: manualEntrySchema,
-  adjustment: adjustRecordSchema,
+  manual_entry: manualEntrySyncSchema,
+  adjustment: adjustRecordSyncSchema,
   sheet_sign: signSheetSchema,
 } as const satisfies Record<SyncCommandKind, z.ZodType>
 
@@ -650,7 +660,7 @@ export const syncCommandSchema = z.discriminatedUnion('kind', [
      * off and no 409 to learn it from, and an adjustment with nothing to compare is
      * last-writer-wins on money-bearing data.
      */
-    payload: adjustRecordSchema,
+    payload: adjustRecordSyncSchema,
   }),
   z.strictObject({
     idempotency_key: idempotencyKey,
