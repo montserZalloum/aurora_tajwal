@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture, seedDailySheetFixture } from '../../fixtures/p3/attendance-records.js'
-import { seedPunchPairFixture } from '../../fixtures/p3/index.js'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { seedAttendanceRuleLayer } from '../../fixtures/inout/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -39,9 +38,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *
  * | #  | person     | cover | record                                  | segments | exempt |
  * |----|------------|-------|-----------------------------------------|----------|--------|
- * | A  | رانيا (n=1)| 8 h   | TWO pairs 08:00→12:00, 14:00→18:00      | 2, in order | false |
- * | B  | سامر (n=2) | 8 h   | ONE pair 20:00→04:00 (+1)               | 1, crosses_midnight | false |
- * | C  | هالة (n=3) | 8 h   | `times_unknown`, payable 28 800          | 0      | false  |
+ * | A  | رانيا (n=1)| 8 h   | TWO segments 08:00→12:00, 14:00→18:00   | 2, in order | false |
+ * | B  | سامر (n=2) | 8 h   | ONE segment 20:00→04:00 (+1)            | 1, crosses_midnight | false |
+ * | C  | هالة (n=3) | 8 h   | NONE, rostered, nobody decided (absent) | 0      | false  |
  * | D  | مؤيد (n=4) | 8 h   | NONE, and the person is flagged exempt  | 0      | TRUE   |
  *
  * Order by `person.name_ar, employment_contract_id`: مؤيد(4) · رانيا(1) · سامر(2) · هالة(3).
@@ -49,10 +48,19 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * for: dropping it (the tempting fix for a blank-looking row) is a different defect, and this
  * file's `total_row_count` pin is what would catch it.
  *
- * Row C is the legacy totals-only shape R4 keeps readable: a record with `times_unknown`, so
- * `in_at`/`out_at` are null and the segments list is `[]` — «بلا أوقات», and NOT «معفى من
- * البصمة». The two are both "no clocks" and the print view must be able to tell them apart,
- * which is why one row is each.
+ * Rows C and D are BOTH «no clocks and no record», and they are the pair this file exists to
+ * tell apart: a worker nobody decided about, and a worker whose pay does not depend on the
+ * clock. `contract_exempt` is the only field that separates them, and on paper they are the
+ * same blank cell — which is why one row is each.
+ *
+ * Row C was a legacy `times_unknown` totals-only record until lane F1. R10 retired the shape (a
+ * record with no segment is refused at COMMIT once the cut-over date is set, and the shared
+ * fixture writes a segment for every record it creates), so there is nothing to plant. Its
+ * replacement is the absence the reader had to handle anyway and never had a row for: the old
+ * row HAD a record, so the record-less-and-blank contrast was never actually in this world.
+ * The `«بلا أوقات»` read branch itself is still shipped (R4, until WS-G) and has its own
+ * witnesses — `gates/inout/segment-resolution.spec.ts:144` and the cut-over spec — so the
+ * branch is not left unwitnessed by this file ceasing to build it.
  *
  * Row D needs the §12.0 predicate to be TRUE, which is all three clauses: the person flag
  * (`fingerprintExempt: true`), the contract's `pay_rate_kind = 'monthly'` (the fixture
@@ -90,7 +98,7 @@ function printPath(id: string): string {
 
 type World = {
   sheetId: string
-  contracts: { split: string; overnight: string; legacy: string; exempt: string }
+  contracts: { split: string; overnight: string; absent: string; exempt: string }
 }
 
 async function seedWorld(): Promise<World> {
@@ -103,80 +111,72 @@ async function seedWorld(): Promise<World> {
   const contract = async (n: number, nameAr: string, fingerprintExempt = false) => {
     const person = await seedPersonFixture({ n, nameAr, fingerprintExempt })
     const row = await seedContractFixture({ n, personId: person.id, siteId, departmentId })
-    return { id: row.id, personId: person.id }
+    // The contract id is all any row needs now: rows A and B name their segments as the
+    // RECORD's segments, so no caller reaches for the person to plant a pair of its own.
+    return { id: row.id }
   }
   const split = await contract(1, 'رانيا')
   const overnight = await contract(2, 'سامر')
-  const legacy = await contract(3, 'هالة')
+  const absent = await contract(3, 'هالة')
   const exempt = await contract(4, 'مؤيد', true)
 
   await seedRosterCoverFixture({
-    contractIds: [split.id, overnight.id, legacy.id, exempt.id],
+    contractIds: [split.id, overnight.id, absent.id, exempt.id],
     period: PERIOD,
     hours: 8,
   })
 
-  // A — the SPLIT DAY. Two pairs, written out of order so a reader that sorts by pair id
-  // rather than by `in_at` (what `loadEffectiveSegments` orders on) is caught.
+  // A — the SPLIT DAY. The two segments ARE the record's own (`segments`, R1), listed 14:00
+  // FIRST so a reader that sorts by pair id rather than by `in_at` (what
+  // `loadEffectiveSegments` orders on) is caught.
+  //
+  // It used to take the fixture's default segment AND write its two pairs separately. With the
+  // cut-over on that is three effective segments over one day, two of them overlapping, which
+  // 1151 refuses — and correctly: the fixture's default is a SEGMENT, so a spec that also
+  // states its own instants is stating them twice. Stating them once, here, is the same world.
   const splitRecord = await seedAttendanceRecordFixture({
     employmentContractId: split.id,
     departmentId,
     entryDate: SHEET_DATE,
-    deviceSeconds: 28_800,
     payableSeconds: 28_800,
+    segments: [
+      {
+        inAt: amman(SHEET_DATE, '14:00'),
+        outAt: amman(SHEET_DATE, '18:00'),
+        origin: 'supervisor_typed',
+      },
+      { inAt: amman(SHEET_DATE, '08:00'), outAt: amman(SHEET_DATE, '12:00'), origin: 'device' },
+    ],
   })
   if (splitRecord.outOfRoster) {
     throw new Error('seedWorld: row A came back out of roster — the cover did not apply (PD-137)')
   }
-  await seedPunchPairFixture({
-    inAt: amman(SHEET_DATE, '14:00'),
-    outAt: amman(SHEET_DATE, '18:00'),
-    entryDate: SHEET_DATE,
-    personId: split.personId,
-    employmentContractId: split.id,
-    origin: 'supervisor_typed',
-    pairingMethod: 'manual',
-  })
-  await seedPunchPairFixture({
-    inAt: amman(SHEET_DATE, '08:00'),
-    outAt: amman(SHEET_DATE, '12:00'),
-    entryDate: SHEET_DATE,
-    personId: split.personId,
-    employmentContractId: split.id,
-    origin: 'device',
-  })
 
-  // B — the OVERNIGHT segment: one pair ending the next calendar day.
+  // B — the OVERNIGHT segment: one pair ending the next calendar day. Same reason as row A —
+  // the instants are the record's segments, not a second set of evidence beside the default.
   const overnightRecord = await seedAttendanceRecordFixture({
     employmentContractId: overnight.id,
     departmentId,
     entryDate: SHEET_DATE,
-    deviceSeconds: 28_800,
     payableSeconds: 28_800,
+    segments: [
+      { inAt: amman(SHEET_DATE, '20:00'), outAt: amman(NEXT_DAY, '04:00'), origin: 'device' },
+    ],
   })
   if (overnightRecord.outOfRoster) {
     throw new Error('seedWorld: row B came back out of roster — the cover did not apply (PD-137)')
   }
-  await seedPunchPairFixture({
-    inAt: amman(SHEET_DATE, '20:00'),
-    outAt: amman(NEXT_DAY, '04:00'),
-    entryDate: SHEET_DATE,
-    personId: overnight.personId,
-    employmentContractId: overnight.id,
-    origin: 'device',
-  })
 
-  // C — the LEGACY totals-only record (R4): a record, `times_unknown`, no clocks at all.
-  const legacyRecord = await seedAttendanceRecordFixture({
-    employmentContractId: legacy.id,
-    departmentId,
-    entryDate: SHEET_DATE,
-    deviceSeconds: 28_800,
-    payableSeconds: 28_800,
-  })
-  if (legacyRecord.outOfRoster) {
-    throw new Error('seedWorld: row C came back out of roster — the cover did not apply (PD-137)')
-  }
+  // C — the ABSENT worker: rostered for 8 h, NO record, NOT exempt. The reader must list it and
+  // print no clocks, and `contract_exempt` is the ONLY thing that tells it from row D.
+  //
+  // This row used to be a legacy `times_unknown` totals-only record, which R10 deleted: a record
+  // with no segment is refused at COMMIT once `segments_required_from` is set, and after lane F1
+  // the shared fixture writes a segment for any record it creates, so the shape this file was
+  // built around could no longer be produced at all. Replacing it with an absence is not a
+  // consolation prize — it is the contrast the file was reaching for and did not have. The
+  // legacy row HAD a record, so the pair (record-less AND blank) never existed in this world,
+  // and `contract_exempt`'s entire job is to separate exactly that pair.
 
   // D — NO RECORD AT ALL, and the person is flagged exempt. §12.0's first clause; the other
   // two come from the contract's monthly pay kind and `EXEMPT_RULES`.
@@ -190,7 +190,7 @@ async function seedWorld(): Promise<World> {
 
   return {
     sheetId: sheet.id,
-    contracts: { split: split.id, overnight: overnight.id, legacy: legacy.id, exempt: exempt.id },
+    contracts: { split: split.id, overnight: overnight.id, absent: absent.id, exempt: exempt.id },
   }
 }
 
@@ -275,19 +275,28 @@ describe('PD-673 §20 (T-9) — the printed row carries the day\'s SEGMENTS and 
     })
   })
 
-  it('prints «nothing to print» as an empty segment list on a legacy totals-only row — exempt false', async () => {
+  it('prints an ABSENT worker as an empty segment list with `contract_exempt: false` — the one thing that is not an exemption', async () => {
     const world = await seedWorld()
     const { agent } = await app.asStaff()
     const response = await agent.get(printPath(world.sheetId))
     expect([200], response.text).toContain(response.status)
 
     const view = response.body as DailySheetPrintView
-    const legacy = view.rows.find((row) => row.employment_contract_id === world.contracts.legacy)
-    expect(legacy?.segments, 'a times_unknown row must carry no segments').toEqual([])
-    expect(legacy?.contract_exempt, 'a legacy totals-only row is NOT an exempt row').toBe(false)
-    // The record EXISTS, which is what makes it «بلا أوقات» rather than «—» on the paper —
-    // and it is why the print view needs the two fields together.
-    expect(legacy?.record_id).toBeTruthy()
+    const absent = view.rows.find((row) => row.employment_contract_id === world.contracts.absent)
+    expect(absent, 'the rostered absent contract is not a row — loadPrintContracts must keep listing EVERY contract').toBeDefined()
+    expect(absent!.segments, 'a day nobody worked carries no segments').toEqual([])
+    expect(absent!.record_id, 'nobody decided this day, so there is no record to point at').toBeNull()
+
+    // THE POINT. Row C and row D are identical on the paper — no clocks, no record — and the
+    // one field that tells a client representative which of the two they are holding is
+    // `contract_exempt`. A reader that answered `true` for «could not prove it» (R9's own
+    // comment on this line) would tell the client that an undecided worker had been exempted,
+    // which is the worse of the two lies: it excuses the day instead of reporting it.
+    expect(
+      absent!.contract_exempt,
+      '«no proof of exemption» is NOT an exemption — R9 reads absent from the map as false, and ' +
+        'this row is what that branch has to be right about',
+    ).toBe(false)
   })
 
   it('answers `contract_exempt: true` for a fixed-pay exempt contract, and STILL prints its row', async () => {

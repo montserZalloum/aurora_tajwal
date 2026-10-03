@@ -10,6 +10,7 @@ import {
   type SheetSnapshotRow,
 } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import type { ContractFixture } from '../../fixtures/p1/index.js'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import {
   seedAttendanceDays,
@@ -89,39 +90,14 @@ async function readGaps(contractId: string, asOf = DAY.to) {
 }
 
 /**
- * One EFFECTIVE segment for an attended day, so the fixture satisfies PD-673 R1's own database
- * guard («an attended day needs at least one effective segment») once the cut-over date is set.
- *
- * Lane F5 owns converting the shared fixtures to write segments; this spec seeds its own so the
- * witnesses below hold in BOTH worlds — with the cut-over on, the segment is what the day is
- * made of, and with it off the extra row is inert. `supervisor_typed` + `manual` is the honest
- * shape for a day whose attendance came from a typed entry, which is what `seedAttendanceDays`
- * writes (`manual_in_at`/`manual_out_at`).
+ * PD-673 R1 — this file used to plant the day's segment ITSELF, in a helper of its own, and the
+ * comment said why: lane F5 owned converting the shared fixtures, so the spec had to hold in
+ * both worlds. F5 has landed and `seedAttendanceDays` writes the day's `supervisor_typed`
+ * segment in the same transaction, before the record that sums it. The helper is gone rather
+ * than left to run: with the cut-over on it is a SECOND effective segment over the same hours,
+ * which is exactly what 1151's exclusion refuses — a fixture that doubled the day's evidence
+ * would have made these four witnesses test the constraint instead of the gate.
  */
-async function seedEffectiveSegment(record: {
-  personId: string
-  employmentContractId: string
-  entryDate: string
-}): Promise<void> {
-  await ownerPool().query(
-    `INSERT INTO punch_pair
-       (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds,
-        pairing_method, confidence, person_id, employment_contract_id, origin, accepted_by, accepted_at)
-     SELECT $1, ec.legal_entity_id, $2::timestamptz, $3::timestamptz, $4::date,
-            EXTRACT(epoch FROM ($3::timestamptz - $2::timestamptz))::int,
-            'manual', 'manual', $5, ec.id, 'supervisor_typed', 'system', now()
-       FROM employment_contract ec
-      WHERE ec.id = $6`,
-    [
-      `PP-F3-${record.personId}-${record.entryDate}`,
-      `${record.entryDate}T06:00:00Z`,
-      `${record.entryDate}T14:00:00Z`,
-      record.entryDate,
-      record.personId,
-      record.employmentContractId,
-    ],
-  )
-}
 
 /** The three clauses of the exempt predicate (§12.0 / R9): flag, monthly pay, dated policy. */
 async function setExemptFlag(personId: string, contractId: string): Promise<void> {
@@ -187,13 +163,8 @@ describe('PD-673 R10 · an unassessed work day is a gap of its own', () => {
     const { ruleSetId } = await seedPayrollRuleLayer({ taxBrackets: false, ssBounds: false })
     const subject = await seedEngineSubject({ n: 902 })
     await seedRoster(subject.contract.id, PERIOD, 8)
-    // The segment is written FIRST, because R1's guard is a BEFORE INSERT trigger: at the
-    // moment the attendance row is written, the day's evidence must already be there.
-    await seedEffectiveSegment({
-      personId: subject.person.id,
-      employmentContractId: subject.contract.id,
-      entryDate: `${PERIOD}-06`,
-    })
+    // R1: the day is a SEGMENT, so `seedAttendanceDays` (F5) writes the day's segment in the
+    // same transaction, before the record that sums it. Nothing is planted here.
     const records = await seedAttendanceDays({
       contract: subject.contract,
       days: [{ date: `${PERIOD}-06`, payableSeconds: 8 * HOUR }],
@@ -259,6 +230,55 @@ async function rosterOnlyDay(contractId: string, workDay: string): Promise<void>
   await seedRosterCoverFixture({ contractIds: [contractId], period: PERIOD, hours: 8, restDates })
 }
 
+/**
+ * The PRE-CUT-OVER shape this next witness is about — an `attendance_record` carrying hours
+ * with NO segment behind them — written directly, because the shared fixture can no longer
+ * produce it.
+ *
+ * `seedAttendanceDays` grew a segment of its own when lane F5 converted it (R1: an attended day
+ * IS a segment), so it stopped writing this row even in a pre-cut-over world. That is exactly
+ * why the old probe had to go rather than be re-pointed: it asserted that the FIXTURE refused,
+ * and after F5 it would have gone green on a fixture that had quietly stopped creating the
+ * shape at all — a witness that passes because its subject stopped existing, asserting nothing
+ * about the product. So the row is written here and the product is asked about IT.
+ */
+async function insertHoursOnlyRecord(contract: ContractFixture, day: string): Promise<string> {
+  const client = await ownerPool().connect()
+  const id = `ATR-G1-HOURS-ONLY-${contract.id.slice(-8)}-${day}`
+  try {
+    await client.query('BEGIN')
+    // 0301 guards a direct `payable_seconds` write, and the shared fixture sets the same flag.
+    // This row exists to be refused by R1's trigger, not by the payable layer, so the refusal
+    // the witness reads has to be R1's alone.
+    await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    await client.query(
+      `INSERT INTO attendance_record
+         (id, person_id, employment_contract_id, site_id, department_id, entry_date,
+          captured_at, device_seconds, payable_seconds, source_flag, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz, $8, $8, 'يدوي', 'g1-hours-only')`,
+      [
+        id,
+        contract.personId,
+        contract.id,
+        contract.siteId,
+        contract.departmentId,
+        day,
+        `${day}T20:00:00+03:00`,
+        8 * HOUR,
+      ],
+    )
+    // The trigger is `DEFERRABLE INITIALLY DEFERRED`, so R1 speaks HERE, at the commit — which
+    // is the product's own ordering, not a shortcut around it.
+    await client.query('COMMIT')
+    return id
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
+
 describe('PD-673 R10 · a day that HAS a record is never an unassessed-day gap', () => {
   it('a REDUCED day — segments exist, an approved reduction brings payable to 0 — is priced, not refused', async () => {
     // The reduced day of R10. The data shape is what an `approved_reduction` adjustment (PD-648)
@@ -273,7 +293,6 @@ describe('PD-673 R10 · a day that HAS a record is never an unassessed-day gap',
     const subject = await seedEngineSubject({ n: 906 })
     const day = `${PERIOD}-06`
     await rosterOnlyDay(subject.contract.id, day)
-    await seedEffectiveSegment({ personId: subject.person.id, employmentContractId: subject.contract.id, entryDate: day })
     const records = await seedAttendanceDays({ contract: subject.contract, days: [{ date: day, payableSeconds: 8 * HOUR }] })
     await setPayableSeconds(records[0]!.id, 0)
     await seedDayClassificationRows([
@@ -349,16 +368,23 @@ describe('PD-673 R10 · a day that HAS a record is never an unassessed-day gap',
     // module-level read would run before this file's first truncation and answer for whatever
     // the previous file left behind.
     if (await cutoverIsOn()) {
-      // Past the cut-over this shape cannot exist — R1's own trigger rejects it — and THAT is
-      // the fact worth asserting here, rather than skipping the case silently.
+      // Past the cut-over this shape cannot exist, and THAT is the fact worth asserting here,
+      // not a skip. R1's own deferred trigger refuses the row at COMMIT, so the gate's second
+      // branch — «the day has a record but no segment» — has nothing left to decide, and the
+      // reduced-day witness above is the whole of this rule's post-cut-over surface.
       await expect(
-        seedAttendanceDays({ contract: subject.contract, days: [{ date: day, payableSeconds: 8 * HOUR }] }),
+        insertHoursOnlyRecord(subject.contract, day),
+        'a record with no segment behind it is R1-refused after the cut-over. If this resolved, ' +
+          'the hours-only model is writable again and the branch below is deciding a world that ' +
+          'no longer exists — which is the silent-loss this whole file exists to prevent',
       ).rejects.toThrow(/effective segment/)
       return
     }
 
-    const records = await seedAttendanceDays({ contract: subject.contract, days: [{ date: day, payableSeconds: 8 * HOUR }] })
-    await setPayableSeconds(records[0]!.id, 0)
+    // PRE-CUT-OVER: the row is legal here, and it still has a record, so the same rule applies
+    // and the day is 0408's business rather than this gate's.
+    const recordId = await insertHoursOnlyRecord(subject.contract, day)
+    await setPayableSeconds(recordId, 0)
 
     const entity = await entityOf(subject.contract.id)
     const gaps = await readUnassessedDayGaps(ownerPool(), legalEntityGateScope(entity, DAY.to), {
@@ -386,13 +412,8 @@ describe('PD-673 R10 · the billing run refuses the unassessed day, loudly', () 
     // 06 is ATTENDED, so the run has a real candidate to bill; 07 is rostered, unattended and
     // undecided — the day that used to vanish silently.
     await seedRoster(subject.contract.id, PERIOD, 8)
-    // The segment is written FIRST, because R1's guard is a BEFORE INSERT trigger: at the
-    // moment the attendance row is written, the day's evidence must already be there.
-    await seedEffectiveSegment({
-      personId: subject.person.id,
-      employmentContractId: subject.contract.id,
-      entryDate: `${PERIOD}-06`,
-    })
+    // R1: the day is a SEGMENT, so `seedAttendanceDays` (F5) writes the day's segment in the
+    // same transaction, before the record that sums it. Nothing is planted here.
     const records = await seedAttendanceDays({
       contract: subject.contract,
       days: [{ date: `${PERIOD}-06`, payableSeconds: 8 * HOUR }],
