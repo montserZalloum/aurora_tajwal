@@ -672,8 +672,14 @@ describe('PD-351 case 3 · the classification runner and live path resolve per r
     const response = await (agent as Agent)
       .put(`/api/attendance/${may.id}`)
       .send({
-        kind: 'correction',
-        to_seconds: { seconds: 9 * HOUR },
+        // PD-673 R8: `PUT /attendance/{id}` no longer takes a payable target — the re-time arm
+        // is all it has. The subject of this case is WHICH rule set the run the write opens
+        // resolves (v1, the window the May day sits in), not that the hours were stated as a
+        // total, so 08:00 → 17:00 says the same 9 h the old `to_seconds` said and keeps the
+        // `attendance_change` dispatch this case measures.
+        kind: 'repair',
+        in_at: '08:00',
+        out_at: '17:00',
         reason_code_id: reasonCodeId,
         note: 'تصحيح وقت الحضور',
         expected_version: may.version,
