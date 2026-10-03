@@ -91,9 +91,14 @@ describe('queue resolutions verify their claimed source repair (W2)', () => {
       employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
-      deviceSeconds: 0,
-      payableSeconds: 0,
-      timesUnknown: true,
+      // A REAL DAY. This row was a `times_unknown` totals-only record — hours with no clocks —
+      // which is exactly the shape R4 retired and R1 refuses at COMMIT once the cut-over
+      // date is set. The subject of the test is which ADJUSTMENT the queue resolution finds
+      // (`detectedAt` ordering), not what the day measured, so a segment-backed one-hour day
+      // states the same fact. The adjustment fixtures below keep their own from/to values:
+      // they are the evidence the test reads, not the day.
+      deviceSeconds: 3600,
+      payableSeconds: 3600,
     })
     const beforeDetection = await seedAttendanceAdjustmentFixture({
       attendanceRecordId: record.id,

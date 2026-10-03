@@ -736,7 +736,6 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         entryDate: SHEET_DATE,
         deviceSeconds: 28_800,
         payableSeconds: 28_800,
-        timesUnknown: true,
       })
       if (rw1.outOfRoster) throw new Error('world 2: W1 came back out of roster — the cover did not apply (PD-137)')
       await seedPunchPairFixture({
