@@ -163,8 +163,17 @@ describe('PD-673 §12.3 · the exempt predicate and SS day counting', () => {
       payRateKind: 'daily',
       payRate: '50.0000',
       hireDate: `${PERIOD}-01`,
-      // Every work day written, but day 12 typed at zero payable.
-      secondsByDay: { 12: 0 },
+      // Every work day written, but day 12 reduced to nothing.
+      //
+      // PD-673 R10: `secondsByDay: { 12: 0 }` is no longer a shape that exists. It asked for a
+      // STORED ZERO — a record whose payable is 0 and which is therefore attendance — and
+      // `attendance_record_has_effective_segment` (1150) refuses exactly that row at COMMIT,
+      // because zero seconds is not a segment and a typed zero is not attendance. The case is
+      // unchanged and so is the assertion: a worked day reduced to nothing still counts
+      // toward SS. What changed is the SPELLING — R10's reduced day, which is a real 8 h
+      // segment folded to a 0 payable — instead of a zero-length one. `zeroSecondDays` is the
+      // fixture's name for that shape, not a claim that the day has no hours.
+      zeroSecondDays: [12],
     })
 
     const assessment = await assess(month)

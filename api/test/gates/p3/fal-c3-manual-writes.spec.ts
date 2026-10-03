@@ -563,6 +563,15 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
           departmentId,
           entryDate: ENTRY_DATE,
           deviceSeconds: EXACT_SHIFT_SECONDS,
+          // The SUBJECT is the legacy shape, so it must be ASKED FOR. The fixture's post-cut-over
+          // default is a segment-backed day, so omitting this built an ordinary record and the
+          // very next assertion — «this row has no clock behind it» — was false. The gate opened
+          // above is what makes the ask legal: `ENTRY_DATE` is 2026-07-06 and the gate is moved to
+          // 2026-07-09, so the day is one the cut-over has NOT reached and 1150's trigger is
+          // dormant for it. Naming the day here rather than opening the gate to `ENTRY_DATE`
+          // itself is deliberate: the gate stays on for the CORRECTION that follows, which is the
+          // part of this test that is about the product as it stands today.
+          timesUnknown: true,
         }),
       )
       const { rows: before } = await ownerPool().query<{ times_unknown: boolean; punch_pair_id: string | null }>(

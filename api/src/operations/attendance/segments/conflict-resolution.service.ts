@@ -1384,6 +1384,13 @@ export async function postAdjustment(
           attendanceRecordIds: [recordId],
           ctx: writeCtx,
           reasonCodeId: input.reason_code_id,
+          // The grant travels on the WRITE event as well as on the batch cause above. This
+          // dispatch is the one that re-publishes the sheet change for an R8 adjustment, and
+          // its consumer normalises an absent marker to an explicit `null`
+          // (`subscriptions/edits.ts`), which used to arrive at the re-check as «this write
+          // has no grant» and overwrite the one the batch cause held. Carrying it here makes
+          // the record-level attribution correct on its own terms.
+          workflowEdit: grant,
         })
 
         return {

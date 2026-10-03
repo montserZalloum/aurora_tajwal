@@ -585,6 +585,34 @@ function printPath(id: string): string {
   return `/api/daily-sheets/${id}/print`
 }
 
+/**
+ * PD-673 §19, the same idiom `gates/p3/manual-from-to.spec.ts` and
+ * `gates/p3/fal-c3-manual-writes.spec.ts` use: a LEGACY `times_unknown` row is not a thing the
+ * ordinary fixture can build at a live cut-over, it is a thing to build at a date the gate has
+ * not reached. The gate is ONE shared row, so it is restored in a `finally` — a leaked gate is
+ * a test that silently disarms 1150 for whatever ran next, which is the exact failure mode §19
+ * warns about.
+ */
+async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
+  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
+    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
+  )
+  const previous = rows[0]?.segments_required_from ?? null
+  await ownerPool().query(
+    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
+     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
+    [day],
+  )
+  try {
+    return await run()
+  } finally {
+    await ownerPool().query(
+      'UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id',
+      [previous],
+    )
+  }
+}
+
 describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; PD-322, PD-325)', () => {
   let app: TestApp
 
@@ -730,13 +758,24 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       // ending the next day — `attendance_record_times_unknown_has_no_times` (0301:105-106)
       // forbids `manual_in_at` and `punch_pair_id`, not a pair keyed on the same
       // (person, contract, entry_date) — so the grid reads `pair_out_at` and marks the crossing.
-      const rw1 = await seedAttendanceRecordFixture({
-        employmentContractId: w1.id,
-        departmentId,
-        entryDate: SHEET_DATE,
-        deviceSeconds: 28_800,
-        payableSeconds: 28_800,
-      })
+      //
+      // The row is LEGACY and has to be asked for: `timesUnknown: true` is a shape the product
+      // no longer writes, and the shared fixture's post-cut-over default is a segment-backed
+      // day. Built without it, the row got a real segment, the grid found clocks behind it, and
+      // the «clocks are null, the crossing comes off the pair anyway» assertion below was
+      // asserting a state the fixture had never created. `withLegacyGate` opens the cut-over to
+      // a day AFTER this one — the PD-673 §19 idiom its sibling specs use — so 1150's trigger is
+      // dormant for this INSERT and the legacy row is a fact about the past, not a request.
+      const rw1 = await withLegacyGate('2026-08-01', () =>
+        seedAttendanceRecordFixture({
+          employmentContractId: w1.id,
+          departmentId,
+          entryDate: SHEET_DATE,
+          deviceSeconds: 28_800,
+          payableSeconds: 28_800,
+          timesUnknown: true,
+        }),
+      )
       if (rw1.outOfRoster) throw new Error('world 2: W1 came back out of roster — the cover did not apply (PD-137)')
       await seedPunchPairFixture({
         inAt: amman(SHEET_DATE, '20:00'),
@@ -747,18 +786,17 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       })
 
       // W2: no manual times at all — the clocks come from the day's pairs, MIN in / MAX out.
-      const rw2 = await seedAttendanceRecordFixture({
-        employmentContractId: w2.id,
-        departmentId,
-        entryDate: SHEET_DATE,
-        deviceSeconds: 28_800,
-        payableSeconds: 28_800,
-        // PD-673 R1: the two pairs seeded below ARE this record's segments (a split shift,
-        // 06:00→10:00 and 11:00→14:00). A derived window of the same 8 h would overlap both
-        // and 1151's exclusion constraint would refuse the fixture, not the print view.
-        segments: false,
-      })
-      if (rw2.outOfRoster) throw new Error('world 2: W2 came back out of roster — the cover did not apply (PD-137)')
+      //
+      // ORDER MATTERS HERE, and post-cut-over it is not a style choice. `segments: false` is
+      // still right — the two pairs below ARE this record's segments (a split shift,
+      // 06:00→10:00 and 11:00→14:00), and a derived 8 h window would overlap both and 1151's
+      // exclusion constraint would refuse the fixture rather than the print view. But
+      // `attendance_record_has_effective_segment` (1150) is DEFERRABLE INITIALLY DEFERRED to
+      // COMMIT, and the fixture owns its own transaction: seeded in the old order the record
+      // committed with nothing behind it and raised `PD-673 R1` before a single line of the
+      // print view was reached. Deferring to COMMIT buys the pairing a chance to land in the
+      // SAME transaction, not a later one — so the pairs go first, and the record's own COMMIT
+      // is where the day's segments exist.
       await seedPunchPairFixture({
         inAt: amman(SHEET_DATE, '11:00'),
         outAt: amman(SHEET_DATE, '14:00'),
@@ -773,6 +811,15 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         personId: w2.personId,
         employmentContractId: w2.id,
       })
+      const rw2 = await seedAttendanceRecordFixture({
+        employmentContractId: w2.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+        segments: false,
+      })
+      if (rw2.outOfRoster) throw new Error('world 2: W2 came back out of roster — the cover did not apply (PD-137)')
 
       // W3: out-of-roster ONLY.
       const rw3 = await seedAttendanceRecordFixture({
