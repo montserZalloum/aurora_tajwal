@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { ulid } from 'ulid'
 import {
   admissibleResolutionKinds,
   queueSlaParameters,
@@ -14,6 +13,7 @@ import {
   type QueueStatus,
   type ResolutionKind,
   type ResolvedQueueSla,
+  type SegmentOrigin,
   type SourceFlag,
   type SubjectRefByQueueKind,
 } from '@tajwal/contracts'
@@ -106,7 +106,219 @@ function attendanceFixtureId(prefix: string, ...parts: readonly string[]): strin
   return `${prefix}${digest}`.slice(0, 26)
 }
 
+// ------------------------------------------------------- PD-673 R1 the segment writer
+
+/**
+ * THE SHIFT WINDOW a derived segment is placed on when a caller named no instants.
+ *
+ * **A FIXED 08:00, NOT THE ROSTER.** The roster is not the point here and reading it would be
+ * the second way to get this wrong: `rostering_day()` is a MONTH walk per call (0301:299-304's
+ * own comment), 100 spec files import this helper, and a derived instant that MOVED with the
+ * roster would make a spec's asserted `in_at` depend on which roster fixture happened to be
+ * seeded. The product's own shift-grouping rule (§16) only decides which DAY a segment belongs
+ * to; it never invents the instant, and neither does this.
+ *
+ * 20:00 is the end, so an 8 h day is 12:00→20:00 and a 12 h night shift is 08:00→20:00 next
+ * day. That reproduces the shape `segmentSeconds` has always written, which is why the two
+ * paths agree on an ordinary day and a caller can migrate one into the other by eye.
+ */
+const FIXTURE_SHIFT_END_HOUR = 20
+
+/** Roster-free derived instants for a day of `seconds`, ending 20:00 Asia/Amman (see above). */
+export function derivedSegmentInstants(entryDate: string, seconds: number): {
+  inAt: string
+  outAt: string
+} {
+  const outAt = new Date(`${entryDate}T${String(FIXTURE_SHIFT_END_HOUR).padStart(2, '0')}:00:00+03:00`)
+  const inAt = new Date(outAt.getTime() - seconds * 1000)
+  return { inAt: inAt.toISOString(), outAt: outAt.toISOString() }
+}
+
+type SegmentInsertContext = {
+  client: { query: <T>(sql: string, values?: unknown[]) => Promise<{ rows: T[]; rowCount: number | null }> }
+  legalEntityId: string
+  personId: string
+  employmentContractId: string
+  entryDate: string
+}
+
+/**
+ * WRITE THE COMPLETE SEGMENTS OF ONE ATTENDED DAY (PD-673 R1), inside the caller's transaction.
+ *
+ * **WHY THIS EXISTS AND WHY IT IS THE DEFAULT.** `attendance_record_has_effective_segment`
+ * (1150:342-375) is a `DEFERRABLE INITIALLY DEFERRED` CONSTRAINT trigger on `attendance_record`:
+ * at COMMIT it refuses any record whose `(contract, entry_date)` has no effective, complete,
+ * attributed `punch_pair`. WS-F's owner ruling (3 Oct) sets
+ * `attendance_segment_cutover.segments_required_from = '2000-01-01'`, so from that commit on
+ * there is NO untimed attendance row anywhere. A fixture that wrote `device_seconds` and no
+ * segment was legal only while the gate was closed — which is the shipped product, not the
+ * post-cut-over product. Hence: the default path here writes events + pair + record together,
+ * and `device_seconds` is the Σ of the segments, which is R3's own definition
+ * (`records/record-upsert.ts:161-175`).
+ *
+ * **ORIGIN AND ACCEPTANCE, IN ONE PLACE.** R1's four origins have different obligations:
+ * `supervisor_typed` and `roster_suggestion_accepted` must record WHO accepted them once the
+ * cut-over date is set (1150:154-160, a trigger rather than a CHECK so pre-cut-over rows keep
+ * updating), and R5 wants the accepted suggestion's instants stored beside the accepted ones.
+ * A machine needs none of it, so `device` and `device_repaired` write neither. The acceptor
+ * defaults to a real staff `user_account` of the record's legal entity — `accepted_by` is an
+ * FK, and a fixture string that were not a user id would be a `23503` two layers from the case
+ * being written.
+ *
+ * **`duration_seconds` IS COMPUTED, NEVER TAKEN.** `punch_pair_duration_is_exact` (0300) CHECKs
+ * it against `EXTRACT(epoch FROM out_at - in_at)`, so a service cannot round on the way in.
+ * The same instant arithmetic gives the Σ that `device_seconds` must equal, which is why the
+ * record's own number and the segment behind it can never disagree.
+ *
+ * **THE ONE THING THIS CANNOT DO.** The `has_effective_segment` trigger has NO test-only
+ * escape — unlike `attendance_record_refuses_times_unknown`, which honours
+ * `tajwal.allow_legacy_times_unknown` (1150:301-303). So a caller that explicitly wants an
+ * untimed record (`segments: false`, or the legacy `timesUnknown: true` probes) is refused at
+ * COMMIT the moment the cut-over date is set, and the ONLY way through is to have no such row.
+ * That is reported to the owner rather than worked around here: adding a DB escape is F1's
+ * call (migrations after 1155), not a fixture's.
+ */
+async function insertSegments(
+  context: SegmentInsertContext,
+  segments: readonly AttendanceSegmentFixture[],
+): Promise<{ effectiveSeconds: number; pairIds: string[] }> {
+  const { client, legalEntityId, personId, employmentContractId, entryDate } = context
+
+  // ONE lookup for the whole batch, and only when an origin actually needs an acceptor.
+  let defaultAcceptorId: string | null = null
+  const needsAcceptor = segments.some(
+    (segment) =>
+      (segment.origin ?? 'device') === 'supervisor_typed' ||
+      (segment.origin ?? 'device') === 'roster_suggestion_accepted',
+  )
+  if (needsAcceptor) {
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT id FROM user_account
+        WHERE legal_entity_id = $1 AND realm = 'staff' AND status = 'active'
+        ORDER BY created_at LIMIT 1`,
+      [legalEntityId],
+    )
+    defaultAcceptorId = rows[0]?.id ?? null
+    if (defaultAcceptorId === null) {
+      throw new Error(
+        `insertSegments: a supervisor_typed / roster_suggestion_accepted segment for ` +
+          `${employmentContractId} on ${entryDate} must name an accepting user (PD-673 R1/R5, ` +
+          `enforced by punch_pair_acceptance_is_recorded), and legal entity ${legalEntityId} ` +
+          'has no active staff account. Seed one with seedUserFixture, or pass `acceptedBy`.',
+      )
+    }
+  }
+
+  let effectiveSeconds = 0
+  const pairIds: string[] = []
+  for (const [index, segment] of segments.entries()) {
+    const origin = segment.origin ?? 'device'
+    const inAt = new Date(segment.inAt)
+    const outAt = new Date(segment.outAt)
+    if (Number.isNaN(inAt.getTime()) || Number.isNaN(outAt.getTime())) {
+      throw new Error(
+        `insertSegments: segment ${index} of ${employmentContractId} on ${entryDate} has an ` +
+          `unparseable instant (${segment.inAt} → ${segment.outAt}). R1's unit is two clocks, ` +
+          'and a wall-clock pair with no offset is not one.',
+      )
+    }
+    if (outAt.getTime() <= inAt.getTime()) {
+      throw new Error(
+        `insertSegments: segment ${index} of ${employmentContractId} on ${entryDate} is ` +
+          `${segment.inAt} → ${segment.outAt}, and punch_pair_order (0300) requires out_at > ` +
+          'in_at. R1\'s 24 h form is equal CLOCKS plus the generated crosses_midnight, which ' +
+          'means the OUT instant is the next calendar day — not the same one.',
+      )
+    }
+    const durationSeconds = Math.round((outAt.getTime() - inAt.getTime()) / 1000)
+    const accepted = origin === 'supervisor_typed' || origin === 'roster_suggestion_accepted'
+    const acceptedBy = accepted ? (segment.acceptedBy ?? defaultAcceptorId) : null
+    // `punch_pair_manual_has_no_events` (0300) demands NULL event ids for pairing_method
+    // 'manual', and a device segment is the one that carries them. The default method is
+    // therefore origin-derived: a machine's pairing came from a pairing rule, a supervisor's
+    // did not.
+    const pairingMethod =
+      segment.pairingMethod ?? (origin === 'device' || origin === 'device_repaired'
+        ? 'state_machine'
+        : 'manual')
+    const pairId = attendanceFixtureId('PPRF', employmentContractId, entryDate, String(index))
+    await client.query(
+      `INSERT INTO punch_pair
+         (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
+          out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
+          origin, confidence, person_id, employment_contract_id, note, created_by,
+          accepted_by, accepted_at, suggested_in_at, suggested_out_at)
+       VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
+               $7, $8, $9, $10, $11, $12, $13, $14, $15::timestamptz,
+               $16::timestamptz, $17::timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        pairId,
+        legalEntityId,
+        inAt.toISOString(),
+        outAt.toISOString(),
+        entryDate,
+        durationSeconds,
+        pairingMethod,
+        origin,
+        origin === 'device' || origin === 'device_repaired' ? 'machine' : 'manual',
+        personId,
+        employmentContractId,
+        segment.note ?? null,
+        ATTENDANCE_FIXTURE_ACTOR,
+        acceptedBy,
+        // Derived from the day, not from the clock, for the same reason `captured_at` is:
+        // nothing in this file reads `now()`.
+        accepted ? `${entryDate}T21:00:00+03:00` : null,
+        segment.suggestedInAt ?? null,
+        segment.suggestedOutAt ?? null,
+      ],
+    )
+    effectiveSeconds += durationSeconds
+    pairIds.push(pairId)
+  }
+  return { effectiveSeconds, pairIds }
+}
+
 // ------------------------------------------------------- §A.2.10 attendance_record
+
+/**
+ * ONE COMPLETE SEGMENT (PD-673 R1), as a fixture caller writes it.
+ *
+ * **POST-CUT-OVER THIS IS THE SHAPE OF AN ATTENDED DAY, NOT AN OPTION ON TOP OF ONE.** With
+ * `attendance_segment_cutover.segments_required_from` set, `attendance_record_has_effective_segment`
+ * (1150:342-375) refuses at COMMIT any record whose contract-day has no effective
+ * `punch_pair`. So a fixture that writes hours and no segment is only legal while the gate is
+ * closed — which is the state the running product is in, and NOT the state WS-F ships.
+ *
+ * `inAt`/`outAt` are ISO instants. A segment that crosses midnight needs no flag: `outAt` is
+ * simply the next calendar day (R1's only 24 h spelling is equal clocks plus the generated
+ * `crosses_midnight`, and `punch_pair_order` CHECKs `out_at > in_at` either way).
+ */
+export type AttendanceSegmentFixture = {
+  /** ISO instant. Earlier than `outAt`; `punch_pair_order` (0300) CHECKs the rest. */
+  inAt: string
+  /** ISO instant. */
+  outAt: string
+  /**
+   * R1's «who vouches». `supervisor_typed` and `roster_suggestion_accepted` REQUIRE
+   * `acceptedBy`/`acceptedAt` once the cut-over date is set (1150:154-160) — the builder
+   * supplies a real `user_account` when the caller names no acceptor.
+   */
+  origin?: SegmentOrigin
+  /** Defaults to `manual` for typed/accepted origins and `state_machine` for device ones. */
+  pairingMethod?: string
+  /**
+   * R5: an accepted segment records what the roster suggested beside what was accepted. Both
+   * are shown on T-9 and hashed into fingerprint v2, so a caller asserting either passes them
+   * here rather than patching the row after the fact.
+   */
+  suggestedInAt?: string | null
+  suggestedOutAt?: string | null
+  note?: string | null
+  /** Names the accepting supervisor. Defaults to a staff `user_account` of the legal entity. */
+  acceptedBy?: string | null
+}
 
 export type AttendanceRecordFixture = {
   id: string
@@ -130,6 +342,13 @@ export type AttendanceRecordFixture = {
    * whether this call set it or an earlier call for the same person-day did.
    */
   outOfRosterAccepted: boolean
+  /**
+   * PD-673 R1 — the ids of the EFFECTIVE segments behind this record, in the order they were
+   * written. Empty for the explicit legacy shapes (`segments: false`, `timesUnknown: true`).
+   * A spec that needs to hold, supersede or re-attribute one of them — the §15 arrival matrix,
+   * the conflict witnesses — reads it here instead of re-deriving the fixture's id scheme.
+   */
+  pairIds: string[]
 }
 
 export type SeedAttendanceRecordOptions = {
@@ -146,6 +365,19 @@ export type SeedAttendanceRecordOptions = {
   departmentId: string
   /** `yyyy-MM-dd`, Asia/Amman, the day the shift STARTED (BR-5, `0301:41-42`). */
   entryDate: string
+  /**
+   * **PD-673 R1 — THE COMPLETE SEGMENTS OF THIS ATTENDED DAY.**
+   *
+   * The DEFAULT, when omitted and no `punchPairId` is named, is ONE `device` segment derived
+   * from `deviceSeconds` (falling back to `payableSeconds`) placed on the day's shift window —
+   * so a caller that only ever passed hours keeps working, and post-cut-over it is segment-
+   * backed rather than an untimed row the `attendance_record_has_effective_segment` trigger
+   * (1150:342-375) refuses at COMMIT. Pass an explicit list for a split shift, an overnight, a
+   * mixed-origin day, or a specific set of instants; pass `segments: false` to opt out
+   * explicitly (a legacy negative probe, which needs the `tajwal.allow_legacy_times_unknown`
+   * GUC escape because the DEFERRED trigger has none — see `insertSegments`).
+   */
+  segments?: readonly AttendanceSegmentFixture[] | false
   /** What the machine said. `0301:44-45`, NOT NULL DEFAULT 0 CHECK (>= 0). */
   deviceSeconds?: number
   /** `0301:46-47`. Non-zero declares the payable layer — guarantee 2. */
@@ -156,8 +388,9 @@ export type SeedAttendanceRecordOptions = {
   punchPairId?: string | null
   /**
    * PD-673 R8 — write ONE real `supervisor_typed` `punch_pair` of this length behind the
-   * record, so the day's EFFECTIVE SEGMENT SECONDS is the number the caller meant. Omitted =
-   * the legacy totals-only row every other spec seeds, where R8's base is 0.
+   * record, so the day's EFFECTIVE SEGMENT SECONDS is the number the caller meant. It is the
+   * `segments` list, spelled as a length: `segments` keeps `supervisor_typed` and ends 20:00
+   * on `entryDate`, exactly as this option always has.
    */
   segmentSeconds?: number
   manualInAt?: string | null
@@ -288,13 +521,60 @@ export type SeedAttendanceRecordOptions = {
 export async function seedAttendanceRecordFixture(
   options: SeedAttendanceRecordOptions,
 ): Promise<AttendanceRecordFixture> {
-  const deviceSeconds = options.deviceSeconds ?? 0
   const payableSeconds = options.payableSeconds ?? 0
   const timesUnknown = options.timesUnknown ?? false
   const manualInAt = options.manualInAt ?? null
   const manualOutAt = options.manualOutAt ?? null
   const punchPairId = options.punchPairId ?? null
   const suggestedSeconds = options.suggestedSeconds ?? null
+
+  // PD-673 R1: resolve the day's SEGMENTS before the record, because `device_seconds` is R3's
+  // Σ over them. `segmentSeconds` is the one option that already meant "a segment of this
+  // length"; an explicit `segments` list beats it; and the DEFAULT is one derived segment, so
+  // a caller that only ever passed hours is segment-backed without changing its call.
+  const segmentSeconds = options.segmentSeconds
+  let segments: readonly AttendanceSegmentFixture[] | false
+  if (options.segments === false) {
+    // An explicit opt-out: a legacy negative probe, and the ONLY way to write an untimed row
+    // this helper offers. It is refused at COMMIT once the cut-over date is set — see
+    // `insertSegments`'s closing note.
+    segments = false
+  } else if (options.segments !== undefined) {
+    segments = options.segments
+  } else if (segmentSeconds !== undefined && segmentSeconds > 0) {
+    const { inAt, outAt } = derivedSegmentInstants(options.entryDate, segmentSeconds)
+    segments = [{ inAt, outAt, origin: 'supervisor_typed' }]
+  } else if (timesUnknown) {
+    // A totals-only witness is exactly what R4 retires; it is kept reachable through this
+    // branch alone, and only because the legacy negative probes need it.
+    segments = false
+  } else if (manualInAt !== null && manualOutAt !== null) {
+    // PD-673 R1 + PD-108: a from-to entry IS a segment. `manual_in_at`/`manual_out_at` are
+    // the same two instants the pair holds, so the derived segment is exactly them — not a
+    // second window beside them. Deriving an independent one would be a fixture inventing
+    // evidence at a time the caller did not type.
+    segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed' }]
+  } else {
+    const derived = options.deviceSeconds ?? 0
+    segments =
+      derived > 0
+        ? (() => {
+            const { inAt, outAt } = derivedSegmentInstants(options.entryDate, derived)
+            return [{ inAt, outAt, origin: 'device' as const }]
+          })()
+        : []
+  }
+  const segmentSecondsTotal = segments === false
+    ? null
+    : segments.reduce(
+        (total, segment) => total + Math.round((new Date(segment.outAt).getTime() - new Date(segment.inAt).getTime()) / 1000),
+        0,
+      )
+  // R3: `device_seconds` IS the Σ of effective segments. A caller that named an explicit
+  // length and a different `deviceSeconds` was describing two different numbers; the segments
+  // are the attendance and the sum is what R3 defines, so the sum wins and the caller's number
+  // is only honoured when it agrees.
+  const deviceSeconds = segmentSecondsTotal ?? options.deviceSeconds ?? 0
 
   if (deviceSeconds < 0 || payableSeconds < 0) {
     throw new Error(
@@ -332,7 +612,8 @@ export async function seedAttendanceRecordFixture(
   const { rows: contracts } = await ownerPool().query<{
     person_id: string
     site_id: string
-  }>('SELECT person_id, site_id FROM employment_contract WHERE id = $1', [
+    legal_entity_id: string
+  }>('SELECT person_id, site_id, legal_entity_id FROM employment_contract WHERE id = $1', [
     options.employmentContractId,
   ])
   const contract = contracts[0]
@@ -358,6 +639,10 @@ export async function seedAttendanceRecordFixture(
   const declarePayableLayer = options.declarePayableLayer ?? payableSeconds !== 0
 
   const client = await ownerPool().connect()
+  let writtenSegments: { effectiveSeconds: number; pairIds: string[] } = {
+    effectiveSeconds: 0,
+    pairIds: [],
+  }
   try {
     await client.query('BEGIN')
     // GUARANTEE 2. Declared per transaction, and ONLY when the row actually needs it, so
@@ -404,45 +689,20 @@ export async function seedAttendanceRecordFixture(
       ],
     )
 
-    // PD-673 R8: an OPTIONAL real segment behind the record, so the day's EFFECTIVE SEGMENT
-    // SECONDS — the base R8 measures every raise and reduction against — is the number the
-    // caller meant, and not 0. A record seeded with `deviceSeconds` and no `punch_pair` is a
-    // legacy `times_unknown` totals row (WS-C1), and a paste onto one is a raise from zero
-    // under R8, which is a different test from the one the caller asked for. Passing
-    // `segmentSeconds` writes ONE `supervisor_typed` pair of that length ending 20:00 on
-    // `entryDate`; omitting it keeps the legacy totals-only shape every other spec relies on.
-    if (options.segmentSeconds !== undefined && options.segmentSeconds > 0) {
-      const pairId = ulid()
-      const { rows: entRows } = await client.query<{ legal_entity_id: string }>(
-        `SELECT legal_entity_id FROM employment_contract WHERE id = $1`,
-        [options.employmentContractId],
-      )
-      const legalEntityId = entRows[0]?.legal_entity_id
-      if (!legalEntityId) throw new Error(`no employment_contract ${options.employmentContractId}`)
-      // 1150's `punch_pair_acceptance_is_recorded`: a `supervisor_typed` pair MUST name a
-      // real accepting user, so the actor is a row off `app_user`, not the `fixture` literal
-      // the other columns carry.
-      const { rows: userRows } = await client.query<{ id: string }>(
-        `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
-        [legalEntityId],
-      )
-      const acceptedBy = userRows[0]?.id
-      if (!acceptedBy) throw new Error(`no user_account in legal entity ${legalEntityId} to accept a typed segment`)
-      const outAt = new Date(`${options.entryDate}T20:00:00+03:00`)
-      const inAt = new Date(outAt.getTime() - options.segmentSeconds * 1000)
-      await client.query(
-        `INSERT INTO punch_pair
-           (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
-            in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
-            person_id, employment_contract_id, reason_code_id, note, created_by,
-            accepted_by, accepted_at)
-         VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
-                 'manual', 'supervisor_typed', 'manual', $7, $8, NULL, $9, $9, $10, now())`,
-        [
-          pairId, legalEntityId, inAt.toISOString(), outAt.toISOString(),
-          options.entryDate, options.segmentSeconds, personId, options.employmentContractId,
-          ATTENDANCE_FIXTURE_ACTOR, acceptedBy,
-        ],
+    // PD-673 R1: the day's COMPLETE SEGMENTS, written together with the record. `device_seconds`
+    // above is their Σ (R3), so the two can never disagree — a fixture cannot seed a record
+    // whose hours have no segment behind them, which is exactly the shape
+    // `attendance_record_has_effective_segment` refuses at COMMIT once the cut-over date is set.
+    if (segments !== false && segments.length > 0) {
+      writtenSegments = await insertSegments(
+        {
+          client,
+          legalEntityId: contract.legal_entity_id,
+          personId,
+          employmentContractId: options.employmentContractId,
+          entryDate: options.entryDate,
+        },
+        segments,
       )
     }
 
@@ -547,6 +807,9 @@ export async function seedAttendanceRecordFixture(
       // Read off the row, not off the option: a record an earlier call already accepted is
       // accepted, and echoing the argument would say otherwise.
       outOfRosterAccepted: row.out_of_roster_accepted_by !== null,
+      // PD-673 R1: the ids of the segments this record is built from, so a spec can address
+      // one of them (hold it, supersede it, re-attribute it) without re-deriving the id scheme.
+      pairIds: writtenSegments.pairIds,
     }
   } catch (error) {
     await client.query('ROLLBACK')
@@ -637,8 +900,9 @@ export async function seedAttendanceMonthFixture(
     person_id: string
     site_id: string
     department_id: string | null
+    legal_entity_id: string
   }>(
-    `SELECT id, person_id, site_id, department_id
+    `SELECT id, person_id, site_id, department_id, legal_entity_id
        FROM employment_contract WHERE id = ANY($1::text[])`,
     [contractIds],
   )
@@ -667,6 +931,15 @@ export async function seedAttendanceMonthFixture(
   const departmentIds: string[] = []
   const entryDates: string[] = []
   const capturedAts: string[] = []
+  // PD-673 R1: the day's SEGMENT, one per record, derived from `secondsPerDay` on the same
+  // fixed 20:00 window the single-row helper uses. Written in the SAME statement as the
+  // record below rather than row by row, for the reason the whole helper exists: 14,136 rows
+  // through a loop would measure the loop, not the grid.
+  const pairIds: string[] = []
+  const legalEntityIds: string[] = []
+  const inAts: string[] = []
+  const outAts: string[] = []
+  const durationSecondsColumn: number[] = []
   for (const contract of contracts) {
     for (const day of days) {
       const entryDate = dateOf(options.period, day)
@@ -679,6 +952,14 @@ export async function seedAttendanceMonthFixture(
       // Same derivation as the single-row helper, and for the same reason: `0301:79`'s
       // `now()` default would stamp 14,136 rows with the minute the perf run started.
       capturedAts.push(`${entryDate}T20:00:00+03:00`)
+      // R1/R3: the segment behind the record. `duration_seconds` is the caller's figure, and
+      // `device_seconds` in the INSERT below is the same number — one statement, one truth.
+      const { inAt, outAt } = derivedSegmentInstants(entryDate, secondsPerDay)
+      pairIds.push(attendanceFixtureId('PPRF', contract.id, entryDate, '0'))
+      legalEntityIds.push(contract.legal_entity_id)
+      inAts.push(inAt)
+      outAts.push(outAt)
+      durationSecondsColumn.push(secondsPerDay)
     }
   }
 
@@ -690,6 +971,37 @@ export async function seedAttendanceMonthFixture(
     // non-zero payable, so `payable: false` still proves the guard lets a zero through.
     if (payableSeconds !== 0) {
       await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    }
+    // PD-673 R1: the days' COMPLETE SEGMENTS, one `unnest` statement beside the records'
+    // own — 14,136 rows, so a loop here would be the fixture measuring itself. `origin` is
+    // `device` because this is a machine-shaped dataset (perf cohorts punch), and a machine
+    // needs no acceptor (1150:154-160 asks `accepted_by` of the two human origins only).
+    if (secondsPerDay > 0) {
+      await client.query(
+        `INSERT INTO punch_pair
+           (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
+            out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
+            origin, confidence, person_id, employment_contract_id, created_by)
+         SELECT s.pair_id, s.legal_entity_id, NULL, NULL, NULL, NULL,
+                s.in_at::timestamptz, s.out_at::timestamptz, s.entry_date::date, s.duration,
+                'state_machine', 'device', 'machine', s.person_id, s.contract_id, $9::text
+           FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
+                       $7::timestamptz[], $8::int[])
+                AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
+                     duration)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          pairIds,
+          legalEntityIds,
+          personIds,
+          contractColumn,
+          entryDates,
+          inAts,
+          outAts,
+          durationSecondsColumn,
+          ATTENDANCE_FIXTURE_ACTOR,
+        ],
+      )
     }
     await client.query(
       `INSERT INTO attendance_record

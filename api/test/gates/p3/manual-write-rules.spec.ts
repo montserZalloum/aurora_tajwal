@@ -467,6 +467,10 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
         entryDate: item.date,
         deviceSeconds: item.deviceSeconds,
         payableSeconds: item.deviceSeconds,
+        // PD-673 R1: `originalPairId` above IS this record's segment — the case is about a
+        // from-to reaching it. A derived window of the same length would overlap it, and
+        // 1151's exclusion constraint would refuse the fixture instead of the write.
+        segments: false,
         sourceFlag: 'آلي',
         punchPairId: null,
       })
@@ -552,6 +556,11 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       payableSeconds: 8 * HOUR,
       sourceFlag: 'آلي',
       punchPairId: null,
+      // PD-673 R1: this case seeds its OWN evidence pairs (06:00→14:00 on this very day), so
+      // the record must not gain a derived segment of its own — `punch_pair_one_manual_per_
+      // person_start` aside, a second window here overlaps the seeded one and 1151's exclusion
+      // constraint correctly refuses it at COMMIT. The seeded pair IS this record's segment.
+      segments: false,
     })
     const { agent } = await app.asStaff()
 
@@ -630,6 +639,10 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       deviceSeconds: 8 * HOUR,
       payableSeconds: 8 * HOUR,
       sourceFlag: 'آلي',
+      // PD-673 R1: the device pair this case seeded for contract A on this day (18:00→20:00)
+      // is the record's segment. A derived 12:00→20:00 window would overlap it and 1151's
+      // exclusion constraint would refuse the fixture rather than the write under test.
+      segments: false,
     })
     const manualOverlap = await agent.put(`/api/attendance/${manualTarget.id}`).send({
       kind: 'correction', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
@@ -661,6 +674,10 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       deviceSeconds: 8 * HOUR,
       payableSeconds: 8 * HOUR,
       sourceFlag: 'آلي',
+      // PD-673 R1: the correction under test runs 08:00→00:30, which is exactly the window a
+      // derived 12:00→20:00 segment would occupy, so the fixture cannot own one here. The
+      // 2026-08-29 pair above is the NEXT day's evidence this case exists to reach.
+      segments: false,
     })
     const { agent } = await app.asStaff()
     const response = await agent.put(`/api/attendance/${target.id}`).send({

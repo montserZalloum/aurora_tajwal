@@ -364,8 +364,69 @@ export async function seedAttendanceDays(options: {
   try {
     await client.query('BEGIN')
     await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    // PD-673 R1: one lookup for the whole batch, and only because a `supervisor_typed` /
+    // `roster_suggestion_accepted` segment must name a real accepting user (1150:154-160,
+    // enforced as a trigger so pre-cut-over rows keep updating). A machine day names nobody.
+    const { rows: acceptorRows } = await client.query<{ id: string }>(
+      `SELECT ua.id FROM user_account ua
+         JOIN employment_contract ec ON ec.legal_entity_id = ua.legal_entity_id
+        WHERE ec.id = $1 AND ua.realm = 'staff' AND ua.status = 'active'
+        ORDER BY ua.created_at LIMIT 1`,
+      [options.contract.id],
+    )
+    const acceptedById: string | null = acceptorRows[0]?.id ?? null
     for (const day of options.days) {
       const id = `ATR-P7T04A-${options.contract.id.slice(-8)}-${day.date}`
+      // PD-673 R1: the day's COMPLETE SEGMENT, written before the record that sums it. The
+      // paper's instants are the segment's instants — this helper has always taken `inAt`/
+      // `outAt` and put them in `manual_in_at`/`manual_out_at`, which is R1's shape stored in
+      // the wrong column: PD-108/PD-12 make a from-to entry a real `punch_pair`, and
+      // `attendance_record_has_effective_segment` (1150:342-375) refuses a record without one
+      // at COMMIT once WS-F's cut-over date is set. `origin` follows `sourceFlag`: these are
+      // hand-entered days («يدوي» is the default here), so they are `supervisor_typed` and
+      // carry an acceptor.
+      const needsAcceptor = (options.sourceFlag ?? 'يدوي') !== 'آلي'
+      let pairId: string | null = null
+      const hasClocks = day.inAt !== undefined && day.outAt !== undefined
+      if (day.payableSeconds > 0 || hasClocks) {
+        const inAt =
+          day.inAt ?? new Date(new Date(`${day.date}T20:00:00+03:00`).getTime() - day.payableSeconds * 1000).toISOString()
+        const outAt = day.outAt ?? `${day.date}T20:00:00+03:00`
+        if (needsAcceptor && acceptedById === null) {
+          throw new Error(
+            `seedAttendanceDays: ${options.contract.id} on ${day.date} is a ${options.sourceFlag ?? 'يدوي'} ` +
+              'day, so its segment is supervisor_typed and must record an accepting user (PD-673 R1, ' +
+              'enforced by punch_pair_acceptance_is_recorded). No active staff account exists in this ' +
+              "legal entity — seed one, or pass sourceFlag 'آلي' for a machine day that needs no acceptor.",
+          )
+        }
+        pairId = `PPR-P7T04A-${options.contract.id.slice(-8)}-${day.date}`
+        await client.query(
+          `INSERT INTO punch_pair
+             (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id, out_event_punched_at,
+              in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+              person_id, employment_contract_id, created_by, accepted_by, accepted_at)
+           VALUES ($1, (SELECT legal_entity_id FROM employment_contract WHERE id = $2), NULL, NULL,
+                   NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date,
+                   EXTRACT(EPOCH FROM ($4::timestamptz - $3::timestamptz))::int,
+                   $6, $7, $8, $9, $2, $10, $11, $12::timestamptz)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            pairId,
+            options.contract.id,
+            inAt,
+            outAt,
+            day.date,
+            needsAcceptor ? 'manual' : 'state_machine',
+            needsAcceptor ? 'supervisor_typed' : 'device',
+            needsAcceptor ? 'manual' : 'machine',
+            options.contract.personId,
+            'p7-t04a-fixture',
+            acceptedById,
+            needsAcceptor ? `${day.date}T21:00:00+03:00` : null,
+          ],
+        )
+      }
       await client.query(
         `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,

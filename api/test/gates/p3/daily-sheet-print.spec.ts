@@ -407,8 +407,10 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: '08:00',
       out_at: '12:00',
       crosses_midnight: false,
-      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
-      segments: [],
+      // PD-673 R1 + PD-108: a from-to entry IS a segment, so this row now carries the one
+      // `supervisor_typed` pair standing behind its `manual_*_at`. The printed row shows the
+      // segment set, not «no pair was seeded» — R1 made the pair the unit of attendance.
+      segments: [{ in_at: '08:00', out_at: '12:00', origin: 'supervisor_typed', crosses_midnight: false }],
       // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
       contract_exempt: false,
       source: 'يدوي',
@@ -453,8 +455,8 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: '07:00',
       out_at: '15:00',
       crosses_midnight: false,
-      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
-      segments: [],
+      // PD-673 R1 + PD-108: the from-to entry behind this row is one typed segment.
+      segments: [{ in_at: '07:00', out_at: '15:00', origin: 'supervisor_typed', crosses_midnight: false }],
       // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
       contract_exempt: false,
       source: 'يدوي',
@@ -476,8 +478,9 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       in_at: '18:00',
       out_at: '06:00',
       crosses_midnight: true,
-      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
-      segments: [],
+      // PD-673 R1 + PD-108: the night shift is one typed segment whose OUT lands next day —
+      // the crossing is carried by the instants, never re-decided from the clocks (§10).
+      segments: [{ in_at: '18:00', out_at: '06:00', origin: 'supervisor_typed', crosses_midnight: true }],
       // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
       contract_exempt: false,
       source: 'يدوي',
@@ -737,6 +740,10 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         entryDate: SHEET_DATE,
         deviceSeconds: 28_800,
         payableSeconds: 28_800,
+        // PD-673 R1: the two pairs seeded below ARE this record's segments (a split shift,
+        // 06:00→10:00 and 11:00→14:00). A derived window of the same 8 h would overlap both
+        // and 1151's exclusion constraint would refuse the fixture, not the print view.
+        segments: false,
       })
       if (rw2.outOfRoster) throw new Error('world 2: W2 came back out of roster — the cover did not apply (PD-137)')
       await seedPunchPairFixture({
