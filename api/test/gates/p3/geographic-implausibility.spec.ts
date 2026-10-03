@@ -145,6 +145,41 @@ import { ownerPool } from '../../setup.js'
  * world in its own `beforeEach`.
  */
 
+/**
+ * The instant the CHECK reads for each record — `alerts.service.ts:242-256`'s own expression,
+ * copied rather than re-derived: `MIN(p.in_at)` over the day's effective segments, falling back
+ * to the frozen `manual_in_at` for a legacy row with none (R4).
+ *
+ * The two «fixture itself» witnesses read through this rather than off `manual_in_at` directly,
+ * because post-cut-over `manual_in_at` is a FROZEN column (§10: «frozen (no new writes), kept
+ * readable for legacy»). A test that proved the gap out of `manual_in_at` would be proving it
+ * about a column the check only consults when a row has no segments at all — and these rows all
+ * have one, so the assertion would be green on numbers the product never looks at.
+ */
+type DetectorInstants = { id: string; site_id: string; in_at_epoch: string; segment_count: string }
+
+async function readDetectorInstants(recordIds: string[]): Promise<DetectorInstants[]> {
+  const { rows } = await ownerPool().query<DetectorInstants>(
+    `SELECT ar.id, ar.site_id,
+            extract(epoch from COALESCE(pp.in_at, ar.manual_in_at))::text AS in_at_epoch,
+            COALESCE(pp.n, 0)::text AS segment_count
+       FROM attendance_record ar
+       LEFT JOIN LATERAL (
+         SELECT MIN(p.in_at) AS in_at, COUNT(*) AS n
+           FROM punch_pair p
+          WHERE p.person_id = ar.person_id
+            AND p.employment_contract_id = ar.employment_contract_id
+            AND p.entry_date = ar.entry_date
+            AND p.superseded_by_pair_id IS NULL
+            AND p.held_by_item_id IS NULL
+            AND p.out_at IS NOT NULL
+       ) pp ON TRUE
+      WHERE ar.id = ANY($1::text[])`,
+    [recordIds],
+  )
+  return rows
+}
+
 describe('geographic-implausibility · IMPLAUSIBLE — Shidiya then Attarat, 41 min apart, a 148-min minimum (gate.md:58)', () => {
   type World = {
     personId: string
@@ -207,23 +242,46 @@ describe('geographic-implausibility · IMPLAUSIBLE — Shidiya then Attarat, 41 
     })
 
     // PD-137: no `seedRosterCoverFixture` call — see the header. Both records land
-    // `out_of_roster = true` and `payable_seconds = 0`; neither is asserted on.
+    // `out_of_roster = true`; neither is asserted on.
+    //
+    // PD-673 R1/R7 — the two days are SEQUENTIAL, and that is forced, not stylistic. The
+    // check measures the separation of the two records' FIRST INs
+    // (`alerts.service.ts:250-253`: `MIN(p.in_at)` over the day's effective segments), so a
+    // 41-minute gap between them means the person was at Shidiya for at most 41 minutes. R7
+    // refuses two effective segments of one person covering the same minutes, so the earlier
+    // record's evidence MUST fit inside the gap. The old world stated `manual_in_at` 06:00 and
+    // 06:41 with EIGHT-hour windows on each — two overlapping effective segments over one day,
+    // which 1151 rejects. Twenty minutes and twenty minutes is not a compromise to get past the
+    // constraint; it is the shape the case actually has: a presence too short to be at both
+    // sites is the whole finding, and a full shift at Shidiya followed by a punch at Attarat
+    // 41 minutes later is a clock problem, not a travel one.
     const earlierRecord = await seedAttendanceRecordFixture({
       employmentContractId: primary.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T06:00:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T14:00:00+03:00`,
+      segments: [
+        {
+          inAt: `${ENTRY_DATE}T06:00:00+03:00`,
+          outAt: `${ENTRY_DATE}T06:20:00+03:00`,
+          origin: 'supervisor_typed',
+        },
+      ],
     })
-    // 41 minutes after the first record's `in_at` — `gate.md`'s own figure (`gate.md:58`).
+    // 41 minutes after the first record's `in_at` — `gate.md`'s own figure (`gate.md:58`), and
+    // 21 minutes after its `out_at`, which is what makes the pair non-overlapping.
     const laterRecord = await seedAttendanceRecordFixture({
       employmentContractId: secondary.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T06:41:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T14:41:00+03:00`,
+      segments: [
+        {
+          inAt: `${ENTRY_DATE}T06:41:00+03:00`,
+          outAt: `${ENTRY_DATE}T07:01:00+03:00`,
+          origin: 'supervisor_typed',
+        },
+      ],
     })
 
     world = {
@@ -245,24 +303,20 @@ describe('geographic-implausibility · IMPLAUSIBLE — Shidiya then Attarat, 41 
     )
     expect(minutes[0]?.minutes).toBe(148)
 
-    const { rows: records } = await ownerPool().query<{
-      id: string
-      site_id: string
-      manual_in_at_epoch: string
-    }>(
-      `SELECT id, site_id, extract(epoch from manual_in_at)::text AS manual_in_at_epoch
-         FROM attendance_record
-        WHERE id = ANY($1::text[])`,
-      [[world.earlierRecordId, world.laterRecordId]],
-    )
+    const records = await readDetectorInstants([world.earlierRecordId, world.laterRecordId])
     const earlier = records.find((row) => row.id === world.earlierRecordId)
     const later = records.find((row) => row.id === world.laterRecordId)
     expect(earlier?.site_id, 'the earlier record sits at Shidiya').toBe(world.shidiyaSiteId)
     expect(later?.site_id, 'the later record sits at Attarat').toBe(world.attaratSiteId)
-    // The gap really is 41 minutes (2460 s) — read back from the row, not from the two literal
-    // strings above, so a typo in either `manualInAt` would fail HERE rather than silently
-    // changing what the (currently unreachable) detector would have been asked to judge.
-    const gapSeconds = Number(later?.manual_in_at_epoch) - Number(earlier?.manual_in_at_epoch)
+    // Each day really is segment-backed, and the gap really is 41 minutes (2460 s) — read back
+    // through the CHECK'S OWN expression, not from the two literal strings above, so a typo in
+    // either `inAt` would fail HERE rather than silently changing what the detector is asked to
+    // judge. `segment_count` is asserted because the whole gap is now carried by segments: a
+    // world that had quietly fallen back to the frozen `manual_in_at` would still answer 41
+    // minutes and would no longer be testing R1 at all.
+    expect(earlier?.segment_count, 'the earlier day has no effective segment to read an IN from').toBe('1')
+    expect(later?.segment_count).toBe('1')
+    const gapSeconds = Number(later?.in_at_epoch) - Number(earlier?.in_at_epoch)
     expect(gapSeconds).toBe(41 * 60)
   })
 
@@ -336,13 +390,21 @@ describe('geographic-implausibility · PLAUSIBLE — the negative control (gate.
       departmentId: org.openDepartmentId,
     })
 
+    // PD-673 R1/R7 — sequential and non-overlapping, for the reason the IMPLAUSIBLE world
+    // gives at length: the check measures first-IN to first-IN, and a person's effective
+    // segments may not overlap. Ten minutes at each site is more than the 20-minute gap needs.
     const earlierRecord = await seedAttendanceRecordFixture({
       employmentContractId: primary.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T06:00:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T14:00:00+03:00`,
+      segments: [
+        {
+          inAt: `${ENTRY_DATE}T06:00:00+03:00`,
+          outAt: `${ENTRY_DATE}T06:10:00+03:00`,
+          origin: 'supervisor_typed',
+        },
+      ],
     })
     // 20 minutes later — clears the 15-minute minimum comfortably (§2.9: implausible only
     // when the gap is SHORTER than the minimum), so the margin does not turn on a `>` vs `>=`
@@ -352,8 +414,13 @@ describe('geographic-implausibility · PLAUSIBLE — the negative control (gate.
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T06:20:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T14:20:00+03:00`,
+      segments: [
+        {
+          inAt: `${ENTRY_DATE}T06:20:00+03:00`,
+          outAt: `${ENTRY_DATE}T06:30:00+03:00`,
+          origin: 'supervisor_typed',
+        },
+      ],
     })
 
     world = {
@@ -377,23 +444,14 @@ describe('geographic-implausibility · PLAUSIBLE — the negative control (gate.
     // DIFFERENT sites and really are 20 minutes apart — otherwise `seedContractFixture`
     // resolving both to one site would turn this into a same-site pair (whose contract answer
     // is `not_evaluated`/`same_site`, `device.ts:755-756`, never `plausible`), and the RED
-    // test below would then be failing against a CORRECT implementation. Read back from the
-    // row, not from the literals above, exactly as the IMPLAUSIBLE branch does.
-    const { rows: records } = await ownerPool().query<{
-      id: string
-      site_id: string
-      manual_in_at_epoch: string
-    }>(
-      `SELECT id, site_id, extract(epoch from manual_in_at)::text AS manual_in_at_epoch
-         FROM attendance_record
-        WHERE id = ANY($1::text[])`,
-      [[world.earlierRecordId, world.laterRecordId]],
-    )
+    // test below would then be failing against a CORRECT implementation. Read back through the
+    // check's own expression, not from the literals above, exactly as the IMPLAUSIBLE branch.
+    const records = await readDetectorInstants([world.earlierRecordId, world.laterRecordId])
     const earlier = records.find((row) => row.id === world.earlierRecordId)
     const later = records.find((row) => row.id === world.laterRecordId)
     expect(earlier?.site_id, 'the earlier record sits at the north site').toBe(world.northSiteId)
     expect(later?.site_id, 'the later record sits at the south site').toBe(world.southSiteId)
-    const gapSeconds = Number(later?.manual_in_at_epoch) - Number(earlier?.manual_in_at_epoch)
+    const gapSeconds = Number(later?.in_at_epoch) - Number(earlier?.in_at_epoch)
     expect(gapSeconds).toBe(20 * 60)
   })
 
@@ -447,13 +505,20 @@ describe('geographic-implausibility · NOT EVALUATED — a site without geo, and
       departmentId: org.openDepartmentId,
     })
 
+    // PD-673 R1/R7 — sequential, non-overlapping, for the same reason as the other two
+    // worlds: the check reads first-IN to first-IN off the day's effective segments.
     await seedAttendanceRecordFixture({
       employmentContractId: primary.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T06:00:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T14:00:00+03:00`,
+      segments: [
+        {
+          inAt: `${ENTRY_DATE}T06:00:00+03:00`,
+          outAt: `${ENTRY_DATE}T06:10:00+03:00`,
+          origin: 'supervisor_typed',
+        },
+      ],
     })
     // The gap (45 min) is deliberately irrelevant: whatever it were, geo absence must win.
     await seedAttendanceRecordFixture({
@@ -461,8 +526,13 @@ describe('geographic-implausibility · NOT EVALUATED — a site without geo, and
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T06:45:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T14:45:00+03:00`,
+      segments: [
+        {
+          inAt: `${ENTRY_DATE}T06:45:00+03:00`,
+          outAt: `${ENTRY_DATE}T06:55:00+03:00`,
+          origin: 'supervisor_typed',
+        },
+      ],
     })
 
     world = { personId: person.id, withGeoSiteId: withGeo.id, noGeoSiteId, entryDate: ENTRY_DATE }

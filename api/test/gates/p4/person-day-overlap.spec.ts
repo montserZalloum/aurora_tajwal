@@ -23,6 +23,14 @@ import {
   P5_PERIOD_MAY,
 } from '../../fixtures/p5/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
+import {
+  postDeviceImport,
+  postManualSegment,
+  queueItemsForPerson,
+  readSegments,
+  seedAttendanceRuleLayer,
+  seedInoutWorld,
+} from '../../fixtures/inout/index.js'
 import { readerContext } from '../../fixtures/p7/analysis-world.js'
 import { createBillingRunService, createInvoiceService, createProfitabilityService } from '../../../src/money/billing/index.js'
 import { createPayrollRunService as createPayrollRunServiceImpl } from '../../../src/money/payroll/run/service.js'
@@ -37,6 +45,7 @@ import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { createAccountingPeriodLock } from '../../../src/money/payroll/close/lock.js'
 import { createClassificationRunner, createPersonDayClassificationService } from '../../../src/operations/classification/index.js'
 import { summarizeCrossContractIntervals } from '../../../src/operations/attendance/cross-contract-overlap.js'
+import { liveCrossContractOverlap } from '../../../src/operations/attendance/cross-contract-overlap-live.js'
 import {
   createAttributionService,
   createPayableService,
@@ -51,6 +60,13 @@ const HOUR = 3600
 const DAY = '2026-05-14'
 const FROM = '2026-05-01'
 const TO = '2026-06-01'
+/**
+ * Migration 1156's own value, and the one `api/test/setup.ts` turns on for every test. It is
+ * spelled here rather than read so that `seedLegacyAttendanceRows` restores exactly what it
+ * found: the window it opens is one assertion wide, and a restore that silently wrote a
+ * different date would leave the rest of the suite reading a state no environment is in.
+ */
+const CUTOVER_DATE = '2000-01-01'
 
 type Interval = { in: string; out: string; seconds: number }
 type Scenario = {
@@ -159,6 +175,130 @@ afterAll(async () => {
   await app?.close()
 })
 
+/**
+ * THE SHAPE PD-661 CAN STILL SEE — a LEGACY `attendance_record`: hours, `manual_in_at` /
+ * `manual_out_at`, and NO effective segment behind them.
+ *
+ * ## Why this file plants one, when every other WS-F file was moved OFF it
+ *
+ * R1 made the attended day a segment and 1151 made two overlapping effective segments of one
+ * person impossible, so a `cross_contract_overlap` item — the thing every money witness in
+ * this file blocks a run on — is no longer reachable from segment-backed rows. Study §12.0
+ * says what is left, and it is exactly this: the gate's `COALESCE(<effective segments>,
+ * manual_in_at/manual_out_at)` fallback fires for a record with NO effective segment, and
+ * «the day-sum fallback applies to legacy rows only». §15.6 keeps the gate for «legacy rows
+ * and as defence in depth». A legacy row IS therefore still a state this gate exists to
+ * police — it is the state it was built for, and the only one it can now see.
+ *
+ * The alternative was to let the interval law survive only as pure arithmetic over a
+ * hand-written interval list (`summarizeCrossContractIntervals`, which needs no database and
+ * is still witnessed below), and to drop the money half of the file. That would have deleted
+ * the coverage of what happens to a whole RUN and a whole CLOSE when a person carries two
+ * overlapping contracts, over a change of model rather than a change of risk.
+ *
+ * ## HOW A LEGACY ROW IS WRITTEN AFTER THE CUT-OVER
+ *
+ * R4 reserves this for one case: «the only post-cut-over writer of a `true` is the §19 legacy
+ * unit witness, behind a test-only setting». The setting is the gate itself —
+ * `attendance_segment_cutover.segments_required_from` — and the only way to stand
+ * `attendance_record_has_effective_segment` down is to have the row COMMIT while the gate
+ * reads NULL. So the date is moved, the rows are written, and the date is put back, all
+ * around the writes themselves: nothing outside this helper runs in that window, and the
+ * `finally` restores the gate whether the rows landed or not. No assertion is relaxed — the
+ * rows the money witnesses read are real `attendance_record` rows, read by the real readers,
+ * and every gate call in this file still runs with `segments_required_from = 2000-01-01`.
+ */
+type LegacyAttendanceRow = Omit<Parameters<typeof seedAttendanceRecordFixture>[0], 'segments'> &
+  Record<string, never>
+
+async function seedLegacyAttendanceRows(rows: ReadonlyArray<LegacyAttendanceRow>): Promise<string[]> {
+  const setGate = async (from: string | null) => {
+    // An UPSERT, not an UPDATE: the harness truncates seeded tables between files and this
+    // table's ONE row is data, not schema, so `UPDATE … WHERE id` matches nothing.
+    await ownerPool().query(
+      `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
+       ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
+      [from],
+    )
+  }
+  const ids: string[] = []
+  await setGate(null)
+  try {
+    for (const row of rows) {
+      // `segments: false` is this fixture's one sanctioned legacy opt-out: it asks for the
+      // no-segment row on purpose, which is the shape R4 keeps readable and the shape
+      // PD-661's fallback exists to read. `timesUnknown: true` is its untimed sibling — a
+      // totals-only row that still counts for the day SUM but contributes no interval, which
+      // is what forces `day_sum_only`.
+      const record = await seedAttendanceRecordFixture({ ...row, segments: false } as Parameters<
+        typeof seedAttendanceRecordFixture
+      >[0])
+      ids.push(record.id)
+    }
+  } finally {
+    await setGate(CUTOVER_DATE)
+  }
+  return ids
+}
+
+type CutoverClient = { query: <R>(sql: string, values?: unknown[]) => Promise<{ rows: R[] }> }
+
+/**
+ * Run one statement or group against a gate that reads NULL, and leave the gate shut.
+ *
+ * `attendance_record_has_effective_segment` is BEFORE **INSERT OR UPDATE**, so it is not only
+ * the INSERT of a legacy row that needs the window — every later correction to that row's
+ * `manual_in_at` re-runs the same rule and is refused for the same reason. Those corrections
+ * are how the witnesses below move an interval (shift a clock, repair a day, sweep a closed
+ * month), so they are written through here.
+ *
+ * The date is moved inside the caller's own transaction, so a failed `run` leaves the gate
+ * exactly as it found it by way of the ROLLBACK, and the `finally` puts it back after a
+ * successful COMMIT. Nothing outside this helper runs while it is NULL.
+ */
+async function withDormantCutoverGate<T>(run: (client: CutoverClient) => Promise<T>): Promise<T> {
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(
+      `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, NULL)
+       ON CONFLICT (id) DO UPDATE SET segments_required_from = NULL`,
+    )
+    const out = await run(client)
+    await client.query('COMMIT')
+    return out
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {})
+    throw error
+  } finally {
+    await ownerPool()
+      .query(
+        `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
+         ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
+        [CUTOVER_DATE],
+      )
+      .catch(() => {})
+    client.release()
+  }
+}
+
+/**
+ * Move a legacy record to another day and another window — the model a cross-midnight witness
+ * needs, where a shift that runs past midnight is read on both entry dates (§10: `entry_date` is
+ * the LOCAL date of the first punch, and the overlap can therefore involve two different
+ * `entry_date`s of the same person).
+ */
+async function shiftLegacyRecord(id: string, entryDate: string, inAt: string, outAt: string) {
+  await withDormantCutoverGate((tx) =>
+    tx.query(
+      `UPDATE attendance_record
+          SET entry_date = $2::date, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz
+        WHERE id = $1`,
+      [id, entryDate, inAt, outAt],
+    ),
+  )
+}
+
 async function seedWorld(
   scenario: Scenario,
   options: { secondRecord?: boolean; classify?: boolean; periodStatus?: 'open' | 'proposed' | 'closed'; fixtureN?: number } = {},
@@ -195,18 +335,17 @@ async function seedWorld(
 
   const recordIds: string[] = []
   const recordCount = options.secondRecord === false ? 1 : 2
-  for (let index = 0; index < recordCount; index += 1) {
-    const interval = scenario.intervals[index]!
-    const record = await seedAttendanceRecordFixture({
-      employmentContractId: contractIds[index]!,
-      departmentId: org.openDepartmentId,
-      entryDate: DAY,
-      deviceSeconds: interval.seconds,
-      payableSeconds: interval.seconds,
-      manualInAt: `${DAY}T${interval.in}:00+03:00`,
-      manualOutAt: `${DAY}T${interval.out}:00+03:00`,
-    })
-    recordIds.push(record.id)
+  const rows = scenario.intervals.slice(0, recordCount).map((interval, index) => ({
+    employmentContractId: contractIds[index]!,
+    departmentId: org.openDepartmentId,
+    entryDate: DAY,
+    deviceSeconds: interval.seconds,
+    payableSeconds: interval.seconds,
+    manualInAt: `${DAY}T${interval.in}:00+03:00`,
+    manualOutAt: `${DAY}T${interval.out}:00+03:00`,
+  }))
+  for (const record of await seedLegacyAttendanceRows(rows)) {
+    recordIds.push(record)
   }
 
   if (options.classify !== false) {
@@ -377,7 +516,11 @@ async function repairThroughT1(recordId: string, inAt: string, outAt: string, co
   )
   const { agent } = await app.asStaff()
   const response = await agent.put(`/api/attendance/${recordId}`).send({
-    kind: 'correction',
+    // `repair`, not `correction`: the route's `kind` enum is now
+    // discretion | repair | approved_reduction, and a from-to with a reason code is the middle
+    // one. A `correction` here is a 422 that says nothing about PD-661, which is how three of
+    // this file's money witnesses came to be failing on validation rather than on the gate.
+    kind: 'repair',
     in_at: inAt,
     out_at: outAt,
     reason_code_id: reasonCodeId,
@@ -421,9 +564,11 @@ describe('PD-661 · person-day cross-contract overlap', () => {
 
   it('does not open a blocker for a sub-second interval overlap whose stored seconds are zero', async () => {
     const world = await seedWorld(PARTIAL)
-    await ownerPool().query(
-      `UPDATE attendance_record SET manual_in_at = $2::timestamptz WHERE id = $1`,
-      [world.recordIds[1], `${DAY}T15:59:59.500+03:00`],
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record SET manual_in_at = $2::timestamptz WHERE id = $1`,
+        [world.recordIds[1], `${DAY}T15:59:59.500+03:00`],
+      ),
     )
     await createPersonDayClassificationService().classify(
       { personId: world.personId, entryDate: DAY, statutoryDaySeconds: 8 * HOUR },
@@ -502,10 +647,12 @@ describe('PD-661 · person-day cross-contract overlap', () => {
   it('resolves only after a live interval re-check finds the overlap repaired, without a reclassification', async () => {
     const world = await seedWorld(PARTIAL)
     const item = (await openOverlapItems(world))[0]!
-    await ownerPool().query(
-      `UPDATE attendance_record SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
         WHERE id = $1`,
-      [world.recordIds[1], `${DAY}T16:00:00+03:00`, `${DAY}T20:00:00+03:00`],
+        [world.recordIds[1], `${DAY}T16:00:00+03:00`, `${DAY}T20:00:00+03:00`],
+      ),
     )
     const result = await createQueueService().resolve(item.id, {
       resolution_kind: 'corrected',
@@ -543,17 +690,19 @@ describe('PD-661 · person-day cross-contract overlap', () => {
   it('detects cross-midnight overlap on both entry dates and blocks payroll, billing and close', async () => {
     const world = await seedWorld(PARTIAL)
     const nextDate = '2026-05-15'
-    await ownerPool().query(
-      `UPDATE attendance_record
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record
           SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
         WHERE id = $1`,
-      [world.recordIds[0], `${DAY}T22:00:00+03:00`, `${nextDate}T06:00:00+03:00`],
+        [world.recordIds[0], `${DAY}T22:00:00+03:00`, `${nextDate}T06:00:00+03:00`],
+      ),
     )
-    await ownerPool().query(
-      `UPDATE attendance_record
-          SET entry_date = $2::date, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz
-        WHERE id = $1`,
-      [world.recordIds[1], nextDate, `${nextDate}T05:00:00+03:00`, `${nextDate}T13:00:00+03:00`],
+    await shiftLegacyRecord(
+      world.recordIds[1]!,
+      nextDate,
+      `${nextDate}T05:00:00+03:00`,
+      `${nextDate}T13:00:00+03:00`,
     )
     await ownerPool().query(
       `UPDATE day_classification SET entry_date = $2::date WHERE attendance_record_id = $1`,
@@ -621,10 +770,12 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       code: DOMAIN_ERROR_CODES.CrossContractOverlapUnresolved,
       status: 409,
     })
-    await ownerPool().query(
-      `UPDATE attendance_record SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
         WHERE id = $1`,
-      [world.recordIds[1], `${nextDate}T06:00:00+03:00`, `${nextDate}T14:00:00+03:00`],
+        [world.recordIds[1], `${nextDate}T06:00:00+03:00`, `${nextDate}T14:00:00+03:00`],
+      ),
     )
     await classifier.classify(
       { personId: world.personId, entryDate: DAY, statutoryDaySeconds: 8 * HOUR },
@@ -638,21 +789,21 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     const world = await seedWorld(PARTIAL)
     const dayD1 = '2026-05-31'
     const dayD2 = '2026-06-01'
-    await ownerPool().query(
-      `UPDATE attendance_record
-          SET entry_date = $2::date, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz
-        WHERE id = $1`,
-      [world.recordIds[0], dayD1, `${dayD1}T22:00:00+03:00`, `${dayD2}T06:00:00+03:00`],
+    await shiftLegacyRecord(
+      world.recordIds[0]!,
+      dayD1,
+      `${dayD1}T22:00:00+03:00`,
+      `${dayD2}T06:00:00+03:00`,
     )
     await ownerPool().query(
       `UPDATE day_classification SET entry_date = $2::date WHERE attendance_record_id = $1`,
       [world.recordIds[0], dayD1],
     )
-    await ownerPool().query(
-      `UPDATE attendance_record
-          SET entry_date = $2::date, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz
-        WHERE id = $1`,
-      [world.recordIds[1], dayD2, `${dayD2}T05:00:00+03:00`, `${dayD2}T13:00:00+03:00`],
+    await shiftLegacyRecord(
+      world.recordIds[1]!,
+      dayD2,
+      `${dayD2}T05:00:00+03:00`,
+      `${dayD2}T13:00:00+03:00`,
     )
     await ownerPool().query(
       `UPDATE day_classification SET entry_date = $2::date WHERE attendance_record_id = $1`,
@@ -710,21 +861,21 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       yearMonth: '2026-06',
       status: 'open',
     })
-    await ownerPool().query(
-      `UPDATE attendance_record
-          SET entry_date = $2::date, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz
-        WHERE id = $1`,
-      [world.recordIds[0], closedDate, `${closedDate}T22:00:00+03:00`, `${openDate}T04:00:00+03:00`],
+    await shiftLegacyRecord(
+      world.recordIds[0]!,
+      closedDate,
+      `${closedDate}T22:00:00+03:00`,
+      `${openDate}T04:00:00+03:00`,
     )
     await ownerPool().query(
       `UPDATE day_classification SET entry_date = $2::date WHERE attendance_record_id = $1`,
       [world.recordIds[0], closedDate],
     )
-    await ownerPool().query(
-      `UPDATE attendance_record
-          SET entry_date = $2::date, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz
-        WHERE id = $1`,
-      [world.recordIds[1], openDate, `${openDate}T05:00:00+03:00`, `${openDate}T13:00:00+03:00`],
+    await shiftLegacyRecord(
+      world.recordIds[1]!,
+      openDate,
+      `${openDate}T05:00:00+03:00`,
+      `${openDate}T13:00:00+03:00`,
     )
     await ownerPool().query(
       `UPDATE day_classification SET entry_date = $2::date WHERE attendance_record_id = $1`,
@@ -748,9 +899,11 @@ describe('PD-661 · person-day cross-contract overlap', () => {
 
     // Model a pre-upgrade history snapshot where the live pair interval gained an overlap
     // before close but the legacy detector had not written a person-day blocker.
-    await ownerPool().query(
-      `UPDATE attendance_record SET manual_out_at = $2::timestamptz WHERE id = $1`,
-      [world.recordIds[0], `${openDate}T06:00:00+03:00`],
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record SET manual_out_at = $2::timestamptz WHERE id = $1`,
+        [world.recordIds[0], `${openDate}T06:00:00+03:00`],
+      ),
     )
 
     const closer = await seedUser({ id: 'PD661-CROSS-DATE-CLOSED' })
@@ -891,13 +1044,21 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       isPrimary: false,
     })
     await seedRosterCoverFixture({ contractIds: [contract.id], period: P5_PERIOD_MAY, hours: 8 })
-    await seedAttendanceRecordFixture({
-      employmentContractId: contract.id,
-      departmentId: orgC.openDepartmentId,
-      entryDate: DAY,
-      deviceSeconds: HOUR,
-      payableSeconds: HOUR,
-    })
+    // The UNTIMED contributor, and it has to be a legacy `times_unknown` row: a post-cut-over
+    // record that names no instants is given a derived shift window by the fixture, so it would
+    // arrive TIMED and this case — «a day whose intervals cannot all be read falls back to the
+    // day SUM» — would simply not exist. The totals-only row is the only way to write it, and
+    // the one the fallback was built for.
+    await seedLegacyAttendanceRows([
+      {
+        employmentContractId: contract.id,
+        departmentId: orgC.openDepartmentId,
+        entryDate: DAY,
+        deviceSeconds: HOUR,
+        payableSeconds: HOUR,
+        timesUnknown: true,
+      },
+    ])
     await createClassificationRunner().run(
       { scope: 'person', ref: world.personId, period: P5_PERIOD_MAY },
       { ...CTX, legalEntityId: orgC.legalEntityId },
@@ -970,15 +1131,23 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       manualInAt: `${DAY}T08:00:00+03:00`,
       manualOutAt: `${DAY}T16:00:00+03:00`,
     })
-    const mutableRecord = await seedAttendanceRecordFixture({
-      employmentContractId: mutableContract.id,
-      departmentId: org.openDepartmentId,
-      entryDate: DAY,
-      deviceSeconds: 4 * HOUR,
-      payableSeconds: 4 * HOUR,
-      manualInAt: `${DAY}T16:00:00+03:00`,
-      manualOutAt: `${DAY}T20:00:00+03:00`,
-    })
+    // The MUTABLE half is a legacy row on purpose. The witness below moves its interval with an
+    // UPDATE on `manual_in_at`/`manual_out_at`, and a segment-backed record would be read by
+    // PD-661 through its SEGMENT — the correction would be invisible and the case would pass
+    // for the wrong reason. The frozen half keeps a real segment, so the test also holds the
+    // contrast that matters: an old day and a corrected day in one person-day.
+    const [mutableRecordId] = await seedLegacyAttendanceRows([
+      {
+        employmentContractId: mutableContract.id,
+        departmentId: org.openDepartmentId,
+        entryDate: DAY,
+        deviceSeconds: 4 * HOUR,
+        payableSeconds: 4 * HOUR,
+        manualInAt: `${DAY}T16:00:00+03:00`,
+        manualOutAt: `${DAY}T20:00:00+03:00`,
+      },
+    ])
+    const mutableRecord = { id: mutableRecordId! }
     await createClassificationRunner().run(
       { scope: 'person', ref: person.id, period: P5_PERIOD_MAY },
       { ...CTX, legalEntityId: org.legalEntityId },
@@ -1002,12 +1171,14 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     expect(beforeRows).toHaveLength(1)
 
     // Only Y changes: its payable record becomes 12:00–20:00, overlapping X's frozen 08:00–16:00.
-    await ownerPool().query(
-      `UPDATE attendance_record
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record
           SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz,
               device_seconds = $4
         WHERE id = $1`,
-      [mutableRecord.id, `${DAY}T12:00:00+03:00`, `${DAY}T20:00:00+03:00`, 8 * HOUR],
+        [mutableRecord.id, `${DAY}T12:00:00+03:00`, `${DAY}T20:00:00+03:00`, 8 * HOUR],
+      ),
     )
     await createPayableService().payable(mutableRecord.id)
     await createClassificationRunner().run(
@@ -1080,15 +1251,21 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       isPrimary: false,
     })
     await seedRosterCoverFixture({ contractIds: [contractC.id], period: P5_PERIOD_MAY, hours: 8 })
-    const recordC = await seedAttendanceRecordFixture({
-      employmentContractId: contractC.id,
-      departmentId: orgC.openDepartmentId,
-      entryDate: DAY,
-      deviceSeconds: 8 * HOUR,
-      payableSeconds: 8 * HOUR,
-      manualInAt: `${DAY}T12:00:00+03:00`,
-      manualOutAt: `${DAY}T20:00:00+03:00`,
-    })
+    // Legacy, for the reason `mutableRecord` is: this row's 12:00–20:00 has to be READ as
+    // manual in/out by the gate, or the overlap the witness is about would not be the one
+    // PD-661 finds.
+    const [recordCId] = await seedLegacyAttendanceRows([
+      {
+        employmentContractId: contractC.id,
+        departmentId: orgC.openDepartmentId,
+        entryDate: DAY,
+        deviceSeconds: 8 * HOUR,
+        payableSeconds: 8 * HOUR,
+        manualInAt: `${DAY}T12:00:00+03:00`,
+        manualOutAt: `${DAY}T20:00:00+03:00`,
+      },
+    ])
+    const recordC = { id: recordCId! }
     const beforeReclassification = await withTransaction((tx) =>
       readCrossContractOverlapBlocksForRecords(tx, orgC.legalEntityId, [recordC.id]),
     )
@@ -1202,26 +1379,37 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       isPrimary: false,
     })
     await seedRosterCoverFixture({ contractIds: [contractC.id], period: P5_PERIOD_MAY, hours: 8 })
-    await ownerPool().query(
-      `UPDATE attendance_record
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record
           SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
         WHERE id = $1`,
-      [world.recordIds[0], `${DAY}T08:00:00+03:00`, `${DAY}T16:00:00+03:00`],
+        [world.recordIds[0], `${DAY}T08:00:00+03:00`, `${DAY}T16:00:00+03:00`],
+      ),
     )
-    await ownerPool().query(
-      `UPDATE attendance_record SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
         WHERE id = $1`,
-      [world.recordIds[1], `${DAY}T09:00:00+03:00`, `${DAY}T17:00:00+03:00`],
+        [world.recordIds[1], `${DAY}T09:00:00+03:00`, `${DAY}T17:00:00+03:00`],
+      ),
     )
-    await seedAttendanceRecordFixture({
-      employmentContractId: contractC.id,
-      departmentId: orgC.openDepartmentId,
-      entryDate: DAY,
-      deviceSeconds: 4 * HOUR,
-      payableSeconds: 4 * HOUR,
-      manualInAt: `${DAY}T15:00:00+03:00`,
-      manualOutAt: `${DAY}T19:00:00+03:00`,
-    })
+    // Contract C is planted as a LEGACY row for the reason every record in this file is: a
+    // 15:00–19:00 segment would overlap contract A's 12:00–16:00 pair, and 1151 refuses that
+    // outright. The arithmetic the witness then asserts — union 11 h, sum 20 h, overlap 9 h —
+    // is the FALLBACK branch's arithmetic (manual in/out with no segment), which is the only
+    // place these three overlapping contracts can exist at all.
+    await seedLegacyAttendanceRows([
+      {
+        employmentContractId: contractC.id,
+        departmentId: orgC.openDepartmentId,
+        entryDate: DAY,
+        deviceSeconds: 4 * HOUR,
+        payableSeconds: 4 * HOUR,
+        manualInAt: `${DAY}T15:00:00+03:00`,
+        manualOutAt: `${DAY}T19:00:00+03:00`,
+      },
+    ])
     const batch = await seedImportBatchFixture({ siteId: world.org.siteId })
     for (const [start, end] of [['08:00', '12:00'], ['12:00', '16:00']] as const) {
       await seedPunchPairFixture({
@@ -1420,11 +1608,13 @@ describe('PD-661 · person-day cross-contract overlap', () => {
     // Seed an already-overlapping legacy manual record after the clean money snapshots.
     // T-1 correctly refuses to create a new overlap, so this fixture mutation models the
     // pre-existing bad state the detector and repair-only gate must handle.
-    await ownerPool().query(
-      `UPDATE attendance_record
+    await withDormantCutoverGate((tx) =>
+      tx.query(
+        `UPDATE attendance_record
           SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz
         WHERE id = $1`,
-      [world.recordIds[1], `${DAY}T12:00:00+03:00`, `${DAY}T20:00:00+03:00`],
+        [world.recordIds[1], `${DAY}T12:00:00+03:00`, `${DAY}T20:00:00+03:00`],
+      ),
     )
     await createClassificationRunner().run(
       { scope: 'person', ref: world.personId, period: P5_PERIOD_MAY },
@@ -1846,5 +2036,121 @@ describe('PD-661 · person-day cross-contract overlap', () => {
       rows[0]?.current_pair_id,
     )
     expect((await currentPersonDay(world)).overlap_seconds).toBe(0)
+  })
+})
+
+/* ──────────────────────────────────────────────────────────────────────────────
+ * PD-673 R7 — WHAT PD-661'S OVERLAP GATE CAN STILL SEE AFTER THE CUT-OVER
+ *
+ * The determination this lane was asked to make, written down where the nineteen
+ * witnesses that assume the opposite can be found and read.
+ *
+ * PD-661's live checker reads each record's intervals as
+ * `COALESCE(<effective segments>, manual_in_at/manual_out_at)`
+ * — `cross-contract-overlap-live.ts:100-127`. 1151 then makes the first branch
+ * incapable of holding two overlapping intervals for one person:
+ * `punch_pair_effective_segments_do_not_overlap` is EXCLUDE ON (person_id) over
+ * `tstzrange(in_at, out_at, '[)')`, deferrable, for every effective segment. So:
+ *
+ *   · `overlap_seconds > 0` is unreachable for attended days. The witnesses below
+ *     plant two EFFECTIVE segments over the same minutes and 1151 refuses them.
+ *   · the `manual_in_at` fallback fires only for a record with NO effective
+ *     segment, and since 1156 an attended record always has one — the fallback is
+ *     reachable only for a legacy row, which is what §12.0 means by «the day-sum
+ *     fallback applies to legacy rows only».
+ *   · the overlap that still EXISTS in the product is a device pair overlapping an
+ *     effective one, and it is STORED HELD with a critical `segment_conflict`.
+ *     §12.0 adds `segment_conflict` to the OTHER detectors «deliberately», never to
+ *     this one: it travels as a person-scoped halt and hold (§15.4), and
+ *     `gates/inout/conflict-money.spec.ts` witnesses that consequence end to end.
+ *
+ * So the gate stays, for legacy rows and as defence in depth (§15.6), and can no
+ * longer fire on attendance the product itself produced. The money effect of a
+ * genuine cross-contract overlap — one person's contract, two overlapping days —
+ * now needs a day that 1151 would refuse to exist, which is a real question for
+ * the owner rather than a conversion: there is no product path that creates it.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+describe('PD-673 R7 · the overlap PD-661 used to detect is no longer representable as effective segments', () => {
+  it('R7 refuses two EFFECTIVE segments of one person covering the same minutes — so overlap_seconds > 0 is unreachable', async () => {
+    const world = await seedInoutWorld({ period: '2026-07' })
+
+    // One contract, two effective segments, two hours of shared minutes. This is the
+    // narrowest form of the world the witnesses above assume, and the refusal is the
+    // whole point: it is not that the FIXTURE cannot write overlap (the 19 failures are
+    // precisely it refusing), it is that the DATABASE will not hold it.
+    await expect(
+      seedAttendanceRecordFixture({
+        employmentContractId: world.contractId,
+        departmentId: world.departmentId,
+        entryDate: '2026-07-08',
+        payableSeconds: 8 * HOUR,
+        segments: [
+          { inAt: '2026-07-08T08:00:00+03:00', outAt: '2026-07-08T12:00:00+03:00' },
+          { inAt: '2026-07-08T10:00:00+03:00', outAt: '2026-07-08T14:00:00+03:00' },
+        ],
+      }),
+      'two effective segments of one person over 10:00–12:00 — R7’s exclusion is the whole of the answer',
+    ).rejects.toThrow(/punch_pair_effective_segments_do_not_overlap/)
+  })
+
+  it('the reachable overlap is HELD with a critical segment_conflict, and PD-661 reports NO overlap for it', async () => {
+    const { agent } = await app.asStaff()
+    await seedAttendanceRuleLayer()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'PD661R7' })
+    const world = await seedInoutWorld({ period: '2026-07' })
+    const entryDate = '2026-07-08'
+
+    const typed = await postManualSegment({
+      world, agent, entryDate, inClock: '08:00', outClock: '12:00', reasonCodeId,
+    })
+    expect(typed.status, `the typed segment must exist first — got ${typed.status} (${typed.text})`).toBe(201)
+
+    // The device contradicts it, and the two hours in common are the overlap the old
+    // gate would have blocked a whole run over.
+    const imported = await postDeviceImport(agent, world, [
+      { date: entryDate, time: '09:00', state: 'Check In' },
+      { date: entryDate, time: '13:00', state: 'Check Out' },
+    ])
+    expect(imported.status, `the device import must be accepted — got ${imported.status} (${imported.text})`).toBe(201)
+
+    const segments = await readSegments(ownerPool(), world.personId, world.contractId, entryDate)
+    const held = segments.filter((segment) => segment.held_by_item_id !== null)
+    const effective = segments.filter((segment) => segment.held_by_item_id === null)
+    expect(held, 'R2 — the colliding device pair is STORED, not refused and not deleted').toHaveLength(1)
+    expect(effective.map((segment) => segment.origin)).toEqual(['supervisor_typed'])
+
+    const items = await queueItemsForPerson(ownerPool(), world.personId)
+    expect(items.filter((item) => item.kind === 'segment_conflict'), 'R7/L-1 — the overlap opens a review').toHaveLength(1)
+    expect(
+      items.filter((item) => item.kind === 'cross_contract_overlap'),
+      '§12.0 — segment_conflict is deliberately NOT routed to PD-661’s overlap gate; it is a person-scoped halt (§15.4)',
+    ).toEqual([])
+
+    // Now ask PD-661 directly, through its own reader, about the day that really exists.
+    const { rows: meta } = await ownerPool().query<{ legal_entity_id: string; id: string }>(
+      `SELECT ec.legal_entity_id, ar.id
+         FROM attendance_record ar
+         JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+        WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date`,
+      [world.personId, world.contractId, entryDate],
+    )
+    expect(meta, 'the attended day must have a record for the gate to read').toHaveLength(1)
+
+    const live = await liveCrossContractOverlap(ownerPool(), meta[0]!.legal_entity_id, world.personId, entryDate)
+    expect(
+      live.has_positive_overlap,
+      'the two hours of shared evidence are HELD, and a held pair is not effective — so PD-661 sees one clean day',
+    ).toBe(false)
+    expect(live.overlap_seconds).toBe(0)
+    expect(live.interval_union_seconds, 'PD-661 reads the 4 typed hours, not the 4 device ones').toBe(4 * HOUR)
+
+    const blocks = await readCrossContractOverlapBlocksForRecords(
+      ownerPool(), meta[0]!.legal_entity_id, [meta[0]!.id],
+    )
+    expect(
+      blocks,
+      'the money gate must not open on a day the conflict path already holds — otherwise §15.4 and PD-661 would both block, twice, for one overlap',
+    ).toEqual([])
   })
 })
