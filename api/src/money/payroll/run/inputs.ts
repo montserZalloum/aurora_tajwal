@@ -12,6 +12,7 @@ import {
   type TargetingSubject,
 } from '@tajwal/contracts'
 import type pg from 'pg'
+import { createResolver, type ExplainableResolver } from '../../../kernel/rules/index.js'
 import { contractSubject } from '../../../kernel/identity/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
@@ -586,6 +587,16 @@ const PREMIUM_WINDOW_KINDS: readonly RuleKind[] = [
   'holiday_allowance',
 ]
 
+/** PD-673 §12.4b — the premium seconds of a window whose only days are unrecorded holidays:
+ *  none, by definition. The window still exists so its PH days have rules to price under. */
+const NO_PREMIUM_SECONDS = {
+  authorisedOvertimeSeconds: 0,
+  unauthorisedOvertimeSeconds: 0,
+  overtimeSeconds: 0,
+  restDaySeconds: 0,
+  holidaySeconds: 0,
+} as const
+
 /** A parameter of a resolved rule, or `undefined` when the rule is absent or `enabled: false`
  *  — the SAME rule `run/compute.ts`'s `enabledParameter` applies to the decision-date resolve,
  *  reproduced here (not imported) because `compute.ts` imports FROM this file, not the other way. */
@@ -593,6 +604,79 @@ function enabledMultiplier(parameters: Record<string, unknown> | undefined): str
   if (!parameters || parameters['enabled'] === false) return null
   const multiplier = parameters['multiplier']
   return typeof multiplier === 'string' ? multiplier : null
+}
+
+/**
+ * PD-673 §12.4b — the rule set IN FORCE on `date` for the contract's scope, for a contract-day
+ * that has NO classification row.
+ *
+ * Why the question exists: after the segment cut-over an unworked public holiday carries no
+ * attendance record, so classification never runs for it and there is no
+ * `day_classification.rule_set_id` to read. `holidayAllowanceWindowsFor` (`run/compute.ts`)
+ * groups PH days by `ruleSetId` and skips the null ones, so EVERY unworked holiday dropped out
+ * of the per-window holiday lines while the period aggregate — which sums all employed PH days
+ * regardless of the set — kept them. The windows stopped summing to the aggregate, and the
+ * employee's holiday allowance silently vanished from a multi-rule-set month.
+ *
+ * This is NOT new resolution logic. It is the SAME resolution the classifier performs for a day
+ * it does have a record for: `resolve('classification_source', subject, entry_date)` against the
+ * live, date-aware resolver, taking the SAME field it stamps onto the row
+ * (`rule_set_id` = `resolution.rule.ruleSetId`, `operations/classification/runner.ts`). The DATE
+ * is the whole point — the live resolver narrows candidate rule sets to those whose half-open
+ * effective window contains it (`kernel/rules/resolver.ts`), which is what makes this "the set
+ * in force on THAT date" rather than the run's single decision-date snapshot set.
+ *
+ * A date that resolves nothing — before the first activation, or a tie between two sets at the
+ * same scope and priority — keeps `null`, i.e. exactly what it had before this call existed.
+ * Nothing is invented into a winner: an ambiguous set is the same defect the classifier itself
+ * would refuse to stamp, and refusing an entire payroll run over a day that carries no record
+ * is a product ruling this lane may not take. Only a genuine infrastructure failure propagates.
+ */
+async function ruleSetInForceOn(
+  resolver: ExplainableResolver,
+  subject: TargetingSubject,
+  date: string,
+): Promise<string | null> {
+  try {
+    const resolution = await resolver.resolve('classification_source', subject, date)
+    return resolution.rule.ruleSetId
+  } catch (error) {
+    if (error instanceof NoRuleResolves || error instanceof AmbiguousRuleResolution) return null
+    throw error
+  }
+}
+
+/**
+ * PD-673 §12.4b — `date → rule set in force` for the period's EMPLOYED public holidays that
+ * classification never saw, so `classifiedDays` can carry a set on a day with no record.
+ *
+ * Bounded to PH days on purpose. A public holiday is the only day kind whose allowance is
+ * priced per WINDOW (`holidayAllowanceWindowsFor`); a rest day or an unworked work day
+ * contributes to the rest/ordinary paths, which resolve once at the decision date and are not
+ * windowed. Resolving every unclassified day would cost a live resolution per day per contract
+ * to answer a question nothing asks.
+ */
+async function unrecordedHolidayRuleSets(
+  dates: readonly string[],
+  classifiedByDate: ReadonlyMap<string, unknown>,
+  byDate: ReadonlyMap<string, { dayKind: string | null } | undefined>,
+  isEmployed: (date: string) => boolean,
+  subject: TargetingSubject,
+): Promise<Map<string, string>> {
+  const unresolved = dates.filter(
+    (date) =>
+      !classifiedByDate.has(date) &&
+      isEmployed(date) &&
+      normaliseDayKind(byDate.get(date)?.dayKind ?? null) === 'public_holiday',
+  )
+  const inForce = new Map<string, string>()
+  if (unresolved.length === 0) return inForce
+  const resolver = createResolver()
+  for (const date of unresolved) {
+    const ruleSetId = await ruleSetInForceOn(resolver, subject, date)
+    if (ruleSetId !== null) inForce.set(date, ruleSetId)
+  }
+  return inForce
 }
 
 /**
@@ -1228,14 +1312,39 @@ async function readContractInputs(  run: RunRow,
   if (cycle?.pay_model_rule_id && !halt) {
     resolved.pay_model = await resolveCyclePayModel(run, cycle, subject)
   }
+  // The pattern and the period's dates are read FIRST because the per-date rule-set
+  // resolution below needs to know which dates are unrecorded public holidays — both are
+  // plain reads, and neither depends on the windowing that follows.
+  const { byDate, requiredSeconds } = await readPattern(contract.id, window)
+  const dates = periodDates(window)
   const { rollup: exactRollup, days, premiumSecondsByRuleSet: exactPremiums, windowRollups } =
     await readRollup(contract, window)
   const monthly = await priceWindowRollups(windowRollups, subject, exactRollup, exactPremiums)
   const { rollup, premiums: premiumSecondsByRuleSet } = monthly
+  const classifiedByDate = new Map(days.map((day) => [day.date, day]))
+
+  // PD-673 §12.4b — the rule set in force on each unrecorded public holiday, so the per-window
+  // holiday lines can carry a day that classification never saw (see `ruleSetInForceOn`).
+  const inForceRuleSetByDate = await unrecordedHolidayRuleSets(
+    dates,
+    classifiedByDate,
+    byDate,
+    (date) => isEmployedOn(contract, date),
+    subject,
+  )
+
   // PD-562 (RE-010) — build the multi-window premium split ONLY when the period's own
   // days actually resolve more than one rule set (a mid-period activation). The common
   // case (one set governs the whole period) leaves `premiumWindows` undefined and every
   // downstream reader takes the unchanged, single-window path.
+  //
+  // PD-673 §12.4b: the window SET is the union of the sets the recorded days resolved and the
+  // sets in force over unrecorded public holidays. `premiumSecondsByRuleSet` is record-keyed,
+  // so a rule set whose ONLY days in the period are unworked holidays never appears in it —
+  // and a window that is not in the set is a window the PH days cannot be priced under, which
+  // is how an unworked holiday went missing from its own window.
+  const windowRuleSetIds = new Set(premiumSecondsByRuleSet.keys())
+  for (const ruleSetId of new Set(inForceRuleSetByDate.values())) windowRuleSetIds.add(ruleSetId)
   let premiumWindows: PremiumWindowInput[] | undefined
   // PD-562 follow-up (26 Sep 2026) — `holiday_allowance`'s own per-window PARAMETERS
   // (not seconds: the per-day contribution needs the real `ContractDayInput[]`, built
@@ -1245,10 +1354,13 @@ async function readContractInputs(  run: RunRow,
     | Array<{ ruleSetId: string; ruleSetVersion: number; parameters: Record<string, unknown> | null }>
     | undefined
   let premiumWindowHalt: PayrollInputs['halt'] = null
-  if (!halt && !monthly.halt && premiumSecondsByRuleSet.size > 1) {
+  if (!halt && !monthly.halt && windowRuleSetIds.size > 1) {
     premiumWindows = []
     holidayAllowanceWindowParams = []
-    for (const [ruleSetId, seconds] of premiumSecondsByRuleSet) {
+    for (const ruleSetId of windowRuleSetIds) {
+      // A set whose only days are unrecorded holidays has no premium seconds of its own; it
+      // still needs a window, priced by its own rules, or its PH days price under nothing.
+      const seconds = premiumSecondsByRuleSet.get(ruleSetId) ?? NO_PREMIUM_SECONDS
       const resolvedWindow = await resolvePremiumWindowKinds(ruleSetId, subject)
       if (resolvedWindow.halt) {
         premiumWindowHalt = resolvedWindow.halt
@@ -1273,13 +1385,9 @@ async function readContractInputs(  run: RunRow,
       })
     }
   }
-  const { byDate, requiredSeconds } = await readPattern(contract.id, window)
   const calendarDays = daysBetween(window.periodStart, window.periodEnd)
   const employed = employedDays(contract, window)
   const leaveRequests = await readLeave(contract.id, window)
-  const dates = periodDates(window)
-
-  const classifiedByDate = new Map(days.map((day) => [day.date, day]))
   let rosterSeconds = 0
 
   const participation = run.pay_cycle_id
@@ -1304,7 +1412,9 @@ async function readContractInputs(  run: RunRow,
       actualSeconds: 0,
       qualifiesAsWorkedDay: false,
       rosterDayKind: normaliseDayKind(pattern?.dayKind ?? null),
-      ruleSetId: null,
+      // PD-673 §12.4b — the set in force on THIS date, so an unworked holiday is priced under
+      // the rules that governed its own day rather than dropped from every window.
+      ruleSetId: inForceRuleSetByDate.get(date) ?? null,
     }
   })
 
