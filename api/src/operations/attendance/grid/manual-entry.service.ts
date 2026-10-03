@@ -853,7 +853,7 @@ async function adjust(
     })
 
     return { record, adjustment, payable: trace, trace_id: trace.trace_id }
-    },
+  },
   ))
   await inTransaction((tx) => runManualAlerts(tx, result.record.id, ctx.legalEntityId, input.in_at !== undefined && input.out_at !== undefined))
   scheduleRosterMismatchDetectionAfterImport([result.record.id], ctx.legalEntityId)

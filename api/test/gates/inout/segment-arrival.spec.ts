@@ -13,6 +13,7 @@ import {
   readSegments,
   seedAttendanceRuleLayer,
   seedInoutWorld,
+  type InoutWorld,
 } from '../../fixtures/inout/index.js'
 import { ownerPool } from '../../setup.js'
 import { suggestedSegmentsForDate } from '../../../src/operations/attendance/grid/suggested-segments.js'
