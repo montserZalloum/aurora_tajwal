@@ -303,10 +303,10 @@ async function insertSegments(
          (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
           out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
           origin, confidence, person_id, employment_contract_id, note, created_by,
-          accepted_by, accepted_at, suggested_in_at, suggested_out_at)
+          accepted_by, accepted_at, suggested_in_at, suggested_out_at, held_by_item_id)
        VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
                $7, $8, $9, $10, $11, $12, $13, $14, $15::timestamptz,
-               $16::timestamptz, $17::timestamptz)
+               $16::timestamptz, $17::timestamptz, $18::text)
        ON CONFLICT (id) DO NOTHING`,
       [
         pairId,
@@ -328,9 +328,11 @@ async function insertSegments(
         accepted ? `${entryDate}T21:00:00+03:00` : null,
         segment.suggestedInAt ?? null,
         segment.suggestedOutAt ?? null,
+        // R3: a HELD segment is kept but never summed, so it contributes no seconds here.
+        segment.heldByItemId ?? null,
       ],
     )
-    effectiveSeconds += durationSeconds
+    if (!segment.heldByItemId) effectiveSeconds += durationSeconds
     pairIds.push(pairId)
   }
   return { effectiveSeconds, pairIds }
@@ -374,6 +376,16 @@ export type AttendanceSegmentFixture = {
   note?: string | null
   /** Names the accepting supervisor. Defaults to a staff `user_account` of the legal entity. */
   acceptedBy?: string | null
+  /**
+   * R7: a segment that overlaps an effective segment of the same person is stored HELD — kept,
+   * never counted, never summed (R2/R3) — and names the open `segment_conflict` item that owns
+   * the review. It is also the ONE way a witness can plant an overlapping segment, because
+   * 1151's exclusion refuses two overlapping EFFECTIVE segments and has no test escape.
+   *
+   * A held segment contributes NOTHING to `device_seconds` (R3 sums effective segments only),
+   * so naming one here never moves the money.
+   */
+  heldByItemId?: string | null
 }
 
 export type AttendanceRecordFixture = {
@@ -658,7 +670,11 @@ export async function seedAttendanceRecordFixture(
   const segmentSecondsTotal = segments === false
     ? null
     : segments.reduce(
-        (total, segment) => total + Math.round((new Date(segment.outAt).getTime() - new Date(segment.inAt).getTime()) / 1000),
+        // R3 sums EFFECTIVE segments only, and R7's held segment is the one that is kept without
+        // being counted — so a witness that plants a conflicting overlap does not move the money.
+        (total, segment) => total + (segment.heldByItemId
+          ? 0
+          : Math.round((new Date(segment.outAt).getTime() - new Date(segment.inAt).getTime()) / 1000)),
         0,
       )
   // R3: `device_seconds` IS the Σ of effective segments. A caller that named an explicit

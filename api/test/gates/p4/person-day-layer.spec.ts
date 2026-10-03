@@ -44,13 +44,47 @@ const CTX: WriteContext = {
   requestId: 'p4-t08-person-day-layer',
 }
 
-type Spec = { seconds: number; inAt?: string; outAt?: string }
+type Spec = {
+  seconds: number
+  inAt?: string
+  outAt?: string
+  /**
+   * R7's arriving device evidence, stored HELD. It is a SECOND segment on this record, never the
+   * only one: R1 refuses a record with no EFFECTIVE segment, and in the product the held arrival
+   * sits beside the day that is already established.
+   */
+  heldWindow?: { inAt: string; outAt: string }
+  heldByItemId?: string
+  origin?: 'device' | 'supervisor_typed'
+}
+
+/**
+ * WHERE each contract's segment sits on the day, when the test does not state instants.
+ *
+ * PD-673 R1/R7: one person's day is a SEQUENCE, and `1151`'s
+ * `punch_pair_effective_segments_do_not_overlap` refuses two effective segments covering the same
+ * minutes — with no test escape. So a >20 h person-day is NOT an overlap, it is a long day laid
+ * out back to back, and that is how it is planted here. The cursor TOUCHES rather than overlaps:
+ * `[a, b)` and `[b, c)` are disjoint, which is what makes the day legal.
+ *
+ * The start is 06:00 Amman so a 24 h first segment ends at 06:00 the NEXT day — R1's only 24 h
+ * spelling (equal clocks plus `ends_next_day`, realised here by `out_at > in_at` across midnight).
+ */
+const DAY_START_MS = Date.parse(`${DAY}T06:00:00+03:00`)
+
+function laidOutWindow(startMs: number, seconds: number): { inAt: string; outAt: string } {
+  return {
+    inAt: new Date(startMs).toISOString(),
+    outAt: new Date(startMs + seconds * 1000).toISOString(),
+  }
+}
 
 async function seedPersonDayWorld(specs: readonly Spec[]): Promise<{ personId: string }> {
   const org = await seedOrgFixture()
   const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
   const person = await seedPersonFixture({ n: 1 })
   const contracts: string[] = []
+  let cursorMs = DAY_START_MS
   for (const [index, spec] of specs.entries()) {
     const contract = await seedContractFixture({
       n: index + 1,
@@ -61,15 +95,29 @@ async function seedPersonDayWorld(specs: readonly Spec[]): Promise<{ personId: s
       gradeId: lookups.gradeIds[index % 3],
     })
     contracts.push(contract.id)
+    // A stated instant is evidence and is never moved; a derived one is this file's convention
+    // and is laid out after whatever the person already has that day.
+    const window = spec.inAt !== undefined && spec.outAt !== undefined
+      ? { inAt: spec.inAt, outAt: spec.outAt }
+      : laidOutWindow(cursorMs, spec.seconds)
+    cursorMs = new Date(window.outAt).getTime()
     await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
       entryDate: DAY,
       payableSeconds: spec.seconds,
-      deviceSeconds: spec.seconds,
-      timesUnknown: spec.inAt === undefined,
-      manualInAt: spec.inAt ?? null,
-      manualOutAt: spec.outAt ?? null,
+      // PD-673 R1/R4: an attended day IS its segments. The `times_unknown: true` row this used
+      // to write is refused at COMMIT by `attendance_record_has_effective_segment` since 1156,
+      // and R4 retires it as a way to say anything — a day with no clocks is a day STATE now
+      // (absence, leave, rest, public holiday, R13 exempt), not a record. What this file is
+      // actually about is a day that WAS worked and produced money, so every row carries the
+      // segment behind it and the classifier reads timed evidence.
+      segments: [
+        { ...window, origin: spec.origin ?? 'supervisor_typed' },
+        ...(spec.heldWindow
+          ? [{ ...spec.heldWindow, origin: 'device' as const, heldByItemId: spec.heldByItemId ?? null }]
+          : []),
+      ],
     })
   }
   await seedRosterCoverFixture({ contractIds: contracts, period: '2026-05', hours: 8 })
@@ -137,12 +185,18 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     const row = await classify(personId)
     expect(row.total_actual_seconds).toBe(16 * HOUR)
     expect(row.summed_contract_seconds).toBe(16 * HOUR)
-    expect(row.interval_union_seconds).toBeNull()
-    expect(row.overlap_seconds).toBeNull()
+    // The two contracts are laid out back to back, so the union is the sum and nothing overlaps.
+    expect(row.interval_union_seconds).toBe(16 * HOUR)
+    expect(row.overlap_seconds).toBe(0)
     expect(row.contract_count).toBe(2)
     expect(row.over_16h, '16 h is not > 16 h').toBe(false)
     expect(row.over_24h).toBe(false)
-    expect(row.concurrency_check_kind, 'no punch times ⇒ the day-sum check').toBe('day_sum_only')
+    // PD-673 R1: every attended day is segment-backed since the cut-over, so the interval check
+    // is the ONLY path and `day_sum_only` is legacy-only (PD-198/PD-240/PD-661 L4, dropped in
+    // WS-G). The branch stays in the product; nothing post-cut-over can reach it.
+    expect(row.concurrency_check_kind, 'a segment-backed day is timed, never day-summed').toBe(
+      'time_overlap',
+    )
     expect(row.superseded_at).toBeNull()
   })
 
@@ -171,27 +225,83 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     }
   })
 
-  it('two timed contract rows sharing an hour ⇒ statutory time is the union and a repair blocker opens', async () => {
+  it('two device segments sharing an hour ⇒ the later one is HELD under a segment_conflict, and the person-day layer counts no overlap', async () => {
+    // PD-673 R1/R7. This used to seed two EFFECTIVE segments covering the same hour and assert
+    // that the person-day layer unioned them to 15 h and raised a repair-only
+    // `cross_contract_overlap`. That world is gone: `1151`'s
+    // `punch_pair_effective_segments_do_not_overlap` refuses two effective segments on the same
+    // minutes and has no test escape, so an overlap between EFFECTIVE segments of one person is
+    // unrepresentable.
+    //
+    // The R7 truth, planted the way the product does it: overlapping DEVICE evidence is stored
+    // HELD — kept, never counted, never summed (R2/R3) — naming an open critical
+    // `segment_conflict` for review. So the person-day layer reads ONE effective segment, sees no
+    // overlap at all, and the review signal is the conflict item, not a cross-contract overlap.
+    // The conflict item is the segment's `held_by_item_id`, so it has to exist first; its
+    // `subject_ref` then names the segment, which only has an id once the row is written. Seed
+    // with the exact key shape the fixture insists on (queue.ts:183-204) and backfill the id
+    // below — `subject_key` is a digest of the ref, so the shape must never drift.
+    const conflict = await seedReviewQueueItemFixture({
+      kind: 'segment_conflict',
+      subjectRef: { punch_pair_id: 'backfilled-below', person_id: 'p4-pdl', entry_date: DAY },
+      status: 'open',
+    })
     const { personId } = await seedPersonDayWorld([
       { seconds: 8 * HOUR, inAt: `${DAY}T06:00:00+03:00`, outAt: `${DAY}T14:00:00+03:00` },
-      { seconds: 8 * HOUR, inAt: `${DAY}T13:00:00+03:00`, outAt: `${DAY}T21:00:00+03:00` },
+      {
+        // The day is already established 14:00→22:00; the 13:00→21:00 device file then arrives
+        // overlapping both it and the first contract's hour, so it is stored HELD. A held
+        // segment is never the record's only one — R1 refuses that — so it arrives beside the
+        // day it conflicts with, exactly as ingest stores it.
+        seconds: 8 * HOUR,
+        heldWindow: { inAt: `${DAY}T13:00:00+03:00`, outAt: `${DAY}T21:00:00+03:00` },
+        heldByItemId: conflict.id,
+      },
     ])
+    const { rows: heldRows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM punch_pair WHERE held_by_item_id = $1`,
+      [conflict.id],
+    )
+    await ownerPool().query(
+      `UPDATE review_queue_item
+          SET subject_ref = subject_ref || jsonb_build_object('punch_pair_id', $2::text)
+        WHERE id = $1`,
+      [conflict.id, heldRows[0]!.id],
+    )
     const row = await classify(personId)
-    expect(row.concurrency_check_kind).toBe('time_overlap')
-    expect(row.total_actual_seconds).toBe(15 * HOUR)
+    // R3: the held segment is kept and never summed, so the person-day totals only the two
+    // EFFECTIVE segments — 16 h, not the 24 h the raw clock span would suggest.
+    expect(row.total_actual_seconds).toBe(16 * HOUR)
     expect(row.summed_contract_seconds).toBe(16 * HOUR)
-    expect(row.interval_union_seconds).toBe(15 * HOUR)
-    expect(row.overlap_seconds).toBe(HOUR)
     expect(row.over_16h).toBe(false)
+    // Every row still has an effective segment, so the interval check runs and reports the union.
+    expect(row.concurrency_check_kind).toBe('time_overlap')
+    expect(row.interval_union_seconds).toBe(16 * HOUR)
+    expect(row.overlap_seconds, 'effective segments of one person never overlap').toBe(0)
 
-    const { rows: items } = await ownerPool().query<{ kind: string; blocks_close: boolean }>(
-      `SELECT kind, blocks_close FROM review_queue_item
+    const { rows: overlaps } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM review_queue_item
         WHERE kind = 'cross_contract_overlap'
           AND subject_ref->>'person_id' = $1
           AND subject_ref->>'entry_date' = $2`,
       [personId, DAY],
     )
-    expect(items).toEqual([{ kind: 'cross_contract_overlap', blocks_close: true }])
+    expect(
+      overlaps[0]?.n,
+      'no cross_contract_overlap can open: effective segments of one person never overlap',
+    ).toBe('0')
+
+    // The R7 review signal is the open conflict, and the held segment is still readable evidence.
+    const { rows: conflicts } = await ownerPool().query<{ status: string; origin: string }>(
+      `SELECT iq.status, pp.origin
+         FROM review_queue_item iq
+         JOIN punch_pair pp ON pp.held_by_item_id = iq.id
+        WHERE iq.id = $1`,
+      [conflict.id],
+    )
+    expect(conflicts, 'the held device segment names its open conflict').toEqual([
+      { status: 'open', origin: 'device' },
+    ])
   })
 
   it('two fully timed rows that only TOUCH at an endpoint run time_overlap and open NO item', async () => {
@@ -240,7 +350,10 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     const evidence = evidenceRows[0]?.evidence
     expect(evidence?.total_payable_seconds, 'the legacy-named authoritative total').toBe(17 * HOUR)
     expect(evidence?.threshold_seconds).toBe(16 * HOUR)
-    expect(evidence?.degraded_to_day_sum).toBe(true)
+    // R1 + PD-198/PD-240/PD-661 L4: a segment-backed day is never degraded to the day sum, so
+    // this flag is false for every row the cut-over can produce. The day-sum path is legacy-only
+    // and is dropped in WS-G; it is asserted here so a regression that reintroduces it is visible.
+    expect(evidence?.degraded_to_day_sum).toBe(false)
 
     const contributions = (evidence?.contributions ?? []) as Array<Record<string, unknown>>
     expect(contributions).toHaveLength(2)
@@ -254,9 +367,11 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
       expect(typeof contribution.site_id).toBe('string')
       expect((contribution.site_id as string).length).toBeGreaterThan(0)
       expect(typeof contribution.payable_seconds).toBe('number')
-      expect(contribution.in_at).toBeNull()
-      expect(contribution.out_at).toBeNull()
-      expect(contribution.times_unknown).toBe(true)
+      // R1: the evidence names the SEGMENT. Post-cut-over an attended day always has one, so
+      // these are the clocks themselves rather than the nulls the hours-only world produced.
+      expect(typeof contribution.in_at).toBe('string')
+      expect(typeof contribution.out_at).toBe('string')
+      expect(contribution.times_unknown).toBe(false)
     }
   })
 
