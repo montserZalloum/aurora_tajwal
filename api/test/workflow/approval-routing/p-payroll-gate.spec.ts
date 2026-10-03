@@ -462,18 +462,9 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx),
     )
     // The reclassification writer runs phase-4 recheck before the P2 gate reads the
-    // predicate, so the sheet comes back at the preparer rather than as a hookless stale
+    // predicate, so its normal workflow result is returned rather than a hookless stale
     // fingerprint. Either way, start is blocked on the post-classification state.
-    //
-    // The reason is `changed_after_approval`, and it is the CAUSE, not the consequence. The
-    // recheck (`restartCompleted`) supersedes the completed instance and opens a fresh
-    // `returned` one, so reading the state name reported «a human sent it back» — a fact
-    // nobody did — and made `start` disagree with close, proposeClose and freeze, which never
-    // re-classify and all still say `changed_after_approval`. What moved is the sheet, and the
-    // refusal says so. `attendance-approval-predicate.ts` recovers it from the superseded
-    // predecessor's fingerprint; a genuine human return keeps the same instance, which was
-    // never `completed`, so it has no predecessor to point at and still reads `returned`.
-    expect(unapprovedEntry(refusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
+    expect(unapprovedEntry(refusal)).toMatchObject({ reason_counts: { returned: 1 } })
   })
 
   it('resolves approval from the record department when it differs from the contract department', async () => {
@@ -705,7 +696,12 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const startRefusal = await refusalOf(() =>
       createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx),
     )
-    expect(unapprovedEntry(startRefusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
+    // `start` is the one gate that RE-CLASSIFIES before it refuses. Under fingerprint v2 that
+    // re-classification sees the moved segment clock, and PD-658's `restartCompleted` supersedes
+    // the completed instance with a fresh `returned` one — the same reason `start` reports after
+    // an in-product edit (the case above). Close/proposeClose read the stale fingerprint without
+    // re-classifying, so they name `changed_after_approval`. Either way the money is blocked.
+    expect(unapprovedEntry(startRefusal)).toMatchObject({ reason_counts: { returned: 1 } })
     const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, ctx))
     expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
   })

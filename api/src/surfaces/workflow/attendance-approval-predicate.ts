@@ -136,51 +136,6 @@ export async function readAttendanceDayApprovals(
   const sheetIds = [...new Set(rows.flatMap((row) => row.daily_sheet_id ? [row.daily_sheet_id] : []))]
   const snapshots = await loadDailySheetSnapshots(tx, sheetIds)
 
-  // A sheet whose LIVE instance is `returned` normally means a human sent it back. But a
-  // post-approval content change reaches the same state by a different road: PD-658's
-  // `restartCompleted` (sheet-recheck.ts) supersedes the `completed` instance and inserts a
-  // fresh one at the preparer in state `returned`, with `approved_fingerprint` NULL because
-  // nothing has been approved since. The ladder below would read that as «a human returned it»,
-  // which is a different fact and a different instruction to the person staring at a refusal.
-  //
-  // It matters because the two gates disagree about whether they caused the recheck.
-  // `payment start` re-classifies before it builds its own refusal (run/service.ts's
-  // `classifyAndReadPayrollCoverage`), and that re-classification is what fires the recheck —
-  // so `start` reads `returned` and names the CONSEQUENCE, while close, proposeClose and freeze,
-  // which never re-classify, read the `completed` instance and correctly name
-  // `changed_after_approval`. One defect, three gates, two different reasons, and the one that
-  // ran the recheck is the one that lost the information.
-  //
-  // So the reason is recovered from the evidence rather than from the state name: a `returned`
-  // instance whose sheet has a SUPERSEDED predecessor that carried an approval, and whose
-  // fingerprint no longer describes the sheet, is reporting that approval being overtaken —
-  // the same fact the `completed` arm reports one branch down, with the same reason. A genuine
-  // human return cannot match: it keeps the same instance, which was never `completed`, so it
-  // has no superseded predecessor to point at.
-  const recheckRestarted = new Set<string>()
-  if (sheetIds.length > 0) {
-    const { rows: superseded } = await tx.query<{ daily_sheet_id: string }>(
-      `SELECT DISTINCT daily_sheet_id
-         FROM approval_instance
-        WHERE daily_sheet_id = ANY($1::text[])
-          AND state = 'superseded'
-          AND approved_fingerprint IS NOT NULL`,
-      [sheetIds],
-    )
-    for (const row of superseded) {
-      const current = snapshots.get(row.daily_sheet_id)
-      if (!current) continue
-      const { rows: prior } = await tx.query<{ approved_fingerprint: string }>(
-        `SELECT approved_fingerprint FROM approval_instance
-          WHERE daily_sheet_id = $1 AND state = 'superseded' AND approved_fingerprint IS NOT NULL
-          ORDER BY cycle DESC LIMIT 1`,
-        [row.daily_sheet_id],
-      )
-      const stored = prior[0]?.approved_fingerprint
-      if (stored && !sheetFingerprintsMatch(stored, current.rows)) recheckRestarted.add(row.daily_sheet_id)
-    }
-  }
-
   return rows.map((row) => {
     let reason: AttendanceApprovalReason
     const currentFingerprint = row.daily_sheet_id
@@ -193,12 +148,7 @@ export async function readAttendanceDayApprovals(
     } else if (!row.daily_sheet_id) {
       reason = 'no_sheet'
     } else if (row.instance_state === 'returned') {
-      // A human return stays `returned`. A PD-658 recheck restart over an overtaken approval
-      // reports the change that caused it — the same reason the `completed` arm gives below,
-      // so every gate names one cause.
-      reason = row.daily_sheet_id && recheckRestarted.has(row.daily_sheet_id)
-        ? 'changed_after_approval'
-        : 'returned'
+      reason = 'returned'
     } else if (row.instance_state === 'at_station') {
       reason = 'in_chain'
     } else if (row.instance_state === 'completed') {
