@@ -256,6 +256,20 @@ export class PgDepartmentService implements DepartmentService {
  *    (covers both «live» — open-ended — and «postdates the close»);
  *  - a `pattern_assignment` with `valid_to IS NULL OR valid_to > closed_on`;
  *  - an `attendance_record` with `entry_date >= closed_on`.
+ *
+ * ## PD-673 R10: THE ATTENDANCE COUNT SHRINKS, AND THAT IS CORRECT
+ * After the cut-over an `attendance_record` exists only where attendance HAPPENED, so this
+ * count drops by the typed-zero rows that are now day states (R10). The two other dependents
+ * are what actually decide the question, and both are untouched by the segment model: a
+ * contract or an assignment that reaches the close date still refuses the close, whether or
+ * not its days produced records. A department whose only remaining dependent was attendance
+ * that no longer exists has nothing left to close around, so allowing the close is the
+ * intended answer rather than a hole.
+ *
+ * What must NOT be inferred from that: attendance is not a dependency test, it is a
+ * convenience counter in the message. Deleting a record to unblock a close was never allowed
+ * (R2) and still is not; the fix is to end the contracts or the assignments, which the first
+ * two counts already enforce. No change is made here.
  */
 async function refuseCloseWithDependents(tx: Tx, id: string, nameAr: string, closedOn: string): Promise<void> {
   const { rows } = await tx.query<{ contracts: number; assignments: number; attendance: number }>(

@@ -35,6 +35,7 @@ import type {
 import { createSsAllocationResolver } from "./allocation.js";
 import { attendanceDayFacts } from "../../../operations/attendance/index.js";
 import { fixedPayExemptVerdicts } from "../../../operations/attendance/facts/fixed-pay-exempt.js";
+import { effectiveSegmentPredicateForDay } from "../../../operations/attendance/segments/effective-segments.js";
 import { loadSsWageBound } from "./wage-bounds.service.js";
 
 /**
@@ -227,7 +228,36 @@ async function ssDayCount(
   const contractIds = contractRows.map((row) => row.id);
   const legalEntityId = contractRows[0]?.legal_entity_id ?? null;
 
-  // (a) the record rule, verbatim from the count this replaces.
+  // (a) the record rule. PD-673 R10 — after the cut-over a day STATE carries no record, so
+  // «the record rule» is re-based ON AN EFFECTIVE SEGMENT (R3, the same predicate as
+  // `segments/effective-segments.ts`) rather than on the mere existence of an
+  // `attendance_record` row:
+  //
+  //   · The `(payable > 0 OR roster_day_kind = 'work')` half is KEPT, because R10 is explicit
+  //     that a record whose segments exist but whose payable an adjustment reduces to 0 is a
+  //     REDUCED DAY, not a state, and still counts wherever it counts today. Only the DAY
+  //     STATES (absent / leave / rest / holiday / exempt) lost their row, and they were never
+  //     counted by this arm's record half to begin with — they arrive through `exemptDates`
+  //     and `entitledDates` below, which read day-facts and are therefore unaffected.
+  //   · `voided_by_reattribution` shells are EXCLUDED (PD-619): the shell is a record whose
+  //     totals were re-attributed to another record on the same person-day, so counting it
+  //     would double-count the day AND report seconds that belong to the survivor.
+  //
+  // The cut-over is READ, not assumed, because the shipped state is NULL: while
+  // `segments_required_from IS NULL` the hours-only model is legal and a record may have no
+  // segment at all, so requiring one would under-count every legacy day. When F1 sets the
+  // date, this predicate and the segment requirement below become the same question.
+  //
+  // A MISSING ROW IS ALSO PRE-CUT-OVER, and that is not a detail: the single-row cut-over table
+  // is a business table, so a test's `truncateAll()` empties it, and a reader that read
+  // «no row» as «cut over» would demand segments from a world that has none and report every
+  // SS day as zero. `?? null` is what keeps «not configured» and «configured to nothing» the
+  // same answer, which is what the migration's own DORMANT triggers assume.
+  const { rows: cutoverRows } = await queryable().query<{ segments_required_from: string | null }>(
+    `SELECT segments_required_from::text AS segments_required_from
+       FROM attendance_segment_cutover WHERE id`,
+  )
+  const segmentBacked = (cutoverRows[0]?.segments_required_from ?? null) !== null
   const { rows } = await queryable().query<{
     dates: string[] | null;
     contract_ids: string[] | null;
@@ -249,7 +279,19 @@ async function ssDayCount(
             AND p.superseded_by_pair_id IS NULL
        ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date BETWEEN $2::date AND $3::date
-        AND (ar.payable_seconds > 0 OR dc.roster_day_kind = 'work')`,
+        AND NOT ar.voided_by_reattribution
+        AND (ar.payable_seconds > 0 OR dc.roster_day_kind = 'work')
+        ${
+          segmentBacked
+            ? `AND EXISTS (
+              SELECT 1 FROM punch_pair ep
+               WHERE ep.person_id = ar.person_id
+                 AND ep.employment_contract_id = ar.employment_contract_id
+                 AND ep.entry_date = ar.entry_date
+                 AND ${effectiveSegmentPredicateForDay('ep')}
+             )`
+            : ''
+        }`,
     [personId, start, end],
   );
   const recordRow = rows[0];

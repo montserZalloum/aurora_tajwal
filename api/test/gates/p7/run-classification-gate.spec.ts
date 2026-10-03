@@ -114,7 +114,7 @@ describe('PD-543 · a billing run refuses missing or stale day classification', 
     expect(refusal).toMatchObject({
       code: 'ClassificationIncomplete',
       status: 409,
-      messageAr: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف سجلات الحضور',
+      messageAr: 'لا يمكن تشغيل الفوترة قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب',
       details: {
         status: 'none',
         records: 1,

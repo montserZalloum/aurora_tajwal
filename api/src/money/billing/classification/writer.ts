@@ -385,7 +385,19 @@ function missingDayClassification(ids: readonly string[], legalEntityId: string)
     status: 422,
     messageAr: 'لا يمكن إنشاء تصنيف الفوترة قبل وجود تصنيف اليوم المحفوظ',
     messageEn:
-      'billing classification requires a persisted day_classification row; no zero row was written',
+      'billing classification requires a persisted day_classification row for every record it was asked to price',
+    // PD-673 R10: the wording this replaces ended «no zero row was written», which described a
+    // model that no longer exists — a typed-zero record used to be what an unattended day
+    // produced, and the operator read the absence of one as an error to create by hand. It is
+    // kept as an error, not removed, and the honest statement is the one above: this writer was
+    // ASKED to price these records and one of them has no classification row.
+    //
+    // NOTHING IS DROPPED SILENTLY. A day state post-cut-over (absent, leave, rest, holiday,
+    // exempt) is not a record at all, so it can never reach this writer — it is caught by the
+    // PD-673 R10 unassessed-day gap in `run/classification-gate.ts`, which refuses the run
+    // before it gets here, naming the person and the date. Reaching this error instead means
+    // the gate passed and a day that DID have attendance lacks its classification, which is a
+    // classification problem rather than a missing-record one.
     details: { legal_entity_id: legalEntityId, missing_attendance_record_ids: ids },
   })
 }
