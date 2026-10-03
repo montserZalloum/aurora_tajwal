@@ -33,10 +33,14 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *      (CONVENTIONS §4) forbids a list response with no stated row count.
  *   2. `POST /api/attendance/manual` — the accept half. PD-140 gave `manualEntrySchema`
  *      (`record.ts:278-367`) two fields for exactly this act: `accepted_suggestion`
- *      (`:301`) and `suggested_seconds` (`:308`). A one-line boolean was rejected
- *      (`DECISIONS.md:328`) because an accepted suggestion has NO CLOCK TIMES — inventing
- *      `in_at`/`out_at` for an hour count nobody punched is exactly what PD-126 forbids —
- *      so accepting travels the TOTALS path (`seconds`), never the from-to one.
+ *      (`:301`) and `suggested_seconds` (`:308`). This half was WRITTEN on the retired
+ *      premise that an accepted suggestion has no clock times and therefore travels the
+ *      totals path; PD-673 R5/WS-D replaced that premise, and the case below follows the
+ *      rule as it now stands: acceptance is «the submitted SEGMENTS equal the server's
+ *      fresh suggestion», compared on composed INSTANTS
+ *      (`manual-entry.service.ts:552`), and the accepted segment lands
+ *      `origin = 'roster_suggestion_accepted'`. `suggested_seconds` survives as the
+ *      column the record keeps, and both columns are still asserted.
  *
  * ## Boundary — what this file does NOT re-prove (PD-152, R-40)
  *
@@ -46,9 +50,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * `weekdayMonth`; it has no 12 h case. Nothing below re-derives override-vs-segment
  * precedence, re-asserts `isOutOfRoster`, or re-walks a transition day — those are
  * `roster-day-grain.spec.ts`'s and `out-of-roster.spec.ts`'s. `manual-from-to.spec.ts`
- * (this wave) owns the general totals-only write path (`times_unknown`, no clock, no
- * `punch_pair`) and says explicitly it sets neither `accepted_suggestion` nor
- * `suggested_seconds` — that pair is this file's alone.
+ * (this wave) owns the general SEGMENT write path and says explicitly it sets neither
+ * `accepted_suggestion` nor `suggested_seconds` — that pair is this file's alone.
  *
  * ## Golden numbers
  *
@@ -94,6 +97,16 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  */
 
 const HOUR = 3_600
+
+/**
+ * The 12 h suggestion AS SEGMENTS — `p2/index.ts`'s own `dailyId` window, 06:00→18:00, which
+ * is what `seedRosterCoverFixture({ hours: 12 })` covers with (`COVER_SHIFT_BY_HOURS`,
+ * `p2/index.ts:701-705`). PD-673 R5/WS-D: acceptance is «the submitted segments equal the
+ * server's fresh suggestion», so accepting means sending the roster's own window back as a
+ * segment, not a number. Named here once so the shape the test compares is the shape the
+ * fixture proposes.
+ */
+const TWELVE_HOUR_SUGGESTION = [{ in_at: '06:00', out_at: '18:00' }]
 
 /**
  * `manual-from-to.spec.ts`'s own helper, replicated at module scope for the same reason it
@@ -236,8 +249,8 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
       })
 
       it(
-        'an accepted suggestion has no clock times, so it travels the totals path — RED ' +
-          'until P3-T11 registers the controller',
+        'an accepted suggestion is the roster\'s own segment sent back unchanged — PD-673 R5 — ' +
+          'and it lands roster_suggestion_accepted',
         async () => {
           const contract = await seedContractFixture({ n: 1 })
           if (contract.departmentId === null) {
@@ -258,17 +271,18 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
           const twelveHourSeconds: SecondsObject = { seconds: 12 * HOUR }
 
           // PD-140/record.ts:293-299: accepted_suggestion maps to source_flag = 'مقترح'.
-          // record.ts:301-308: the seeded مقترح row this schema was built for carries
-          // `manualInAt: null, punchPairId: null` — no clock exists to send — so the body
-          // below sends `seconds`, never `in_at`/`out_at`; inventing a time nobody punched
-          // is exactly what PD-126 forbids. `.parse()` is a live check that these two field
-          // names still mean what this file's citations say they mean, not a decoration —
-          // a rename here would fail loudly, in this line, instead of sending a body the
-          // server refuses for an unrelated reason.
+          // PD-673 R5/WS-D: the acceptance IS the segment, so the body below sends the
+          // roster's own 06:00→18:00 window as `segments` and the server composes it the same
+          // way it composed the suggestion before comparing
+          // (`manual-entry.service.ts:570-575`). A body that is not segments is never an
+          // acceptance: it lands `stale_reference`, the reason becomes mandatory, and the day
+          // is `supervisor_typed` — which is the refusal half this file does not own
+          // (`stale-reference-revalidation.spec.ts` does). `.parse()` is a live check that
+          // these field names still mean what this file's citations say, not a decoration.
           const body = manualEntrySchema.parse({
             contract_id: contract.id,
             entry_date: ACCEPT_DATE,
-            seconds: twelveHourSeconds,
+            segments: TWELVE_HOUR_SUGGESTION,
             accepted_suggestion: true,
             suggested_seconds: twelveHourSeconds,
           })
@@ -329,6 +343,29 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
           expect(row.suggested_seconds, '0301:66 — a raw INTEGER column, not {seconds:N}').toBe(
             12 * HOUR,
           )
+
+          // R5/WS-D: `source_flag = 'مقترح'` and a `suggested_seconds` number are what the
+          // ACCEPT wrote, but only the segment's own `origin` says the roster vouched for these
+          // INSTANTS rather than for a sum — a day whose segment is `supervisor_typed` carries
+          // the same two columns and is a typed day, not an accepted one. So the origin is
+          // asserted, read off the pair, not inferred from the flag above.
+          const { rows: segments } = await ownerPool().query<{
+            origin: string
+            in_at: string
+            out_at: string
+            duration_seconds: number
+          }>(
+            `SELECT origin, in_at::text AS in_at, out_at::text AS out_at, duration_seconds
+               FROM punch_pair
+              WHERE employment_contract_id = $1 AND entry_date = $2::date
+                AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL`,
+            [contract.id, ACCEPT_DATE],
+          )
+          expect(segments).toHaveLength(1)
+          expect(segments[0]?.origin, 'R5 — an accepted day\'s segment carries the roster\'s own origin').toBe(
+            'roster_suggestion_accepted',
+          )
+          expect(segments[0]?.duration_seconds, 'the 12 h window the roster proposed').toBe(12 * HOUR)
         },
       )
     },
