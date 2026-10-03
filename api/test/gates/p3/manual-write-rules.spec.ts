@@ -825,6 +825,14 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     // prove is still counted. The corrected day therefore carries a record with hours but no
     // DEVICE interval, which is what leaves the next-day pair as the only device candidate.
     await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-29', '2026-08-29T00:00:00+03:00', '2026-08-29T03:00:00+03:00')
+    // PD-673 R1/D5: …and it does need an effective segment, or the schema refuses to hold the
+    // day at all. 02:00–04:00 is placed BEFORE the correction's own hours (08:00 → 00:30) for
+    // exactly the reason the device pair is absent: a segment the correction reaches would be
+    // ordered first and become the answer, and the answer this case wants is the 08-29 pair.
+    await seedTypedSegment(
+      world.personId, world.contractAId, '2026-08-28',
+      '2026-08-28T02:00:00+03:00', '2026-08-28T04:00:00+03:00',
+    )
     const target = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
       departmentId: world.departmentId,
@@ -837,14 +845,6 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       // 2026-08-29 pair above is the NEXT day's evidence this case exists to reach.
       segments: false,
     })
-    // PD-673 R1/D5: …and it does need an effective segment, or the schema refuses to hold the
-    // day at all. 02:00–04:00 is placed BEFORE the correction's own hours (08:00 → 00:30) for
-    // exactly the reason the device pair is absent: a segment the correction reaches would be
-    // ordered first and become the answer, and the answer this case wants is the 08-29 pair.
-    await seedTypedSegment(
-      world.personId, world.contractAId, '2026-08-28',
-      '2026-08-28T02:00:00+03:00', '2026-08-28T04:00:00+03:00',
-    )
     const { agent } = await app.asStaff()
     const response = await agent.put(`/api/attendance/${target.id}`).send({
       kind: 'repair', in_at: '08:00', out_at: '00:30', reason_code_id: reasonCodeId,

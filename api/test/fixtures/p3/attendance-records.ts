@@ -421,6 +421,13 @@ export type AttendanceRecordFixture = {
 
 export type SeedAttendanceRecordOptions = {
   /**
+   * R1/R5: names the supervisor who accepted a segment the fixture DERIVED from a length or
+   * from `manual_in_at`/`manual_out_at`. Those arms are `supervisor_typed`, and `1150` refuses a
+   * typed segment that names no accepting user — so a spec that seeds such a day and has no staff
+   * `user_account` of its own passes one here instead of discovering the CHECK at COMMIT.
+   */
+  acceptedBy?: string | null
+  /**
    * REQUIRED — see the deviation note in the doc comment. Everything else about who and
    * where is read off this row.
    */
@@ -617,7 +624,7 @@ export async function seedAttendanceRecordFixture(
     segments = options.segments
   } else if (segmentSeconds !== undefined && segmentSeconds > 0) {
     const { inAt, outAt } = derivedSegmentInstants(options.entryDate, segmentSeconds)
-    segments = [{ inAt, outAt, origin: 'supervisor_typed' }]
+    segments = [{ inAt, outAt, origin: 'supervisor_typed', acceptedBy: options.acceptedBy ?? null }]
   } else if (timesUnknown) {
     // A totals-only witness is exactly what R4 retires; it is kept reachable through this
     // branch alone, and only because the legacy negative probes need it.
@@ -627,7 +634,7 @@ export async function seedAttendanceRecordFixture(
     // the same two instants the pair holds, so the derived segment is exactly them — not a
     // second window beside them. Deriving an independent one would be a fixture inventing
     // evidence at a time the caller did not type.
-    segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed' }]
+    segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed', acceptedBy: options.acceptedBy ?? null }]
   } else {
     // A CALLER THAT NAMED NO HOURS GETS A REAL DAY (PD-673 R1, owner ruling 1).
     //
