@@ -35,9 +35,11 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * `approval.service.ts`). It is deliberately out of scope here.
  *
  * What IS in scope, and what the world below exercises: an exempt contract-day that DOES carry
- * a record — real punches on a fixed-pay contract are EVIDENCE (§12.1, «segments are allowed but
- * optional»), and such a row is exactly the one that arrives as `segments: []` and real hours,
- * byte-for-byte the shape of a legacy totals-only row. The approver is signing that sheet.
+ * a record. Real punches on a fixed-pay contract are EVIDENCE (§12.1, «segments are allowed but
+ * optional»), so such a row is exactly the one the approver is signing. Before the cut-over it
+ * was read as `segments: []` beside real hours; the owner's immediate cut-over (WS-F ruling 1)
+ * retired that shape, so the row is now segment-backed and the case watches the verdict stay a
+ * READING beside the clock rather than replace it.
  *
  * ## The world
  *
@@ -147,11 +149,35 @@ describe('PD-673 §20 (T-16) — the approval inbox worker row carries its exemp
     const exempt = detail.workers.find((row) => row.employment_contract_id === world.exemptContractId)!
 
     // The exemption is a READING, not an edit: the approver still signs real hours, and the
-    // row keeps the record it was read from. An exempt contract needs no segments (R1), so
-    // `segments: []` here is the CORRECT answer, not a missing read.
+    // row keeps the record it was read from.
     expect(exempt.payable_seconds).toBe(28_800)
     expect(exempt.attendance_record_id).toBeTruthy()
-    expect(exempt.segments).toEqual([])
+
+    // WHAT CHANGED AND WHY THE INTENT SURVIVED. Before the cut-over this row arrived as
+    // `segments: []` beside real hours — byte-for-byte a legacy totals-only row, which is what
+    // made it the interesting shape: an exempt contract's evidence is allowed but optional, so
+    // a record with no clocks was the ONLY thing on this screen that could not be segment-read.
+    // The owner ruled the cut-over immediate (WS-F ruling 1), so no such row can exist in any
+    // environment: R1 makes every attended day one or more complete segments and
+    // `attendance_record_has_effective_segment` refuses a record without one at COMMIT. The
+    // row is therefore segment-backed now, and the honest witness is that the clock is there
+    // and reads the same every time.
+    //
+    // The claim this case protects is NOT «the exempt row has no segments» — that shape is
+    // retired — it is «the exemption does not EDIT the evidence»: the approver signs the real
+    // hours the record already had, and §12.0's verdict is reported BESIDE the segment rather
+    // than in place of it. So the row must carry the record's own segment, of the record's own
+    // length, and the verdict must not have changed any of it.
+    expect(
+      exempt.segments.map((segment) => segment.pair_id),
+      'exactly the one segment behind the record, read through the effective predicate (not ' +
+        'superseded, not held) — the exemption neither drops the clock nor invents one',
+    ).toHaveLength(1)
+    expect(
+      new Date(exempt.segments[0]!.out_at).getTime() - new Date(exempt.segments[0]!.in_at).getTime(),
+      'the segment the approver signs is the record\'s own 8 h — the exemption changes what the ' +
+        'clock MEANS for this worker, not the number on the sheet',
+    ).toBe(28_800 * 1000)
 
     // A READING, not a write: the field lives beside `segments` on the read and nowhere near
     // `SheetSnapshotRow`, so it cannot reach `buildSheetFingerprint`. Read it twice and the

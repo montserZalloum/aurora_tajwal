@@ -155,35 +155,6 @@ async function seedAutomaticPair(
  * (`attendance-records.ts:433-446`), including the `accepted_by`/`accepted_at` that 1150's
  * `punch_pair_acceptance_is_recorded` requires of a `supervisor_typed` origin.
  */
-/**
- * PD-673 §19, and the same `withCutover` idiom `gates/inout/segment-schema-wsb.spec.ts:43`
- * uses: a LEGACY `times_unknown` row is not a thing the ordinary fixture can build at an
- * unknown cut-over, it is a thing to build at a date the gate has not reached. The gate is ONE
- * ROW of data shared by every case in the suite, so it is restored in a `finally` — a leaked
- * one would silently disarm 1150's two triggers for whatever ran next.
- */
-async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
-  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
-    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
-  )
-  const previous = rows[0]?.segments_required_from ?? null
-  // AN UPSERT, NOT AN UPDATE, for `segment-schema-wsb.spec.ts`'s own stated reason: the
-  // harness truncates the seeded tables between files, and this table's ONE row is data.
-  await ownerPool().query(
-    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
-     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
-    [day],
-  )
-  try {
-    return await run()
-  } finally {
-    await ownerPool().query(
-      'UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id',
-      [previous],
-    )
-  }
-}
-
 
 /**
  * R1/R5: a segment the fixture derives from `manual_in_at`/`manual_out_at` is `supervisor_typed`

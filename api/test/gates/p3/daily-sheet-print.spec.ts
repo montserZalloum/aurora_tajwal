@@ -119,7 +119,7 @@ import {
  *
  * | # | person   | cover | record                                                             | expected row |
  * |---|----------|-------|--------------------------------------------------------------------|--------------|
- * | W1| أحمد (11)| 8 h   | `times_unknown`, payable 28 800, آلي, AND a pair 20:00→04:00 (+1)   | عمل · '8' · clocks NULL · crosses_midnight TRUE |
+ * | W1| أحمد (11)| 8 h   | ONE segment 20:00→04:00 (+1), payable 28 800, آلي                     | عمل · '8' · in '20:00' · out '04:00' · crosses_midnight TRUE |
  * | W2| بلال (12)| 8 h   | no manual times, payable 28 800, آلي; TWO pairs 06:00→10:00, 11:00→14:00 | عمل · '8' · in '06:00' (MIN) · out '14:00' (MAX) |
  * | W3| جمال (13)| NONE  | manual 09:00→13:00, payable 14 400, out_of_roster, NO adjustment    | خارج الروستر · '4' · adjusted FALSE · exception |
  * | W4| دانا (14)| 8 h   | manual 07:00→15:00, payable 28 800; TWO `correction` adjustments: `at` 16:00 seq 5 «أول», `at` 17:00 seq 1 «ثانٍ» | عمل · '8' · adjusted TRUE · note «ثانٍ» (at DESC wins over seq) · exception |
@@ -585,34 +585,6 @@ function printPath(id: string): string {
   return `/api/daily-sheets/${id}/print`
 }
 
-/**
- * PD-673 §19, the same idiom `gates/p3/manual-from-to.spec.ts` and
- * `gates/p3/fal-c3-manual-writes.spec.ts` use: a LEGACY `times_unknown` row is not a thing the
- * ordinary fixture can build at a live cut-over, it is a thing to build at a date the gate has
- * not reached. The gate is ONE shared row, so it is restored in a `finally` — a leaked gate is
- * a test that silently disarms 1150 for whatever ran next, which is the exact failure mode §19
- * warns about.
- */
-async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T> {
-  const { rows } = await ownerPool().query<{ segments_required_from: string | null }>(
-    'SELECT segments_required_from FROM attendance_segment_cutover WHERE id',
-  )
-  const previous = rows[0]?.segments_required_from ?? null
-  await ownerPool().query(
-    `INSERT INTO attendance_segment_cutover (id, segments_required_from) VALUES (true, $1::date)
-     ON CONFLICT (id) DO UPDATE SET segments_required_from = EXCLUDED.segments_required_from`,
-    [day],
-  )
-  try {
-    return await run()
-  } finally {
-    await ownerPool().query(
-      'UPDATE attendance_segment_cutover SET segments_required_from = $1::date WHERE id',
-      [previous],
-    )
-  }
-}
-
 describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; PD-322, PD-325)', () => {
   let app: TestApp
 
@@ -754,36 +726,38 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       // the first world never isolates.
       await seedRosterCoverFixture({ contractIds: [w1.id, w2.id, w4.id, w5.id], period: PERIOD, hours: 8 })
 
-      // W1: a totals-only row (no clocks printed) whose person-contract-day ALSO holds a pair
-      // ending the next day — `attendance_record_times_unknown_has_no_times` (0301:105-106)
-      // forbids `manual_in_at` and `punch_pair_id`, not a pair keyed on the same
-      // (person, contract, entry_date) — so the grid reads `pair_out_at` and marks the crossing.
+      // W1: a day whose SEGMENT crosses midnight — 20:00 → 04:00 the next day — which is what
+      // the print row has to notice and mark, and what the roster cannot explain by itself.
       //
-      // The row is LEGACY and has to be asked for: `timesUnknown: true` is a shape the product
-      // no longer writes, and the shared fixture's post-cut-over default is a segment-backed
-      // day. Built without it, the row got a real segment, the grid found clocks behind it, and
-      // the «clocks are null, the crossing comes off the pair anyway» assertion below was
-      // asserting a state the fixture had never created. `withLegacyGate` opens the cut-over to
-      // a day AFTER this one — the PD-673 §19 idiom its sibling specs use — so 1150's trigger is
-      // dormant for this INSERT and the legacy row is a fact about the past, not a request.
-      const rw1 = await withLegacyGate('2026-08-01', () =>
-        seedAttendanceRecordFixture({
-          employmentContractId: w1.id,
-          departmentId,
-          entryDate: SHEET_DATE,
-          deviceSeconds: 28_800,
-          payableSeconds: 28_800,
-          timesUnknown: true,
-        }),
-      )
-      if (rw1.outOfRoster) throw new Error('world 2: W1 came back out of roster — the cover did not apply (PD-137)')
-      await seedPunchPairFixture({
-        inAt: amman(SHEET_DATE, '20:00'),
-        outAt: amman(NEXT_DAY, '04:00'),
-        entryDate: SHEET_DATE,
-        personId: w1.personId,
+      // WHAT CHANGED. W1 used to be a totals-only row (`times_unknown: true`, so the print row
+      // showed NULL clocks) that ALSO held a separate pair crossing midnight, and the case proved
+      // the crossing was read off that pair even though the record itself had no clocks. That
+      // subject is retired: the owner ruled the cut-over immediate (WS-F ruling 1), so no
+      // environment holds an hours-only record, and the only way to build one was to move the
+      // cut-over date past this day — the manipulation the ruling exists to end.
+      //
+      // THE BUSINESS COVERAGE, KEPT AND STRENGTHENED. What the case protects is the CROSSING:
+      // a supervisor signing a sheet must see that the day runs past midnight, whatever the
+      // record's own shape. Post-cut-over the record IS the crossing segment, so the print row
+      // now shows real clocks AND the crossing — the harder and more useful half. The retired
+      // half is «clocks are null and the crossing comes off the pair anyway», which is the
+      // legacy «بلا أوقات» print row; it stays in the product until WS-G and has no row left to
+      // apply to.
+      const rw1 = await seedAttendanceRecordFixture({
         employmentContractId: w1.id,
+        departmentId,
+        entryDate: SHEET_DATE,
+        deviceSeconds: 28_800,
+        payableSeconds: 28_800,
+        segments: [
+          {
+            inAt: amman(SHEET_DATE, '20:00'),
+            outAt: amman(NEXT_DAY, '04:00'),
+            origin: 'device',
+          },
+        ],
       })
+      if (rw1.outOfRoster) throw new Error('world 2: W1 came back out of roster — the cover did not apply (PD-137)')
 
       // W2: no manual times at all — the clocks come from the day's pairs, MIN in / MAX out.
       //
@@ -896,11 +870,15 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         expect({ basic: row.basic, ot_authorised: row.ot_authorised, ot_unauthorised: row.ot_unauthorised, rest: row.rest, holiday: row.holiday }).toEqual(PHASE_4_NULLS)
       }
 
-      expect(byContract.get(w1.id), 'W1 — clocks null on times_unknown, crossing read off the pair regardless (grid.service.ts:482-483)').toMatchObject({
+      // W1: the CROSSING is the claim, and post-cut-over it is carried by the record's own
+      // segment — so the print row shows the real clocks AND marks the crossing. The old
+      // assertion (`in_at: null, out_at: null` with `crosses_midnight: true`) was the legacy
+      // «بلا أوقات» shape and is retired with its subject.
+      expect(byContract.get(w1.id), 'W1 — the day’s own segment crosses midnight, so the print row prints the clocks and marks the crossing (grid.service.ts:482-483)').toMatchObject({
         kind: 'عمل',
         hours: '8',
-        in_at: null,
-        out_at: null,
+        in_at: '20:00',
+        out_at: '04:00',
         crosses_midnight: true,
         source: 'آلي',
         adjusted: false,

@@ -6,7 +6,8 @@ import { effectiveSegmentPredicateForDay } from '../../../src/operations/attenda
 import { segmentOrigin } from '../../../src/operations/attendance/segments/origin.js'
 import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
-import { seedPunchPairFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture, seedPunchPairFixture } from '../../fixtures/p3/index.js'
+import { HOUR, readRecord } from '../../fixtures/inout/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -689,25 +690,60 @@ describe('the gate branch still exists — a NULL date stands the triggers down'
     })
   })
 
-  it('an hours-only record updates freely while the gate is NULL, and is refused the moment it is set', async () => {
-    // Both halves in one test, because the pair is the claim: the SAME statement succeeds
-    // under NULL and fails under a date. Asserting only the refusal would pass against a
-    // trigger that is broken in both directions.
+  it('an hours-only record is REFUSED at COMMIT, and the app role may not re-open the gate', async () => {
+    // WHAT THIS CASE USED TO ASSERT, AND WHY IT IS NO LONGER A WITNESS OF ANYTHING.
+    //
+    // It proved the dormancy branch by planting an hours-only record while the gate was NULL,
+    // updating it freely, and then showing the same statement refused once a date was set.
+    // Every one of those three steps needs a state no environment is in any more. The owner
+    // ruled the cut-over immediate (WS-F ruling 1, `segments_required_from = 2000-01-01`), and
+    // 1156 took the app role's write privilege on the singleton, so a test can no longer reach
+    // the NULL branch through any supported path — only by moving the date from a privileged
+    // connection, which is exactly the manipulation the ruling exists to end. Asserting the
+    // branch here would be asserting a fiction, and the refusal below showed it: the planted
+    // hours-only row died at COMMIT on R1's own trigger before the case could say anything.
+    //
+    // WHAT REPLACES IT is the pair the decision actually rests on, and it needs no gate at all:
+    //
+    //   1. THE ON STATE. An attended day with no effective segment is refused. This is the rule
+    //      R1 states and the one every environment now runs, so it is asserted against the live
+    //      gate rather than a fabricated one.
+    //   2. 1156's REVOKE. The date is a product decision taken in a migration, so the app role
+    //      keeps SELECT and loses INSERT/UPDATE/DELETE/TRUNCATE. A bug that could close the gate
+    //      with one UPDATE from any code path holding a `Queryable` would otherwise be invisible
+    //      until the hours-only model had quietly come back.
     const { org, contract } = await worldFor(51)
-    const id = await insertRecord({
+    const hoursOnly = await codeOf(() => insertRecord({
       personId: contract.personId,
       contractId: contract.id,
       siteId: org.siteId,
       departmentId: org.openDepartmentId,
       entryDate: FUTURE_DAY,
       timesUnknown: false,
-    })
-    await withCutover(null, async (tx) => {
-      expect(await codeOf(() => tx.query(
-        'UPDATE attendance_record SET device_seconds = 28800 WHERE id = $1',
-        [id],
-      ))).toBe('NO_ERROR')
-    })
+    }))
+    expect(
+      hoursOnly,
+      'R1 — with the cut-over ON, an attended day needs at least one effective segment. 23514 is ' +
+        'the CHECK, raised by attendance_record_has_effective_segment at COMMIT, and it is the ' +
+        'rule that retires the hours-only row in every environment.',
+    ).toBe('23514')
+
+    // The privilege half is read from the CATALOGUE, not from a write attempt, so the witness
+    // cannot be satisfied by a refusal that came from somewhere else (a missing table, a revoked
+    // CONNECT). SELECT is the one privilege that must survive: `segments/segment-arrival.ts` and
+    // `payroll/ss/assessment.service.ts` both read the date to know whether a day is
+    // segment-backed, and their whole post-cut-over branch hangs off the answer.
+    const { rows } = await ownerPool().query<{ can_select: boolean; can_update: boolean; can_insert: boolean }>(
+      `SELECT has_table_privilege(rolname, 'attendance_segment_cutover', 'SELECT') AS can_select,
+              has_table_privilege(rolname, 'attendance_segment_cutover', 'UPDATE') AS can_update,
+              has_table_privilege(rolname, 'attendance_segment_cutover', 'INSERT') AS can_insert
+         FROM pg_roles
+        WHERE rolname = 'tajwal_app'`,
+    )
+    expect(rows, '1156 revoked from a role named by the migration; if the test role is renamed this says so').toHaveLength(1)
+    expect(rows[0]?.can_select, 'reading the gate is normal — two post-cut-over readers do it').toBe(true)
+    expect(rows[0]?.can_update, '1156 — moving the cut-over date is a migration, never a runtime setting').toBe(false)
+    expect(rows[0]?.can_insert, 'and the singleton row is created by 1150 and set by 1156, never re-created').toBe(false)
   })
 })
 
@@ -727,32 +763,49 @@ describe('R4 — times_unknown is never set true after the cut-over', () => {
     })
   })
 
-  it('refuses a false → true transition but ALLOWS the reverse and an ordinary update', async () => {
-    // Planted UNDER THE GATE being NULL, because the row under test is deliberately an
-    // hours-only one — a shape the live product can no longer create, and which the
-    // DEFERRED segment trigger would otherwise refuse at COMMIT before the test could say
-    // anything about `times_unknown`. The row is legal history; the transition under test is
-    // what must be refused.
+  it('refuses a false → true transition, and ALLOWS the reverse and an ordinary update', async () => {
+    // The row under test is a REAL one — segment-backed, written through the fixture's own
+    // path — because the shape this case used to plant (an hours-only row created under a NULL
+    // gate) is exactly what the immediate cut-over retired. 1150's R4 trigger is now the only
+    // thing standing between this statement and a `times_unknown` row, so it is asserted on a row
+    // the product can actually hold.
+    //
+    // The `false → true` half is unchanged and is the rule: a product path may never put the
+    // «بلا أوقات» badge back on a day whose times came from segments. The `true → false` half is
+    // what R4 calls CONVERSION, and it is asserted the only way it can be now — as an ordinary
+    // update on a row that is already `false`, which is what every segment write in the product
+    // does (`segment-write.service.ts:359` sets `times_unknown = false` as it saves).
     const { org, contract } = await worldFor(53)
-    const id = await withCutover(null, async (tx) => insertRecord({
-      personId: contract.personId,
-      contractId: contract.id,
-      siteId: org.siteId,
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
       entryDate: FUTURE_DAY,
-      timesUnknown: false,
-    }, tx))
-    await withCutover(FUTURE_DAY, async (tx) => {
-      const refused = await codeInTx(tx, () => tx.query(
-        'UPDATE attendance_record SET times_unknown = true WHERE id = $1', [id],
-      ))
-      expect(refused).toBe('23514')
-      // true → false is CONVERSION, the thing R4 wants: saving segments clears the flag.
-      const allowed = await codeOf(() => tx.query(
-        'UPDATE attendance_record SET times_unknown = false, device_seconds = 28800 WHERE id = $1', [id],
-      ))
-      expect(allowed).toBe('NO_ERROR')
+      payableSeconds: 4 * HOUR,
     })
+    const id = record.id
+    const row = await readRecord(ownerPool(), contract.id, FUTURE_DAY)
+    expect(row?.id, 'the real record must exist and be the one under test').toBe(id)
+    expect(row?.times_unknown, 'a segment-backed day is never `times_unknown` to begin with').toBe(false)
+
+    const refused = await codeOf(() => ownerPool().query(
+      'UPDATE attendance_record SET times_unknown = true WHERE id = $1', [id],
+    ))
+    expect(
+      refused,
+      'R4 — with the cut-over ON, a false → true transition is refused for EVERY row, because ' +
+        'attendance times come from segments and no product path writes this flag',
+    ).toBe('23514')
+
+    // The reverse, and an ordinary update: both legal, and neither is what makes R4 true. R4 is
+    // about the `true` side only — clearing the flag (or never having set it) is what every
+    // segment write does, and a refusal here would mean the trigger had become a blanket ban on
+    // touching the column.
+    expect(await codeOf(() => ownerPool().query(
+      'UPDATE attendance_record SET times_unknown = false WHERE id = $1', [id],
+    ))).toBe('NO_ERROR')
+    expect(await codeOf(() => ownerPool().query(
+      'UPDATE attendance_record SET device_seconds = 28800 WHERE id = $1', [id],
+    ))).toBe('NO_ERROR')
   })
 
   it('leaves a PRE-cut-over row free to do both, which is how legacy reads survive to WS-G', async () => {

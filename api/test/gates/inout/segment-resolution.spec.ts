@@ -22,7 +22,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * WHAT IS PROVED HERE, and would not be by re-asserting `segment-arrival.spec.ts`:
  *
  *  1. `adopt_device` makes the DEVICE evidence effective and SUPERSEDES the approved side —
- *     never deletes it (R2) — and re-derives the day's numbers from the Σ that is left.
+ *     never deletes it (R2) — and re-derives the day's numbers from the Σ that is left, so
+ *     the record ends up reporting the machine's own statement rather than the hours a person
+ *     vouched for.
  *  2. `keep_approved` changes NOTHING and leaves the held pair VISIBLE (R7: evidence stays
  *     readable), which is the row that would rot if the act quietly adopted the device.
  *  3. `edited` supersedes BOTH sides, and R8 refuses a replacement that LENGTHENS the day
@@ -136,40 +138,50 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
     expect(resolved.rows[0]?.resolution_ref, 'the ref carries the segments it displaced').toHaveProperty('superseded_pair_id')
   })
 
-  it('adopt_device CONVERTS a record whose approved side was a legacy total with no clocks', async () => {
+  it('adopt_device CONVERTS a record whose approved side was a total with no device evidence', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
 
-    // A record carrying a PRE-PD-673 approved total: hours, no clocks the reader can trust,
-    // and `times_unknown = true` — the shape §18.3's legacy reads call «بلا أوقات» and WS-C1
-    // calls `approved_total_without_clocks`. (`punch_pair.in_at` is NOT NULL, so a legacy
-    // total is a RECORD that has not been converted to segment-derived, not a clockless
-    // pair — which is precisely why R4's answer is that saving segments CONVERTS the row.)
-    const legacy = await postManualSegment({
+    // WHAT THIS CASE USED TO BE, AND WHY IT IS REWRITTEN RATHER THAN KEPT.
+    //
+    // It used to plant a PRE-PD-673 approved total: hours on the row, no clocks anybody could
+    // defend, `times_unknown = true` — WS-C1's `approved_total_without_clocks`, the shape
+    // §18.3's legacy readers render «بلا أوقات». Then a device pair arrived, conflicted, and
+    // `adopt_device` CONVERTED the row (`times_unknown` → false, `device_seconds` → the Σ).
+    // That subject no longer exists. The owner ruled the cut-over immediate
+    // (`segments_required_from = 2000-01-01`, WS-F ruling 1), so there is no grandfathered
+    // hours-only row in any environment and `attendance_record_times_unknown_cannot_be_set`
+    // (1150) refuses the `false → true` flip the setup depended on. A spec whose subject is a
+    // shape the product cannot produce is asserting a fiction, and 1156 made it a loud one.
+    //
+    // THE BUSINESS BEHAVIOUR, KEPT. What the old case protected was not the flag: it was that
+    // adopting device evidence makes the record's hours EQUAL the device's own statement, so a
+    // day stops reporting a number the machine contradicts. That is the same act with a
+    // post-cut-over subject — the approved side here is a SUPERVISOR-TYPED segment (a person
+    // vouched for 08:00→12:00), and the device says 09:00→13:00. The supervisor's hours are
+    // not wrong, they are simply not the evidence, and after adoption the record reports the
+    // device's 4 h and the supervisor's segment is SUPERSEDED evidence rather than deleted
+    // (R2) — so the day that was signed off can still be audited against what was actually
+    // punched.
+    const typed = await postManualSegment({
       world, agent, entryDate: ENTRY_DATE, inClock: '08:00', outClock: '12:00', reasonCodeId,
     })
-    expect(legacy.status, `the legacy day must exist — got ${legacy.status} (${legacy.text})`).toBe(201)
-    const record = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
-    expect(record, 'the legacy record must exist').toBeDefined()
-    // `attendance_record_times_unknown_has_no_times` is the database holding the same line the
-    // model does: a record may not claim it has no trusted times while carrying a
-    // `manual_in_at`/`manual_out_at` pair. The legacy total is therefore written by CLEARING
-    // those — which is exactly what pre-PD-673 data looked like, hours on the row and no
-    // instants anybody can defend.
-    await ownerPool().query(
-      `UPDATE attendance_record
-          SET times_unknown = true, device_seconds = $2,
-              manual_in_at = NULL, manual_out_at = NULL, punch_pair_id = NULL
-        WHERE id = $1`,
-      [record!.id, 4 * HOUR],
-    )
+    expect(typed.status, `the approved side must exist — got ${typed.status} (${typed.text})`).toBe(201)
     const beforeRow = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
-    expect(beforeRow?.times_unknown, 'the day starts as a legacy total with no trusted clocks').toBe(true)
+    expect(beforeRow, 'the record must exist before the device speaks').toBeDefined()
+    // The pre-state, stated so the conversion below is visible as one: the record is currently
+    // the SUPERVISOR'S number and it says so, in the badge and in the hours.
+    expect(beforeRow!.source_flag, 'the approved side is a person\'s claim, so the badge is يدوي').toBe('يدوي')
+    expect(beforeRow!.device_seconds, 'and its hours are the supervisor\'s 4 h').toBe(4 * HOUR)
+    expect(
+      beforeRow!.times_unknown,
+      'R4 + the immediate cut-over: no row may claim it has no trusted clocks, so there is NO ' +
+        'legacy badge left on this day to convert FROM. `true` is unreachable by any product ' +
+        'path, and 1150 refuses the false → true flip at the database.',
+    ).toBe(false)
 
-    // A device pair on the same day now conflicts with it, and adopting it CONVERTS the row:
-    // R4's answer to «a legacy total that gains segments». Without the conversion the record
-    // would keep `times_unknown = true` over device evidence it now has, and §18.3's legacy
-    // readers would keep rendering «بلا أوقات» for a day whose instants are known.
+    // A device pair on the same day now conflicts with the supervisor's segment, and adopting it
+    // CONVERTS the record onto the device's own statement.
     const imported = await postDeviceImport(agent, world, [
       { date: ENTRY_DATE, time: '09:00', state: 'Check In' },
       { date: ENTRY_DATE, time: '13:00', state: 'Check Out' },
@@ -184,11 +196,30 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
     expect(response.status, `adopt_device must succeed — got ${response.status} (${response.text})`).toBe(200)
 
     const after = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
-    expect(after?.times_unknown, 'R4 — saving segments CONVERTS the record to segment-derived').toBe(false)
     expect(
       after?.device_seconds,
-      'the Σ of the effective segments becomes device_seconds — 09:00→13:00 is 4 h',
+      'the record now reports the DEVICE\'s 4 h — `rederiveSegmentSeconds` writes the Σ of what ' +
+        'is left effective, so the number on the sheet is the machine\'s own statement',
     ).toBe(4 * HOUR)
+    // 09:00→13:00 is 4 h, and so was 08:00→12:00, so this case cannot tell convergence from a
+    // no-op by the hours alone. The BADGE is what makes it visible: the record was the
+    // supervisor's and is now the device's, which is the whole claim of the act.
+    expect(after?.source_flag, 'R3 — the badge is re-derived from the effective segments, so it is آلي now').toBe('آلي')
+    expect(after?.times_unknown, 'and it stays false: the conversion writes segment seconds, not a flag').toBe(false)
+
+    // R2, and the audit this act exists for: the supervisor's segment is SUPERSEDED, still
+    // stored, and still answerable. A resolution that deleted the approved side would leave a
+    // signed day with nothing to check it against.
+    const evidence = await ownerPool().query<{ origin: string; superseded_by_pair_id: string | null }>(
+      'SELECT origin, superseded_by_pair_id::text FROM punch_pair WHERE person_id = $1 AND entry_date = $2::date',
+      [world.personId, ENTRY_DATE],
+    )
+    const supervisorSide = evidence.rows.find((row) => row.origin === 'supervisor_typed')
+    expect(supervisorSide, 'R2 — the approved side is stored, not deleted, so the signed day stays auditable').toBeDefined()
+    expect(
+      supervisorSide!.superseded_by_pair_id,
+      'and it is superseded, so it is out of every reader and only readable as evidence',
+    ).toBeTruthy()
   })
 
   // ───────────────────────────────────────────────────── keep_approved (§15.3)

@@ -301,21 +301,35 @@ describe('reclassify-triggers-idempotent · the §2.9 triggers, idempotency and 
 
   it('reclassifies when only the pair gaps change while the earliest/latest envelope stays equal', async () => {
     const world = await seedWorld()
+    // WHY THESE CLOCKS, AND WHY THEY ARE NOT 08:00/12:00 ANY MORE.
+    //
+    // `seedWorld` asks for `payableSeconds: 10 * HOUR` and names no hours, so the fixture
+    // writes the record its standard segment-backed way (PD-673 R1, owner ruling 1): a derived
+    // 12:00 → 20:00 `device` segment. `punch_pair_one_manual_per_person_start` (1150) is UNIQUE
+    // on `(person_id, entry_date, in_at)` for every row with no `in_event_id` and no
+    // supersede — which is the derived row, and a `manual` row alike. So a second pair opening at
+    // 12:00 is a fixture collision with the day's own evidence, not a statement about the
+    // classifier: the case died on 23505 while seeding, before the runner was ever asked.
+    //
+    // The two pairs below therefore sit CLEAR of the derived day (they end at 12:00, and a
+    // segment range is half-open, so [07:00, 12:00) and [12:00, 20:00) do not overlap and R7's
+    // exclusion constraint stays quiet). Everything this case is actually about is untouched:
+    // two versions of the same day, same total, same envelope, different inter-pair gap.
     const originalPairs = await Promise.all([
       seedPunchPairFixture({
         personId: world.personId,
         employmentContractId: world.contractId,
         entryDate: DATE,
-        inAt: `${DATE}T08:00:00+03:00`,
-        outAt: `${DATE}T11:00:00+03:00`,
+        inAt: `${DATE}T03:00:00+03:00`,
+        outAt: `${DATE}T06:00:00+03:00`,
         pairingMethod: 'manual',
       }),
       seedPunchPairFixture({
         personId: world.personId,
         employmentContractId: world.contractId,
         entryDate: DATE,
-        inAt: `${DATE}T12:00:00+03:00`,
-        outAt: `${DATE}T19:00:00+03:00`,
+        inAt: `${DATE}T07:00:00+03:00`,
+        outAt: `${DATE}T12:00:00+03:00`,
         pairingMethod: 'manual',
       }),
     ])
@@ -327,28 +341,28 @@ describe('reclassify-triggers-idempotent · the §2.9 triggers, idempotency and 
       [world.recordId],
     )
 
-    // Both versions total ten hours and keep the envelope at 08:00–19:00; only the
+    // Both versions total eight hours and keep the envelope at 03:00–12:00; only the
     // inter-pair gaps move. The runner must see the exact intervals in its input hash.
     //
     // ORDER MATTERS since PD-673 R7: `punch_pair_effective_segments_do_not_overlap` (migration
     // 1151) refuses two effective segments of one person that overlap, and this UPDATE is its
     // own autocommitting statement, so the constraint is checked when that statement ends.
-    // Widening the first pair first (11:00 → 13:00) would transiently overlap the still-untouched
-    // second pair (12:00–19:00) and die on 23P01. Moving the second pair's start out of the way
-    // first (12:00 → 14:00) then widening the first (11:00 → 13:00) reaches the SAME final state
-    // — 08:00–13:00 and 14:00–19:00, a one-hour gap moved from 11:00–12:00 to 13:00–14:00 —
+    // Widening the first pair first (06:00 → 08:00) would transiently overlap the still-untouched
+    // second pair (07:00–12:00) and die on 23P01. Moving the second pair's start out of the way
+    // first (07:00 → 09:00) then widening the first (06:00 → 08:00) reaches the SAME final state
+    // — 03:00–08:00 and 09:00–12:00, a one-hour gap moved from 06:00–07:00 to 08:00–09:00 —
     // with no intermediate overlap, which is exactly the condition R7 makes legal.
     await ownerPool().query(
       `UPDATE punch_pair
-          SET in_at = $2::timestamptz, duration_seconds = 18000
+          SET in_at = $2::timestamptz, duration_seconds = 10800
         WHERE id = $1`,
-      [originalPairs[1]!.id, `${DATE}T14:00:00+03:00`],
+      [originalPairs[1]!.id, `${DATE}T09:00:00+03:00`],
     )
     await ownerPool().query(
       `UPDATE punch_pair
           SET out_at = $2::timestamptz, duration_seconds = 18000
         WHERE id = $1`,
-      [originalPairs[0]!.id, `${DATE}T13:00:00+03:00`],
+      [originalPairs[0]!.id, `${DATE}T08:00:00+03:00`],
     )
 
     const second = await runner.reclassify(world.recordId, CTX)
