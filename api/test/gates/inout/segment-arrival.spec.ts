@@ -5,7 +5,7 @@ import {
   ammanInstant,
   dayOf,
   hoursBetween,
-  postAcceptedSuggestion,
+  postManualSegments,
   postDeviceImport,
   postManualSegment,
   queueItemsForPerson,
@@ -15,6 +15,7 @@ import {
   seedInoutWorld,
 } from '../../fixtures/inout/index.js'
 import { ownerPool } from '../../setup.js'
+import { suggestedSegmentsForDate } from '../../../src/operations/attendance/grid/suggested-segments.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -54,6 +55,38 @@ function instantOf(clock: string): string {
   return new Date(ammanInstant(ENTRY_DATE, clock)).toISOString()
 }
 
+
+
+/**
+ * The clocks the roster is offering RIGHT NOW, in the shape a segment body takes.
+ *
+ * PD-673 R5: an acceptance is «the submitted segments equal the server's fresh suggestion», so
+ * an accepted-suggestion test cannot invent clocks — it has to ask. This is the local
+ * replacement for the shared `postAcceptedSuggestion` fixture, which was written around the
+ * retired `seconds` arm and can no longer post one. Reading the suggestion back from the
+ * server keeps the acceptance a real re-walk, which is the property these tests are about.
+ */
+async function freshSuggestion(
+  world: InoutWorld,
+  entryDate: string,
+): Promise<Array<{ in_at: string; out_at: string; ends_next_day?: boolean }>> {
+  const answers = await suggestedSegmentsForDate(
+    [{ employment_contract_id: world.contractId, person_id: world.personId }],
+    entryDate,
+  )
+  const offered = answers.get(world.contractId)
+  if (!offered || offered.segments === null || offered.segments.length === 0) {
+    throw new Error(
+      `the roster offered NO segments on ${entryDate} (${offered?.reason ?? 'no answer at all'}) ` +
+        '— a fixture the cover should have answered',
+    )
+  }
+  return offered.segments.map((segment) => ({
+    in_at: segment.in_at.slice(11, 16),
+    out_at: segment.out_at.slice(11, 16),
+    ...(segment.out_at.slice(0, 10) === segment.in_at.slice(0, 10) ? {} : { ends_next_day: true }),
+  }))
+}
 
 describe('PD-673 WS-C · the §15.2 arrival matrix and the shape of a segment_conflict', () => {
   let app: TestApp
@@ -269,8 +302,13 @@ describe('PD-673 WS-C · the §15.2 arrival matrix and the shape of a segment_co
     // write with no clocks behind it, so there is no `punch_pair` to hold and the only place
     // the late device evidence can live is a held pair plus the ticket.
     const acceptedSeconds = 12 * HOUR
-    const accepted = await postAcceptedSuggestion({
-      world, agent, entryDate: ENTRY_DATE, reasonCodeId, hours: 12,
+    const accepted = await postManualSegments({
+      world,
+      agent,
+      entryDate: ENTRY_DATE,
+      segments: await freshSuggestion(world, ENTRY_DATE),
+      reasonCodeId,
+      acceptedSuggestion: true,
     })
     expect(accepted.status, `the accepted suggestion must be written first — got ${accepted.status} (${accepted.text})`).toBe(201)
 

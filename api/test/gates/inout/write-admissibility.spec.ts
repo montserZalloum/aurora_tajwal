@@ -155,7 +155,12 @@ describe('WS-C4b attendance write admissibility', () => {
       'SELECT version FROM attendance_record WHERE id = $1', [recordId],
     )
     const second = await agent.put(`/api/attendance/${recordId}`).send({
-      kind: 'correction', in_at: '08:30', out_at: '17:30', reason_code_id: reasonCodeId,
+      // PD-673 R8: `kind: 'correction'` is retired for new rows. Re-stamping the times of an
+      // existing day is not a correction of what happened — nothing new happened, the record of
+      // it is being amended — and R8 makes that `repair`. The from-to arm itself is unchanged,
+      // so this test's subject (the pair is re-stamped IN PLACE, keeping its acceptance audit)
+      // is untouched by the rename.
+      kind: 'repair', in_at: '08:30', out_at: '17:30', reason_code_id: reasonCodeId,
       note: null, override_id: null, expected_version: before[0]?.version,
     })
     expect(second.status, second.text).toBe(200)

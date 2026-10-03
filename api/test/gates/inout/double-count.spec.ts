@@ -5,7 +5,7 @@ import {
   dayOf,
   hoursBetween,
   postDeviceImport,
-  postAcceptedSuggestion,
+  postManualSegments,
   postManualSegment,
   queueItemsForPerson,
   readRecord,
@@ -14,6 +14,7 @@ import {
   seedInoutWorld,
 } from '../../fixtures/inout/index.js'
 import { ownerPool } from '../../setup.js'
+import { suggestedSegmentsForDate } from '../../../src/operations/attendance/grid/suggested-segments.js'
 import { suggestedSeconds } from '../../../src/operations/rostering/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -55,6 +56,38 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 
 const PERIOD = '2026-07'
 const ENTRY_DATE = dayOf(PERIOD, 8)
+
+
+/**
+ * The clocks the roster is offering RIGHT NOW, in the shape a segment body takes.
+ *
+ * PD-673 R5: an acceptance is «the submitted segments equal the server's fresh suggestion», so
+ * an accepted-suggestion test cannot invent clocks — it has to ask. This is the local
+ * replacement for the shared `postAcceptedSuggestion` fixture, which was written around the
+ * retired `seconds` arm and can no longer post one. Reading the suggestion back from the
+ * server keeps the acceptance a real re-walk, which is the property these tests are about.
+ */
+async function freshSuggestion(
+  world: InoutWorld,
+  entryDate: string,
+): Promise<Array<{ in_at: string; out_at: string; ends_next_day?: boolean }>> {
+  const answers = await suggestedSegmentsForDate(
+    [{ employment_contract_id: world.contractId, person_id: world.personId }],
+    entryDate,
+  )
+  const offered = answers.get(world.contractId)
+  if (!offered || offered.segments === null || offered.segments.length === 0) {
+    throw new Error(
+      `the roster offered NO segments on ${entryDate} (${offered?.reason ?? 'no answer at all'}) ` +
+        '— a fixture the cover should have answered',
+    )
+  }
+  return offered.segments.map((segment) => ({
+    in_at: segment.in_at.slice(11, 16),
+    out_at: segment.out_at.slice(11, 16),
+    ...(segment.out_at.slice(0, 10) === segment.in_at.slice(0, 10) ? {} : { ends_next_day: true }),
+  }))
+}
 
 describe('PD-673 · double count — a device pair on a day that already carries an approved segment', () => {
   let app: TestApp
@@ -148,8 +181,13 @@ describe('PD-673 · double count — a device pair on a day that already carries
       'the rostered day must carry a suggestion, or the accepted arm cannot be exercised',
     ).toBe(12 * HOUR)
 
-    const accepted = await postAcceptedSuggestion({
-      world, agent, entryDate: ENTRY_DATE, reasonCodeId, hours: 12,
+    const accepted = await postManualSegments({
+      world,
+      agent,
+      entryDate: ENTRY_DATE,
+      segments: await freshSuggestion(world, ENTRY_DATE),
+      reasonCodeId,
+      acceptedSuggestion: true,
     })
     expect(
       accepted.status,
