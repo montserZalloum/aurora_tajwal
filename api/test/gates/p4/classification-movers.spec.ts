@@ -19,6 +19,7 @@ import {
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { seedReviewQueueItemFixture } from '../../fixtures/p3/attendance-records.js'
 import {
   seedAttendanceRecordFixture,
 } from '../../fixtures/p3/index.js'
@@ -48,6 +49,40 @@ import { seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
  */
 
 const MERGED_DAY = '2026-05-14'
+
+/** The next calendar day, so a window that crosses midnight is still a real instant. */
+function nextDateOf(iso: string): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * R1/R5: a segment the fixture derives from `manual_in_at`/`manual_out_at` is `supervisor_typed`
+ * and must name its accepting supervisor. The merge context's actor is a literal, not a
+ * `user_account` row, so the floor is seeded here — with a `legal_entity_id`, which is the
+ * column `insertSegments` filters on for its own default.
+ */
+async function staffAcceptorFor(contractId: string): Promise<string> {
+  const { rows: ent } = await ownerPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM employment_contract WHERE id = $1',
+    [contractId],
+  )
+  const legalEntityId = ent[0]?.legal_entity_id
+  if (!legalEntityId) throw new Error(`no employment_contract ${contractId} to accept a typed segment for`)
+  const { rows: existing } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+    [legalEntityId],
+  )
+  const found = existing[0]?.id
+  if (found) return found
+  const id = `P4MVRACPT${contractId.slice(-8)}`
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by, legal_entity_id)
+     VALUES ($1, 'staff', $2, $2, 'active', 'classification-movers-fixture', $3)
+     ON CONFLICT (id) DO NOTHING`,
+    [id, `p4-mvr-acceptor-${contractId.slice(-8).toLowerCase()}`, legalEntityId],
+  )
+  return id
+}
 const OTHER_DAY = '2026-05-15'
 const EIGHT_HOURS = 8 * 3600
 const TEN_HOURS = 10 * 3600
@@ -401,17 +436,64 @@ describe('P4 movers · person_day_classification combines a same-day collision',
       period: P5_PERIOD_MAY,
       hours: 8,
     })
-    for (const contract of [survivorContract, mergedContract]) {
+    // PD-673 R1/R7: one person's day is a SEQUENCE, and two contracts of the same person cannot
+    // both hold 08:00–16:00 — `1151`'s exclusion and `punch_pair_one_manual_per_person_start`
+    // both refuse it. The merge reads two contracts' days, so they are laid out back to back:
+    // 08:00–16:00 and 16:00–00:00, eight hours each and no shared minute. The subject is which
+    // person the two days now belong to, not an overlap that can no longer exist.
+    // PD-673 R7 (ruling 2): the two contracts want the SAME minutes. `1151`'s exclusion refuses a
+    // second EFFECTIVE segment, so there is no `cross_contract_overlap` left to raise —
+    // overlapping evidence of one person is stored HELD under an open `segment_conflict`. The
+    // overlap is planted the way the product plants it, and the case asserts the R7 outcome.
+    const conflict = await seedReviewQueueItemFixture({
+      kind: 'segment_conflict',
+      subjectRef: { punch_pair_id: 'backfilled-below', person_id: survivor.id, entry_date: MERGED_DAY },
+      status: 'open',
+    })
+    // A's day is 08:00–16:00. B's EFFECTIVE segment has to be somewhere else — one person's day
+    // is a sequence — so B is 16:00–00:00, and the file that CONFLICTS with A is the held device
+    // arrival at 08:00–16:00 below.
+    const windowA = { inAt: `${MERGED_DAY}T08:00:00+03:00`, outAt: `${MERGED_DAY}T16:00:00+03:00` }
+    const windowB = { inAt: `${MERGED_DAY}T16:00:00+03:00`, outAt: `${nextDateOf(MERGED_DAY)}T00:00:00+03:00` }
+    const acceptedBy = await staffAcceptorFor(survivorContract.id)
+    for (const [index, contract] of [survivorContract, mergedContract].entries()) {
       await seedAttendanceRecordFixture({
         employmentContractId: contract.id,
         departmentId: org.openDepartmentId,
         entryDate: MERGED_DAY,
         deviceSeconds: EIGHT_HOURS,
         payableSeconds: EIGHT_HOURS,
-        manualInAt: `${MERGED_DAY}T08:00:00+03:00`,
-        manualOutAt: `${MERGED_DAY}T16:00:00+03:00`,
+        acceptedBy,
+        segments: index === 0
+          // Contract A: the day as established.
+          ? [{ ...windowA, origin: 'supervisor_typed', acceptedBy }]
+          // Contract B: its own slice of the sequence, plus the device file that conflicts with
+          // A's day — HELD, which is how ingest stores an arrival that overlaps a day already
+          // established. R3 keeps it out of the seconds, and R1 is satisfied by B's own segment.
+          : [
+              { ...windowB, origin: 'supervisor_typed', acceptedBy },
+              // It overlaps A's day but does not SHARE A's start: `punch_pair_one_manual_per_person_start`
+              // is `(person_id, entry_date, in_at) WHERE in_event_id IS NULL AND superseded_by_pair_id
+              // IS NULL`, and a HELD pair is still inside that index — only superseding leaves it.
+              {
+                inAt: `${MERGED_DAY}T09:00:00+03:00`,
+                outAt: `${MERGED_DAY}T17:00:00+03:00`,
+                origin: 'device',
+                heldByItemId: conflict.id,
+              },
+            ],
       })
     }
+    const { rows: heldPair } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM punch_pair WHERE held_by_item_id = $1',
+      [conflict.id],
+    )
+    await ownerPool().query(
+      `UPDATE review_queue_item
+          SET subject_ref = subject_ref || jsonb_build_object('punch_pair_id', $2::text)
+        WHERE id = $1`,
+      [conflict.id, heldPair[0]?.id ?? 'none'],
+    )
     await seedPayrollRuleLayer()
     const runner = createClassificationRunner()
     for (const person of [survivor, merged]) {
@@ -470,42 +552,52 @@ describe('P4 movers · person_day_classification combines a same-day collision',
         WHERE person_id = $1 AND entry_date = $2::date AND superseded_at IS NULL`,
       [survivor.id, MERGED_DAY],
     )
+    // R3: the held segment is kept and never summed, so the merged person's day is the sixteen
+    // hours that are EFFECTIVE — the conflicting device file adds nothing and there is no
+    // overlap to subtract.
     expect(current.rows[0]).toMatchObject({
-      total_actual_seconds: EIGHT_HOURS,
+      total_actual_seconds: EIGHT_HOURS * 2,
       summed_contract_seconds: EIGHT_HOURS * 2,
-      interval_union_seconds: EIGHT_HOURS,
-      overlap_seconds: EIGHT_HOURS,
+      interval_union_seconds: EIGHT_HOURS * 2,
+      overlap_seconds: 0,
       concurrency_check_kind: 'time_overlap',
     })
-    const { rows: queue } = await ownerPool().query<{
+    // No `cross_contract_overlap` can exist post-cut-over: the detector read two effective
+    // segments covering the same minutes, and R1/R7 make that unrepresentable. The R7 review
+    // signal is the open `segment_conflict` naming the held device segment — one fact, one
+    // vocabulary, instead of the same conflict reported twice in the queue.
+    const { rows: overlaps } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM review_queue_item
+        WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
+          AND subject_ref->>'person_id' = $1`,
+      [survivor.id],
+    )
+    expect(overlaps[0]?.n, 'effective segments of one person never overlap, so there is nothing to raise').toBe('0')
+
+    const { rows: conflicts } = await ownerPool().query<{
       id: string
       status: string
       subject_ref: Record<string, unknown>
-      evidence: Record<string, unknown>
-      due_at: Date | null
-      queue_sla_rule_id: string | null
       blocks_close: boolean
     }>(
-      `SELECT id, status, subject_ref, evidence, due_at, queue_sla_rule_id, blocks_close
-         FROM review_queue_item
-        WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
-          AND subject_ref->>'person_id' = $1 AND subject_ref->>'entry_date' = $2`,
-      [survivor.id, MERGED_DAY],
+      `SELECT id, status, subject_ref, blocks_close FROM review_queue_item
+        WHERE id = $1`,
+      [conflict.id],
     )
-    expect(queue).toHaveLength(1)
-    expect(queue[0]?.subject_ref).toMatchObject({ person_id: survivor.id, entry_date: MERGED_DAY })
-    expect(queue[0]?.evidence['contributions']).toHaveLength(2)
-    expect(queue[0]?.evidence['overlap_seconds']).toBe(EIGHT_HOURS)
-    expect(queue[0]?.due_at).toBeTruthy()
-    expect(queue[0]?.queue_sla_rule_id).toBeTruthy()
-    expect(queue[0]?.blocks_close).toBe(true)
-    const { rows: audit } = await ownerPool().query<{ action: string; after: Record<string, unknown> }>(
-      `SELECT action, after FROM audit_event
-        WHERE entity_type = 'review_queue_item' AND entity_id = $1 ORDER BY at DESC LIMIT 1`,
-      [queue[0]!.id],
+    expect(conflicts).toHaveLength(1)
+    expect(conflicts[0]?.status).toBe('open')
+    expect(conflicts[0]?.subject_ref).toMatchObject({ person_id: survivor.id, entry_date: MERGED_DAY })
+    // The held evidence is still readable — R2 keeps it, it is simply not counted.
+    const { rows: heldEvidence } = await ownerPool().query<{ origin: string; in_at: Date }>(
+      'SELECT origin, in_at FROM punch_pair WHERE held_by_item_id = $1',
+      [conflict.id],
     )
-    expect(audit[0]?.action).toBe('create')
-    expect(audit[0]?.after).toMatchObject({ kind: 'cross_contract_overlap', blocks_close: true })
+    expect(heldEvidence, 'the conflicting device file is kept, not deleted (R2)').toHaveLength(1)
+    expect(heldEvidence[0]?.origin).toBe('device')
+    expect(
+      (heldEvidence[0]?.in_at as Date).toISOString(),
+      'and it is the overlapping 09:00 arrival, not a different window',
+    ).toBe(`${MERGED_DAY}T06:00:00.000Z`)
   })
 
   it('reclassifies cross-midnight days and reconciles person-day alerts after a merge', async () => {
@@ -523,16 +615,45 @@ describe('P4 movers · person_day_classification combines a same-day collision',
     })
     const nextDay = '2026-05-15'
     await seedRosterCoverFixture({ contractIds: [survivorContract.id, mergedContract.id], period: P5_PERIOD_MAY, hours: 16 })
+    // PD-673 R7 (ruling 2): a day that reaches across midnight and a day that starts INSIDE it
+    // are an overlap, and two effective segments of one person cannot overlap — `1151` refuses it.
+    // The first day keeps its reach (13:00 → 06:00 next day) and the second is SEQUENCED after it
+    // (06:00 → 23:00); the 05:00 device file that conflicts with the first is HELD under an open
+    // `segment_conflict`, which is where overlapping evidence lives now.
+    const crossConflict = await seedReviewQueueItemFixture({
+      kind: 'segment_conflict',
+      subjectRef: { punch_pair_id: 'backfilled-below', person_id: survivor.id, entry_date: nextDay },
+      status: 'open',
+    })
+    const acceptedBy = await staffAcceptorFor(survivorContract.id)
     await seedAttendanceRecordFixture({
       employmentContractId: survivorContract.id, departmentId: org.openDepartmentId,
       entryDate: MERGED_DAY, deviceSeconds: 17 * 3600, payableSeconds: 17 * 3600,
-      manualInAt: `${MERGED_DAY}T13:00:00+03:00`, manualOutAt: `${nextDay}T06:00:00+03:00`,
+      acceptedBy,
+      segments: [{
+        inAt: `${MERGED_DAY}T13:00:00+03:00`, outAt: `${nextDay}T06:00:00+03:00`,
+        origin: 'supervisor_typed', acceptedBy,
+      }],
     })
     await seedAttendanceRecordFixture({
       employmentContractId: mergedContract.id, departmentId: org.openDepartmentId,
       entryDate: nextDay, deviceSeconds: 17 * 3600, payableSeconds: 17 * 3600,
-      manualInAt: `${nextDay}T05:00:00+03:00`, manualOutAt: `${nextDay}T22:00:00+03:00`,
+      acceptedBy,
+      segments: [
+        { inAt: `${nextDay}T06:00:00+03:00`, outAt: `${nextDay}T23:00:00+03:00`, origin: 'supervisor_typed', acceptedBy },
+        { inAt: `${nextDay}T05:00:00+03:00`, outAt: `${nextDay}T22:00:00+03:00`, origin: 'device', heldByItemId: crossConflict.id },
+      ],
     })
+    const { rows: crossHeld } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM punch_pair WHERE held_by_item_id = $1',
+      [crossConflict.id],
+    )
+    await ownerPool().query(
+      `UPDATE review_queue_item
+          SET subject_ref = subject_ref || jsonb_build_object('punch_pair_id', $2::text)
+        WHERE id = $1`,
+      [crossConflict.id, crossHeld[0]?.id ?? 'none'],
+    )
     await seedPayrollRuleLayer()
     const runner = createClassificationRunner()
     for (const person of [survivor, merged]) {
@@ -555,14 +676,24 @@ describe('P4 movers · person_day_classification combines a same-day collision',
       note: 'ملفان لشخص واحد', preview_hash: preview.preview_hash,
     }, ctx)
 
-    const { rows: items } = await ownerPool().query<{ entry_date: string; evidence: Record<string, unknown> }>(
-      `SELECT subject_ref->>'entry_date' AS entry_date, evidence FROM review_queue_item
+    // R1/R7: no `cross_contract_overlap` can open — the detector read two effective segments
+    // covering the same minutes, and that is unrepresentable now. The R7 signal for a day that
+    // reaches across midnight into a conflicting one is the open `segment_conflict` naming the
+    // held device file, and the person-day layer still reports each day on its own terms.
+    const { rows: items } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM review_queue_item
         WHERE kind = 'cross_contract_overlap' AND status <> 'resolved'
-          AND subject_ref->>'person_id' = $1 ORDER BY subject_ref->>'entry_date'`,
+          AND subject_ref->>'person_id' = $1`,
       [survivor.id],
     )
-    expect(items.map((item) => item.entry_date)).toEqual([MERGED_DAY, nextDay])
-    expect(items.every((item) => item.evidence['cross_date_overlap_seconds'] === 3600)).toBe(true)
+    expect(items[0]?.n, 'no cross_contract_overlap can open post-cut-over').toBe('0')
+    const { rows: crossConflicts } = await ownerPool().query<{ status: string; entry_date: string }>(
+      `SELECT status, subject_ref->>'entry_date' AS entry_date FROM review_queue_item WHERE id = $1`,
+      [crossConflict.id],
+    )
+    expect(crossConflicts, 'the held device file is what a supervisor reviews').toEqual([
+      { status: 'open', entry_date: nextDay },
+    ])
     const { rows: days } = await ownerPool().query<{
       entry_date: string; total_actual_seconds: number; over_16h: boolean; over_24h: boolean;
     }>(

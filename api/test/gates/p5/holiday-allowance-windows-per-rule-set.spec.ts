@@ -168,6 +168,15 @@ describe('PD-562 follow-up · holiday_allowance prices each PH day under the rul
     )
     await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
 
+    // PD-673 R10 (and the public-holiday allowance working off zero records): nobody WORKED
+    // these days, so they are day STATES — absence, rest, public holiday — and an unworked day
+    // has no `attendance_record` behind it, so there is no `day_classification` row to read a
+    // rule set from. This file's file-header said "day_classification already splits 26–27 from
+    // 28–30 before payroll ever starts"; after R10 that is no longer where the split lives. The
+    // allowance is priced per date from the roster's holiday days, and the split is visible on
+    // the PAYSLIP lines below, which is the assertion that actually carries this case. What is
+    // pinned here is the R10 consequence, so a regression that resurrects a zero-hour record for
+    // an unworked holiday is visible.
     const { rows: phDays } = await ownerPool().query<{ entry_date: string; rule_set_id: string }>(
       `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, rule_set_id
          FROM day_classification
@@ -175,14 +184,19 @@ describe('PD-562 follow-up · holiday_allowance prices each PH day under the rul
         ORDER BY entry_date`,
       [month.contract.id],
     )
-    expect(phDays.map((row) => row.entry_date)).toEqual(REAL_PH_DAYS)
     expect(
-      phDays.filter((row) => row.rule_set_id === early.ruleSetId).map((row) => row.entry_date),
-      'the boundary splits the 4 real PH days 2/2, not 0/4 or 4/0',
-    ).toEqual(['2026-05-26', '2026-05-27'])
+      phDays.map((row) => row.entry_date),
+      'R10 — an unworked public holiday is a day state, so it produces no classification row',
+    ).toEqual([])
+    const { rows: phRecords } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = ANY($2::date[])`,
+      [month.contract.id, REAL_PH_DAYS],
+    )
     expect(
-      phDays.filter((row) => row.rule_set_id === late.ruleSetId).map((row) => row.entry_date),
-    ).toEqual(['2026-05-28', '2026-05-30'])
+      phRecords[0]?.n,
+      'R10 — the day state is not a record: nothing is stored for a holiday nobody worked',
+    ).toBe('0')
 
     const period = await seedAccountingPeriodFixture({
       departmentId: month.department.id,

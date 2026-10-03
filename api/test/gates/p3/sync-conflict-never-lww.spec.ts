@@ -265,7 +265,9 @@ describe(
           label: string,
           sql: string,
           params: readonly unknown[],
+          before?: readonly [string, readonly unknown[]],
         ): Promise<void> {
+          if (before) await ownerPool().query(before[0], before[1] as unknown[])
           await ownerPool().query(sql, params as unknown[])
           expectedVersion += 1
           expect(await readVersion(record.id), `${label} must bump version to ${expectedVersion}`).toBe(
@@ -316,11 +318,32 @@ describe(
           'entry_date',
           'UPDATE attendance_record SET entry_date = $2::date WHERE id = $1',
           [record.id, dateOf(JULY, 11)],
+          // PD-673 R1: the day's SEGMENT follows the day. `attendance_record_has_effective_segment`
+          // is a constraint trigger, so it fires on this UPDATE as well as on the INSERT — a
+          // record moved onto a day with no segment behind it is refused. The segment is
+          // re-dated first, in its own statement, so `attendance_record_touch` still sees
+          // exactly one attendance_record change and the version moves by one.
+          [
+            `UPDATE punch_pair SET entry_date = $2::date
+              WHERE person_id = (SELECT person_id FROM attendance_record WHERE id = $1)
+                AND entry_date = $3::date AND superseded_by_pair_id IS NULL`,
+            [record.id, dateOf(JULY, 11), dateOf(JULY, 10)],
+          ],
         )
         await bumpAndCheck(
           'employment_contract_id',
           'UPDATE attendance_record SET employment_contract_id = $2 WHERE id = $1',
           [record.id, contract2.id],
+          // PD-673 R1 again, the other half of the same rule: the segment belongs to the day OF
+          // this person ON this contract, so re-pointing the record at another contract would
+          // leave the segment behind and `attendance_record_has_effective_segment` would refuse
+          // the UPDATE. The segment travels with the record, as it must.
+          [
+            `UPDATE punch_pair SET employment_contract_id = $2
+              WHERE person_id = (SELECT person_id FROM attendance_record WHERE id = $1)
+                AND superseded_by_pair_id IS NULL`,
+            [record.id, contract2.id],
+          ],
         )
 
         // SEVEN statements for SIX source columns, on purpose: device_seconds and source_flag,
@@ -435,13 +458,28 @@ describe(
             const contract = await seedCoveredContract(JULY, 8)
             const entryDate = dateOf(JULY, 15)
 
+            // PD-673 R7: the command below is a from-to, and R7 refuses a from-to over DEVICE
+            // evidence with 409 «استخدم T-6» — which would land before the `expected_version`
+            // check this case is about (`sync.service.ts` decides the version first for every
+            // payload shape, so the subject needs a day that does not trip the R7 gate first).
+            // A TYPED day is what a from-to may supersede, which is the route that carries the
+            // never-LWW subject.
+            const { agent, userAccountId } = await app.asStaff()
             const record = await seedAttendanceRecordFixture({
               employmentContractId: contract.contractId,
               departmentId: contract.departmentId,
               entryDate,
               deviceSeconds: 28_800,
               payableSeconds: 28_800,
-              sourceFlag: 'آلي',
+              sourceFlag: 'يدوي',
+              segments: [
+                {
+                  inAt: ammanInstant(entryDate, '08:00'),
+                  outAt: ammanInstant(entryDate, '16:00'),
+                  origin: 'supervisor_typed',
+                  acceptedBy: userAccountId,
+                },
+              ],
             })
             expect(record.version, 'INSERT starts at 1 (0301:91)').toBe(1)
 
@@ -506,7 +544,6 @@ describe(
             }
             const requestBody: SyncOutboxInput = { device_client_id: device.id, commands: [command] }
 
-            const agent: Agent = (await app.asStaff()).agent
 
             // ---- FIRST REPLY: a genuinely new key, raising a conflict. ----
             const response = await agent.post('/api/sync/outbox').send(requestBody)

@@ -209,6 +209,42 @@ async function seedTwoGeoSites(): Promise<{
   return { org, lookups, shidiya: shidiya.id, attarat: attarat.id }
 }
 
+/** The next calendar day, so a window that crosses midnight is still a real instant. */
+function nextDay(iso: string): string {
+  return new Date(new Date(`${iso}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * R1/R5: a `supervisor_typed` segment has to name the supervisor who accepted it, and `1150`
+ * refuses it otherwise. This file seeds days straight from `manual_in_at`/`manual_out_at` (all
+ * TYPED) and has no HTTP app to create a session user, so it names one here — the same
+ * staff-`user_account` floor every other fixture uses.
+ */
+async function staffAcceptorFor(contractId: string): Promise<string> {
+  const { rows: ent } = await ownerPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM employment_contract WHERE id = $1',
+    [contractId],
+  )
+  const legalEntityId = ent[0]?.legal_entity_id
+  if (!legalEntityId) throw new Error(`no employment_contract ${contractId} to accept a typed segment for`)
+  const { rows: existing } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+    [legalEntityId],
+  )
+  const found = existing[0]?.id
+  if (found) return found
+  const id = `FALACPT${contractId.slice(-8)}`
+  await ownerPool().query(
+    // `legal_entity_id` is what `insertSegments` filters on to find a default acceptor, so a
+    // user without it does not satisfy the lookup.
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by, legal_entity_id)
+     VALUES ($1, 'staff', $2, $2, 'active', 'fal-c2-fixture', $3)
+     ON CONFLICT (id) DO NOTHING`,
+    [id, `fal-c2-acceptor-${contractId.slice(-8).toLowerCase()}`, legalEntityId],
+  )
+  return id
+}
+
 describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the records layer (P3-FAL-C3; PD-229, PD-231, PD-232, PD-228, PD-235, PD-236, PD-276)', () => {
   describe('1. the negative fold is REFUSED, 409 PayableWentNegative, before the GUC is set (PD-229)', () => {
     it('a correction folding the base below zero: DomainError with the crossing adjustment named; payable_seconds untouched; the guard trigger still armed afterwards', async () => {
@@ -463,6 +499,12 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         entryDate: day1,
         deviceSeconds: seventeen,
         payableSeconds: seventeen,
+        // PD-673 R1/R7: one person's day is a SEQUENCE and 1151 refuses two effective segments
+        // on the same minutes. Two 17 h contracts are not an overlap — they are a 34 h day laid
+        // out back to back, which is what R1 makes of it. The entity-scoping this case is about
+        // is untouched: entity 1 still sees A alone.
+        manualInAt: ammanInstant(day1, '06:00'),
+        manualOutAt: ammanInstant(day1, '23:00'),
       })
       const recordB1 = await seedAttendanceRecordFixture({
         employmentContractId: world.contractB,
@@ -470,6 +512,9 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         entryDate: day1,
         deviceSeconds: seventeen,
         payableSeconds: seventeen,
+        manualInAt: ammanInstant(day1, '23:00'),
+        manualOutAt: ammanInstant(nextDay(day1), '16:00'),
+        acceptedBy: await staffAcceptorFor(world.contractB),
       })
       await moveRecordToEntity(recordB1.id, second.id)
 
@@ -491,6 +536,12 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         entryDate: day2,
         deviceSeconds: seventeen,
         payableSeconds: seventeen,
+        // R1/R7: B's day-1 window crosses midnight and ends 16:00 on day 2, so day 2 starts
+        // AFTER it. One person's day is a sequence and 1151 refuses the overlap; the
+        // entity-scoping this case is about is untouched.
+        manualInAt: ammanInstant(day2, '16:00'),
+        manualOutAt: ammanInstant(nextDay(day2), '09:00'),
+        acceptedBy: await staffAcceptorFor(world.contractB),
       })
       await moveRecordToEntity(recordB2.id, second.id)
       expect(await alerts.personDay(world.personId, day2, world.entityOneId), 'entity 1 has no record on day 2').toEqual([])
@@ -502,6 +553,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
 
     it('geographic(): the candidate read is entity-scoped — a 41-minute hop onto a foreign entity\'s site is insufficient_records for each entity, never implausible (PD-231/PD-232)', async () => {
       const world = await seedSplitPerson(true)
+      const acceptedBy = await staffAcceptorFor(world.contractA)
       const entryDate = '2026-08-19'
       const [siteAId, siteBId] = [world.siteA, world.siteB].toSorted()
       await ownerPool().query(
@@ -514,8 +566,12 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId: world.departmentId,
         entryDate,
         sourceFlag: 'يدوي',
+        // The HOP is the gap between consecutive `in_at`, so the records are SHORT and the hop
+        // is 41 minutes of real gap. Eight-hour records would have to overlap to be 41 minutes
+        // apart, and R7 refuses that; the subject here is the travel gap, not the duration.
         manualInAt: ammanInstant(entryDate, '06:00'),
-        manualOutAt: ammanInstant(entryDate, '14:00'),
+        manualOutAt: ammanInstant(entryDate, '06:10'),
+        acceptedBy,
       })
       const recordB = await seedAttendanceRecordFixture({
         employmentContractId: world.contractB,
@@ -523,7 +579,8 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         entryDate,
         sourceFlag: 'يدوي',
         manualInAt: ammanInstant(entryDate, '06:41'),
-        manualOutAt: ammanInstant(entryDate, '14:41'),
+        manualOutAt: ammanInstant(entryDate, '06:51'),
+        acceptedBy: await staffAcceptorFor(world.contractB),
       })
       await moveRecordToEntity(recordB.id, second.id)
 
@@ -629,9 +686,12 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
           manualInAt: ammanInstant(entryDate, inTime),
           manualOutAt: ammanInstant(entryDate, outTime),
         })
-      await seedAt(c1.id, '06:00', '14:00')
-      const second = await seedAt(c2.id, '06:20', '14:20')
-      const third = await seedAt(c3.id, '06:41', '14:41')
+      // The verdict is decided by the GAP between consecutive `in_at` (20 min, then 21 min), so
+      // the records stay short and disjoint. Same-site 06:00→06:20 is fine; 06:20→06:41 across
+      // sites is 21 minutes against a 148-minute minimum, which is the implausible one.
+      await seedAt(c1.id, '06:00', '06:10')
+      const second = await seedAt(c2.id, '06:20', '06:30')
+      const third = await seedAt(c3.id, '06:41', '06:51')
 
       const outcome = await createAlertsService().geographic(person.id, entryDate, await defaultLegalEntityId())
       expect(outcome.verdict, 'PD-236 — the first implausible CONSECUTIVE pair, not the earliest pair\'s same_site').toBe('implausible')

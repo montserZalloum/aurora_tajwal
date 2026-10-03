@@ -184,6 +184,36 @@ async function withLegacyGate<T>(day: string, run: () => Promise<T>): Promise<T>
   }
 }
 
+
+/**
+ * R1/R5: a segment the fixture derives from `manual_in_at`/`manual_out_at` is `supervisor_typed`
+ * and has to name the supervisor who accepted it, and `1150` refuses it otherwise. Cases that
+ * seed such a day before `app.asStaff()` has run create their own staff floor here — with a
+ * `legal_entity_id`, because that is the column `insertSegments` filters on for its default.
+ */
+async function staffAcceptorFor(contractId: string): Promise<string> {
+  const { rows: ent } = await ownerPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM employment_contract WHERE id = $1',
+    [contractId],
+  )
+  const legalEntityId = ent[0]?.legal_entity_id
+  if (!legalEntityId) throw new Error(`no employment_contract ${contractId} to accept a typed segment for`)
+  const { rows: existing } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+    [legalEntityId],
+  )
+  const found = existing[0]?.id
+  if (found) return found
+  const id = `MWRACPT${contractId.slice(-8)}`
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by, legal_entity_id)
+     VALUES ($1, 'staff', $2, $2, 'active', 'manual-write-rules-fixture', $3)
+     ON CONFLICT (id) DO NOTHING`,
+    [id, `mwr-acceptor-${contractId.slice(-8).toLowerCase()}`, legalEntityId],
+  )
+  return id
+}
+
 async function seedTypedSegment(
   personId: string,
   contractId: string,
@@ -519,26 +549,32 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     expect((overlap.body as WriteBody).code).toBe('AttendanceOverlap')
     expect(await countRecords(world.contractBId, ENTRY_DATE)).toBe(0)
 
-    // A record with no interval to overlap still counts its payable hours toward the person's
-    // shared day total across both contracts. PD-673 R1/D5: the product no longer writes such
-    // a row — an attended day is segments now — but the DAY-SUM over that shape is exactly
-    // what the backfill-era rows still do, so the row is built LEGACY (§19): at a day the
-    // cut-over has not reached, which is the only shape in which `times_unknown = true` is a
-    // fact rather than a request 1150's `attendance_record_refuses_times_unknown` refuses.
+    // A person-day over 24 h is NOT an overlap — it is a long day laid out in SEQUENCE
+    // (R1/R7, ruling 2), and 1151 refuses two effective segments on the same minutes. So
+    // contract A holds 06:00→19:00 and the write below claims 19:00→07:00 the next day: 25 h
+    // across the two contracts, no two segments sharing a minute.
+    //
+    // This half used to build a `times_unknown` row under `withLegacyGate` — a day the cut-over
+    // had not reached. The cut-over is immediate (`segments_required_from = 2000-01-01`), so no
+    // such day exists: the shape is gone, and `withLegacyGate` would only be asserting a fiction.
+    // A >24 h person-day is reachable through segments, which is what this now proves.
     const totalsDate = '2026-08-25'
-    await withLegacyGate('2026-08-27', () =>
-      seedAttendanceRecordFixture({
-        employmentContractId: world.contractAId,
-        departmentId: world.departmentId,
-        entryDate: totalsDate,
-        deviceSeconds: 13 * HOUR,
-        payableSeconds: 13 * HOUR,
-      }),
-    )
+    const totalsAcceptor = await staffAcceptorFor(world.contractAId)
+    await seedAttendanceRecordFixture({
+      employmentContractId: world.contractAId,
+      departmentId: world.departmentId,
+      entryDate: totalsDate,
+      deviceSeconds: 13 * HOUR,
+      payableSeconds: 13 * HOUR,
+      sourceFlag: 'يدوي',
+      manualInAt: `${totalsDate}T06:00:00+03:00`,
+      manualOutAt: `${totalsDate}T19:00:00+03:00`,
+      acceptedBy: totalsAcceptor,
+    })
     const overDay = await agent.post('/api/attendance/manual').send({
       contract_id: world.contractBId,
       entry_date: totalsDate,
-      segments: [{ in_at: '05:00', out_at: '17:00' }],
+      segments: [{ in_at: '19:00', out_at: '07:00' }],
       reason_code_id: reasonCodeId,
     })
     expect(overDay.status, overDay.text).toBe(422)
@@ -768,7 +804,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     // refused with `DeviceSegmentExists` first, which would mask the thing THIS half of the
     // case exists to prove: that another record's MANUAL interval on another contract still
     // counts as a correction overlap. Each half of the fixture now trips exactly one rule.
-    await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-27', '2026-08-27T18:00:00+03:00', '2026-08-27T20:00:00+03:00')
+    const contractAPair = await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-27', '2026-08-27T18:00:00+03:00', '2026-08-27T20:00:00+03:00')
     const manual = await seedAttendanceRecordFixture({
       employmentContractId: world.contractBId,
       departmentId: world.departmentId,
@@ -779,17 +815,11 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       manualInAt: '2026-08-27T15:00:00+03:00',
       manualOutAt: '2026-08-27T18:00:00+03:00',
     })
-    // PD-673 R1/D5: a record whose hours are a MANUAL interval still needs an effective segment
-    // of its own on that day. 15:30–18:00 is inside the record's own clock, and it is placed
-    // there rather than at 15:00 for one reason: the read orders candidates by `in_at, contract_id`
-    // (`manual-write-rules.ts:344`), and a segment starting at the same instant as the record's
-    // manual interval would be a coin toss for `LIMIT 1`. Starting half an hour later keeps the
-    // RECORD the answer this case asserts, and keeps clear of contract A's 18:00–20:00 device
-    // pair so 1151's no-overlap constraint holds.
-    await seedTypedSegment(
-      world.personId, world.contractBId, '2026-08-27',
-      '2026-08-27T15:30:00+03:00', '2026-08-27T18:00:00+03:00',
-    )
+    // PD-673 R1/D5 needs no second segment here: the record's own `manual_in_at`/`manual_out_at`
+    // already derive its `supervisor_typed` segment, so 1151's `attendance_record_has_effective_segment`
+    // is satisfied by 15:00–18:00 itself. A second, narrower segment on the same day would
+    // overlap that one and 1151's exclusion constraint would refuse the fixture — the other
+    // lane's helper is for records whose hours are NOT already an interval.
     const manualTarget = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
       departmentId: world.departmentId,
@@ -798,9 +828,10 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       payableSeconds: 8 * HOUR,
       sourceFlag: 'آلي',
       // PD-673 R1: the device pair this case seeded for contract A on this day (18:00→20:00)
-      // is the record's segment. A derived 12:00→20:00 window would overlap it and 1151's
-      // exclusion constraint would refuse the fixture rather than the write under test.
-      segments: false,
+      // IS this record's segment, so the record points at that pair rather than deriving a
+      // window of its own. A derived 12:00→20:00 window would overlap it and 1151's exclusion
+      // constraint would refuse the fixture rather than the write under test.
+      punchPairId: contractAPair,
     })
     const manualOverlap = await agent.put(`/api/attendance/${manualTarget.id}`).send({
       kind: 'repair', in_at: '08:30', out_at: '16:30', reason_code_id: reasonCodeId,
@@ -825,6 +856,14 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     // prove is still counted. The corrected day therefore carries a record with hours but no
     // DEVICE interval, which is what leaves the next-day pair as the only device candidate.
     await seedAutomaticPair(world.personId, world.siteId, world.contractAId, '2026-08-29', '2026-08-29T00:00:00+03:00', '2026-08-29T03:00:00+03:00')
+    // PD-673 R1/D5: …and it does need an effective segment, or the schema refuses to hold the
+    // day at all. 02:00–04:00 is placed BEFORE the correction's own hours (08:00 → 00:30) for
+    // exactly the reason the device pair is absent: a segment the correction reaches would be
+    // ordered first and become the answer, and the answer this case wants is the 08-29 pair.
+    await seedTypedSegment(
+      world.personId, world.contractAId, '2026-08-28',
+      '2026-08-28T02:00:00+03:00', '2026-08-28T04:00:00+03:00',
+    )
     const target = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
       departmentId: world.departmentId,
@@ -837,14 +876,6 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       // 2026-08-29 pair above is the NEXT day's evidence this case exists to reach.
       segments: false,
     })
-    // PD-673 R1/D5: …and it does need an effective segment, or the schema refuses to hold the
-    // day at all. 02:00–04:00 is placed BEFORE the correction's own hours (08:00 → 00:30) for
-    // exactly the reason the device pair is absent: a segment the correction reaches would be
-    // ordered first and become the answer, and the answer this case wants is the 08-29 pair.
-    await seedTypedSegment(
-      world.personId, world.contractAId, '2026-08-28',
-      '2026-08-28T02:00:00+03:00', '2026-08-28T04:00:00+03:00',
-    )
     const { agent } = await app.asStaff()
     const response = await agent.put(`/api/attendance/${target.id}`).send({
       kind: 'repair', in_at: '08:00', out_at: '00:30', reason_code_id: reasonCodeId,

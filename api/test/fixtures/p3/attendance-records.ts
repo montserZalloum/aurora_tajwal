@@ -303,10 +303,10 @@ async function insertSegments(
          (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
           out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
           origin, confidence, person_id, employment_contract_id, note, created_by,
-          accepted_by, accepted_at, suggested_in_at, suggested_out_at)
+          accepted_by, accepted_at, suggested_in_at, suggested_out_at, held_by_item_id)
        VALUES ($1, $2, NULL, NULL, NULL, NULL, $3::timestamptz, $4::timestamptz, $5::date, $6,
                $7, $8, $9, $10, $11, $12, $13, $14, $15::timestamptz,
-               $16::timestamptz, $17::timestamptz)
+               $16::timestamptz, $17::timestamptz, $18::text)
        ON CONFLICT (id) DO NOTHING`,
       [
         pairId,
@@ -328,9 +328,11 @@ async function insertSegments(
         accepted ? `${entryDate}T21:00:00+03:00` : null,
         segment.suggestedInAt ?? null,
         segment.suggestedOutAt ?? null,
+        // R3: a HELD segment is kept but never summed, so it contributes no seconds here.
+        segment.heldByItemId ?? null,
       ],
     )
-    effectiveSeconds += durationSeconds
+    if (!segment.heldByItemId) effectiveSeconds += durationSeconds
     pairIds.push(pairId)
   }
   return { effectiveSeconds, pairIds }
@@ -374,6 +376,16 @@ export type AttendanceSegmentFixture = {
   note?: string | null
   /** Names the accepting supervisor. Defaults to a staff `user_account` of the legal entity. */
   acceptedBy?: string | null
+  /**
+   * R7: a segment that overlaps an effective segment of the same person is stored HELD — kept,
+   * never counted, never summed (R2/R3) — and names the open `segment_conflict` item that owns
+   * the review. It is also the ONE way a witness can plant an overlapping segment, because
+   * 1151's exclusion refuses two overlapping EFFECTIVE segments and has no test escape.
+   *
+   * A held segment contributes NOTHING to `device_seconds` (R3 sums effective segments only),
+   * so naming one here never moves the money.
+   */
+  heldByItemId?: string | null
 }
 
 export type AttendanceRecordFixture = {
@@ -408,6 +420,13 @@ export type AttendanceRecordFixture = {
 }
 
 export type SeedAttendanceRecordOptions = {
+  /**
+   * R1/R5: names the supervisor who accepted a segment the fixture DERIVED from a length or
+   * from `manual_in_at`/`manual_out_at`. Those arms are `supervisor_typed`, and `1150` refuses a
+   * typed segment that names no accepting user — so a spec that seeds such a day and has no staff
+   * `user_account` of its own passes one here instead of discovering the CHECK at COMMIT.
+   */
+  acceptedBy?: string | null
   /**
    * REQUIRED — see the deviation note in the doc comment. Everything else about who and
    * where is read off this row.
@@ -605,7 +624,7 @@ export async function seedAttendanceRecordFixture(
     segments = options.segments
   } else if (segmentSeconds !== undefined && segmentSeconds > 0) {
     const { inAt, outAt } = derivedSegmentInstants(options.entryDate, segmentSeconds)
-    segments = [{ inAt, outAt, origin: 'supervisor_typed' }]
+    segments = [{ inAt, outAt, origin: 'supervisor_typed', acceptedBy: options.acceptedBy ?? null }]
   } else if (timesUnknown) {
     // A totals-only witness is exactly what R4 retires; it is kept reachable through this
     // branch alone, and only because the legacy negative probes need it.
@@ -615,7 +634,7 @@ export async function seedAttendanceRecordFixture(
     // the same two instants the pair holds, so the derived segment is exactly them — not a
     // second window beside them. Deriving an independent one would be a fixture inventing
     // evidence at a time the caller did not type.
-    segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed' }]
+    segments = [{ inAt: manualInAt, outAt: manualOutAt, origin: 'supervisor_typed', acceptedBy: options.acceptedBy ?? null }]
   } else {
     // A CALLER THAT NAMED NO HOURS GETS A REAL DAY (PD-673 R1, owner ruling 1).
     //
@@ -658,7 +677,11 @@ export async function seedAttendanceRecordFixture(
   const segmentSecondsTotal = segments === false
     ? null
     : segments.reduce(
-        (total, segment) => total + Math.round((new Date(segment.outAt).getTime() - new Date(segment.inAt).getTime()) / 1000),
+        // R3 sums EFFECTIVE segments only, and R7's held segment is the one that is kept without
+        // being counted — so a witness that plants a conflicting overlap does not move the money.
+        (total, segment) => total + (segment.heldByItemId
+          ? 0
+          : Math.round((new Date(segment.outAt).getTime() - new Date(segment.inAt).getTime()) / 1000)),
         0,
       )
   // R3: `device_seconds` IS the Σ of effective segments. A caller that named an explicit
@@ -1039,6 +1062,17 @@ export async function seedAttendanceMonthFixture(
   const inAts: string[] = []
   const outAts: string[] = []
   const durationSecondsColumn: number[] = []
+  // R1 + `1151`'s `punch_pair_effective_segments_do_not_overlap`: one person's day is a
+  // SEQUENCE, and every derived window ends at the same clock — so a person holding two
+  // contracts (ordinary: an addendum, a split contract, the `over_16h_person_day` case) used to
+  // place both segments on the same minutes and be refused by the exclusion constraint, and by
+  // `punch_pair_one_manual_per_person_start` before that. The caller cannot say «after whatever I
+  // already have» because it cannot know what that is, so the INSERT below SEQUENCES the derived
+  // windows per person and day: each is placed after the last effective segment of that
+  // person-day, keeping the caller's LENGTH and moving only where the day places it.
+  // `device_seconds` is the Σ of the lengths, so no money moves. It is done IN SQL, over both
+  // the rows already committed and the earlier rows of this same batch, because that is one
+  // statement for 14,136 rows and it cannot miss a case a key-by-key loop in JS would.
   for (const contract of contracts) {
     for (const day of days) {
       const entryDate = dateOf(options.period, day)
@@ -1077,17 +1111,58 @@ export async function seedAttendanceMonthFixture(
     // needs no acceptor (1150:154-160 asks `accepted_by` of the two human origins only).
     if (secondsPerDay > 0) {
       await client.query(
-        `INSERT INTO punch_pair
+        // R1/R7 — SEQUENCE the derived windows per (person, entry_date). `anchor` is where this
+        // row's window has to start: its own derived IN, moved past (a) the last effective
+        // segment the person already has on that day and (b) the OUT of every EARLIER row of this
+        // same batch on that day, taken in pair_id order. The window's LENGTH is untouched, so
+        // `duration_seconds` and the record's `device_seconds` are still the caller's figure.
+        //
+        // This is the one place the batch helper sequences, and it is in SQL because the batch can
+        // be 14,136 rows: a per-row lookup would make the fixture measure itself. Doing it here
+        // also covers the case a loop in the caller cannot express — a person's SECOND contract
+        // seeded by a LATER call (`seedPayrollMonthFixture` per contract), whose windows have to
+        // follow the first call's committed ones, which is what `punch_pair_one_manual_per_person_start`
+        // and `punch_pair_effective_segments_do_not_overlap` were both refusing.
+        `WITH batch AS (
+           SELECT s.*, row_number() OVER (
+                    PARTITION BY s.person_id, s.entry_date ORDER BY s.pair_id) AS seq
+             FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
+                         $7::timestamptz[], $8::int[])
+                  AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
+                       duration)
+         ),
+         anchored AS (
+           SELECT b.*,
+                  GREATEST(
+                    b.in_at::timestamptz,
+                    COALESCE(existing.last_out_at, b.in_at::timestamptz),
+                    COALESCE(
+                      (SELECT max(p2.out_at)
+                         FROM batch p2
+                        WHERE p2.person_id = b.person_id
+                          AND p2.entry_date = b.entry_date
+                          AND p2.seq < b.seq),
+                      b.in_at::timestamptz)) AS anchor
+             FROM batch b
+             LEFT JOIN LATERAL (
+               SELECT max(p.out_at) AS last_out_at
+                 FROM punch_pair p
+                WHERE p.person_id = b.person_id
+                  AND p.entry_date = b.entry_date
+                  AND p.superseded_by_pair_id IS NULL
+                  AND p.held_by_item_id IS NULL
+                  AND p.out_at IS NOT NULL
+             ) existing ON TRUE
+         )
+         INSERT INTO punch_pair
            (id, legal_entity_id, in_event_id, in_event_punched_at, out_event_id,
             out_event_punched_at, in_at, out_at, entry_date, duration_seconds, pairing_method,
             origin, confidence, person_id, employment_contract_id, created_by)
-         SELECT s.pair_id, s.legal_entity_id, NULL, NULL, NULL, NULL,
-                s.in_at::timestamptz, s.out_at::timestamptz, s.entry_date::date, s.duration,
-                'state_machine', 'device', 'machine', s.person_id, s.contract_id, $9::text
-           FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::date[], $6::timestamptz[],
-                       $7::timestamptz[], $8::int[])
-                AS s(pair_id, legal_entity_id, person_id, contract_id, entry_date, in_at, out_at,
-                     duration)
+         SELECT a.pair_id, a.legal_entity_id, NULL, NULL, NULL, NULL,
+                a.anchor, a.anchor + make_interval(secs => a.duration),
+                a.entry_date::date, a.duration,
+                'state_machine', 'device', 'machine', a.person_id, a.contract_id, $9::text
+           FROM anchored a
          ON CONFLICT (id) DO NOTHING`,
         [
           pairIds,

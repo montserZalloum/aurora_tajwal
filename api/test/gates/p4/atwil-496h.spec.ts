@@ -124,6 +124,10 @@ describe('atwil-496h · two contracts of 8 h/day through the runner', () => {
     expect(personDays[0]?.n).toBe('31')
     expect(personDays[0]?.statutory).toBe(String(248 * HOUR))
     expect(personDays[0]?.over16, '16 h is not > 16 h').toBe(false)
-    expect(personDays[0]?.kind).toBe('day_sum_only')
+    // PD-673 R1 + PD-198/PD-240/PD-661 L4: every attended day is segment-backed since the
+    // cut-over (2000-01-01), so the person-day layer always runs the interval check. The day-sum
+    // fallback is legacy-only and unreachable for any row the product can now write; it stays in
+    // the code until WS-G drops it, so nothing here is asserting the branch is gone.
+    expect(personDays[0]?.kind).toBe('time_overlap')
   })
 })
