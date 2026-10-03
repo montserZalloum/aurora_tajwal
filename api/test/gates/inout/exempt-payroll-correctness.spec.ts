@@ -686,64 +686,21 @@ async function seedSegments(
   spans: Array<{ contractId: string; from: number; to: number; entryDate?: string }>,
 ): Promise<void> {
   const day = '2026-05-14'
-  // The month fixtures already gave this person a segment on `day`, and these spans are meant
-  // to BE the day. R2: nothing is deleted — what is displaced is SUPERSEDED onto the span that
-  // replaced it, which is the same move a from-to correction makes. It has to be a supersede and
-  // not a hold, because `punch_pair_one_manual_per_person_start` covers
-  // `(person_id, entry_date, in_at) WHERE in_event_id IS NULL AND superseded_by_pair_id IS NULL`:
-  // a HELD pair is still in that index, and so is any effective one.
-  const displaced = await ownerPool().query<{ id: string }>(
-    `SELECT id FROM punch_pair
-      WHERE person_id = $1 AND entry_date = $2::date
-        AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL
-        AND out_at IS NOT NULL`,
-    [personId, day],
-  )
-  const spanIds = spans.map((span) => `wsx2-seg-${span.contractId}-${pad2(span.from)}`)
-  // Two constraints pull in opposite directions, so the spans land in three steps:
-  // `punch_pair_one_manual_per_person_start` is a plain (NOT deferrable) unique index, so the
-  // displaced pairs must LEAVE it before a span can share their start; and
-  // `punch_pair_superseded_by_pair_id_fkey` means a replacement must EXIST before it can be
-  // named. So each span is inserted at a parking instant, the displaced pairs are superseded onto
-  // the first of them, and only then are the spans moved to the clocks the case is about. The
-  // net result is the move a from-to correction makes — nothing deleted, both sides readable.
-  // Parked on a real window — `punch_pair_duration_is_exact` wants duration = out - in — and
-  // staggered by index, because the parking starts are subject to the same unique index.
-  let parkedOffset = 0
-  for (const [index, span] of spans.entries()) {
-    const seconds = (span.to - span.from) * 3600
-    // Cumulative, not per-index: 1151's exclusion runs over the parked windows too, so each one
-    // has to start where the last ended, not a fixed hour later.
-    const parkedIn = new Date(Date.parse(`${day}T00:00:00+03:00`) + parkedOffset).toISOString()
-    parkedOffset += seconds + 60
+  for (const span of spans) {
     await ownerPool().query(
       `INSERT INTO punch_pair
          (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin,
           person_id, employment_contract_id, held_by_item_id)
-       VALUES ($1, $2::timestamptz, $2::timestamptz + make_interval(secs => $3::int), $4::date,
-               $3::int, 'state_machine', 'device', $5, $6, NULL)
-       ON CONFLICT (id) DO NOTHING`,
-      [spanIds[index]!, parkedIn, seconds, day, personId, span.contractId],
-    )
-  }
-  if (displaced.rows.length > 0 && spanIds.length > 0) {
-    await ownerPool().query(
-      `UPDATE punch_pair SET superseded_by_pair_id = $2::text WHERE id = ANY($1::text[])`,
-      [displaced.rows.map((row) => row.id), spanIds[0]!],
-    )
-  }
-  for (const [index, span] of spans.entries()) {
-    await ownerPool().query(
-      `UPDATE punch_pair
-          SET in_at = $2::timestamptz,
-              out_at = $3::timestamptz,
-              duration_seconds = $4
-        WHERE id = $1`,
+       VALUES ($1, $2::timestamptz, $3::timestamptz, $4::date,
+               EXTRACT(EPOCH FROM ($3::timestamptz - $2::timestamptz))::int,
+               'state_machine', 'device', $5, $6, NULL)`,
       [
-        spanIds[index]!,
+        `wsx2-seg-${span.contractId}-${pad2(span.from)}`,
         `${day}T${pad2(span.from)}:00:00+03`,
         `${day}T${pad2(span.to)}:00:00+03`,
-        (span.to - span.from) * 3600,
+        span.entryDate ?? day,
+        personId,
+        span.contractId,
       ],
     )
   }
