@@ -1151,6 +1151,10 @@ async function applySegmentSet(
     { segments, reason_code_id: reasonCodeId, note, expected_version: current.version },
     writeContext,
     legalEntityId,
+    // PD-654: the import replaces the day's typed segments by hand, so it is the same act the
+    // grid route performs and it answers the same question. `ManualEntryWriteContext` has carried
+    // the scopes since MA-1, so this is a field the caller already had.
+    writeContext.scope,
   )
   return result.record.id
 }

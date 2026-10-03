@@ -102,7 +102,17 @@ export class ManualEntryController {
     @Req() request: HttpRequest,
   ): Promise<PutRecordSegmentsResult> {
     return await notFoundOn404(() =>
-      putRecordSegments(id, body, writeContext(request), requestScope(request).principal.legalEntityId),
+      putRecordSegments(
+        id,
+        body,
+        writeContext(request),
+        requestScope(request).principal.legalEntityId,
+        // PD-654: the writer asks «may this, and under whose authority?» itself. The guard above
+        // is deliberately coarse — it admits EITHER code so a returned station holder is not
+        // refused for lacking the attendance permission — so the day-scoped half of the answer has
+        // to be asked here, where the scopes are.
+        requestScope(request),
+      ),
     )
   }
 

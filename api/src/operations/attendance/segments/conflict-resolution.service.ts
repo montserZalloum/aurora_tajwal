@@ -14,13 +14,13 @@ import {
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
-import { createAuthService, type ScopeContext } from '../../../kernel/iam/index.js'
+import { type ScopeContext } from '../../../kernel/iam/index.js'
 import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
 import { withAttendanceSheetChangeBatch, type WorkflowEditAudit } from '../records/sheet-change-hooks.js'
-import { mayEditViaWorkflow, workflowEditAuditBlock } from '../workflow-edit-authority.js'
+import { authorizeWorkflowEdit, workflowEditAuditBlock } from '../workflow-edit-authority.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
 import { composeFromTo } from '../offline/offline-capture.js'
@@ -1292,31 +1292,28 @@ export async function postAdjustment(
         const fromSeconds = pre.adjustments.at(-1)?.running_seconds.seconds ?? pre.rounding.to.seconds
 
         const adjustmentId = ulid()
-        // PD-654: the RETURNED AUTHORITY for this adjustment, when the caller is here on one.
+        // PD-654, BOTH HALVES OF IT. WS-D1 pointed the paste's bare-number door here instead of
+        // `GridService.adjust`, and that function was the only place the two questions this write
+        // has to answer were both asked:
         //
-        // WS-D1 pointed the paste's bare-number door here instead of `GridService.adjust`, and
-        // that function's `workflowEditAudit` — the one place a returned station holder's
-        // `instance_id`/`cycle` reached the audit trail — stayed behind in the old door. So a
-        // middle station holder returning a sheet to edit a day produced an adjustment row
-        // indistinguishable from one made by anyone else holding the permission.
+        //   1. MAY this principal make the edit at all? (permission, else a returned internal
+        //      approval station, else 403) — `authorizeWorkflowEdit`, which is `authorizeManualEdit`
+        //      verbatim. Dropping it made this a door anyone holding nothing could write through.
+        //   2. WHICH station authorised it? — the grant, stamped on the audit row below.
         //
-        // Resolved HERE rather than passed in, on `manual-entry.service.ts`'s own terms: a
-        // principal that already holds `attendance.adjustment.create` needs no grant and gets no
-        // stamp, so the ordinary privileged caller is byte-identical to before, while the
-        // returned holder's edit now carries the station it came from.
-        const grant: WorkflowEditAudit | null = createAuthService().can(
-          scopeCtx.principal,
-          'attendance.adjustment.create',
-        )
-          ? null
-          : await mayEditViaWorkflow({
-              tx,
-              legalEntityId,
-              contractId: before.employment_contract_id,
-              entryDate: before.entry_date,
-              actorId: writeCtx.actorId,
-              realm: writeCtx.realm,
-            })
+        // Asked in that order, as before. The refusal is main's, byte for byte, because a caller
+        // that was refused here on main must not be able to reach the same write through the door
+        // that replaced it.
+        const grant: WorkflowEditAudit | null = await authorizeWorkflowEdit({
+          tx,
+          principal: scopeCtx.principal,
+          permissionCode: 'attendance.adjustment.create',
+          legalEntityId,
+          contractId: before.employment_contract_id,
+          entryDate: before.entry_date,
+          actorId: writeCtx.actorId,
+          realm: writeCtx.realm,
+        })
         const { rows: inserted } = await tx.query<{ at: Date }>(
           `INSERT INTO attendance_adjustment
              (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note,
@@ -1357,6 +1354,22 @@ export async function postAdjustment(
           reason: writeCtx.reason ?? input.note ?? `adjustment posted: ${input.kind}`,
           reasonCodeId: input.reason_code_id,
           ip: writeCtx.ip ?? null, station: writeCtx.station ?? null, requestId: writeCtx.requestId,
+        })
+
+        // P4-FIX-12a / spec §2.9, and this write was the ONE attendance writer that did not do it.
+        // An R8 adjustment moves `payable_seconds`, so it is an attendance change like any other
+        // and must dispatch the `attendance_change` classification run on THIS transaction — the
+        // same contract, and the same swallowed refusals, as the replace above it (`:1039`) and
+        // `manual-entry.service.ts`. Without it the day kept the classification of the hours it no
+        // longer has, and payroll read a payable nobody had re-derived. A caller arriving through
+        // paste was masked by that service's own blanket dispatch, so the gap was only ever visible
+        // on the DIRECT adjustment route.
+        await attendanceRecordWriteHooks.run({
+          tx,
+          legalEntityId,
+          attendanceRecordIds: [recordId],
+          ctx: writeCtx,
+          reasonCodeId: input.reason_code_id,
         })
 
         return {

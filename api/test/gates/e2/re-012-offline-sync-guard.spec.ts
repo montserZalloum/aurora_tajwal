@@ -203,7 +203,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       reference_slice_id: slice.id,
       attendance_record_id: record.id,
       payload: {
-        kind: 'correction',
+        kind: 'approved_reduction',
         in_at: '08:00',
         out_at: '15:00',
         reason_code_id: reasonCodeId,
@@ -270,7 +270,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
       captured_at: ammanInstant(OPEN_DATE, '19:00'), reference_slice_id: slice.id,
       attendance_record_id: recordId,
       payload: {
-        kind: 'correction', in_at: '08:00', out_at: '15:00',
+        kind: 'approved_reduction', in_at: '08:00', out_at: '15:00',
         reason_code_id: reasonCodeId, note: null, override_id: null,
         expected_version: (await read())!.version,
       },

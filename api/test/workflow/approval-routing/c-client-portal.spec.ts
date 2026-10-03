@@ -77,8 +77,10 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
     const { rows: versionRows } = await ownerPool().query<{ version: number }>(
       'SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id],
     )
-    const adjusted = await editor.agent.put(`/api/attendance/${world.records[0]!.id}`).send({
-      kind: 'correction', to_seconds: { seconds: 25_200 }, reason_code_id: reasonCodeId,
+    // PD-673 R8: the 28 800 → 25 200 edit is an `approved_reduction` posted to R8's own
+    // endpoint, not the superseded `PUT /attendance/{id}` `to_seconds` arm WS-F removes.
+    const adjusted = await editor.agent.post(`/api/attendance/${world.records[0]!.id}/adjustments`).send({
+      kind: 'approved_reduction', to_seconds: { seconds: 25_200 }, reason_code_id: reasonCodeId,
       note: null, override_id: null, expected_version: versionRows[0]!.version,
     })
     expect(adjusted.status, adjusted.text).toBe(200)

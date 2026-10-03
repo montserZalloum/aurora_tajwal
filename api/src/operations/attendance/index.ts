@@ -645,7 +645,7 @@ export { attendanceRecordWriteHooks } from './records/write-hooks.js'
 export type { AttendanceRecordWriteEvent } from './records/write-hooks.js'
 export { attendanceSheetChangeHooks, publishAttendanceSheetChange, setAttendanceSheetChangeCause, withAttendanceSheetChangeBatch } from './records/sheet-change-hooks.js'
 export type { AttendanceSheetChangeEvent, AttendanceSheetChangeCause, AttendanceSheetKey, WorkflowEditAudit } from './records/sheet-change-hooks.js'
-export { mayEditViaWorkflow, registerWorkflowEditAuthorityResolver } from './workflow-edit-authority.js'
+export { mayEditViaWorkflow, registerWorkflowEditAuthorityResolver, authorizeWorkflowEdit, workflowEditAuditBlock } from './workflow-edit-authority.js'
 export type { WorkflowEditAuthorityRequest, WorkflowEditGrant, WorkflowEditAuthorityResolver } from './workflow-edit-authority.js'
 export {
   classificationRequestHooks,

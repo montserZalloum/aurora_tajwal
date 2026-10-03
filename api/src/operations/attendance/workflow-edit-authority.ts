@@ -1,5 +1,6 @@
+import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
+import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import type { Tx } from '../../platform/db/tx.js'
-import type { ScopeContext } from '../../kernel/iam/index.js'
 import type { WorkflowEditAudit } from './records/sheet-change-hooks.js'
 
 export type WorkflowEditAuthorityRequest = {
@@ -28,6 +29,44 @@ export function mayEditViaWorkflow(
   request: WorkflowEditAuthorityRequest,
 ): Promise<WorkflowEditGrant | null> {
   return resolver ? resolver(request) : Promise.resolve(null)
+}
+
+/** The permission an attendance write may be made on, and the one a returned grant stands in for. */
+export type AttendanceEditPermission =
+  | 'attendance.attendance_record.manage'
+  | 'attendance.adjustment.create'
+
+/**
+ * PD-654: «does this principal get to make this edit, and if so, under whose authority?»
+ *
+ * **THE SAME THREE ANSWERS `manual-entry.service.ts` has always given, in the same order, with the
+ * same refusal** — the permission, else a returned internal approval station, else 403
+ * `PermissionDenied`. It is extracted here rather than written per caller because the WS-D1
+ * refactor split the manual grid's single door into several, and each new door answered only the
+ * RECORD question («is there a grant to stamp?») and silently dropped the AUTHORISATION one. A
+ * principal with neither the permission nor a returned station was therefore able to write through
+ * the new doors — the exact caller `manual-entry.service.ts:105` refuses.
+ *
+ * `can()` is the SAME short-circuit as before, and it is load-bearing in both directions: a
+ * privileged principal is not asked for a grant (so its writes carry no `workflow_edit` block, and
+ * stay byte-identical to main), and a returned holder is not asked for a permission it does not
+ * have. Only the third case throws.
+ */
+export async function authorizeWorkflowEdit(request: {
+  tx: Tx
+  principal: ScopeContext['principal']
+  permissionCode: AttendanceEditPermission
+} & WorkflowEditAuthorityRequest): Promise<WorkflowEditGrant | null> {
+  if (createAuthService().can(request.principal, request.permissionCode)) return null
+  const grant = await mayEditViaWorkflow(request)
+  if (grant) return grant
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.PermissionDenied,
+    status: 403,
+    messageAr: 'ليست لديك صلاحية لهذا الإجراء',
+    messageEn: `this action requires ${request.permissionCode} or an eligible returned internal approval station`,
+    details: { required: [request.permissionCode] },
+  })
 }
 
 /**
