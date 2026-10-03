@@ -16,7 +16,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   afterAll(async () => { await app?.close() })
 
   it('lists and approves the client station through the same daily-sheet instance', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     const sheet = world.sheets[0]!
     const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
       signed_by: null,
@@ -61,7 +61,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('serves the changed-sheet diff and client notification link at the receiving station', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     const sheet = world.sheets[0]!
     const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
       signed_by: null, note: null, route: [world.final.id],
@@ -77,8 +77,10 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
     const { rows: versionRows } = await ownerPool().query<{ version: number }>(
       'SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id],
     )
-    const adjusted = await editor.agent.put(`/api/attendance/${world.records[0]!.id}`).send({
-      kind: 'correction', to_seconds: { seconds: 25_200 }, reason_code_id: reasonCodeId,
+    // PD-673 R8: the 28 800 → 25 200 edit is an `approved_reduction` posted to R8's own
+    // endpoint, not the superseded `PUT /attendance/{id}` `to_seconds` arm WS-F removes.
+    const adjusted = await editor.agent.post(`/api/attendance/${world.records[0]!.id}/adjustments`).send({
+      kind: 'approved_reduction', to_seconds: { seconds: 25_200 }, reason_code_id: reasonCodeId,
       note: null, override_id: null, expected_version: versionRows[0]!.version,
     })
     expect(adjusted.status, adjusted.text).toBe(200)
@@ -110,7 +112,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('batch acts on several client sheets through the same daily-sheet engine', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     for (const sheet of world.sheets) {
       const sign = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
         signed_by: null,
@@ -142,7 +144,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('returns and uses each monthly sheet’s own client station across a chain fork', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     await ownerPool().query('UPDATE approval_chain SET valid_to = $2::date WHERE id = $1', [world.chain.chainId, '2026-09-02'])
     const successor = await seedChainFixture({
       n: 9904,
@@ -199,7 +201,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('refuses direct external reads while the sheet waits at an internal station', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     const route = await configureRoutingChain(world, 9903, [
       { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
       { sequence: 2, stationKind: 'supervisor', roleCode: 'department_head' },
@@ -219,7 +221,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('hides another client’s sheet as 404 on history, approval read, act and reject', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     const sheet = world.sheets[0]!
     const otherClient = await seedOrgFixture({ n: 2 })
     const otherRep = await seedClientRepActor(app, { n: 2, clientId: otherClient.clientId })
@@ -254,7 +256,7 @@ describe('C · external client portal acts on daily-sheet approvals', () => {
   })
 
   it('the delegation realm trigger refuses either cross-realm path into a client_rep station', async () => {
-    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true, attendedSegmentSeconds: 28_800 })
     const staff = await seedStationActor(app, {
       roleCode: 'site_manager',
       scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],

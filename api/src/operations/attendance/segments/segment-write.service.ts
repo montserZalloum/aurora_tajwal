@@ -8,6 +8,8 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
+import { type ScopeContext } from '../../../kernel/iam/index.js'
+import { authorizeWorkflowEdit, workflowEditAuditBlock } from '../workflow-edit-authority.js'
 import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
 import { effectiveSegmentPredicateForDay } from './effective-segments.js'
@@ -71,6 +73,25 @@ export async function putRecordSegments(
   input: PutRecordSegmentsInput,
   writeCtx: WriteContext,
   legalEntityId: string,
+  /**
+   * PD-654: the request's scopes. The writer asks «may this principal make this edit, and under
+   * whose authority?» ITSELF rather than trusting a caller, for two reasons.
+   *
+   * First, the route guard above this is COARSE on purpose — `@RequirePermission('attendance
+   * .adjustment.create', 'workflow.approval.act')` admits either code, because a returned station
+   * holder holds the act permission and a supervisor holds the attendance one, and refusing either
+   * would refuse both. What that guard cannot do is the second half: `workflow.approval.act` is
+   * not a licence to edit EVERY day, it is a licence to act on the sheets in front of you, and
+   * `mayEditViaWorkflow` is what narrows it to the contract-days this principal actually holds a
+   * returned instance for. Main got that narrowing from `GridService.adjust`'s `authorizeManualEdit`;
+   * WS-D1 dropped the call and left only the coarse guard, so any holder of the act permission
+   * could rewrite any day's segments.
+   *
+   * Second, a check that lives in a CALLER is a check the next caller forgets: this function is
+   * reached from the paste apply and from the timesheet import as well as from the route, and the
+   * route was never the only door. Authorization belongs to the act, not to the way in.
+   */
+  scope: ScopeContext,
 ): Promise<PutRecordSegmentsResult> {
   return inTransaction((tx) =>
     withAttendanceSheetChangeBatch(
@@ -86,6 +107,18 @@ export async function putRecordSegments(
         )
         const before = rows[0]
         if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+
+        // PD-654, asked BEFORE anything is written and refused with main's own 403. See `scope`.
+        const grant = await authorizeWorkflowEdit({
+          tx,
+          principal: scope.principal,
+          permissionCode: 'attendance.adjustment.create',
+          legalEntityId,
+          contractId: before.employment_contract_id,
+          entryDate: before.entry_date,
+          actorId: writeCtx.actorId,
+          realm: writeCtx.realm,
+        })
 
         // §2.15, and NOT OPTIONAL. The record now carries a SEGMENT SET, so two supervisors
         // editing the same day is the ordinary collision, not an exotic one — and the loser must
@@ -351,6 +384,9 @@ export async function putRecordSegments(
             superseded_segments: superseded,
             device_seconds: afterRecord.device_seconds,
             payable_seconds: after.payable_seconds.seconds,
+            // PD-654: the returning station that authorised this, when there was one. This row is
+            // the only place that fact survives.
+            ...workflowEditAuditBlock(grant),
           },
           reason: writeCtx.reason ?? input.note ?? 'record segments replaced',
           reasonCodeId: input.reason_code_id,

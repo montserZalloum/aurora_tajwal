@@ -130,10 +130,33 @@ type PortalChangeEventDb = {
 /** Snapshot query rows carry the sheet grouping key; the event contract does not. */
 type PortalChangeSnapshotDb = DailySheetChangeSnapshot & { daily_sheet_id?: string }
 
+/** The contract's own key list, so «project» cannot drift from the schema it projects onto. */
+const CHANGE_SNAPSHOT_KEYS = Object.keys(dailySheetChangeSnapshotSchema.shape) as (keyof DailySheetChangeSnapshot)[]
+
+/**
+ * PD-673 WS-C: a stored change row is EVIDENCE, and evidence carries more than the contract does.
+ *
+ * The sheet-fingerprint material gained a field on this branch — `open_segment_conflict_ids`, one row
+ * per day listing the unresolved `segment_conflict` items behind that worker — and
+ * `sheet-recheck.ts`'s `changedWorkers` stores each side of the diff VERBATIM, because §15's
+ * recheck is a real deliverable and the held ids are the reason a recheck fired at all. The writer
+ * therefore got a field the read never learned, and this strict `parse` was the one place that
+ * noticed: the portal answered 422 `unrecognized_keys: open_segment_conflict_ids` for EVERY changed
+ * sheet, on a field no client is ever entitled to see.
+ *
+ * So this PROJECT rather than parses. The external contract is what the portal serves (PRD §7.3:
+ * a `review_queue_item` id is not client material), and unknown stored material is dropped
+ * instead of refused — a read that fails closed on a field it does not publish turns an internal
+ * fingerprint change into an outage for the client. The internal reader already picks its fields
+ * this same way (`approval.service.ts`'s `changeSnapshot`), so both sides of one event now say the
+ * same thing, and the next fingerprint field cannot break either of them.
+ */
 function portalChangeSnapshot(snapshot: PortalChangeSnapshotDb | null): DailySheetChangeSnapshot | null {
   if (!snapshot) return null
-  const { daily_sheet_id: _dailySheetId, ...contractSnapshot } = snapshot
-  return dailySheetChangeSnapshotSchema.parse(contractSnapshot)
+  const stored = snapshot as unknown as Record<string, unknown>
+  return dailySheetChangeSnapshotSchema.parse(
+    Object.fromEntries(CHANGE_SNAPSHOT_KEYS.map((key) => [key, stored[key]])),
+  )
 }
 
 async function loadPortalChangeEvents(instanceIds: readonly string[]): Promise<Map<string, DailySheetChangeEvent[]>> {

@@ -9,7 +9,7 @@ import { seedChainFixture, type SeedChainStationOption } from '../../fixtures/p6
 export async function seedRoutingWorld(
   app: TestApp,
   dates: string[] = ['2026-09-01'],
-  options: { clientFinal?: boolean; n?: number } = {},
+  options: { clientFinal?: boolean; n?: number; attendedSegmentSeconds?: number } = {},
 ) {
   const n = options.n ?? 1
   const org = await seedOrgFixture({ n })
@@ -35,8 +35,9 @@ export async function seedRoutingWorld(
       // attendance row in every environment must be segment-backed, so a totals-only row is
       // no longer a legal fact to seed — `attendance_record_has_effective_segment` (1150)
       // refuses it. The row this world wants is an 8 h attended day, so it now says WHEN.
-      // Without this the whole approval-routing world fails to seed the moment the gate opens.
-      segmentSeconds: 28_800,
+      // A spec that needs a different attended base (R8/BR-16 paste ceilings) passes
+      // `attendedSegmentSeconds`.
+      segmentSeconds: options.attendedSegmentSeconds ?? 28_800,
     })
     const sheet = await seedDailySheetFixture({
       departmentId: org.openDepartmentId,

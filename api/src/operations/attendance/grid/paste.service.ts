@@ -16,7 +16,7 @@ import {
   type SegmentInput,
   type SourceFlag,
 } from '@tajwal/contracts'
-import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { type ScopeContext } from '../../../kernel/iam/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import {
@@ -748,6 +748,8 @@ async function writeSegmentsForDay(
     reasonCodeId: string
     note: string | null
     legalEntityId: string
+    /** PD-654: the principal whose permission decides whether a grant is even needed. */
+    scope: ScopeContext
   },
   ctx: WriteContext,
 ): Promise<{ recordId: string; payableSeconds: number }> {
@@ -771,6 +773,9 @@ async function writeSegmentsForDay(
   let recordId: string
   let payableSeconds: number
   if (args.existingRecord !== null) {
+    // PD-654 is now asked by the WRITER (`putRecordSegments`), not here — it is the same act
+    // whichever door it arrives through, and a check this file performed would leave the direct
+    // `PUT /attendance/{id}/segments` route unguarded. The scope is the only thing paste owes it.
     const replaced = await putRecordSegments(
       args.existingRecord.id,
       {
@@ -781,6 +786,7 @@ async function writeSegmentsForDay(
       },
       ctx,
       args.legalEntityId,
+      args.scope,
     )
     recordId = replaced.record.id
     payableSeconds = replaced.record.payable_seconds
@@ -1015,6 +1021,7 @@ async function apply(
             reasonCodeId: input.reason_code_id,
             note: input.note,
             legalEntityId: ctx.legalEntityId,
+            scope,
           }, ctx)
           applied.push({
             employment_contract_id: row.employmentContractId,
@@ -1076,6 +1083,7 @@ async function apply(
           reasonCodeId: input.reason_code_id,
           note: input.note,
           legalEntityId: ctx.legalEntityId,
+          scope,
         }, ctx)
         applied.push({
           employment_contract_id: row.employmentContractId,
