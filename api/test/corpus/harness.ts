@@ -2655,11 +2655,24 @@ export function reportUnit(unit: CorpusUnit, diff: DiffResult, extras: ReportExt
         `- ${defect.person_key} ${defect.column_code} (${defect.line_type}, ${defect.measure}): file ${defect.file}, system ${defect.system}, delta ${defect.delta}${claimed}`,
       )
     }
+    // PD-414 ruling 5; T27-C4: this unit's two HAND-WRITTEN rows have no `DATA` grid row
+    // (r14's name is reordered there; r457 is absent) and the unit carries no half-day grid, so
+    // no grid is invented for them and they stay (d) BY DESIGN. The note is printed only while
+    // they are actually among the defects: a reconciliation report that explains a defect it
+    // does not contain is worse than no note, and the set of (d) rows moves as the loader's
+    // shape is corrected (PD-673 R10 drops the typed-zero days, R7 sequences the windows).
     if (unit.ref === '05/shutdown') {
-      lines.push('')
-      lines.push(
-        "- NOTE (PD-414 ruling 5; T27-C4): the two remaining rows are the cycle's HAND-WRITTEN rows — احمد منصور ابراهيم العوضي (`All (Salary)!R14:AF14`, AP14 = (D14/12) × AN14 = 613.3333) and ماجد عبدالكريم عبدربه العبيسات (`All (Salary)!Q457:AK457`, AP457 = (D457/12) × AN457 = 427.0833). Neither has a `DATA` grid row (r14's name is reordered there; r457 is absent), and the unit carries no half-day grid, so no grid is invented for them — they stay (d) by design.",
-      )
+      const handwritten = [
+        'احمد منصور ابراهيم العوضي',
+        'ماجد عبدالكريم عبدربه العبيسات',
+      ] as const
+      const stillThere = handwritten.filter((person) => defects.some((d) => d.person_key === person))
+      if (stillThere.length > 0) {
+        lines.push('')
+        lines.push(
+          `- NOTE (PD-414 ruling 5; T27-C4): ${stillThere.length === 2 ? 'the two' : stillThere.join(' and ')} of the cycle's HAND-WRITTEN rows are still (d) by design — ${stillThere.join(' and ')}. Neither has a \`DATA\` grid row (r14's name is reordered there; r457 is absent), and the unit carries no half-day grid, so no grid is invented for them. Any OTHER (d) row above is a real defect.`,
+        )
+      }
     }
   }
   lines.push('')

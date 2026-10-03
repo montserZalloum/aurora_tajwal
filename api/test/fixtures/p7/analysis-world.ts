@@ -43,6 +43,16 @@ import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
 
 const DIR = fileURLToPath(new URL('.', import.meta.url))
 
+/**
+ * `seedK1StatementRecords` seeds a month of records so the reconciliation statement has days to
+ * reconcile against, then rewrites each day to the statement's own hours — the segment included,
+ * because R3 makes `device_seconds` the Σ of the effective segments and a record that claims
+ * hours its evidence does not contain is the defect this branch is here to remove. The seed
+ * length is therefore only ever a placeholder: it exists so `seedAttendanceMonthFixture` has a
+ * non-zero length to write, and it is overwritten in the same transaction.
+ */
+const STATEMENT_PLACEHOLDER_SECONDS = 8 * 60 * 60
+
 /** Read one committed fixture under `api/test/fixtures/p7/`. */
 export function readP7Fixture<T>(name: string): T {
   return JSON.parse(readFileSync(`${DIR}${name}`, 'utf8')) as T
@@ -539,7 +549,14 @@ export async function seedK1StatementRecords(options: {
   await seedAttendanceMonthFixture({
     contractIds,
     period: options.period,
-    secondsPerDay: 0,
+    // PD-673 R1: a record with `secondsPerDay: 0` is a row with no segment behind it, which
+    // `attendance_record_has_effective_segment` refuses at COMMIT since the cut-over. The ROWS
+    // are the point of this helper — the statement's days have to exist to be reconciled — so
+    // they are seeded with a real segment and the per-day length is corrected to the statement's
+    // own hours in the transaction below, which also rewrites the segment. A placeholder length
+    // here is not left in the data: R3 says `device_seconds` IS the Σ of the effective segments,
+    // and the UPDATE keeps those two the same number.
+    secondsPerDay: STATEMENT_PLACEHOLDER_SECONDS,
     days,
     payable: true,
   })
@@ -572,7 +589,7 @@ export async function seedK1StatementRecords(options: {
     bucket.push(record)
     recordsByContract.set(record.employment_contract_id, bucket)
   }
-  const payableRows: Array<{ id: string; payable_seconds: number }> = []
+  const payableRows: Array<{ id: string; entry_date: string; payable_seconds: number }> = []
   for (const [ref, worker] of options.world.byRef) {
     const statementRow = statementByRef.get(ref)
     if (!statementRow) throw new Error(`seedK1StatementRecords: no statement row for ${ref}`)
@@ -590,6 +607,7 @@ export async function seedK1StatementRecords(options: {
     for (const [index, record] of workerRecords.entries()) {
       payableRows.push({
         id: record.id,
+        entry_date: record.entry_date,
         payable_seconds: Number(perDay + (BigInt(index) < remainder ? 1n : 0n)),
       })
     }
@@ -603,11 +621,43 @@ export async function seedK1StatementRecords(options: {
     await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
     await client.query(
       `UPDATE attendance_record ar
-          SET payable_seconds = input.payable_seconds
+          SET payable_seconds = input.payable_seconds,
+              device_seconds = input.payable_seconds
          FROM jsonb_to_recordset($1::jsonb) AS input(id text, payable_seconds int)
         WHERE ar.id = input.id
           AND ar.employment_contract_id = ANY($2::text[])`,
       [JSON.stringify(payableRows), contractIds],
+    )
+    // R3: the SEGMENT carries the device evidence, so it has to be the statement's per-day hours
+    // too — a record whose `device_seconds` is the statement's figure while its only segment is
+    // the placeholder length would be a record that lies about what happened. One segment per
+    // day, anchored at MIDNIGHT, so a day of statement hours cannot run into the next day's: R7
+    // draws the exclusion over the clock, and midnight leaves the whole day free, where an 08:00
+    // anchor would already collide at 16 h. (A day cannot carry more than 24 h — R1, and
+    // `packages/contracts`' own 0–86400 ceiling on a day — so midnight is always enough room.)
+    await client.query(
+      // The record set is built in a subquery because the UPDATE's target alias is not visible
+      // inside its own FROM clause — a JOIN ON that mentions `pp` is a parse error, not a
+      // correlation. The set carries `(contract, entry_date)` out of `attendance_record` so the
+      // outer WHERE can match the pair to its own day.
+      `UPDATE punch_pair pp
+          SET in_at = s.entry_date::date + TIME '00:00',
+              out_at = s.entry_date::date + TIME '00:00' + make_interval(secs => s.payable_seconds),
+              duration_seconds = s.payable_seconds
+         FROM (
+           SELECT input.entry_date AS entry_date,
+                  input.payable_seconds AS payable_seconds,
+                  ar.employment_contract_id AS contract_id,
+                  ar.entry_date AS record_date
+             FROM jsonb_to_recordset($1::jsonb)
+                      AS input(id text, entry_date text, payable_seconds int)
+             JOIN attendance_record ar ON ar.id = input.id
+         ) s
+        WHERE pp.employment_contract_id = s.contract_id
+          AND pp.entry_date = s.record_date
+          AND pp.superseded_by_pair_id IS NULL
+          AND pp.held_by_item_id IS NULL`,
+      [JSON.stringify(payableRows)],
     )
     await client.query('COMMIT')
   } catch (error) {

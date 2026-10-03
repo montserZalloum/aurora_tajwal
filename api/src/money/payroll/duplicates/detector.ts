@@ -209,6 +209,29 @@ export function createDuplicateDetector(): DuplicateDetector {
         // `effectiveSegmentPredicateForDay` is R3's/R7's single definition of «effective»
         // (attributed, not superseded, not held, complete), read through the module barrel so
         // this legacy guard cannot drift from the eleven other readers.
+        //
+        // ...AND, SINCE THE IMMEDIATE CUT-OVER (owner, 3 Oct), THE OTHER SHAPE THE SAME
+        // BUSINESS HARM STILL TAKES. With `segments_required_from = '2000-01-01'` there is no
+        // legacy row left anywhere, so on its own the guard above matches nothing and this
+        // detector is dead — and the harm PRD-INV-4 names («the same hours paid twice across
+        // two records/statements») is NOT gone. It moved.
+        //
+        // R7 removed the OVERLAP, not the DUPLICATE. Two effective segments of one person
+        // cannot cover the same minutes (1151 refuses it, and a device overlap arrives HELD
+        // with a `segment_conflict`), but a device file ingested twice — the same
+        // `import_batch_id` attributed once to each of two contracts — produces two records
+        // whose segments are SEQUENTIAL, so the constraint is satisfied, both are priced, and
+        // one shift is paid twice in two statements. Nothing else in the model catches that:
+        // the exclusion constraint is about the clock, and the arrival path is about ONE pair
+        // meeting an existing segment, not one file landing on two contracts.
+        //
+        // So the post-cut-over half asks the question R7 leaves open: do these two records'
+        // effective segments come from the SAME IMPORTED STATEMENT? A legitimate cross-contract
+        // split shift does not — two shifts are two imports, or two devices, or one device and
+        // one typed segment — and the study's own WS-F list requires exactly that negative
+        // control («a legitimate cross-contract split shift raises nothing»). `IS NOT NULL` is
+        // load-bearing: two segments with no batch are two segments of unknown provenance, and
+        // «unknown» is not «the same file».
         const { rows: dayRows } = await tx.query<{
           person_id: string
           entry_date: string
@@ -235,6 +258,9 @@ export function createDuplicateDetector(): DuplicateDetector {
                ON db.attendance_record_id = b.id AND db.basic_seconds > 0
             WHERE to_char(a.entry_date, 'YYYY-MM') = $1
               AND (
+                -- The legacy corpus, kept readable until WS-G: at least ONE of the two records
+                -- carries no effective segment, so there are no instants for 1151 to compare
+                -- and «the same hours twice» is all there is to go on.
                 NOT EXISTS (
                   SELECT 1 FROM punch_pair pa
                    WHERE pa.employment_contract_id = a.employment_contract_id
@@ -245,6 +271,23 @@ export function createDuplicateDetector(): DuplicateDetector {
                   SELECT 1 FROM punch_pair pb
                    WHERE pb.employment_contract_id = b.employment_contract_id
                      AND pb.entry_date = b.entry_date
+                     AND ${effectiveSegmentPredicateForDay('pb')}
+                )
+                -- Post-cut-over: ONE IMPORTED FILE, TWO CONTRACTS. R7 makes this reachable
+                -- rather than impossible — the two windows are sequential, so 1151 is happy —
+                -- and nothing else raises it.
+                OR EXISTS (
+                  SELECT 1
+                    FROM punch_pair pa
+                    JOIN punch_pair pb
+                      ON pb.import_batch_id = pa.import_batch_id
+                     AND pb.employment_contract_id <> pa.employment_contract_id
+                   WHERE pa.employment_contract_id = a.employment_contract_id
+                     AND pa.entry_date = a.entry_date
+                     AND pa.import_batch_id IS NOT NULL
+                     AND pb.employment_contract_id = b.employment_contract_id
+                     AND pb.entry_date = b.entry_date
+                     AND ${effectiveSegmentPredicateForDay('pa')}
                      AND ${effectiveSegmentPredicateForDay('pb')}
                 )
               )

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
   EID_2026,
   HOUR,
@@ -40,11 +42,27 @@ import { ownerPool } from '../../setup.js'
  * `basic := 0`, so a worked PH day contributes to `holiday_seconds`, not `basic_seconds`,
  * and only an UNWORKED PH day yields `ph_allowance`. The two assertions are therefore split
  * into two cases, each true against the landed source: case 1 has no PH and 30 basic days;
- * case 2 has the Eid block and writes the PH records as typed zeros (INV-7's explicit
- * `zeroSecondDays`) so `ph_allowance` is non-zero.
+ * case 2 has the Eid block, entirely unworked.
+ *
+ * PD-673 R10 (3 Oct) then changed where case 2's allowance is READ. The block used to be
+ * written as typed zeros so a `day_classification` row existed to price
+ * `ph_allowance_seconds`; R10 retired the typed zero, so those rows are gone — and the
+ * completed F4 lane (option (a), study §12.4b) moved the entitlement off the record and onto
+ * the day state (`operations/holiday/unworked-allowance.ts`), where it surfaces on the
+ * PAYSLIP's `holiday_allowance` line. Case 2 therefore reads the payslip, and still asserts
+ * what it protected: a recognised unworked public holiday is worth a holiday allowance, worth
+ * the whole block. `gates/p5/holiday-allowance-windows-per-rule-set` is the per-window
+ * witness; nothing about the split is lost with it.
  */
 
 const BASIC_30 = 30 * 8 * HOUR
+
+const CTX: WriteContext = {
+  actorId: 'p5-fixture-smoke',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'p5-fixture-smoke',
+}
 
 describe('p5 fixtures · the month composes with the landed phase-4 runner', () => {
   it('a شهري 8 h May 2026 month with one absence: 30 records / 30 day rows / 30 × 8 h basic', async () => {
@@ -78,7 +96,7 @@ describe('p5 fixtures · the month composes with the landed phase-4 runner', () 
     expect(days[0]?.basic).toBe(String(BASIC_30))
   })
 
-  it('a public_holiday block produces a non-zero ph_allowance on the PH days', async () => {
+  it('an unworked public_holiday block still yields a holiday allowance, priced on the payslip', async () => {
     await seedPayrollRuleLayer()
     const phDays = [26, 27, 28, 29, 30]
     const workedDays = [...Array.from({ length: 25 }, (_, i) => i + 1), 31]
@@ -109,22 +127,53 @@ describe('p5 fixtures · the month composes with the landed phase-4 runner', () 
     )
     expect(Number(phRecords[0]?.n ?? '0')).toBe(0)
 
-    const { rows } = await ownerPool().query<{ ph: string }>(
-      `SELECT COALESCE(sum(ph_allowance_seconds), 0)::text AS ph
+    // WHY THE ALLOWANCE IS NO LONGER READ OFF `day_classification`. R10 deleted the zero rows,
+    // and with them the only rows a classification source could price the allowance from —
+    // `sources/roster-comparison.ts:66` (`phAllowance: actual === 0 ? roster.seconds : 0`) only
+    // ever ran for a day that HAD an `attendance_record`. The completed F4 lane (option (a),
+    // study §12.4b) moved the entitlement onto the day state and out of the record: the rule
+    // now lives in the PURE `operations/holiday/unworked-allowance.ts` and is priced per date
+    // off the roster's `public_holiday` days (`templates/holiday-allowance.ts`), so the money
+    // is observable where a reader actually looks for a payslip figure — the
+    // `holiday_allowance` PAYSLIP line. `gates/p5/holiday-allowance-windows-per-rule-set` is
+    // the windowed witness; this case keeps the plain «a recognised unworked holiday is still
+    // paid» protection, and now also pins that the day rows are gone (R10's own consequence).
+    const { rows: classified } = await ownerPool().query<{ ph: string; rows: string }>(
+      `SELECT count(*)::text AS rows, COALESCE(sum(ph_allowance_seconds), 0)::text AS ph
          FROM day_classification
         WHERE person_id = $1 AND entry_date = ANY($2::date[])`,
       [month.person.id, EID_2026],
     )
-    // ⚠ CROSS-LANE DEPENDENCY, LANE F4 — THIS ASSERTION IS FAILING UNTIL F4 LANDS.
-    //
-    // It is left asserting the product's INTENDED behaviour, not the current one, on purpose:
-    // `ph_allowance` is still priced from a zero-hour record (`sources/roster-comparison.ts:66`),
-    // and R10 removed the only such records from this fixture. F4's option (a) takes the
-    // holiday ALLOWANCE off the roster's holiday dates instead, which is what makes this pass
-    // again. Asserting 0 here would enshrine the regression as the expectation and hand F4 a
-    // test that has to be read backwards; leaving it true keeps the failure legible as the
-    // missing reader rather than as a wrong fixture.
-    expect(Number(rows[0]?.ph ?? '0')).toBeGreaterThan(0)
+    expect(
+      classified[0]?.rows,
+      'R10 — an unworked holiday produces no day_classification row to price an allowance from',
+    ).toBe('0')
+    expect(Number(classified[0]?.ph ?? '0')).toBe(0)
+
+    const period = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: P5_PERIOD_MAY,
+    })
+    const run = await createPayrollRunService().start(
+      { accounting_period_id: period.id, version_kind: 'payment' },
+      CTX,
+    )
+    const { rows: slips } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM payslip WHERE payroll_run_id = $1 AND employment_contract_id = $2',
+      [run.run_id, month.contract.id],
+    )
+    const slipId = slips[0]?.id
+    if (!slipId) throw new Error('the run produced no payslip for the month fixture’s subject')
+    const lines = await payslipLines(slipId)
+    const holidayLines = lines.filter((row) => row['line_type'] === 'holiday_allowance')
+    // The fixture's own arithmetic, not the SUT's: `restWeekdays: []` leaves every Eid day a
+    // WORK day converted to `public_holiday` with its own 8 h, and the rule layer's default
+    // `source` is `roster_hours_of_day` — so the block is worth `5 × 8 h`.
+    const expected = phDays.length * 8 * HOUR
+    expect(holidayLines, 'an unworked public holiday still yields a holiday allowance').not.toHaveLength(0)
+    const total = holidayLines.reduce((sum, row) => sum + Number(row['quantity_seconds']), 0)
+    expect(total).toBe(expected)
+    expect(total, 'the whole block, not a slice of it').toBeGreaterThan(0)
   })
 })
 

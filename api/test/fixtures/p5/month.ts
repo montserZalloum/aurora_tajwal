@@ -306,11 +306,23 @@ export async function seedPayrollMonthFixture(
     dayCount = recordCount
   }
   // One call per distinct override value — the month helper takes one seconds figure.
+  //
+  // PD-673 R10: a `0` in the caller's grid is a day that was NOT WORKED, so it gets NO record —
+  // it is a day state. It used to seed `device_seconds = 0`, which since 1156 is a row the
+  // `attendance_record_has_effective_segment` trigger refuses at COMMIT (a zero-length window is
+  // not a segment either), so the caller was asking for a shape that no longer exists. Dropping
+  // the day is R10's own answer and it does not move the money: a work day with no record prices
+  // `basic = 0` through the same absent-day branch (`money/payroll/run/inputs.ts:1404-1418`)
+  // that a zero-hour record used to reach with a stored zero.
+  //
+  // «Worked, then reduced to nothing» is NOT this and stays expressible: `zeroSecondDays` below
+  // writes a real segment with `payable: false` — R10's REDUCED DAY.
   const bySeconds = new Map<number, number[]>()
   for (const [day, seconds] of Object.entries(options.secondsByDay ?? {})) {
-    const list = bySeconds.get(seconds) ?? []
+    if (Number(seconds) <= 0) continue
+    const list = bySeconds.get(Number(seconds)) ?? []
     list.push(Number(day))
-    bySeconds.set(seconds, list)
+    bySeconds.set(Number(seconds), list)
   }
   for (const [seconds, days] of bySeconds) {
     const { recordCount } = await seedAttendanceMonthFixture({
