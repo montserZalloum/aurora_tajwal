@@ -46,7 +46,7 @@ import { manualWriteErrorMessage } from './manual-write-messages'
  *   **approved_reduction ↓** a cut, with a reason code and the approving person.
  *
  * The hours-only `correction` kind is NOT here. A correction of *what happened* is a SEGMENT
- * change and it happens on T-6 (R8); `PUT /attendance/{id}` (`useAdjust`) is the retired arm
+ * change and it happens on T-6 (R8); the retired `PUT /attendance/{id}` arm is the one
  * T-1/T-2/T-3/T-16 have all left — every one of them posts R8's `POST /{id}/adjustments`
  * instead, and this screen never calls the retired one either.
  *

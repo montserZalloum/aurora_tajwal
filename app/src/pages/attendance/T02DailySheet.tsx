@@ -245,7 +245,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── the writes ──────────────────────────────────────────────────────────────
   const manualEntry = useManualEntry()
-  // PD-673 R8: the hours endpoint. `useAdjust` (`PUT /attendance/{id}`'s `to_seconds` arm) is
+  // PD-673 R8: the hours endpoint. The retired `PUT /attendance/{id}` (`to_seconds` arm) is
   // gone from this screen — an hours act is R8's SEPARATE endpoint, and a `correction` that
   // restated a whole day in decimal hours is exactly what R1/R3 retired.
   const postAdjustment = usePostAdjustment()

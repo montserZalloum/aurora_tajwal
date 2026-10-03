@@ -27,11 +27,26 @@ async function adjust(
     'SELECT version FROM attendance_record WHERE id = $1',
     [recordId],
   )
-  return agent.put(`/api/attendance/${recordId}`).send({
-    kind: 'correction',
+  // R8's SEPARATE ENDPOINT, not the retired `PUT /attendance/{id}`.
+  //
+  // This file is about WHO may edit an attendance record while it is in a workflow — E1's
+  // returned-holder rights, the external refusal, the delegate. The business intent is the
+  // authority question, and R8 moved the route without moving the authority: the endpoint
+  // below carries the SAME `attendance.adjustment.create` permission the `PUT` arm did
+  // (`manual-entry.controller.ts:129`), precisely so an operator who could raise hours under
+  // the old contract can under the new one. So this is a route change, not a change of what
+  // is being tested.
+  //
+  // `kind: 'discretion'` is R8's name for what the old `correction` meant here: hours raised
+  // WITH authority, which is the whole subject of this file. It carries a mandatory note
+  // (BR-16) alongside the reason code — the code is a dropdown, the note is the human
+  // sentence, and the schema refuses one without the other. The note is Arabic, like every
+  // other operator-facing string.
+  return agent.post(`/api/attendance/${recordId}/adjustments`).send({
+    kind: 'discretion',
     to_seconds: { seconds },
     reason_code_id: reasonCodeId,
-    note: null,
+    note: 'تصحيح ساعات الغياب بإشراف المشرف',
     override_id: null,
     expected_version: rows[0]!.version,
   })
