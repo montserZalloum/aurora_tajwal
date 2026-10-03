@@ -359,18 +359,22 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
     // lost — but it is now asserted on the axis the model actually draws: a rostered work day
     // with NO record (a day state) and a rostered work day WITH a real segment-backed record
     // (attendance). A reader that conflates them still fails here, which is the point.
-    const { rows } = await ownerPool().query<{ positives: string; zeros: string }>(
+    const { rows } = await ownerPool().query<{ positives: string; timesUnknown: string }>(
       `SELECT count(*) FILTER (WHERE payable_seconds > 0)::text AS positives,
-              count(*) FILTER (WHERE payable_seconds = 0)::text AS zeros
+              count(*) FILTER (WHERE times_unknown)::text AS "timesUnknown"
          FROM attendance_record`,
     )
     expect(Number(rows[0]?.positives), 'the month has no attendance at all').toBeGreaterThan(0)
-    // The retired shape, asserted to be GONE rather than merely unused — a seed that
-    // reintroduced one would be a day state masquerading as attendance again.
-    expect(Number(rows[0]?.zeros), 'a typed zero crept back into the seeded month').toBe(0)
+    // The retired STATE, asserted gone rather than merely unused.
+    //
+    // NOT `payable_seconds = 0`: a zero payable is NOT a typed zero. An out-of-roster record
+    // and a day whose payable was raised down to nothing both carry segments and legitimately
+    // pay zero, and this seed writes six of those. «No hours and no instants» is what R10
+    // retires, and `times_unknown` is the flag for exactly that.
+    expect(Number(rows[0]?.timesUnknown), 'a times_unknown day crept back into the seed').toBe(0)
 
-    // And every day the roster marks as work is either a segment-backed record or absent —
-    // never an untimed one.
+    // And every record the seed writes is segment-backed: a rostered work day either has an
+    // effective segment behind it or no record at all. Never an untimed one.
     const { rows: untimed } = await ownerPool().query<{ n: string }>(
       `SELECT count(*)::text AS n
          FROM attendance_record ar
