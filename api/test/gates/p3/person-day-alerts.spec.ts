@@ -9,6 +9,7 @@ import {
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 
@@ -218,10 +219,23 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
       const eight = Hours.fromDecimalHours('8')
       const nine = Hours.fromDecimalHours('9')
 
+      // ONE PERSON, TWO CONTRACTS, ONE DAY — so the two records are SEGMENTS OF A SEQUENCE,
+      // not two independent windows, and they must not overlap.
+      //
+      // Post-cut-over this is no longer a detail the fixture can paper over. `1151`'s
+      // `punch_pair_effective_segments_do_not_overlap` refuses two effective segments that
+      // cover the same minutes of the same person's day, and both records here belong to ONE
+      // person. Naming the lengths alone gave both the same derived window (the fixture ends
+      // every day at 20:00), which is exactly an overlap. The windows are now stated: 04:00
+      // then 12:00, contiguous, 8 h then 9 h — which is the `over_16h_person_day` case the
+      // whole file exists to test, so the fix and the intent are the same thing.
       const recordA = await seedAttendanceRecordFixture({
         employmentContractId: world.contractAId,
         departmentId: world.departmentId,
         entryDate: ENTRY_DATE,
+        segments: [
+          { inAt: ammanInstant(ENTRY_DATE, '04:00'), outAt: ammanInstant(ENTRY_DATE, '12:00') },
+        ],
         deviceSeconds: eight.seconds,
         payableSeconds: eight.seconds,
       })
@@ -229,6 +243,9 @@ describe('person-day-alerts.spec.ts — the alert belongs to the day, never to e
         employmentContractId: world.contractBId,
         departmentId: world.departmentId,
         entryDate: ENTRY_DATE,
+        segments: [
+          { inAt: ammanInstant(ENTRY_DATE, '12:00'), outAt: ammanInstant(ENTRY_DATE, '21:00') },
+        ],
         deviceSeconds: nine.seconds,
         payableSeconds: nine.seconds,
       })

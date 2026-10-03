@@ -153,6 +153,22 @@ type SegmentInsertContext = {
   personId: string
   employmentContractId: string
   entryDate: string
+  /**
+   * These windows were DERIVED from a length, not stated by the caller
+   * (`derivedSegmentInstants`), so the fixture may move them.
+   *
+   * One person's day is a SEQUENCE (R1), and `1151`'s
+   * `punch_pair_effective_segments_do_not_overlap` refuses two effective segments covering the
+   * same minutes. Every derived window ends at the same clock, so two records for one person
+   * on one day — two contracts, which is ordinary (an addendum, a split contract) and is the
+   * `over_16h_person_day` case several specs exist to test — used to collide. The caller
+   * cannot express «after whatever I already have», because it cannot know what that is, so
+   * the fixture places a derived window after the last effective segment of that person's day.
+   *
+   * ONLY for derived windows, and only the START moves: a caller who stated its own instants
+   * has said exactly when the work happened, and the fixture has no business moving that.
+   */
+  windowsAreDerived?: boolean
 }
 
 /**
@@ -224,10 +240,37 @@ async function insertSegments(
 
   let effectiveSeconds = 0
   const pairIds: string[] = []
+
+  // SEQUENCE A DERIVED DAY AFTER THE ONE THIS PERSON ALREADY HAS. See `windowsAreDerived`.
+  // One lookup, and only when the caller left the window to us — a stated window is never
+  // moved, because a stated instant is evidence and a derived one is a convention.
+  let derivedOffsetMs = 0
+  if (context.windowsAreDerived && segments.length > 0) {
+    const { rows } = await client.query<{ last_out_at: string | null }>(
+      `SELECT max(out_at) AS last_out_at
+         FROM punch_pair
+        WHERE person_id = $1
+          AND entry_date = $2
+          AND superseded_by_pair_id IS NULL
+          AND held_by_item_id IS NULL
+          AND in_at IS NOT NULL
+          AND out_at IS NOT NULL`,
+      [personId, entryDate],
+    )
+    const lastOut = rows[0]?.last_out_at ? new Date(rows[0].last_out_at).getTime() : null
+    if (lastOut !== null) {
+      const firstIn = new Date(segments[0]!.inAt).getTime()
+      if (firstIn <= lastOut) derivedOffsetMs = lastOut - firstIn
+    }
+  }
+
   for (const [index, segment] of segments.entries()) {
     const origin = segment.origin ?? 'device'
-    const inAt = new Date(segment.inAt)
-    const outAt = new Date(segment.outAt)
+    // The SEQUENCE offset applies to the whole window, so the LENGTH the caller asked for is
+    // unchanged — only where the day places it. `device_seconds` is the Σ of these durations
+    // (R3), so moving the window must not move the money.
+    const inAt = new Date(new Date(segment.inAt).getTime() + derivedOffsetMs)
+    const outAt = new Date(new Date(segment.outAt).getTime() + derivedOffsetMs)
     if (Number.isNaN(inAt.getTime()) || Number.isNaN(outAt.getTime())) {
       throw new Error(
         `insertSegments: segment ${index} of ${employmentContractId} on ${entryDate} has an ` +
@@ -547,6 +590,12 @@ export async function seedAttendanceRecordFixture(
   // a caller that only ever passed hours is segment-backed without changing its call.
   const segmentSeconds = options.segmentSeconds
   let segments: readonly AttendanceSegmentFixture[] | false
+  /**
+   * Set only by the LENGTH-derived branch: those clocks are the fixture's choice, so
+   * `insertSegments` may slide the window to sequence after the person's other work that day.
+   * A caller who stated instants keeps them. See `SegmentInsertContext.windowsAreDerived`.
+   */
+  let windowsAreDerived = false
   if (options.segments === false) {
     // An explicit opt-out: a legacy negative probe, and the ONLY way to write an untimed row
     // this helper offers. It is refused at COMMIT once the cut-over date is set — see
@@ -600,6 +649,10 @@ export async function seedAttendanceRecordFixture(
     } else {
       const { inAt, outAt } = derivedSegmentInstants(options.entryDate, named ?? FIXTURE_SHIFT_SECONDS)
       segments = [{ inAt, outAt, origin: 'device' as const }]
+      // The window is OURS, not the caller's: the caller named a length and we chose the
+      // clocks. `insertSegments` may therefore place it after whatever else this person has
+      // that day, so two records for one person stop colliding (see `windowsAreDerived`).
+      windowsAreDerived = true
     }
   }
   const segmentSecondsTotal = segments === false
@@ -746,6 +799,7 @@ export async function seedAttendanceRecordFixture(
           personId,
           employmentContractId: options.employmentContractId,
           entryDate: options.entryDate,
+          windowsAreDerived,
         },
         segments,
       )
