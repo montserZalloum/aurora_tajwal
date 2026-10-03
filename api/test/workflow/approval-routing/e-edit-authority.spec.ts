@@ -52,6 +52,30 @@ async function adjust(
   })
 }
 
+/**
+ * The `workflow_edit` audit block of the LAST adjustment posted against a record.
+ *
+ * R8 moved the audit's home with the endpoint: the retired `PUT /attendance/{id}` wrote its
+ * after-image on `attendance_record`, while an R8 adjustment is its own domain object and
+ * `conflict-resolution.service.ts:1337-1353` writes the block on `attendance_adjustment`,
+ * keyed by the adjustment's own id. So the query follows the ADJUSTMENT rather than the
+ * record — same assertion («which station authorised this, and on whose behalf»), read from
+ * the row the product writes it to.
+ */
+async function lastEditAudit(recordId: string): Promise<{ after: Record<string, any> }[]> {
+  const { rows } = await ownerPool().query<{ after: Record<string, any> }>(
+    `SELECT ae.after
+       FROM attendance_adjustment adj
+       JOIN audit_event ae
+         ON ae.entity_type = 'attendance_adjustment' AND ae.entity_id = adj.id
+      WHERE adj.attendance_record_id = $1
+      ORDER BY ae.at DESC, ae.id DESC
+      LIMIT 1`,
+    [recordId],
+  )
+  return rows
+}
+
 async function internalMiddle(
   app: TestApp,
   world: Awaited<ReturnType<typeof seedRoutingWorld>>,
@@ -121,12 +145,7 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
 
     const edited = await adjust(actor.agent, world.records[0]!.id, reasonCodeId)
     expect(edited.status, edited.text).toBe(200)
-    const { rows: audit } = await ownerPool().query<{ after: Record<string, any> }>(
-      `SELECT after FROM audit_event
-        WHERE entity_type = 'attendance_record' AND entity_id = $1 AND after ? 'workflow_edit'
-        ORDER BY at DESC, id DESC LIMIT 1`,
-      [world.records[0]!.id],
-    )
+    const audit = await lastEditAudit(world.records[0]!.id)
     expect(audit[0]?.after.workflow_edit).toMatchObject({ instance_id: expect.any(String), cycle: 1 })
 
     const sent = await actor.agent.post(`/api/approvals/${middle.id}/act`).send({
@@ -253,12 +272,7 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
 
     const edited = await adjust(delegate.agent, world.records[0]!.id, await adjustmentReason())
     expect(edited.status, edited.text).toBe(200)
-    const { rows: audit } = await ownerPool().query<{ after: Record<string, any> }>(
-      `SELECT after FROM audit_event
-        WHERE entity_type = 'attendance_record' AND entity_id = $1
-        ORDER BY at DESC, id DESC LIMIT 1`,
-      [world.records[0]!.id],
-    )
+    const audit = await lastEditAudit(world.records[0]!.id)
     expect(audit[0]?.after.workflow_edit).toMatchObject({
       instance_id: expect.any(String),
       cycle: 1,
@@ -293,7 +307,12 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
     const created = await actor.agent.post('/api/attendance/manual').send({
       contract_id: contract.id,
       entry_date: '2026-09-01',
-      seconds: { seconds: 28_800 },
+      // A SEGMENT, not a total (PD-673 R1/D7). The `seconds` arm of the online shape is gone —
+      // a day with no clock cannot be recorded, because an hours-only record is refused at
+      // COMMIT once the cut-over date is set. 08:00→16:00 is the same 28,800 s the old body
+      // asked for, so the authority question this test is about is unchanged; only the way a
+      // day is stated has moved.
+      segments: [{ in_at: '08:00', out_at: '16:00' }],
       accepted_suggestion: false,
       suggested_seconds: null,
       reason_code_id: await adjustmentReason(),

@@ -588,9 +588,19 @@ export async function seedAttendanceRecordFixture(
     //     spec that needs it is converted deliberately rather than silently defaulted away.
     //     `payableSeconds` is untouched throughout: a day that was worked and then adjusted
     //     down to nothing is R10's reduced day, and it is the caller that says so.
-    const derived = options.deviceSeconds ?? FIXTURE_SHIFT_SECONDS
-    const { inAt, outAt } = derivedSegmentInstants(options.entryDate, derived)
-    segments = [{ inAt, outAt, origin: 'device' as const }]
+    //
+    // `??` CANNOT express this. `options.deviceSeconds ?? FIXTURE_SHIFT_SECONDS` substitutes
+    // for `null`/`undefined` only, so an explicit `0` survives — and a zero-length window is
+    // not «no segment», it is a segment from 20:00 to 20:00, which `punch_pair_order` (0300)
+    // refuses with `out_at > in_at`. The named/unnamed distinction is a `typeof` question, not
+    // a nullish one.
+    const named = options.deviceSeconds
+    if (named !== undefined && named <= 0) {
+      segments = []
+    } else {
+      const { inAt, outAt } = derivedSegmentInstants(options.entryDate, named ?? FIXTURE_SHIFT_SECONDS)
+      segments = [{ inAt, outAt, origin: 'device' as const }]
+    }
   }
   const segmentSecondsTotal = segments === false
     ? null
