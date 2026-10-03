@@ -48,6 +48,40 @@ import { seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
  */
 
 const MERGED_DAY = '2026-05-14'
+
+/** The next calendar day, so a window that crosses midnight is still a real instant. */
+function nextDateOf(iso: string): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * R1/R5: a segment the fixture derives from `manual_in_at`/`manual_out_at` is `supervisor_typed`
+ * and must name its accepting supervisor. The merge context's actor is a literal, not a
+ * `user_account` row, so the floor is seeded here — with a `legal_entity_id`, which is the
+ * column `insertSegments` filters on for its own default.
+ */
+async function staffAcceptorFor(contractId: string): Promise<string> {
+  const { rows: ent } = await ownerPool().query<{ legal_entity_id: string }>(
+    'SELECT legal_entity_id FROM employment_contract WHERE id = $1',
+    [contractId],
+  )
+  const legalEntityId = ent[0]?.legal_entity_id
+  if (!legalEntityId) throw new Error(`no employment_contract ${contractId} to accept a typed segment for`)
+  const { rows: existing } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM user_account WHERE legal_entity_id = $1 AND realm = 'staff' ORDER BY created_at LIMIT 1`,
+    [legalEntityId],
+  )
+  const found = existing[0]?.id
+  if (found) return found
+  const id = `P4MVRACPT${contractId.slice(-8)}`
+  await ownerPool().query(
+    `INSERT INTO user_account (id, realm, login, display_name, status, created_by, legal_entity_id)
+     VALUES ($1, 'staff', $2, $2, 'active', 'classification-movers-fixture', $3)
+     ON CONFLICT (id) DO NOTHING`,
+    [id, `p4-mvr-acceptor-${contractId.slice(-8).toLowerCase()}`, legalEntityId],
+  )
+  return id
+}
 const OTHER_DAY = '2026-05-15'
 const EIGHT_HOURS = 8 * 3600
 const TEN_HOURS = 10 * 3600
@@ -401,15 +435,26 @@ describe('P4 movers · person_day_classification combines a same-day collision',
       period: P5_PERIOD_MAY,
       hours: 8,
     })
-    for (const contract of [survivorContract, mergedContract]) {
+    // PD-673 R1/R7: one person's day is a SEQUENCE, and two contracts of the same person cannot
+    // both hold 08:00–16:00 — `1151`'s exclusion and `punch_pair_one_manual_per_person_start`
+    // both refuse it. The merge reads two contracts' days, so they are laid out back to back:
+    // 08:00–16:00 and 16:00–00:00, eight hours each and no shared minute. The subject is which
+    // person the two days now belong to, not an overlap that can no longer exist.
+    const windows = [
+      { inAt: `${MERGED_DAY}T08:00:00+03:00`, outAt: `${MERGED_DAY}T16:00:00+03:00` },
+      { inAt: `${MERGED_DAY}T16:00:00+03:00`, outAt: `${nextDateOf(MERGED_DAY)}T00:00:00+03:00` },
+    ]
+    const acceptedBy = await staffAcceptorFor(survivorContract.id)
+    for (const [index, contract] of [survivorContract, mergedContract].entries()) {
       await seedAttendanceRecordFixture({
         employmentContractId: contract.id,
         departmentId: org.openDepartmentId,
         entryDate: MERGED_DAY,
         deviceSeconds: EIGHT_HOURS,
         payableSeconds: EIGHT_HOURS,
-        manualInAt: `${MERGED_DAY}T08:00:00+03:00`,
-        manualOutAt: `${MERGED_DAY}T16:00:00+03:00`,
+        manualInAt: windows[index]!.inAt,
+        manualOutAt: windows[index]!.outAt,
+        acceptedBy,
       })
     }
     await seedPayrollRuleLayer()

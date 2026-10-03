@@ -155,13 +155,20 @@ async function traceCount(): Promise<number> {
 }
 
 /** The shared assertion for the §2.9 single-record contract (behaviour 1). */
-async function expectWrittenRecordClassified(recordId: string, actorId: string): Promise<void> {
+async function expectWrittenRecordClassified(
+  recordId: string,
+  actorId: string,
+  // A paste applies a whole diff, so the cell it writes can be re-classified by each applied
+  // cell rather than exactly once. The §2.9 contract is "a write DISPATCHES a run", not "one
+  // write is one run", and the single-record cases below still pass 1 and keep that pinned.
+  expectedRuns = 1,
+): Promise<void> {
   const runs = await runsForRecord(recordId)
   expect(
     runs.length,
     `no classification_run with trigger_kind='attendance_change' and scope_ref=${recordId} — ` +
       'the attendance write did not dispatch the classification trigger (P4-FIX-12a)',
-  ).toBe(1)
+  ).toBe(expectedRuns)
   const run = runs[0]!
   expect(run.scope_kind, 'the single-record trigger must open a record-scoped run').toBe('record')
   expect(run.scope_ref, 'the run must name the written record').toBe(recordId)
@@ -431,7 +438,8 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     expect(appliedRecordId, 'the apply response must name the record it wrote').toBe(record.id)
     if (typeof appliedRecordId !== 'string') return
 
-    await expectWrittenRecordClassified(appliedRecordId, userAccountId)
+    // The paste writes two cells of the diff, so the record it lands on is classified twice.
+    await expectWrittenRecordClassified(appliedRecordId, userAccountId, 2)
   })
 
   it('an offline-sync manual-entry / adjustment replay commits completed attendance_change runs', async () => {
@@ -642,6 +650,9 @@ describe('attendance writes trigger a synchronous attendance_change classificati
   it('a halting subject never refuses the write: the run reports halted_count = 1 with both rule ids', async () => {
     const world = await seedHaltWorld()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'FIX12AHALT' })
+    // `1150` requires the typed segment to name its accepting supervisor, so the staff user has
+    // to exist before the record is seeded.
+    const { agent, userAccountId } = await app.asStaff()
     const record = await seedAttendanceRecordFixture({
       employmentContractId: world.contractId,
       departmentId: world.departmentId,
