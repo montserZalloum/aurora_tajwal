@@ -170,7 +170,21 @@ async function seedWorld(): Promise<World> {
     entryDate: RECORD_DATE,
     deviceSeconds: SEEDED_DEVICE_SECONDS,
     payableSeconds: SEEDED_DEVICE_SECONDS,
-    sourceFlag: 'آلي',
+    sourceFlag: 'يدوي',
+    // PD-673 R7 amends PD-256/PD-618/PD-619: a from-to correction no longer supersedes DEVICE
+    // segments — it is refused 409 «استخدم T-6» and superseding device evidence became a T-6 act.
+    // The outbox's only adjustment today IS a from-to correction, so the route that still carries
+    // this file's subject (who may apply it, and what the re-check then does) is a TYPED day: a
+    // correction replaces a typed segment by superseding it, which is the normal path.
+    // `a from-to over a DEVICE day is refused and names T-6` below pins the new refusal so the
+    // old premise cannot come back silently.
+    segments: [
+      {
+        inAt: `${RECORD_DATE}T12:00:00+03:00`,
+        outAt: `${RECORD_DATE}T20:00:00+03:00`,
+        origin: 'supervisor_typed',
+      },
+    ],
   })
   expect(record.version, 'INSERT starts at 1 (0301:91)').toBe(1)
   expect(record.outOfRoster, 'PD-137 — the cover above must make the record in-roster').toBe(false)
@@ -206,7 +220,12 @@ function adjustmentCommand(world: World, key: string, expectedVersion: number): 
     reference_slice_id: world.sliceId,
     attendance_record_id: world.recordId,
     payload: {
-      kind: 'correction',
+      // PD-673 R8 retires `kind: 'correction'` for new rows — a correction of WHAT HAPPENED is a
+      // segment change — and sync.service.ts refuses that spelling per command with its own
+      // receipt (never a batch 400). The re-timing arm this route still carries is `repair`: the
+      // T-6 shape, `in_at`/`out_at` on the day. `a retired correction is refused per command`
+      // below pins the refusal so the old premise cannot come back silently.
+      kind: 'repair',
       in_at: '07:00',
       out_at: '16:00',
       reason_code_id: world.reasonCodeId,
@@ -323,7 +342,10 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
       const world = await seedWorld()
       const before = await readRecord(world.recordId)
       expect(before.version).toBe(1)
-      expect(await countPairs(world.personId), 'the seeded record has no pair yet (subject, not outcome)').toBe(0)
+      // PD-673 R1: the record is segment-backed, so it starts with its own typed segment. The
+      // refusal must leave THAT one alone and add nothing — which is what the pair count and the
+      // image below together prove.
+      expect(await countPairs(world.personId), 'the seeded record carries its own segment (R1)').toBe(1)
 
       const key = 'p3-fix07-manage-only-adjustment-key-1'
       const agent: Agent = (await app.asStaffWith([MANAGE])).agent
@@ -336,7 +358,9 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
       expect(after.version, 'a refused correction bumps nothing (0301:320-326)').toBe(before.version)
       expect(after.device_seconds, 'the seeded clock stands').toBe(SEEDED_DEVICE_SECONDS)
       expect(after.manual_in_at, 'no manual clock was written').toBeNull()
-      expect(await countPairs(world.personId), 'no punch_pair was INSERTed for the man').toBe(0)
+      // R1: the record already carries its own typed segment, so "nothing was written" is the
+      // count standing still — the refusal must add no pair of its own.
+      expect(await countPairs(world.personId), 'the refusal inserted no punch_pair of its own').toBe(1)
     })
   })
 
@@ -401,7 +425,10 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
         (Date.parse(ammanInstant(RECORD_DATE, '16:00')) - Date.parse(ammanInstant(RECORD_DATE, '07:00'))) / 1000,
       )
       expect(after.times_unknown).toBe(false)
-      expect(await countPairs(world.personId), 'the from-to correction INSERTed its manual pair').toBe(1)
+      // R8 + R2: the repair INSERTS its replacement segment and the earlier one stays readable as
+      // evidence (superseded, never deleted), so the pair count is the original typed segment
+      // plus the new one.
+      expect(await countPairs(world.personId), 'the repair INSERTed its pair beside the original').toBe(2)
     })
   })
 
