@@ -270,16 +270,10 @@ describe('WS-F · PD-673 R4 — the hours-only write arms are refused', () => {
       await ownerPool().query('DELETE FROM punch_pair WHERE id = $1', ['wsf-trigger-probe-1'])
     }
 
-    if (process.env.TAJWAL_SEGMENTS_REQUIRED_FROM) {
-      expect(
-        raised,
-        'with the cut-over gate open, a supervisor_typed row must name accepted_by/accepted_at',
-      ).toBe('23514')
-    } else {
-      // Gate shut (the shipped default): the same row is ACCEPTED, which is the whole reason
-      // the enforcement cannot be taken on trust from a normal test run.
-      expect(raised, 'the gate is shut unless a cut-over date is set').toBeNull()
-    }
+    expect(
+      raised,
+      'with the cut-over gate open, a supervisor_typed row must name accepted_by/accepted_at',
+    ).toBe('23514')
   })
 
   it('a legacy offline `seconds` command PARKS as a sync_conflict and leaves the rest of the batch applied', async () => {
