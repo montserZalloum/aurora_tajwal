@@ -31,6 +31,7 @@ import {
   WALK_VOUCHER,
   shutdownAssignmentId,
   shutdownAttendanceId,
+  shutdownPunchPairId,
   shutdownContractId,
   shutdownPatternId,
   shutdownPersonId,
@@ -332,6 +333,15 @@ async function ensureShutdownCohort(departmentId: string, patternId: string): Pr
   const contractRefs: string[] = []
   const entryDates: string[] = []
   const captured: string[] = []
+  // PD-673 R1: the DEVICE segment behind each of these rows. `source_flag` is 'آلي' and the
+  // hours came off a badge, so the machine's pairing — not a supervisor's — is what stands
+  // behind them; `device_seconds` in the INSERT below is this pair's own length, R3's Σ.
+  // Without them the 12k rows are hours with no evidence, and
+  // `attendance_record_has_effective_segment` (1150:342-375) refuses every one of them at
+  // COMMIT once WS-F's cut-over date is set.
+  const pairIds: string[] = []
+  const inAts: string[] = []
+  const outAts: string[] = []
   for (let i = 0; i < WALK_SHUTDOWN_HEADCOUNT; i += 1) {
     for (const entryDate of i === 0 ? specialDays : normalDays) {
       ids.push(shutdownAttendanceId(contractIds[i]!, entryDate))
@@ -339,12 +349,28 @@ async function ensureShutdownCohort(departmentId: string, patternId: string): Pr
       contractRefs.push(contractIds[i]!)
       entryDates.push(entryDate)
       captured.push(`${entryDate}T20:00:00${AMMAN}`)
+      // A 08:00 → 16:00 badge day, the same fixed window the test fixtures derive. Idempotent
+      // by construction: the id is derived from (contract, date), so a re-seed finds it.
+      pairIds.push(shutdownPunchPairId(contractIds[i]!, entryDate))
+      inAts.push(`${entryDate}T08:00:00${AMMAN}`)
+      outAts.push(`${entryDate}T16:00:00${AMMAN}`)
     }
   }
   const client = await ownerPool().connect()
   try {
     await client.query('BEGIN')
     await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    await client.query(
+      `INSERT INTO punch_pair
+         (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
+          person_id, employment_contract_id, created_by)
+       SELECT p.id, p.in_at::timestamptz, p.out_at::timestamptz, p.entry_date::date, $7::int,
+              'state_machine', 'device', 'machine', p.person_id, p.contract_id, 'seed'
+         FROM unnest($1::text[], $2::text[], $3::text[], $4::date[], $5::timestamptz[], $6::timestamptz[])
+              AS p(id, person_id, contract_id, entry_date, in_at, out_at)
+       ON CONFLICT (id) DO NOTHING`,
+      [pairIds, personRefs, contractRefs, entryDates, inAts, outAts, 8 * HOUR],
+    )
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date, captured_at,

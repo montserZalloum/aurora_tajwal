@@ -650,6 +650,13 @@ export async function seedAttendanceRecordFixture(
     if (declarePayableLayer) {
       await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
     }
+    // PD-673 R4: `timesUnknown: true` is the TEST-ONLY legacy path, and this is the GUC the
+    // product's own guard honours (`attendance_record_refuses_times_unknown`, 1150:301-303).
+    // Declared for that arm alone, transaction-local, so the escape is reachable by exactly
+    // the probes that need it and no other write path in the suite can pick it up.
+    if (timesUnknown) {
+      await client.query(`SELECT set_config('tajwal.allow_legacy_times_unknown', 'on', true)`)
+    }
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,

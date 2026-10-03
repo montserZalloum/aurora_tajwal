@@ -46,17 +46,18 @@ import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
  *
  * INV-7. A person with NO worked days is `workedDays: []` — no records at all. The fixture
  * never writes a zero-second record for a WORK day unless `zeroSecondDays` names the day
- * explicitly, because a typed zero IS a record and counts as a day.
+ * explicitly, and PD-673 R10 retires that shape anyway: a typed zero is not attendance.
  *
- * PUBLIC HOLIDAYS (orchestrator ruling, P5-T03a review). Phase 4 yields `ph_allowance`
- * only from a record with `A = 0` on a `public_holiday` cover
- * (`sources/roster-comparison.ts:66`), and the corpus grids carry exactly that typed zero
- * on every unworked Eid day. So the DEFAULT `workedDays` are the pattern's WORK days only
- * (a PH day is unworked unless the caller lists it), and every PH date in `publicHolidays`
- * that is NOT in `workedDays` gets a zero-second record — the grid's own cell — unless
- * `phZeroRecords: false` is passed (the «no record at all» shape, for a spec about a person
- * who never appeared). Listing a PH day in `workedDays` writes a WORKED holiday (holiday
- * hours, no allowance) — E2's «14 PH hours at ×1.5».
+ * PUBLIC HOLIDAYS (PD-673 R10, 3 Oct 2026 — the default FLIPPED from `true`). Phase 4 used to
+ * yield `ph_allowance` only from a record with `A = 0` on a `public_holiday` cover
+ * (`sources/roster-comparison.ts:66`), so this fixture wrote a typed zero on every unworked
+ * Eid day to have something to price. R10 makes the unworked holiday a DAY STATE: absence,
+ * leave, rest, public holiday and exempt are expressed by day state, and no record is created
+ * to express one. So an unworked PH date now gets NO record, the `public_holiday` cover and
+ * the holiday calendar are what a reader consults, and `phZeroRecords` defaults to `false`.
+ * The default `workedDays` are the pattern's WORK days only (a PH day is unworked unless the
+ * caller lists it). Listing a PH day in `workedDays` writes a WORKED holiday (holiday hours,
+ * no allowance) — E2's «14 PH hours at ×1.5».
  */
 
 const HOUR = 3600
@@ -137,14 +138,22 @@ export type SeedPayrollMonthOptions = {
   /** `completed` by default for normal payroll fixtures; approval-gate cases opt into `unsigned`. */
   approvalState?: 'completed' | 'unsigned'
   /**
-   * Days to write a ZERO-second RECORD for (INV-7: a typed zero is a record). Omitted by
-   * default — the fixture never invents one.
+   * Days to write a ZERO-second RECORD for. **RETIRED BY PD-673 R10** — a typed zero is not
+   * attendance: an unworked holiday is a DAY STATE, expressed by the roster and the
+   * `public_holiday` cover, not by a record that exists to say nothing. Kept only for the
+   * legacy negative probes that assert the old shape, and those are refused at COMMIT once
+   * `attendance_segment_cutover.segments_required_from` is set — see the lane report.
    */
   zeroSecondDays?: readonly number[]
   /**
-   * Default `true`: every PH date in `publicHolidays` not listed in `workedDays` gets a
-   * zero-second record (the corpus grid's typed zero — INV-7 — and the only shape phase 4
-   * prices `ph_allowance` from). `false` writes nothing for those days.
+   * **DEFAULT `false` (PD-673 R10).** Unworked public-holidays are day states, so this fixture
+   * writes NO record for them; the `public_holiday` roster cover and the holiday calendar are
+   * what a reader consults. It was `true`, and it existed only because
+   * `sources/roster-comparison.ts:66` priced `ph_allowance` from a zero-hour record — the
+   * dependency WS-F removes by taking holiday dates from the roster instead.
+   *
+   * `true` restores the pre-R10 shape for a legacy probe, with the same COMMIT caveat as
+   * `zeroSecondDays`.
    */
   phZeroRecords?: boolean
 }
@@ -268,7 +277,7 @@ export async function seedPayrollMonthFixture(
     .filter((day) => !workedDays.includes(day) && !overriddenDays.has(day))
   const zeroSecondDays = [
     ...(options.zeroSecondDays ?? []),
-    ...((options.phZeroRecords ?? true) ? phDaysUnworked : []),
+    ...((options.phZeroRecords ?? false) ? phDaysUnworked : []),
   ].filter((day, index, all) => all.indexOf(day) === index)
   const secondsPerWorkedDay = options.secondsPerWorkedDay ?? hoursPerDay * HOUR
 

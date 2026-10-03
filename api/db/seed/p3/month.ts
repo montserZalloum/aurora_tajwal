@@ -847,14 +847,25 @@ export async function loadAttendanceMonth(): Promise<void> {
     })
   }
 
+  /**
+   * PD-673 R10: AN UNACCEPTED SUGGESTION IS NOT A RECORD. It used to push a typed zero —
+   * `device_seconds = 0`, `payable_seconds = 0`, `source_flag = 'مقترح'`, and a
+   * `suggested_seconds` carrying the roster's number — so the month contained days that
+   * asserted «nobody punched, and the roster says 8 h» while having no instants behind it.
+   * That is the ambiguity R1 removes, and `attendance_record_has_effective_segment` (1150:342-
+   * 375) refuses such a row at COMMIT once WS-F's cut-over date is set.
+   *
+   * So the day is now expressed the way the product expresses it — as a day state: the roster
+   * still says 8 h, and `attendance_record` says nothing at all until someone ACCEPTS. A reader
+   * that needs the suggestion asks the roster (`suggestedSecondsForRosterDay`), which is where
+   * the number lives, and the «did they accept?» question is answered by a row existing rather
+   * than by a zero in one. The day is still a WORK day for every downstream count, so this
+   * only removes the record, not the day.
+   */
   function pushSuggested(contract: ContractRow, date: string, rosterSeconds: number | null): void {
-    records.push({
-      id: attendanceRecordId(contract.id, date), personId: contract.personId, contractId: contract.id,
-      siteId: contract.siteId, departmentId: contract.departmentId, entryDate: date,
-      deviceSeconds: 0, payableSeconds: 0, sourceFlag: 'مقترح', suggestedSeconds: rosterSeconds,
-      punchPairId: null, manualInAt: null, manualOutAt: null,
-      capturedAt: ammanInstant(addDaysStr(date, 1), 7, 0),
-    })
+    void contract
+    void date
+    void rosterSeconds
   }
 
   /** A from-to entry: no `punch_event` rows, but — PD-12, repeated by PD-108 — it DOES

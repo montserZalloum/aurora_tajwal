@@ -347,17 +347,41 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
     ).toBe(withWork)
   })
 
-  it('the seeded month carries BOTH shapes INV-7 distinguishes: no row, and a recorded zero', async () => {
-    // «فارغ» and «0» are different facts and T-1 renders them differently. A seed carrying only
-    // one of them is a demo in which the distinction cannot be seen, which is the distinction
-    // most likely to be lost in an implementation.
-    const { rows } = await ownerPool().query<{ zeros: string; positives: string }>(
-      `SELECT count(*) FILTER (WHERE payable_seconds = 0)::text AS zeros,
-              count(*) FILTER (WHERE payable_seconds > 0)::text AS positives
+  it('the seeded month carries the post-R10 shape: a day state, and a real attended day', async () => {
+    // PD-673 R10 (3 Oct 2026) RETIRES ONE OF THE TWO SHAPES THIS USED TO ASSERT. It said
+    // «the month carries BOTH shapes INV-7 distinguishes: no row, and a recorded zero», and
+    // the second shape was a `payable_seconds = 0` record. That record is the typed zero, and
+    // a day with no hours is a DAY STATE — absence, leave, rest, holiday, exempt — expressed
+    // by the roster and the calendar, never by a record that exists to say nothing. The old
+    // «مقترح» arm in `p3/month.ts` was the other producer, and it is gone for the same reason.
+    //
+    // So the distinction is still asserted, because it is the distinction most likely to be
+    // lost — but it is now asserted on the axis the model actually draws: a rostered work day
+    // with NO record (a day state) and a rostered work day WITH a real segment-backed record
+    // (attendance). A reader that conflates them still fails here, which is the point.
+    const { rows } = await ownerPool().query<{ positives: string; zeros: string }>(
+      `SELECT count(*) FILTER (WHERE payable_seconds > 0)::text AS positives,
+              count(*) FILTER (WHERE payable_seconds = 0)::text AS zeros
          FROM attendance_record`,
     )
-    expect(Number(rows[0]?.zeros), 'no recorded zero anywhere in the month').toBeGreaterThan(0)
-    expect(Number(rows[0]?.positives)).toBeGreaterThan(0)
+    expect(Number(rows[0]?.positives), 'the month has no attendance at all').toBeGreaterThan(0)
+    // The retired shape, asserted to be GONE rather than merely unused — a seed that
+    // reintroduced one would be a day state masquerading as attendance again.
+    expect(Number(rows[0]?.zeros), 'a typed zero crept back into the seeded month').toBe(0)
+
+    // And every day the roster marks as work is either a segment-backed record or absent —
+    // never an untimed one.
+    const { rows: untimed } = await ownerPool().query<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM attendance_record ar
+        WHERE NOT EXISTS (
+          SELECT 1 FROM punch_pair pp
+           WHERE pp.employment_contract_id = ar.employment_contract_id
+             AND pp.entry_date = ar.entry_date
+             AND pp.superseded_by_pair_id IS NULL
+             AND pp.held_by_item_id IS NULL)`,
+    )
+    expect(Number(untimed[0]?.n), 'an attendance record with no effective segment behind it').toBe(0)
   })
 
   it('the month crosses midnight and a month boundary, and every crossing is on its ENTRY day', async () => {

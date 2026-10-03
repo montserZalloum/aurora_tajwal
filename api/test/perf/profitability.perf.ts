@@ -205,6 +205,37 @@ export async function generateProfitabilityDataset(options: {
   try {
     await client.query('BEGIN')
     await client.query(`SELECT set_config('tajwal.payable_recompute', 'on', true)`)
+    // PD-673 R1: the DEVICE segment behind each of these attendance rows. They are 'آلي' with
+    // 28,800 s of machine time, so what stands behind them is the machine's own pairing, and
+    // `attendance_record_has_effective_segment` (1150:342-375) refuses a record with no
+    // effective pair at COMMIT once WS-F's cut-over date is set. Same 12:00→20:00 window the
+    // shared fixture derives, so the pair's duration IS the record's `device_seconds` (R3's
+    // Σ) rather than a second number that could drift.
+    await client.query(
+      `${sharedRowsCte}
+       INSERT INTO punch_pair
+         (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+          origin, confidence, person_id, employment_contract_id, created_by)
+       SELECT md5('p7t18-profit-punch-pair:' || worker_month.period || ':' || worker_month.worker_number),
+              $6, worker_month.entry_date::timestamptz + interval '12 hours',
+              worker_month.entry_date::timestamptz + interval '20 hours',
+              worker_month.entry_date, 28800, 'state_machine', 'device', 'machine',
+              worker_month.person_id, worker_month.contract_id, $10
+         FROM worker_months worker_month
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        months,
+        payrollRunIds,
+        personIds,
+        employmentContractIds,
+        options.headcount,
+        org.legalEntityId,
+        org.siteId,
+        org.openDepartmentId,
+        org.workPackageId,
+        user.id,
+      ],
+    )
     await client.query(
       `${sharedRowsCte}
        INSERT INTO attendance_record

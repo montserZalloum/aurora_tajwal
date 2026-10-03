@@ -20,8 +20,8 @@ import { SEED_ACTOR, attendanceRecordId, punchPairId } from './keys.js'
  * make the manual workflow look runnable while proving nothing.
  *
  * THE POPULATION IS DELIBERATELY TINY. Two of عتويل's A2 contracts (`p1/witness-persons.ts`)
- * carry the May Cementra half — a timed midnight-crossing night plus totals-only days, on
- * the SAME entry dates for both contracts, which is what T-4's two-contract reconciliation
+ * carry the May Cementra half — a timed midnight-crossing night plus two further segments, on
+ * SHARED entry dates across the two contracts, which is what T-4's two-contract reconciliation
  * (D2) needs to read. A4's cross-site JPMC contract carries the July half. Nothing else in
  * the corpus is touched: the generated آب 2026 month is left exactly as `p3/month.ts` wrote
  * it (6,067 `attendance_record` rows), because the only thing the red contract asks for is
@@ -41,10 +41,13 @@ import { SEED_ACTOR, attendanceRecordId, punchPairId } from './keys.js'
  *     NULL event ids, real `in_at`/`out_at`, and the `attendance_record` carries
  *     `punch_pair_id` AND the two `manual_*_at` instants (`p3/month.ts`'s `pushManual()`
  *     shape, reused rather than reinvented);
- *   - every other historical day is a Cementra-style TOTALS-ONLY row (spec §8): a day sum
- *     with no clock times, `times_unknown = true`, no pair and no manual times — the
- *     `attendance_record_times_unknown_has_no_times` CHECK is what makes those two shapes
- *     mutually exclusive rather than a convention. `source_flag = 'يدوي'` throughout: these
+ *   - **PD-673 R1/R4: THERE IS NO LONGER A TOTALS-ONLY SHAPE.** This file used to seed six of
+ *     them (spec §8's «a day sum with no clock times, `times_unknown = true`, no pair») — the
+ *     state R4 retires, whose old witness is a day state and not a record. They are gone rather
+ *     than converted: a day that says «8 h, nobody says when» is the ambiguity the segment
+ *     model exists to remove, so leaving a seedable version of it would teach a reader to
+ *     expect it. Each such day is now a real segment with a real window, and
+ *     `times_unknown` is written FALSE everywhere. `source_flag = 'يدوي'` throughout: these
  *     are a supervisor's imported tally, not a device read.
  * `payable_seconds` is written with `tajwal.payable_recompute = on` declared once for the
  * whole transaction — PD-110's guard (0301) and 0301's own «option (b)» for a batch — the
@@ -74,8 +77,8 @@ const CROSSING_ENTRY_DATE = '2026-05-24'
 const CROSSING_IN_AT = `${CROSSING_ENTRY_DATE}T18:00:00${AMMAN_OFFSET}`
 const CROSSING_OUT_AT = `2026-05-25T06:00:00${AMMAN_OFFSET}`
 const CROSSING_SECONDS = 12 * HOUR
-/** A plain Cementra totals-only day (spec §8) — the roster's own 8 h, no clock times. */
-const TOTALS_SECONDS = 8 * HOUR
+/** An ordinary Cementra work day (spec §8) — the roster's own 8 h, now as a real window. */
+const ORDINARY_DAY_SECONDS = 8 * HOUR
 
 type ContractRow = {
   id: string
@@ -118,6 +121,14 @@ async function loadContract(id: string): Promise<ContractRow> {
   }
 }
 
+/**
+ * ONE ATTENDED DAY, as PD-673 R1 writes it: two instants, a derived length, and the record
+ * behind it. There is no longer a `TotalsPlan` arm — a totals-only day is a
+ * `times_unknown` row with no segment behind it, and R4 retires the whole state (its witness
+ * is a day state, not a record). The six such rows this file used to seed are gone rather
+ * than converted, because «worked 8 h, nobody says when» is precisely the ambiguity the model
+ * removes; a seeded day that stays ambiguous teaches a reader to expect it.
+ */
 type TimedPlan = {
   contract: ContractRow
   entryDate: string
@@ -126,39 +137,38 @@ type TimedPlan = {
   durationSeconds: number
 }
 
-type TotalsPlan = {
-  contract: ContractRow
-  entryDate: string
-  seconds: number
+/**
+ * The May Cementra half: the authored crossing plus two more segments on the SHARED entry
+ * dates, so both of عتويل's contracts still reconcile (T-4/D2).
+ *
+ * **THE SEGMENT PLACEMENT IS NOT ARBITRARY.** The old totals rows sat on 2026-05-26 with no
+ * instants, and a derived 8 h window there would have landed on 12:00→20:00 — overlapping the
+ * crossing on the same person-day, which 1151's exclusion constraint correctly refuses. Each
+ * day therefore gets its own non-overlapping window, and the shared dates are what make the
+ * two-contract reconciliation worth asserting.
+ */
+function mayPlans(a: ContractRow, b: ContractRow): TimedPlan[] {
+  return [
+    {
+      contract: a,
+      entryDate: CROSSING_ENTRY_DATE,
+      inAt: CROSSING_IN_AT,
+      outAt: CROSSING_OUT_AT,
+      durationSeconds: CROSSING_SECONDS,
+    },
+    { contract: a, entryDate: '2026-05-26', inAt: '2026-05-26T06:00:00+03:00', outAt: '2026-05-26T14:00:00+03:00', durationSeconds: ORDINARY_DAY_SECONDS },
+    { contract: b, entryDate: '2026-05-27', inAt: '2026-05-27T06:00:00+03:00', outAt: '2026-05-27T14:00:00+03:00', durationSeconds: ORDINARY_DAY_SECONDS },
+  ]
 }
 
-/** The May Cementra half: the authored crossing plus totals-only days, on two SHARED entry
- *  dates so both of عتويل's contracts reconcile (T-4/D2). */
-function mayPlans(a: ContractRow, b: ContractRow): { timed: TimedPlan[]; totals: TotalsPlan[] } {
-  return {
-    timed: [
-      {
-        contract: a,
-        entryDate: CROSSING_ENTRY_DATE,
-        inAt: CROSSING_IN_AT,
-        outAt: CROSSING_OUT_AT,
-        durationSeconds: CROSSING_SECONDS,
-      },
-    ],
-    totals: [
-      { contract: a, entryDate: '2026-05-26', seconds: TOTALS_SECONDS },
-      { contract: b, entryDate: CROSSING_ENTRY_DATE, seconds: TOTALS_SECONDS },
-      { contract: b, entryDate: '2026-05-26', seconds: TOTALS_SECONDS },
-    ],
-  }
-}
-
-/** The July JPMC half: a small totals-only span inside JPMC-D01's own roster work days. */
-function julyPlans(jpmc: ContractRow): TotalsPlan[] {
+/** The July JPMC half: a small span of segments inside JPMC-D01's own roster work days. */
+function julyPlans(jpmc: ContractRow): TimedPlan[] {
   return ['2026-07-12', '2026-07-13', '2026-07-14'].map((entryDate) => ({
     contract: jpmc,
     entryDate,
-    seconds: TOTALS_SECONDS,
+    inAt: `${entryDate}T08:00:00+03:00`,
+    outAt: `${entryDate}T20:00:00+03:00`,
+    durationSeconds: ORDINARY_DAY_SECONDS,
   }))
 }
 
@@ -173,9 +183,17 @@ async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
     // is an accepted roster suggestion, so the mapping's flag branch cannot fire and the
     // origin is supervisor_typed without asking. Written through the same CASE as
     // month.ts rather than hardcoded, so the seed and segments/origin.ts cannot drift.
+    //
+    // PD-673 R1/R5: A `supervisor_typed` SEGMENT MUST RECORD WHO ACCEPTED IT once the
+    // cut-over date is set (`punch_pair_acceptance_is_recorded`, 1150:154-160 — a trigger
+    // rather than a CHECK, so pre-cut-over rows keep updating). The acceptor is the seed's
+    // supervisor user of each contract's legal entity, resolved per row in the SELECT, and
+    // `accepted_at` is the pair's own `out_at` — the instant the typed out-time closed it,
+    // which is the same reading as `created_at` above.
     `INSERT INTO punch_pair
        (id, in_at, out_at, entry_date, duration_seconds, pairing_method, origin, confidence,
-        person_id, employment_contract_id, created_by, created_at)
+        person_id, employment_contract_id, created_by, created_at, accepted_by, accepted_at,
+        legal_entity_id)
      SELECT r.id, r.in_at::timestamptz, r.out_at::timestamptz, r.entry_date::date,
             r.duration_seconds, 'manual',
             CASE
@@ -185,7 +203,13 @@ async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
               ELSE 'supervisor_typed'
             END,
             'manual', r.person_id, r.contract_id, $8,
-            r.out_at::timestamptz
+            r.out_at::timestamptz,
+            (SELECT ua.id FROM user_account ua
+               JOIN employment_contract ec ON ec.legal_entity_id = ua.legal_entity_id
+              WHERE ec.id = r.contract_id AND ua.realm = 'staff' AND ua.status = 'active'
+              ORDER BY ua.created_at LIMIT 1),
+            r.out_at::timestamptz,
+            (SELECT ec.legal_entity_id FROM employment_contract ec WHERE ec.id = r.contract_id)
        FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[], $4::date[], $5::int[],
                    $6::text[], $7::text[])
             AS r(id, in_at, out_at, entry_date, duration_seconds, person_id, contract_id)
@@ -203,32 +227,24 @@ async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
   )
 }
 
-async function insertAttendanceRecords(
-  timed: readonly TimedPlan[],
-  totals: readonly TotalsPlan[],
-): Promise<void> {
-  const all = [...timed, ...totals]
-  if (all.length === 0) return
+async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<void> {
+  if (timed.length === 0) return
 
-  // The same arrays for both row shapes: the timed row's nullable columns are NULL for a
-  // totals-only day and vice versa, so one statement carries both (0300/0301's CHECKs are
-  // what keep the two shapes mutually exclusive).
-  const ids = all.map((p) => attendanceRecordId(p.contract.id, p.entryDate))
-  const personIds = all.map((p) => p.contract.personId)
-  const contractIds = all.map((p) => p.contract.id)
-  const siteIds = all.map((p) => p.contract.siteId)
-  const departmentIds = all.map((p) => p.contract.departmentId)
-  const entryDates = all.map((p) => p.entryDate)
-  const payableSeconds = all.map((p) => ('durationSeconds' in p ? p.durationSeconds : p.seconds))
-  const pairIds = all.map((p) => ('durationSeconds' in p ? punchPairId(p.contract.id, p.entryDate) : null))
-  const manualInAts = all.map((p) => ('inAt' in p ? p.inAt : null))
-  const manualOutAts = all.map((p) => ('outAt' in p ? p.outAt : null))
-  const timesUnknown = all.map((p) => !('durationSeconds' in p))
-  // The instant a person would have captured it: a manual entry closes at its own out-time;
-  // a totals-only tally is closed the evening of the entry day.
-  const capturedAts = all.map((p) =>
-    'outAt' in p ? p.outAt : `${p.entryDate}T20:00:00${AMMAN_OFFSET}`,
-  )
+  // One shape, one statement. `times_unknown` is written FALSE and unconditionally (R4: the
+  // state is retired — its old witness is a day state, not a record), and `device_seconds` is
+  // the segment's own length (R3), where the old totals arm wrote a flat 0 beside a real
+  // payable number and no pair at all.
+  const ids = timed.map((p) => attendanceRecordId(p.contract.id, p.entryDate))
+  const personIds = timed.map((p) => p.contract.personId)
+  const contractIds = timed.map((p) => p.contract.id)
+  const siteIds = timed.map((p) => p.contract.siteId)
+  const departmentIds = timed.map((p) => p.contract.departmentId)
+  const entryDates = timed.map((p) => p.entryDate)
+  const pairIds = timed.map((p) => punchPairId(p.contract.id, p.entryDate))
+  const manualInAts = timed.map((p) => p.inAt)
+  const manualOutAts = timed.map((p) => p.outAt)
+  // The instant a person would have captured it: a manual entry closes at its own out-time.
+  const capturedAts = timed.map((p) => p.outAt)
 
   const client = await ownerPool().connect()
   try {
@@ -243,16 +259,14 @@ async function insertAttendanceRecords(
           manual_in_at, manual_out_at, times_unknown, captured_at, created_by, created_at,
           updated_at)
        SELECT r.id, r.person_id, r.contract_id, r.site_id, r.department_id, r.entry_date::date,
-              0, r.payable_seconds, 'يدوي', NULL, r.punch_pair_id,
-              r.manual_in_at::timestamptz, r.manual_out_at::timestamptz, r.times_unknown,
-              r.captured_at::timestamptz, $13, r.captured_at::timestamptz,
+              r.payable_seconds, r.payable_seconds, 'يدوي', NULL, r.punch_pair_id,
+              r.manual_in_at::timestamptz, r.manual_out_at::timestamptz, false,
+              r.captured_at::timestamptz, $10, r.captured_at::timestamptz,
               r.captured_at::timestamptz
          FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::date[],
-                     $7::int[], $8::text[], $9::timestamptz[], $10::timestamptz[],
-                     $11::boolean[], $12::timestamptz[])
+                     $7::int[], $8::text[], $9::timestamptz[], $10::timestamptz[])
               AS r(id, person_id, contract_id, site_id, department_id, entry_date,
-                   payable_seconds, punch_pair_id, manual_in_at, manual_out_at,
-                   times_unknown, captured_at)
+                   payable_seconds, punch_pair_id, manual_in_at, manual_out_at, captured_at)
        -- RE-012/0724, same reasoning as p3/month.ts's loader: a re-seed's row already
        -- exists, possibly in a month a later seed phase has since closed, and 0724's
        -- BEFORE INSERT guard fires per row before the ON CONFLICT clause is consulted.
@@ -267,12 +281,10 @@ async function insertAttendanceRecords(
         siteIds,
         departmentIds,
         entryDates,
-        payableSeconds,
+        timed.map((p) => p.durationSeconds),
         pairIds,
         manualInAts,
         manualOutAts,
-        timesUnknown,
-        capturedAts,
         SEED_ACTOR,
       ],
     )
@@ -288,9 +300,11 @@ async function insertAttendanceRecords(
 export async function loadHistoricalWitnesses(): Promise<void> {
   const [a2a, a2b, a4Jpmc] = await Promise.all([loadContract(A2_MAY_A), loadContract(A2_MAY_B), loadContract(A4_JPMC)])
 
-  const { timed, totals } = mayPlans(a2a, a2b)
-  const allTotals = [...totals, ...julyPlans(a4Jpmc)]
+  // PD-673 R1: EVERY day here is a segment plus the record behind it. The pairs go in first
+  // so `punch_pair` and `attendance_record` land in the same idempotent shape, and so a re-seed
+  // that finds the pairs already present still finds the records.
+  const all = [...mayPlans(a2a, a2b), ...julyPlans(a4Jpmc)]
 
-  await insertPunchPairs(timed)
-  await insertAttendanceRecords(timed, allTotals)
+  await insertPunchPairs(all)
+  await insertAttendanceRecords(all)
 }

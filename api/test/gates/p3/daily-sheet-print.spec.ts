@@ -314,13 +314,20 @@ async function seedWorld(options: { sheetStatus?: 'open' | 'supervisor_signed' }
     note: DISCRETION_NOTE,
   })
 
+  // PD-673 R10: this row used to be a TYPED ZERO (`deviceSeconds: 0`, `payableSeconds: 0`,
+  // `timesUnknown: true`) whose only job was to carry `stale_reference = true` into the print
+  // view. R10 retires that state — a day with no hours is a day state, not a record — and
+  // `attendance_record_refuses_times_unknown` refuses the row outright once WS-F's cut-over
+  // date is set. So the SUBJECT of this row is preserved (a stale-reference day IS printable,
+  // and it is the one the reader must not silently drop) by giving it real attendance: a
+  // one-hour machine day. The stale flag is then set on a row that could exist post-cut-over,
+  // which is what the case is actually about.
   const r6 = await seedAttendanceRecordFixture({
     employmentContractId: c6.id,
     departmentId,
     entryDate: SHEET_DATE,
-    deviceSeconds: 0,
-    payableSeconds: 0,
-    timesUnknown: true,
+    deviceSeconds: 3_600,
+    payableSeconds: 3_600,
   })
   if (r6.outOfRoster) throw new Error('seedWorld: row 6 came back out of roster — the cover did not apply (PD-137)')
   // A SUBJECT column the fixture takes no option for (`stale_reference`, 0301:83).
@@ -427,13 +434,14 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       name_ar: 'سامي',
       job_title_ar: 'فني',
       kind: 'عمل',
-      hours: '0',
+      hours: '1',
       ...PHASE_4_NULLS,
-      in_at: null,
-      out_at: null,
+      in_at: '19:00',
+      out_at: '20:00',
       crosses_midnight: false,
-      // PD-673 R1: this world's rows carry `manual_*_at` and no `punch_pair`, so no segment.
-      segments: [],
+      // PD-673 R1/R10: the machine day behind this row is ONE `device` segment, derived on
+      // the fixture's fixed 20:00 window. It is no longer the typed zero this row used to be.
+      segments: [{ in_at: '19:00', out_at: '20:00', origin: 'device', crosses_midnight: false }],
       // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
       contract_exempt: false,
       source: 'آلي',
@@ -612,10 +620,14 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
 
       expect(Object.keys(view.totals).toSorted()).toEqual([...TOTALS_KEYS])
       expect(view.totals).toEqual({
-        actual: '24',
+        // PD-673 R10: `actual` and `headcount_present` both move by the one hour row 6 gained
+        // when it stopped being a typed zero. A 0 h day was ABSENT; a 1 h day is PRESENT, so
+        // the footer reports attendance that now exists rather than a record that used to say
+        // nothing. The rest of the footer is unchanged: row 6 is still not an exception.
+        actual: '25',
         matloub: '32',
         ...PHASE_4_NULLS,
-        headcount_present: 2,
+        headcount_present: 3,
         absent_count: 1,
         exception_count: 1,
       })
@@ -685,8 +697,10 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       expect(view.rows.map((row) => row.employment_contract_id)).toEqual(
         expectedRows(world).map((row) => row.employment_contract_id),
       )
-      expect(view.totals.actual).toBe('24')
-      expect(view.totals.headcount_present).toBe(2)
+      // PD-673 R10: row 6 is a one-hour day now, so it counts as present (see the main
+      // world's footer for the same arithmetic).
+      expect(view.totals.actual).toBe('25')
+      expect(view.totals.headcount_present).toBe(3)
     })
 
     it('the SECOND world — pair-derived clocks (MIN in, MAX out), crosses_midnight from the pairs even on a times_unknown row, the two halves of the exception rule counted separately, the LATEST adjustment’s note, the signer’s title', async () => {
