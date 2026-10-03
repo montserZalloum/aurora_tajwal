@@ -36,8 +36,11 @@ import {
   type LinePricerContext,
   type BillingRunService,
 } from "../index.js";
-import { createCurrentPayrollPeriodRead, type CurrentPayrollPeriodRead } from "../../payroll/index.js";
-import { createRestEntitlementCalculator } from "../../payroll/rest.factories.js";
+import {
+  createCurrentPayrollPeriodRead,
+  createRestEntitlementCalculator,
+  type CurrentPayrollPeriodRead,
+} from "../../payroll/index.js";
 import type { ContractDayInput } from "../../payroll/index.js";
 import { NotFoundException } from "@nestjs/common";
 import { appPool } from "../../../platform/db/pool.js";
