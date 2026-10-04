@@ -1,4 +1,6 @@
+import { commercialContractSuccessorSchema } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
+import { createCommercialContractService } from '../../../src/kernel/org/index.js'
 import { createBillingLineService, createBillingRunService, createInvoiceService, createNonLaborService } from '../../../src/money/billing/index.js'
 import { seedDraftRuleSet, seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
 import { seedHolidayFixture, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
@@ -717,6 +719,60 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(rows[0]?.amount).toBe('7.2500')
     expect(rows[0]?.price_list_item_id).toBe('PLIT-P7T09-MONTH')
     expect(rows[0]?.uom).toBe('month')
+  })
+
+  it('prices a successor lump sum from its inherited predecessor list', async () => {
+    const subject = await seedEngineSubject({ n: 126 })
+    const inheritedListId = subject.lookups.priceListId
+    const { rows: source } = await ownerPool().query<{ code: string }>(
+      'SELECT code FROM price_list WHERE id = $1',
+      [inheritedListId],
+    )
+    if (!source[0]?.code) throw new Error('run-line-kinds: missing inherited price-list code')
+    await priceItem({
+      id: 'PLIT-P7T09-SUCCESSOR-MONTH',
+      priceListId: inheritedListId,
+      titleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[1],
+      hourClass: 'regular',
+      rate: '8.7500',
+      uom: 'month',
+    })
+    const { successor } = await createCommercialContractService().createSuccessor(
+      subject.org.commercialContractId,
+      commercialContractSuccessorSchema.parse({
+        effective_from: `${PERIOD}-01`,
+        billable_default: false,
+      }),
+      writeCtx({ legalEntityId: subject.org.legalEntityId }),
+    )
+    await ownerPool().query('UPDATE work_package SET commercial_contract_id = $2 WHERE id = $1', [
+      subject.org.workPackageId,
+      successor.id,
+    ])
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: successor.id }, period: PERIOD },
+      writeCtx(),
+    )
+
+    const { rows } = await ownerPool().query<{
+      commercial_contract_id: string
+      amount: string
+      price_list_item_id: string | null
+      uom: string
+    }>(
+      `SELECT commercial_contract_id, amount::text AS amount, price_list_item_id, uom
+         FROM billing_line
+        WHERE commercial_contract_id = $1 AND source_kind = 'lump_sum' AND status <> 'void'`,
+      [successor.id],
+    )
+    expect(rows).toEqual([{
+      commercial_contract_id: successor.id,
+      amount: '8.7500',
+      price_list_item_id: 'PLIT-P7T09-SUCCESSOR-MONTH',
+      uom: 'month',
+    }])
   })
 
   it('does not duplicate a usage that T07b already linked to a billing line', async () => {

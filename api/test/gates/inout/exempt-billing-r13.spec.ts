@@ -1,3 +1,4 @@
+import { commercialContractSuccessorSchema } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import {
@@ -5,6 +6,7 @@ import {
   type InoutWorld,
 } from '../../fixtures/inout/index.js'
 import { createBillingRunService } from '../../../src/money/billing/index.js'
+import { createCommercialContractService } from '../../../src/kernel/org/index.js'
 import { fixedPayExemptVerdict } from '../../../src/operations/attendance/facts/fixed-pay-exempt.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
@@ -355,9 +357,11 @@ async function priceRegularHour(
   const { rows: pointerRows } = await ownerPool().query<{
     legal_entity_id: string
     commercial_contract_id: string
+    list_owner_id: string
     code: string
   }>(
-    `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id, pl.code
+    `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id,
+            pl.commercial_contract_id AS list_owner_id, pl.code
        FROM employment_contract ec
        JOIN work_package wp ON wp.id = ec.work_package_id
        JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
@@ -381,7 +385,7 @@ async function priceRegularHour(
         AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
       ORDER BY pl.valid_from DESC
       LIMIT 1`,
-    [pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
+    [pointer.legal_entity_id, pointer.list_owner_id, pointer.code, `${PERIOD}-01`],
   );
   const priceListId = versionRows[0]?.id ?? `r13-list-${world.contractId}`
   if (versionRows[0] === undefined) {
@@ -390,7 +394,7 @@ async function priceRegularHour(
          (id, legal_entity_id, commercial_contract_id, code, status, valid_from, created_by)
        VALUES ($1, $2, $3, $4, 'active', $5::date, 'r13-spec')
        ON CONFLICT (id) DO NOTHING`,
-      [priceListId, pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
+      [priceListId, pointer.legal_entity_id, pointer.list_owner_id, pointer.code, `${PERIOD}-01`],
     )
   }
 
@@ -442,6 +446,7 @@ async function flagContractJobTitleAsBillingTitle(world: InoutWorld): Promise<vo
 }
 
 type RosterRequiredLine = {
+  commercial_contract_id: string
   source_kind: string
   hour_class: string
   uom: string
@@ -451,14 +456,19 @@ type RosterRequiredLine = {
   status: string
   hold_reason: string | null
   unit_rate: string | null
+  price_list_item_id: string | null
+  trace_steps: Array<{ label: string; from: string; value: string }>
 }
 
 async function rosterRequiredLines(world: InoutWorld): Promise<RosterRequiredLine[]> {
   const { rows } = await ownerPool().query<RosterRequiredLine>(
-    `SELECT source_kind, hour_class, uom, classification_source, quantity_basis,
-            quantity_seconds, status, hold_reason, unit_rate
-       FROM billing_line
-      WHERE employment_contract_id = $1 AND source_kind = 'roster_required' AND status <> 'void'`,
+    `SELECT bl.commercial_contract_id, bl.source_kind, bl.hour_class, bl.uom,
+            bl.classification_source, bl.quantity_basis, bl.quantity_seconds, bl.status,
+            bl.hold_reason, bl.unit_rate, bl.price_list_item_id, trace.steps AS trace_steps
+       FROM billing_line bl
+       JOIN resolution_trace trace ON trace.id = bl.trace_id
+      WHERE bl.employment_contract_id = $1 AND bl.source_kind = 'roster_required'
+        AND bl.status <> 'void'`,
     [world.contractId],
   )
   return rows
@@ -533,6 +543,60 @@ describe('PD-673 R13 · the roster_required charge is المطلوب, not attend
     // `unit_rate` is NUMERIC(40,20), so the value is the rate and not its 2-dp spelling.
     expect(Number(line.unit_rate)).toBe(2.5)
     expect(line.status, 'a priced line is a draft, not a hold').toBe('draft')
+  })
+
+  it('prices a successor roster_required line from its inherited predecessor list', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    const workPackageId = await asBillingSubject(world)
+    await flagContractJobTitleAsBillingTitle(world)
+    const predecessorId = await commercialContractOf(world)
+    const { successor } = await createCommercialContractService().createSuccessor(
+      predecessorId,
+      commercialContractSuccessorSchema.parse({
+        effective_from: '2026-04-01',
+        billable_default: false,
+      }),
+      CTX,
+    )
+    expect(successor.price_list_id, 'A-1 carries the predecessor pointer by default').toBeTruthy()
+    await ownerPool().query('UPDATE work_package SET commercial_contract_id = $2 WHERE id = $1', [
+      workPackageId,
+      successor.id,
+    ])
+    await priceRegularHour(world, { uom: 'hour', rate: '4.7500' })
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: successor.id }, period: PERIOD },
+      CTX,
+    )
+
+    const projection = await billingProjectionRequiredSeconds(world)
+    expect(projection.required_seconds).toBeGreaterThan(0)
+    const lines = await rosterRequiredLines(world)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({
+      commercial_contract_id: successor.id,
+      source_kind: 'roster_required',
+      status: 'draft',
+      unit_rate: '4.75000000000000000000',
+      price_list_item_id: `r13-cell-${world.contractId}`,
+    })
+    expect(lines[0]?.quantity_seconds).toBe(projection.required_seconds)
+    expect(lines[0]?.trace_steps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: 'price list',
+          from: expect.stringContaining(`price_list_item:r13-cell-${world.contractId}`),
+          value: 'hit',
+        }),
+      ]),
+    )
   })
 
   it('does not read a uom = month cell as the hourly rate (the cell unit is part of the cell)', async () => {

@@ -62,6 +62,10 @@ import {
   type BillingWriteContext,
 } from "./shared.js";
 import { lockBillingContractPeriod } from "./lock.js";
+import {
+  priceListOwnerInContractChainSql,
+  priceListOwnersInContractChainCteSql,
+} from "../pricing/contract-chain.js";
 // PD-673 R7 — the exempt carve-out for the `segment_conflict` hold.
 import { refreshRosteringProjection } from "../../../operations/rostering/index.js";
 import {
@@ -520,7 +524,8 @@ async function loadSnapshotInputs(
       ? Promise.resolve([])
       : tx
           .query(
-            `SELECT pl.id, pl.commercial_contract_id, pl.code, pl.status,
+            `WITH RECURSIVE ${priceListOwnersInContractChainCteSql('$2', '$1')}
+             SELECT pl.id, pl.commercial_contract_id, pl.code, pl.status,
                     pl.valid_from::text AS valid_from, pl.valid_to::text AS valid_to,
                     pli.id AS item_id, pli.billing_title_id, pli.grade_id, pli.person_id,
                     pli.hour_class, pli.uom, pli.unit_rate::text AS unit_rate,
@@ -530,7 +535,7 @@ async function loadSnapshotInputs(
              FROM price_list pl
              LEFT JOIN price_list_item pli ON pli.price_list_id = pl.id
              WHERE pl.legal_entity_id = $1
-               AND pl.commercial_contract_id = ANY($2::text[])
+               AND pl.commercial_contract_id IN (SELECT id FROM scoped_contract_chain)
                AND pl.status <> 'draft'
                AND pl.valid_from < ($3::date + INTERVAL '1 month')
                AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
@@ -2456,10 +2461,13 @@ async function createAdditionalLines(
     }>(
       `SELECT cc.id AS commercial_contract_id, pl.id AS price_list_id
          FROM commercial_contract cc
-         JOIN price_list pointer ON pointer.id = cc.price_list_id
+         JOIN price_list pointer
+           ON pointer.id = cc.price_list_id
+          AND pointer.legal_entity_id = cc.legal_entity_id
+          AND ${priceListOwnerInContractChainSql('cc.id', 'cc.legal_entity_id', 'pointer.commercial_contract_id')}
          JOIN price_list pl
            ON pl.legal_entity_id = cc.legal_entity_id
-          AND pl.commercial_contract_id = cc.id
+          AND pl.commercial_contract_id = pointer.commercial_contract_id
           AND pl.code = pointer.code
           AND pl.status <> 'draft'
           AND pl.valid_from <= $3::date
@@ -2498,10 +2506,13 @@ async function createAdditionalLines(
               pointer.code AS lineage_code,
               pli.id AS price_list_item_id, pli.hour_class, pli.unit_rate::text AS unit_rate
          FROM commercial_contract cc
-         JOIN price_list pointer ON pointer.id = cc.price_list_id
+         JOIN price_list pointer
+           ON pointer.id = cc.price_list_id
+          AND pointer.legal_entity_id = cc.legal_entity_id
+          AND ${priceListOwnerInContractChainSql('cc.id', 'cc.legal_entity_id', 'pointer.commercial_contract_id')}
          JOIN price_list pl
            ON pl.legal_entity_id = cc.legal_entity_id
-          AND pl.commercial_contract_id = cc.id
+          AND pl.commercial_contract_id = pointer.commercial_contract_id
           AND pl.code = pointer.code
           AND pl.status <> 'draft'
           AND pl.valid_from <= $3::date

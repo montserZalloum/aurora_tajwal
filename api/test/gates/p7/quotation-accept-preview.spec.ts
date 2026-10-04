@@ -1,4 +1,6 @@
+import { commercialContractSuccessorSchema } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
+import { createCommercialContractService } from '../../../src/kernel/org/index.js'
 import { createQuotationService } from '../../../src/money/billing/index.js'
 import {
   DOC_PERIOD,
@@ -10,6 +12,7 @@ import {
   writeContext,
   type DocumentsWorld,
 } from '../../fixtures/p7/documents-world.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * `api/test/gates/p7/quotation-accept-preview.spec.ts` — the phase-7 gate row at
@@ -36,7 +39,10 @@ import {
  */
 
 /** A sent quotation (the SUBJECT of accept) with one title/grade line and one person line. */
-async function seedSentQuotation(world: DocumentsWorld): Promise<string> {
+async function seedSentQuotation(
+  world: DocumentsWorld,
+  commercialContractId = world.org.commercialContractId,
+): Promise<string> {
   const person = world.people[0]
   if (!person) throw new Error('quotation-accept-preview: the fixture seeded no person')
   const quotationId = nextDocId('QTNO')
@@ -48,7 +54,7 @@ async function seedSentQuotation(world: DocumentsWorld): Promise<string> {
     valid_from: `${DOC_PERIOD}-01`,
     prepared_by: world.readerUserId,
     sent_at: new Date(),
-    commercial_contract_id: world.org.commercialContractId,
+    commercial_contract_id: commercialContractId,
   })
   await insertRow('quotation_line', {
     id: nextDocId('QTLN'),
@@ -98,6 +104,56 @@ describe('quotation-accept-preview — every row listed before any write (gate.m
       await countRows('SELECT count(*) FROM price_list_item'),
       'preview applies nothing',
     ).toBe(itemsBefore)
+  })
+
+  it('previews acceptance against a successor inherited list owned by its predecessor', async () => {
+    const world = await seedDocumentsWorld()
+    const predecessorListId = world.lookups.priceListId
+    const { successor } = await createCommercialContractService().createSuccessor(
+      world.org.commercialContractId,
+      commercialContractSuccessorSchema.parse({
+        effective_from: `${DOC_PERIOD}-01`,
+        billable_default: false,
+      }),
+      writeContext(world.readerUserId, 'create successor for quotation preview'),
+    )
+    const { rows: pointerRows } = await ownerPool().query<{
+      supersedes_commercial_contract_id: string
+      price_list_id: string
+      list_owner_id: string
+    }>(
+      `SELECT child.supersedes_commercial_contract_id, child.price_list_id,
+              pointer.commercial_contract_id AS list_owner_id
+         FROM commercial_contract child
+         JOIN price_list pointer ON pointer.id = child.price_list_id
+        WHERE child.id = $1`,
+      [successor.id],
+    )
+    expect(pointerRows[0]).toEqual({
+      supersedes_commercial_contract_id: world.org.commercialContractId,
+      price_list_id: predecessorListId,
+      list_owner_id: world.org.commercialContractId,
+    })
+    const quotationId = await seedSentQuotation(world, successor.id)
+
+    const preview = await createQuotationService().acceptPreview(
+      scopeContext(world.org),
+      quotationId,
+    )
+
+    expect(preview.price_list_rows_to_create).toHaveLength(2)
+    expect(preview.price_list_rows_to_create).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          price_list_id: predecessorListId,
+          billing_title_id: world.lookups.billingTitleId,
+          grade_id: world.lookups.gradeIds[2],
+          person_id: null,
+          action: 'amend',
+        }),
+        expect.objectContaining({ price_list_id: predecessorListId }),
+      ]),
+    )
   })
 
   it('accepts without evidence with 422 (0707 quotation_acceptance_complete) (RED — P7-T08)', async () => {

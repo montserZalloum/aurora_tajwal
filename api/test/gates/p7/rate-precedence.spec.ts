@@ -1,7 +1,8 @@
-import { Dec } from '@tajwal/contracts'
+import { commercialContractSuccessorSchema, Dec } from '@tajwal/contracts'
 import { describe, expect, it } from 'vitest'
+import { createCommercialContractService } from '../../../src/kernel/org/index.js'
 import { createRateResolver } from '../../../src/money/billing/index.js'
-import { seedEngineSubject } from '../../fixtures/p7/engine-world.js'
+import { seedEngineSubject, writeCtx } from '../../fixtures/p7/engine-world.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -48,6 +49,24 @@ async function insertPriceItem(options: {
       options.unitRate,
       options.personId ?? null,
     ],
+  )
+}
+
+async function createSuccessor(
+  subject: Awaited<ReturnType<typeof seedEngineSubject>>,
+  predecessorId: string,
+  effectiveFrom: string,
+  billableDefault: boolean,
+  priceListId?: string,
+) {
+  return createCommercialContractService().createSuccessor(
+    predecessorId,
+    commercialContractSuccessorSchema.parse({
+      effective_from: effectiveFrom,
+      billable_default: billableDefault,
+      ...(priceListId === undefined ? {} : { price_list_id: priceListId }),
+    }),
+    writeCtx({ legalEntityId: subject.org.legalEntityId }),
   )
 }
 
@@ -276,6 +295,251 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
       rate_source: 'price_list',
       unit_rate: '8.2500',
       price_list_item_id: 'PLIT-PD677-GRADED-FALLBACK',
+    })
+  })
+
+  it('prices a two-version successor chain from its inherited predecessor list and traces the item', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 781 })
+    const predecessorListId = subject.lookups.priceListId
+    const first = await createSuccessor(
+      subject,
+      subject.org.commercialContractId,
+      '2026-07-01',
+      false,
+    )
+    const second = await createSuccessor(subject, first.successor.id, '2026-07-05', true)
+    const gradeId = subject.lookups.gradeIds[2]!
+    const { rows: cells } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM price_list_item
+        WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+          AND hour_class = 'regular' AND person_id IS NULL AND archived_at IS NULL`,
+      [predecessorListId, subject.lookups.billingTitleId, gradeId],
+    )
+    const inheritedCell = cells[0]
+    if (!inheritedCell) throw new Error('successor price-list witness has no exact-grade cell')
+
+    const { rows: pointerReadback } = await ownerPool().query<{
+      supersedes_commercial_contract_id: string
+      price_list_id: string
+      list_owner_id: string
+    }>(
+      `SELECT child.supersedes_commercial_contract_id, child.price_list_id,
+              pointer.commercial_contract_id AS list_owner_id
+         FROM commercial_contract child
+         JOIN price_list pointer ON pointer.id = child.price_list_id
+        WHERE child.id = $1`,
+      [second.successor.id],
+    )
+    expect(pointerReadback[0]).toEqual({
+      supersedes_commercial_contract_id: first.successor.id,
+      price_list_id: predecessorListId,
+      list_owner_id: subject.org.commercialContractId,
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: second.successor.id,
+      priceListId: second.successor.price_list_id,
+      departmentId: null,
+      personId: null,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'price_list',
+      unit_rate: '2.5000',
+      price_list_item_id: inheritedCell.id,
+    })
+    expect(resolved.trace_steps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: 'price list',
+          from: expect.stringContaining(`price_list_item:${inheritedCell.id}`),
+          value: 'hit',
+        }),
+      ]),
+    )
+  })
+
+  it('uses the inherited predecessor list all-grades fallback for a successor with a grade', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 782 })
+    const predecessorListId = subject.lookups.priceListId
+    const gradeId = subject.lookups.gradeIds[2]!
+    await ownerPool().query(
+      `UPDATE price_list_item SET archived_at = now()
+        WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+          AND hour_class = 'regular' AND person_id IS NULL AND archived_at IS NULL`,
+      [predecessorListId, subject.lookups.billingTitleId, gradeId],
+    )
+    await insertPriceItem({
+      id: 'PLIT-PD677-SUCCESSOR-ALL-GRADES',
+      priceListId: predecessorListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '8.2500',
+    })
+    const { successor } = await createSuccessor(
+      subject,
+      subject.org.commercialContractId,
+      '2026-07-01',
+      false,
+    )
+
+    const resolved = await resolver.resolve({
+      commercialContractId: successor.id,
+      priceListId: successor.price_list_id,
+      departmentId: null,
+      personId: null,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'price_list',
+      unit_rate: '8.2500',
+      price_list_item_id: 'PLIT-PD677-SUCCESSOR-ALL-GRADES',
+    })
+  })
+
+  it('keeps pricing from a new list owned by the successor', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 783 })
+    const { successor } = await createSuccessor(
+      subject,
+      subject.org.commercialContractId,
+      '2026-07-01',
+      false,
+    )
+    const ownListId = 'PL-P7-SUCCESSOR-OWN'
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
+       VALUES ($1, $2, $3, 'SUCCESSOR-OWN', '2026-01-01', 'active', 'p7-successor')`,
+      [ownListId, subject.org.legalEntityId, successor.id],
+    )
+    await insertPriceItem({
+      id: 'PLIT-P7-SUCCESSOR-OWN',
+      priceListId: ownListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[2]!,
+      hourClass: 'regular',
+      unitRate: '9.2500',
+    })
+    await ownerPool().query('UPDATE commercial_contract SET price_list_id = $2 WHERE id = $1', [
+      successor.id,
+      ownListId,
+    ])
+
+    const resolved = await resolver.resolve({
+      commercialContractId: successor.id,
+      priceListId: ownListId,
+      departmentId: null,
+      personId: null,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[2]!,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'price_list',
+      unit_rate: '9.2500',
+      price_list_item_id: 'PLIT-P7-SUCCESSOR-OWN',
+    })
+  })
+
+  it('does not use a same-entity price list owned by another contract chain', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 784 })
+    const other = await seedEngineSubject({ n: 785 })
+    const { successor } = await createSuccessor(
+      subject,
+      subject.org.commercialContractId,
+      '2026-07-01',
+      false,
+      other.lookups.priceListId,
+    )
+    const gradeId = subject.lookups.gradeIds[2]!
+    const { rows: existing } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM price_list_item
+        WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+          AND hour_class = 'regular' AND person_id IS NULL AND archived_at IS NULL`,
+      [other.lookups.priceListId, subject.lookups.billingTitleId, gradeId],
+    )
+    if (existing[0]) {
+      await ownerPool().query('UPDATE price_list_item SET unit_rate = 99.0000 WHERE id = $1', [existing[0].id])
+    } else {
+      await insertPriceItem({
+        id: 'PLIT-P7-FOREIGN-CHAIN',
+        priceListId: other.lookups.priceListId,
+        billingTitleId: subject.lookups.billingTitleId,
+        gradeId,
+        hourClass: 'regular',
+        unitRate: '99.0000',
+      })
+    }
+
+    const resolved = await resolver.resolve({
+      commercialContractId: successor.id,
+      priceListId: successor.price_list_id,
+      departmentId: null,
+      personId: null,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ hold_reason: 'no_rate' })
+    expect('unit_rate' in resolved, 'foreign-chain rates are never read').toBe(false)
+  })
+
+  it('resolves a predecessor-owned department override on a successor', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 786 })
+    const overrideId = 'PL-P7-SUCCESSOR-DEPT'
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
+       VALUES ($1, $2, $3, 'SUCCESSOR-DEPT', '2026-01-01', 'active', 'p7-successor')`,
+      [overrideId, subject.org.legalEntityId, subject.org.commercialContractId],
+    )
+    await insertPriceItem({
+      id: 'PLIT-P7-SUCCESSOR-DEPT',
+      priceListId: overrideId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[2]!,
+      hourClass: 'regular',
+      unitRate: '7.2500',
+    })
+    await ownerPool().query('UPDATE department SET price_list_override_id = $2 WHERE id = $1', [
+      subject.org.openDepartmentId,
+      overrideId,
+    ])
+    const { successor } = await createSuccessor(
+      subject,
+      subject.org.commercialContractId,
+      '2026-07-01',
+      false,
+    )
+
+    const resolved = await resolver.resolve({
+      commercialContractId: successor.id,
+      priceListId: successor.price_list_id,
+      departmentId: subject.org.openDepartmentId,
+      personId: null,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[2]!,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'department',
+      unit_rate: '7.2500',
+      price_list_item_id: 'PLIT-P7-SUCCESSOR-DEPT',
     })
   })
 
