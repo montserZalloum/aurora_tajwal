@@ -114,8 +114,6 @@ type SheetRow = {
    *  Nothing is derived from it: R1's outbox carries segments, never seconds. */
   suggestedHours: string | null
   dayKind: AttendanceDayKind | null
-  /** `SliceContract.times_unknown` — a totals-only contract has no clocks to type at all. */
-  timesUnknown: boolean
   /** An approved leave day renders «إجازة معتمدة» read-only and produces no command. */
   onLeave: boolean
   /**
@@ -272,7 +270,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         suggestedSegments: rosterDay?.suggested_segments ?? null,
         suggestedHours: rosterDay?.suggested_hours ?? null,
         dayKind: rosterDay?.kind ?? null,
-        timesUnknown: contract.times_unknown,
         onLeave: slice.leave_days.some(
           (l) => l.person_id === contract.person_id && l.date === sheetDate,
         ),
@@ -537,10 +534,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             // still proposes clocks for looked like a normal working day with nothing typed.
             contractExempt={r.contractExempt}
             // The tablet holds no attendance of its own for a day: everything it records is
-            // still in the outbox. The `legacy` (totals-only) branch is unreachable offline
-            // for the same reason the exempt branch is — the slice carries no record.
+            // still in the outbox, so the slice carries no persisted record.
             hasRecord={false}
-            timesUnknown={r.timesUnknown}
             // The server's own hours string is the ONLINE grid's to render. A queued row has
             // no hours yet, and the proposal's own hours are in the «المقترح» column beside it.
             hours={null}

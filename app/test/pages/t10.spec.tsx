@@ -215,7 +215,6 @@ const EMP_A_CONTRACT: SliceContract = {
   site_id: SITE_ID,
   department_name_ar: DEPT_NAME_AR,
   pattern_code: 'PTN-OFC-A',
-  times_unknown: false,
 }
 const EMP_B_CONTRACT: SliceContract = {
   employment_contract_id: 'CNT-OFC-502',
@@ -224,7 +223,6 @@ const EMP_B_CONTRACT: SliceContract = {
   site_id: SITE_ID,
   department_name_ar: DEPT_NAME_AR,
   pattern_code: 'PTN-OFC-B',
-  times_unknown: false,
 }
 
 /** 34,200 s = 9.5 h, through `Hours` rather than hand-typed decimal arithmetic on an hours

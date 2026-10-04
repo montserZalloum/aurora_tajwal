@@ -61,14 +61,12 @@ import { SEGMENT_ORIGIN_AR } from '../../lib/segment-origin'
  * (`SEGMENT_ORIGIN_AR`) and never by a server `messageEn`: the vocabulary on a
  * signed sheet is this screen's, not the API's.
  *
- * THE THREE EMPTY CASES ARE THREE DIFFERENT ANSWERS, which is the whole point
+ * THE EMPTY CASES ARE DIFFERENT ANSWERS, which is the whole point
  * (PD-325's «an empty pair with no explanation reads as data that went missing»):
  *
  *   · `contract_exempt` → «معفى من البصمة». A fixed-pay exempt contract needs
  *     no segments (§12.0), so before this field it printed the same blank cell
  *     as an absent worker — a claim, and a false one: the day WAS checked.
- *   · a record with no clocks and no segments → «بلا أوقات». ONLY a legacy
- *     totals-only capture (R4) says this; no product path writes one any more.
  *   · no record at all → «—» and nothing else. The day kind is already beside
  *     the name as a badge (غياب / إجازة / عطلة), so this cell says only that
  *     there is no attendance to print.
@@ -105,11 +103,7 @@ const NEXT_DAY_MARK = 'ينتهي في اليوم التالي'
 /**
  * THE TIMES CELL — one printed column replacing this screen's former الدخول/الخروج pair.
  *
- * Three branches, and the ORDER is the argument: segments are what happened, so they
- * answer first; the legacy scalars are only consulted when there are none (a pre-cut-over
- * row whose hours live on the record rather than on a segment — R4 keeps those readable);
- * and «بلا أوقات» is the LAST words about a record, because the only thing left to say
- * is that it carries totals and no instants.
+ * The segment list is the record of what happened, one line per complete IN→OUT segment.
  *
  *   1. `contract_exempt` (PD-673 R9) — «معفى من البصمة», and nothing else on the cell.
  *      An exempt contract needs no segments by definition (§12.0), so this branch is what
@@ -119,9 +113,7 @@ const NEXT_DAY_MARK = 'ينتهي في اليوم التالي'
  *   2. `segments` (PD-673 R1) — one line per segment, `08:00 – 12:00 · من الجهاز`, in the
  *      SERVER's order (`loadEffectiveSegments` sorts by `in_at`), each with its origin and
  *      «ينتهي في اليوم التالي» when it crosses. A split day prints every line.
- *   3. the legacy scalars `in_at`/`out_at` — a pre-cut-over row, one pair.
- *   4. a record with neither — «بلا أوقات», the legacy totals-only capture (R4).
- *   5. no record at all — «—». The day kind is already a badge beside the name, and a bare
+ *   3. no record at all — «—». The day kind is already a badge beside the name, and a bare
  *      dash here says «nothing to print» without claiming anything about why.
  */
 function TimesCell({ row }: { row: DailySheetPrintRow }) {
@@ -154,24 +146,6 @@ function TimesCell({ row }: { row: DailySheetPrintRow }) {
           </div>
         ))}
       </div>
-    )
-  }
-  if (row.in_at !== null && row.out_at !== null) {
-    return (
-      <span className="num font-bold text-slate-800 whitespace-nowrap">
-        {row.in_at} – {row.out_at}
-        {row.crosses_midnight && (
-          <span className="font-sans text-[9px] text-indigo-600"> · {NEXT_DAY_MARK}</span>
-        )}
-      </span>
-    )
-  }
-  // A record that carries totals and no instants — the only shape «بلا أوقات» describes.
-  if (row.record_id !== null) {
-    return (
-      <span className="text-[10px] text-slate-400" data-testid={TESTIDS.t9.legacyNoTimes}>
-        بلا أوقات
-      </span>
     )
   }
   return (
@@ -434,7 +408,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div className="relative mt-2 text-[9px] text-slate-400 leading-relaxed">
                 المصدر: آلي = تسجيل الجهاز · مصلح = مُصلَح من بصمة · يدوي = إدخال المشرف · مقترح = تعبئة من المقترح · مرحّل = من كشف سابق (FR-ATT-11)
                 · كل وردية تطبع سطراً مستقلاً بجانب مصدرها: من الجهاز أو مصلح أو يدوي أو مقترح من الروستر — اعتمده المشرف (PD-673)
-                · «معفى من البصمة» = عقد بأجر ثابت لا تُقاس ساعاته بالجهاز · «بلا أوقات» = سجل قديم بمجموع فقط
+                · «معفى من البصمة» = عقد بأجر ثابت لا تُقاس ساعاته بالجهاز
                 · علامة الزاوية = تعديل موثَّق (تسوية، وليست وردية) · الهلال = وردية تعبر منتصف الليل وتُحتسب مرة واحدة في يوم الدخول (BR-5)
               </div>
 

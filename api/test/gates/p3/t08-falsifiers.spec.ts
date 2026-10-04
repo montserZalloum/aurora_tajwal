@@ -381,8 +381,7 @@ describe('t08-falsifiers.spec.ts — the orchestrator\'s own falsifiers, owed be
         departmentId,
         entryDate: entryDateEarly,
         deviceSeconds: NOMINAL_SHIFT_SECONDS,
-        manualInAt: earlyInAt,
-        manualOutAt: addSeconds(earlyInAt, NOMINAL_SHIFT_SECONDS),
+        segments: [{ inAt: earlyInAt, outAt: addSeconds(earlyInAt, NOMINAL_SHIFT_SECONDS), origin: 'supervisor_typed' }],
       })
       expect(recordEarly.outOfRoster).toBe(false)
 
@@ -392,8 +391,7 @@ describe('t08-falsifiers.spec.ts — the orchestrator\'s own falsifiers, owed be
         departmentId,
         entryDate: entryDateLate,
         deviceSeconds: NOMINAL_SHIFT_SECONDS,
-        manualInAt: lateInAt,
-        manualOutAt: addSeconds(lateInAt, NOMINAL_SHIFT_SECONDS),
+        segments: [{ inAt: lateInAt, outAt: addSeconds(lateInAt, NOMINAL_SHIFT_SECONDS), origin: 'supervisor_typed' }],
       })
       expect(recordLate.outOfRoster).toBe(false)
 
@@ -427,7 +425,7 @@ describe('t08-falsifiers.spec.ts — the orchestrator\'s own falsifiers, owed be
   })
 
   describe('FAL-5 (PD-199) — the person-day alert carries its own evidence, and a second call reuses the same item', () => {
-    it("evidence.total_payable_seconds/threshold_seconds/degraded_to_day_sum/contributions match the alert; a second personDay() call reuses the item's id — RED, P3-T08 owes AlertsService", async () => {
+    it("evidence.total_payable_seconds/threshold_seconds/contributions match the alert; a second personDay() call reuses the item's id — RED, P3-T08 owes AlertsService", async () => {
       await seedAttendanceRuleLayer()
       const world = await seedTwoContractWorld()
       const entryDate = '2026-08-17'
@@ -471,7 +469,6 @@ describe('t08-falsifiers.spec.ts — the orchestrator\'s own falsifiers, owed be
       // comparing the SUT to itself and could not catch either one being wrong the same way.
       expect(item.evidence.total_payable_seconds, 'PD-199').toBe(Hours.fromDecimalHours('25').seconds)
       expect(item.evidence.threshold_seconds, 'PD-199').toBe(Hours.fromDecimalHours('24').seconds)
-      expect(item.evidence.degraded_to_day_sum, 'PD-199').toBe(alert.degraded_to_day_sum)
       const contributions = item.evidence.contributions
       expect(Array.isArray(contributions), 'PD-199 — evidence.contributions is an array').toBe(true)
       const contributionRows = (contributions ?? []) as ReadonlyArray<{ attendance_record_id?: string }>

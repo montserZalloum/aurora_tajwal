@@ -348,7 +348,6 @@ async function seedScenario(): Promise<Scenario> {
     deviceSeconds: EIGHT_HOURS_SECONDS,
     payableSeconds: 0,
     sourceFlag: 'مقترح',
-    suggestedSeconds: EIGHT_HOURS_SECONDS,
   })
 
   return { p1, p2, p3, p4, departmentId, positive, recordedZero, outOfRosterZero, suggested }
@@ -539,22 +538,18 @@ describe('INV-7 · no record = no row; blank is not zero (gate.md:40, PRD-INV-7)
       ).toBe(EIGHT_HOURS_SECONDS)
     })
 
-    it('meaning (3): the مقترح zero — the roster spoke, nothing was captured', async () => {
+    it('meaning (3): a reduced roster suggestion still carries segment-backed attendance', async () => {
       expect(scenario.suggested.payableSeconds).toBe(0)
-      // R10 again — the suggested day is a reduced day, so it carries its length; the number
-      // that is zero is the payable, and the roster's own number rides in `suggestedSeconds`.
+      // R10 — this is a reduced day: the segment total stays visible while payable is zero.
       expect(scenario.suggested.deviceSeconds).toBe(EIGHT_HOURS_SECONDS)
       // P4 WAS roster-covered — a مقترح row is not automatically out of roster.
       expect(scenario.suggested.outOfRoster).toBe(false)
 
-      const { rows } = await ownerPool().query<{ source_flag: string; suggested_seconds: number | null }>(
-        'SELECT source_flag, suggested_seconds FROM attendance_record WHERE id = $1',
+      const { rows } = await ownerPool().query<{ source_flag: string }>(
+        'SELECT source_flag FROM attendance_record WHERE id = $1',
         [scenario.suggested.id],
       )
       expect(rows[0]?.source_flag).toBe('مقترح')
-      // A write/read-back, not a behavioural assertion — an idempotency control confirming
-      // the fixture stored what it was given, not a claim about anything P3-T11 computes.
-      expect(rows[0]?.suggested_seconds).toBe(EIGHT_HOURS_SECONDS)
     })
 
     it('fixture control: the zero_days / unaccepted_out_of_roster_days basis queries are separate and do not collapse', async () => {

@@ -153,8 +153,7 @@ async function seedSplitWorld(suffix: string): Promise<SplitWorld> {
     deviceSeconds: SPLIT_ACTUAL,
     payableSeconds: SPLIT_ACTUAL,
     sourceFlag: 'يدوي',
-    manualInAt: `${CROSS_IN_ENTRY}T16:00:00+03:00`,
-    manualOutAt: `${CROSS_IN_HOLIDAY}T06:00:00+03:00`,
+    segments: [{ inAt: `${CROSS_IN_ENTRY}T16:00:00+03:00`, outAt: `${CROSS_IN_HOLIDAY}T06:00:00+03:00`, origin: 'supervisor_typed' }],
   })
   const crossOutRecord = await seedAttendanceRecordFixture({
     employmentContractId: crossOutContract.id,
@@ -163,8 +162,7 @@ async function seedSplitWorld(suffix: string): Promise<SplitWorld> {
     deviceSeconds: SPLIT_ACTUAL,
     payableSeconds: SPLIT_ACTUAL,
     sourceFlag: 'يدوي',
-    manualInAt: `${CROSS_OUT_ENTRY}T16:00:00+03:00`,
-    manualOutAt: '2026-05-31T06:00:00+03:00',
+    segments: [{ inAt: `${CROSS_OUT_ENTRY}T16:00:00+03:00`, outAt: '2026-05-31T06:00:00+03:00', origin: 'supervisor_typed' }],
     // 0301's out-of-roster trigger walks only `work` roster days, so a PH entry is flagged
     // out of roster (identity-br1 still classifies and shows it). Accept it so its payable is
     // not withheld and the cell carries the real 14 h — the split is the subject here.
@@ -177,8 +175,7 @@ async function seedSplitWorld(suffix: string): Promise<SplitWorld> {
     deviceSeconds: ORDINARY_ACTUAL,
     payableSeconds: ORDINARY_ACTUAL,
     sourceFlag: 'يدوي',
-    manualInAt: `${ORDINARY_ENTRY}T20:00:00+03:00`,
-    manualOutAt: '2026-05-27T06:00:00+03:00',
+    segments: [{ inAt: `${ORDINARY_ENTRY}T20:00:00+03:00`, outAt: '2026-05-27T06:00:00+03:00', origin: 'supervisor_typed' }],
   })
   // The forward and ordinary records must have landed IN roster — a withheld out-of-roster
   // day would make the classification evidence describe a zero-hour payable day (PD-137).

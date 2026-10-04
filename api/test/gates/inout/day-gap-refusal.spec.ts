@@ -631,11 +631,11 @@ describe('PD-673 R10 · what the sheet fingerprint hashes', () => {
     employment_contract_id: 'ec-1',
     payable_seconds: 8 * HOUR,
     actual_seconds: 8 * HOUR,
-    manual_in_at: '2026-07-06T06:00:00.000Z',
-    manual_out_at: '2026-07-06T14:00:00.000Z',
+    v1_manual_in_at: '2026-07-06T06:00:00.000Z',
+    v1_manual_out_at: '2026-07-06T14:00:00.000Z',
     first_in_at: '2026-07-06T06:00:00.000Z',
     last_out_at: '2026-07-06T14:00:00.000Z',
-    times_unknown: false,
+    v1_times_unknown: false,
     out_of_roster: false,
     out_of_roster_accepted_by: null,
     out_of_roster_accepted_at: null,
@@ -656,16 +656,15 @@ describe('PD-673 R10 · what the sheet fingerprint hashes', () => {
     source_flag: 'يدوي',
   }
 
-  it('v2 does NOT hash times_unknown — post-cut-over it is false everywhere, so hashing it could only mask a leaked legacy shape', () => {
+  it('v2 does not hash the frozen v1 clock-less flag', () => {
     expect(
-      buildSheetFingerprint([{ ...base, times_unknown: true }]),
-      'R10: there is no approved clock-less total after the cut-over, so v2 must not carry the ' +
-        'column. A v1 approval is still hashed in v1, where the column is real evidence',
+      buildSheetFingerprint([{ ...base, v1_times_unknown: true }]),
+      'v2 has no legacy flag material; v1 keeps its historical field for stored approvals',
     ).toBe(buildSheetFingerprint([base]))
   })
 
-  it('v1 still hashes times_unknown — the frozen pre-cut-over hash stays computable for stored approvals (§23.1)', () => {
-    expect(buildSheetFingerprintV1([{ ...base, times_unknown: true }])).not.toBe(
+  it('v1 still hashes its frozen clock-less flag for stored approvals (§23.1)', () => {
+    expect(buildSheetFingerprintV1([{ ...base, v1_times_unknown: true }])).not.toBe(
       buildSheetFingerprintV1([base]),
     )
   })

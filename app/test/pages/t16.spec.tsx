@@ -163,8 +163,8 @@ function changeSnapshot(payableSeconds: number, personName = 'العامل سا�
   return {
     attendance_record_id: IDS.record, person_id: IDS.person, person_name_ar: personName,
     employment_contract_id: IDS.contract, payable_seconds: payableSeconds, actual_seconds: payableSeconds,
-    manual_in_at: null, manual_out_at: null, first_in_at: null, last_out_at: null,
-    times_unknown: false, out_of_roster: false, out_of_roster_accepted_by: null, out_of_roster_accepted_at: null,
+    first_in_at: null, last_out_at: null,
+    out_of_roster: false, out_of_roster_accepted_by: null, out_of_roster_accepted_at: null,
     day_kind: null, classification_source: null, roster_seconds: null, ph_allowance_seconds: null,
     standard_day_applied: null, qualifies_as_worked_day: null, basic_seconds: payableSeconds,
     overtime_seconds: 0, rest_day_seconds: 0, holiday_seconds: 0, authorised_overtime_seconds: 0,
@@ -244,17 +244,14 @@ function detailFor(sheetId: string, patch: Partial<DailySheetApprovalResponse> =
     worker_count: 1,
     payable_seconds: 28_800,
     workers: [{
-      segments: [],
+      segments: [segment('01PAIR000000000000P5T16D', '08:00', '16:00', 'supervisor_typed')],
       attendance_record_id: IDS.record,
       person_id: IDS.person,
       person_name_ar: 'العامل سامر',
       employment_contract_id: IDS.contract,
       payable_seconds: 28_800,
-      manual_in_at: null,
-      manual_out_at: null,
-      first_in_at: null,
-      last_out_at: null,
-      times_unknown: false,
+      first_in_at: '2026-09-30T08:00:00+03:00',
+      last_out_at: '2026-09-30T16:00:00+03:00',
       out_of_roster: false,
       out_of_roster_accepted: false,
       day_kind: null,
@@ -266,8 +263,6 @@ function detailFor(sheetId: string, patch: Partial<DailySheetApprovalResponse> =
       unauthorised_overtime_seconds: 0,
       source_flag: 'manual',
       version: 3,
-      // R9: an ordinary timed row is not fixed-pay exempt, and the screen says «بلا أوقات»
-      // for a row with no segments only because of this `false`.
       contract_exempt: false,
     }],
     ...patch,
@@ -758,50 +753,10 @@ describe('T-16 attendance approval inbox', () => {
   })
 
   /**
-   * PD-673 R1/R4 on a legacy `times_unknown` row: it holds real hours and NO clocks, and the
-   * editor it is offered is the ONE clock pair it never got — saving those segments converts the
-   * record in place (R4, study §18.3: the same act T-1 un-hides on a legacy cell). The decimal box
-   * this row used to be given was the retired hours-only write (`to_seconds` with
-   * `kind: 'correction'`), and the row's own READ is untouched: «بلا أوقات» and its hours still say
-   * what the server holds.
+   * PD-673 R9: an exempt day carries no attendance segments, and the review sheet names that
+   * state explicitly for the approver.
    */
-  it('corrects a legacy totals-only row with the clock pair it never had, and still reads «بلا أوقات»', async () => {
-    const mock = installMock({ detailPatch: { can_edit_returned: true } })
-    mount()
-    await openReturnedSheet()
-
-    fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
-    const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
-    expect(within(dialog).queryByTestId(TESTIDS.t16.editHours)).toBeNull()
-    // ONE empty pair, not a pre-filled claim: nobody knows when he was here, and inventing a
-    // clock for him is the thing R1 exists to stop.
-    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentIn) as HTMLInputElement).value).toBe('')
-    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentOut) as HTMLInputElement).value).toBe('')
-    expect(within(dialog).getByTestId(TESTIDS.t16.segmentAdd)).toBeTruthy()
-    expect(screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record)).textContent).toBe('بلا أوقات')
-    expect(within(screen.getByTestId(TESTIDS.t16.workerRow)).getByText('8.0')).toBeTruthy()
-
-    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editSegmentIn), { target: { value: '08:00' } })
-    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editSegmentOut), { target: { value: '16:00' } })
-    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
-    fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
-
-    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}/segments`)).toBe(true))
-    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}/segments`)!
-    expect(putRecordSegmentsSchema.parse(call.body).segments).toEqual([{ in_at: '08:00', out_at: '16:00' }])
-    // The retired hours body is not sent beside it.
-    expect(mock.calls.some((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}`)).toBe(false)
-    expect(mock.validationFailures).toEqual([])
-  })
-
-  /**
-   * PD-673 R9 on the approval read: a FIXED-PAY EXEMPT contract needs no segments (R1), so its
-   * row reaches this table with `segments: []` and real hours — byte-for-byte the shape of the
-   * legacy totals-only row above. On a sheet a supervisor is about to sign, «معفى من البصمة»
-   * and «بلا أوقات» are different facts, so the row must name which one it is, in the shared
-   * Arabic word, never a boolean, a key or an id.
-   */
-  it('prints «معفى من البصمة» for an exempt contract-day, not the totals-only «بلا أوقات»', async () => {
+  it('prints «معفى من البصمة» for an exempt contract-day', async () => {
     const base = detailFor(IDS.sheetReturned).workers[0]!
     const mock = installMock({
       detailPatch: { workers: [{ ...base, segments: [], contract_exempt: true, version: 3 }] },
@@ -818,6 +773,20 @@ describe('T-16 attendance approval inbox', () => {
     expect(within(screen.getByTestId(TESTIDS.t16.workerRow)).getByText('8.0')).toBeTruthy()
     // And the raw verdict never reaches the screen.
     expect(screen.queryByText('true')).toBeNull()
+    expect(mock.validationFailures).toEqual([])
+  })
+
+  it('does not offer an edit button for a segmentless non-exempt row', async () => {
+    const base = detailFor(IDS.sheetReturned).workers[0]!
+    const mock = installMock({
+      detailPatch: { can_edit_returned: true, workers: [{ ...base, segments: [], contract_exempt: false }] },
+    })
+    mount()
+    await openReturnedSheet()
+
+    expect(screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record)).textContent).toBe('—')
+    expect(screen.queryByTestId(TESTIDS.t16.editWorker)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t16.editDialog)).toBeNull()
     expect(mock.validationFailures).toEqual([])
   })
 })

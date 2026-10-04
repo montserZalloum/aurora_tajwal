@@ -546,8 +546,7 @@ describe('RE-008 / PD-568 · the dry run really previews every kind, for real', 
       entryDate: todayStr,
       deviceSeconds: 8 * HOUR,
       payableSeconds: 8 * HOUR,
-      manualInAt: `${todayStr}T07:20:00+03:00`,
-      manualOutAt: `${todayStr}T15:20:00+03:00`,
+      segments: [{ inAt: `${todayStr}T07:20:00+03:00`, outAt: `${todayStr}T15:20:00+03:00`, origin: 'supervisor_typed' }],
     })
 
     const draft = await seedOverrideDraft('RF568LATE', 2, {

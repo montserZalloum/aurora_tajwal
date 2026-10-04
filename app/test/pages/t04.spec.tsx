@@ -208,9 +208,7 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
   crosses_midnight: false,
   out_of_roster: false,
   out_of_roster_accepted: false,
-  times_unknown: false,
   locked: false,
-  suggested_seconds: null,
   // G-21: the server's day fact; these specs are about hours and blanks, not attendance.
   attendance: {
     employment_contract_id: '',
@@ -259,7 +257,6 @@ const CELL_OVERRIDES: Record<number, Partial<PersonMonthDayCell>> = {
     hours: '0.0',
     day_kind: 'عمل',
     source: 'مقترح',
-    suggested_seconds: { seconds: EIGHT_HOURS }, // "kept even after the value was edited" (record.ts:824)
   },
   27: {
     attendance_record_id: 'RECORD-DAY-27',

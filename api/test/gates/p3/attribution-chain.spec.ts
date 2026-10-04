@@ -1,7 +1,7 @@
 import { RESOLUTION_KINDS_BY_QUEUE_KIND, RESOLUTION_REF_FIELD } from '@tajwal/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAttributionService } from '../../../src/operations/attendance/index.js'
-import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { createClassificationRunner, createPersonDayClassificationService } from '../../../src/operations/classification/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
   defaultLegalEntityId,
@@ -599,6 +599,20 @@ describe('STEP 1 · a work code names a contract a later step would have named d
       actual_seconds: 0, basic_seconds: 0, overtime_seconds: 0, rest_day_seconds: 0, holiday_seconds: 0,
     })
     expect(classified.find((day) => day.attendance_record_id === second.record_id)?.actual_seconds).toBe(28_800)
+    const { rows: personDays } = await ownerPool().query<{
+      contributing_contract_ids: string[]; interval_union_seconds: number; summed_contract_seconds: number
+    }>(
+      `SELECT contributing_contract_ids, interval_union_seconds, summed_contract_seconds
+         FROM person_day_classification
+        WHERE person_id = $1 AND entry_date = $2::date AND superseded_at IS NULL`,
+      [world.personId, ENTRY_DATE],
+    )
+    expect(personDays).toHaveLength(1)
+    expect(personDays[0]).toMatchObject({
+      contributing_contract_ids: [world.otherContractId],
+      interval_union_seconds: 28_800,
+      summed_contract_seconds: 28_800,
+    })
   })
 })
 
@@ -629,6 +643,108 @@ describe('BD-B18 changed pair attribution', () => {
     )
     expect(rows.find((row) => row.employment_contract_id === first.id)?.device_seconds).toBe(0)
     expect(rows.find((row) => row.employment_contract_id === second.id)?.device_seconds).toBe(28800)
+  })
+
+  it('keeps a split day countable when one segment moves and other effective segments remain', async () => {
+    await seedAttendanceRuleLayer()
+    const org = await seedOrgFixture({ n: 9893 })
+    const otherOrg = await seedOrgFixture({ n: 9894 })
+    const person = await seedPersonFixture({ n: 9893 })
+    const first = await seedContractFixture({
+      n: 9893, personId: person.id, siteId: org.siteId, departmentId: org.openDepartmentId,
+    })
+    const second = await seedContractFixture({
+      n: 9894, personId: person.id, siteId: otherOrg.siteId, departmentId: otherOrg.openDepartmentId,
+    })
+    const pairInputs = [
+      { in: '00:00', out: '08:00' },
+      { in: '08:00', out: '12:00' },
+      { in: '13:00', out: '18:00' },
+    ]
+    const pairs = await Promise.all(pairInputs.map(({ in: from, out }) => seedPunchPairFixture({
+      inAt: ammanInstant(ENTRY_DATE, from), outAt: ammanInstant(ENTRY_DATE, out),
+      entryDate: ENTRY_DATE, personId: person.id, pairingMethod: 'manual',
+    })))
+    const legalEntityId = await defaultLegalEntityId()
+    const input = (contractId: string, siteId: string, departmentId: string) => ({
+      personId: person.id, employmentContractId: contractId, entryDate: ENTRY_DATE,
+      siteId, departmentId, legalEntityId, actorId: null,
+    })
+    for (const pair of pairs) {
+      await withTransaction((tx) => upsertAttributedRecord(
+        tx, pair.id, input(first.id, org.siteId, org.openDepartmentId),
+      ))
+    }
+    const sourceA = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM attendance_record
+        WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date`,
+      [person.id, first.id, ENTRY_DATE],
+    )
+    const moved = await withTransaction((tx) => upsertAttributedRecord(
+      tx, pairs[0]!.id, input(second.id, otherOrg.siteId, otherOrg.openDepartmentId),
+    ))
+    expect(moved.previousRecordId).toBe(sourceA.rows[0]?.id)
+
+    const records = await ownerPool().query<{
+      id: string; employment_contract_id: string; device_seconds: number; voided_by_reattribution: boolean
+    }>(
+      `SELECT id, employment_contract_id, device_seconds, voided_by_reattribution
+         FROM attendance_record WHERE person_id = $1 AND entry_date = $2::date
+        ORDER BY employment_contract_id`,
+      [person.id, ENTRY_DATE],
+    )
+    const recordA = records.rows.find((row) => row.employment_contract_id === first.id)!
+    const recordB = records.rows.find((row) => row.employment_contract_id === second.id)!
+    expect(recordA).toMatchObject({ device_seconds: 9 * 3600, voided_by_reattribution: false })
+    expect(recordB.device_seconds).toBe(8 * 3600)
+
+    await ownerPool().query(
+      `INSERT INTO rule_set (id, legal_entity_id, name, kind, status, version, created_by)
+       VALUES ('RS-BD-B18-SPLIT', $1, 'split-day witness', 'system', 'draft', 1, 'fixture')`,
+      [legalEntityId],
+    )
+    await ownerPool().query(
+      `INSERT INTO classification_run
+         (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status, rule_set_id)
+       VALUES ('CRUN-BD-B18-SPLIT', $1, 'person', $2, '2026-08', 'manual', 'running',
+               'RS-BD-B18-SPLIT')`,
+      [legalEntityId, person.id],
+    )
+    for (const row of [recordA, recordB]) {
+      const basic = Math.min(row.device_seconds, 8 * 3600)
+      await ownerPool().query(
+        `INSERT INTO day_classification
+           (id, legal_entity_id, attendance_record_id, employment_contract_id, person_id, entry_date,
+            roster_seconds, roster_day_kind, actual_seconds, basic_seconds, overtime_seconds,
+            rest_day_seconds, holiday_seconds, ph_allowance_seconds, authorised_overtime_seconds,
+            unauthorised_overtime_seconds, midnight_split_applied, midnight_split_source, rule_set_id,
+            rule_set_version, trace_id, classification_source, standard_day_applied,
+            qualifies_as_worked_day, resolved_multipliers, midnight_decision_id, input_hash,
+            computed_by_run_id)
+         VALUES ('DC-BD-B18-' || $1, $2, $1, $3, $4, $5::date, 43200, 'work', $6, $7,
+                 $6::integer - $7::integer, 0, 0, 0, 0, $6::integer - $7::integer, false, NULL, 'RS-BD-B18-SPLIT', 1, NULL,
+                 'roster_comparison', false, true, '{}'::jsonb, NULL, 'bd-b18-' || $1,
+                 'CRUN-BD-B18-SPLIT')`,
+        [row.id, legalEntityId, row.employment_contract_id, person.id, ENTRY_DATE, row.device_seconds, basic],
+      )
+    }
+
+    const ctx: WriteContext = { actorId: 'bd-b18-split', actorRole: 'system', realm: 'staff', requestId: 'bd-b18-split' }
+    const personDay = await createPersonDayClassificationService().classify(
+      { personId: person.id, entryDate: ENTRY_DATE, statutoryDaySeconds: 8 * 3600 }, ctx,
+    )
+    expect(personDay).toMatchObject({
+      total_actual_seconds: 17 * 3600,
+      over_16h: true,
+      contributing_contract_ids: [first.id, second.id],
+    })
+    const alerts = await ownerPool().query<{ kind: string; status: string }>(
+      `SELECT kind, status FROM review_queue_item
+        WHERE kind = 'over_16h_person_day' AND subject_ref->>'person_id' = $1
+          AND subject_ref->>'entry_date' = $2`,
+      [person.id, ENTRY_DATE],
+    )
+    expect(alerts.rows).toEqual([{ kind: 'over_16h_person_day', status: 'open' }])
   })
 })
 

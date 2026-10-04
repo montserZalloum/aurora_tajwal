@@ -37,7 +37,8 @@ async function world(orientation: 'out' | 'in', recognised = true, entryRest = t
   const record = await seedAttendanceRecordFixture({
     employmentContractId: contract.id, departmentId: org.openDepartmentId, entryDate: ENTRY,
     deviceSeconds: 47400, payableSeconds: 47700, sourceFlag: 'يدوي',
-    manualInAt: IN_AT, manualOutAt: OUT_AT, acceptOutOfRoster: orientation === 'out',
+    segments: [{ inAt: IN_AT, outAt: OUT_AT, origin: 'supervisor_typed' }],
+    acceptOutOfRoster: orientation === 'out',
   })
   await seedAttendanceRuleLayer()
   const { rows: systemRules } = await ownerPool().query<{

@@ -113,7 +113,6 @@ function monthResponse(value: ClassificationCoverage, monthTotals: PersonMonthTo
     crosses_midnight: false,
     out_of_roster: false,
     out_of_roster_accepted: false,
-    times_unknown: false,
     locked: false,
     suggested_seconds: null,
     // G-21: the server's day fact; these specs are about classification coverage, not attendance.
@@ -417,10 +416,10 @@ function personDayRow(date: string, actual: number, basic: number, overtime: num
   return {
     id: `01PDAY00000000000${date.replaceAll('-', '')}`, legal_entity_id: 'TAJWAL', person_id: PERSON_ID,
     entry_date: date, total_actual_seconds: actual, summed_contract_seconds: actual,
-    interval_union_seconds: null, overlap_seconds: null, cross_contract_overlap_open: false,
+    interval_union_seconds: actual, overlap_seconds: 0, cross_contract_overlap_open: false,
     statutory_basic_seconds: basic,
     statutory_overtime_seconds: overtime, contract_count: 1, contributing_contract_ids: ['01CONTRACT000000T4COV01'],
-    trace_id: null, concurrency_check_kind: 'day_sum_only', over_16h: false, over_24h: false,
+    trace_id: null, concurrency_check_kind: 'time_overlap', over_16h: false, over_24h: false,
     statutory_day_seconds: 28_800, computed_at: '2026-08-31T09:00:00.000Z', superseded_at: null, superseded_by: null,
   }
 }

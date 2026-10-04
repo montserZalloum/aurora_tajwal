@@ -240,7 +240,7 @@ async function seedReadWorld(suffix: string): Promise<ReadWorld> {
           statutory_basic_seconds, statutory_overtime_seconds, contract_count,
           contributing_contract_ids, trace_id, concurrency_check_kind, over_16h, over_24h,
           statutory_day_seconds, superseded_at, superseded_by)
-       VALUES ($1, $2, $3, $4::date, $5, $6, $7, 1, ARRAY[$8]::text[], $9, 'day_sum_only',
+       VALUES ($1, $2, $3, $4::date, $5, $6, $7, 1, ARRAY[$8]::text[], $9, 'time_overlap',
                false, false, 28800, $10::timestamptz, $11)`,
       [
         row.id,
@@ -432,6 +432,24 @@ describe('P4-FIX-08 · the classification person-day read (GET /api/classificati
       [world.currentDay14Id, world.currentDay15Id].toSorted(),
     )
     expect(periodBody.total_row_count, 'INV-9: the period scope states its own count').toBe(2)
+  })
+
+  it('reads a stored day_sum_only person-day row for legacy frozen and superseded history', async () => {
+    const world = await seedReadWorld('pd-day-sum-compat')
+    const { agent } = await app.asStaff()
+    await ownerPool().query(
+      `UPDATE person_day_classification SET concurrency_check_kind = 'day_sum_only'
+        WHERE id = $1`,
+      [world.currentDay14Id],
+    )
+
+    const response = await agent.get(
+      `/api/classification/person-day?person=${world.personId}&date=2026-05-14`,
+    )
+    assertReached(response, 200)
+    expect(response.status).toBe(200)
+    const body = personDayResponseSchema.parse(response.body as PersonDayResponse)
+    expect(body.rows[0]?.concurrency_check_kind).toBe('day_sum_only')
   })
 
   it('returns CURRENT rows only by default and appends the superseded evidence with include_superseded=true', async () => {

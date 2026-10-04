@@ -140,9 +140,9 @@ async function segmentsOn(contractId: string, date: string): Promise<{
   return rows
 }
 
-async function recordOn(contractId: string, date: string): Promise<{ id: string; device_seconds: number; times_unknown: boolean } | null> {
-  const { rows } = await ownerPool().query<{ id: string; device_seconds: number; times_unknown: boolean }>(
-    'SELECT id, device_seconds, times_unknown FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
+async function recordOn(contractId: string, date: string): Promise<{ id: string; device_seconds: number } | null> {
+  const { rows } = await ownerPool().query<{ id: string; device_seconds: number }>(
+    'SELECT id, device_seconds FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
     [contractId, date],
   )
   return rows[0] ?? null
@@ -229,14 +229,11 @@ describe('PD-673 §14 · a paste cell carries the day\'s segments', () => {
     expect(ammanDateOf(segments[0]!.in_at)).toBe(DATE_D1)
     // The OUT is the NEXT day — the flag is what puts it there.
     expect(ammanDateOf(segments[0]!.out_at)).toBe(DATE_D2)
-    const stored = await ownerPool().query<{ times_unknown: boolean; payable_seconds: number }>(
-      'SELECT times_unknown, payable_seconds FROM attendance_record WHERE id = $1',
+    const stored = await ownerPool().query<{ payable_seconds: number }>(
+      'SELECT payable_seconds FROM attendance_record WHERE id = $1',
       [record!.id],
     )
-    expect(stored.rows[0], 'a day with a real segment is not `times_unknown`').toMatchObject({
-      times_unknown: false,
-      payable_seconds: 24 * 3600,
-    })
+    expect(stored.rows[0]).toMatchObject({ payable_seconds: 24 * 3600 })
   })
 
   it('equal clocks WITHOUT `+` are refused, and a `+` on different clocks is refused too', async () => {
@@ -319,7 +316,7 @@ describe('PD-673 R8 · a bare number is never a time', () => {
 
     const applied = await applyOk(diff)
     expect(applied.rows, 'the refused cell is not applied').toHaveLength(0)
-    expect(await recordOn(world.id, DATE_D1), 'INV-7\'s `times_unknown` create is gone').toBeNull()
+    expect(await recordOn(world.id, DATE_D1), 'a rejected paste creates no attendance record').toBeNull()
   })
 
   it('on a day that HAS one it is an `approved_reduction` below the base, never a `correction`', async () => {

@@ -216,7 +216,7 @@ function nextDay(iso: string): string {
 
 /**
  * R1/R5: a `supervisor_typed` segment has to name the supervisor who accepted it, and `1150`
- * refuses it otherwise. This file seeds days straight from `manual_in_at`/`manual_out_at` (all
+ * refuses it otherwise. This file seeds days straight from typed segments (all
  * TYPED) and has no HTTP app to create a session user, so it names one here — the same
  * staff-`user_account` floor every other fixture uses.
  */
@@ -339,8 +339,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId,
         entryDate,
         deviceSeconds: 8 * HOUR,
-        manualInAt: inAt,
-        manualOutAt: addSeconds(inAt, 8 * HOUR),
+        segments: [{ inAt: inAt, outAt: addSeconds(inAt, 8 * HOUR), origin: 'supervisor_typed' }],
       })
       expect(record.outOfRoster).toBe(false)
 
@@ -361,8 +360,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId,
         entryDate,
         deviceSeconds: 8 * HOUR,
-        manualInAt: inAt,
-        manualOutAt: addSeconds(inAt, 8 * HOUR),
+        segments: [{ inAt: inAt, outAt: addSeconds(inAt, 8 * HOUR), origin: 'supervisor_typed' }],
       })
       expect(record.outOfRoster, 'the cover still covers the entry date after re-pointing the shift').toBe(false)
 
@@ -383,8 +381,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId,
         entryDate,
         deviceSeconds: 8 * HOUR,
-        manualInAt: inAt,
-        manualOutAt: addSeconds(inAt, 8 * HOUR),
+        segments: [{ inAt: inAt, outAt: addSeconds(inAt, 8 * HOUR), origin: 'supervisor_typed' }],
       })
       expect(record.outOfRoster).toBe(false)
 
@@ -403,8 +400,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId,
         entryDate,
         deviceSeconds: 8 * HOUR,
-        manualInAt: inAt,
-        manualOutAt: addSeconds(inAt, 8 * HOUR),
+        segments: [{ inAt: inAt, outAt: addSeconds(inAt, 8 * HOUR), origin: 'supervisor_typed' }],
       })
       expect(record.outOfRoster).toBe(false)
 
@@ -503,8 +499,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         // on the same minutes. Two 17 h contracts are not an overlap — they are a 34 h day laid
         // out back to back, which is what R1 makes of it. The entity-scoping this case is about
         // is untouched: entity 1 still sees A alone.
-        manualInAt: ammanInstant(day1, '06:00'),
-        manualOutAt: ammanInstant(day1, '23:00'),
+        segments: [{ inAt: ammanInstant(day1, '06:00'), outAt: ammanInstant(day1, '23:00'), origin: 'supervisor_typed' }],
       })
       const recordB1 = await seedAttendanceRecordFixture({
         employmentContractId: world.contractB,
@@ -512,8 +507,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         entryDate: day1,
         deviceSeconds: seventeen,
         payableSeconds: seventeen,
-        manualInAt: ammanInstant(day1, '23:00'),
-        manualOutAt: ammanInstant(nextDay(day1), '16:00'),
+        segments: [{ inAt: ammanInstant(day1, '23:00'), outAt: ammanInstant(nextDay(day1), '16:00'), origin: 'supervisor_typed' }],
         acceptedBy: await staffAcceptorFor(world.contractB),
       })
       await moveRecordToEntity(recordB1.id, second.id)
@@ -539,8 +533,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         // R1/R7: B's day-1 window crosses midnight and ends 16:00 on day 2, so day 2 starts
         // AFTER it. One person's day is a sequence and 1151 refuses the overlap; the
         // entity-scoping this case is about is untouched.
-        manualInAt: ammanInstant(day2, '16:00'),
-        manualOutAt: ammanInstant(nextDay(day2), '09:00'),
+        segments: [{ inAt: ammanInstant(day2, '16:00'), outAt: ammanInstant(nextDay(day2), '09:00'), origin: 'supervisor_typed' }],
         acceptedBy: await staffAcceptorFor(world.contractB),
       })
       await moveRecordToEntity(recordB2.id, second.id)
@@ -569,8 +562,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         // The HOP is the gap between consecutive `in_at`, so the records are SHORT and the hop
         // is 41 minutes of real gap. Eight-hour records would have to overlap to be 41 minutes
         // apart, and R7 refuses that; the subject here is the travel gap, not the duration.
-        manualInAt: ammanInstant(entryDate, '06:00'),
-        manualOutAt: ammanInstant(entryDate, '06:10'),
+        segments: [{ inAt: ammanInstant(entryDate, '06:00'), outAt: ammanInstant(entryDate, '06:10'), origin: 'supervisor_typed' }],
         acceptedBy,
       })
       const recordB = await seedAttendanceRecordFixture({
@@ -578,8 +570,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId: world.departmentId,
         entryDate,
         sourceFlag: 'يدوي',
-        manualInAt: ammanInstant(entryDate, '06:41'),
-        manualOutAt: ammanInstant(entryDate, '06:51'),
+        segments: [{ inAt: ammanInstant(entryDate, '06:41'), outAt: ammanInstant(entryDate, '06:51'), origin: 'supervisor_typed' }],
         acceptedBy: await staffAcceptorFor(world.contractB),
       })
       await moveRecordToEntity(recordB.id, second.id)
@@ -683,8 +674,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
           departmentId: org.openDepartmentId,
           entryDate,
           sourceFlag: 'يدوي',
-          manualInAt: ammanInstant(entryDate, inTime),
-          manualOutAt: ammanInstant(entryDate, outTime),
+          segments: [{ inAt: ammanInstant(entryDate, inTime), outAt: ammanInstant(entryDate, outTime), origin: 'supervisor_typed' }],
         })
       // The verdict is decided by the GAP between consecutive `in_at` (20 min, then 21 min), so
       // the records stay short and disjoint. Same-site 06:00→06:20 is fine; 06:20→06:41 across
@@ -713,8 +703,7 @@ describe('fal-c2-records-layer.spec.ts — the C2 carried falsifiers at the reco
         departmentId: org.openDepartmentId,
         entryDate,
         sourceFlag: 'يدوي',
-        manualInAt: ammanInstant(entryDate, '06:00'),
-        manualOutAt: ammanInstant(entryDate, '14:00'),
+        segments: [{ inAt: ammanInstant(entryDate, '06:00'), outAt: ammanInstant(entryDate, '14:00'), origin: 'supervisor_typed' }],
       })
       const outcome = await createAlertsService().geographic(person.id, entryDate, await defaultLegalEntityId())
       expect(outcome).toEqual({

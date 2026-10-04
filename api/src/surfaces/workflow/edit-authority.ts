@@ -32,6 +32,7 @@ async function mayEditReturnedSheet(
          ON ar.employment_contract_id = ec.id
         AND ar.legal_entity_id = ec.legal_entity_id
         AND ar.entry_date = $3::date
+        AND NOT ar.voided_by_reattribution
        JOIN daily_sheet ds
          ON ds.legal_entity_id = ec.legal_entity_id
         AND ds.department_id = CASE WHEN ar.id IS NULL THEN ec.department_id ELSE ar.department_id END

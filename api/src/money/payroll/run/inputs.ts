@@ -216,9 +216,9 @@ export type PayrollInputs = {
    * A per-subject halt; when set the contract is not priced.
    *
    * PD-673 §15.4 adds `segment_conflict`, which is PERSON-scoped and carries its own
-   * `conflict_item_ids`. It is deliberately NOT a run-wide gate: the PD-661 gate stops the
-   * whole run over a `cross_contract_overlap` and offers no override, so reusing it here
-   * would let ONE person's stray punch zero a whole department's month.
+   * `conflict_item_ids`. It halts only the affected person's contract-days. R7 prevents an
+   * overlapping segment from becoming payable attendance. Historical `cross_contract_overlap`
+   * items remain readable for repair history; current payroll halts use `segment_conflict`.
    */
   halt:
     | { reason: 'no_rule' | 'ambiguous_rule'; ruleIds: string[]; conflictItemIds?: never }
@@ -966,13 +966,15 @@ async function readRollup(
     roster_day_kind: string | null
     rule_set_id: string | null
   }>(
-    `SELECT to_char(entry_date, 'YYYY-MM-DD') AS entry_date, basic_seconds, overtime_seconds,
-            authorised_overtime_seconds, unauthorised_overtime_seconds, rest_day_seconds,
-            holiday_seconds, ph_allowance_seconds, actual_seconds, qualifies_as_worked_day,
-            roster_day_kind, rule_set_id
-       FROM day_classification
-      WHERE employment_contract_id = $1 AND entry_date BETWEEN $2::date AND $3::date
-      ORDER BY entry_date`,
+    `SELECT to_char(dc.entry_date, 'YYYY-MM-DD') AS entry_date, dc.basic_seconds, dc.overtime_seconds,
+            dc.authorised_overtime_seconds, dc.unauthorised_overtime_seconds, dc.rest_day_seconds,
+            dc.holiday_seconds, dc.ph_allowance_seconds, dc.actual_seconds, dc.qualifies_as_worked_day,
+            dc.roster_day_kind, dc.rule_set_id
+       FROM day_classification dc
+       JOIN attendance_record ar ON ar.id = dc.attendance_record_id
+      WHERE dc.employment_contract_id = $1 AND dc.entry_date BETWEEN $2::date AND $3::date
+        AND NOT ar.voided_by_reattribution
+      ORDER BY dc.entry_date`,
     [contract.id, window.periodStart, window.periodEnd],
   )
 
@@ -1247,10 +1249,9 @@ async function classificationSourceStandardDay(
  * An open conflict on ANY day of this run's period halts THIS contract's slip only; every
  * other subject in the run computes. That asymmetry is the whole point: the conflict means
  * «this person's day is still contested, so paying it would price a day we have not agreed
- * on», and the blast radius of a contested day is one person, not a department. Reusing the
- * run-wide PD-661 `cross_contract_overlap` gate here would zero a whole month over one stray
- * punch — and that gate is precisely the one that cannot be overridden, so the mistake would
- * also be unrecoverable without a new run.
+ * on», and the blast radius of a contested day is one person, not a department. R7 prevents
+ * overlapping segments from entering attendance. Historical `cross_contract_overlap` items
+ * have no department-month payroll gate; current conflicts halt through `segment_conflict`.
  *
  * THE EXEMPT CARVE-OUT is evaluated PER CONFLICT, not once for the contract. `isFixedPayExempt`
  * is a DATED predicate (WS-X1): a contract can be attendance-based on the 1st and fixed-pay from
@@ -1546,6 +1547,7 @@ export async function readPayrollClassificationScope(runId: string): Promise<{
          JOIN employment_contract ec ON ec.id = ar.employment_contract_id
         WHERE ar.employment_contract_id = ANY($1::text[])
           AND ar.entry_date BETWEEN $2::date AND $3::date
+          AND NOT ar.voided_by_reattribution
           AND ar.department_id IS DISTINCT FROM ec.department_id
         ORDER BY ar.employment_contract_id`,
       [contractIds, contractWindow.periodStart, contractWindow.periodEnd],

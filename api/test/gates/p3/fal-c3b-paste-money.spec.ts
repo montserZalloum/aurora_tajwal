@@ -55,9 +55,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *     under the resolved `grace_policy` ceiling, with the note mandatory; at or below it, a
  *     `correction`. The ceiling world is the legal-entity rounding + grace pair
  *     `grace-vs-discretion.spec.ts:205-226` activates (PD-275: no rule → 409, never a default).
- *   · **-06, PD-269 + PD-126/PD-140/PD-207** — the apply CREATE path (never executed by any
- *     landed spec) writes a `times_unknown`/`يدوي` record, and the response's `after` is the
- *     number the payable layer LANDED ON after rounding, never the pasted string.
+ *   · **-06, PD-269 + PD-126/PD-140/PD-207** — the apply CREATE path writes a segment-backed
+ *     `يدوي` record, and the response's `after` is the number the payable layer LANDED ON after
+ *     rounding, never the pasted string.
  *
  * ## Goldens (CONVENTIONS §5)
  *
@@ -78,9 +78,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * `PermissionDenied` with `details.required` — `paste.controller.ts`'s `requirePermission`
  * (the flip-controller pattern, PD-210). 422 `DiscretionCeilingExceeded` with
  * `DiscretionCeilingExceededDetails` — `record.ts:530-541`, BR-16. 422 `ValidationFailed`
- * for a discretion with a null note — PD-270's own last clause. `times_unknown = true`,
- * `source_flag = 'يدوي'`, no times, no pair — `offline-capture.ts:280, :313-321`, PD-207;
- * `0301:104-106`'s own CHECK shape.
+ * for a discretion with a null note — PD-270's own last clause. A create stores an effective
+ * typed segment and the payable layer's rounded result.
  *
  * ## Tenancy
  *
@@ -186,9 +185,7 @@ async function seedOneContractWorld(options: {
     payableSeconds: options.deviceSeconds,
     sourceFlag: options.sourceFlag,
     // PD-673 R8: the day carries a REAL segment of the seeded length, so R8's base — the
-    // day's EFFECTIVE SEGMENT SECONDS — is the 8 h / 4 h these cases are ABOUT. Without it the
-    // row is a legacy `times_unknown` totals record whose segment base is 0, and every pasted
-    // number is a raise from zero: a different test, and not the one the case names.
+    // day's EFFECTIVE SEGMENT SECONDS — is the 8 h / 4 h these cases are ABOUT.
     segmentSeconds: options.deviceSeconds,
   })
   expect(recordA.outOfRoster, 'day A must be IN roster (PD-137)').toBe(false)
@@ -669,7 +666,7 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
     })
   })
 
-  describe('FAL-C3b-06 (PD-269; PD-126/PD-140/PD-207) — the apply CREATE path writes a times_unknown / يدوي record and reports the LANDED number', () => {
+  describe('FAL-C3b-06 (PD-269; PD-126/PD-140/PD-207) — the apply CREATE path writes a segment-backed يدوي record and reports the LANDED number', () => {
     it("a SEGMENT cell on a blank day: created: true, before: null, after = the LANDED number — and the record carries the clocks it was given", async () => {
       const world = await seedOneContractWorld({ deviceSeconds: EIGHT_H, withDayB: false })
       expect(await countRecordsOn(world.contract.id, DATE_BLANK)).toBe(0)
@@ -697,26 +694,19 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       const { rows } = await ownerPool().query<{
         payable_seconds: number
         device_seconds: number
-        times_unknown: boolean
         source_flag: string
         punch_pair_id: string | null
-        suggested_seconds: number | null
       }>(
-        `SELECT payable_seconds, device_seconds, times_unknown, source_flag,
-                punch_pair_id, suggested_seconds
+        `SELECT payable_seconds, device_seconds, source_flag, punch_pair_id
            FROM attendance_record WHERE id = $1`,
         [row.record_id],
       )
       const created = rows[0]
       expect(created, 'the apply must have created the record it reports').toBeDefined()
       if (!created) return
-      // THE R8 CONVERGENCE: a day written with clocks is NOT a `times_unknown` totals row.
-      // PD-207's `times_unknown = true` is the shape this case used to pin and is exactly
-      // what R8 removes — a pasted cell that carries times produces a day that has them.
       expect(created.device_seconds).toBe(32_400)
-      expect(created.times_unknown).toBe(false)
       expect(created.source_flag).toBe('يدوي')
-      expect(created.suggested_seconds).toBeNull()
+      expect(created.punch_pair_id).toBeTruthy()
       expect(await countRecordsOn(world.contract.id, DATE_BLANK)).toBe(1)
 
       // The cells the preview offered are the segments it parsed, not a re-read of the raw.

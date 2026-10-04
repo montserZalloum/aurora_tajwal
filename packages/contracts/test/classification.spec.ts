@@ -417,7 +417,7 @@ describe('classification · supersession lifecycles (PD-347, PD-348)', () => {
       contract_count: 1,
       contributing_contract_ids: ['CON-01'],
       trace_id: null,
-      concurrency_check_kind: 'day_sum_only',
+      concurrency_check_kind: 'time_overlap',
       over_16h: false,
       over_24h: false,
       statutory_day_seconds: 28800,

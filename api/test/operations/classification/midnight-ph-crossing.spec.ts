@@ -129,8 +129,7 @@ async function seedWorld(): Promise<World> {
       deviceSeconds: actual,
       payableSeconds: actual,
       sourceFlag: 'يدوي',
-      manualInAt: c.inAt,
-      manualOutAt: c.outAt,
+      segments: [{ inAt: c.inAt, outAt: c.outAt, origin: 'supervisor_typed' }],
       ...(c.acceptOutOfRoster ? { acceptOutOfRoster: true } : {}),
     })
     recordIds.set(c.entry, record.id)

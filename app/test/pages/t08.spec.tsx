@@ -551,7 +551,7 @@ function t8GridCell(day: number): GridCell {
       contract_exempt: false,
       day, date, hours: null, kind: 'عمل', adjusted: false, corrected: false, source: null, crosses_midnight: false,
       locked: false, out_of_roster: false, out_of_roster_accepted_at: null, record_id: null, version: null,
-      suggested_hours: null, times_unknown: false, midnight_split: null, note: null,
+      midnight_split: null, note: null,
     }
   }
   return {
@@ -561,7 +561,7 @@ function t8GridCell(day: number): GridCell {
     contract_exempt: false,
     day, date, hours: '8.5', kind: 'عمل', adjusted: false, corrected: false, source: 'آلي', crosses_midnight: false,
     locked: false, out_of_roster: false, out_of_roster_accepted_at: null, record_id: RECORD_ID, version: 2,
-    suggested_hours: null, times_unknown: false, midnight_split: null, note: null,
+    midnight_split: null, note: null,
   }
 }
 

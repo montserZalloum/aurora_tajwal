@@ -146,22 +146,16 @@ import { ownerPool } from '../../setup.js'
  */
 
 /**
- * The instant the CHECK reads for each record — `alerts.service.ts:242-256`'s own expression,
- * copied rather than re-derived: `MIN(p.in_at)` over the day's effective segments, falling back
- * to the frozen `manual_in_at` for a legacy row with none (R4).
- *
- * The two «fixture itself» witnesses read through this rather than off `manual_in_at` directly,
- * because post-cut-over `manual_in_at` is a FROZEN column (§10: «frozen (no new writes), kept
- * readable for legacy»). A test that proved the gap out of `manual_in_at` would be proving it
- * about a column the check only consults when a row has no segments at all — and these rows all
- * have one, so the assertion would be green on numbers the product never looks at.
+ * The instant the CHECK reads for each record — the earliest effective segment in that
+ * contract-day. The immediate cut-over means an attendance record without a segment cannot
+ * exist, so there is no scalar fallback.
  */
 type DetectorInstants = { id: string; site_id: string; in_at_epoch: string; segment_count: string }
 
 async function readDetectorInstants(recordIds: string[]): Promise<DetectorInstants[]> {
   const { rows } = await ownerPool().query<DetectorInstants>(
     `SELECT ar.id, ar.site_id,
-            extract(epoch from COALESCE(pp.in_at, ar.manual_in_at))::text AS in_at_epoch,
+            extract(epoch from pp.in_at)::text AS in_at_epoch,
             COALESCE(pp.n, 0)::text AS segment_count
        FROM attendance_record ar
        LEFT JOIN LATERAL (
@@ -318,6 +312,38 @@ describe('geographic-implausibility · IMPLAUSIBLE — Shidiya then Attarat, 41 
     expect(later?.segment_count).toBe('1')
     const gapSeconds = Number(later?.in_at_epoch) - Number(earlier?.in_at_epoch)
     expect(gapSeconds).toBe(41 * 60)
+  })
+
+  it('geographic candidates ignore a zero-segment re-attribution shell', async () => {
+    const shellOrg = await seedOrgFixture({ n: 3 })
+    const shellContract = await seedContractFixture({
+      n: 3,
+      personId: world.personId,
+      siteId: shellOrg.siteId,
+      departmentId: shellOrg.openDepartmentId,
+    })
+    await ownerPool().query(
+      `INSERT INTO attendance_record
+         (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+          entry_date, device_seconds, payable_seconds, source_flag,
+          voided_by_reattribution, created_by)
+       VALUES ('geo-shell-read', default_legal_entity_id(), $1, $2, $3, $4,
+          $5::date, 0, 0, 'آلي', true, 'geo-shell-witness')`,
+      [world.personId, shellContract.id, shellOrg.siteId, shellOrg.openDepartmentId, world.entryDate],
+    )
+    // The two real records are 41 minutes apart; lower the matrix to 15 so their pair is
+    // plausible and the detector must advance to the NULL-clock shell that sorts last.
+    await ownerPool().query(
+      'UPDATE travel_time_matrix SET minimum_minutes = 15 WHERE site_a_id = $1 AND site_b_id = $2',
+      [world.shidiyaSiteId < world.attaratSiteId ? world.shidiyaSiteId : world.attaratSiteId,
+        world.shidiyaSiteId < world.attaratSiteId ? world.attaratSiteId : world.shidiyaSiteId],
+    )
+
+    const outcome = await createAlertsService().geographic(
+      world.personId, world.entryDate, await defaultLegalEntityId(),
+    )
+    expect(outcome.verdict, 'the two active records are plausible and the shell is ignored')
+      .toBe('plausible')
   })
 
   it('AlertsService.geographic() would answer implausible, naming BOTH records — RED, P3-T08 owes AlertsService', async () => {

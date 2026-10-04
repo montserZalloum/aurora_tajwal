@@ -233,35 +233,8 @@ const clientSignaturePending: DailySheetSignature = {
   signed_at: null,
 }
 
-/**
- * Four rows, opaque fixture identities (see "Golden numbers"). `basic`/`ot_authorised`/
- * `ot_unauthorised`/`rest`/`holiday` are phase 4's and null until it lands (sync.ts:817-818) —
- * this file never reads them (see the boundary above).
- *
- * ## ONE ROW PER PRINT SHAPE (PD-673 R1 / R9, §16, §20)
- *
- * The four rows are chosen so each printing branch has its own row and no branch can be
- * satisfied by another row's fixture:
- *
- *   · **PRN-01 — SPLIT DAY, TWO SEGMENTS, TWO ORIGINS.** `in_at`/`out_at` are the MIN/MAX
- *     pair (`06:00`/`18:00`) — deliberately WIDER than either segment, because that is
- *     precisely the defect: a screen still rendering the scalars prints «06:00 – 18:00»
- *     and invents four hours nobody worked. The two segments carry DIFFERENT origins
- *     (`device`, `supervisor_typed`), so a screen reading the day-level `source` (one flag
- *     for the whole row) cannot pass by accident.
- *   · **PRN-02 — AN OVERNIGHT SEGMENT + AN ADJUSTMENT.** `crosses_midnight` on the SEGMENT
- *     (the per-segment flag R1 added) and on the legacy row field, plus `adjusted: true` with
- *     a note — so «ينتهي في اليوم التالي» and the adjustment line are each reachable.
- *   · **PRN-03 — FIXED-PAY EXEMPT (R9).** No record, no segments, `contract_exempt: true`. The
- *     blank-cell defect: with no segments and no record, every other branch here prints «—».
- *   · **PRN-04 — LEGACY TOTALS-ONLY.** A record, `hours`, and NO clocks and NO segments —
- *     the only shape «بلا أوقات» describes (R4).
- *   · **PRN-05 — AN ABSENCE.** NO record, `hours: null`, `kind: 'غياب'`. This row exists for
- *     one reason: PRN-04 and PRN-05 are BOTH «a row with no segments and no clocks», and only
- *     the record's existence tells them apart. Without it, a screen that printed «بلا أوقات»
- *     for every empty cell would satisfy every other row in this file and still be wrong — an
- *     absent worker is not a legacy capture, and the two demand different actions from the
- *     signer (PD-325: «an empty pair with no explanation reads as data that went missing»).
+/** Four print rows cover a split day, an overnight segment, an exempt contract, and an absence.
+ * Every attendance row with a record is segment-backed; states without attendance have no record.
  */
 const PRINT_ROWS: readonly DailySheetPrintRow[] = [
   {
@@ -277,10 +250,8 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     ot_unauthorised: null,
     rest: null,
     holiday: null,
-    // MIN in / MAX out over BOTH segments — the pair that must NOT be what the paper prints.
-    in_at: '06:00',
-    out_at: '18:00',
     crosses_midnight: false,
+    // MIN in / MAX out over BOTH segments — the pair that must NOT be what the paper prints.
     segments: [
       { in_at: '08:00', out_at: '12:00', origin: 'device', crosses_midnight: false },
       { in_at: '14:00', out_at: '18:00', origin: 'supervisor_typed', crosses_midnight: false },
@@ -306,9 +277,7 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     ot_unauthorised: null,
     rest: null,
     holiday: null,
-    in_at: '18:01',
-    out_at: '06:03',
-    crosses_midnight: true,
+    crosses_midnight: false,
     segments: [{ in_at: '18:01', out_at: '06:03', origin: 'device_repaired', crosses_midnight: true }],
     contract_exempt: false,
     source: 'مصلح',
@@ -331,8 +300,6 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     ot_unauthorised: null,
     rest: null,
     holiday: null,
-    in_at: null,
-    out_at: null,
     crosses_midnight: false,
     // R9: an exempt contract needs no segments, so `[]` is CORRECT here, not missing data.
     segments: [],
@@ -343,31 +310,6 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     stale_reference: false,
     note: null,
     record_id: null,
-  },
-  {
-    employment_contract_id: 'CNT-PRINT-TEST-4',
-    person_id: 'PERSON-PRINT-TEST-4',
-    job_no: 'PRN-04',
-    name_ar: 'سعاد النابلسي',
-    job_title_ar: 'عاملة نظافة',
-    kind: 'عمل',
-    hours: '8.0',
-    basic: null,
-    ot_authorised: null,
-    ot_unauthorised: null,
-    rest: null,
-    holiday: null,
-    in_at: null,
-    out_at: null,
-    crosses_midnight: false,
-    segments: [],
-    contract_exempt: false,
-    source: 'آلي',
-    adjusted: false,
-    out_of_roster: false,
-    stale_reference: false,
-    note: null,
-    record_id: 'REC-PRINT-TEST-4',
   },
   {
     employment_contract_id: 'CNT-PRINT-TEST-5',
@@ -382,8 +324,6 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
     ot_unauthorised: null,
     rest: null,
     holiday: null,
-    in_at: null,
-    out_at: null,
     crosses_midnight: false,
     segments: [],
     contract_exempt: false,
@@ -397,22 +337,17 @@ const PRINT_ROWS: readonly DailySheetPrintRow[] = [
 ]
 
 const PRINT_TOTALS: DailySheetPrintView['totals'] = {
-  // 8.0 + 12.0 + 8.0 across the three rows that carry a record; PRN-03 (exempt) and nothing
-  // else contributes. A DISPLAY STRING, never a float the app divides — CONVENTIONS §6.
-  actual: '28.0',
+  // 8.0 + 12.0 across the two rows that carry a record. A DISPLAY STRING, never a float the app divides — CONVENTIONS §6.
+  actual: '20.0',
   matloub: null,
   basic: null,
   ot_authorised: null,
   ot_unauthorised: null,
   rest: null,
   holiday: null,
-  // THREE of the FIVE people present, and the difference is load-bearing rather than
-  // convenient: PRN-03 is the fixed-pay exempt row and PRN-05 the absence, neither of which
-  // carries a record, so the server's headcount walk (`daily-sheet.service.ts`: `record &&
-  // payable_seconds !== 0`) counts neither. So «عدد العاملين الحاضرين» (3) and «عدد العقود»
-  // (5) differ, and a screen that swapped the two — the mistake a fixture whose rows all
-  // agree cannot catch — is caught here.
-  headcount_present: 3,
+  // TWO workers are present; PRN-03 is exempt and PRN-05 absent, so neither has an attendance
+  // record. «عدد العاملين الحاضرين» (2) differs from «عدد العقود» (4).
+  headcount_present: 2,
   absent_count: 1, // PRN-05, on a work day with no record.
   exception_count: 1, // PRN-02's adjustment.
 }
@@ -745,9 +680,9 @@ describe('T-9 prints every fetched row at once, with nothing clicked between mou
     })
     const body = (document.body.textContent ?? '').replace(/\s+/g, ' ')
     expect(body, 'the headcount line must state totals.headcount_present (3), not total_row_count (5)').toMatch(
-      /عدد العاملين الحاضرين:?\s*3\b/,
+      /عدد العاملين الحاضرين:?\s*2\b/,
     )
-    expect(body, 'the contract count must be stated separately as عدد العقود (5)').toMatch(/عدد العقود:?\s*5\b/)
+    expect(body, 'the contract count must be stated separately as عدد العقود (4)').toMatch(/عدد العقود:?\s*4\b/)
   })
 
   it('renders every row of the fetched DailySheetPrintView', async () => {
@@ -770,7 +705,7 @@ describe('T-9 prints every fetched row at once, with nothing clicked between mou
   })
 })
 
-// ── 4. PD-673 R1/R9 — the printed TIMES are segments, and the three empty shapes are three words ──
+// ── 4. PD-673 R1/R9 — printed times come from segments; exempt and absent are day states ──
 
 /**
  * T-9's selectors, now read from the ONE shared registry rather than mirrored from the page.
@@ -909,79 +844,10 @@ describe('PD-673 R9 — a fixed-pay exempt contract prints «معفى من ال�
         'definition (§12.0), so it renders as the same empty cell an absent worker gets, and a ' +
         'blank cell in a signed sheet is a claim that nobody checked (PD-325)',
     ).toBe('معفى من البصمة')
-    // …and it must NOT be described as a legacy totals-only capture: that row HAS a record.
-    expect(
-      within(cell).queryAllByTestId(T9_IDS.legacyNoTimes),
-      'the exempt row is described as «بلا أوقات» — it has no record at all, so it is not a legacy totals-only day',
-    ).toHaveLength(0)
     expect(
       within(cell).queryAllByTestId(T9_IDS.absent),
       'the exempt row renders as a bare «—» (nothing to print) instead of naming its exemption',
     ).toHaveLength(0)
-  })
-})
-
-describe('PD-673 R4 — «بلا أوقات» belongs to the legacy totals-only row and to nothing else', () => {
-  it('says «بلا أوقات» only for the row that has a record and no clocks', async () => {
-    serveSignedSheet()
-    mount()
-    await waitForPrintView()
-
-    expect(
-      within(timesCellOf('PRN-04')).getByTestId(T9_IDS.legacyNoTimes).textContent,
-      'a record carrying totals and no instants (R4\'s legacy shape) does not say so',
-    ).toBe('بلا أوقات')
-
-    // The word is a claim about a SPECIFIC shape. On a row that has segments it is a lie
-    // (hours exist), on an exempt row it is a different lie (no record exists), and on an
-    // ABSENCE it is the lie this assertion exists for: an absent worker is not a legacy
-    // totals-only capture, and the day kind beside his name already says why.
-    expect(
-      within(timesCellOf('PRN-01')).queryAllByTestId(T9_IDS.legacyNoTimes),
-      'a row with effective segments is labelled «بلا أوقات» — it has no times to print',
-    ).toHaveLength(0)
-    expect(
-      within(timesCellOf('PRN-03')).queryAllByTestId(T9_IDS.legacyNoTimes),
-      'the exempt row is labelled «بلا أوقات» — see the R9 test above',
-    ).toHaveLength(0)
-    expect(
-      within(timesCellOf('PRN-05')).queryAllByTestId(T9_IDS.legacyNoTimes),
-      'the ABSENCE (PRN-05, no record at all) is labelled «بلا أوقات» — there is no record to ' +
-        'be totals-only, and «غياب» already says the day; a paper that says «بلا أوقات» here ' +
-        'asks the signer to chase a record that was never made',
-    ).toHaveLength(0)
-    expect(
-      within(timesCellOf('PRN-05')).getByTestId(T9_IDS.absent).textContent,
-      'the absence row does not print the bare dash that says «nothing to print»',
-    ).toBe('—')
-  })
-
-  it('keeps «بلا أوقات» off a row that has segments even when its legacy clocks are null', async () => {
-    // The adversarial shape: a row the OLD scalar columns could not distinguish from a
-    // totals-only capture, because `in_at`/`out_at` are null — but it carries segments. A
-    // screen that branched on the scalars would print «بلا أوقات» over a worker who was in
-    // and out all day.
-    serve('GET', PRINT_PATTERN, (match) => ({
-      body: {
-        ...buildPrintView(match[1] ?? SHEET_ID),
-        rows: [
-          {
-            ...PRINT_ROWS[0]!,
-            in_at: null,
-            out_at: null,
-            segments: [{ in_at: '09:00', out_at: '13:00', origin: 'device', crosses_midnight: false }],
-          },
-        ],
-        total_row_count: 1,
-      },
-    }))
-    serveListValidated()
-    mount()
-    await waitForPrintView()
-
-    const cell = timesCellOf('PRN-01')
-    expect(within(cell).queryAllByTestId(T9_IDS.legacyNoTimes)).toHaveLength(0)
-    expect(within(cell).getByTestId(T9_IDS.segment).textContent?.replace(/\s+/g, ' ')).toContain('09:00 – 13:00')
   })
 })
 

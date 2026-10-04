@@ -1,5 +1,4 @@
 import type { SyncCommandInput, SyncOutboxInput, SyncOutboxReplayResponse, SyncResult } from '@tajwal/contracts'
-import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
@@ -21,11 +20,11 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *
  * ## What this file is really guarding, and the trap that makes it worth a whole file (PD-156, R-43)
  *
- * `attendance_record_touch()` (`0301:308-336`) bumps `version` on an UPDATE to EXACTLY SEVEN
- * columns — `device_seconds, entry_date, employment_contract_id, manual_in_at, manual_out_at,
- * source_flag, status` (the `IF` at `0301:320-326`) — and `0301:315` says so in words:
- * *"`payable_seconds` is deliberately NOT in this list."* Twenty-six of the table's
- * thirty-three columns do not bump it, and two of those twenty-six are the columns an author
+ * `attendance_record_touch()` (`1157` and the original `0301`) bumps `version` on an UPDATE to
+ * the four remaining source columns — `device_seconds, entry_date, employment_contract_id,
+ * source_flag`. `payable_seconds` still deliberately does NOT bump it. The other attendance
+ * facts are stored on their owning rows, and `status` is no longer a source column.
+ * Most of the record's columns do not bump it, and one of those is the column an author
  * reaches for FIRST:
  *
  *   · **`payable_seconds`, because it is the money.** The one online payload that carries
@@ -229,12 +228,12 @@ async function seedCoveredContract(
 }
 
 describe(
-  "attendance_record_touch() — pinning PD-156/R-43's seven-column list directly, with no " +
+  "attendance_record_touch() — pinning the four remaining source fields directly, with no " +
     'HTTP and no fixture write (GREEN today: the trigger already ships in 0301)',
   () => {
     it(
         'bumps version by exactly one on an UPDATE to each of device_seconds, entry_date, ' +
-        'employment_contract_id, manual_in_at, manual_out_at and source_flag — and ' +
+        'employment_contract_id and source_flag — and ' +
         'INSERT itself starts at 1 (0301:91)',
       async () => {
         const contract1 = await seedContractFixture({ n: 1 })
@@ -285,35 +284,6 @@ describe(
           "UPDATE attendance_record SET source_flag = 'يدوي' WHERE id = $1",
           [record.id],
         )
-        // manual_in_at and manual_out_at travel TOGETHER (attendance_record_manual_pair,
-        // 0301:101-103) — both NULL to both non-NULL in one statement is the only legal move
-        // from where this row started. This combined move alone would leave manual_in_at's
-        // membership in the six source columns UNPINNED: deleting its clause from attendance_record_touch()
-        // would still bump version here, because manual_out_at's own clause fires on the same
-        // statement. The solo manual_out_at step right after it, and the solo manual_in_at step
-        // further below, are what make each column's membership independently checkable.
-        await bumpAndCheck(
-          'manual_in_at + manual_out_at (together, from NULL)',
-          'UPDATE attendance_record SET manual_in_at = $2::timestamptz, ' +
-            'manual_out_at = $3::timestamptz WHERE id = $1',
-          [record.id, ammanInstant(entryDate, '08:00'), ammanInstant(entryDate, '16:00')],
-        )
-        await bumpAndCheck(
-          'manual_out_at (alone, already paired)',
-          'UPDATE attendance_record SET manual_out_at = $2::timestamptz WHERE id = $1',
-          [record.id, ammanInstant(entryDate, '17:00')],
-        )
-        // manual_in_at ALONE, from the paired state the two steps above leave behind (in
-        // 08:00 / out 17:00). Legal under attendance_record_manual_pair (0301:101-103):
-        // 17:00 still > 09:00. Without this step, deleting `NEW.manual_in_at IS DISTINCT
-        // FROM OLD.manual_in_at` from attendance_record_touch() would leave every assertion
-        // above unchanged and the closing count below still correct by accident — this is
-        // the step that actually pins manual_in_at, not the combined move two steps up.
-        await bumpAndCheck(
-          'manual_in_at (alone, already paired)',
-          'UPDATE attendance_record SET manual_in_at = $2::timestamptz WHERE id = $1',
-          [record.id, ammanInstant(entryDate, '09:00')],
-        )
         await bumpAndCheck(
           'entry_date',
           'UPDATE attendance_record SET entry_date = $2::date WHERE id = $1',
@@ -346,13 +316,9 @@ describe(
           ],
         )
 
-        // SEVEN statements for SIX source columns, on purpose: device_seconds and source_flag,
-        // the combined manual_in_at + manual_out_at move, manual_out_at alone, manual_in_at
-        // alone, entry_date and employment_contract_id — manual_in_at and manual_out_at each
-        // get their own solo step so neither column's membership rides on the other's clause
-        // in attendance_record_touch(). Workflow status moved to daily_sheet/approval_instance
-        // and is no longer an attendance_record source column.
-        expect(expectedVersion, 'all six source columns exercised, each independently checkable').toBe(8)
+        // Four independently changed source fields: device_seconds, source_flag, entry_date,
+        // and employment_contract_id. Segment clocks are owned by punch_pair, not this trigger.
+        expect(expectedVersion, 'all four remaining source fields exercised').toBe(5)
       },
     )
 

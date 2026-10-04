@@ -11,6 +11,7 @@ import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { createBillingRunService } from '../../../src/money/billing/index.js'
 import { readUnworkedHolidayAllowances } from '../../../src/operations/holiday/allowance.reads.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -100,12 +101,12 @@ describe('PD-673 R10 · the unworked-holiday allowance survives having no record
     // empty answer the witness is trying to prove wrong.
     // The POOL, not a dedicated client: the reader only needs `.query`, and a client left
     // checked out here outlives the test and stalls teardown.
-    const allowances = await readUnworkedHolidayAllowances(
-      ownerPool(),
+    const allowances = await withTransaction((tx) => readUnworkedHolidayAllowances(
+      tx,
       month.contract.id,
       `${PERIOD}-01`,
       `${PERIOD}-31`,
-    )
+    ))
     const holidayDates = allowances.map((allowance) => allowance.holidayDate).toSorted()
     expect(
       holidayDates.length,

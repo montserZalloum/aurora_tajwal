@@ -150,8 +150,6 @@ const BASE_CELL: Omit<GridCell, 'day' | 'date'> = {
   out_of_roster_accepted_at: null,
   record_id: null,
   version: null,
-  suggested_hours: null,
-  times_unknown: false,
   midnight_split: null,
   note: null,
 }

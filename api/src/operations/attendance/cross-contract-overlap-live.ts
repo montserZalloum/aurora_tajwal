@@ -17,7 +17,6 @@ export type LiveAttendanceIntervalRow = {
   person_name_ar: string | null
   job_no: string | null
   payable_seconds: number
-  times_unknown: boolean
   period_is_mutable: boolean
   intervals: AttendanceInterval[]
 }
@@ -46,12 +45,9 @@ export function liveCrossContractOverlapEvidence(live: LiveCrossContractOverlap)
     (sum, row) => sum + Number(row.payable_seconds),
     0,
   )
-  const allSubjectRowsTimed = live.subject_rows.every(
-    (row) => !row.times_unknown && row.intervals.length > 0,
-  )
   return {
     summed_contract_seconds: summedContractSeconds,
-    interval_union_seconds: allSubjectRowsTimed ? live.interval_union_seconds : null,
+    interval_union_seconds: live.interval_union_seconds,
     overlap_seconds: live.overlap_seconds,
     same_date_overlap_seconds: live.same_date_overlap_seconds,
     cross_date_overlap_seconds: live.cross_date_overlap_seconds,
@@ -68,7 +64,6 @@ export function liveCrossContractOverlapEvidence(live: LiveCrossContractOverlap)
       in_at: row.intervals.length === 1 ? row.intervals[0]?.in_at : null,
       out_at: row.intervals.length === 1 ? row.intervals[0]?.out_at : null,
       intervals: row.intervals,
-      times_unknown: row.times_unknown,
     })),
   }
 }
@@ -77,8 +72,8 @@ export function liveCrossContractOverlapEvidence(live: LiveCrossContractOverlap)
  * PD-661's single live source of truth for a person-day overlap check. The anchor day is
  * expanded by 24 hours around its actual intervals; the date bounds include D+2 so an
  * interval attributed to D+1 that runs through midnight can see a D+2 contributor. Rows
- * need not have day_classification output yet. Only completed, current punch pairs (or
- * from-to manual intervals when no pair exists) enter interval arithmetic.
+ * need not have day_classification output yet. Only effective completed punch pairs enter
+ * interval arithmetic; the immediate cut-over makes each attendance record segment-backed.
  */
 export async function liveCrossContractOverlap(
   tx: Pick<Tx, 'query'>,
@@ -94,15 +89,7 @@ export async function liveCrossContractOverlap(
             person.name_ar AS person_name_ar, person.master_job_number AS job_no,
             COALESCE(dc.actual_seconds, ar.payable_seconds) AS payable_seconds,
             (COALESCE(ap.status, 'open') IN ('open', 'reopened')) AS period_is_mutable,
-            (ar.times_unknown OR COALESCE(pp.open_pair_count, 0) > 0 OR
-              (COALESCE(pp.pair_count, 0) = 0 AND
-                (ar.manual_in_at IS NULL OR ar.manual_out_at IS NULL))) AS times_unknown,
-            COALESCE(
-              pp.intervals,
-              CASE WHEN ar.manual_in_at IS NOT NULL AND ar.manual_out_at IS NOT NULL
-                THEN jsonb_build_array(jsonb_build_object('in_at', ar.manual_in_at, 'out_at', ar.manual_out_at))
-                ELSE '[]'::jsonb END
-            ) AS intervals
+            COALESCE(pp.intervals, '[]'::jsonb) AS intervals
        FROM attendance_record ar
        JOIN employment_contract ec
          ON ec.id = ar.employment_contract_id AND ec.legal_entity_id = ar.legal_entity_id
@@ -116,9 +103,7 @@ export async function liveCrossContractOverlap(
          ON dc.attendance_record_id = ar.id AND dc.person_id = ar.person_id
         AND dc.legal_entity_id = ar.legal_entity_id
        LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int AS pair_count,
-                COUNT(*) FILTER (WHERE p.out_at IS NULL)::int AS open_pair_count,
-                jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
+         SELECT jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
                           ORDER BY p.in_at) FILTER (WHERE p.out_at IS NOT NULL) AS intervals
            FROM punch_pair p
           WHERE p.legal_entity_id = ar.legal_entity_id

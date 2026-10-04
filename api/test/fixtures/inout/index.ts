@@ -213,10 +213,7 @@ export type ManualPostResult = {
       id?: string
       entry_date?: string
       source_flag?: string
-      manual_in_at?: string | null
-      manual_out_at?: string | null
       punch_pair_id?: string | null
-      times_unknown?: boolean
       out_of_roster?: boolean
       device_seconds?: { seconds?: number } | number
       payable_seconds?: { seconds?: number } | number
@@ -351,38 +348,13 @@ export async function putRecordSegments(
 }
 
 /**
- * The «accepted» arm of §15's arrival matrix, which is a DIFFERENT write path from the from-to
- * one above and is not interchangeable with it.
- *
- * `manualEntry` re-walks the roster when `accepted_suggestion` is true and only keeps the
- * accepted origin when the client's number still matches what the server would suggest
- * (`manual-entry.service.ts:551-558`): BOTH `seconds` and `suggested_seconds` must equal
- * `currentSuggestion`, otherwise `staleReference` flips and the row is written as `يدوي`
- * regardless of what the client asserted. So accepting a suggestion is a TOTALS write — it
- * carries `seconds`, not `in_at`/`out_at`. Sending a from-to with `accepted_suggestion: true`
- * is a fixture error wearing the witness's clothes: it lands `يدوي` and the witness fails on
- * D2 instead of on the behaviour it claims to be about.
- *
- * `suggestedSecondsForRosterDay` asks the service what it would suggest, so the number sent is
- * the server's own rather than a guess — the freshness check is a real re-walk, not a
- * constant.
+ * The accepted arm of §15's arrival matrix. The fixture reads the server's suggested segments
+ * and posts those clocks, so a moved suggestion is treated as typed rather than accepted.
  */
 export async function postAcceptedSuggestion(
   options: Omit<PostManualSegmentOptions, 'inClock' | 'outClock'> & { hours: number },
 ): Promise<ManualPostResult> {
-  // PD-673 R1: THE ACCEPTED ARM SENDS THE SEGMENT THE SERVER PROPOSED, not a number.
-  //
-  // It used to post `seconds` + `suggested_seconds`, which is the totals arm: the row that
-  // lands is `times_unknown = true` with no instants behind it — the state R4 retires, and the
-  // one `attendance_record_has_effective_segment` (1150:342-375) refuses at COMMIT once WS-F's
-  // cut-over date is set. It is also not what a client does any more: WS-D made the SUGGESTION
-  // a set of instants (§14's `suggestedSegments`), and the freshness walk compares exactly that
-  // (`segmentsEqualFreshSuggestion`, manual-entry.service.ts:596-618).
-  //
-  // So the fixture asks the server what it would offer, and accepts THAT — which is also the
-  // honest way to keep this a real freshness test: the instants come from the same
-  // `suggestedSegmentsForDate` the service re-reads, so a moved suggestion still flips the row
-  // to `supervisor_typed` and fails on D2, exactly as the totals arm did.
+  // PD-673 R1/R5: post the suggested segment itself; acceptance is based on matching instants.
   const { rows: contractRows } = await ownerPool().query<{ person_id: string }>(
     'SELECT person_id FROM employment_contract WHERE id = $1',
     [options.world.contractId],
@@ -424,10 +396,7 @@ export type AttendanceRecordRow = {
   device_seconds: number
   payable_seconds: number
   source_flag: string
-  times_unknown: boolean
   out_of_roster: boolean
-  manual_in_at: string | null
-  manual_out_at: string | null
   punch_pair_id: string | null
 }
 
@@ -453,8 +422,7 @@ export async function readRecord(
 ): Promise<AttendanceRecordRow | undefined> {
   const { rows } = await pool.query<AttendanceRecordRow>(
     `SELECT id, entry_date::text AS entry_date, device_seconds, payable_seconds, source_flag,
-            times_unknown, out_of_roster, manual_in_at::text AS manual_in_at,
-            manual_out_at::text AS manual_out_at, punch_pair_id
+            out_of_roster, punch_pair_id
        FROM attendance_record
       WHERE employment_contract_id = $1 AND entry_date = $2::date`,
     [contractId, entryDate],

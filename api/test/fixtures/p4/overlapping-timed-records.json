@@ -36,6 +36,6 @@
    "person_day_total_hours": 12,
    "over_16h": false
   },
-  "note": "The negative control: the check RAN (every row has times, so the kind is time_overlap, not day_sum_only) and found no overlap. Without this pair a green overlap test says nothing about whether the check can ever say no (ORCHESTRATION §2.5 A: the negative branch must be reachable)."
+  "note": "The negative control: the R7 interval check ran on every segment and found no overlap. Without this pair a green overlap test says nothing about whether the check can ever say no (ORCHESTRATION §2.5 A: the negative branch must be reachable)."
  }
 }

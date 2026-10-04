@@ -531,7 +531,7 @@ describe('attendance writes trigger a synchronous attendance_change classificati
     ).toBe(created.recordId)
   })
 
-  it('BD-A12: a repaired device pair stays as evidence but re-import counts only its replacement', async () => {
+  it('BD-A12: a from-to adjustment refuses effective device evidence and leaves the rollup intact', async () => {
     const world = await seedWorld()
     const batch = await seedImportBatchFixture({ siteId: world.siteId })
     const { events } = await seedPunchEventsFixture(batch.id, [
@@ -555,10 +555,14 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       siteId: world.siteId, departmentId: world.departmentId, issuedTo: 'BD-A12-TABLET',
       coversFrom: `${PERIOD}-01`, coversTo: `${PERIOD}-31`, employeeCount: 1,
     })
-    await withTransaction(() => applyOfflineAdjustment(first.record_id, {
-      // R8: `correction` is retired for new rows; the from-to arm persists `repair`
-      // (PD-619's neutral fold row) for the same act. Nothing else in this case moves — the
-      // times it asserts (6 h, two pairs, one effective) are the re-time's, not the kind's.
+    const adjustmentsBefore = await ownerPool().query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM attendance_adjustment WHERE attendance_record_id = $1',
+      [first.record_id],
+    )
+    await expect(withTransaction(() => applyOfflineAdjustment(first.record_id, {
+      // R7: re-timing a record through this endpoint cannot supersede effective device
+      // evidence. That correction must use the punch repair workflow, which preserves the
+      // device evidence and derives the rollup from the resulting effective segment.
       kind: 'repair', in_at: '08:00', out_at: '14:00', reason_code_id: reasonCodeId,
       note: 'تصحيح فترة الجهاز', override_id: null, expected_version: 1,
     }, {
@@ -571,27 +575,28 @@ describe('attendance writes trigger a synchronous attendance_change classificati
       // segment written by anyone else is refused by `punch_pair_acceptance_is_recorded` — the
       // pressure to route replays through a real user. `READ_CTX`'s literal is not a
       // `user_account` row, so this replay runs as the session's own staff user, exactly as
-      // production does. Every assertion below is unchanged.
-    }, { ...READ_CTX, actorId: userAccountId }))
+      // production does. The R7 admission runs before any record or pair write.
+    }, { ...READ_CTX, actorId: userAccountId }))).rejects.toMatchObject({
+      code: 'DeviceSegmentExists', status: 409,
+    })
 
-    const replayed = await createAttributionService().attribute(devicePair.id)
-    expect(replayed.outcome).toBe('attributed')
-    const { rows } = await ownerPool().query<{ device_seconds: number; payable_seconds: number; basic_seconds: number; punch_pair_id: string; pairs: string; effective_pairs: string; replacement: string }>(
-      `SELECT ar.device_seconds, ar.payable_seconds, ar.punch_pair_id, dc.basic_seconds,
+    const { rows } = await ownerPool().query<{
+      source_flag: string; device_seconds: number; payable_seconds: number; basic_seconds: number | null
+      pairs: string; effective_pairs: string; adjustments: string
+    }>(
+      `SELECT ar.source_flag, ar.device_seconds, ar.payable_seconds, dc.basic_seconds,
               (SELECT count(*)::text FROM punch_pair pp WHERE pp.person_id = ar.person_id AND pp.entry_date = ar.entry_date) AS pairs,
-              (SELECT count(*)::text FROM punch_pair pp WHERE pp.person_id = ar.person_id AND pp.entry_date = ar.entry_date AND pp.superseded_by_pair_id IS NULL) AS effective_pairs,
-              (SELECT superseded_by_pair_id FROM punch_pair pp WHERE pp.id = $2) AS replacement
-         FROM attendance_record ar JOIN day_classification dc ON dc.attendance_record_id = ar.id
+              (SELECT count(*)::text FROM punch_pair pp WHERE pp.person_id = ar.person_id AND pp.entry_date = ar.entry_date AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL) AS effective_pairs,
+              (SELECT count(*)::text FROM attendance_adjustment aa WHERE aa.attendance_record_id = ar.id) AS adjustments
+         FROM attendance_record ar LEFT JOIN day_classification dc ON dc.attendance_record_id = ar.id
         WHERE ar.id = $1`,
-      [first.record_id, devicePair.id],
+      [first.record_id],
     )
-    expect(rows[0]).toMatchObject({ device_seconds: 6 * HOUR, payable_seconds: 6 * HOUR, basic_seconds: 6 * HOUR, pairs: '2', effective_pairs: '1' })
-    expect(rows[0]?.replacement).toBe(rows[0]?.punch_pair_id)
-    const { agent } = await app.asStaff()
-    const evidence = await agent.get(`/api/punches?person=${world.personId}&date=${MANUAL_DATE}&include_cleaned=true`)
-    expect(evidence.status, evidence.text).toBe(200)
-    expect(evidence.body.pairs).toHaveLength(2)
-    expect(evidence.body.totals.device_time).toEqual({ seconds: 6 * HOUR })
+    expect(rows[0]).toEqual({
+      source_flag: 'آلي', device_seconds: 8 * HOUR, payable_seconds: 8 * HOUR,
+      basic_seconds: null, pairs: '1', effective_pairs: '1',
+      adjustments: adjustmentsBefore.rows[0]!.count,
+    })
   })
 
   it('a second identical adjustment opens a run reporting unchanged_count = 1 and writes no new resolution_trace — RED: R8\'s endpoint does not publish the attendance write hook', async () => {

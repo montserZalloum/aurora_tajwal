@@ -10,6 +10,7 @@ import {
   lockPersonSegments,
 } from '../segments/segment-arrival.js'
 import { publishAttendanceSheetChange } from './sheet-change-hooks.js'
+import { recomputeReattributionShell } from './reattribution-shell.js'
 
 /**
  * INTERNAL — no barrel export, no `RecordService` interface (`tasks.md:83` names one that
@@ -31,6 +32,8 @@ export type RecordUpsertInput = {
    *  from at all, so a caller must say `null` on purpose rather than an optional field
    *  silently defaulting there and leaving `created_by` unexplained. */
   actorId: string | null
+  /** The caller publishes one combined change after related records have also been re-derived. */
+  publishChange?: boolean
 }
 
 export type RecordUpsertResult = {
@@ -82,7 +85,7 @@ export async function upsertAttributedRecord(
   // failure mode of the import. Pairing, a badge reprocess, a re-import and an identity
   // merge all reach this one point, which is what makes it the one point.
   await lockPersonSegments(tx, input.personId)
-  const { rows: originRows } = await tx.query<{ origin: string }>(
+  const { rows: currentOriginRows } = await tx.query<{ origin: string }>(
     'SELECT origin FROM punch_pair WHERE id = $1',
     [pairId],
   )
@@ -91,7 +94,7 @@ export async function upsertAttributedRecord(
     personId: input.personId,
     contractId: input.employmentContractId,
     entryDate: input.entryDate,
-    origin: originRows[0]?.origin as SegmentOrigin,
+    origin: currentOriginRows[0]?.origin as SegmentOrigin,
     legalEntityId: input.legalEntityId,
     departmentId: input.departmentId,
     siteId: input.siteId,
@@ -110,9 +113,18 @@ export async function upsertAttributedRecord(
     let previousRecordId: string | null = null
     if (previousContractId !== null) {
       await tx.query(
-        'UPDATE punch_pair SET employment_contract_id = NULL WHERE id = $1 AND employment_contract_id = $2',
+        `UPDATE punch_pair
+            SET employment_contract_id = NULL, version = version + 1
+          WHERE id = $1 AND employment_contract_id = $2`,
         [pairId, previousContractId],
       )
+      const { rows: priorRecordRows } = await tx.query<{ id: string }>(
+        `SELECT id FROM attendance_record
+          WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+          FOR UPDATE`,
+        [input.personId, previousContractId, input.entryDate],
+      )
+      if (priorRecordRows[0]) await recomputeReattributionShell(tx, priorRecordRows[0].id)
       const { rows: previousRows } = await tx.query<{ id: string }>(
         `UPDATE attendance_record ar
             SET device_seconds = (
@@ -122,7 +134,7 @@ export async function upsertAttributedRecord(
                  AND ${effectiveSegmentPredicate('pp', 2)}
                  AND ${effectiveSegmentPredicateForDay('pp')}
             ),
-            voided_by_reattribution = true
+            version = ar.version + 1
           WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date
           RETURNING ar.id`,
         [input.personId, previousContractId, input.entryDate],
@@ -151,19 +163,23 @@ export async function upsertAttributedRecord(
   await tx.query(
     `UPDATE punch_pair
         SET employment_contract_id = $1,
-            held_by_item_id = COALESCE($3::text, held_by_item_id)
+            held_by_item_id = COALESCE($3::text, held_by_item_id),
+            version = version + CASE
+              WHEN employment_contract_id IS DISTINCT FROM $1
+                OR held_by_item_id IS DISTINCT FROM COALESCE($3::text, held_by_item_id)
+                THEN 1 ELSE 0 END
       WHERE id = $2`,
     [input.employmentContractId, pairId, decision.conflictItemId],
   )
 
-  const { rows: sumRows } = await tx.query<{ total: string; segments: string }>(
+  const { rows: sumRows } = await tx.query<{ total: string; segment_count: number }>(
     // R3 VERBATIM: «`device_seconds` … is Σ **effective** segments — attributed,
     // `superseded_by_pair_id IS NULL`, `held_by_item_id IS NULL`», and §10 adds the
     // completeness clause. The predicate is the ONE in `segments/effective-segments.ts`, both
     // of its exported forms, so this Σ and every reader that shows hours cannot disagree
     // about which segments count — the §3 double count is gone because the held pair is
     // structurally outside the sum, not because this query special-cases one scenario.
-    `SELECT COALESCE(SUM(pp.duration_seconds), 0)::text AS total, count(*)::text AS segments
+    `SELECT COALESCE(SUM(pp.duration_seconds), 0)::text AS total, count(*)::int AS segment_count
        FROM punch_pair pp
       WHERE pp.person_id = $1 AND pp.entry_date = $3::date
         AND ${effectiveSegmentPredicate('pp', 2)}
@@ -171,44 +187,44 @@ export async function upsertAttributedRecord(
     [input.personId, input.employmentContractId, input.entryDate],
   )
   const effectiveSeconds = Number(sumRows[0]?.total ?? '0')
-  const effectiveSegments = Number(sumRows[0]?.segments ?? '0')
-  // R4/§18.3's LEGACY DAY-SUM FALLBACK, and it is what keeps (b) honest. A pre-cut-over
-  // record can hold an approved total with NO segment behind it — accepting a roster
-  // suggestion is a totals write (`manual-entry.service.ts:551-558` re-walks the roster and
-  // keeps «مقترح» only when the number still matches, which is a `seconds` body, not two
-  // clocks). Recomputing that day as a Σ over segments and writing the result would answer
-  // `0` and DESTROY the approved hours the moment any device pair arrived — the §15.2
-  // failure («the accepted 12 h is lost») with a different mechanism. So a day with no
-  // effective segment at all keeps the total its writer gave it, and the `ON CONFLICT` below
-  // is what applies that. PD-619's re-attribution SHELL is not this case and does not want
-  // it: that branch writes its own zero explicitly, and `voided_by_reattribution` keeps the
-  // row from ever counting.
-  const keepLegacyTotal = effectiveSegments === 0
+  const effectiveSegmentCount = sumRows[0]?.segment_count ?? 0
   const deviceSeconds = effectiveSeconds
 
-  const { rows: repairRows } = await tx.query<{ has_manual_repair: boolean }>(
-    `SELECT COALESCE(bool_or(pp.pairing_method IN ('manual_pair', 'manual_completion')), false) AS has_manual_repair
+  const { rows: originSummaryRows } = await tx.query<{
+    has_accepted_suggestion: boolean
+    has_supervisor_typed: boolean
+    has_device_repair: boolean
+  }>(
+    `SELECT COALESCE(bool_or(pp.origin = 'roster_suggestion_accepted'), false) AS has_accepted_suggestion,
+            COALESCE(bool_or(pp.origin = 'supervisor_typed'), false) AS has_supervisor_typed,
+            COALESCE(bool_or(pp.origin = 'device_repaired'), false) AS has_device_repair
        FROM punch_pair pp
       WHERE pp.person_id = $1 AND pp.entry_date = $3::date
         AND ${effectiveSegmentPredicate('pp', 2)}
         AND ${effectiveSegmentPredicateForDay('pp')}`,
     [input.personId, input.employmentContractId, input.entryDate],
   )
-  const sourceFlag = repairRows[0]?.has_manual_repair ? 'مصلح' : 'آلي'
+  const origins = originSummaryRows[0]
+  const sourceFlag = origins?.has_accepted_suggestion
+    ? 'مقترح'
+    : origins?.has_supervisor_typed
+      ? 'يدوي'
+      : origins?.has_device_repair
+        ? 'مصلح'
+        : 'آلي'
 
   const id = ulid()
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO attendance_record
-       (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
-        entry_date, device_seconds, payable_seconds, source_flag, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, 0, $10, $9)
+     (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+        entry_date, device_seconds, payable_seconds, source_flag, voided_by_reattribution, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8, 0, $10, $11, $9)
      ON CONFLICT (person_id, employment_contract_id, entry_date) DO UPDATE
-       SET device_seconds = CASE
-             WHEN $11::boolean THEN attendance_record.device_seconds
-             ELSE EXCLUDED.device_seconds
-           END,
+       SET device_seconds = EXCLUDED.device_seconds,
            site_id         = EXCLUDED.site_id,
            department_id   = EXCLUDED.department_id,
+           voided_by_reattribution = EXCLUDED.voided_by_reattribution,
+           version = attendance_record.version + 1,
            source_flag     = CASE
              WHEN attendance_record.source_flag IN ('يدوي', 'مقترح', 'مرحّل')
                THEN attendance_record.source_flag
@@ -228,7 +244,7 @@ export async function upsertAttributedRecord(
       deviceSeconds,
       input.actorId ?? null,
       sourceFlag,
-      keepLegacyTotal,
+      effectiveSegmentCount === 0,
     ],
   )
   const recordId = rows[0]?.id
@@ -237,6 +253,13 @@ export async function upsertAttributedRecord(
   }
   let previousRecordId: string | null = null
   if (previousContractId !== null && previousContractId !== input.employmentContractId) {
+    const { rows: priorRecordRows } = await tx.query<{ id: string }>(
+      `SELECT id FROM attendance_record
+        WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        FOR UPDATE`,
+      [input.personId, previousContractId, input.entryDate],
+    )
+    if (priorRecordRows[0]) await recomputeReattributionShell(tx, priorRecordRows[0].id)
     const { rows: previousRows } = await tx.query<{ id: string }>(
       // `voided_by_reattribution` (PD-673 R10) IS THIS BRANCH'S PURPOSE. When a pair's
       // last segment moves to another contract, the record it leaves behind is a SHELL at
@@ -246,9 +269,8 @@ export async function upsertAttributedRecord(
       // of refusing the re-attribution, and what stops it ever being counted as
       // attendance, presence or an SS day.
       //
-      // It is set HERE AND NOWHERE ELSE in the codebase, which is why the column defaults
-      // to false: no other writer had to change, and an unflagged record still has to earn
-      // a segment.
+      // The flag tracks this exact invariant: true iff the old contract-day has no effective
+      // segment left. The default stays false so every ordinary attendance row must earn a segment.
       `UPDATE attendance_record ar
           SET device_seconds = (
             SELECT COALESCE(SUM(pp.duration_seconds), 0)
@@ -257,14 +279,16 @@ export async function upsertAttributedRecord(
                AND ${effectiveSegmentPredicate('pp', 2)}
                AND ${effectiveSegmentPredicateForDay('pp')}
           ),
-          voided_by_reattribution = true
+          version = ar.version + 1
         WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date
         RETURNING ar.id`,
       [input.personId, previousContractId, input.entryDate],
     )
     previousRecordId = previousRows[0]?.id ?? null
   }
-  await publishAttendanceSheetChange({
+  await recomputeReattributionShell(tx, recordId)
+
+  if (input.publishChange !== false) await publishAttendanceSheetChange({
     tx,
     legalEntityId: input.legalEntityId,
     attendanceRecordIds: [recordId, ...(previousRecordId ? [previousRecordId] : [])],

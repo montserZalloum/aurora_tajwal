@@ -386,7 +386,7 @@ async function loadOverrideContext(
 ): Promise<{ candidate: AttendanceCandidate; classification: BillingClassificationRow; contractPriceListId: string | null }> {
   const { rows } = await tx.query<AttendanceCandidate & { price_list_id: string | null; client_id: string; bills_rest_pay: boolean; contract_currency: string }>(
     `SELECT ar.id, ar.legal_entity_id, ar.entry_date::text AS entry_date, ar.version,
-            ar.source_flag AS source, NULL::text AS manual_reason, ar.manual_in_at, ar.manual_out_at,
+            ar.source_flag AS source, NULL::text AS manual_reason,
             ar.payable_seconds, ar.billable, ar.cost_charged_to_department_id,
             ec.id AS employment_contract_id, ec.billing_rate::text AS employment_billing_rate,
             COALESCE(ar.work_package_id, ec.work_package_id) AS work_package_id,

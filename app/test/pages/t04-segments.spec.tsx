@@ -144,10 +144,8 @@ function baseCell(day: number): PersonMonthDayCell {
     crosses_midnight: false,
     out_of_roster: false,
     out_of_roster_accepted: false,
-    times_unknown: false,
     locked: false,
-    suggested_seconds: null,
-    // G-21 — the server's own day fact; these specs assert how the drawer STATES it.
+      // G-21 — the server's own day fact; these specs assert how the drawer STATES it.
     attendance: {
       employment_contract_id: CONTRACT_ID,
       date: dateOf(day),
@@ -421,8 +419,15 @@ describe('T-4 drawer — the day\'s segments carry their origin in plain Arabic 
     expect(origins).toEqual(['مصلح', 'مقترح من الروستر — اعتمده المشرف'])
   })
 
-  it('renders no segment list at all on a day with no clocks — a blank or legacy totals-only day', async () => {
-    await mount({ 12: { hours: null, times_unknown: true } })
+  it('renders no segment list for an absent day-state with no attendance record', async () => {
+    await mount({
+      12: {
+        hours: null,
+        attendance_record_id: null,
+        day_kind: 'غياب',
+        attendance: { ...baseCell(12).attendance, status: 'absent' },
+      },
+    })
     const drawer = await openDay(12)
     expect(within(drawer).queryByTestId(TESTIDS.t4.daySegments)).toBeNull()
     expect(within(drawer).queryByTestId(TESTIDS.t4.daySegment)).toBeNull()
@@ -574,7 +579,7 @@ describe('T-4 drawer — an exempt day SAYS it is exempt, and open evidence is i
     // nothing to review. The day is empty of records and segments, which is exactly the shape
     // a blank un-reviewed day has — only the flag tells them apart.
     await mount({
-      16: { contract_exempt: true, hours: null, segments: [], suggested_seconds: null },
+      16: { contract_exempt: true, hours: null, segments: [] },
     })
     const drawer = await openDay(16)
 

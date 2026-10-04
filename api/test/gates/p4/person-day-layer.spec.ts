@@ -191,9 +191,8 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     expect(row.contract_count).toBe(2)
     expect(row.over_16h, '16 h is not > 16 h').toBe(false)
     expect(row.over_24h).toBe(false)
-    // PD-673 R1: every attended day is segment-backed since the cut-over, so the interval check
-    // is the ONLY path and `day_sum_only` is legacy-only (PD-198/PD-240/PD-661 L4, dropped in
-    // WS-G). The branch stays in the product; nothing post-cut-over can reach it.
+    // PD-673 R1/PD-674: every attended day is segment-backed, so classification always uses
+    // the interval check.
     expect(row.concurrency_check_kind, 'a segment-backed day is timed, never day-summed').toBe(
       'time_overlap',
     )
@@ -337,8 +336,7 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     expect(over16?.status).toBe('open')
 
     // T08 is authoritative on `day_classification.actual_seconds`, but the phase-3
-    // person-month reader (`grid/person-month.service.ts:323-327,383-396`) consumes PD-199's
-    // legacy evidence shape verbatim: assert every key and value it maps, not just the kind.
+    // person-month reader consumes PD-199's evidence shape: assert the keys and values it maps.
     const { rows: evidenceRows } = await ownerPool().query<{ evidence: Record<string, unknown> }>(
       `SELECT evidence FROM review_queue_item
         WHERE kind = 'over_16h_person_day'
@@ -350,10 +348,6 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
     const evidence = evidenceRows[0]?.evidence
     expect(evidence?.total_payable_seconds, 'the legacy-named authoritative total').toBe(17 * HOUR)
     expect(evidence?.threshold_seconds).toBe(16 * HOUR)
-    // R1 + PD-198/PD-240/PD-661 L4: a segment-backed day is never degraded to the day sum, so
-    // this flag is false for every row the cut-over can produce. The day-sum path is legacy-only
-    // and is dropped in WS-G; it is asserted here so a regression that reintroduces it is visible.
-    expect(evidence?.degraded_to_day_sum).toBe(false)
 
     const contributions = (evidence?.contributions ?? []) as Array<Record<string, unknown>>
     expect(contributions).toHaveLength(2)
@@ -371,7 +365,6 @@ describe('person-day-layer · one CURRENT compliance row per person-day (FR-EMP-
       // these are the clocks themselves rather than the nulls the hours-only world produced.
       expect(typeof contribution.in_at).toBe('string')
       expect(typeof contribution.out_at).toBe('string')
-      expect(contribution.times_unknown).toBe(false)
     }
   })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultLegalEntityId, seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture as seedAttendanceRecordFixtureRaw } from '../../fixtures/p3/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { ownerPool } from '../../setup.js'
@@ -18,6 +18,29 @@ import { ownerPool } from '../../setup.js'
 const CLOSED_ENTRY_DATE = `${P5_PERIOD_MAY}-10`
 const OPEN_PERIOD = '2026-06'
 const OPEN_ENTRY_DATE = `${OPEN_PERIOD}-10`
+
+/** These rows model history that predates the frozen period under test. */
+async function seedAttendanceRecordFixture(
+  options: Parameters<typeof seedAttendanceRecordFixtureRaw>[0],
+) {
+  return seedAttendanceRecordFixtureRaw({ ...options, closedPeriodHistory: true })
+}
+
+async function insertZeroPayableRecord(
+  contract: Awaited<ReturnType<typeof seedWorld>>['contract'],
+  entryDate: string,
+  id: string,
+  payableSeconds = 0,
+) {
+  return ownerPool().query(
+    `INSERT INTO attendance_record
+       (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+        entry_date, device_seconds, payable_seconds, source_flag, captured_at, created_by)
+     VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5, $6::date, 28800, $7, 'آلي',
+             $6::date + time '20:00', 'fixture')`,
+    [id, contract.personId, contract.id, contract.siteId, contract.departmentId, entryDate, payableSeconds],
+  )
+}
 
 async function seedWorld(
   n: number,
@@ -77,32 +100,38 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     ).rejects.toThrow(/closed.*inputs are frozen after close/s)
   })
 
-  it("refuses an INSERT with a nonzero payable_seconds into a closed month (PD-110's zero-capture exception does not cover this)", async () => {
+  it('refuses a nonzero payable_seconds INSERT into a closed month under the retired PD-110 capture carve-out', async () => {
     const { contract } = await seedWorld(103, 'closed')
 
     await expect(
-      seedAttendanceRecordFixture({
-        employmentContractId: contract.id,
-        departmentId: contract.departmentId!,
-        entryDate: CLOSED_ENTRY_DATE,
-        deviceSeconds: 28800,
-        payableSeconds: 28800,
-      }),
+      insertZeroPayableRecord(contract, CLOSED_ENTRY_DATE, 'wsg-nonzero-closed', 28800),
     ).rejects.toThrow(/closed.*inputs are frozen after close/s)
   })
 
-  it('lets a zero-payable capture INSERT through — evidence landing, not money moving (PD-110)', async () => {
-    const { contract } = await seedWorld(104, 'closed')
+  it('retires zero-payable record capture while late device evidence lands unattributed', async () => {
+    const { contract, worker } = await seedWorld(104, 'closed')
 
-    const record = await seedAttendanceRecordFixture({
-      employmentContractId: contract.id,
-      departmentId: contract.departmentId!,
-      entryDate: CLOSED_ENTRY_DATE,
-      deviceSeconds: 28800,
-      payableSeconds: 0,
-    })
-    const { rows } = await ownerPool().query<{ id: string }>('SELECT id FROM attendance_record WHERE id = $1', [record.id])
-    expect(rows).toHaveLength(1)
+    await expect(
+      insertZeroPayableRecord(contract, CLOSED_ENTRY_DATE, 'wsg-zero-closed'),
+    ).rejects.toThrow(/closed.*inputs are frozen after close/s)
+
+    const late = await ownerPool().query<{ employment_contract_id: string | null }>(
+      `INSERT INTO punch_pair
+         (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+          origin, confidence, person_id, employment_contract_id, created_by)
+       VALUES ('wsg-late-device-closed', default_legal_entity_id(),
+         '2026-05-12 16:00+00', '2026-05-12 17:00+00', $1::date, 3600,
+         'state_machine', 'device', 'machine', $2, NULL, 'fixture')
+       RETURNING employment_contract_id`,
+      [CLOSED_ENTRY_DATE, worker.id],
+    )
+    expect(late.rows[0]?.employment_contract_id, 'PD-565 stores late evidence without assigning a frozen contract')
+      .toBeNull()
+    const records = await ownerPool().query(
+      'SELECT id FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
+      [contract.id, CLOSED_ENTRY_DATE],
+    )
+    expect(records.rows).toHaveLength(0)
   })
 
   it('lets bookkeeping-only UPDATEs through (no watched column moved)', async () => {
@@ -181,17 +210,11 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
     expect(rows[0]).toEqual({ entry_date: CLOSED_ENTRY_DATE, department_id: contract.departmentId })
   })
 
-  it('keeps PD-110 zero-payable capture available in a proposed month', async () => {
+  it('refuses zero-payable attendance_record INSERTs in a proposed month too', async () => {
     const { contract } = await seedWorld(110, 'proposed')
-    const record = await seedAttendanceRecordFixture({
-      employmentContractId: contract.id,
-      departmentId: contract.departmentId!,
-      entryDate: CLOSED_ENTRY_DATE,
-      deviceSeconds: 28800,
-      payableSeconds: 0,
-    })
-    const { rows } = await ownerPool().query('SELECT id FROM attendance_record WHERE id = $1', [record.id])
-    expect(rows).toHaveLength(1)
+    await expect(
+      insertZeroPayableRecord(contract, CLOSED_ENTRY_DATE, 'wsg-zero-proposed'),
+    ).rejects.toThrow(/proposed.*withdraw the close proposal first/s)
   })
 
   it('completes a proposed-period workflow on its instance without changing attendance source version', async () => {

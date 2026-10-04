@@ -14,7 +14,6 @@ import {
 } from '../attendance/cross-contract-overlap.js'
 import {
   liveCrossContractOverlap,
-  liveCrossContractOverlapEvidence,
   type LiveCrossContractOverlap,
 } from '../attendance/cross-contract-overlap-live.js'
 import { liveCrossContractOverlaps } from '../attendance/cross-contract-overlap-live-batch.js'
@@ -98,7 +97,6 @@ type DayRow = {
   attendance_record_id: string
   site_id: string
   actual_seconds: number
-  times_unknown: boolean
   time_intervals: AttendanceInterval[]
 }
 
@@ -166,9 +164,9 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
 
         const group = computeGroup(rows, statutoryDaySeconds)
         const crossDateOverlaps = summarizeCrossDateRows(surroundingRows)
-        // PD-661: a positive-duration overlap between different contracts opens one
-        // idempotent dedicated blocker. Touching endpoints are not overlap. Geographic
-        // implausibility stays phase 3's and is deliberately not recomputed here.
+        // Keep reading old open items so a later repair can resolve their history. New
+        // cross-contract overlap cannot be stored after R7; segment writes hold conflicting
+        // device evidence as `segment_conflict` instead.
         const openOverlapDates = await loadOpenOverlapDates(
           tx,
           legalEntityId,
@@ -192,23 +190,10 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
         for (const date of relevantDates) {
           const live = await liveCrossContractOverlap(tx, legalEntityId, personId, date)
           liveChecksByDate.set(date, live)
-          if (
-            live.has_positive_overlap &&
-            canReconcileOverlapItemForDate(live, date, personId, frozenPersonDays)
-          ) {
-            await openCrossContractOverlap(tx, {
-              ctx,
-              personId,
-              entryDate: date,
-              legalEntityId,
-              live,
-            })
-          }
         }
 
         // PD-631 freezes the single shared PDC row when any contributing contract's period
-        // is frozen. That must not suppress the independent PD-661 blocker for a mutable
-        // contract participating on the same date.
+        // is frozen. Historical overlap items are only closed when their evidence is mutable.
         const targetKey = personDayKey(personId, entryDate)
         if (frozenPersonDays.has(targetKey)) {
           const prior = await lockCurrentPersonDay(tx, legalEntityId, personId, entryDate)
@@ -287,7 +272,6 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           severity: 'normal',
           shouldBeOpen: await over16hAlertDue(group.over16h, personId, entryDate),
           total: group.total,
-          degradedToDaySum: group.degradedToDaySum,
           personId,
           entryDate,
           legalEntityId,
@@ -299,7 +283,6 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           severity: 'critical',
           shouldBeOpen: group.over24h,
           total: group.total,
-          degradedToDaySum: group.degradedToDaySum,
           personId,
           entryDate,
           legalEntityId,
@@ -407,8 +390,9 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           ),
         )
 
-        // PD-661's dedicated item is idempotent per person-day and separate from the
-        // phase-3 attribution_ambiguous item and its assignment resolution.
+        // Keep checking old item dates for repair reconciliation. R7 prevents new positive
+        // overlaps from reaching this classifier, and the legacy kind remains readable only
+        // so historical queue rows can be closed after a mutable repair.
         for (const entry of computedAll) {
           const crossDateOverlaps = crossDateOverlapsByPerson.get(entry.group.personId) ?? new Map()
           const candidateDates = new Set([
@@ -421,18 +405,6 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
           for (const date of relevantDates) {
             const live = liveChecksByPersonDay.get(personDayKey(entry.group.personId, date))
             if (!live) throw new Error(`live overlap ${entry.group.personId} on ${date} missing from batch`)
-            if (
-              live.has_positive_overlap &&
-              canReconcileOverlapItemForDate(live, date, entry.group.personId, frozenPersonDays)
-            ) {
-              await openCrossContractOverlap(tx, {
-                ctx,
-                personId: entry.group.personId,
-                entryDate: date,
-                legalEntityId,
-                live,
-              })
-            }
           }
         }
 
@@ -505,7 +477,6 @@ export function buildPersonDayClassificationService(): PersonDayClassificationSe
                 await raisePersonDayAlert(tx, {
                   ...spec,
                   total: entry.computation.total,
-                  degradedToDaySum: entry.computation.degradedToDaySum,
                   personId: entry.group.personId,
                   entryDate: entry.group.entryDate,
                   legalEntityId,
@@ -637,8 +608,8 @@ type GroupDayRow = DayRow & { person_id: string; entry_date: string }
 type GroupComputation = {
   total: number
   summedContractSeconds: number
-  intervalUnionSeconds: number | null
-  overlapSeconds: number | null
+  intervalUnionSeconds: number
+  overlapSeconds: number
   statutoryBasic: number
   statutoryOvertime: number
   contributingContractIds: string[]
@@ -646,7 +617,6 @@ type GroupComputation = {
   over16h: boolean
   over24h: boolean
   concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind']
-  degradedToDaySum: boolean
   hasOverlap: boolean
 }
 
@@ -768,6 +738,13 @@ function noCurrentDayRows(personId: string, entryDate: string, legalEntityId: st
  * and both alert reconciliations read.
  */
 function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): GroupComputation {
+  const missingIntervals = rows.find((row) => row.time_intervals.length === 0)
+  if (missingIntervals) {
+    throw new Error(
+      `person-day ${missingIntervals.attendance_record_id} has no effective segment intervals ` +
+        `(PD-673 R1, immediate segment cut-over)`,
+    )
+  }
   let summedContractSeconds = 0
   const payableByContract = new Map<string, number>()
   for (const row of rows) {
@@ -786,16 +763,11 @@ function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): Gro
     employment_contract_id: row.employment_contract_id,
     intervals: row.time_intervals,
   })))
-  const everyRowTimed = rows.every(
-    (row) => !row.times_unknown && row.time_intervals.length > 0,
-  )
   // Keep the classified amount as the compliance basis, removing only seconds physically
   // counted under more than one contract. This preserves rounding, grace and withholding
   // already reflected in day_classification.actual_seconds for clean/single-contract days.
   const maxSingleContractSeconds = Math.max(...payableByContract.values())
-  const total = everyRowTimed
-    ? Math.max(maxSingleContractSeconds, summedContractSeconds - intervalSummary.overlapSeconds)
-    : summedContractSeconds
+  const total = Math.max(maxSingleContractSeconds, summedContractSeconds - intervalSummary.overlapSeconds)
   assertNonNegativeSafeInteger(total, 'total_actual_seconds')
 
   const statutoryBasic = Math.min(total, statutoryDaySeconds)
@@ -814,15 +786,13 @@ function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): Gro
   const over16h = total > OVER_16H_SECONDS
   const over24h = total > OVER_24H_SECONDS
 
-  const concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind'] = everyRowTimed
-    ? 'time_overlap'
-    : 'day_sum_only'
+  const concurrencyCheckKind: PersonDayClassificationRow['concurrency_check_kind'] = 'time_overlap'
 
   return {
     total,
     summedContractSeconds,
-    intervalUnionSeconds: everyRowTimed ? intervalSummary.intervalUnionSeconds : null,
-    overlapSeconds: everyRowTimed ? intervalSummary.overlapSeconds : null,
+    intervalUnionSeconds: intervalSummary.intervalUnionSeconds,
+    overlapSeconds: intervalSummary.overlapSeconds,
     statutoryBasic,
     statutoryOvertime,
     contributingContractIds,
@@ -830,7 +800,6 @@ function computeGroup(rows: readonly DayRow[], statutoryDaySeconds: number): Gro
     over16h,
     over24h,
     concurrencyCheckKind,
-    degradedToDaySum: concurrencyCheckKind === 'day_sum_only',
     hasOverlap: intervalSummary.hasPositiveCrossContractOverlap,
   }
 }
@@ -845,21 +814,12 @@ async function loadDayRowsForGroups(
   const { rows } = await tx.query<GroupDayRow>(
     `SELECT dc.person_id, to_char(dc.entry_date, 'YYYY-MM-DD') AS entry_date,
             dc.employment_contract_id, dc.attendance_record_id, ar.site_id, dc.actual_seconds,
-            (ar.times_unknown OR COALESCE(pp.open_pair_count, 0) > 0 OR
-              (COALESCE(pp.pair_count, 0) = 0 AND
-                (ar.manual_in_at IS NULL OR ar.manual_out_at IS NULL))) AS times_unknown,
-            COALESCE(
-              pp.intervals,
-              CASE WHEN ar.manual_in_at IS NOT NULL AND ar.manual_out_at IS NOT NULL
-                THEN jsonb_build_array(jsonb_build_object('in_at', ar.manual_in_at, 'out_at', ar.manual_out_at))
-                ELSE '[]'::jsonb END
-            ) AS time_intervals
+            COALESCE(pp.intervals, '[]'::jsonb) AS time_intervals
        FROM day_classification dc
        JOIN attendance_record ar ON ar.id = dc.attendance_record_id
+        AND NOT ar.voided_by_reattribution
        LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int AS pair_count,
-                COUNT(*) FILTER (WHERE p.out_at IS NULL)::int AS open_pair_count,
-                jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
+         SELECT jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
                           ORDER BY p.in_at) FILTER (WHERE p.out_at IS NOT NULL) AS intervals
            FROM punch_pair p
           WHERE p.person_id = ar.person_id
@@ -1066,7 +1026,6 @@ type ReconcileParams = {
   severity: 'normal' | 'critical'
   shouldBeOpen: boolean
   total: number
-  degradedToDaySum: boolean
   personId: string
   entryDate: string
   legalEntityId: string
@@ -1127,14 +1086,13 @@ async function raisePersonDayAlert(tx: Tx, params: ReconcileParams): Promise<voi
   const sla = await queueItemSlaFor(tx, legalEntityCode, params.kind)
   const contributions = contributionEvidence(params.rows)
   // PD-199 / phase-3 compatibility: `grid/person-month.service.ts:323-327,383-396` reads
-  // `total_payable_seconds`, `threshold_seconds`, `degraded_to_day_sum` and per-contribution
+  // `total_payable_seconds`, `threshold_seconds` and per-contribution
   // `site_id`/`payable_seconds`. T08's AUTHORITATIVE source is `day_classification.actual_seconds`
   // (spec §2.7), so that value is placed in the legacy-named fields; the `*_actual_seconds`
   // twins are retained because they name the real source and no reader mistakes them.
   const evidence = {
     total_payable_seconds: params.total,
     threshold_seconds: params.thresholdSeconds,
-    degraded_to_day_sum: params.degradedToDaySum,
     contributions,
     total_actual_seconds: params.total,
   }
@@ -1154,108 +1112,6 @@ async function raisePersonDayAlert(tx: Tx, params: ReconcileParams): Promise<voi
     ],
     () => sla,
   )
-}
-
-/** PD-661's dedicated, repair-only, no-override money blocker. */
-async function openCrossContractOverlap(
-  tx: Tx,
-  params: {
-    ctx: PersonDayWriteContext
-    personId: string
-    entryDate: string
-    legalEntityId: string
-    live: LiveCrossContractOverlap
-  },
-): Promise<void> {
-  const legalEntityCode = await legalEntityCodeById(tx, params.legalEntityId)
-  const sla = await queueItemSlaFor(tx, legalEntityCode, 'cross_contract_overlap')
-  const live = params.live
-  const evidence = liveCrossContractOverlapEvidence(live)
-  const { rows: priorRows } = await tx.query<{ id: string }>(
-    `SELECT id FROM review_queue_item
-      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap'
-        AND status <> 'resolved'
-        AND subject_ref->>'person_id' = $2 AND subject_ref->>'entry_date' = $3`,
-    [params.legalEntityId, params.personId, params.entryDate],
-  )
-  const priorIds = new Set(priorRows.map((row) => row.id))
-  await raiseQueueItems(
-    tx,
-    [
-      {
-        kind: 'cross_contract_overlap',
-        subjectRef: { person_id: params.personId, entry_date: params.entryDate },
-        evidence,
-        personId: params.personId,
-        period: params.entryDate.slice(0, 7),
-        legalEntityId: params.legalEntityId,
-        severity: 'critical',
-        blocksCloseOverride: true,
-      },
-    ],
-    () => sla,
-  )
-
-  // The generic writer owns SLA/due_at/idempotency. This detector adds an audit event for
-  // newly created domain blockers and refreshes their live evidence on subsequent passes.
-  const { rows: openItems } = await tx.query<{
-    id: string
-    evidence: Record<string, unknown>
-  }>(
-    `SELECT id, evidence FROM review_queue_item
-      WHERE legal_entity_id = $1 AND kind = 'cross_contract_overlap'
-        AND status <> 'resolved'
-        AND subject_ref->>'person_id' = $2 AND subject_ref->>'entry_date' = $3
-      ORDER BY id FOR UPDATE`,
-    [params.legalEntityId, params.personId, params.entryDate],
-  )
-  for (const item of openItems) {
-    if (!priorIds.has(item.id)) {
-      await createAuditWriter().write({
-        actorId: params.ctx.actorId,
-        actorRole: params.ctx.actorRole,
-        realm: params.ctx.realm,
-        legalEntityId: params.legalEntityId,
-        entityType: 'review_queue_item',
-        entityId: item.id,
-        action: 'create',
-        before: null,
-        after: {
-          kind: 'cross_contract_overlap',
-          subject_ref: { person_id: params.personId, entry_date: params.entryDate },
-          evidence,
-          blocks_close: true,
-        },
-        reason: 'PD-661 cross-contract overlap detected from live attendance intervals',
-        reasonCodeId: null,
-        ip: params.ctx.ip ?? null,
-        station: params.ctx.station ?? null,
-        requestId: params.ctx.requestId,
-      })
-    }
-    const refreshed = await tx.query(
-      `UPDATE review_queue_item SET evidence = $2::jsonb, updated_at = now()
-        WHERE id = $1 AND evidence IS DISTINCT FROM $2::jsonb`,
-      [item.id, JSON.stringify(evidence)],
-    )
-    if ((refreshed.rowCount ?? 0) === 0) continue
-    await createAuditWriter().write({
-      actorId: params.ctx.actorId,
-      actorRole: params.ctx.actorRole,
-      realm: params.ctx.realm,
-      legalEntityId: params.legalEntityId,
-      entityType: 'review_queue_item',
-      entityId: item.id,
-      action: 'update',
-      before: { evidence: item.evidence },
-      after: { evidence, evidence_refreshed_from_live_person_day: true },
-      reason: params.ctx.reason ?? 'PD-661 refreshed overlap evidence from live attendance intervals',
-      reasonCodeId: null,
-      ip: params.ctx.ip ?? null,
-      station: params.ctx.station ?? null,
-      requestId: params.ctx.requestId,
-    })
-  }
 }
 
 async function autoResolveCrossContractOverlap(
@@ -1329,7 +1185,9 @@ async function autoResolveCrossContractOverlap(
           person_day_classification_id: params.personDayId,
         },
       },
-      reason: ctx.reason ?? 'PD-661 automatic resolution after attendance repair and reclassification',
+      // Historical kind retained for old queue rows; R7 prevents new cross-contract
+      // overlaps from entering attendance, and this only closes a now-repaired old item.
+      reason: ctx.reason ?? 'R7 cleanup after segment repair and person-day reclassification',
       reasonCodeId: null,
       ip: ctx.ip ?? null,
       station: ctx.station ?? null,
@@ -1359,7 +1217,6 @@ function contributionEvidence(rows: readonly DayRow[]): Array<Record<string, unk
       in_at: intervals.length === 1 ? intervals[0]?.in_at : null,
       out_at: intervals.length === 1 ? intervals[0]?.out_at : null,
       intervals,
-      times_unknown: row.times_unknown,
     }
   })
 }

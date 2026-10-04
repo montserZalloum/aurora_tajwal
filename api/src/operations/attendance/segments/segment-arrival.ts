@@ -2,10 +2,6 @@ import { ulid } from 'ulid'
 import type { SegmentOrigin } from '@tajwal/contracts'
 import type { Tx } from '../../../platform/db/tx.js'
 import { conflictExemptForPerson } from '../facts/fixed-pay-exempt.js'
-import {
-  effectiveSegmentPredicate,
-  effectiveSegmentPredicateForDay,
-} from './effective-segments.js'
 
 /**
  * HELD-OR-EFFECTIVE — the ONE decision, taken once, in one place (PD-673 R7, study §15.2,
@@ -200,79 +196,12 @@ export async function decideHeldOrEffective(
     return { held: true, conflictItemId: itemId }
   }
 
-  // NO COLLISION — the exemption no longer changes the answer, and for a reason that is
-  // worth stating: an exempt pair that overlaps nothing is a legal effective segment. R9
+  // NO COLLISION — an exempt pair that overlaps nothing is a legal effective segment. R9
   // exempts the CONTRACT from a segment REQUIREMENT and forbids pricing its punches; it does
-  // not say the evidence may not be attributed, and §12.1 keeps «an exempt person's real
-  // punches may still pair into device segments (evidence)» and shows them on T-4/T-6. The
-  // later approval-total test is skipped for the same reason the exempt row used to be: a
-  // clock-less approved total is a pre-cut-over shape this writer must not adjudicate.
+  // not say the evidence may not be attributed, and §12.1 keeps exempt people's real punches
+  // visible on T-4/T-6.
   if (exempt) {
     return { held: false, conflictItemId: null }
-  }
-
-  // A SECOND EXISTENCE TEST, AND IT IS NOT A FALLBACK — IT IS THE PRE-CUT-OVER SHAPE OF THE
-  // SAME LAW, and post-cut-over it is DEAD. A supervisor who ACCEPTS a roster suggestion used
-  // to be sent a `seconds` body and re-walked against the server's fresh suggestion
-  // (`manual-entry.service.ts:551-558`), so the approved attendance that day was a TOTAL with
-  // no clocks behind it and therefore NO `punch_pair` at all: there was no interval for the
-  // operator above to compare against, and asking whether a 10:00→14:00 device pair «overlaps»
-  // 12 approved hours is not a question the data could answer.
-  //
-  // The arrival was therefore not PROVEN admissible, and L-1's rule is «keep both, detect the
-  // conflict, never add the hours, never change pay silently, open a clear review». Losing the
-  // approved 12 h to a Σ recompute is exactly the silent change L-1 forbids, so a device pair
-  // arriving on a day whose approved attendance is a clock-less total was HELD.
-  //
-  // PD-673 R10 REMOVES THAT SHAPE: an accepted suggestion or a typed entry is now SEGMENTS
-  // (`origin` typed/accepted), so the operator above compares the arriving pair against real
-  // intervals and L-1 HOLDS THROUGH SEGMENTS — which is the branch that runs from the cut-over
-  // on, and the one `segment-arrival.spec.ts` witnesses with the cut-over set. `times_unknown`
-  // is false on every row from the cut-over on, so the probe below matches nothing.
-  //
-  // IT IS KEPT ANYWAY, AND IT CANNOT LOOSEN ANYTHING. It is gated on the cut-over so that
-  // `arrivingPairDecision` is a pure function of the DATA, not of when it happened to run —
-  // a legacy row must still be held while a legacy row exists. Every arm of this function is
-  // «held» or «not held»; this one can only ADD a hold, never remove one, so a stale probe
-  // could at worst hold a pair one day longer and never let a conflict through.
-  //
-  // `NOT EXISTS … effective pair on this contract-day` is what stops this from firing on a day
-  // that DOES have segments: a record whose hours come from real segments is already answered
-  // by the operator above, and holding a second device pair on a mixed-origin day would refuse
-  // the legitimate §15.2 row.
-  // A MISSING ROW IS THE PRE-CUT-OVER ANSWER, exactly as in payroll's `ssDayCount`. The
-  // single-row cut-over table is a business table, so an emptied table (a test's `truncateAll`)
-  // must not be read as «the cut-over is on» — that would silently drop the legacy hold.
-  const { rows: cutoverRows } = await tx.query<{ segments_required_from: string | null }>(
-    `SELECT segments_required_from::text AS segments_required_from
-       FROM attendance_segment_cutover WHERE id`,
-  )
-  const preCutOverShape = (cutoverRows[0]?.segments_required_from ?? null) === null
-  const { rows: approvedTotal } = preCutOverShape
-    ? await tx.query<{ id: string; device_seconds: number; source_flag: string }>(
-        `SELECT ar.id, ar.device_seconds, ar.source_flag
-           FROM attendance_record ar
-          WHERE ar.person_id = $1
-            AND ar.employment_contract_id = $2
-            AND ar.entry_date = $3::date
-            AND ar.device_seconds > 0
-            AND ar.times_unknown
-          AND NOT EXISTS (
-              SELECT 1 FROM punch_pair p
-               WHERE p.person_id = ar.person_id
-                 AND p.employment_contract_id = ar.employment_contract_id
-                 AND p.entry_date = ar.entry_date
-                 AND ${effectiveSegmentPredicate('p', 2)}
-                 AND ${effectiveSegmentPredicateForDay('p')}
-            )
-          LIMIT 1`,
-        [arriving.personId, arriving.contractId, arriving.entryDate],
-      )
-    : { rows: [] as { id: string; device_seconds: number; source_flag: string }[] }
-  const total = approvedTotal[0]
-  if (total) {
-    const itemId = await raiseSegmentConflictAgainstApprovedTotal(tx, arriving, row, total)
-    return { held: true, conflictItemId: itemId }
   }
 
   return { held: false, conflictItemId: null }
@@ -334,48 +263,7 @@ async function raiseSegmentConflict(
 }
 
 /**
- * The same item for the pre-cut-over shape: the day's approved attendance is a clock-less
- * total (§15.4, L-1), so there is no second interval to quote and the evidence says so
- * rather than inventing one. The approval state IS quotable — the record's `source_flag` is
- * the origin rollup the reviewer needs — and the hour difference is the honest one: the
- * device segment's length against the approved total, which is the number §15.2 promises
- * them.
- */
-async function raiseSegmentConflictAgainstApprovedTotal(
-  tx: Tx,
-  arriving: ArrivingSegment,
-  arrivingRow: { in_at: Date; out_at: Date },
-  approved: { id: string; device_seconds: number; source_flag: string },
-): Promise<string> {
-  const deviceSeconds = (arrivingRow.out_at.getTime() - arrivingRow.in_at.getTime()) / 1000
-  return insertSegmentConflictItem(tx, arriving, {
-    conflict_with: 'approved_total_without_clocks',
-    held_pair: {
-      punch_pair_id: arriving.pairId,
-      in_at: arrivingRow.in_at.toISOString(),
-      out_at: arrivingRow.out_at.toISOString(),
-      origin: 'device',
-      entry_date: arriving.entryDate,
-      employment_contract_id: arriving.contractId,
-    },
-    existing_segment: {
-      attendance_record_id: approved.id,
-      // A pre-cut-over hours-only row has NO instants, and inventing them here would put
-      // fabricated clocks in front of the person who has to decide. `null` is the answer.
-      in_at: null,
-      out_at: null,
-      origin: approved.source_flag,
-      entry_date: arriving.entryDate,
-      employment_contract_id: arriving.contractId,
-      duration_seconds: approved.device_seconds,
-    },
-    overlap_seconds: null,
-    hour_difference_seconds: deviceSeconds - approved.device_seconds,
-  })
-}
-
-/**
- * The INSERT, shared by both raise paths.
+ * The INSERT for the R7 effective-segment overlap path.
  *
  * `subject_ref` is EXACTLY the three keys `SUBJECT_REF_KEYS.segment_conflict` allows
  * (`packages/contracts/src/attendance/queue.ts:244`) and names the **HELD** pair, which is

@@ -170,11 +170,8 @@ export const dailySheetWorkerApprovalRowSchema = z.strictObject({
   person_name_ar: z.string().min(1),
   employment_contract_id: id,
   payable_seconds: nonNegativeInt,
-  manual_in_at: instantString.nullable(),
-  manual_out_at: instantString.nullable(),
   first_in_at: instantString.nullable(),
   last_out_at: instantString.nullable(),
-  times_unknown: z.boolean(),
   out_of_roster: z.boolean(),
   out_of_roster_accepted: z.boolean(),
   day_kind: z.string().nullable(),
@@ -202,7 +199,7 @@ export const dailySheetWorkerApprovalRowSchema = z.strictObject({
    * distinct from «the machine punched him in» (D2). A supervisor approving a sheet of
    * 30 typed rows and one device row is signing two different kinds of fact.
    *
-   * `[]` for a legacy totals-only row, for the reason on `GridCell.segments`.
+   * Every attendance row is segment-backed after the immediate cut-over.
    */
   segments: z.array(attendanceSegmentSchema),
   /**
@@ -233,11 +230,8 @@ export const dailySheetChangeSnapshotSchema = z.strictObject({
   employment_contract_id: id,
   payable_seconds: nonNegativeInt,
   actual_seconds: nonNegativeInt.nullable(),
-  manual_in_at: instantString.nullable(),
-  manual_out_at: instantString.nullable(),
   first_in_at: instantString.nullable(),
   last_out_at: instantString.nullable(),
-  times_unknown: z.boolean(),
   out_of_roster: z.boolean(),
   out_of_roster_accepted_by: id.nullable(),
   out_of_roster_accepted_at: instantString.nullable(),

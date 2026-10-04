@@ -7,7 +7,6 @@ import {
   InvoiceImmutable,
   ApprovalChainIncomplete,
   BillingApprovalBasisChanged,
-  CrossContractOverlapUnresolved,
   HeldLines,
   OpenQueueItems,
   SecondApproverRequired,
@@ -27,7 +26,6 @@ import {
   type InvoiceSupersedeResponse,
   type InvoiceSupersedeDecisionRequest,
   type InvoiceSupersedeRequest,
-  type CrossContractOverlapDetails,
   type InvoicesListQuery,
   type InvoicesListResponse,
   type AttendanceApprovalReason,
@@ -45,7 +43,6 @@ import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
 import { lockBillingContractPeriod } from '../run/lock.js'
 import { readAttendanceApprovals } from './attendance-approval-hooks.js'
-import { readCrossContractOverlapBlocksForRecords } from '../../cross-contract-overlap-gate.js'
 
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
@@ -2007,13 +2004,6 @@ export class PgInvoiceService implements InvoiceService {
           supersedesInvoiceId: invoice.supersedes_invoice_id,
           forUpdate: true,
         })
-        const overlapDays = await readCrossContractOverlapBlocksForRecords(
-          tx,
-          contract.legal_entity_id,
-          sourceRows
-            .map((row) => row.attendance_record_id)
-            .filter((id): id is string => id !== null),
-        )
         const heldRows = sourceRows.filter((row) => row.status === 'held')
         const openQueueItems = await loadOpenQueueItems(tx, sourceRows)
         const approvals = await attendanceApprovalCheck(tx, sourceRows, {
@@ -2022,46 +2012,6 @@ export class PgInvoiceService implements InvoiceService {
           period: invoice.period,
           legalEntityId: contract.legal_entity_id,
         })
-        if (overlapDays.length > 0) {
-          const additionalBlockers: NonNullable<CrossContractOverlapDetails['additional_blockers']> = []
-          if (heldRows.length > 0) {
-            const error = new HeldLines({
-              count: heldRows.length,
-              holdReasons: [...new Set(heldRows.map((row) => row.hold_reason).filter((value): value is string => value !== null))],
-              invoiceId,
-            })
-            additionalBlockers.push({ code: error.code, details: error.details })
-          }
-          if (openQueueItems.length > 0) {
-            const error = new OpenQueueItems({
-              count: openQueueItems.length,
-              kinds: [...new Set(openQueueItems.map((item) => item.kind))],
-              invoiceId,
-            })
-            additionalBlockers.push({ code: error.code, details: error.details })
-          }
-          if (approvals.outstanding.length > 0) {
-            const error = new ApprovalChainIncomplete({
-              count: approvals.outstanding.length,
-              reasonCounts: approvals.reasonCounts,
-              invoiceId,
-            })
-            additionalBlockers.push({ code: error.code, details: error.details })
-          }
-          if (approvals.changedSinceBillingRun > 0) {
-            const error = new BillingApprovalBasisChanged({
-              count: approvals.changedSinceBillingRun,
-              invoiceId,
-            })
-            additionalBlockers.push({ code: error.code, details: error.details })
-          }
-          const details: CrossContractOverlapDetails = {
-            operation: 'invoice_issue',
-            person_days: overlapDays,
-            ...(additionalBlockers.length > 0 ? { additional_blockers: additionalBlockers } : {}),
-          }
-          throw new CrossContractOverlapUnresolved(details)
-        }
         if (heldRows.length > 0) {
           throw new HeldLines({
             count: heldRows.length,
