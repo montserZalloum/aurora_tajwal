@@ -51,7 +51,7 @@ import { TESTIDS } from '../../src/testids'
  *   · `PayrollRunResponse {run, halts, counts, rule_snapshot_id, rule_set_version,
  *     input_snapshot_id}` — `run.ts:56-64`; `PayrollRunHalt {person_id, reason,
  *     queue_item_id}` — `run.ts:39-44`.
- *   · `PAYSLIP_HALT_REASONS` — the ten closed values (`enums.ts:95-105`): `negative_net`,
+ *   · `PAYSLIP_HALT_REASONS` — the fourteen closed values (`enums.ts:95-105`): `negative_net`,
  *     `continuity`, `no_rule`, `ambiguous_rule`, `tax_brackets_empty`,
  *     `roster_exceeds_nominal`, `ss_reservation_pending`, `denominator_inversion`,
  *     `ss_pot_missing`. spec §2.1 / §5 P-2: the `KIND_LEGEND` maps to these.
@@ -62,7 +62,7 @@ import { TESTIDS } from '../../src/testids'
  *
  * The approved page (PD-6) today reads `PAYSLIPS` / `CYCLE_MATRIX` / `EMPLOYEES` and
  * fakes the run with a 900 ms `setTimeout`; its local `BlockKind` legend has four members,
- * not the contract's ten. No request leaves the browser.
+ * not the contract's fourteen. No request leaves the browser.
  */
 
 function screenDef(id: string): ScreenDef {
@@ -145,6 +145,13 @@ const HALTS: PayrollRunHalt[] = PAYSLIP_HALT_REASONS.map((reason, index) => ({
   person_id: `${PERSON_ID}${index}`,
   reason,
   queue_item_id: index === PAYSLIP_HALT_REASONS.length - 1 ? null : queueId(reason),
+  ...(reason === 'required_seconds_zero'
+    ? {
+        employment_contract_id: '01M41G184P8K6SEV1Z0Z0400G1',
+        person_name_ar: 'موظف اختبار QA-E01',
+        master_job_number: '88161',
+      }
+    : {}),
   ...(reason === 'negative_net' ? { summed_net: '-59.6200' } : {}),
 }))
 
@@ -538,9 +545,12 @@ describe('P-2 lists the halts BY REASON with their queue items', () => {
         `«${reason}» is rendered raw instead of its Arabic label`,
       ).toHaveLength(0)
     }
+    expect(screen.getAllByText('مقام المطلوب صفر لعقد الشفتات').length).toBeGreaterThan(0)
+    expect(screen.getByText('موظف اختبار QA-E01')).toBeTruthy()
+    expect(screen.getByText('01M41G184P8K6SEV1Z0Z0400G1')).toBeTruthy()
   })
 
-  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member — ten, not the prototype\'s four', async () => {
+  it('the KIND_LEGEND represents every PAYSLIP_HALT_REASONS member — fourteen, not the prototype\'s four', async () => {
     serveP2()
     mount()
     await startRun()

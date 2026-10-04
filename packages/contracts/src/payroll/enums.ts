@@ -88,7 +88,7 @@ export const PAYSLIP_STATUSES = ['computed', 'halted', 'approved', 'settled', 'h
 export type PayslipStatus = (typeof PAYSLIP_STATUSES)[number]
 
 /**
- * Spec §1.2 PLAN / §2.1 — the per-subject halt reasons. Ten values, matching
+ * Spec §1.2 PLAN / §2.1 — the per-subject halt reasons. Fourteen values, matching
  * `payslip.halt_reason` and `payroll_run.halt_reasons` (the run stores reasons, the
  * slip stores the one its own evaluation raised). `denominator_inversion` (0515) is
  * INV-16 refused at run time (spec §2.4); `ss_pot_missing` (0516) is a covered person
@@ -111,6 +111,10 @@ export const PAYSLIP_HALT_REASONS = [
   // the PD-661 whole-run gate would stop a department over one conflict, and it has no
   // override. This slip pays 0 in that run; the rest of the run proceeds.
   'segment_conflict',
+  // PD-676: zero-required monthly shifts with no paid attendance compute zero; paid
+  // attendance without a denominator and unexpected evaluator errors halt that contract.
+  'required_seconds_zero',
+  'pay_model_error',
 ] as const
 export type PayslipHaltReason = (typeof PAYSLIP_HALT_REASONS)[number]
 

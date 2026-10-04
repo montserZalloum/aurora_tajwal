@@ -37,6 +37,8 @@ export const PAYSLIP_HALT_REASON_AR: Record<PayslipHaltReason, string> = {
   ss_pot_missing: 'وعاء الضمان مفقود',
   override_unmatched: 'تجاوز لم يعد ينطبق',
   negative_net_suspended: 'معلّق بقرار موثّق',
+  required_seconds_zero: 'مقام المطلوب صفر لعقد الشفتات',
+  pay_model_error: 'تعذّر احتساب نموذج أجر العقد',
 }
 
 /** `payslip_line.line_type` (spec §1.2) — 22 values, the screen's own labels. */
