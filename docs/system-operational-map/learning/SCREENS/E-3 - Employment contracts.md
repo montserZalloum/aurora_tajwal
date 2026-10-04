@@ -14,11 +14,11 @@ Approved person, site and job title; reason for close.
 
 ## What do I do here?
 
-Create, amend (close plus successor), close or set primary contract; maintain allowances. Create and successor forms can set the optional work package. The package must belong to the contract legal entity, match the selected site's client, be active, and have package and linked commercial-contract validity covering the effective date. An amendment inherits the package unless the operator changes it; selecting «بدون حزمة عمل» clears it.
+Create, amend (close plus successor), close or set primary contract; maintain allowances. Create and successor forms can set the optional work package and an optional grade scoped to the selected job title. An amendment inherits both unless the operator changes them; selecting «بدون حزمة عمل» or «بدون درجة» clears that field. A grade from another job title is rejected by the API. The work package must belong to the contract legal entity, match the selected site's client, be active, and have package and linked commercial-contract validity covering the effective date.
 
 ## What changes after I use it?
 
-Contract becomes the assignment and attendance attribution key. Attendance reads the contract's package at capture time; a successor package applies to later attendance records, while earlier records remain attached to the predecessor's scope.
+Contract becomes the assignment and attendance attribution key. Attendance reads the contract's package at capture time; a successor package applies to later attendance records, while earlier records remain attached to the predecessor's scope. The contract row displays its grade; an ungraded contract is priced from the «كل الدرجات» price-list cell.
 
 ## What normally comes before?
 

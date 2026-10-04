@@ -41,7 +41,7 @@ Three cross-cutting constraints apply to all of them:
 | A-1 | Clients & commercial contracts | Desktop | P1 | Client, contract period, price list, invoice template, holiday recognition, special-month billing face, billable default — **dated** |
 | A-2 | Sites & departments | Desktop | P1 | Site, profile, geo; department open/close dates, outside-base-contract flag, price override — `department` is a **dated** entity |
 | A-3 | Work packages / POs | Desktop | P1 | Client, contract, PO number, period (`FR-BIL-9`) |
-| A-4 | Price lists | Desktop | P1 | Billing title × grade × hour class → rate; effective-dated |
+| A-4 | Price lists | Desktop | P1 | Billing title × grade (or all grades) × hour class → rate; effective-dated |
 | A-5 | Job titles & grades | Desktop | P1 | Title, grade, is-billing-title, effective-dated rates (`FR-EMP-6`) |
 | A-6 | Lookups | Desktop | P1 | Departments, nationalities, contract types, banks (**lookup, not free text**), reason codes, allowance types, settlement categories, non-labor kinds — own screen each |
 | A-7 | Leave types | Desktop | P5 | Entitlement, accrual, carry-over/expiry, **tier table**, cap, documentation, counts-toward-rest-week, direct grant (`FR-PAY-15`) |
@@ -65,7 +65,7 @@ Three cross-cutting constraints apply to all of them:
 |---|---|---|---|---|
 | E-1 | Employee list | Desktop | P1 | Master job number, name, site(s), type, status; **F3 = search by job number** (`DS-55`) |
 | E-2 | Employee file | Desktop | P1 | Identity, national ID, nationality, **hire date**, disbursement data, registered insurance wage, fingerprint-exempt flag, tags, documents |
-| E-3 | Contract linking | Desktop | P1 | All concurrent contracts side by side: effective ranges, rates, billing rates, attendance types, OT-eligible flag; overlap warnings |
+| E-3 | Contract linking | Desktop | P1 | All concurrent contracts side by side: effective ranges, job title and optional grade, rates, billing rates, attendance types, OT-eligible flag; overlap warnings |
 | E-4 | ID mapping | Desktop | P1 | Badge × device/site → job number with validity periods; unresolved badges |
 | E-5 | Duplicate merge | Desktop | P1 | Candidate pairs (**never name-matched alone**), preview of what moves, execute with reason |
 | E-6 | Financial account | Desktop | P1 | Current advance, old advances, balance, suspense balance, leave balances |

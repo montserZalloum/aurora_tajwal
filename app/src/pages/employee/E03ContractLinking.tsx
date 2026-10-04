@@ -28,7 +28,7 @@ import {
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
   type EmploymentContractRow,
 } from '../../api/identity'
-import { useAllDepartments, useSites } from '../../api/org'
+import { useAllDepartments, useGradesOfTitles, useSites } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
 import { useMe } from '../../api/auth'
@@ -99,7 +99,7 @@ const AMEND_DATE_ERROR_ID = 'e3-amend-effective-from-error'
 const AMEND_REASON_ERROR_ID = 'e3-amend-reason-error'
 
 const emptyAddForm = (): AddForm => ({
-  site_id: '', work_package_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
+  site_id: '', work_package_id: '', department_id: '', job_title_id: '', grade_id: '', attendance_type: 'يوميات',
   pay_rate: '', pay_rate_kind: LUMP_SUM_DEFAULT_RATE_KIND, effective_from: '', effective_to: '',
   overtime_eligible: true, is_primary: false,
   allowance: emptyAddAllowanceForm(),
@@ -112,6 +112,8 @@ type AmendForm = {
   pay_rate: string
   work_package_id: string | null
   work_package_changed: boolean
+  grade_id: string
+  grade_changed: boolean
   reason: string
 }
 
@@ -221,6 +223,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const rows = contracts.data?.rows ?? []
   const totalRowCount = contracts.data?.total_row_count ?? 0
+  const gradeTitleIds = Array.from(new Set([
+    ...rows.map((contract) => contract.job_title_id),
+    ...(addForm?.job_title_id ? [addForm.job_title_id] : []),
+    ...(amendForm?.contract.job_title_id ? [amendForm.contract.job_title_id] : []),
+  ]))
+  const gradeLookup = useGradesOfTitles(gradeTitleIds)
+  const gradeLabel = (gradeId: string | null) => {
+    if (gradeId === null) return 'بدون درجة'
+    const grade = gradeLookup.byId.get(gradeId)
+    return grade?.name_ar || grade?.code || gradeId
+  }
+  const gradeOptionLabel = (gradeId: string) => {
+    const grade = gradeLookup.byId.get(gradeId)
+    return grade?.name_ar && grade.code !== grade.name_ar ? `${grade.name_ar} — ${grade.code}` : grade?.name_ar || grade?.code || gradeId
+  }
+  const gradesForTitle = (titleId: string) => Array.from(gradeLookup.byId.values())
+    .filter((grade) => grade.job_title_id === titleId && grade.archived_at === null)
+    .sort((left, right) => left.sort_order - right.sort_order)
   const contractLabel = (contract: EmploymentContractRow | undefined) => contract
     ? [
         contract.person_name_ar ?? person.data?.name_ar,
@@ -263,6 +283,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         amendForm.contract.work_package_commercial_contract_name,
       ].filter(Boolean).join(' · ') || 'حزمة عمل'
     : ''
+  const inheritedGradeId = amendForm?.contract.grade_id ?? null
+  const amendGradeOptions = amendForm ? gradesForTitle(amendForm.contract.job_title_id) : []
 
   useEffect(() => {
     if (!addForm?.work_package_id || !addPackages.data) return
@@ -316,6 +338,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       pay_rate: '',
       work_package_id: contract.work_package_id,
       work_package_changed: false,
+      grade_id: contract.grade_id ?? '',
+      grade_changed: false,
       reason: '',
     })
   }
@@ -590,6 +614,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'att', header: 'نوع الدوام', align: 'center', width: '90px',
       render: (c) => <Badge tone={ATT_TONE[c.attendance_type] ?? 'slate'}>{c.attendance_type}</Badge>,
+    },
+    {
+      key: 'grade', header: 'الدرجة', width: '120px',
+      render: (c) => <span data-testid={TESTIDS.e3.contractGrade} data-row-key={c.id}>{gradeLabel(c.grade_id)}</span>,
     },
     {
       key: 'work-package', header: 'حزمة العمل', width: '170px',
@@ -977,9 +1005,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <SearchSelect data-testid={TESTIDS.e3.department} value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
               </Field>
               <Field label="المسمى الوظيفي" required>
-                <SearchSelect data-testid={TESTIDS.e3.jobTitle} value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
+                <SearchSelect data-testid={TESTIDS.e3.jobTitle} value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id, grade_id: '' })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
               </Field>
             </div>
+
+            <Field label="الدرجة" hint="اختياري — اترك «بدون درجة» ليُسعَّر العقد من خانة كل الدرجات في A-4">
+              <Select data-testid={TESTIDS.e3.grade} value={addForm.grade_id} disabled={!addForm.job_title_id}
+                onChange={(e) => setAddForm({ ...addForm, grade_id: e.target.value })}>
+                <option value="">بدون درجة — يُسعَّر من خانة كل الدرجات</option>
+                {gradesForTitle(addForm.job_title_id).map((grade) => (
+                  <option key={grade.id} value={grade.id}>{gradeOptionLabel(grade.id)}</option>
+                ))}
+              </Select>
+            </Field>
 
             <Field label="حزمة العمل" hint="اختياري — تُعرض الحزم السارية للعميل والموقع في تاريخ السريان">
               <Select data-testid={TESTIDS.e3.workPackage} value={addForm.work_package_id}
@@ -1294,6 +1332,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               {amendPackages.isError
                 ? <span data-testid={TESTIDS.e3.amendWorkPackageError} className="block text-[10px] text-red-600">تعذّر تحميل حزم العمل</span>
                 : !amendForm.work_package_id && <span data-testid={TESTIDS.e3.amendWorkPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
+            </Field>
+
+            <Field label="الدرجة" hint="اترك الدرجة كما هي ليرثها العقد الخلف؛ اختر «بدون درجة» لمسحها">
+              <Select data-testid={TESTIDS.e3.amendGrade} value={amendForm.grade_id}
+                onChange={(e) => {
+                  const grade_id = e.target.value || null
+                  setAmendForm({
+                    ...amendForm,
+                    grade_id: grade_id ?? '',
+                    grade_changed: grade_id !== amendForm.contract.grade_id,
+                  })
+                }}>
+                <option value="">بدون درجة — يُسعَّر من خانة كل الدرجات</option>
+                {inheritedGradeId && !amendGradeOptions.some((grade) => grade.id === inheritedGradeId) && (
+                  <option value={inheritedGradeId}>{gradeOptionLabel(inheritedGradeId)} (الدرجة الحالية)</option>
+                )}
+                {amendGradeOptions.map((grade) => (
+                  <option key={grade.id} value={grade.id}>{gradeOptionLabel(grade.id)}</option>
+                ))}
+              </Select>
             </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

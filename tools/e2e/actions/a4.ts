@@ -3,8 +3,7 @@ import { HarnessError } from '../errors.js'
 import { onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 
-// A-4 has no stable data-testids on its form controls; Arabic labels are retained as
-// fallbacks until app-side IDs are added (tracked in Run 03).
+// Arabic labels are retained as fallbacks where a stable control id is not present.
 function a4Modal(page: ActionPage, heading: string) {
   return page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: heading }).last()
 }
@@ -62,7 +61,7 @@ export async function createPriceList(page: ActionPage, input: {
 /** Add rows, enter each hour-class rate, preview, then confirm the server's diff. */
 export async function setPriceListRates(page: ActionPage, input: {
   client: string; contract: string; priceList: string
-  rows: Array<{ billingTitle: string; grade: string; rates: Record<string, string> }>
+  rows: Array<{ billingTitle: string; grade: string | null; rates: Record<string, string> }>
   }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-4', 'setPriceListRates', opts, async () => {
     await selectA4Option(a4ToolbarSelect(page, 'العميل'), input.client)
@@ -75,10 +74,10 @@ export async function setPriceListRates(page: ActionPage, input: {
     for (const item of input.rows) {
       const title = page.getByLabel('المسمى الفوتري للصف الجديد', { exact: true })
       await selectA4Option(title, item.billingTitle)
-      const grade = page.getByLabel('درجة الصف الجديد', { exact: true })
-      await selectA4Option(grade, item.grade)
+      const grade = page.getByTestId('a4-grade').or(page.getByLabel('درجة الصف الجديد', { exact: true })).first()
+      await selectA4Option(grade, item.grade ?? 'كل الدرجات')
       await page.getByRole('button', { name: 'إضافة صف', exact: true }).click()
-      const matrixRow = page.locator('main table').last().getByRole('row').filter({ hasText: item.billingTitle }).filter({ hasText: item.grade }).last()
+      const matrixRow = page.locator('main table').last().getByRole('row').filter({ hasText: item.billingTitle }).filter({ hasText: item.grade ?? 'كل الدرجات' }).last()
       await matrixRow.waitFor({ state: 'visible' })
       for (const [hourClassLabel, rate] of Object.entries(item.rates)) {
         await matrixRow.getByLabel(`${hourClassLabel} — دينار لكل ساعة`, { exact: true }).fill(rate)

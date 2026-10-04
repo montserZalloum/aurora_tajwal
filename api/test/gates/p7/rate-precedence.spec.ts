@@ -30,7 +30,7 @@ async function insertPriceItem(options: {
   id: string
   priceListId: string
   billingTitleId: string
-  gradeId: string
+  gradeId: string | null
   hourClass: string
   unitRate: string
   personId?: string | null
@@ -175,6 +175,209 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
       workDate: WORK_DATE,
     })
     expect(resolved).toMatchObject({ rate_source: 'price_list', unit_rate: '2.5000' })
+  })
+
+  it('prices an ungraded contract from its all-grades cell and records that item id', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 71 })
+    const itemId = 'PLIT-PD677-UN-GRADED'
+    await ownerPool().query('UPDATE employment_contract SET grade_id = NULL WHERE id = $1', [subject.contract.id])
+    await insertPriceItem({
+      id: itemId,
+      priceListId: subject.lookups.priceListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '8.2500',
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'price_list',
+      unit_rate: '8.2500',
+      price_list_item_id: itemId,
+    })
+  })
+
+  it('uses an exact grade cell before the all-grades cell', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 72 })
+    const gradeId = subject.lookups.gradeIds[2]!
+    const { rows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM price_list_item
+        WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+          AND hour_class = 'regular' AND person_id IS NULL AND archived_at IS NULL`,
+      [subject.lookups.priceListId, subject.lookups.billingTitleId, gradeId],
+    )
+    const exactId = rows[0]?.id
+    if (!exactId) throw new Error('rate-precedence fixture has no exact-grade regular cell')
+    await insertPriceItem({
+      id: 'PLIT-PD677-EXACT-FALLBACK',
+      priceListId: subject.lookups.priceListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '8.2500',
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ rate_source: 'price_list', price_list_item_id: exactId })
+    expect('unit_rate' in resolved && resolved.unit_rate).toBe('2.5000')
+  })
+
+  it('falls back to the all-grades cell when a graded contract has no exact cell', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 73 })
+    const gradeId = subject.lookups.gradeIds[2]!
+    await ownerPool().query(
+      `UPDATE price_list_item SET archived_at = now()
+        WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+          AND hour_class = 'regular' AND person_id IS NULL AND archived_at IS NULL`,
+      [subject.lookups.priceListId, subject.lookups.billingTitleId, gradeId],
+    )
+    await insertPriceItem({
+      id: 'PLIT-PD677-GRADED-FALLBACK',
+      priceListId: subject.lookups.priceListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '8.2500',
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'price_list',
+      unit_rate: '8.2500',
+      price_list_item_id: 'PLIT-PD677-GRADED-FALLBACK',
+    })
+  })
+
+  it('uses the same all-grades fallback for a department override', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 74 })
+    const gradeId = subject.lookups.gradeIds[2]!
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
+       VALUES ('PL-PD677-DEPT', $1, $2, 'PL-PD677-DEPT', '2026-01-01'::date, 'active', 'pd677')`,
+      [subject.org.legalEntityId, subject.org.commercialContractId],
+    )
+    await insertPriceItem({
+      id: 'PLIT-PD677-DEPT-ALL',
+      priceListId: 'PL-PD677-DEPT',
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '7.2500',
+    })
+    await ownerPool().query('UPDATE department SET price_list_override_id = $2 WHERE id = $1', [
+      subject.org.openDepartmentId,
+      'PL-PD677-DEPT',
+    ])
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'department',
+      unit_rate: '7.2500',
+      price_list_item_id: 'PLIT-PD677-DEPT-ALL',
+    })
+  })
+
+  it('uses an all-grades person-specific cell before the contract rate steps', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 75 })
+    await insertPriceItem({
+      id: 'PLIT-PD677-PERSON-ALL',
+      priceListId: subject.lookups.priceListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '9.2500',
+      personId: subject.person.id,
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: subject.lookups.gradeIds[2]!,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'person',
+      unit_rate: '9.2500',
+      price_list_item_id: 'PLIT-PD677-PERSON-ALL',
+    })
+  })
+
+  it('holds no_rate when neither the exact grade nor the all-grades cell exists', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 76 })
+    const resolved = await resolver.resolve({
+      commercialContractId: subject.org.commercialContractId,
+      priceListId: subject.lookups.priceListId,
+      departmentId: subject.org.openDepartmentId,
+      personId: subject.person.id,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'holiday_unworked',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({ hold_reason: 'no_rate' })
+    expect('unit_rate' in resolved).toBe(false)
+  })
+
+  it('refuses a duplicate live all-grades cell at the database index', async () => {
+    const subject = await seedEngineSubject({ n: 77 })
+    const item = {
+      priceListId: subject.lookups.priceListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId: null,
+      hourClass: 'regular',
+      unitRate: '8.2500',
+    }
+    await insertPriceItem({ id: 'PLIT-PD677-DUP-ALL-1', ...item })
+    await expect(insertPriceItem({ id: 'PLIT-PD677-DUP-ALL-2', ...item }))
+      .rejects.toMatchObject({ code: '23505' })
   })
 
   it('a DRAFT price list never prices, even in force on the day (the control for step 4)', async () => {

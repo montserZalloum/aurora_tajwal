@@ -56,7 +56,22 @@ export async function inspectWorkPackagePicker(page: ActionPage, input: PersonKe
     }
   })
 }
-export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string }, opts: ActionOptions = {}) {
+async function selectGrade(form: import('playwright-core').Locator, testId: string, label: string, value: string | null): Promise<void> {
+  const control = form.getByTestId(testId).or(form.getByLabel(label).first()).first()
+  if (value === null) {
+    await control.selectOption('')
+    return
+  }
+  const options = control.locator('option').filter({ hasText: value })
+  await options.first().waitFor({ state: 'attached' })
+  const count = await options.count()
+  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 grade for ${value}.`)
+  const option = options.first()
+  const id = await option.getAttribute('value')
+  if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 grade ${value}.`)
+  await control.selectOption(id)
+}
+export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
   return action(page, 'createContract', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
@@ -64,6 +79,7 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
     await chooseSearchableField(form.getByTestId('e3-site'), input.site)
     await chooseSearchableField(form.getByTestId('e3-department'), input.department)
     await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle)
+    if (input.grade !== undefined) await selectGrade(form, 'e3-grade', 'الدرجة', input.grade)
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
     if (input.payRateKind) await form.getByTestId('e3-pay-rate-kind').selectOption(input.payRateKind)
@@ -80,7 +96,7 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
     return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: '/api/persons/' })
   })
 }
-export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null }, opts: ActionOptions = {}) {
+export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null }, opts: ActionOptions = {}) {
   return action(page, 'amendContract', opts, async () => {
     await enter(page, input, opts)
     if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
@@ -99,6 +115,7 @@ export async function amendContract(page: ActionPage, input: PersonKey & { contr
         await form.getByTestId('e3-amend-work-package').selectOption(value)
       }
     }
+    if (input.grade !== undefined) await selectGrade(form, 'e3-amend-grade', 'الدرجة', input.grade)
     await form.getByTestId('e3-amend-reason').fill(input.reason)
     return clickAndWaitForApi(form.getByTestId('e3-submit-amend'), { page, method: 'POST', urlPattern: '/amend' })
   })

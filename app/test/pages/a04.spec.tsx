@@ -235,7 +235,7 @@ const UNTOUCHED = '13.0000'
 
 function diffRow(
   billingTitleId: string,
-  gradeId: string,
+  gradeId: string | null,
   hourClass: HourClass,
   change: PriceListItemDiffRow['change'],
   before: string | null,
@@ -1409,6 +1409,39 @@ describe('a contract\'s first list is created with POST /api/price-lists', () =>
 })
 
 describe('a draft matrix grows rows through the (title × grade) adder', () => {
+  it('offers «كل الدرجات» first, adds it once, and sends a null grade cell', async () => {
+    serveSeededState()
+    let previewBody: unknown = null
+    serve('PUT', new RegExp(`^/api/price-lists/${BLANK}/items`), (match, init) => {
+      previewBody = JSON.parse(String(init.body ?? 'null'))
+      const added = diffRow(MECH, null, 'regular', 'added', null, '3.5000')
+      const body = { ...diffOf('preview', { added: [added], unchanged: 0 }), price_list_id: BLANK }
+      return { body: /[?&]preview=true/.test(match.input) ? body : { ...body, mode: 'apply' } }
+    })
+
+    mount()
+    await waitFor(() => listRow('01/01/2026'))
+    await select('01/07/2027', BLANK)
+    await waitFor(() => expect(bodyText()).toMatch(/لا توجد بنود/))
+    fireEvent.change(screen.getByLabelText('المسمى الفوتري للصف الجديد'), { target: { value: MECH } })
+
+    const gradeSelect = screen.getByTestId('a4-grade') as HTMLSelectElement
+    expect(gradeSelect.options[0]?.textContent).toBe('كل الدرجات')
+    fireEvent.change(gradeSelect, { target: { value: '' } })
+    fireEvent.click(addRowControl()!)
+    await waitFor(() => expect(matrixInputs()).toHaveLength(6))
+    expect(matrixTable().textContent).toContain('كل الدرجات')
+
+    fireEvent.change(gradeSelect, { target: { value: '' } })
+    expect((addRowControl() as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(matrixInputs()[0]!, { target: { value: '3.5000' } })
+    reviewChanges()
+    await waitFor(() => expect(previewCalls().length).toBeGreaterThan(0))
+    expect(previewBody).toEqual([
+      { billing_title_id: MECH, grade_id: null, hour_class: 'regular', unit_rate: '3.5000', uom: 'hour' },
+    ])
+  })
+
   it('adds a row of empty cells, and the typed rate reaches the preview as one item', async () => {
     serveSeededState()
     let previewBody: unknown = null
