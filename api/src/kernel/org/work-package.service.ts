@@ -27,6 +27,8 @@ const COLUMNS = `id, legal_entity_id, client_id, commercial_contract_id, po_numb
   created_by, created_at::text AS created_at`
 
 const LIST_COLUMNS = `wp.id, wp.legal_entity_id, wp.client_id, wp.commercial_contract_id, wp.po_number, wp.name,
+  wp.name AS name_ar, cl.name_ar AS client_name_ar, cc.code AS commercial_contract_code,
+  cc.valid_from::text AS commercial_contract_valid_from, cc.valid_to::text AS commercial_contract_valid_to,
   wp.valid_from::text AS valid_from, wp.valid_to::text AS valid_to, wp.status, wp.budget,
   wp.created_by, wp.created_at::text AS created_at`
 
@@ -132,7 +134,7 @@ export class PgWorkPackageService implements WorkPackageService {
 
     return await pagedList<WorkPackageRow, WorkPackageListTotals>(appPool(), {
       select: LIST_COLUMNS,
-      from: 'work_package wp LEFT JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id',
+      from: 'work_package wp LEFT JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id JOIN client cl ON cl.id = wp.client_id',
       where,
       values,
       orderBy: ['created_at DESC', 'id'],

@@ -72,3 +72,45 @@ export async function createCommercialContract(page: ActionPage, input: {
     })
   })
 }
+
+/** Create a dated successor for an already-started commercial contract. `priceListCode`
+ *  is a business key shown in the searchable option hint; the action resolves its visible
+ *  option and never needs the internal list id from the scenario. */
+export async function createCommercialContractSuccessor(page: ActionPage, input: {
+  clientCode: string; contractCode: string; effectiveFrom: string; validTo?: string; priceListCode?: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-1', 'createCommercialContractSuccessor', opts, async () => {
+    const search = page.getByTestId('a1-client-search')
+    if (await search.count()) await search.fill(input.clientCode)
+    const clientRow = await a1ClientRow(page, input.clientCode)
+    await clientRow.click()
+
+    const contractCode = page.getByText(input.contractCode, { exact: true }).first()
+    await contractCode.waitFor({ state: 'visible' })
+    await byTestIdOrText(page, 'a1-create-successor', 'button', 'إصدار جديد للعقد').click()
+    const modal = page.getByTestId('dialog-a1-successor')
+      .or(page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: 'إصدار جديد للعقد' }).last()).first()
+    await modal.waitFor({ state: 'visible' })
+
+    const effectiveFrom = a1Control(modal, 'a1-successor-effective-from', 'ساري اعتباراً من')
+    await effectiveFrom.fill(input.effectiveFrom)
+    if (input.validTo) await a1Control(modal, 'a1-contract-valid-to', 'حتى تاريخ').fill(input.validTo)
+    if (input.priceListCode) {
+      const picker = a1Control(modal, 'a1-contract-price-list', 'قائمة الأسعار')
+      const combo = picker.locator('input[role="combobox"]').first()
+      await combo.fill(input.priceListCode)
+      const options = picker.getByRole('option').filter({ hasText: input.priceListCode })
+      await options.first().waitFor({ state: 'visible' })
+      const optionCount = await options.count()
+      if (optionCount !== 1) {
+        throw new HarnessError(optionCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-1 price-list option for ${input.priceListCode}.`)
+      }
+      await options.first().click()
+    }
+
+    return clickAndWaitForApi(modal.getByTestId('a1-save-successor')
+      .or(modal.getByRole('button', { name: 'حفظ', exact: true })).first(), {
+      page, method: 'POST', urlPattern: /\/api\/commercial-contracts\/[^/]+\/successor$/,
+    })
+  })
+}

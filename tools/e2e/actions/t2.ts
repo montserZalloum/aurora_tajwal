@@ -130,6 +130,43 @@ export async function createManualWorkerDay(page: ActionPage, input: DailySheetS
   })
 }
 
+/**
+ * Accept one untouched, single-pair roster suggestion from T-2.
+ *
+ * The row state and its two visible clocks are checked before Enter. T-2 owns this
+ * acceptance act: an untouched proposal must reach the API with `accepted_suggestion: true`
+ * and become a segment whose origin is `roster_suggestion_accepted`.
+ */
+export async function acceptRosterSuggestion(page: ActionPage, input: DailySheetScope & { worker: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'acceptRosterSuggestion', opts, async () => {
+    await selectDailySheet(page, input)
+    const rows = page.getByTestId('t2-row').filter({ hasText: input.worker })
+    const rowCount = await rows.count()
+    if (rowCount !== 1) throw new HarnessError(rowCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one T-2 row for ${input.worker}.`)
+    const row = rows.first()
+    const suggestion = row.locator('[data-state="suggested"]')
+    if (await suggestion.count() !== 1) {
+      throw new HarnessError('CONFIGURATION', `T-2 did not show one roster suggestion for ${input.worker} on ${input.date}.`)
+    }
+    const clockIn = row.getByTestId('t2-segment-in')
+    const clockOut = row.getByTestId('t2-segment-out')
+    if (await clockIn.count() !== 1 || await clockOut.count() !== 1) {
+      throw new HarnessError('CONFIGURATION', `T-2 roster suggestion for ${input.worker} is not a single inline segment; the sheet save path does not assert roster acceptance.`)
+    }
+    const clocks = { in: await clockIn.inputValue(), out: await clockOut.inputValue() }
+    if (!clocks.in || !clocks.out) throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 marked ${input.worker} suggested but did not prefill both clocks.`)
+    const responsePromise = page.waitForResponse((response) =>
+      response.request().method() === 'POST' && /\/api\/attendance\/manual(?:\?|$)/.test(new URL(response.url()).pathname),
+    { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await clockOut.press('Enter')
+    const response = await responsePromise
+    const json = await response.json().catch(() => null)
+    if (!response.ok()) throw new ProductError('API_NON_2XX', `T-2 roster-suggestion acceptance returned HTTP ${response.status()}.`, { status: response.status(), payload: json })
+    await row.locator('[data-state="accepted"]').waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    return { status: response.status(), json, clocks }
+  })
+}
+
 /** Verify the UI omits a required-station skip, then probe the server's raw sign endpoint. */
 export async function probeDirectInvalidNextStation(page: ActionPage, input: DailySheetScope & {
   sheetId: string; destinationStationId: string; destinationRole: string

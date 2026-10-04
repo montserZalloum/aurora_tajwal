@@ -341,14 +341,17 @@ async function priceListItem(
         AND pl.valid_from <= $3::date
         AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
         AND pli.billing_title_id = $4
-        AND pli.grade_id IS NOT DISTINCT FROM $5::text
+        AND (
+          pli.grade_id IS NOT DISTINCT FROM $5::text
+          OR ($5::text IS NOT NULL AND pli.grade_id IS NULL)
+        )
         AND pli.hour_class = $6
         AND pli.person_id IS NOT DISTINCT FROM $7::text
         AND pli.archived_at IS NULL
         -- PD-673 R13 / §12.4: the CELL unit is part of the cell identity, so a monthly
         -- price can never be read as an hourly rate. A null uom is no unit requirement.
         AND ($8::text IS NULL OR pli.uom = $8::text)
-      ORDER BY pli.id
+      ORDER BY (pli.grade_id IS NOT DISTINCT FROM $5::text) DESC, pli.id
       LIMIT 1`,
     [
       priceListId,
@@ -414,54 +417,17 @@ async function departmentPriceListItem(
   ])
   const cached = cache?.get(cacheKey)
   if (cached !== undefined) return cached
-  const lookup = queryable()
-    .query<DepartmentPriceRow>(
-      `SELECT d.id AS department_id,
-            pl.id AS price_list_id,
-            pli.id AS price_list_item_id,
-            pli.unit_rate::text AS unit_rate
-       FROM commercial_contract cc
-       JOIN department d
-         ON d.id = $2
-        AND d.legal_entity_id = cc.legal_entity_id
-       JOIN price_list pl
-         ON pl.id = $3
-        AND pl.legal_entity_id = cc.legal_entity_id
-        AND pl.commercial_contract_id = cc.id
-        AND pl.status <> 'draft'
-        AND pl.valid_from <= $4::date
-        AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
-       LEFT JOIN price_list_item pli
-         ON pli.price_list_id = pl.id
-        AND pli.billing_title_id = $5
-        AND pli.grade_id IS NOT DISTINCT FROM $6::text
-        AND pli.hour_class = $7
-        AND pli.person_id IS NULL
-        AND pli.archived_at IS NULL
-        -- The same cell-unit rule as the contract price list (PD-673 R13 / §12.4).
-        AND ($8::text IS NULL OR pli.uom = $8::text)
-      WHERE cc.id = $1
-      ORDER BY pli.id
-      LIMIT 1`,
-    [
-      input.commercialContractId,
-      input.departmentId,
-      priceList.id,
-      input.workDate,
-      input.billingTitleId,
-      input.gradeId,
-      input.hourClass,
-      input.uom ?? null,
-    ],
-    )
-    .then(({ rows }) => rows[0])
-  if (cache !== undefined) {
-    cache.set(cacheKey, lookup)
-    void lookup.catch(() => {
-      if (cache.get(cacheKey) === lookup) cache.delete(cacheKey)
-    })
-  }
-  return lookup
+  return memoizedRead(cache, cacheKey, async () => {
+    // Department overrides use the same exact-grade-then-all-grades cell resolver as
+    // contract lists. Keeping this lookup shared also keeps item ids in the trace.
+    const item = await priceListItem(input, priceList.id, null, caches?.priceListItems)
+    return {
+      department_id: input.departmentId!,
+      price_list_id: priceList.id,
+      price_list_item_id: item?.id ?? null,
+      unit_rate: item?.unit_rate ?? null,
+    }
+  })
 }
 
 async function nonLaborItem(

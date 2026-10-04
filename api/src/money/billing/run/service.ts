@@ -1665,6 +1665,35 @@ async function lockScopeContracts(
   return contractIds;
 }
 
+/** Attendance contract-days in the run's scope, independent of attendance candidates. */
+async function loadEmploymentContractIdsForScope(
+  tx: DbClient,
+  entityId: string,
+  scope: BillingRunScope,
+  period: string,
+  commercialContractIds: readonly string[],
+): Promise<string[]> {
+  if (commercialContractIds.length === 0) return [];
+  const periodParameter = scopeKind(scope) === 'commercial_contract' ? 3 : 4;
+  const values = scopeKind(scope) === 'commercial_contract'
+    ? [entityId, commercialContractIds, periodStart(period)]
+    : [entityId, commercialContractIds, scopeRef(scope), periodStart(period)];
+  const { rows } = await tx.query<{ employment_contract_id: string }>(
+    `SELECT ec.id AS employment_contract_id
+       FROM employment_contract ec
+       JOIN work_package wp ON wp.id = ec.work_package_id
+       JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+      WHERE ec.legal_entity_id = $1
+        AND cc.id = ANY($2::text[])
+        AND ${contractInputScopePredicate(scope)}
+        AND ec.effective_from < ($${periodParameter}::date + INTERVAL '1 month')
+        AND (ec.effective_to IS NULL OR $${periodParameter}::date < ec.effective_to)
+      ORDER BY ec.id`,
+    values,
+  );
+  return rows.map((row) => row.employment_contract_id);
+}
+
 type RecognitionSubject = ManualSubject & {
   legal_entity_code: string
   client_id: string | null
@@ -2707,6 +2736,13 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
     // scopes on the same commercial contract and makes the snapshot/idempotency
     // decision and one-price writes one ordered critical section (delta item 18).
     const scopeContractIds = await lockScopeContracts(tx, entityId, request.scope, request.period);
+    const scopeEmploymentContractIds = await loadEmploymentContractIdsForScope(
+      tx,
+      entityId,
+      request.scope,
+      request.period,
+      scopeContractIds,
+    );
     const candidates = await loadAttendance(tx, entityId, request);
     const approvalRows = await readAttendanceApprovals({
       tx,
@@ -2730,6 +2766,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       request.scope,
       request.period,
       approvedCandidates,
+      scopeEmploymentContractIds,
     );
     if (classificationRefusal) throw billingClassificationIncomplete(classificationRefusal);
     const candidateIds = candidates.map((candidate) => candidate.id);

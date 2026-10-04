@@ -1141,6 +1141,7 @@ async function runCounts(runId: string): Promise<{
 
 function parseHalts(haltReasons: unknown): Array<{
   person_id: string
+  employment_contract_id?: string
   reason: PayrollRunResponse['halts'][number]['reason']
   queue_item_id: string | null
 }> {
@@ -1156,10 +1157,14 @@ function parseHalts(haltReasons: unknown): Array<{
     'ss_pot_missing',
     'override_unmatched',
     'negative_net_suspended',
+    'segment_conflict',
+    'required_seconds_zero',
+    'pay_model_error',
   ])
   if (!Array.isArray(haltReasons)) return []
   const halts: Array<{
     person_id: string
+    employment_contract_id?: string
     reason: PayrollRunResponse['halts'][number]['reason']
     queue_item_id: string | null
     summed_net?: string
@@ -1172,8 +1177,10 @@ function parseHalts(haltReasons: unknown): Array<{
     if (typeof reason !== 'string' || !valid.has(reason)) continue
     if (typeof personId !== 'string') continue
     const queueItemId = (entry as { queue_item_id?: unknown }).queue_item_id
+    const contractId = (entry as { employment_contract_id?: unknown }).employment_contract_id
     halts.push({
       person_id: personId,
+      ...(typeof contractId === 'string' ? { employment_contract_id: contractId } : {}),
       reason: reason as PayrollRunResponse['halts'][number]['reason'],
       queue_item_id: typeof queueItemId === 'string' ? queueItemId : null,
       ...(typeof (entry as { summed_net?: unknown }).summed_net === 'string'

@@ -9,7 +9,17 @@ import {
   buildSheetFingerprintV1,
   type SheetSnapshotRow,
 } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
+import {
+  seedBillingReadyContractFixture,
+  seedPersonFixture,
+} from '../../fixtures/p1/index.js'
+import {
+  seedImportBatchFixture,
+  seedPunchEventsFixture,
+  seedReviewQueueItemFixture,
+} from '../../fixtures/p3/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
+import { ammanInstant } from '../../fixtures/corpus/index.js'
 import type { ContractFixture } from '../../fixtures/p1/index.js'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import {
@@ -86,6 +96,30 @@ async function readGaps(contractId: string, asOf = DAY.to) {
     contractIds: [contractId],
     from: DAY.from,
     to: DAY.to,
+  })
+}
+
+/** A real lone check-in is the product shape that keeps an enabled incomplete-day policy pending. */
+async function seedOpenUnpairedPunch(personId: string, siteId: string, day: string, suffix: string): Promise<void> {
+  const batch = await seedImportBatchFixture({ siteId })
+  const { events } = await seedPunchEventsFixture(
+    batch.id,
+    [{
+      deviceSerial: `DGF-${suffix}`,
+      rawBadge: `DGF-${suffix}`,
+      punchedAt: ammanInstant(day, '08:00'),
+      punchState: 'check_in',
+      entryDateProvisional: day,
+      personId,
+      resolutionStatus: 'resolved',
+    }],
+    { deviceSiteId: siteId },
+  )
+  const event = events[0]
+  if (!event) throw new Error(`day-gap witness: no punch_event for ${suffix}`)
+  await seedReviewQueueItemFixture({
+    kind: 'unpaired_punch',
+    subjectRef: { punch_event_id: event.id },
   })
 }
 
@@ -470,6 +504,122 @@ describe('PD-673 R10 · the billing run refuses the unassessed day, loudly', () 
       (details.gaps as Array<Record<string, unknown>>).filter((gap) => gap.gap === 'missing'),
       'and therefore no `missing` row may stand in for the unassessed day',
     ).toEqual([])
+  })
+
+  it('refuses a finished pending work day when the run has zero approved attendance candidates', async () => {
+    await seedPayrollRuleLayer({
+      parameters: { absence_policy: { enabled: true, incomplete_day: 'pending' } },
+      taxBrackets: false,
+      ssBounds: false,
+    })
+    const subject = await seedEngineSubject({ n: 908 })
+    const day = `${PERIOD}-08`
+    await seedRoster(subject.contract.id, PERIOD, 8)
+    await seedOpenUnpairedPunch(subject.person.id, subject.org.siteId, day, 'EMPTY')
+    expect(await readGaps(subject.contract.id)).toContainEqual(expect.objectContaining({
+      date: day,
+      state: 'pending',
+      hasHold: true,
+    }))
+
+    const refusal = await createBillingRunService()
+      .start(
+        { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+        writeCtx(),
+      )
+      .catch((error: unknown) => error)
+
+    expect(refusal).toMatchObject({ code: 'ClassificationIncomplete', status: 409 })
+    const details = (refusal as { details: { records: number; gaps: Array<Record<string, unknown>> } }).details
+    expect(details.records, 'there are no approved records in this contract-month').toBe(0)
+    expect(details.gaps).toContainEqual(expect.objectContaining({
+      contract: subject.contract.id,
+      person_name_ar: subject.person.nameAr,
+      date: day,
+      gap: 'unassessed_day',
+    }))
+  })
+
+  it('checks pending no-record days for every contract in the run scope, including a second person', async () => {
+    const { ruleSetId } = await seedPayrollRuleLayer({
+      parameters: { absence_policy: { enabled: true, incomplete_day: 'pending' } },
+      taxBrackets: false,
+      ssBounds: false,
+    })
+    const personA = await seedEngineSubject({ n: 909, nameAr: 'عامل أ' })
+    const personB = await seedPersonFixture({ n: 910, nameAr: 'عامل ب' })
+    const contractB = await seedBillingReadyContractFixture({
+      lookups: personA.lookups,
+      n: 910,
+      personId: personB.id,
+      siteId: personA.org.siteId,
+      departmentId: personA.org.openDepartmentId,
+      workPackageId: personA.org.workPackageId,
+      jobTitleId: personA.lookups.jobTitleIds[0],
+    })
+    const attendedDay = `${PERIOD}-06`
+    const heldDay = `${PERIOD}-09`
+    await seedRoster(personA.contract.id, PERIOD, 8)
+    await seedRoster(contractB.id, PERIOD, 8)
+    const records = await seedAttendanceDays({
+      contract: personA.contract,
+      days: [{ date: attendedDay, payableSeconds: 8 * HOUR }],
+    })
+    await seedDayClassificationRows(records.map((record) => ({
+      id: `DC-F3-SCOPE-${record.entryDate}`,
+      attendanceRecordId: record.id,
+      employmentContractId: personA.contract.id,
+      personId: personA.person.id,
+      entryDate: record.entryDate,
+      rosterSeconds: 8 * HOUR,
+      rosterDayKind: 'work' as const,
+      basicSeconds: 8 * HOUR,
+      overtimeSeconds: 0,
+      restDaySeconds: 0,
+      holidaySeconds: 0,
+      authorisedOvertimeSeconds: 0,
+      unauthorisedOvertimeSeconds: 0,
+      classificationSource: 'roster_comparison' as const,
+      ruleSetId,
+      ruleSetVersion: 1,
+    })))
+    await seedOpenUnpairedPunch(personB.id, personA.org.siteId, heldDay, 'SECOND')
+    expect(await readGaps(contractB.id)).toContainEqual(expect.objectContaining({
+      date: heldDay,
+      state: 'pending',
+      hasHold: true,
+    }))
+    await completeDepartmentDaysFixture({ departmentId: personA.org.openDepartmentId, yearMonth: PERIOD })
+
+    const refusal = await createBillingRunService()
+      .start(
+        { scope: { commercial_contract_id: personA.org.commercialContractId }, period: PERIOD },
+        writeCtx(),
+      )
+      .catch((error: unknown) => error)
+
+    expect(refusal).toMatchObject({ code: 'ClassificationIncomplete', status: 409 })
+    const details = (refusal as { details: { records: number; gaps: Array<Record<string, unknown>> } }).details
+    expect(details.records, 'person A contributes one approved attendance candidate').toBe(1)
+    expect(details.gaps).toContainEqual(expect.objectContaining({
+      contract: contractB.id,
+      person_name_ar: personB.nameAr,
+      date: heldDay,
+      gap: 'unassessed_day',
+    }))
+  })
+
+  it('allows a policy-resolved absent work day with no record', async () => {
+    await seedPayrollRuleLayer({ taxBrackets: false, ssBounds: false })
+    const subject = await seedEngineSubject({ n: 911 })
+    await seedRoster(subject.contract.id, PERIOD, 8)
+
+    const started = await createBillingRunService().start(
+      { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
+      writeCtx(),
+    )
+
+    expect(started.run_id).toBeTruthy()
   })
 })
 

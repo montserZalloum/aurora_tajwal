@@ -7,6 +7,7 @@ export type { ScreenParams, ScreenNavigation } from './nav.js'
 export { tid, row, cell, dialog, screenToken } from './ids.js'
 export {
   clickAndWaitForApi,
+  pressAndWaitForApi,
   expectToast,
   fillField,
   selectOption,

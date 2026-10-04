@@ -2,11 +2,11 @@
 
 ## What is this screen?
 
-price the matrix billing title × grade × hour class → rate, per contract, with preview-before-write bulk editor and immutable active versions.
+Price the matrix billing title × grade (or «كل الدرجات») × hour class → rate, per contract, with preview-before-write bulk editor and immutable active versions.
 
 ## Why would I open it?
 
-Set contract sale rates by title, grade and hour class.
+Set contract sale rates by title, grade or all grades, and hour class.
 
 ## What must exist before I use it?
 
@@ -14,7 +14,7 @@ Commercial contract and billing titles/grades exist.
 
 ## What do I do here?
 
-Create draft, edit cells, preview, activate or clone.
+Create a draft, edit cells, preview, activate or clone. The «كل الدرجات» cell is the fallback for graded contracts without an exact-grade cell and the only price-list match for an ungraded contract; exact-grade cells always win. Only one all-grades cell is allowed per key.
 
 ## What changes after I use it?
 

@@ -84,8 +84,11 @@ export function monthRange(from: string, to: string | null, year: number): [numb
 
 export type AddForm = {
   site_id: string
+  work_package_id: string
   department_id: string
   job_title_id: string
+  /** Empty means «بدون درجة» and prices from A-4's all-grades cell. */
+  grade_id: string
   attendance_type: string
   pay_rate: string
   /** Only ever read for مقطوع; the ruled three overwrite it in `toCreateBody`. */
@@ -228,9 +231,9 @@ export function toCreateBody(form: AddForm) {
   return {
     site_id: form.site_id,
     department_id: form.department_id || null,
-    work_package_id: null,
+    work_package_id: form.work_package_id || null,
     job_title_id: form.job_title_id,
-    grade_id: null,
+    grade_id: form.grade_id || null,
     contract_type_id: null,
     attendance_type: attendanceType as 'شهري',
     effective_from: form.effective_from,
@@ -280,10 +283,16 @@ export function shapeCorrectionsFor(contract: {
  */
 export function toAmendChanges(form: {
   pay_rate: string
+  work_package_id?: string | null
+  work_package_changed?: boolean
+  grade_id?: string | null
+  grade_changed?: boolean
   contract: { attendance_type: string; pay_rate_kind: PayRateKind; overtime_eligible: boolean }
 }): Record<string, unknown> {
   const changes: Record<string, unknown> = { ...shapeCorrectionsFor(form.contract) }
   if (form.pay_rate.trim()) changes.pay_rate = form.pay_rate.trim()
+  if (form.work_package_changed) changes.work_package_id = form.work_package_id ?? null
+  if (form.grade_changed) changes.grade_id = form.grade_id || null
   return changes
 }
 

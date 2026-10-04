@@ -118,3 +118,45 @@ export async function repairPair(page:ActionPage,input:RepairPairInput,opts:Acti
   if(opts.evidence==='full')return step(page,{name:'T-6 pair repair',actor:'current',screen:'T-6',action:'repair pair',expected:'one manual pair with reason'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
   const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
 }
+
+export type SegmentConflictChoice = 'adopt_device' | 'keep_approved' | 'edited'
+
+/** Resolve one open PD-673 segment conflict through T-6's audited conflict panel. */
+export async function resolveOpenSegmentConflict(page:ActionPage,input:{
+ alias:string;date:string;resolution:SegmentConflictChoice;reasonText:string;note:string
+ clockIn?:string;clockOut?:string;endsNextDay?:boolean
+},opts:ActionOptions={}):Promise<{status:number;json:unknown;deviceEvidence:string;approvedEvidence:string;confirmation:string}> {
+ const run=async()=>{
+  await readPunchesForPersonDay(page,{alias:input.alias,date:input.date},{config:opts.config})
+  const panel=page.getByTestId('t6-conflict-panel')
+  await panel.waitFor({state:'visible',timeout:opts.config?.timeoutMs??30_000})
+  const deviceEvidence=(await panel.getByTestId('t6-conflict-device-segment').innerText()).replace(/\s+/g,' ').trim()
+  const approvedEvidence=(await panel.getByTestId('t6-conflict-approved-segment').innerText()).replace(/\s+/g,' ').trim()
+  const choice=page.getByTestId(`t6-conflict-choice-${input.resolution}`)
+  if(input.resolution!=='adopt_device')await choice.click()
+  if(await choice.getAttribute('aria-pressed')!=='true')throw new ProductError('UI_FEEDBACK_MISMATCH',`T-6 did not select ${input.resolution}.`)
+  if(input.resolution==='edited'){
+   if(!input.clockIn||!input.clockOut)throw new HarnessError('CONFIGURATION','Edited T-6 conflict resolution requires both IN and OUT clocks.')
+   await panel.getByTestId('t6-conflict-edited-in').fill(input.clockIn)
+   await panel.getByTestId('t6-conflict-edited-out').fill(input.clockOut)
+   const next=panel.getByTestId('t6-conflict-edited-ends-next-day').locator('input[type="checkbox"]')
+   if(input.endsNextDay&&!(await next.isChecked()))await next.check()
+   if(!input.endsNextDay&&await next.isChecked())await next.uncheck()
+  }
+  const reason=panel.getByTestId('t6-conflict-reason')
+  const value=await reason.locator('option').evaluateAll((options,text)=>options.find(option=>option.textContent?.includes(text as string))?.getAttribute('value')??null,input.reasonText)
+  if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-6 conflict reason ${input.reasonText} is absent.`)
+  await reason.selectOption(value)
+  await panel.getByTestId('t6-conflict-note').fill(input.note)
+  const result=await clickAndWaitForApi<Record<string,unknown>>(panel.getByTestId('t6-conflict-submit'),{
+   page,method:'POST',urlPattern:/\/api\/punches\/conflicts\/[^/]+\/resolve$/,
+   timeoutMs:opts.config?.timeoutMs??30_000,
+  })
+  const confirmation=await page.getByText(/^تم حسم التعارض/).first().innerText().catch(()=>'')
+  return{status:result.status,json:result.json,deviceEvidence,approvedEvidence,confirmation:confirmation.replace(/\s+/g,' ').trim()}
+ }
+ if(!opts.evidence||opts.evidence==='none')return run()
+ if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','T-6 conflict evidence key is required.')
+ if(opts.evidence==='full')return step(page,{name:'T-6 resolve segment conflict',actor:'current',screen:'T-6',action:`resolve segment conflict: ${input.resolution}`,expected:'the device/approved overlap is resolved and recorded'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+ const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
+}

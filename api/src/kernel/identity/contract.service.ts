@@ -34,6 +34,7 @@ import type {
 import { assertNoClosedPeriodOver } from './closed-period-guard.js'
 import { contractChangeHooks } from './contract-change-hooks.js'
 import { assertPayKindAllowedForFlaggedPerson } from './fingerprint-exempt-write-guard.js'
+import { COHERENT_WORK_PACKAGE_FROM, COHERENT_WORK_PACKAGE_WHERE } from './work-package-coherence.js'
 import {
   clearOtherPrimaries,
   closeContractAllowance,
@@ -108,6 +109,50 @@ function validationFailed(fields: readonly FieldError[], messageEn: string): Dom
 
 function field(path: string, code: string, messageAr: string, messageEn: string): FieldError {
   return { path, code, message_ar: messageAr, message_en: messageEn }
+}
+
+/** The work package, site and effective day must describe one billable scope. */
+async function assertWorkPackageCoherent(
+  tx: Tx,
+  workPackageId: string | null | undefined,
+  siteId: string,
+  effectiveFrom: string,
+  legalEntityId: string,
+): Promise<void> {
+  if (workPackageId === null || workPackageId === undefined || workPackageId === '') return
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT wp.id
+       ${COHERENT_WORK_PACKAGE_FROM}
+      WHERE ${COHERENT_WORK_PACKAGE_WHERE}
+      LIMIT 1`,
+    [workPackageId, siteId, effectiveFrom, legalEntityId],
+  )
+  if (!rows[0]) {
+    throw validationFailed(
+      [field('work_package_id', 'not_coherent', 'حزمة العمل لا تتوافق مع الموقع أو تاريخ السريان أو العقد التجاري',
+        'the work package must belong to the site client and be valid with its commercial contract on effective_from')],
+      'work package is not coherent with the contract site and effective date',
+    )
+  }
+}
+
+/** A contract grade is scoped to its own job title, including on a merged successor. */
+async function assertGradeBelongsToJobTitle(
+  tx: Tx,
+  gradeId: string | null,
+  jobTitleId: string,
+): Promise<void> {
+  if (gradeId === null) return
+  const { rows } = await tx.query<{ id: string }>(
+    'SELECT id FROM grade WHERE id = $1 AND job_title_id = $2 LIMIT 1',
+    [gradeId, jobTitleId],
+  )
+  if (!rows[0]) {
+    throw validationFailed(
+      [field('grade_id', 'not_for_job_title', 'الدرجة لا تتبع المسمى الوظيفي المختار', 'grade must belong to the selected job title')],
+      'grade must belong to the selected job title',
+    )
+  }
 }
 
 /**
@@ -540,13 +585,8 @@ export class PgContractService implements ContractService {
         )
         if (!rows[0]) throw new Error(`department ${input.department_id} does not exist`)
       }
-      if (input.work_package_id) {
-        const { rows } = await tx.query<{ id: string }>(
-          'SELECT id FROM work_package WHERE id = $1 AND legal_entity_id = $2',
-          [input.work_package_id, ctx.principal.legalEntityId],
-        )
-        if (!rows[0]) throw new Error(`work package ${input.work_package_id} does not exist`)
-      }
+      await assertGradeBelongsToJobTitle(tx, input.grade_id, input.job_title_id)
+      await assertWorkPackageCoherent(tx, input.work_package_id, input.site_id, input.effective_from, ctx.principal.legalEntityId)
 
       const id = ulid()
       if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
@@ -689,6 +729,10 @@ export class PgContractService implements ContractService {
       // produces. Computed and checked BEFORE the close, so a refused amendment leaves
       // the predecessor open rather than relying on the rollback to reopen it.
       const fields = successorFieldsFrom(predecessor, input.changes)
+      await assertGradeBelongsToJobTitle(tx, fields.gradeId, fields.jobTitleId)
+      if (input.changes.work_package_id !== undefined && input.changes.work_package_id !== null) {
+        await assertWorkPackageCoherent(tx, fields.workPackageId, fields.siteId, input.effective_from, ctx.principal.legalEntityId)
+      }
       assertContractShape({
         attendance_type: fields.attendanceType,
         pay_rate_kind: fields.payRateKind,

@@ -61,6 +61,12 @@ export const TESTIDS = {
     saveClient: 'a1-save-client', createContract: 'a1-create-contract', contractDialog: 'dialog-a1-contract',
     contractCode: 'a1-contract-code', contractValidFrom: 'a1-contract-valid-from',
     contractValidTo: 'a1-contract-valid-to', contractPriceList: 'a1-contract-price-list', saveContract: 'a1-save-contract',
+    createSuccessor: 'a1-create-successor', successorDialog: 'dialog-a1-successor',
+    successorEffectiveFrom: 'a1-successor-effective-from', saveSuccessor: 'a1-save-successor',
+  },
+  a4: {
+    row: 'a4-row', activate: 'a4-activate', activationDialog: 'dialog-a4-activation',
+    confirmActivation: 'a4-confirm-activation', grade: 'a4-grade',
   },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
@@ -183,7 +189,9 @@ export const TESTIDS = {
     personSearch: 'e3-person-search', contractSearch: 'e3-contract-search', row: 'e3-row', link: 'e3-link',
     unlink: 'e3-unlink', confirmLink: 'e3-confirm-link', reason: 'e3-reason', addContract: 'e3-add-contract',
     asOf: 'e3-as-of', pager: 'e3-pager', primary: 'e3-primary', amend: 'e3-amend', close: 'e3-close',
-    site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', attendanceType: 'e3-attendance-type',
+    site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', grade: 'e3-grade', amendGrade: 'e3-amend-grade', contractGrade: 'e3-contract-grade', attendanceType: 'e3-attendance-type',
+    workPackage: 'e3-work-package', workPackageHint: 'e3-work-package-hint', workPackageError: 'e3-work-package-error', amendWorkPackage: 'e3-amend-work-package',
+    amendWorkPackageHint: 'e3-amend-work-package-hint', amendWorkPackageError: 'e3-amend-work-package-error', contractWorkPackage: 'e3-contract-work-package',
     payRate: 'e3-pay-rate', payRateKind: 'e3-pay-rate-kind', overtimeEligible: 'e3-overtime-eligible',
     effectiveFrom: 'e3-effective-from', effectiveTo: 'e3-effective-to', isPrimary: 'e3-is-primary',
     amendMemoDate: 'e3-amend-memo-date', amendEffectiveFrom: 'e3-amend-effective-from', amendPayRate: 'e3-amend-pay-rate', amendReason: 'e3-amend-reason',
@@ -412,6 +420,8 @@ export const TESTIDS = {
     // PD-673 R1, §20 (T-3): a week cell answers «WHEN was he here?», so it carries the day's
     // IN–OUT pair and a segment count for a split, beside the server's hours string.
     segmentCell: 't3-segment-cell', exemptCell: 't3-exempt-cell', segmentSheet: 'dialog-t3-segments',
+    site: 't3-site', department: 't3-department', weekPrevious: 't3-week-previous', weekNext: 't3-week-next',
+    weekRange: 't3-week-range', cell: 't3-cell',
   },
   t8: {
     screen: 'screen-t8',

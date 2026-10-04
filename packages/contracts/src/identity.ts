@@ -182,6 +182,27 @@ export const personContractListQuerySchema = z.strictObject({
 })
 export type PersonContractListQuery = z.infer<typeof personContractListQuerySchema>
 
+/** `GET /employment-contracts/work-package-options?site_id=&effective_from=` (E-3). */
+export const employmentContractWorkPackageOptionsQuerySchema = z.strictObject({
+  site_id: id,
+  effective_from: dateString,
+})
+export type EmploymentContractWorkPackageOptionsQuery = z.infer<typeof employmentContractWorkPackageOptionsQuerySchema>
+
+/** Narrow E-3 picker row. Commercial budgets and other work-package fields are intentionally absent. */
+export const employmentContractWorkPackageOptionSchema = z.strictObject({
+  id,
+  name_ar: nameAr,
+  client_name_ar: nameAr,
+  commercial_contract_code: z.string().min(1),
+  valid_from: dateString,
+  valid_to: dateString.nullable(),
+  commercial_contract_valid_from: dateString,
+  commercial_contract_valid_to: dateString.nullable(),
+})
+export type EmploymentContractWorkPackageOption = z.infer<typeof employmentContractWorkPackageOptionSchema>
+export type EmploymentContractWorkPackageOptionsResponse = { rows: EmploymentContractWorkPackageOption[] }
+
 /** The org-side contract list has the same date filter and a closed key set. */
 export const contractListQuerySchema = z.strictObject({
   as_of: dateString.optional(),
@@ -1001,6 +1022,9 @@ export type EmploymentContractRow = {
   department_id: string | null
   department_name_ar?: string | null
   work_package_id: string | null
+  work_package_name_ar?: string | null
+  work_package_client_name_ar?: string | null
+  work_package_commercial_contract_name?: string | null
   job_title_id: string
   job_title_ar?: string | null
   grade_id: string | null

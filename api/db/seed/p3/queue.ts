@@ -19,8 +19,10 @@ import { departmentIdFor } from '../p1/org.js'
 import { importBatchId, reviewQueueItemId } from './keys.js'
 
 /**
- * `review_queue_item` — «إجراءات تحت التحقق» (0302), ten open items per phase-3 detector
- * kind (spec §6) plus a handful of resolved, deferred and escalated ones.
+ * `review_queue_item` — «إجراءات تحت التحقق» (0302), ten representative items per phase-3
+ * detector kind (spec §6) plus a handful of resolved, deferred and escalated ones. Two punch
+ * examples whose real events already belong to a pair are seeded resolved as `paired` below;
+ * they must not leave unrelated contract-days pending.
  *
  * WHICH KINDS, AND WHY NOT ALL OF THEM. `QUEUE_KINDS` (contracts/attendance/enums.ts) lists
  * every kind the rail can display; `PHASE_3_QUEUE_KINDS` is the fifteen this phase detects.
@@ -1303,6 +1305,56 @@ async function systemQueueSlaRule(): Promise<{ id: string; parameters: QueueSlaP
 type ResolvedRow = { kind: QueueKind; plan: ItemPlan; sla: ReturnType<typeof resolveQueueSla> }
 
 /**
+ * These two seed examples are backed by events that `loadAttendanceMonth()` has already
+ * paired to another active contract for the same person-day. The queue rows are representative
+ * examples, not detector output, so preserve the product's normal `paired` resolution in the
+ * fixture rather than leaving a stale open hold on a second contract-day. Match by the seed
+ * person's name and date because ids are derived per seed build.
+ */
+const ALREADY_PAIRED_SEED_HOLDS: ReadonlyArray<{
+  kind: 'unpaired_punch' | 'orphan_out'
+  nameAr: string
+  entryDate: string
+}> = [
+  { kind: 'unpaired_punch', nameAr: 'سامي حسين الزعبي', entryDate: '2026-08-12' },
+  { kind: 'orphan_out', nameAr: 'عبدالله علي العموش', entryDate: '2026-08-22' },
+]
+
+async function resolveAlreadyPairedSeedHold(kind: QueueKind, plan: ItemPlan): Promise<ItemPlan> {
+  if (kind !== 'unpaired_punch' && kind !== 'orphan_out') return plan
+  const evidenceName = plan.evidence.name_ar
+  const entryDate = plan.evidence.entry_date
+  const target = ALREADY_PAIRED_SEED_HOLDS.find(
+    (candidate) => candidate.kind === kind && candidate.nameAr === evidenceName && candidate.entryDate === entryDate,
+  )
+  if (!target) return plan
+
+  const eventId = plan.subjectRef.punch_event_id
+  if (!eventId) throw new Error(`review queue seed: ${kind} ${target.nameAr} ${target.entryDate} has no punch_event_id`)
+  const eventColumn = kind === 'unpaired_punch' ? 'in_event_id' : 'out_event_id'
+  const { rows } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM punch_pair
+      WHERE ${eventColumn} = $1 AND entry_date = $2::date
+      ORDER BY id LIMIT 2`,
+    [eventId, target.entryDate],
+  )
+  if (rows.length !== 1) {
+    throw new Error(
+      `review queue seed: expected one real pair for ${kind} ${target.nameAr} ${target.entryDate}, found ${rows.length}`,
+    )
+  }
+  return {
+    ...plan,
+    status: 'resolved',
+    resolutionKind: 'paired',
+    resolutionRef: { punch_pair_id: rows[0]!.id },
+    resolutionNote: 'تمت المطابقة تلقائياً مع زوج البصمة',
+    resolvedBy: 'system',
+    resolvedAt: `2026-08-31T08:00:00${AMMAN_OFFSET}`,
+  }
+}
+
+/**
  * Every item, ONE `INSERT … SELECT … FROM unnest(…)`, inside ONE `BEGIN`/`COMMIT` on ONE
  * client — the house pattern `p3/month.ts`'s own header argues for, replacing 160 statements
  * (159 rows, each its own implicit commit) with one (MAJOR finding, fixed). `ON CONFLICT (id)
@@ -1526,7 +1578,8 @@ export async function loadReviewQueue(): Promise<void> {
     const escalated = extraEscalated[kind]?.(kindIndex, sla)
     if (escalated) plans.push(escalated)
 
-    for (const plan of plans) {
+    for (const seedPlan of plans) {
+      const plan = await resolveAlreadyPairedSeedHold(kind, seedPlan)
       // `subject_key` is `md5(subject_ref::text)` and the partial UNIQUE is per (kind,
       // subject_key) for every status but `resolved` — this loader checks the same thing
       // ahead of the INSERT so a formula collision fails LOUDLY, at seed time, rather than

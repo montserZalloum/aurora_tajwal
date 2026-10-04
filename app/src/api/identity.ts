@@ -16,6 +16,7 @@ import type {
   DocumentKind,
   DisbursementProfile,
   EmploymentContractRow,
+  EmploymentContractWorkPackageOption,
   MaskablePersonField,
   MaskedMap,
   MergeCandidateRow,
@@ -278,6 +279,8 @@ const KEYS = {
   identifiers: (id: string | undefined) => ['persons', id, 'identifiers'] as const,
   contracts: (id: string | undefined, asOf: string | undefined, page: PageParams) =>
     ['persons', id, 'contracts', asOf ?? 'today', page.page, page.limit] as const,
+  contractWorkPackageOptions: (siteId: string | undefined, effectiveFrom: string | undefined) =>
+    ['employment-contracts', 'work-package-options', siteId ?? '', effectiveFrom ?? ''] as const,
   contractAllowances: (contractId: string | undefined) =>
     ['contracts', contractId, 'allowances'] as const,
   exemptConflicts: (on: string) => ['contracts', 'exempt-conflicts', on] as const,
@@ -450,6 +453,24 @@ export function useContracts(
     client,
   )
   return { ...result, truncated: truncatedOf(result.data) }
+}
+
+/** Narrow, date-coherent options for E-3; unlike `/work-packages`, this omits budget data. */
+export function useContractWorkPackageOptions(
+  siteId: string | undefined,
+  effectiveFrom: string | undefined,
+): UseQueryResult<{ rows: EmploymentContractWorkPackageOption[] }, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery(
+    {
+      queryKey: KEYS.contractWorkPackageOptions(siteId, effectiveFrom),
+      queryFn: () => api.get<{ rows: EmploymentContractWorkPackageOption[] }>(
+        `/employment-contracts/work-package-options${qs({ site_id: siteId, effective_from: effectiveFrom })}`,
+      ),
+      enabled: hasProvider && !!siteId && !!effectiveFrom,
+    },
+    client,
+  )
 }
 
 /**

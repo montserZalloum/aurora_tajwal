@@ -100,9 +100,9 @@ export const PRICE_LIST_STATUSES = ['draft', 'active', 'superseded'] as const
 export type PriceListStatus = (typeof PRICE_LIST_STATUSES)[number]
 
 /**
- * The A-4 matrix axis: billing title × grade × hour class → rate. Closed here and mapped
- * onto by phase 7's classification buckets; a bucket with no matching row is a billing
- * gap the invoice run reports rather than prices at zero.
+ * The A-4 matrix axis: billing title × grade (or null for all grades) × hour class → rate.
+ * Closed here and mapped onto by phase 7's classification buckets; a bucket with no
+ * matching row is a billing gap the invoice run reports rather than prices at zero.
  */
 export const HOUR_CLASSES = [
   'regular',
@@ -501,6 +501,12 @@ export type WorkPackageRow = {
   commercial_contract_id: string | null
   po_number: string | null
   name: string
+  /** Joined display names for operator-facing selectors. */
+  name_ar?: string
+  client_name_ar?: string
+  commercial_contract_code?: string | null
+  commercial_contract_valid_from?: string | null
+  commercial_contract_valid_to?: string | null
   valid_from: string
   valid_to: string | null
   status: WorkPackageStatus
@@ -577,7 +583,8 @@ export type SiteListQuery = z.infer<typeof siteListQuerySchema>
 export const priceListItemSchema = z.object({
   /** FR-BIL-1: what the client is billed for is not always what the man is called. */
   billing_title_id: id,
-  grade_id: id,
+  /** null is A-4's «كل الدرجات» cell for this title and hour class. */
+  grade_id: id.nullable(),
   hour_class: z.enum(HOUR_CLASSES),
   unit_rate: positiveMoneyString,
   uom: z.string().min(1).max(20).default('hour'),
@@ -589,8 +596,8 @@ export type PriceListItemInput = z.infer<typeof priceListItemSchema>
  * preview flag is `?preview=true` on the query string (CONVENTIONS §4), so the body is
  * the array; the same body is posted twice, once for the diff and once to save it.
  *
- * The duplicate check mirrors the composite primary key
- * (price_list_id, billing_title_id, grade_id, hour_class). Two rows for one cell is a
+ * The duplicate check mirrors the live unique key: NULL grade is the single all-grades
+ * cell, not an unlimited set of empty cells. Two rows for one cell is a
  * unique violation at flush time — a 500 from a payload that a schema can refuse.
  */
 export const priceListItemsSchema = z
@@ -599,11 +606,11 @@ export const priceListItemsSchema = z
   .superRefine((items, ctx) => {
     const seen = new Set<string>()
     items.forEach((item, index) => {
-      const cell = `${item.billing_title_id}|${item.grade_id}|${item.hour_class}`
+      const cell = `${item.billing_title_id}|${item.grade_id ?? ''}|${item.hour_class}`
       if (seen.has(cell)) {
         ctx.addIssue({
           code: 'custom',
-          message: `${cell} appears twice — one rate per title × grade × hour class`,
+          message: `${cell} appears twice — one rate per title × grade (or all grades) × hour class`,
           path: [index, 'hour_class'],
         })
       }
@@ -616,7 +623,7 @@ export type PriceListItemsInput = z.infer<typeof priceListItemsSchema>
 export type PriceListItemRow = {
   price_list_id: string
   billing_title_id: string
-  grade_id: string
+  grade_id: string | null
   hour_class: HourClass
   unit_rate: string
   uom: string
@@ -628,7 +635,7 @@ export type PriceListItemRow = {
  */
 export type PriceListItemDiffRow = {
   billing_title_id: string
-  grade_id: string
+  grade_id: string | null
   hour_class: HourClass
   change: PriceListItemChange
   unit_rate_before: string | null

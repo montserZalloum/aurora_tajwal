@@ -101,7 +101,7 @@ async function refused(attempt: () => Promise<unknown>): Promise<DomainError> {
 
 type Cell = {
   billing_title_id: string
-  grade_id: string
+  grade_id: string | null
   hour_class: string
   unit_rate: string
   uom: string
@@ -149,7 +149,7 @@ function ratesByClass(cells: readonly Cell[]): Record<string, string> {
 }
 
 function cellKey(row: PriceListItemDiffRow): string {
-  return `${row.billing_title_id}|${row.grade_id}|${row.hour_class}`
+  return `${row.billing_title_id}|${row.grade_id ?? ''}|${row.hour_class}`
 }
 
 /**
@@ -261,6 +261,34 @@ describe('A-4 · a bulk item update in PREVIEW mode returns the diff and writes 
     expect(removed.change).toBe('removed')
     expect(removed.unit_rate_before).toBe(SEEDED.rest_pay)
     expect(removed.unit_rate_after, 'a removed cell has no after').toBeNull()
+  })
+
+  it('previews, adds and updates the single all-grades cell, and rejects its duplicate in the payload', async () => {
+    const service = createPriceListService()
+    const allGrades = priceListItemsSchema.parse([{
+      billing_title_id: lookups.billingTitleId,
+      grade_id: null,
+      hour_class: 'regular',
+      unit_rate: '6.2500',
+    }])
+    expect(priceListItemsSchema.safeParse([...allGrades, ...allGrades]).success).toBe(false)
+
+    const preview = await service.replaceItems(lookups.priceListId, allGrades, 'preview', CTX)
+    expect(preview.added).toMatchObject([{ billing_title_id: lookups.billingTitleId, grade_id: null, hour_class: 'regular' }])
+    expect(await storedItems(lookups.priceListId)).toHaveLength(3)
+
+    await service.replaceItems(lookups.priceListId, allGrades, 'apply', CTX)
+    expect(await storedItems(lookups.priceListId)).toMatchObject([{
+      billing_title_id: lookups.billingTitleId,
+      grade_id: null,
+      hour_class: 'regular',
+      unit_rate: '6.2500',
+    }])
+
+    const changed = priceListItemsSchema.parse([{ ...allGrades[0]!, unit_rate: '7.2500' }])
+    const diff = await service.replaceItems(lookups.priceListId, changed, 'apply', CTX)
+    expect(diff.changed).toMatchObject([{ billing_title_id: lookups.billingTitleId, grade_id: null, unit_rate_before: '6.2500', unit_rate_after: '7.2500' }])
+    expect(await storedItems(lookups.priceListId)).toMatchObject([{ grade_id: null, unit_rate: '7.2500' }])
   })
 
   it('leaves the stored matrix byte-for-byte as it found it', async () => {

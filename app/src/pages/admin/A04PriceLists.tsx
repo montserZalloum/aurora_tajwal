@@ -26,6 +26,7 @@ import { useJobTitles } from '../../api/lookups'
 import { usePage } from '../../api/query-plumbing'
 import type { PriceListItemDiffRow, PriceListItemRow, PriceListItemsDiff, PriceListRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-4 «قوائم الأسعار» (spec §4 · §5, gate.md §3 check 9).
@@ -93,10 +94,10 @@ const CHANGE_TONE: Record<PriceListItemDiffRow['change'], 'emerald' | 'blue' | '
   removed: 'red',
 }
 
-type MatrixRow = { billingTitleId: string; gradeId: string }
+type MatrixRow = { billingTitleId: string; gradeId: string | null }
 
 const cellKey = (row: MatrixRow, hourClass: HourClass) =>
-  `${row.billingTitleId}|${row.gradeId}|${hourClass}`
+  `${row.billingTitleId}|${row.gradeId ?? ''}|${hourClass}`
 
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const [clientId, setClientId] = useState<string>()
@@ -134,20 +135,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const jobTitlesQuery = useJobTitles({ page: 1, limit: 500 })
   const jobTitles = jobTitlesQuery.data?.rows ?? []
 
-  // The matrix axis: one row per (billing title × grade) the SERVER priced, in the order
+  // The matrix axis: one row per (billing title × grade/all-grades) the SERVER priced, in the order
   // it sent them, then the rows added on screen for this draft. Nothing is invented for a
   // cell there is no row for — an unpriced bucket is a billing gap phase 7 reports, not a
   // zero — and an added row is empty cells until somebody types a rate into them.
   const matrixRows: MatrixRow[] = []
   const seen = new Set<string>()
   for (const item of items) {
-    const key = `${item.billing_title_id}|${item.grade_id}`
+    const key = `${item.billing_title_id}|${item.grade_id ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     matrixRows.push({ billingTitleId: item.billing_title_id, gradeId: item.grade_id })
   }
   for (const row of addedRows) {
-    const key = `${row.billingTitleId}|${row.gradeId}`
+    const key = `${row.billingTitleId}|${row.gradeId ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     matrixRows.push(row)
@@ -169,8 +170,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const adderDuplicate = seen.has(`${adderTitleId}|${adderGradeId}`)
 
   function addRow() {
-    if (!adderTitleId || !adderGradeId || adderDuplicate) return
-    setAddedRows((prev) => [...prev, { billingTitleId: adderTitleId, gradeId: adderGradeId }])
+    if (!adderTitleId || adderDuplicate) return
+    setAddedRows((prev) => [...prev, { billingTitleId: adderTitleId, gradeId: adderGradeId || null }])
     setAdderGradeId('')
   }
 
@@ -186,8 +187,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     edits[cellKey(row, hourClass)] ?? itemAt(row, hourClass)?.unit_rate ?? ''
 
   const titleName = (id: string) => jobTitles.find((t) => t.id === id)?.name_ar ?? '—'
-  const gradeName = (id: string) => grades.byId.get(id)?.name_ar ?? ''
-  const gradeCode = (id: string) => grades.byId.get(id)?.code
+  const gradeName = (id: string | null) => id === null ? 'كل الدرجات' : grades.byId.get(id)?.name_ar ?? ''
+  const gradeCode = (id: string | null) => id === null ? undefined : grades.byId.get(id)?.code
 
   /** BR-3 — decimal comparison, never lexicographic. */
   function inversionsOf(row: MatrixRow): HourClass[] {
@@ -533,6 +534,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <DataTable
               cols={listCols} rows={lists} rowKey={(list) => list.id}
+              rowTestId={TESTIDS.a4.row}
               onRowClick={(list) => { setSelectedListId(list.id); resetMatrix() }}
               selectedKey={selectedList?.id}
               totals={listsQuery.data?.totals}
@@ -563,6 +565,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Button>
                 {selectedList && !locked && (
                   <Button
+                    data-testid={TESTIDS.a4.activate}
                     variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />}
                     disabled={updatePriceList.isPending} onClick={openActivate}
                   >
@@ -635,20 +638,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     {billingTitles.map((t) => <option key={t.id} value={t.id}>{t.name_ar}</option>)}
                   </Select>
                 </Field>
-                <Field label="الدرجة" className="w-[140px]">
+                <Field label="الدرجة" className="w-[160px]">
                   <Select
+                    data-testid={TESTIDS.a4.grade}
                     aria-label="درجة الصف الجديد"
                     value={adderGradeId}
                     disabled={!adderTitleId}
                     onChange={(e) => setAdderGradeId(e.target.value)}
                   >
-                    <option value="">{!adderTitleId ? '—' : grades.isPending ? 'جارٍ التحميل…' : adderGrades.length === 0 ? 'لا درجات لهذا المسمى' : '— اختر درجة —'}</option>
+                    <option value="">كل الدرجات</option>
+                    {adderTitleId && grades.isPending && <option disabled value="__loading">جارٍ التحميل…</option>}
+                    {adderTitleId && !grades.isPending && adderGrades.length === 0 && <option disabled value="__none">لا درجات لهذا المسمى</option>}
                     {adderGrades.map((g) => <option key={g.id} value={g.id}>{g.name_ar ? `${g.name_ar} — ${g.code}` : '—'}</option>)}
                   </Select>
                 </Field>
                 <Button
                   variant="secondary" icon={<Plus className="w-3.5 h-3.5" />}
-                  disabled={!adderTitleId || !adderGradeId || adderDuplicate}
+                  disabled={!adderTitleId || adderDuplicate}
                   onClick={addRow}
                 >
                   إضافة صف
@@ -771,12 +777,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── activation ────────────────────────────────────────────────────── */}
       <Modal
         open={activateOpen} onClose={() => setActivateOpen(false)}
+        data-testid={TESTIDS.a4.activationDialog}
         title="اعتماد قائمة الأسعار" icon={<BadgeCheck className="w-4 h-4" />}
         refId={selectedList?.code}
         footer={
           <>
             <Button variant="ghost" onClick={() => setActivateOpen(false)}>إلغاء</Button>
-            <Button variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />} onClick={submitActivate} disabled={dirty || updatePriceList.isPending}>تأكيد الاعتماد</Button>
+            <Button data-testid={TESTIDS.a4.confirmActivation} variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />} onClick={submitActivate} disabled={dirty || updatePriceList.isPending}>تأكيد الاعتماد</Button>
           </>
         }
       >

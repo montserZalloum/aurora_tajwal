@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EmploymentContractRow } from '@tajwal/contracts'
+import type { EmploymentContractRow, GradeRow } from '@tajwal/contracts'
 import E03ContractLinking from '../../src/pages/employee/E03ContractLinking'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
@@ -82,10 +82,17 @@ const E3 = screenDef('E-3')
 
 const ZAID = '01PERSON000000000000ZAID1'
 const CEM = 'ST-CEM'
+const CEM_CLIENT = 'CL-CEM'
+const WORK_PACKAGE = 'WP-CEM-2026'
+const OTHER_SITE = 'ST-OTHER'
+const OTHER_CLIENT = 'CL-OTHER'
+const OTHER_WORK_PACKAGE = 'WP-OTHER-2026'
 const PACKING = 'DP-CEM-PACK'
 const SUCTION = 'DP-CEM-SUCT'
 const JT_LABOURER = 'JT-01'
 const JT_OPERATOR = 'JT-06'
+const GRADE_LABOURER = 'GRADE-LABOURER-A'
+const GRADE_OPERATOR = 'GRADE-OPERATOR-B'
 const PERSON_NAME_AR = 'زيد المشاقبة'
 const SITE_NAME_AR = 'موقع الإسمنت'
 const PACKING_NAME_AR = 'التعبئة'
@@ -124,6 +131,15 @@ const NEW_RATE_FROM = '2026-04-30'
 /** PD-26. A masked field is this literal, never `null` (`api/src/kernel/iam/index.ts`). */
 const MASKED = '•••'
 
+const gradeLabourer: GradeRow = {
+  id: GRADE_LABOURER, job_title_id: JT_LABOURER, code: 'A', name_ar: 'درجة أ', sort_order: 1,
+  archived_at: null, headcount: 1,
+}
+const gradeOperator: GradeRow = {
+  id: GRADE_OPERATOR, job_title_id: JT_OPERATOR, code: 'B', name_ar: 'درجة ب', sort_order: 1,
+  archived_at: null, headcount: 0,
+}
+
 /**
  * `GET /persons/{id}/contracts?as_of=` rows, imported rather than restated so a field
  * this file invents fails `tsc` instead of misleading the wiring lane.
@@ -138,7 +154,7 @@ function contractRow(over: Partial<ApiContractRow> & { id: string }): ApiContrac
     site_name_ar: SITE_NAME_AR,
     department_id: PACKING,
     department_name_ar: PACKING_NAME_AR,
-    work_package_id: null,
+  work_package_id: null,
     job_title_id: JT_LABOURER,
     person_name_ar: PERSON_NAME_AR,
     job_title_ar: LABOURER_NAME_AR,
@@ -169,6 +185,7 @@ const packing = contractRow({
   id: C_MONTHLY,
   department_id: PACKING,
   job_title_id: JT_LABOURER,
+  grade_id: GRADE_LABOURER,
   attendance_type: 'شهري',
   pay_rate_kind: 'monthly',
   pay_rate: MONTHLY_RATE,
@@ -176,6 +193,10 @@ const packing = contractRow({
   overtime_eligible: false,
   is_primary: true,
   device_work_code: 'WC-PACK-01',
+  work_package_id: WORK_PACKAGE,
+  work_package_name_ar: 'حزمة الصيانة',
+  work_package_client_name_ar: 'عميل الإسمنت',
+  work_package_commercial_contract_name: 'عقد الإسمنت',
 })
 
 /** الشافطة, يوميات, 25.0000/day. The same man, the same day, a different post. */
@@ -192,6 +213,13 @@ const suction = contractRow({
   overtime_eligible: true,
   tags: ['مؤهل للإضافي'],
   device_work_code: 'WC-SUCT-07',
+})
+const suctionWithPackage = contractRow({
+  ...suction,
+  work_package_id: WORK_PACKAGE,
+  work_package_name_ar: 'حزمة الصيانة',
+  work_package_client_name_ar: 'عميل الإسمنت',
+  work_package_commercial_contract_name: 'عقد الإسمنت',
 })
 
 /**
@@ -463,8 +491,15 @@ function serveSeededState() {
   serve('GET', CONTRACTS_PATH, { body: listOf([packing, suction]) })
   serve('GET', /^\/api\/reason-codes(\?|$)/, { body: listOf(REASON_CODES) })
   serve('GET', /^\/api\/sites(\?|$)/, {
-    body: listOf([{ id: CEM, code: 'CEM', name_ar: SITE_NAME_AR }]),
+    body: listOf([{ id: CEM, code: 'CEM', name_ar: SITE_NAME_AR, client_id: CEM_CLIENT }]),
   })
+  serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, { body: listOf([{
+    id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت',
+    commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت',
+    commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null,
+    po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01',
+    valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+  }]) })
   serve('GET', /^\/api\/departments(\?|$)/, {
     body: listOf([
       { id: PACKING, site_id: CEM, code: 'PACK', name_ar: PACKING_NAME_AR },
@@ -478,6 +513,9 @@ function serveSeededState() {
       { id: JT_OPERATOR, code: 'OPERATOR', name_ar: OPERATOR_NAME_AR },
     ]),
   })
+  serve('GET', /^\/api\/job-titles\/([^/?]+)\/grades(?:\?|$)/, (match) => ({
+    body: listOf(match[1] === JT_LABOURER ? [gradeLabourer] : match[1] === JT_OPERATOR ? [gradeOperator] : []),
+  }))
   serve('GET', /^\/api\/tags(\?|$)/, {
     body: listOf([{
       id: 'TAG-OVERTIME', code: 'مؤهل للإضافي', name_ar: 'مؤهل للإضافي', description: null,
@@ -585,6 +623,7 @@ function setControl(label: string | RegExp, value: string) {
   if (field.getAttribute('role') === 'combobox') {
     const labels: Record<string, string> = {
       [CEM]: SITE_NAME_AR,
+      [OTHER_SITE]: 'الموقع الآخر',
       [PACKING]: PACKING_NAME_AR,
       [SUCTION]: SUCTION_NAME_AR,
       'DP-CEM-LAB': 'المختبر',
@@ -861,6 +900,12 @@ describe('adding a third contract', () => {
 
     openAdd()
     await fillThirdContract({ department: 'DP-CEM-LAB' })
+    const packageSelect = within(screen.getByTestId(TESTIDS.e3.addDialog)).getByTestId(TESTIDS.e3.workPackage) as HTMLSelectElement
+    await waitFor(() => expect([...packageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
+    const [optionsRead] = callsTo('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/)
+    expect(queryOf(optionsRead?.url ?? '').get('site_id')).toBe(CEM)
+    expect(queryOf(optionsRead?.url ?? '').get('effective_from')).toBe('2026-05-01')
+    fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
     clickButton(/تثبيت/)
 
     const [post] = await waitFor(() => {
@@ -891,6 +936,99 @@ describe('adding a third contract', () => {
     expect(body.attendance_type).toBe('شفتات')
     expect(body.effective_from).toBe('2026-05-01')
     expect(body.site_id).toBe(CEM)
+    expect(body.work_package_id).toBe(WORK_PACKAGE)
+  })
+
+  it('shows the no-package billing hint and sends null when no package is selected', async () => {
+    serveSeededState()
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
+    const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
+    expect(form.getByTestId(TESTIDS.e3.workPackageHint).textContent).toContain('بدون حزمة عمل لن يُفوتر هذا العقد')
+    clickButton(/تثبيت/)
+    await waitFor(() => expect(callsTo('POST', CONTRACTS_PATH)).toHaveLength(1))
+    expect(bodyOf(callsTo('POST', CONTRACTS_PATH)[0]).work_package_id).toBeNull()
+  })
+
+  it('shows a visible field error when the narrow package options request fails', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, {
+      status: 403,
+      body: { code: 'PermissionDenied', message_ar: 'ممنوع', message_en: 'Forbidden' },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
+    const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
+    expect((await form.findByTestId(TESTIDS.e3.workPackageError)).textContent).toContain('تعذّر تحميل حزم العمل')
+    expect(form.queryByTestId(TESTIDS.e3.workPackageHint)).toBeNull()
+  })
+
+  it('clears the selected package when the create form site changes and posts null', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/sites(?:\?|$)/, { body: listOf([
+      { id: CEM, code: 'CEM', name_ar: SITE_NAME_AR, client_id: CEM_CLIENT },
+      { id: OTHER_SITE, code: 'OTHER', name_ar: 'الموقع الآخر', client_id: OTHER_CLIENT },
+    ]) })
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, (match) => {
+      const site = new URL(match.input ?? '', 'http://test').searchParams.get('site_id')
+      return { body: listOf(site === OTHER_SITE ? [{
+        id: OTHER_WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: OTHER_CLIENT, client_name_ar: 'العميل الآخر', commercial_contract_id: 'CC-OTHER', commercial_contract_code: 'عقد آخر', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null, po_number: null, name: 'حزمة أخرى', name_ar: 'حزمة أخرى', valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }] : [{
+        id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null, po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }]) }
+    })
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
+    const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
+    const packageSelect = form.getByTestId(TESTIDS.e3.workPackage) as HTMLSelectElement
+    await waitFor(() => expect([...packageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
+    fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
+    expect(packageSelect.value).toBe(WORK_PACKAGE)
+    setControl(/^الموقع/, OTHER_SITE)
+    clickButton(/تثبيت/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', CONTRACTS_PATH)
+      if (!posts.length) throw new Error('the add-contract form sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).work_package_id).toBeNull()
+  })
+
+  it('clears the selected package when the create effective date makes it unavailable and posts null', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, (match) => {
+      const date = new URL(match.input ?? '', 'http://test').searchParams.get('effective_from') ?? ''
+      return { body: listOf(date < '2026-06-01' ? [{
+        id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: '2026-06-01', po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: '2026-06-01', status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }] : []) }
+    })
+    serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
+    const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
+    const packageSelect = form.getByTestId(TESTIDS.e3.workPackage) as HTMLSelectElement
+    await waitFor(() => expect([...packageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
+    fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
+    fireEvent.change(form.getByTestId(TESTIDS.e3.effectiveFrom), { target: { value: '2026-07-01' } })
+    clickButton(/تثبيت/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', CONTRACTS_PATH)
+      if (!posts.length) throw new Error('the add-contract form sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).work_package_id).toBeNull()
   })
 
   it('asks the server instead of refusing the overlap itself', async () => {
@@ -1246,6 +1384,67 @@ describe('the rate unit and overtime follow the attendance type', () => {
 })
 
 describe('amending a rate', () => {
+  it('loads create grades for the selected title and posts the selected grade', async () => {
+    serveSeededState()
+    serve('POST', /^\/api\/persons\/[^/]+\/contracts$/, { body: { contract: suction, warnings: [] } })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+
+    await waitFor(() => setControl(/الموقع/, CEM))
+    await waitFor(() => setControl(/القسم/, PACKING))
+    await waitFor(() => setControl(/المسمى الوظيفي/, JT_OPERATOR))
+    const gradeSelect = screen.getByTestId(TESTIDS.e3.grade) as HTMLSelectElement
+    await waitFor(() => expect([...gradeSelect.options].some((option) => option.value === GRADE_OPERATOR)).toBe(true))
+    expect(gradeSelect.options[0]?.textContent).toBe('بدون درجة — يُسعَّر من خانة كل الدرجات')
+    expect([...gradeSelect.options].some((option) => option.value === GRADE_LABOURER)).toBe(false)
+    fireEvent.change(gradeSelect, { target: { value: GRADE_OPERATOR } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e3.attendanceType), { target: { value: 'شفتات' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e3.payRate), { target: { value: '325.0000' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e3.effectiveFrom), { target: { value: '2026-10-01' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.e3.submitAdd))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/persons\/[^/]+\/contracts$/)
+      if (!posts.length) throw new Error('the add-contract form sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).grade_id).toBe(GRADE_OPERATOR)
+  })
+
+  it('shows a contract grade in the row and lets a successor explicitly clear it', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_MONTHLY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+    mount(`?person=${ZAID}`)
+    const monthly = await seededRows().then(() => row(C_MONTHLY))
+    expect(within(monthly).getByTestId(TESTIDS.e3.contractGrade).textContent).toBe('درجة أ')
+
+    openAmend(C_MONTHLY)
+    const form = within(screen.getByTestId(TESTIDS.e3.amendDialog))
+    const gradeSelect = form.getByTestId(TESTIDS.e3.amendGrade) as HTMLSelectElement
+    await waitFor(() => expect(gradeSelect.value).toBe(GRADE_LABOURER))
+    fireEvent.change(gradeSelect, { target: { value: '' } })
+    fireEvent.change(form.getByTestId(TESTIDS.e3.amendEffectiveFrom), { target: { value: NEW_RATE_FROM } })
+    fireEvent.change(form.getByTestId(TESTIDS.e3.amendReason), { target: { value: 'مسح الدرجة من العقد الخلف' } })
+    fireEvent.click(form.getByTestId(TESTIDS.e3.submitAmend))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/amend$/)
+      if (!posts.length) throw new Error('the amendment sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).changes).toMatchObject({ grade_id: null })
+  })
+
+  it('shows the contract work-package name, client and commercial contract', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    const monthly = await seededRows().then(() => row(C_MONTHLY))
+    expect(within(monthly).getByTestId(TESTIDS.e3.contractWorkPackage).textContent).toContain('حزمة الصيانة · عميل الإسمنت · عقد الإسمنت')
+  })
+
   it('derives the first day at the new rate from the memo date as memo + 1 day', async () => {
     serveSeededState()
     mount(`?person=${ZAID}`)
@@ -1298,6 +1497,9 @@ describe('amending a rate', () => {
     openAmend(C_DAILY)
     setControl(/تاريخ المذكرة/, MEMO_DATE)
     setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    const workPackageSelect = within(screen.getByTestId(TESTIDS.e3.amendDialog)).getByTestId(TESTIDS.e3.amendWorkPackage) as HTMLSelectElement
+    await waitFor(() => expect([...workPackageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
+    fireEvent.change(workPackageSelect, { target: { value: WORK_PACKAGE } })
     setControl(/السبب/, 'مذكرة رفع أجر يومي مؤرخة 29-4')
     clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
 
@@ -1314,6 +1516,7 @@ describe('amending a rate', () => {
 
     const changes = (body.changes ?? {}) as Record<string, unknown>
     expect(changes.pay_rate, 'the new rate is not in `changes`').toBe(AMENDED_DAILY_RATE)
+    expect(changes.work_package_id).toBe(WORK_PACKAGE)
     expect(typeof changes.pay_rate, 'the new rate was sent as a number').toBe('string')
     // `contractChangesSchema` is a `strictObject().partial()`: `site_id` is not
     // amendable at all (a move to another site is a close plus a new contract,
@@ -1334,6 +1537,56 @@ describe('amending a rate', () => {
     // "why was this man's rate changed in April?" is supposed to be.
     expect(typeof body.reason).toBe('string')
     expect(String(body.reason).trim().length).toBeGreaterThan(0)
+  })
+
+  it('leaves work_package_id unnamed so the successor inherits the current package', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAmend(C_DAILY)
+    setControl(/أول يوم|تاريخ السريان/, NEW_RATE_FROM)
+    setControl(/ريت أجر الموظف/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, 'تعديل بالأجر مع وراثة حزمة العمل')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/amend$/)
+      if (!posts.length) throw new Error('the amendment sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).changes).not.toHaveProperty('work_package_id')
+  })
+
+  it('shows and inherits a current package outside the successor choices', async () => {
+    serveSeededState()
+    serve('GET', CONTRACTS_PATH, { body: listOf([packing, suctionWithPackage]) })
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, { body: { rows: [] } })
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAmend(C_DAILY)
+    setControl(/أول يوم|تاريخ السريان/, NEW_RATE_FROM)
+    const form = within(screen.getByTestId(TESTIDS.e3.amendDialog))
+    const packageSelect = form.getByTestId(TESTIDS.e3.amendWorkPackage) as HTMLSelectElement
+    const currentOption = [...packageSelect.options].find((option) => option.value === WORK_PACKAGE)
+    expect(currentOption?.textContent).toContain('حزمة الصيانة · عميل الإسمنت · عقد الإسمنت')
+    expect(currentOption?.textContent).toContain('(الحالية — غير متاحة للاختيار الجديد)')
+    expect(packageSelect.value).toBe(WORK_PACKAGE)
+    fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
+    setControl(/ريت أجر الموظف الجديد/, AMENDED_DAILY_RATE)
+    setControl(/السبب/, 'تعديل مع إبقاء الحزمة الحالية')
+    clickButton(/اعتماد التعديل|حفظ التعديل|تثبيت التعديل/)
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/amend$/)
+      if (!posts.length) throw new Error('the amendment sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).changes).not.toHaveProperty('work_package_id')
   })
 
   it('sends nothing when the amendment carries no reason', async () => {
