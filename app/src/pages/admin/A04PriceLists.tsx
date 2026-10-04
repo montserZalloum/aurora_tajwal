@@ -26,6 +26,7 @@ import { useJobTitles } from '../../api/lookups'
 import { usePage } from '../../api/query-plumbing'
 import type { PriceListItemDiffRow, PriceListItemRow, PriceListItemsDiff, PriceListRow } from '../../api/org'
 import type { ScreenDef } from '../../nav/screens'
+import { TESTIDS } from '../../testids'
 
 /**
  * A-4 «قوائم الأسعار» (spec §4 · §5, gate.md §3 check 9).

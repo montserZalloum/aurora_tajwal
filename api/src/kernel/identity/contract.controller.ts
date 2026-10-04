@@ -16,12 +16,14 @@ import {
   contractListQuerySchema,
   exemptConflictListQuerySchema,
   personContractListQuerySchema,
+  employmentContractWorkPackageOptionsQuerySchema,
   type AmendContractInput,
   type CloseContractInput,
   type CreateContractInput,
   type EmploymentContractRow,
   type ExemptConflictListResponse,
   type SetPrimaryContractInput,
+  type EmploymentContractWorkPackageOptionsResponse,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
 import { pageOf, type ListResponse } from '../../platform/http/pagination.js'
@@ -30,6 +32,7 @@ import { requestScope } from '../../platform/http/session.guard.js'
 import { today } from '../../platform/time.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { listExemptConflicts } from './exempt-conflicts.js'
+import { listContractWorkPackageOptions } from './work-package-options.js'
 import { createContractService, type ContractAmendResult, type ContractWriteResult } from './index.js'
 
 /**
@@ -180,6 +183,20 @@ export class ContractController {
     } catch (error) {
       notFound(error)
     }
+  }
+}
+
+/** A narrow, date-aware E-3 picker read; it never exposes budgets or the full org package row. */
+@Controller('employment-contracts')
+export class EmploymentContractWorkPackageOptionsController {
+  @RequirePermission('identity.contract.create', 'identity.contract.amend')
+  @Get('work-package-options')
+  async workPackageOptions(
+    @Query() query: Record<string, string>,
+    @Req() request: HttpRequest,
+  ): Promise<EmploymentContractWorkPackageOptionsResponse> {
+    const parsed = zodBody(employmentContractWorkPackageOptionsQuerySchema).transform(query, { type: 'query' })
+    return listContractWorkPackageOptions(parsed.site_id, parsed.effective_from, requestScope(request))
   }
 }
 

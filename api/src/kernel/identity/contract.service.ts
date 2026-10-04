@@ -34,6 +34,7 @@ import type {
 import { assertNoClosedPeriodOver } from './closed-period-guard.js'
 import { contractChangeHooks } from './contract-change-hooks.js'
 import { assertPayKindAllowedForFlaggedPerson } from './fingerprint-exempt-write-guard.js'
+import { COHERENT_WORK_PACKAGE_FROM, COHERENT_WORK_PACKAGE_WHERE } from './work-package-coherence.js'
 import {
   clearOtherPrimaries,
   closeContractAllowance,
@@ -121,19 +122,8 @@ async function assertWorkPackageCoherent(
   if (workPackageId === null || workPackageId === undefined || workPackageId === '') return
   const { rows } = await tx.query<{ id: string }>(
     `SELECT wp.id
-       FROM work_package wp
-       JOIN site s ON s.id = $2 AND s.legal_entity_id = $4
-       JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
-      WHERE wp.id = $1
-        AND wp.legal_entity_id = $4
-        AND wp.client_id = s.client_id
-        AND wp.status = 'active'
-        AND cc.legal_entity_id = $4
-        AND cc.client_id = wp.client_id
-        AND wp.valid_from <= $3::date
-        AND (wp.valid_to IS NULL OR $3::date < wp.valid_to)
-        AND cc.valid_from <= $3::date
-        AND (cc.valid_to IS NULL OR $3::date < cc.valid_to)
+       ${COHERENT_WORK_PACKAGE_FROM}
+      WHERE ${COHERENT_WORK_PACKAGE_WHERE}
       LIMIT 1`,
     [workPackageId, siteId, effectiveFrom, legalEntityId],
   )

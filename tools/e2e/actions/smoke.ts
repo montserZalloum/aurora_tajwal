@@ -594,6 +594,10 @@ FROM person WHERE id='${C1.id}'`
       const approval = await e7.approve(hrPage, { draftId: draft.id }, { config })
       const person = (approval.json as { masterJobNumber: string; personId: string }).masterJobNumber
       const personId = (approval.json as { personId: string }).personId
+      const picker = await e3.inspectWorkPackagePicker(hrPage, { person, personId, site, effectiveFrom: '2026-09-02' }, { config })
+      if (picker.error !== 0 || !picker.options.includes('بدون حزمة عمل') || !picker.emptyHint?.includes('لن يُفوتر هذا العقد')) {
+        throw new Error('E-3 narrow work-package picker smoke failed')
+      }
       const created = await e3.createContract(hrPage, { person, personId, site, department, jobTitle: 'عامل عام', attendanceType: 'شفتات', payRate: '325', effectiveFrom: '2026-09-01', isPrimary: true }, { config })
       if (created.status < 200 || created.status >= 300) throw new Error('E-3 contract create failed')
       const contract = (created.json as { contract?: { id?: string } }).contract?.id
@@ -639,13 +643,13 @@ FROM person WHERE id='${C1.id}'`
     } finally { await closeContext(hr) }
   },
   'e3-work-package': async () => {
-    const personRaw = readonlyQuery("SELECT json_build_object('id',p.id) FROM person p WHERE p.name_ar='موظف اختبار QA-E04' ORDER BY p.created_at DESC LIMIT 1", { name: 'smoke-e3-work-package-person', config }).result.trim()
+    const personRaw = readonlyQuery("SELECT json_build_object('id',p.id,'site',s.name_ar,'effectiveFrom',ec.effective_from::text) FROM person p JOIN employment_contract ec ON ec.person_id=p.id JOIN site s ON s.id=ec.site_id WHERE p.name_ar='موظف اختبار QA-E04' ORDER BY ec.effective_from DESC LIMIT 1", { name: 'smoke-e3-work-package-person', config }).result.trim()
     if (!personRaw) throw new Error('E-3 work-package smoke could not find the approved QA-E04 alias')
-    const personId = (JSON.parse(personRaw) as { id: string }).id
+    const { id: personId, site: pickerSite, effectiveFrom } = JSON.parse(personRaw) as { id: string; site: string; effectiveFrom: string }
     const hr = await createContext(browser, { config, userId: 'QA-R03-ONBOARD-APP' })
     try {
       const hrPage = await loginAs(hr, 'QA-R03-ONBOARD-APP', config)
-      const picker = await e3.inspectWorkPackagePicker(hrPage, { person: 'QA-E04', personId }, { config })
+      const picker = await e3.inspectWorkPackagePicker(hrPage, { person: 'QA-E04', personId, site: pickerSite, effectiveFrom }, { config })
       if (!picker.options.some((label) => label.includes('بدون حزمة عمل'))) throw new Error('E-3 work-package picker has no empty option')
       if (!picker.emptyHint?.includes('بدون حزمة عمل لن يُفوتر هذا العقد')) throw new Error('E-3 work-package empty-state billing hint is missing')
       process.stdout.write('PASS e3-work-package create picker exposes named packages and the empty billing hint\n')

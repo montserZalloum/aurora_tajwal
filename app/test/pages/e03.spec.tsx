@@ -481,7 +481,7 @@ function serveSeededState() {
   serve('GET', /^\/api\/sites(\?|$)/, {
     body: listOf([{ id: CEM, code: 'CEM', name_ar: SITE_NAME_AR, client_id: CEM_CLIENT }]),
   })
-  serve('GET', /^\/api\/work-packages(?:\?|$)/, { body: listOf([{
+  serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, { body: listOf([{
     id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت',
     commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت',
     commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null,
@@ -885,7 +885,12 @@ describe('adding a third contract', () => {
 
     openAdd()
     await fillThirdContract({ department: 'DP-CEM-LAB' })
-    fireEvent.change(within(screen.getByTestId(TESTIDS.e3.addDialog)).getByTestId(TESTIDS.e3.workPackage), { target: { value: WORK_PACKAGE } })
+    const packageSelect = within(screen.getByTestId(TESTIDS.e3.addDialog)).getByTestId(TESTIDS.e3.workPackage) as HTMLSelectElement
+    await waitFor(() => expect([...packageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
+    const [optionsRead] = callsTo('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/)
+    expect(queryOf(optionsRead?.url ?? '').get('site_id')).toBe(CEM)
+    expect(queryOf(optionsRead?.url ?? '').get('effective_from')).toBe('2026-05-01')
+    fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
     clickButton(/تثبيت/)
 
     const [post] = await waitFor(() => {
@@ -933,16 +938,35 @@ describe('adding a third contract', () => {
     expect(bodyOf(callsTo('POST', CONTRACTS_PATH)[0]).work_package_id).toBeNull()
   })
 
+  it('shows a visible field error when the narrow package options request fails', async () => {
+    serveSeededState()
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, {
+      status: 403,
+      body: { code: 'PermissionDenied', message_ar: 'ممنوع', message_en: 'Forbidden' },
+    })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+    await fillThirdContract({ department: 'DP-CEM-LAB' })
+    const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
+    expect((await form.findByTestId(TESTIDS.e3.workPackageError)).textContent).toContain('تعذّر تحميل حزم العمل')
+    expect(form.queryByTestId(TESTIDS.e3.workPackageHint)).toBeNull()
+  })
+
   it('clears the selected package when the create form site changes and posts null', async () => {
     serveSeededState()
     serve('GET', /^\/api\/sites(?:\?|$)/, { body: listOf([
       { id: CEM, code: 'CEM', name_ar: SITE_NAME_AR, client_id: CEM_CLIENT },
       { id: OTHER_SITE, code: 'OTHER', name_ar: 'الموقع الآخر', client_id: OTHER_CLIENT },
     ]) })
-    serve('GET', /^\/api\/work-packages(?:\?|$)/, { body: listOf([
-      { id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null, po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z' },
-      { id: OTHER_WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: OTHER_CLIENT, client_name_ar: 'العميل الآخر', commercial_contract_id: 'CC-OTHER', commercial_contract_code: 'عقد آخر', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null, po_number: null, name: 'حزمة أخرى', name_ar: 'حزمة أخرى', valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z' },
-    ]) })
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, (match) => {
+      const site = new URL(match.input ?? '', 'http://test').searchParams.get('site_id')
+      return { body: listOf(site === OTHER_SITE ? [{
+        id: OTHER_WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: OTHER_CLIENT, client_name_ar: 'العميل الآخر', commercial_contract_id: 'CC-OTHER', commercial_contract_code: 'عقد آخر', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null, po_number: null, name: 'حزمة أخرى', name_ar: 'حزمة أخرى', valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }] : [{
+        id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: null, po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: null, status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }]) }
+    })
     serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
     mount(`?person=${ZAID}`)
     await seededRows()
@@ -950,6 +974,7 @@ describe('adding a third contract', () => {
     await fillThirdContract({ department: 'DP-CEM-LAB' })
     const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
     const packageSelect = form.getByTestId(TESTIDS.e3.workPackage) as HTMLSelectElement
+    await waitFor(() => expect([...packageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
     fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
     expect(packageSelect.value).toBe(WORK_PACKAGE)
     setControl(/^الموقع/, OTHER_SITE)
@@ -965,9 +990,12 @@ describe('adding a third contract', () => {
 
   it('clears the selected package when the create effective date makes it unavailable and posts null', async () => {
     serveSeededState()
-    serve('GET', /^\/api\/work-packages(?:\?|$)/, { body: listOf([{
-      id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: '2026-06-01', po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: '2026-06-01', status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
-    }]) })
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, (match) => {
+      const date = new URL(match.input ?? '', 'http://test').searchParams.get('effective_from') ?? ''
+      return { body: listOf(date < '2026-06-01' ? [{
+        id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: '2026-06-01', po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: '2026-06-01', status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
+      }] : []) }
+    })
     serve('POST', CONTRACTS_PATH, { body: { contract: third, warnings: [] } })
     mount(`?person=${ZAID}`)
     await seededRows()
@@ -975,6 +1003,7 @@ describe('adding a third contract', () => {
     await fillThirdContract({ department: 'DP-CEM-LAB' })
     const form = within(screen.getByTestId(TESTIDS.e3.addDialog))
     const packageSelect = form.getByTestId(TESTIDS.e3.workPackage) as HTMLSelectElement
+    await waitFor(() => expect([...packageSelect.options].some((option) => option.value === WORK_PACKAGE)).toBe(true))
     fireEvent.change(packageSelect, { target: { value: WORK_PACKAGE } })
     fireEvent.change(form.getByTestId(TESTIDS.e3.effectiveFrom), { target: { value: '2026-07-01' } })
     clickButton(/تثبيت/)
@@ -1464,9 +1493,7 @@ describe('amending a rate', () => {
   it('shows and inherits a current package outside the successor choices', async () => {
     serveSeededState()
     serve('GET', CONTRACTS_PATH, { body: listOf([packing, suctionWithPackage]) })
-    serve('GET', /^\/api\/work-packages(?:\?|$)/, { body: listOf([{
-      id: WORK_PACKAGE, legal_entity_id: 'LE-1', client_id: CEM_CLIENT, client_name_ar: 'عميل الإسمنت', commercial_contract_id: 'CC-CEM', commercial_contract_code: 'عقد الإسمنت', commercial_contract_valid_from: '2026-01-01', commercial_contract_valid_to: '2026-04-01', po_number: null, name: 'حزمة الصيانة', name_ar: 'حزمة الصيانة', valid_from: '2026-01-01', valid_to: '2026-04-01', status: 'active', budget: null, created_by: null, created_at: '2026-01-01T00:00:00.000Z',
-    }]) })
+    serve('GET', /^\/api\/employment-contracts\/work-package-options(?:\?|$)/, { body: { rows: [] } })
     serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
       body: { closed: closedDaily, successor: successorDaily, warnings: [] },
     })

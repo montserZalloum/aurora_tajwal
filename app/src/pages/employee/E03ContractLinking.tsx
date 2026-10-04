@@ -23,12 +23,12 @@ import { PAY_RATE_KINDS, type PayRateKind } from '@tajwal/contracts'
 import {
   PAY_RATE_KIND_AR,
   useAmendContract, useAmendContractAllowance, useCloseContract, useContractAllowances,
-  useContracts, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
+  useContracts, useContractWorkPackageOptions, useCreateContract, useCreateContractAllowance, useEndContractAllowance,
   useExemptConflicts, usePerson, useReasonCodes, useSetPrimaryContract,
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
   type EmploymentContractRow,
 } from '../../api/identity'
-import { useAllDepartments, useSites, useWorkPackages } from '../../api/org'
+import { useAllDepartments, useSites } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
 import { useMe } from '../../api/auth'
@@ -183,12 +183,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [addForm, setAddForm] = useState<AddForm | null>(null)
   const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
   const sites = useSites()
-  const addSite = (sites.data?.rows ?? []).find((site) => site.id === addForm?.site_id)
-  const addPackages = useWorkPackages({ ...(addSite?.client_id ? { client: addSite.client_id } : {}), status: 'active', page: 1, limit: 500 })
+  const addPackages = useContractWorkPackageOptions(addForm?.site_id, addForm?.effective_from)
   const departments = useAllDepartments({ asOf })
   const jobTitles = useJobTitles()
-  const amendSite = (sites.data?.rows ?? []).find((site) => site.id === amendForm?.contract.site_id)
-  const amendPackages = useWorkPackages({ ...(amendSite?.client_id ? { client: amendSite.client_id } : {}), status: 'active', page: 1, limit: 500 })
+  const amendPackages = useContractWorkPackageOptions(amendForm?.contract.site_id, amendForm?.effective_from)
   const tags = useTags()
 
   const createContract = useCreateContract(personId)
@@ -246,17 +244,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => (jobTitles.data?.rows ?? []).map((jobTitle) => ({ value: jobTitle.id, label: jobTitle.name_ar, hint: jobTitle.code })),
     [jobTitles.data],
   )
-  const packageOptions = (rows: NonNullable<typeof addPackages.data>['rows'], clientId: string | undefined, date: string): SearchSelectOption[] => rows
-    .filter((item) => item.client_id === clientId && item.status === 'active'
-      && !!item.commercial_contract_id && item.valid_from <= date
-      && (item.valid_to === null || date < item.valid_to)
-      && !!item.commercial_contract_valid_from && item.commercial_contract_valid_from <= date
-      && (item.commercial_contract_valid_to === null || item.commercial_contract_valid_to === undefined || date < item.commercial_contract_valid_to))
-    .map((item) => ({ value: item.id, label: item.name_ar ?? item.name,
-      hint: [item.client_name_ar, item.commercial_contract_code].filter(Boolean).join(' · ') }))
-  const amendPackageChoices = amendForm
-    ? packageOptions(amendPackages.data?.rows ?? [], amendSite?.client_id, amendForm.effective_from)
-    : []
+  const addPackageChoices: SearchSelectOption[] = (addPackages.data?.rows ?? []).map((item) => ({
+    value: item.id, label: item.name_ar,
+    hint: [item.client_name_ar, item.commercial_contract_code].filter(Boolean).join(' · '),
+  }))
+  const amendPackageChoices: SearchSelectOption[] = (amendPackages.data?.rows ?? []).map((item) => ({
+    value: item.id, label: item.name_ar,
+    hint: [item.client_name_ar, item.commercial_contract_code].filter(Boolean).join(' · '),
+  }))
   const inheritedPackageId = amendForm?.contract.work_package_id ?? null
   const inheritedPackageChoice = inheritedPackageId
     ? amendPackageChoices.find((option) => option.value === inheritedPackageId)
@@ -268,6 +263,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         amendForm.contract.work_package_commercial_contract_name,
       ].filter(Boolean).join(' · ') || 'حزمة عمل'
     : ''
+
+  useEffect(() => {
+    if (!addForm?.work_package_id || !addPackages.data) return
+    if (addPackages.data.rows.some((row) => row.id === addForm.work_package_id)) return
+    setAddForm((current) => current?.work_package_id === addForm.work_package_id
+      ? { ...current, work_package_id: '' }
+      : current)
+  }, [addForm?.work_package_id, addPackages.data])
   const tagNames = useMemo(
     () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
     [tags.data],
@@ -330,7 +333,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     setAddAllowanceReasonMissing(false)
     createContract.mutate(
-      toCreateBody(addForm),
+      toCreateBody({
+        ...addForm,
+        work_package_id: addPackages.data?.rows.some((row) => row.id === addForm.work_package_id)
+          ? addForm.work_package_id
+          : '',
+      }),
       {
         onSuccess: (result) => {
           setWarnings(result.warnings ?? [])
@@ -977,11 +985,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Select data-testid={TESTIDS.e3.workPackage} value={addForm.work_package_id}
                 onChange={(e) => setAddForm({ ...addForm, work_package_id: e.target.value })}>
                 <option value="">بدون حزمة عمل</option>
-                {packageOptions(addPackages.data?.rows ?? [], addSite?.client_id, addForm.effective_from).map((option) => (
+                {addPackageChoices.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}{option.hint ? ` · ${option.hint}` : ''}</option>
                 ))}
               </Select>
-              {!addForm.work_package_id && <span data-testid={TESTIDS.e3.workPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
+              {addPackages.isError
+                ? <span data-testid={TESTIDS.e3.workPackageError} className="block text-[10px] text-red-600">تعذّر تحميل حزم العمل</span>
+                : !addForm.work_package_id && <span data-testid={TESTIDS.e3.workPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
             </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1063,15 +1073,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   value={addForm.effective_from}
                   onChange={(e) => {
                     const effective_from = e.target.value
-                    const packageStillOffered = packageOptions(
-                      addPackages.data?.rows ?? [],
-                      addSite?.client_id,
-                      effective_from,
-                    ).some((option) => option.value === addForm.work_package_id)
                     setAddForm({
                       ...addForm,
                       effective_from,
-                      work_package_id: packageStillOffered ? addForm.work_package_id : '',
                     })
                   }}
                   aria-invalid={addDateInvalid ? 'true' : undefined}
@@ -1287,7 +1291,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   <option key={option.value} value={option.value}>{option.label}{option.hint ? ` · ${option.hint}` : ''}</option>
                 ))}
               </Select>
-              {!amendForm.work_package_id && <span data-testid={TESTIDS.e3.amendWorkPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
+              {amendPackages.isError
+                ? <span data-testid={TESTIDS.e3.amendWorkPackageError} className="block text-[10px] text-red-600">تعذّر تحميل حزم العمل</span>
+                : !amendForm.work_package_id && <span data-testid={TESTIDS.e3.amendWorkPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
             </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
