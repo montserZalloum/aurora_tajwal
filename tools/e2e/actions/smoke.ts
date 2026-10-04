@@ -26,6 +26,7 @@ import * as a8 from './a8.js'
 import * as a11 from './a11.js'
 import * as a1 from './a1.js'
 import * as a2 from './a2.js'
+import * as a3 from './a3.js'
 import * as a4 from './a4.js'
 import * as a5 from './a5.js'
 import * as a6 from './a6.js'
@@ -74,7 +75,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e3-work-package-hr-gate', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -168,6 +169,55 @@ const cases: Record<string, () => Promise<void>> = {
       } else process.stdout.write('SKIP a2.createDepartment reason=smoke department already exists\n')
     }
     finally { await closeContext(admin) }
+  },
+  'a3-work-package': async () => {
+    const gatePath = path.join(config.runDir, 'data/billing-config-gate.json')
+    if (!existsSync(gatePath)) throw new HarnessError('CONFIGURATION', 'R04 A-3 smoke needs the A-1/A-4 billing setup gate.')
+    const gate = JSON.parse(readFileSync(gatePath, 'utf8')) as {
+      readback?: {
+        priceList?: { code?: string }
+        successor?: { id?: string; code?: string; validFrom?: string }
+      }
+    }
+    const successor = gate.readback?.successor
+    const priceListCode = gate.readback?.priceList?.code
+    if (!successor?.id || !successor.code || !successor.validFrom || !priceListCode) {
+      throw new HarnessError('CONFIGURATION', 'R04 A-3 smoke found incomplete A-1/A-4 successor evidence.')
+    }
+    const packageName = 'QA Phosphate July Work Package R04B'
+    const existingSql = `SELECT json_build_object('id',wp.id,'status',wp.status,'validFrom',wp.valid_from,'validTo',wp.valid_to)
+      FROM work_package wp WHERE wp.commercial_contract_id='${successor.id}' AND wp.name='${packageName}' LIMIT 1`
+    let existingRaw = readonlyQuery(existingSql, { name: 'smoke-a3-existing-r04b-package', config }).result.trim()
+    let actionStatus: number | 'already-exists' = 'already-exists'
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(owner, 'U-140', config)
+      if (!existingRaw) {
+        const created = await a3.createWorkPackage(ownerPage, {
+          clientCode: 'CL-02', commercialContractCode: successor.code,
+          commercialContractValidFrom: successor.validFrom, name: packageName,
+          poNumber: 'QA-PHX-R04B-JUL-01', validFrom: '2026-07-01', validTo: '2026-08-01', status: 'active',
+        }, { config, evidence: 'full', evidenceKey: 'r04-a3-july-work-package' })
+        actionStatus = created.status
+        if (created.status < 200 || created.status >= 300) throw new Error(`A-3 work-package action returned HTTP ${created.status}.`)
+        existingRaw = readonlyQuery(existingSql, { name: 'smoke-a3-created-r04b-package', config }).result.trim()
+      } else process.stdout.write('SKIP a3.createWorkPackage reason=R04B July package already exists\n')
+    } finally { await closeContext(owner) }
+    if (!existingRaw) throw new Error('A-3 work-package action has no matching database read-back.')
+    const packageRow = JSON.parse(existingRaw) as { id: string; status: string; validFrom: string; validTo: string }
+    if (packageRow.status !== 'active' || packageRow.validFrom !== '2026-07-01' || packageRow.validTo !== '2026-08-01') {
+      throw new Error(`A-3 work-package read-back differs from the July fixture: ${JSON.stringify(packageRow)}`)
+    }
+    const linkedRaw = readonlyQuery(`SELECT json_build_object('database',current_database(),'clientCode',cl.code,'commercialContractCode',cc.code,'commercialValidFrom',cc.valid_from,'priceListCode',pl.code,'workPackage',wp.name,'status',wp.status,'validFrom',wp.valid_from,'validTo',wp.valid_to)
+      FROM work_package wp JOIN client cl ON cl.id=wp.client_id JOIN commercial_contract cc ON cc.id=wp.commercial_contract_id LEFT JOIN price_list pl ON pl.id=cc.price_list_id
+      WHERE wp.id='${packageRow.id}'`, { name: 'smoke-a3-r04b-package-commercial-readback', config }).result.trim()
+    const linked = JSON.parse(linkedRaw) as { database: string; clientCode: string; commercialContractCode: string; commercialValidFrom: string; priceListCode: string; workPackage: string; status: string; validFrom: string; validTo: string }
+    if (linked.clientCode !== 'CL-02' || linked.commercialContractCode !== successor.code || linked.commercialValidFrom !== successor.validFrom || linked.priceListCode !== priceListCode) {
+      throw new Error(`A-3 package is not attached to the A-1 successor/A-4 price list: ${JSON.stringify(linked)}`)
+    }
+    const safe = { actor: 'U-140/project_manager', action: 'a3.createWorkPackage', status: actionStatus, readback: linked }
+    writeFileSync(path.join(config.runDir, 'data/action-smoke-a3-work-package.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+    process.stdout.write('PASS a3-work-package active July package is attached to the A-1 successor and A-4 list\n')
   },
   a4: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
@@ -642,14 +692,95 @@ FROM person WHERE id='${C1.id}'`
     const personRaw = readonlyQuery("SELECT json_build_object('id',p.id) FROM person p WHERE p.name_ar='موظف اختبار QA-E04' ORDER BY p.created_at DESC LIMIT 1", { name: 'smoke-e3-work-package-person', config }).result.trim()
     if (!personRaw) throw new Error('E-3 work-package smoke could not find the approved QA-E04 alias')
     const personId = (JSON.parse(personRaw) as { id: string }).id
-    const hr = await createContext(browser, { config, userId: 'QA-R03-ONBOARD-APP' })
+    const targetRaw = readonlyQuery(`SELECT json_build_object('id',ec.id) FROM employment_contract ec
+      WHERE ec.person_id='${personId}' AND ec.effective_from <= DATE '2026-07-02'
+        AND (ec.effective_to IS NULL OR ec.effective_to > DATE '2026-07-02') ORDER BY ec.effective_from DESC LIMIT 1`, { name: 'smoke-e3-work-package-target-contract', config }).result.trim()
+    if (!targetRaw) throw new Error('E-3 work-package smoke could not find a contract active on 2026-07-02')
+    const contractId = (JSON.parse(targetRaw) as { id: string }).id
+    const hr = await createContext(browser, { config, userId: 'U-140' })
+    let createOptions: string[] = []
     try {
-      const hrPage = await loginAs(hr, 'QA-R03-ONBOARD-APP', config)
-      const picker = await e3.inspectWorkPackagePicker(hrPage, { person: 'QA-E04', personId }, { config })
-      if (!picker.options.some((label) => label.includes('بدون حزمة عمل'))) throw new Error('E-3 work-package picker has no empty option')
-      if (!picker.emptyHint?.includes('بدون حزمة عمل لن يُفوتر هذا العقد')) throw new Error('E-3 work-package empty-state billing hint is missing')
-      process.stdout.write('PASS e3-work-package create picker exposes named packages and the empty billing hint\n')
+      const ownerPage = await loginAs(hr, 'U-140', config)
+      const createPicker = await e3.inspectWorkPackagePicker(ownerPage, {
+        person: 'QA-E04', personId, site: 'QA Phosphate R04 Site', effectiveFrom: '2026-07-02',
+        expectedWorkPackage: 'QA Phosphate July Work Package R04B',
+      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-create-work-package-selector' })
+      if (!createPicker.options.some((label) => label.includes('QA Phosphate July Work Package R04B'))) throw new Error('E-3 create selector did not expose the July package')
+      if (!createPicker.options.some((label) => label.includes('بدون حزمة عمل'))) throw new Error('E-3 create picker has no empty option')
+      if (!createPicker.emptyHint?.includes('بدون حزمة عمل لن يُفوتر هذا العقد')) throw new Error('E-3 empty-state billing hint is missing')
+      createOptions = createPicker.options
     } finally { await closeContext(hr) }
+    const hrSuccessor = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(hrSuccessor, 'U-140', config)
+      const successorPicker = await e3.inspectAmendWorkPackagePicker(ownerPage, {
+        person: 'QA-E04', personId, contract: contractId, asOf: '2026-07-02', effectiveFrom: '2026-07-03',
+        expectedWorkPackage: 'QA Phosphate July Work Package R04B',
+      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-successor-work-package-selector' })
+      if (!successorPicker.options.some((label) => label.includes('QA Phosphate July Work Package R04B'))) throw new Error('E-3 successor selector did not expose the July package')
+      if (!successorPicker.selectedWorkPackage?.includes('QA Phosphate July Work Package R04B')) throw new Error('E-3 successor selector did not select the inherited July package')
+      const safe = { actor: 'U-140/project_manager', person: 'QA-E04', effectiveFrom: '2026-07-03', createOptions, successorOptions: successorPicker.options, selectedSuccessorWorkPackage: successorPicker.selectedWorkPackage }
+      writeFileSync(path.join(config.runDir, 'data/action-smoke-e3-work-package.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write('PASS e3-work-package project-manager create and successor selectors expose the active July package\n')
+    } finally { await closeContext(hrSuccessor) }
+  },
+  'e3-work-package-hr-gate': async () => {
+    const personRaw = readonlyQuery("SELECT json_build_object('id',p.id) FROM person p WHERE p.name_ar='موظف اختبار QA-E04' ORDER BY p.created_at DESC LIMIT 1", { name: 'smoke-e3-hr-package-person', config }).result.trim()
+    if (!personRaw) throw new Error('E-3 HR package gate could not find QA-E04')
+    const personId = (JSON.parse(personRaw) as { id: string }).id
+    const targetRaw = readonlyQuery(`SELECT json_build_object('id',ec.id) FROM employment_contract ec
+      WHERE ec.person_id='${personId}' AND ec.effective_from <= DATE '2026-07-02'
+        AND (ec.effective_to IS NULL OR ec.effective_to > DATE '2026-07-02') ORDER BY ec.effective_from DESC LIMIT 1`, { name: 'smoke-e3-hr-package-target-contract', config }).result.trim()
+    if (!targetRaw) throw new Error('E-3 HR package gate could not find a contract active on 2026-07-02')
+    const contractId = (JSON.parse(targetRaw) as { id: string }).id
+    const clientId = readonlyQuery("SELECT id FROM client WHERE code='CL-02'", { name: 'smoke-e3-hr-package-client', config }).result.trim()
+    if (!clientId) throw new Error('E-3 HR package gate could not find client CL-02')
+    const readPackageList = (ownerPage: import('playwright-core').Page) => ownerPage.waitForResponse(async response => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET' && url.pathname === '/api/work-packages'
+        && url.searchParams.get('client') === clientId && url.searchParams.get('status') === 'active'
+    }, { timeout: 12000 }).then(async response => {
+      const body = await response.json().catch(() => null) as Record<string, unknown> | null
+      return {
+        status: response.status(),
+        code: body?.code ?? body?.error ?? null,
+        message: body?.message ?? null,
+        messageAr: body?.message_ar ?? body?.messageAr ?? null,
+        rowCount: Array.isArray(body?.rows) ? body.rows.length : null,
+      }
+    })
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    let createRead: Awaited<ReturnType<typeof readPackageList>> | null = null
+    let createOptions: string[] = []
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const readPromise = readPackageList(hrPage)
+      const picker = await e3.inspectWorkPackagePicker(hrPage, {
+        person: 'QA-E04', personId, site: 'QA Phosphate R04 Site', effectiveFrom: '2026-07-02',
+      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-hr-create-package-selector-refusal' })
+      createOptions = picker.options
+      createRead = await readPromise
+    } finally { await closeContext(hr) }
+    const hrSuccessor = await createContext(browser, { config, userId: 'U-133' })
+    let successorRead: Awaited<ReturnType<typeof readPackageList>> | null = null
+    let successorOptions: string[] = []
+    try {
+      const hrPage = await loginAs(hrSuccessor, 'U-133', config)
+      const readPromise = readPackageList(hrPage)
+      const picker = await e3.inspectAmendWorkPackagePicker(hrPage, {
+        person: 'QA-E04', personId, contract: contractId, asOf: '2026-07-02', effectiveFrom: '2026-07-03',
+      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-hr-successor-package-selector-refusal' })
+      successorOptions = picker.options
+      successorRead = await readPromise
+    } finally { await closeContext(hrSuccessor) }
+    const safe = { actor: 'U-133/hr', expectedPermission: 'org.work_package.read', observed: { createRead, createOptions, successorRead, successorOptions } }
+    writeFileSync(path.join(config.runDir, 'data/e3-work-package-hr-role-gate.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+    const successorPackageOptions = successorOptions.filter(label => label.includes('QA Phosphate July Work Package R04B'))
+    const onlyInheritedSuccessorPackage = successorPackageOptions.every(label => label.includes('(الحالية — غير متاحة للاختيار الجديد)'))
+    if (createRead?.status !== 403 || successorRead?.status !== 403 || createOptions.some(label => label.includes('QA Phosphate July Work Package R04B')) || !onlyInheritedSuccessorPackage) {
+      throw new Error(`E-3 HR package permission result differed from the expected denial: ${JSON.stringify(safe)}`)
+    }
+    process.stdout.write('PASS e3-work-package-hr-gate cleanly reproduced the HR package-read denial in both selectors (403)\n')
   },
   'r03-roster': async () => {
     const invitedPasswordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE
@@ -888,7 +1019,16 @@ FROM person WHERE id='${C1.id}'`
     const owner = await createContext(browser, { config, userId: actorLogin })
     try {
       const ownerPage = await loginAs(owner, actorLogin, config)
-      const result = await t1.createManualEntry(ownerPage, fixture, { config, evidence: 'full', evidenceKey: 'R04-T1-segment-create-before-import' })
+      const targetContractRaw = readonlyQuery(
+        `SELECT ec.id FROM employment_contract ec JOIN person p ON p.id=ec.person_id
+         WHERE p.master_job_number='${fixture.alias}' AND ec.effective_from <= DATE '${fixture.date}'
+           AND (ec.effective_to IS NULL OR ec.effective_to > DATE '${fixture.date}')
+         ORDER BY ec.effective_from DESC LIMIT 1`,
+        { name: 'r04-t1-segment-create-target-contract', config },
+      ).result.trim()
+      if (!targetContractRaw) throw new HarnessError('CONFIGURATION', 'T-1 segment smoke could not identify an effective contract for its configured day.')
+      const contractId = targetContractRaw
+      const result = await t1.createManualEntry(ownerPage, { ...fixture, contractId }, { config, evidence: 'full', evidenceKey: 'R04-T1-segment-create-before-import' })
       const readbackRaw = readonlyQuery(
         `SELECT json_build_object('database',current_database(),'recordId',ar.id,'pairId',pp.id,'origin',pp.origin,'sourceFlag',ar.source_flag,'inAt',pp.in_at,'outAt',pp.out_at,'seconds',extract(epoch FROM (pp.out_at-pp.in_at))::integer)
          FROM attendance_record ar JOIN person p ON p.id=ar.person_id JOIN punch_pair pp ON pp.id=ar.punch_pair_id
@@ -899,6 +1039,36 @@ FROM person WHERE id='${C1.id}'`
       if (!readbackRaw) throw new Error('T-1 create smoke did not read back a supervisor-typed segment.')
       const safe = { actor: actorLogin, httpStatus: result.status, readback: JSON.parse(readbackRaw) }
       writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-segment-create.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  't1-out-of-roster': async () => {
+    if (config.expectedDb !== 'tajwal_qa_e2e_r04b') throw new HarnessError('CONFIGURATION', 'R04 T-2 out-of-roster smoke requires the dedicated R04b replay database.')
+    const owner = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(owner, 'U-140', config)
+      const fixture = {
+        alias: 'QA-E03', date: '2026-07-13',
+        siteName: 'QA Phosphate R04 Site', departmentName: 'QA Phosphate R04 Operations',
+      }
+      const result = await t1.acceptOutOfRosterViaDailySheet(ownerPage, fixture, {
+        config, evidence: 'shot', evidenceKey: 'R04-T2-out-of-roster-accepted',
+      })
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'recordId',ar.id,'contractId',ar.employment_contract_id,
+           'entryDate',ar.entry_date,'outOfRoster',ar.out_of_roster,'acceptedBy',ar.out_of_roster_accepted_by,
+           'acceptedAt',ar.out_of_roster_accepted_at,'deviceSeconds',ar.device_seconds)
+         FROM attendance_record ar JOIN person p ON p.id=ar.person_id
+         WHERE p.name_ar='موظف اختبار QA-E03' AND ar.entry_date=DATE '2026-07-13' AND ar.out_of_roster
+         ORDER BY ar.created_at DESC LIMIT 1`,
+        { name: 'r04-t2-out-of-roster-acceptance-readback', config },
+      ).result.trim()
+      const readback = readbackRaw ? JSON.parse(readbackRaw) as { database: string; recordId: string; contractId: string; outOfRoster: boolean; acceptedBy: string | null; acceptedAt: string | null } : null
+      if (result.status < 200 || result.status >= 300 || !result.acceptedVisible || !readback?.acceptedAt || readback.contractId !== result.contractId) {
+        throw new Error(`R04 T-2 out-of-roster acceptance did not persist on its enabled contract row: ${JSON.stringify({ result, readback })}`)
+      }
+      const safe = { actor: 'U-140/project_manager', fixture, httpStatus: result.status, acceptedVisible: result.acceptedVisible, resolvedContractId: result.contractId, readback }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-out-of-roster.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
       process.stdout.write(`${JSON.stringify(safe)}\n`)
     } finally { await closeContext(owner) }
   },
@@ -1000,7 +1170,7 @@ FROM person WHERE id='${C1.id}'`
       if (readback.kind !== 'segment_conflict' || readback.queueStatus !== 'resolved' || readback.resolution !== fixture.resolution || readback.heldBy !== null) {
         throw new Error(`T-6 conflict resolution readback mismatch: ${readbackRaw}`)
       }
-      const safe = { actor: 'U-140', fixture, result, readback }
+      const safe = { database: config.expectedDb, actor: 'U-140/project_manager', fixture, result, readback }
       writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t6-conflict-resolution.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
       process.stdout.write(`${JSON.stringify(safe)}\n`)
     } finally { await closeContext(supervisor) }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import {
   PackageOpen, Plus, Search, Wallet, TrendingDown, ClipboardList, RefreshCcw, AlertTriangle, CheckCircle2,
 } from 'lucide-react'
@@ -354,7 +355,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </span>
           )}
           {canCreate && (
-            <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewPackage}>
+            <Button data-testid={TESTIDS.a3.create} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openNewPackage}>
               حزمة عمل جديدة
             </Button>
           )}
@@ -549,12 +550,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
       {/* ── creating a package (org.work_package.create — narrower than the route's own permission) ── */}
       <Modal
+        data-testid={TESTIDS.a3.dialog}
         open={newOpen} onClose={() => setNewOpen(false)}
         title="حزمة عمل جديدة" icon={<Plus className="w-4 h-4" />} refId="FR-BIL-9"
         footer={
           <>
             <Button variant="ghost" onClick={() => setNewOpen(false)}>إلغاء</Button>
             <Button
+              data-testid={TESTIDS.a3.submit}
               variant="primary" icon={<Plus className="w-3.5 h-3.5" />}
               onClick={submitNewPackage} disabled={createPackage.isPending}
             >
@@ -571,6 +574,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="العميل" required error={wFieldErrors['client_id']}>
             <Select
+              data-testid={TESTIDS.a3.client}
               value={wClientId}
               onChange={(e) => {
                 setWClientId(e.target.value)
@@ -593,6 +597,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               : 'اختياري — تسوية تتجاوز كياناً واحداً لا تُعلَّق على عقد بعينه'}
           >
             <Select
+              data-testid={TESTIDS.a3.contract}
               value={wContractId} onChange={(e) => setWContractId(e.target.value)}
               disabled={wClientId === ''}
             >
@@ -607,22 +612,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             </Select>
           </Field>
           <Field label="اسم حزمة العمل" required error={wFieldErrors['name']}>
-            <Input value={wName} onChange={(e) => setWName(e.target.value)} />
+            <Input data-testid={TESTIDS.a3.name} value={wName} onChange={(e) => setWName(e.target.value)} />
           </Field>
           <Field label="رقم أمر الشراء" error={wFieldErrors['po_number']} hint="الرقم الذي أصدره العميل — يُترك فارغاً إن لم يُصدر">
-            <Input numeric value={wPoNumber} onChange={(e) => setWPoNumber(e.target.value)} />
+            <Input data-testid={TESTIDS.a3.poNumber} numeric value={wPoNumber} onChange={(e) => setWPoNumber(e.target.value)} />
           </Field>
           <Field label="تاريخ البداية" required error={wFieldErrors['valid_from']}>
-            <Input type="date" numeric value={wValidFrom} onChange={(e) => setWValidFrom(e.target.value)} />
+            <Input data-testid={TESTIDS.a3.validFrom} type="date" numeric value={wValidFrom} onChange={(e) => setWValidFrom(e.target.value)} />
           </Field>
           <Field label="تاريخ النهاية" error={wFieldErrors['valid_to']} hint="يُترك فارغاً للحزمة المستمرة">
-            <Input type="date" numeric value={wValidTo} onChange={(e) => setWValidTo(e.target.value)} />
+            <Input data-testid={TESTIDS.a3.validTo} type="date" numeric value={wValidTo} onChange={(e) => setWValidTo(e.target.value)} />
           </Field>
           <Field label="سقف الميزانية" error={wFieldErrors['budget']} hint="بالدينار، حتى أربع منازل عشرية — يُترك فارغاً إن لم يُتفق على سقف">
-            <Input numeric value={wBudget} onChange={(e) => setWBudget(e.target.value)} placeholder="85000" />
+            <Input data-testid={TESTIDS.a3.budget} numeric value={wBudget} onChange={(e) => setWBudget(e.target.value)} placeholder="85000" />
           </Field>
           <Field label="الحالة الابتدائية">
-            <Select value={wStatus} onChange={(e) => setWStatus(e.target.value as WorkPackageStatus)}>
+            <Select data-testid={TESTIDS.a3.status} value={wStatus} onChange={(e) => setWStatus(e.target.value as WorkPackageStatus)}>
               {WORK_PACKAGE_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL_AR[s]}</option>)}
             </Select>
           </Field>

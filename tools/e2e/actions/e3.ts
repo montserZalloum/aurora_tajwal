@@ -39,15 +39,41 @@ export async function readContracts(page: ActionPage, input: PersonKey & { asOf?
   })
 }
 /** Opens E-3's create dialog and returns the package labels/hint without writing a contract. */
-export async function inspectWorkPackagePicker(page: ActionPage, input: PersonKey, opts: ActionOptions = {}) {
+export async function inspectWorkPackagePicker(page: ActionPage, input: PersonKey & { site?: string; effectiveFrom?: string; expectedWorkPackage?: string }, opts: ActionOptions = {}) {
   return action(page, 'inspectWorkPackagePicker', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
     await form.getByTestId('e3-work-package').waitFor({ state: 'visible' })
+    if (input.site) await chooseSearchableField(form.getByTestId('e3-site'), input.site)
+    if (input.effectiveFrom) await form.getByTestId('e3-effective-from').fill(input.effectiveFrom)
+    if (input.expectedWorkPackage) {
+      await form.getByTestId('e3-work-package').locator('option').filter({ hasText: input.expectedWorkPackage }).waitFor({ state: 'attached' })
+    }
     return {
       options: await form.getByTestId('e3-work-package').locator('option').allTextContents(),
       emptyHint: await form.getByTestId('e3-work-package-hint').textContent(),
+    }
+  })
+}
+/** Opens an existing contract's successor form and returns the date-filtered package choices without writing. */
+export async function inspectAmendWorkPackagePicker(page: ActionPage, input: PersonKey & { contract: string; effectiveFrom: string; asOf?: string; expectedWorkPackage?: string }, opts: ActionOptions = {}) {
+  return action(page, 'inspectAmendWorkPackagePicker', opts, async () => {
+    await enter(page, input, opts)
+    if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
+    await page.getByTestId('e3-amend').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
+    const form = page.getByTestId('dialog-amend-contract')
+    await form.waitFor({ state: 'visible' })
+    await form.getByTestId('e3-amend-effective-from').fill(input.effectiveFrom)
+    const selector = form.getByTestId('e3-amend-work-package')
+    if (input.expectedWorkPackage) {
+      await selector.locator('option').filter({ hasText: input.expectedWorkPackage }).waitFor({ state: 'attached' })
+    }
+    const hint = form.getByTestId('e3-amend-work-package-hint')
+    return {
+      options: await selector.locator('option').allTextContents(),
+      selectedWorkPackage: await selector.locator('option:checked').textContent(),
+      emptyHint: await hint.count() ? await hint.textContent() : null,
     }
   })
 }

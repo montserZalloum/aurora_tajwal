@@ -1,7 +1,7 @@
 import {clickAndWaitForApi,pressAndWaitForApi,gotoScreen,HarnessError,loadConfig,ProductError,step} from '../index.js'
 import type {ActionOptions,ActionPage} from './types.js'
 
-export async function openPersonDay(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string},opts:ActionOptions={}):Promise<{contractId:string;cellText:string;recordId:string|null;gridCell:unknown}> {
+export async function openPersonDay(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;contractId?:string},opts:ActionOptions={}):Promise<{contractId:string;cellText:string;recordId:string|null;gridCell:unknown}> {
   await gotoScreen(page,'T-1',{}, {config:opts.config})
   const site=page.getByTestId('t1-site')
   await page.waitForFunction(name=>[...document.querySelectorAll('[data-testid="t1-site"] option')].some(x=>x.textContent?.includes(name)),input.siteName)
@@ -25,7 +25,10 @@ export async function openPersonDay(page:ActionPage,input:{alias:string;date:str
   if(r.status()!==200)throw new ProductError('API_NON_2XX',`T-1 grid HTTP ${r.status()}`)
   const grid=await r.json()
   const group=(grid.groups??[]).find((x:any)=>x.name_ar?.includes(input.alias)||String(x.job_no??'')===input.alias)
-  const row=group?.rows?.[0]
+  const groupRows=group?.rows??[]
+  const rows=input.contractId?groupRows.filter((candidate:any)=>candidate.employment_contract_id===input.contractId):groupRows
+  if(!input.contractId&&groupRows.length>1)throw new HarnessError('SELECTOR_AMBIGUOUS',`T-1 has ${groupRows.length} contract rows for ${input.alias} ${input.date}; pass the effective employment contract ID.`)
+  const row=rows.length===1?rows[0]:undefined
   if(!row)throw new HarnessError('SELECTOR_NOT_FOUND',`T-1 contract for ${input.alias} absent`)
   const contractId=row.employment_contract_id as string
   const scroller=page.locator('main div.overflow-auto.relative').first()
@@ -42,7 +45,7 @@ export async function openPersonDay(page:ActionPage,input:{alias:string;date:str
 
 type ManualClockSegment = { clockIn: string; clockOut: string; endsNextDay?: boolean }
 type ManualDayInput = {
-  alias: string; date: string; siteName: string; departmentName: string
+  alias: string; date: string; siteName: string; departmentName: string; contractId?: string
   clockIn?: string; clockOut?: string; segments?: readonly ManualClockSegment[]
   reasonCode: string; note: string
 }
@@ -165,7 +168,7 @@ export async function correctManualEntry(page:ActionPage,input:ManualDayInput,op
 }
 
 /** T-2 is the only shipped positive out-of-roster control; exposed here for T-1/T-4 day workflows in QP-1. */
-export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;acceptedVisible:boolean}> {
+export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;contractId?:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;acceptedVisible:boolean;contractId:string}> {
   const run=async()=>{
     await gotoScreen(page,'T-2',{}, {config:opts.config})
     await page.getByTestId('t2-date').fill(input.date)
@@ -176,14 +179,35 @@ export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alia
       if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 scope ${name} absent`)
       await select.selectOption(value)
     }
-    const row=page.locator('main table tbody tr').filter({hasText:input.alias}).first()
-    await row.waitFor({state:'visible'})
-    const button=row.getByTestId('t2-accept-out-of-roster')
-    if(!await button.count())throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 acceptance control absent for ${input.alias} ${input.date}`)
+    // T-2 refreshes its worker grid asynchronously after the scope filters change.
+    // Wait for the rendered rows before counting alias matches so callers do not
+    // mistake the loading gap for a missing worker.
+    await page.getByTestId('t2-row').first().waitFor({state:'visible',timeout:10000})
+    const matches=page.locator('main table tbody tr').filter({hasText:input.alias})
+    const matchCount=await matches.count()
+    if(!matchCount)throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 worker row absent for ${input.alias} ${input.date}`)
+    const eligible:Array<{row:typeof matches;contractId:string;button:ReturnType<typeof matches.getByTestId>}>=[]
+    const candidates=[]
+    for(let index=0;index<matchCount;index++){
+      const candidate=matches.nth(index)
+      const rowKey=await candidate.getAttribute('data-row-key')??''
+      const contractId=rowKey.split(':').at(-1)??''
+      if(input.contractId&&contractId!==input.contractId)continue
+      const control=candidate.getByTestId('t2-accept-out-of-roster')
+      if(!await control.count())continue
+      const disabled=await control.isDisabled()
+      candidates.push({rowKey,disabled,title:await control.getAttribute('title')})
+      if(!disabled)eligible.push({row:candidate,contractId,button:control})
+    }
+    if(eligible.length!==1){
+      const kind=eligible.length?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND'
+      throw new HarnessError(kind,`Expected one enabled T-2 out-of-roster action for ${input.alias} ${input.date}; enabled=${eligible.length}; candidates=${JSON.stringify(candidates)}`)
+    }
+    const {row,contractId,button}=eligible[0]
     const result=await clickAndWaitForApi(button,{page,method:'POST',urlPattern:/\/api\/attendance\/[^/]+\/accept-out-of-roster$/})
     const acceptedBadge=row.getByText('مقبول',{exact:true})
     await acceptedBadge.waitFor({state:'visible',timeout:8000}).catch(()=>undefined)
-    return{status:result.status,json:result.json,acceptedVisible:await acceptedBadge.isVisible().catch(()=>false)}
+    return{status:result.status,json:result.json,acceptedVisible:await acceptedBadge.isVisible().catch(()=>false),contractId}
   }
   if(!opts.evidence||opts.evidence==='none')return run()
   if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')

@@ -55,6 +55,11 @@ export const TESTIDS = {
     changeProfile: 'a2-change-profile', profileDialog: 'dialog-site-profile', profileSelect: 'a2-profile-select',
     profileReason: 'a2-profile-reason', confirmProfile: 'a2-confirm-profile', cancelProfile: 'a2-cancel-profile',
   },
+  a3: {
+    create: 'a3-create', dialog: 'dialog-a3-create', client: 'a3-client', contract: 'a3-commercial-contract',
+    name: 'a3-name', poNumber: 'a3-po-number', validFrom: 'a3-valid-from', validTo: 'a3-valid-to',
+    budget: 'a3-budget', status: 'a3-status', submit: 'a3-submit',
+  },
   a1: {
     row: 'a1-row', clientSearch: 'a1-client-search', addClient: 'a1-add-client', clientDialog: 'dialog-a1-client',
     clientCode: 'a1-client-code', clientNameAr: 'a1-client-name-ar', clientNameEn: 'a1-client-name-en',

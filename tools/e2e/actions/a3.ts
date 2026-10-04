@@ -1,0 +1,78 @@
+import { clickAndWaitForApi } from '../act.js'
+import { HarnessError } from '../errors.js'
+import { byTestIdOrText, onScreen } from './_ui.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+export type CreateWorkPackageInput = {
+  clientCode: string
+  commercialContractCode: string
+  commercialContractValidFrom: string
+  name: string
+  validFrom: string
+  validTo?: string
+  poNumber?: string
+  budget?: string
+  status?: 'active' | 'completed' | 'suspended'
+}
+
+export async function createWorkPackage(page: ActionPage, input: CreateWorkPackageInput, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-3', 'createWorkPackage', opts, async () => {
+    await byTestIdOrText(page, 'a3-create', 'button', 'حزمة عمل جديدة').click()
+    const dialog = page.getByTestId('dialog-a3-create').or(page.getByRole('dialog', { name: 'حزمة عمل جديدة' })).first()
+    await dialog.waitFor({ state: 'visible' })
+
+    const client = dialog.getByTestId('a3-client').or(dialog.getByLabel('العميل')).first()
+    const clientOption = client.locator('option').filter({ hasText: input.clientCode })
+    await clientOption.first().waitFor({ state: 'attached' })
+    const clientCount = await clientOption.count()
+    if (clientCount !== 1) {
+      throw new HarnessError(clientCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 client option for ${input.clientCode}.`)
+    }
+    const clientId = await clientOption.first().getAttribute('value')
+    if (!clientId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 client ${input.clientCode} has no option value.`)
+    const contractsResponse = page.waitForResponse(response =>
+      response.request().method() === 'GET' && response.url().includes(`/clients/${clientId}/commercial-contracts`),
+    { timeout: 8000 })
+    await client.selectOption(clientId)
+    let contractResponse: { status: number; codes: string[] } | null = null
+    try {
+      const response = await contractsResponse
+      const payload = await response.json().catch(() => null) as { rows?: Array<{ code?: string; valid_from?: string }> } | null
+      contractResponse = {
+        status: response.status(),
+        codes: (payload?.rows ?? []).map(row => `${row.code ?? ''} ${row.valid_from ?? ''}`.trim()),
+      }
+    } catch {
+      contractResponse = null
+    }
+
+    const contract = dialog.getByTestId('a3-commercial-contract').or(dialog.getByLabel('العقد التجاري')).first()
+    const [year, month, day] = input.commercialContractValidFrom.split('-')
+    const visibleFrom = `${day}/${month}/${year}`
+    const contractOption = contract.locator('option')
+      .filter({ hasText: input.commercialContractCode })
+      .filter({ hasText: `من ${visibleFrom}` })
+    try {
+      await contractOption.first().waitFor({ state: 'attached', timeout: 8000 })
+    } catch {
+      const visibleOptions = await contract.locator('option').allTextContents()
+      throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 did not render ${input.commercialContractCode} from ${input.commercialContractValidFrom}; contract GET: ${JSON.stringify(contractResponse)}; visible options: ${JSON.stringify(visibleOptions)}`)
+    }
+    const contractCount = await contractOption.count()
+    if (contractCount !== 1) {
+      throw new HarnessError(contractCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-3 commercial contract ${input.commercialContractCode} from ${input.commercialContractValidFrom}.`)
+    }
+    const contractId = await contractOption.getAttribute('value')
+    if (!contractId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-3 commercial contract ${input.commercialContractCode} has no option value.`)
+    await contract.selectOption(contractId)
+    await dialog.getByTestId('a3-name').or(dialog.getByLabel('اسم حزمة العمل')).first().fill(input.name)
+    if (input.poNumber) await dialog.getByTestId('a3-po-number').or(dialog.getByLabel('رقم أمر الشراء')).first().fill(input.poNumber)
+    await dialog.getByTestId('a3-valid-from').or(dialog.getByLabel('تاريخ البداية')).first().fill(input.validFrom)
+    if (input.validTo) await dialog.getByTestId('a3-valid-to').or(dialog.getByLabel('تاريخ النهاية')).first().fill(input.validTo)
+    if (input.budget) await dialog.getByTestId('a3-budget').or(dialog.getByLabel('سقف الميزانية')).first().fill(input.budget)
+    if (input.status) await dialog.getByTestId('a3-status').or(dialog.getByLabel('الحالة الابتدائية')).first().selectOption(input.status)
+
+    const submit = dialog.getByTestId('a3-submit').or(dialog.getByRole('button', { name: 'حفظ الحزمة' })).first()
+    return clickAndWaitForApi(submit, { page, method: 'POST', urlPattern: '/api/work-packages' })
+  })
+}
