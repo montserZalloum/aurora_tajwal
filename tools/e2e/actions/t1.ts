@@ -1,4 +1,4 @@
-import {clickAndWaitForApi,gotoScreen,HarnessError,loadConfig,ProductError,step} from '../index.js'
+import {clickAndWaitForApi,pressAndWaitForApi,gotoScreen,HarnessError,loadConfig,ProductError,step} from '../index.js'
 import type {ActionOptions,ActionPage} from './types.js'
 
 export async function openPersonDay(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string},opts:ActionOptions={}):Promise<{contractId:string;cellText:string;recordId:string|null;gridCell:unknown}> {
@@ -24,7 +24,7 @@ export async function openPersonDay(page:ActionPage,input:{alias:string;date:str
   await month.selectOption(input.date.slice(0,7));const r=await p
   if(r.status()!==200)throw new ProductError('API_NON_2XX',`T-1 grid HTTP ${r.status()}`)
   const grid=await r.json()
-  const group=(grid.groups??[]).find((x:any)=>x.name_ar?.includes(input.alias))
+  const group=(grid.groups??[]).find((x:any)=>x.name_ar?.includes(input.alias)||String(x.job_no??'')===input.alias)
   const row=group?.rows?.[0]
   if(!row)throw new HarnessError('SELECTOR_NOT_FOUND',`T-1 contract for ${input.alias} absent`)
   const contractId=row.employment_contract_id as string
@@ -40,38 +40,97 @@ export async function openPersonDay(page:ActionPage,input:{alias:string;date:str
   return{contractId,cellText:(await target.innerText()).trim(),recordId:cell?.record_id??null,gridCell:cell}
 }
 
-export async function createManualEntry(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;clockIn:string;clockOut:string;reasonCode:string;note:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
+type ManualClockSegment = { clockIn: string; clockOut: string; endsNextDay?: boolean }
+type ManualDayInput = {
+  alias: string; date: string; siteName: string; departmentName: string
+  clockIn?: string; clockOut?: string; segments?: readonly ManualClockSegment[]
+  reasonCode: string; note: string
+}
+
+function manualSegments(input: ManualDayInput): readonly ManualClockSegment[] {
+  const segments = input.segments ?? (input.clockIn && input.clockOut
+    ? [{ clockIn: input.clockIn, clockOut: input.clockOut }]
+    : [])
+  if (!segments.length) throw new HarnessError('CONFIGURATION', 'T-1 manual entry requires IN and OUT clocks for every segment.')
+  return segments
+}
+
+async function fillSegmentEditor(page: ActionPage, input: ManualDayInput): Promise<void> {
+  const editor = page.getByTestId('t1-edit-popover')
+  const segments = manualSegments(input)
+  const add = editor.getByTestId('t1-segment-add')
+  let rows = editor.getByTestId('t1-segment-row')
+  while (await rows.count() < segments.length) {
+    await add.click()
+    rows = editor.getByTestId('t1-segment-row')
+  }
+  while (await rows.count() > segments.length) {
+    await rows.last().getByTestId('t1-segment-remove').click()
+    rows = editor.getByTestId('t1-segment-row')
+  }
+  for (const [index, segment] of segments.entries()) {
+    const row = rows.nth(index)
+    await row.getByTestId('t1-segment-in').fill(segment.clockIn)
+    await row.getByTestId('t1-segment-out').fill(segment.clockOut)
+    const nextDay = row.getByTestId('t1-segment-next-day')
+    if (segment.endsNextDay && !(await nextDay.isChecked())) await nextDay.check()
+    if (!segment.endsNextDay && await nextDay.isChecked()) await nextDay.uncheck()
+  }
+  const reason = editor.getByTestId('t1-edit-reason')
+  const value = await reason.locator('option').evaluateAll((xs, code) =>
+    xs.find((option) => option.textContent?.includes(code as string))?.getAttribute('value') ?? null,
+    input.reasonCode,
+  )
+  if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `T-1 reason ${input.reasonCode} absent`)
+  await reason.selectOption(value)
+  await editor.getByTestId('t1-edit-note').fill(input.note)
+}
+
+async function saveT1Segments(page: ActionPage, recordId: string | null) {
+  return pressAndWaitForApi(page.getByTestId('t1-edit-popover').getByTestId('t1-segment-out').last(), 'Enter', {
+    page,
+    method: recordId ? 'PUT' : 'POST',
+    urlPattern: recordId ? new RegExp(`/api/attendance/${recordId}/segments(?:\\?|$)`) : /\/api\/attendance\/manual(?:\?|$)/,
+    timeoutMs: 30_000,
+  })
+}
+
+export async function createManualEntry(page:ActionPage,input:ManualDayInput,opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
   const run=async()=>{
     const opened=await openPersonDay(page,input,opts)
     if(opened.recordId)throw new HarnessError('CONFIGURATION','Manual create target already has a record')
     const cell=page.getByTestId('t1-cell').and(page.locator(`[data-row-key="${opened.contractId}"][data-col-key="${input.date}"]`))
     await cell.dblclick()
+    await page.getByTestId('t1-edit-popover').waitFor({state:'visible'})
+    await fillSegmentEditor(page,input)
     const editor=page.getByTestId('t1-edit-popover')
-    await editor.getByTestId('t1-edit-mode').getByRole('button',{name:'من–إلى'}).click()
-    await editor.getByTestId('t1-edit-clock-in').fill(input.clockIn)
-    await editor.getByTestId('t1-edit-clock-out').fill(input.clockOut)
-    const reason=editor.getByTestId('t1-edit-reason')
-    const value=await reason.locator('option').evaluateAll((xs,code)=>xs.find(x=>x.textContent?.includes(code as string))?.getAttribute('value')??null,input.reasonCode)
-    if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-1 reason ${input.reasonCode} absent`)
-    await reason.selectOption(value);await editor.getByTestId('t1-edit-note').fill(input.note)
-    const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/attendance/manual'),{timeout:30000}).then(r=>({type:'response' as const,response:r})).catch(()=>null)
-    // The fixed editor may extend below the viewport on a virtualized row;
-    // Enter on its clock field is the documented T-1 save shortcut.
-    await editor.getByTestId('t1-edit-clock-out').press('Enter')
-    const validation=editor.locator('.text-red-600').first().waitFor({state:'visible',timeout:3000}).then(()=>({type:'validation' as const})).catch(()=>null)
-    const first=await Promise.race([response,validation])
-    if(first?.type==='validation')throw new ProductError('VISIBLE_ERROR',await editor.locator('.text-red-600').first().innerText())
-    const outcome=first?.type==='response'?first:await response
-    if(!outcome)throw new HarnessError('TIMEOUT','T-1 save produced neither API response nor visible validation')
-    const r=outcome.response
-    if(r.status()<200||r.status()>=300)throw new ProductError('API_NON_2XX',`T-1 manual HTTP ${r.status()}`)
-    const json=await r.json()
+    const submittedSegments=await editor.getByTestId('t1-segment-row').evaluateAll(rows=>rows.map(row=>({
+      clockIn:(row.querySelector('[data-testid="t1-segment-in"]') as HTMLInputElement|null)?.value??'',
+      clockOut:(row.querySelector('[data-testid="t1-segment-out"]') as HTMLInputElement|null)?.value??'',
+      endsNextDay:(row.querySelector('[data-testid="t1-segment-next-day"]') as HTMLInputElement|null)?.checked??false,
+    })))
+    const reasonSelected=Boolean(await editor.getByTestId('t1-edit-reason').inputValue())
+    const notePresent=(await editor.getByTestId('t1-edit-note').inputValue()).trim().length>0
+    const writeRequests:string[]=[]
+    const trackWrite=(request:{method():string;url():string})=>{
+      const method=request.method().toUpperCase()
+      if(method==='POST'||method==='PUT')writeRequests.push(`${method} ${new URL(request.url()).pathname}`)
+    }
+    page.on('request',trackWrite)
+    let result:Awaited<ReturnType<typeof saveT1Segments>>
+    try{result=await saveT1Segments(page,null)}catch(cause){
+      const timedOut=cause instanceof HarnessError?cause.kind==='TIMEOUT':cause instanceof Error&&cause.name==='TimeoutError'
+      if(!timedOut)throw cause
+      const editorVisible=await editor.isVisible().catch(()=>false)
+      const uiMessage=editorVisible?(await editor.getByTestId('t1-edit-error').innerText().catch(()=>'')).trim():''
+      throw new HarnessError('TIMEOUT',`T-1 segment save received no matching API response; editorVisible=${editorVisible}; submittedSegments=${JSON.stringify(submittedSegments)}; reasonSelected=${reasonSelected}; notePresent=${notePresent}; writeRequests=${JSON.stringify(writeRequests)}; uiMessage=${uiMessage||'(none)'}`,{cause})
+    }finally{page.off('request',trackWrite)}
     await page.getByTestId('t1-edit-popover').waitFor({state:'hidden'})
-    return{status:r.status(),json,cellText:(await cell.innerText()).trim()}
+    return{status:result.status,json:result.json,cellText:(await cell.innerText()).trim()}
   }
   if(!opts.evidence||opts.evidence==='none')return run()
   if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')
-  if(opts.evidence==='full')return step(page,{name:'T-1 manual entry',actor:'current',screen:'T-1',action:'create clock interval',expected:'one 12-hour record'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+  if(opts.evidence==='full')return step(page,{name:'T-1 manual entry',actor:'current',screen:'T-1',action:'create clock segment(s)',expected:'one segment-backed attendance record'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
   const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
 }
 
@@ -86,35 +145,22 @@ export async function readDayDetail(page:ActionPage,input:{contractId:string;dat
   return{text,whyText}
 }
 
-export async function correctManualEntry(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;clockIn:string;clockOut:string;reasonCode:string;note:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
+export async function correctManualEntry(page:ActionPage,input:ManualDayInput,opts:ActionOptions={}):Promise<{status:number;json:unknown;cellText:string}> {
   const run=async()=>{
     const opened=await openPersonDay(page,input,opts)
     if(!opened.recordId)throw new HarnessError('CONFIGURATION','T-1 correction requires an existing day record')
     const cell=page.getByTestId('t1-cell').and(page.locator(`[data-row-key="${opened.contractId}"][data-col-key="${input.date}"]`))
     await cell.dblclick()
     const editor=page.getByTestId('t1-edit-popover')
-    await editor.getByTestId('t1-edit-mode').getByRole('button',{name:'من–إلى'}).click()
-    await editor.getByTestId('t1-edit-clock-in').fill(input.clockIn)
-    await editor.getByTestId('t1-edit-clock-out').fill(input.clockOut)
-    const reason=editor.getByTestId('t1-edit-reason')
-    const value=await reason.locator('option').evaluateAll((xs,code)=>xs.find(x=>x.textContent?.includes(code as string))?.getAttribute('value')??null,input.reasonCode)
-    if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-1 reason ${input.reasonCode} absent`)
-    await reason.selectOption(value)
-    await editor.getByTestId('t1-edit-note').fill(input.note)
-    const p=page.waitForResponse(r=>r.request().method()==='PUT'&&new URL(r.url()).pathname.endsWith(`/attendance/${opened.recordId}`),{timeout:30000})
-    await editor.getByTestId('t1-edit-clock-out').press('Enter')
-    const response=await p
-    if(response.status()<200||response.status()>=300){
-      const body=await response.json().catch(()=>null)
-      const error=body?.error??body
-      throw new ProductError('API_NON_2XX',`T-1 correction HTTP ${response.status()}: ${error?.code??'unknown'} ${error?.message_en??error?.messageEn??error?.message??''}`)
-    }
+    await editor.waitFor({state:'visible'})
+    await fillSegmentEditor(page,input)
+    const result=await saveT1Segments(page,opened.recordId)
     await editor.waitFor({state:'hidden'})
-    return{status:response.status(),json:await response.json(),cellText:(await cell.innerText()).trim()}
+    return{status:result.status,json:result.json,cellText:(await cell.innerText()).trim()}
   }
   if(!opts.evidence||opts.evidence==='none')return run()
   if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')
-  if(opts.evidence==='full')return step(page,{name:'T-1 manual correction',actor:'current',screen:'T-1',action:'correct clock interval',expected:'updated record with reason'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+  if(opts.evidence==='full')return step(page,{name:'T-1 manual correction',actor:'current',screen:'T-1',action:'replace clock segment(s)',expected:'updated record with reason'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
   const result=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return result
 }
 

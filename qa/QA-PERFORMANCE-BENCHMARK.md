@@ -139,3 +139,11 @@ Lane C3 reused ten existing actions and changed no shared action files. `lane-me
 | QP-8 Delta 2: missing-sheet materialisation, no-chain P-11/P-2, T-16 progression | new; shared actions | unavailable (no relay `result.json`) | unavailable | 95 | 11 | 1 (+0) | 0 | 9 | 8 / 0 / 0 | 4 | 24 | 2 environment-setup token preconditions (`t2`, `p11`); 1 corrected harness route attempt; 0 product defects |
 
 Delta 2 metrics were read from `SMOKE-d2-out/events.jsonl`; relay model and wall time are unavailable because there is no `result.json`. The action count is from the scenario script and excludes the `n1` action exercised by the shared smoke runner. The failed commands were setup-token preconditions and one route-selection configuration retry; no product defect was found. Artifacts use the `delta2` prefix. The full run summary is in `qa/approval-routing-runs/2026-10-02-qp8-smoke/REPORT.md`.
+
+### J. Run 04 - full lifecycle, 3-4 Oct 2026, build 6dba02f0
+
+| Lane | Style | Model | Wall | Commands | Failed | Run scripts (+SQL) | Selector calls in run scripts | Shared actions used | Evidence (shots/traces/data) | Cases | Cmds/case | Harness / product |
+|---|---|---|---:|---:|---:|---|---:|---:|---|---:|---:|---|
+| R04 full lifecycle UI lane | new; shared actions; interactive | unavailable | unavailable | 0* | 0* | 58 (+1) | 1 | 76 | 245 (176 / 9 / 60) | 4 | 0* | 13 HARNESS-RETRY rows plus C-1 resume; 2 expected safeguards; 2 uncertain response gaps; 1 harness/setup billing block; delta-2 retest blocked before DB creation because pinned E-3 has no work-package input; 0 reproduced product defects |
+
+* R04 was driven interactively and produced no relay result.json or populated events.jsonl. The empty events.jsonl under the run's lane-r04-metrics directory is an explicit empty metrics input; event-derived zeros for commands, failures, reruns and commands/case are not total shell work. Model and wall time are unavailable. One direct selector call reads body text in the C-1 recovery probe; business mutations use shared actions. The metrics script reported 76 call-like references; its parser includes the false positive r04.json. Raw output is in qa/full-lifecycle-runs/2026-10-03-run-04/metrics/lane-r04-metrics.json. Verdicts and issue classes are in qa/full-lifecycle-runs/2026-10-03-run-04/REPORT.md.

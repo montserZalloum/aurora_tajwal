@@ -711,6 +711,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   تعديل العقد
                 </Button>
                 <Button
+                  data-testid={TESTIDS.a1.createSuccessor}
                   variant="primary" icon={<GitBranch className="w-3.5 h-3.5" />}
                   disabled={!current} onClick={openSuccessor}
                 >
@@ -1070,12 +1071,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── successor (gate.md §3.8) ──────────────────────────────────────── */}
       <Modal
         open={successorOpen} onClose={() => setSuccessorOpen(false)}
+        data-testid={TESTIDS.a1.successorDialog}
         title={`إصدار جديد للعقد — ${selected?.name_ar ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
         refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setSuccessorOpen(false)}>إلغاء</Button>
-            <Button variant="primary" onClick={submitSuccessor} disabled={createSuccessor.isPending}>حفظ</Button>
+            <Button data-testid={TESTIDS.a1.saveSuccessor} variant="primary" onClick={submitSuccessor} disabled={createSuccessor.isPending}>حفظ</Button>
           </>
         }
       >
@@ -1090,7 +1092,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 required
                 error={createSuccessor.isError ? (createSuccessor.error.messageAr || createSuccessor.error.messageEn) : successorError}
               >
-                <Input type="date" numeric value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+                <Input data-testid={TESTIDS.a1.successorEffectiveFrom} type="date" numeric value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
               </Field>
               <ContractTermsFields form={successorForm} setForm={setSuccessorForm} priceLists={priceLists} />
             </div>

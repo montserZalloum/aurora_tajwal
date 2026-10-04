@@ -533,6 +533,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           ) : (
             <DataTable
               cols={listCols} rows={lists} rowKey={(list) => list.id}
+              rowTestId={TESTIDS.a4.row}
               onRowClick={(list) => { setSelectedListId(list.id); resetMatrix() }}
               selectedKey={selectedList?.id}
               totals={listsQuery.data?.totals}
@@ -563,6 +564,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 </Button>
                 {selectedList && !locked && (
                   <Button
+                    data-testid={TESTIDS.a4.activate}
                     variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />}
                     disabled={updatePriceList.isPending} onClick={openActivate}
                   >
@@ -771,12 +773,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── activation ────────────────────────────────────────────────────── */}
       <Modal
         open={activateOpen} onClose={() => setActivateOpen(false)}
+        data-testid={TESTIDS.a4.activationDialog}
         title="اعتماد قائمة الأسعار" icon={<BadgeCheck className="w-4 h-4" />}
         refId={selectedList?.code}
         footer={
           <>
             <Button variant="ghost" onClick={() => setActivateOpen(false)}>إلغاء</Button>
-            <Button variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />} onClick={submitActivate} disabled={dirty || updatePriceList.isPending}>تأكيد الاعتماد</Button>
+            <Button data-testid={TESTIDS.a4.confirmActivation} variant="success" icon={<BadgeCheck className="w-3.5 h-3.5" />} onClick={submitActivate} disabled={dirty || updatePriceList.isPending}>تأكيد الاعتماد</Button>
           </>
         }
       >
