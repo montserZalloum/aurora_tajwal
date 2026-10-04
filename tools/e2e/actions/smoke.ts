@@ -75,7 +75,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -259,6 +259,31 @@ const cases: Record<string, () => Promise<void>> = {
       } else if (status !== 'active') throw new Error(`A-4 smoke price-list status ${status || '(missing)'} is not activatable`)
       const activeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE code='${listCode}' AND status='active'`, { name: 'smoke-a4-price-list-active-readback', config }).result.trim())
       if (activeCount !== 1) throw new Error('A-4 activation smoke did not leave the QA list active')
+    }
+    finally { await closeContext(admin) }
+  },
+  'a4-grade-picker': async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const result = await a4.inspectPriceListGradeOptions(adminPage, {
+        client: requiredSmokeEnv('TAJWAL_E2E_A4_CLIENT'),
+        contract: requiredSmokeEnv('TAJWAL_E2E_A4_CONTRACT'),
+        priceList: requiredSmokeEnv('TAJWAL_E2E_A4_PRICE_LIST'),
+        billingTitle: requiredSmokeEnv('TAJWAL_E2E_A4_BILLING_TITLE'),
+      }, { config, evidence: 'shot', evidenceKey: 'r04c-a4-grade-picker' })
+      const selectableGrades = result.gradeOptions.filter(option => option.value !== '')
+      if (!selectableGrades.length) throw new Error('A-4 grade-picker inspection found no selectable grade options')
+      const noGradeChoiceAvailable = selectableGrades.some(option => /بدون\s*درجة|no\s*grade|ungraded/i.test(option.text))
+      const safe = {
+        actor: 'U-152/admin',
+        action: 'a4.inspectPriceListGradeOptions',
+        gradeOptions: result.gradeOptions,
+        noGradeChoiceAvailable,
+        addRowDisabledWithoutGrade: result.addRowDisabled,
+      }
+      writeFileSync(path.join(config.runDir, 'data/action-smoke-a4-grade-picker.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`PASS a4-grade-picker inspected ${selectableGrades.length} selectable grades; no-grade option=${noGradeChoiceAvailable}\n`)
     }
     finally { await closeContext(admin) }
   },

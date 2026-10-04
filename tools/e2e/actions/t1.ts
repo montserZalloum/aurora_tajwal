@@ -203,7 +203,7 @@ export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alia
       const kind=eligible.length?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND'
       throw new HarnessError(kind,`Expected one enabled T-2 out-of-roster action for ${input.alias} ${input.date}; enabled=${eligible.length}; candidates=${JSON.stringify(candidates)}`)
     }
-    const {row,contractId,button}=eligible[0]
+    const {row,contractId,button}=eligible[0]!
     const result=await clickAndWaitForApi(button,{page,method:'POST',urlPattern:/\/api\/attendance\/[^/]+\/accept-out-of-roster$/})
     const acceptedBadge=row.getByText('مقبول',{exact:true})
     await acceptedBadge.waitFor({state:'visible',timeout:8000}).catch(()=>undefined)

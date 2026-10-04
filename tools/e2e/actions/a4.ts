@@ -95,6 +95,35 @@ export async function setPriceListRates(page: ActionPage, input: {
   })
 }
 
+/** Read the title's grade axis and whether A-4 permits adding a no-grade/default row. */
+export async function inspectPriceListGradeOptions(page: ActionPage, input: {
+  client: string; contract: string; priceList: string; billingTitle: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-4', 'inspectPriceListGradeOptions', opts, async () => {
+    await selectA4Option(a4ToolbarSelect(page, 'العميل'), input.client)
+    await selectA4Option(a4ToolbarSelect(page, 'العقد التجاري'), input.contract)
+    const preferredRows = page.getByTestId('a4-row').filter({ hasText: input.priceList })
+    const preferredCount = await preferredRows.count()
+    const fallbackRows = page.getByRole('row').filter({ hasText: input.priceList })
+    const rows = preferredCount ? preferredRows : fallbackRows
+    const count = preferredCount || await fallbackRows.count()
+    if (count !== 1) {
+      throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-4 price-list row for ${input.priceList}.`)
+    }
+    await rows.first().click()
+    const title = page.getByLabel('المسمى الفوتري للصف الجديد', { exact: true })
+    await selectA4Option(title, input.billingTitle)
+    const grade = page.getByLabel('درجة الصف الجديد', { exact: true })
+    await grade.locator('option').nth(1).waitFor({ state: 'attached' })
+    const gradeOptions = await grade.locator('option').evaluateAll((nodes) => nodes.map((node) => ({
+      value: (node as HTMLOptionElement).value,
+      text: (node.textContent ?? '').trim(),
+    })))
+    const addRow = page.getByRole('button', { name: 'إضافة صف', exact: true })
+    return { gradeOptions, addRowDisabled: await addRow.isDisabled() }
+  })
+}
+
 /** Select one visible price-list row by business code and confirm its A-4 activation. */
 export async function activatePriceList(page: ActionPage, input: {
   client: string; contract: string; priceListCode: string
