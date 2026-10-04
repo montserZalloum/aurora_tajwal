@@ -73,6 +73,15 @@ describe('E-3 employment contract work-package coherence', () => {
     expect(cleared.successor.work_package_id).toBeNull()
   })
 
+  it('accepts an explicitly named coherent package on a successor', async () => {
+    const result = await service.amend(witness.contractId, {
+      effective_from: '2026-05-01',
+      changes: { work_package_id: org.workPackageId },
+      reason: 'إضافة حزمة عمل متوافقة للعقد الخلف',
+    }, ctx)
+    expect(result.successor.work_package_id).toBe(org.workPackageId)
+  })
+
   it('allows a pay-rate successor to inherit a package after its commercial contract expires', async () => {
     await ownerPool().query('UPDATE employment_contract SET work_package_id = $2 WHERE id = $1', [witness.contractId, org.workPackageId])
     await ownerPool().query("UPDATE commercial_contract SET valid_to = '2026-04-30' WHERE id = $1", [org.commercialContractId])

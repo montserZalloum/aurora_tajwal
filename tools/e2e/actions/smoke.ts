@@ -75,7 +75,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e3-work-package-hr-gate', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -644,6 +644,10 @@ FROM person WHERE id='${C1.id}'`
       const approval = await e7.approve(hrPage, { draftId: draft.id }, { config })
       const person = (approval.json as { masterJobNumber: string; personId: string }).masterJobNumber
       const personId = (approval.json as { personId: string }).personId
+      const picker = await e3.inspectWorkPackagePicker(hrPage, { person, personId, site, effectiveFrom: '2026-09-02' }, { config })
+      if (picker.error !== 0 || !picker.options.includes('بدون حزمة عمل') || !picker.emptyHint?.includes('لن يُفوتر هذا العقد')) {
+        throw new Error('E-3 narrow work-package picker smoke failed')
+      }
       const created = await e3.createContract(hrPage, { person, personId, site, department, jobTitle: 'عامل عام', attendanceType: 'شفتات', payRate: '325', effectiveFrom: '2026-09-01', isPrimary: true }, { config })
       if (created.status < 200 || created.status >= 300) throw new Error('E-3 contract create failed')
       const contract = (created.json as { contract?: { id?: string } }).contract?.id
@@ -697,90 +701,38 @@ FROM person WHERE id='${C1.id}'`
         AND (ec.effective_to IS NULL OR ec.effective_to > DATE '2026-07-02') ORDER BY ec.effective_from DESC LIMIT 1`, { name: 'smoke-e3-work-package-target-contract', config }).result.trim()
     if (!targetRaw) throw new Error('E-3 work-package smoke could not find a contract active on 2026-07-02')
     const contractId = (JSON.parse(targetRaw) as { id: string }).id
-    const hr = await createContext(browser, { config, userId: 'U-140' })
+    const expectedPackage = 'QA Phosphate July Work Package R04C'
+    const hr = await createContext(browser, { config, userId: 'U-133' })
     let createOptions: string[] = []
     try {
-      const ownerPage = await loginAs(hr, 'U-140', config)
-      const createPicker = await e3.inspectWorkPackagePicker(ownerPage, {
-        person: 'QA-E04', personId, site: 'QA Phosphate R04 Site', effectiveFrom: '2026-07-02',
-        expectedWorkPackage: 'QA Phosphate July Work Package R04B',
-      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-create-work-package-selector' })
-      if (!createPicker.options.some((label) => label.includes('QA Phosphate July Work Package R04B'))) throw new Error('E-3 create selector did not expose the July package')
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const createPicker = await e3.inspectWorkPackagePicker(hrPage, {
+        person: 'QA-E04', personId, site: 'QA Phosphate R04 Site', effectiveFrom: '2026-07-02', expectedWorkPackage: expectedPackage,
+      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-hr-create-work-package-selector' })
+      if (createPicker.optionsApiStatus !== 200) throw new Error(`E-3 HR create options endpoint returned HTTP ${createPicker.optionsApiStatus}`)
+      if (!createPicker.options.some((label) => label.includes(expectedPackage))) throw new Error('E-3 HR create selector did not expose the July package')
       if (!createPicker.options.some((label) => label.includes('بدون حزمة عمل'))) throw new Error('E-3 create picker has no empty option')
       if (!createPicker.emptyHint?.includes('بدون حزمة عمل لن يُفوتر هذا العقد')) throw new Error('E-3 empty-state billing hint is missing')
       createOptions = createPicker.options
     } finally { await closeContext(hr) }
-    const hrSuccessor = await createContext(browser, { config, userId: 'U-140' })
-    try {
-      const ownerPage = await loginAs(hrSuccessor, 'U-140', config)
-      const successorPicker = await e3.inspectAmendWorkPackagePicker(ownerPage, {
-        person: 'QA-E04', personId, contract: contractId, asOf: '2026-07-02', effectiveFrom: '2026-07-03',
-        expectedWorkPackage: 'QA Phosphate July Work Package R04B',
-      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-successor-work-package-selector' })
-      if (!successorPicker.options.some((label) => label.includes('QA Phosphate July Work Package R04B'))) throw new Error('E-3 successor selector did not expose the July package')
-      if (!successorPicker.selectedWorkPackage?.includes('QA Phosphate July Work Package R04B')) throw new Error('E-3 successor selector did not select the inherited July package')
-      const safe = { actor: 'U-140/project_manager', person: 'QA-E04', effectiveFrom: '2026-07-03', createOptions, successorOptions: successorPicker.options, selectedSuccessorWorkPackage: successorPicker.selectedWorkPackage }
-      writeFileSync(path.join(config.runDir, 'data/action-smoke-e3-work-package.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
-      process.stdout.write('PASS e3-work-package project-manager create and successor selectors expose the active July package\n')
-    } finally { await closeContext(hrSuccessor) }
-  },
-  'e3-work-package-hr-gate': async () => {
-    const personRaw = readonlyQuery("SELECT json_build_object('id',p.id) FROM person p WHERE p.name_ar='موظف اختبار QA-E04' ORDER BY p.created_at DESC LIMIT 1", { name: 'smoke-e3-hr-package-person', config }).result.trim()
-    if (!personRaw) throw new Error('E-3 HR package gate could not find QA-E04')
-    const personId = (JSON.parse(personRaw) as { id: string }).id
-    const targetRaw = readonlyQuery(`SELECT json_build_object('id',ec.id) FROM employment_contract ec
-      WHERE ec.person_id='${personId}' AND ec.effective_from <= DATE '2026-07-02'
-        AND (ec.effective_to IS NULL OR ec.effective_to > DATE '2026-07-02') ORDER BY ec.effective_from DESC LIMIT 1`, { name: 'smoke-e3-hr-package-target-contract', config }).result.trim()
-    if (!targetRaw) throw new Error('E-3 HR package gate could not find a contract active on 2026-07-02')
-    const contractId = (JSON.parse(targetRaw) as { id: string }).id
-    const clientId = readonlyQuery("SELECT id FROM client WHERE code='CL-02'", { name: 'smoke-e3-hr-package-client', config }).result.trim()
-    if (!clientId) throw new Error('E-3 HR package gate could not find client CL-02')
-    const readPackageList = (ownerPage: import('playwright-core').Page) => ownerPage.waitForResponse(async response => {
-      const url = new URL(response.url())
-      return response.request().method() === 'GET' && url.pathname === '/api/work-packages'
-        && url.searchParams.get('client') === clientId && url.searchParams.get('status') === 'active'
-    }, { timeout: 12000 }).then(async response => {
-      const body = await response.json().catch(() => null) as Record<string, unknown> | null
-      return {
-        status: response.status(),
-        code: body?.code ?? body?.error ?? null,
-        message: body?.message ?? null,
-        messageAr: body?.message_ar ?? body?.messageAr ?? null,
-        rowCount: Array.isArray(body?.rows) ? body.rows.length : null,
-      }
-    })
-    const hr = await createContext(browser, { config, userId: 'U-133' })
-    let createRead: Awaited<ReturnType<typeof readPackageList>> | null = null
-    let createOptions: string[] = []
-    try {
-      const hrPage = await loginAs(hr, 'U-133', config)
-      const readPromise = readPackageList(hrPage)
-      const picker = await e3.inspectWorkPackagePicker(hrPage, {
-        person: 'QA-E04', personId, site: 'QA Phosphate R04 Site', effectiveFrom: '2026-07-02',
-      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-hr-create-package-selector-refusal' })
-      createOptions = picker.options
-      createRead = await readPromise
-    } finally { await closeContext(hr) }
     const hrSuccessor = await createContext(browser, { config, userId: 'U-133' })
-    let successorRead: Awaited<ReturnType<typeof readPackageList>> | null = null
     let successorOptions: string[] = []
+    let selectedSuccessorWorkPackage: string | null = null
     try {
       const hrPage = await loginAs(hrSuccessor, 'U-133', config)
-      const readPromise = readPackageList(hrPage)
-      const picker = await e3.inspectAmendWorkPackagePicker(hrPage, {
+      const successorPicker = await e3.inspectAmendWorkPackagePicker(hrPage, {
         person: 'QA-E04', personId, contract: contractId, asOf: '2026-07-02', effectiveFrom: '2026-07-03',
-      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-hr-successor-package-selector-refusal' })
-      successorOptions = picker.options
-      successorRead = await readPromise
+        expectedWorkPackage: expectedPackage,
+      }, { config, evidence: 'shot', evidenceKey: 'r04-e3-hr-successor-work-package-selector' })
+      if (successorPicker.optionsApiStatus !== 200) throw new Error(`E-3 HR successor options endpoint returned HTTP ${successorPicker.optionsApiStatus}`)
+      if (!successorPicker.options.some((label) => label.includes(expectedPackage))) throw new Error('E-3 HR successor selector did not expose the July package')
+      if (!successorPicker.selectedWorkPackage?.includes(expectedPackage)) throw new Error('E-3 HR successor selector did not select the inherited July package')
+      successorOptions = successorPicker.options
+      selectedSuccessorWorkPackage = successorPicker.selectedWorkPackage
     } finally { await closeContext(hrSuccessor) }
-    const safe = { actor: 'U-133/hr', expectedPermission: 'org.work_package.read', observed: { createRead, createOptions, successorRead, successorOptions } }
-    writeFileSync(path.join(config.runDir, 'data/e3-work-package-hr-role-gate.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
-    const successorPackageOptions = successorOptions.filter(label => label.includes('QA Phosphate July Work Package R04B'))
-    const onlyInheritedSuccessorPackage = successorPackageOptions.every(label => label.includes('(الحالية — غير متاحة للاختيار الجديد)'))
-    if (createRead?.status !== 403 || successorRead?.status !== 403 || createOptions.some(label => label.includes('QA Phosphate July Work Package R04B')) || !onlyInheritedSuccessorPackage) {
-      throw new Error(`E-3 HR package permission result differed from the expected denial: ${JSON.stringify(safe)}`)
-    }
-    process.stdout.write('PASS e3-work-package-hr-gate cleanly reproduced the HR package-read denial in both selectors (403)\n')
+    const safe = { actor: 'U-133/hr', permission: 'identity.contract.create/amend', expectedPackage, createOptions, successorOptions, selectedSuccessorWorkPackage }
+    writeFileSync(path.join(config.runDir, 'data/action-smoke-e3-work-package.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+    process.stdout.write('PASS e3-work-package U-133 create and successor selectors expose the active July package through the narrow options endpoint\n')
   },
   'r03-roster': async () => {
     const invitedPasswordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE

@@ -44,15 +44,27 @@ export async function inspectWorkPackagePicker(page: ActionPage, input: PersonKe
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
-    await form.getByTestId('e3-work-package').waitFor({ state: 'visible' })
+    let optionsApiStatus: number | null = null
     if (input.site) await chooseSearchableField(form.getByTestId('e3-site'), input.site)
-    if (input.effectiveFrom) await form.getByTestId('e3-effective-from').fill(input.effectiveFrom)
+    if (input.effectiveFrom) {
+      const optionsResponse = input.site ? page.waitForResponse((response) => {
+        const url = new URL(response.url())
+        return url.pathname === '/api/employment-contracts/work-package-options'
+          && url.searchParams.get('site_id') !== null
+          && url.searchParams.get('effective_from') === input.effectiveFrom
+      }) : null
+      await form.getByTestId('e3-effective-from').fill(input.effectiveFrom)
+      if (optionsResponse) optionsApiStatus = (await optionsResponse).status()
+    }
+    await form.getByTestId('e3-work-package').waitFor({ state: 'visible' })
     if (input.expectedWorkPackage) {
       await form.getByTestId('e3-work-package').locator('option').filter({ hasText: input.expectedWorkPackage }).waitFor({ state: 'attached' })
     }
     return {
       options: await form.getByTestId('e3-work-package').locator('option').allTextContents(),
       emptyHint: await form.getByTestId('e3-work-package-hint').textContent(),
+      error: await form.getByTestId('e3-work-package-error').count(),
+      optionsApiStatus,
     }
   })
 }
@@ -64,7 +76,13 @@ export async function inspectAmendWorkPackagePicker(page: ActionPage, input: Per
     await page.getByTestId('e3-amend').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
     const form = page.getByTestId('dialog-amend-contract')
     await form.waitFor({ state: 'visible' })
+    const optionsResponse = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/employment-contracts/work-package-options'
+        && url.searchParams.get('effective_from') === input.effectiveFrom
+    })
     await form.getByTestId('e3-amend-effective-from').fill(input.effectiveFrom)
+    const optionsApiStatus = (await optionsResponse).status()
     const selector = form.getByTestId('e3-amend-work-package')
     if (input.expectedWorkPackage) {
       await selector.locator('option').filter({ hasText: input.expectedWorkPackage }).waitFor({ state: 'attached' })
@@ -74,6 +92,7 @@ export async function inspectAmendWorkPackagePicker(page: ActionPage, input: Per
       options: await selector.locator('option').allTextContents(),
       selectedWorkPackage: await selector.locator('option:checked').textContent(),
       emptyHint: await hint.count() ? await hint.textContent() : null,
+      optionsApiStatus,
     }
   })
 }
@@ -85,17 +104,18 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
     await chooseSearchableField(form.getByTestId('e3-site'), input.site)
     await chooseSearchableField(form.getByTestId('e3-department'), input.department)
     await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle)
-    if (input.workPackage) {
-      const option = form.getByTestId('e3-work-package').locator('option').filter({ hasText: input.workPackage }).first()
-      const value = await option.getAttribute('value')
-      if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 work package ${input.workPackage}.`)
-      await form.getByTestId('e3-work-package').selectOption(value)
-    }
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
     if (input.payRateKind) await form.getByTestId('e3-pay-rate-kind').selectOption(input.payRateKind)
     if (input.isPrimary !== undefined) await form.getByTestId('e3-is-primary').setChecked(input.isPrimary)
     await form.getByTestId('e3-effective-from').fill(input.effectiveFrom)
+    if (input.workPackage) {
+      const option = form.getByTestId('e3-work-package').locator('option').filter({ hasText: input.workPackage }).first()
+      await option.waitFor({ state: 'attached' })
+      const value = await option.getAttribute('value')
+      if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 work package ${input.workPackage}.`)
+      await form.getByTestId('e3-work-package').selectOption(value)
+    }
     if (input.effectiveTo) await form.getByTestId('e3-effective-to').fill(input.effectiveTo)
     return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: '/api/persons/' })
   })
@@ -113,6 +133,7 @@ export async function amendContract(page: ActionPage, input: PersonKey & { contr
       if (!input.workPackage) await form.getByTestId('e3-amend-work-package').selectOption('')
       else {
         const option = form.getByTestId('e3-amend-work-package').locator('option').filter({ hasText: input.workPackage }).first()
+        await option.waitFor({ state: 'attached' })
         const value = await option.getAttribute('value')
         if (!value) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 work package ${input.workPackage}.`)
         await form.getByTestId('e3-amend-work-package').selectOption(value)

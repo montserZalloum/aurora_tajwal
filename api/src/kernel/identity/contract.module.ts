@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 import { ContractAllowanceController } from './contract-allowance.controller.js'
 import {
   ContractController,
+  EmploymentContractWorkPackageOptionsController,
   PersonContractController,
   SiteContractController,
 } from './contract.controller.js'
@@ -12,6 +13,7 @@ import {
   controllers: [
     PersonContractController,
     ContractController,
+    EmploymentContractWorkPackageOptionsController,
     SiteContractController,
     ContractAllowanceController,
   ],
