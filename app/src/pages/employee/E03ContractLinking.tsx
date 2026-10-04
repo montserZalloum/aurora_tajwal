@@ -28,7 +28,7 @@ import {
   type ContractAllowanceReadRow, type ContractAmendResult, type ContractWarning,
   type EmploymentContractRow,
 } from '../../api/identity'
-import { useAllDepartments, useSites } from '../../api/org'
+import { useAllDepartments, useSites, useWorkPackages } from '../../api/org'
 import { useJobTitles } from '../../api/lookups'
 import { useTags } from '../../api/tags'
 import { useMe } from '../../api/auth'
@@ -99,7 +99,7 @@ const AMEND_DATE_ERROR_ID = 'e3-amend-effective-from-error'
 const AMEND_REASON_ERROR_ID = 'e3-amend-reason-error'
 
 const emptyAddForm = (): AddForm => ({
-  site_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
+  site_id: '', work_package_id: '', department_id: '', job_title_id: '', attendance_type: 'يوميات',
   pay_rate: '', pay_rate_kind: LUMP_SUM_DEFAULT_RATE_KIND, effective_from: '', effective_to: '',
   overtime_eligible: true, is_primary: false,
   allowance: emptyAddAllowanceForm(),
@@ -110,6 +110,8 @@ type AmendForm = {
   memo_date: string
   effective_from: string
   pay_rate: string
+  work_package_id: string | null
+  work_package_changed: boolean
   reason: string
 }
 
@@ -178,9 +180,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     [exemptConflicts.data, personId],
   )
   const reasonCodes = useReasonCodes()
+  const [addForm, setAddForm] = useState<AddForm | null>(null)
+  const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
   const sites = useSites()
+  const addSite = (sites.data?.rows ?? []).find((site) => site.id === addForm?.site_id)
+  const addPackages = useWorkPackages({ ...(addSite?.client_id ? { client: addSite.client_id } : {}), status: 'active', page: 1, limit: 500 })
   const departments = useAllDepartments({ asOf })
   const jobTitles = useJobTitles()
+  const amendSite = (sites.data?.rows ?? []).find((site) => site.id === amendForm?.contract.site_id)
+  const amendPackages = useWorkPackages({ ...(amendSite?.client_id ? { client: amendSite.client_id } : {}), status: 'active', page: 1, limit: 500 })
   const tags = useTags()
 
   const createContract = useCreateContract(personId)
@@ -193,8 +201,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const amendAllowance = useAmendContractAllowance()
   const endAllowance = useEndContractAllowance()
 
-  const [addForm, setAddForm] = useState<AddForm | null>(null)
-  const [amendForm, setAmendForm] = useState<AmendForm | null>(null)
   const [closeForm, setCloseForm] = useState<CloseForm | null>(null)
   const [reasonMissing, setReasonMissing] = useState(false)
   const [addAllowanceReasonMissing, setAddAllowanceReasonMissing] = useState(false)
@@ -240,6 +246,28 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     () => (jobTitles.data?.rows ?? []).map((jobTitle) => ({ value: jobTitle.id, label: jobTitle.name_ar, hint: jobTitle.code })),
     [jobTitles.data],
   )
+  const packageOptions = (rows: NonNullable<typeof addPackages.data>['rows'], clientId: string | undefined, date: string): SearchSelectOption[] => rows
+    .filter((item) => item.client_id === clientId && item.status === 'active'
+      && !!item.commercial_contract_id && item.valid_from <= date
+      && (item.valid_to === null || date < item.valid_to)
+      && !!item.commercial_contract_valid_from && item.commercial_contract_valid_from <= date
+      && (item.commercial_contract_valid_to === null || item.commercial_contract_valid_to === undefined || date < item.commercial_contract_valid_to))
+    .map((item) => ({ value: item.id, label: item.name_ar ?? item.name,
+      hint: [item.client_name_ar, item.commercial_contract_code].filter(Boolean).join(' · ') }))
+  const amendPackageChoices = amendForm
+    ? packageOptions(amendPackages.data?.rows ?? [], amendSite?.client_id, amendForm.effective_from)
+    : []
+  const inheritedPackageId = amendForm?.contract.work_package_id ?? null
+  const inheritedPackageChoice = inheritedPackageId
+    ? amendPackageChoices.find((option) => option.value === inheritedPackageId)
+    : undefined
+  const inheritedPackageLabel = amendForm && inheritedPackageId
+    ? [
+        amendForm.contract.work_package_name_ar ?? inheritedPackageChoice?.label,
+        amendForm.contract.work_package_client_name_ar,
+        amendForm.contract.work_package_commercial_contract_name,
+      ].filter(Boolean).join(' · ') || 'حزمة عمل'
+    : ''
   const tagNames = useMemo(
     () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
     [tags.data],
@@ -283,6 +311,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       memo_date: '',
       effective_from: '',
       pay_rate: '',
+      work_package_id: contract.work_package_id,
+      work_package_changed: false,
       reason: '',
     })
   }
@@ -552,6 +582,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     {
       key: 'att', header: 'نوع الدوام', align: 'center', width: '90px',
       render: (c) => <Badge tone={ATT_TONE[c.attendance_type] ?? 'slate'}>{c.attendance_type}</Badge>,
+    },
+    {
+      key: 'work-package', header: 'حزمة العمل', width: '170px',
+      render: (c) => c.work_package_id
+        ? <span data-testid={TESTIDS.e3.contractWorkPackage}>{[c.work_package_name_ar, c.work_package_client_name_ar, c.work_package_commercial_contract_name].filter(Boolean).join(' · ') || c.work_package_name_ar || 'حزمة عمل'}</span>
+        : <span data-testid={TESTIDS.e3.contractWorkPackage} className="text-slate-400">بدون حزمة عمل — لن يُفوتر هذا العقد</span>,
     },
     {
       key: 'rate', header: 'ريت أجر الموظف', sub: 'Pay Rate', align: 'end', width: '120px',
@@ -927,7 +963,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
               <Field label="الموقع" required>
-                <SearchSelect data-testid={TESTIDS.e3.site} value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
+                <SearchSelect data-testid={TESTIDS.e3.site} value={addForm.site_id} onChange={(site_id) => setAddForm({ ...addForm, site_id, department_id: '', work_package_id: '' })} options={siteOptions} aria-label="الموقع" emptyLabel="اختر الموقع" />
               </Field>
               <Field label="القسم">
                 <SearchSelect data-testid={TESTIDS.e3.department} value={addForm.department_id} onChange={(department_id) => setAddForm({ ...addForm, department_id })} options={departmentOptions} aria-label="القسم" emptyLabel="اختر القسم" />
@@ -936,6 +972,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <SearchSelect data-testid={TESTIDS.e3.jobTitle} value={addForm.job_title_id} onChange={(job_title_id) => setAddForm({ ...addForm, job_title_id })} options={jobTitleOptions} aria-label="المسمى الوظيفي" emptyLabel="اختر المسمى" />
               </Field>
             </div>
+
+            <Field label="حزمة العمل" hint="اختياري — تُعرض الحزم السارية للعميل والموقع في تاريخ السريان">
+              <Select data-testid={TESTIDS.e3.workPackage} value={addForm.work_package_id}
+                onChange={(e) => setAddForm({ ...addForm, work_package_id: e.target.value })}>
+                <option value="">بدون حزمة عمل</option>
+                {packageOptions(addPackages.data?.rows ?? [], addSite?.client_id, addForm.effective_from).map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}{option.hint ? ` · ${option.hint}` : ''}</option>
+                ))}
+              </Select>
+              {!addForm.work_package_id && <span data-testid={TESTIDS.e3.workPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
+            </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="bg-blue-50/50 border border-blue-200 rounded p-2 space-y-2">
@@ -1014,7 +1061,19 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   type="date"
                   numeric
                   value={addForm.effective_from}
-                  onChange={(e) => setAddForm({ ...addForm, effective_from: e.target.value })}
+                  onChange={(e) => {
+                    const effective_from = e.target.value
+                    const packageStillOffered = packageOptions(
+                      addPackages.data?.rows ?? [],
+                      addSite?.client_id,
+                      effective_from,
+                    ).some((option) => option.value === addForm.work_package_id)
+                    setAddForm({
+                      ...addForm,
+                      effective_from,
+                      work_package_id: packageStillOffered ? addForm.work_package_id : '',
+                    })
+                  }}
                   aria-invalid={addDateInvalid ? 'true' : undefined}
                   aria-describedby={addDateInvalid ? ADD_DATE_ERROR_ID : undefined}
                   className={cn(addDateInvalid && 'border-red-400 bg-red-50/60')}
@@ -1207,6 +1266,29 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
               </Field>
             </div>
+
+            <Field label="حزمة العمل" hint="اتركها كما هي ليرثها العقد الخلف؛ اختر «بدون حزمة عمل» لمسحها">
+              <Select data-testid={TESTIDS.e3.amendWorkPackage} value={amendForm.work_package_id ?? ''}
+                onChange={(e) => {
+                  const work_package_id = e.target.value || null
+                  setAmendForm({
+                    ...amendForm,
+                    work_package_id,
+                    work_package_changed: work_package_id !== (amendForm.contract.work_package_id ?? null),
+                  })
+                }}>
+                <option value="">بدون حزمة عمل</option>
+                {inheritedPackageId && (
+                  <option value={inheritedPackageId}>
+                    {inheritedPackageLabel}{!inheritedPackageChoice ? ' (الحالية — غير متاحة للاختيار الجديد)' : ''}
+                  </option>
+                )}
+                {amendPackageChoices.filter((option) => option.value !== inheritedPackageId).map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}{option.hint ? ` · ${option.hint}` : ''}</option>
+                ))}
+              </Select>
+              {!amendForm.work_package_id && <span data-testid={TESTIDS.e3.amendWorkPackageHint} className="block text-[10px] text-amber-700">بدون حزمة عمل لن يُفوتر هذا العقد</span>}
+            </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <Field label="ريت أجر الموظف الجديد" hint="اتركه فارغاً إذا لم يتغيّر">

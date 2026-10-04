@@ -49,7 +49,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a2', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a2', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -574,6 +574,19 @@ FROM person WHERE id='${C1.id}'`
         throw new Error('E-3 primary smoke did not read back a primary monthly Shifts contract')
       }
       process.stdout.write('PASS e3-primary Run 03 alias has primary Shifts contract at monthly salary\n')
+    } finally { await closeContext(hr) }
+  },
+  'e3-work-package': async () => {
+    const personRaw = readonlyQuery("SELECT json_build_object('id',p.id) FROM person p WHERE p.name_ar='موظف اختبار QA-E04' ORDER BY p.created_at DESC LIMIT 1", { name: 'smoke-e3-work-package-person', config }).result.trim()
+    if (!personRaw) throw new Error('E-3 work-package smoke could not find the approved QA-E04 alias')
+    const personId = (JSON.parse(personRaw) as { id: string }).id
+    const hr = await createContext(browser, { config, userId: 'QA-R03-ONBOARD-APP' })
+    try {
+      const hrPage = await loginAs(hr, 'QA-R03-ONBOARD-APP', config)
+      const picker = await e3.inspectWorkPackagePicker(hrPage, { person: 'QA-E04', personId }, { config })
+      if (!picker.options.some((label) => label.includes('بدون حزمة عمل'))) throw new Error('E-3 work-package picker has no empty option')
+      if (!picker.emptyHint?.includes('بدون حزمة عمل لن يُفوتر هذا العقد')) throw new Error('E-3 work-package empty-state billing hint is missing')
+      process.stdout.write('PASS e3-work-package create picker exposes named packages and the empty billing hint\n')
     } finally { await closeContext(hr) }
   },
   'r03-roster': async () => {

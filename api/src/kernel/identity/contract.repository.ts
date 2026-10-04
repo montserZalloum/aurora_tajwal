@@ -53,6 +53,9 @@ export type ContractDbRow = {
   department_id: string | null
   department_name_ar: string | null
   work_package_id: string | null
+  work_package_name_ar: string | null
+  work_package_client_name_ar: string | null
+  work_package_commercial_contract_name: string | null
   job_title_id: string
   job_title_ar: string | null
   grade_id: string | null
@@ -77,6 +80,8 @@ export type ContractDbRow = {
 
 const CONTRACT_COLUMNS = `
   c.id, c.legal_entity_id, c.person_id, c.site_id, c.department_id, c.work_package_id,
+  wp.name AS work_package_name_ar, cl.name_ar AS work_package_client_name_ar,
+  cc.code AS work_package_commercial_contract_name,
   p.name_ar AS person_name_ar, s.name_ar AS site_name_ar,
   d.name_ar AS department_name_ar, jt.name_ar AS job_title_ar,
   c.job_title_id, c.grade_id, c.contract_type_id, c.attendance_type,
@@ -90,7 +95,10 @@ const CONTRACT_NAME_JOINS = `
        LEFT JOIN person p ON p.id = c.person_id
        LEFT JOIN site s ON s.id = c.site_id
        LEFT JOIN department d ON d.id = c.department_id
-       LEFT JOIN job_title jt ON jt.id = c.job_title_id`
+       LEFT JOIN job_title jt ON jt.id = c.job_title_id
+       LEFT JOIN work_package wp ON wp.id = c.work_package_id
+       LEFT JOIN client cl ON cl.id = wp.client_id
+       LEFT JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id`
 
 /**
  * The contract-tag join (PD-10, PD-33), dated like every other membership so that a rule
@@ -130,6 +138,9 @@ export function mapContractRow(row: ContractDbRow): EmploymentContractRow {
     department_id: row.department_id,
     department_name_ar: row.department_name_ar,
     work_package_id: row.work_package_id,
+    work_package_name_ar: row.work_package_name_ar,
+    work_package_client_name_ar: row.work_package_client_name_ar,
+    work_package_commercial_contract_name: row.work_package_commercial_contract_name,
     job_title_id: row.job_title_id,
     job_title_ar: row.job_title_ar,
     grade_id: row.grade_id,
@@ -176,7 +187,7 @@ export async function readContractRow(
        ${CONTRACT_NAME_JOINS}
        ${TAG_JOIN(2)}
       WHERE c.id = $1
-      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar`,
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code`,
     [id, asOf],
   )
   return rows[0]
@@ -212,7 +223,7 @@ export async function readScopedContractRowOrThrow(
     SCOPE_COLUMNS,
   )
   const { rows } = await queryable.query<ContractDbRow>(
-    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar`,
+    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code`,
     query.values,
   )
   const row = rows[0]
@@ -241,7 +252,7 @@ export async function listContractsForPerson(
   }
   const query = scoped(base, ctx, SCOPE_COLUMNS)
   const { rows } = await queryable.query<ContractDbRow>(
-    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar ORDER BY c.effective_from, c.id`,
+    `${query.text} GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code ORDER BY c.effective_from, c.id`,
     query.values,
   )
   return rows
@@ -287,7 +298,7 @@ function pageContractRows(
   return `
     WITH filtered AS MATERIALIZED (
       ${query.text}
-      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar
+      GROUP BY c.id, p.name_ar, s.name_ar, d.name_ar, jt.name_ar, wp.name, cl.name_ar, cc.code
     ),
     aggregate AS (
       SELECT count(*)::int AS total_row_count${active}

@@ -184,6 +184,8 @@ export const TESTIDS = {
     unlink: 'e3-unlink', confirmLink: 'e3-confirm-link', reason: 'e3-reason', addContract: 'e3-add-contract',
     asOf: 'e3-as-of', pager: 'e3-pager', primary: 'e3-primary', amend: 'e3-amend', close: 'e3-close',
     site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', attendanceType: 'e3-attendance-type',
+    workPackage: 'e3-work-package', workPackageHint: 'e3-work-package-hint', amendWorkPackage: 'e3-amend-work-package',
+    amendWorkPackageHint: 'e3-amend-work-package-hint', contractWorkPackage: 'e3-contract-work-package',
     payRate: 'e3-pay-rate', payRateKind: 'e3-pay-rate-kind', overtimeEligible: 'e3-overtime-eligible',
     effectiveFrom: 'e3-effective-from', effectiveTo: 'e3-effective-to', isPrimary: 'e3-is-primary',
     amendMemoDate: 'e3-amend-memo-date', amendEffectiveFrom: 'e3-amend-effective-from', amendPayRate: 'e3-amend-pay-rate', amendReason: 'e3-amend-reason',

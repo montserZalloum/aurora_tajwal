@@ -1001,6 +1001,9 @@ export type EmploymentContractRow = {
   department_id: string | null
   department_name_ar?: string | null
   work_package_id: string | null
+  work_package_name_ar?: string | null
+  work_package_client_name_ar?: string | null
+  work_package_commercial_contract_name?: string | null
   job_title_id: string
   job_title_ar?: string | null
   grade_id: string | null

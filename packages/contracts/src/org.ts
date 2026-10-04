@@ -501,6 +501,12 @@ export type WorkPackageRow = {
   commercial_contract_id: string | null
   po_number: string | null
   name: string
+  /** Joined display names for operator-facing selectors. */
+  name_ar?: string
+  client_name_ar?: string
+  commercial_contract_code?: string | null
+  commercial_contract_valid_from?: string | null
+  commercial_contract_valid_to?: string | null
   valid_from: string
   valid_to: string | null
   status: WorkPackageStatus

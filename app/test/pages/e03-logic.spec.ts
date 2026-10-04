@@ -39,6 +39,7 @@ describe('monthRange', () => {
 
 const addForm: AddForm = {
   site_id: 'SITE-1',
+  work_package_id: '',
   department_id: '',
   job_title_id: 'JT-1',
   attendance_type: 'يوميات',
@@ -93,6 +94,10 @@ describe('toCreateBody', () => {
     const body = toCreateBody(addForm)
     expect(body.billing_rate).toBeNull()
     expect(body.billing_title_id).toBeNull()
+  })
+  it('sends a selected work package and null when the optional selector is empty', () => {
+    expect(toCreateBody({ ...addForm, work_package_id: 'WP-1' }).work_package_id).toBe('WP-1')
+    expect(toCreateBody(addForm).work_package_id).toBeNull()
   })
 })
 

@@ -14,11 +14,11 @@ Approved person, site and job title; reason for close.
 
 ## What do I do here?
 
-Create, amend, close or set primary contract; maintain allowances.
+Create, amend (close plus successor), close or set primary contract; maintain allowances. Create and successor forms can set the optional work package. The package must belong to the contract legal entity, match the selected site's client, be active, and have package and linked commercial-contract validity covering the effective date. An amendment inherits the package unless the operator changes it; selecting «بدون حزمة عمل» clears it.
 
 ## What changes after I use it?
 
-Contract becomes the assignment and attendance attribution key.
+Contract becomes the assignment and attendance attribution key. Attendance reads the contract's package at capture time; a successor package applies to later attendance records, while earlier records remain attached to the predecessor's scope.
 
 ## What normally comes before?
 

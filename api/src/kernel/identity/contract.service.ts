@@ -110,6 +110,42 @@ function field(path: string, code: string, messageAr: string, messageEn: string)
   return { path, code, message_ar: messageAr, message_en: messageEn }
 }
 
+/** The work package, site and effective day must describe one billable scope. */
+async function assertWorkPackageCoherent(
+  tx: Tx,
+  workPackageId: string | null | undefined,
+  siteId: string,
+  effectiveFrom: string,
+  legalEntityId: string,
+): Promise<void> {
+  if (workPackageId === null || workPackageId === undefined || workPackageId === '') return
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT wp.id
+       FROM work_package wp
+       JOIN site s ON s.id = $2 AND s.legal_entity_id = $4
+       JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
+      WHERE wp.id = $1
+        AND wp.legal_entity_id = $4
+        AND wp.client_id = s.client_id
+        AND wp.status = 'active'
+        AND cc.legal_entity_id = $4
+        AND cc.client_id = wp.client_id
+        AND wp.valid_from <= $3::date
+        AND (wp.valid_to IS NULL OR $3::date < wp.valid_to)
+        AND cc.valid_from <= $3::date
+        AND (cc.valid_to IS NULL OR $3::date < cc.valid_to)
+      LIMIT 1`,
+    [workPackageId, siteId, effectiveFrom, legalEntityId],
+  )
+  if (!rows[0]) {
+    throw validationFailed(
+      [field('work_package_id', 'not_coherent', 'حزمة العمل لا تتوافق مع الموقع أو تاريخ السريان أو العقد التجاري',
+        'the work package must belong to the site client and be valid with its commercial contract on effective_from')],
+      'work package is not coherent with the contract site and effective date',
+    )
+  }
+}
+
 /**
  * FR-EMP-8, service-side. The code is `ValidationFailed` because no member of the closed
  * `DOMAIN_ERROR_CODES` union names this refusal and PD-40 forbids inventing one locally —
@@ -540,13 +576,7 @@ export class PgContractService implements ContractService {
         )
         if (!rows[0]) throw new Error(`department ${input.department_id} does not exist`)
       }
-      if (input.work_package_id) {
-        const { rows } = await tx.query<{ id: string }>(
-          'SELECT id FROM work_package WHERE id = $1 AND legal_entity_id = $2',
-          [input.work_package_id, ctx.principal.legalEntityId],
-        )
-        if (!rows[0]) throw new Error(`work package ${input.work_package_id} does not exist`)
-      }
+      await assertWorkPackageCoherent(tx, input.work_package_id, input.site_id, input.effective_from, ctx.principal.legalEntityId)
 
       const id = ulid()
       if (input.is_primary) await clearOtherPrimaries(tx, personId, null)
@@ -689,6 +719,9 @@ export class PgContractService implements ContractService {
       // produces. Computed and checked BEFORE the close, so a refused amendment leaves
       // the predecessor open rather than relying on the rollback to reopen it.
       const fields = successorFieldsFrom(predecessor, input.changes)
+      if (input.changes.work_package_id !== undefined && input.changes.work_package_id !== null) {
+        await assertWorkPackageCoherent(tx, fields.workPackageId, fields.siteId, input.effective_from, ctx.principal.legalEntityId)
+      }
       assertContractShape({
         attendance_type: fields.attendanceType,
         pay_rate_kind: fields.payRateKind,
