@@ -1,7 +1,6 @@
 import { ulid } from 'ulid'
 import {
   BlockingItems,
-  CrossContractOverlapUnresolved,
   ACCOUNTING_PERIOD_STATUS_LABEL_AR,
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -21,13 +20,11 @@ import type {
 import { createOverrideService } from '../../../kernel/audit/index.js'
 import { effectiveIdentities, scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
-import { withTransaction, type Tx } from '../../../platform/db/tx.js'
+import { withTransaction } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import { createPayrollRunService } from '../run/service.js'
 import type { AccountingPeriodService, PeriodMatrixQuery } from '../index.js'
 import { createPeriodMatrixQuery } from './matrix.query.js'
-import { readCrossContractOverlapBlocksForDepartment } from '../../cross-contract-overlap-gate.js'
-import { liveCrossContractOverlap } from '../../../operations/attendance/cross-contract-overlap-live.js'
 import {
   collectBlockers,
   latestPaymentRun,
@@ -78,25 +75,6 @@ async function runCloseHooks(event: CloseHookEvent): Promise<void> {
  * The target day is an ALERT, never a lock (§5.5.9): nothing in this service reads it.
  */
 
-function refuseCrossContractOverlap(
-  tx: Tx,
-  period: PeriodRow,
-  blockers: readonly BlockingItem[],
-  operation: string,
-): Promise<void> {
-  if (!blockers.some((blocker) => blocker.kind === 'cross_contract_overlap')) return Promise.resolve()
-  return readCrossContractOverlapBlocksForDepartment(
-    tx,
-    period.legal_entity_id,
-    period.department_id,
-    period.year_month,
-  ).then((person_days) => {
-    if (person_days.length > 0) {
-      throw new CrossContractOverlapUnresolved({ operation, person_days })
-    }
-  })
-}
-
 export function createAccountingPeriodService(
   matrixQuery: PeriodMatrixQuery = createPeriodMatrixQuery(),
 ): AccountingPeriodService {
@@ -133,7 +111,6 @@ export function createAccountingPeriodService(
           reasonCodeId: input.reason_code_id ?? null,
         })
         const blockers = await collectBlockers(tx, period)
-        await refuseCrossContractOverlap(tx, period, blockers, 'month_propose_close')
         if (blockers.length > 0) {
           throw new BlockingItems({ items: blockers })
         }
@@ -201,7 +178,6 @@ export function createAccountingPeriodService(
           reasonCodeId: _input.reason_code_id ?? null,
         })
         const blockers = await collectBlockers(tx, period)
-        await refuseCrossContractOverlap(tx, period, blockers, 'month_close')
         if (blockers.length > 0) {
           throw new BlockingItems({ items: blockers })
         }
@@ -535,41 +511,6 @@ export async function overrideBlocker(
   const scope = scopeFromWrite(ctx)
   const period = await loadPeriodScoped(scope, periodId)
 
-  // PD-661 overlap gates have no override path. A recorded override would say the
-  // blocker was waived while leaving the payroll/billing gate intact and mislead operators.
-  const overlapItem = await appPool().query<{ person_id: string; entry_date: string }>(
-    `SELECT subject_ref->>'person_id' AS person_id,
-            subject_ref->>'entry_date' AS entry_date
-       FROM review_queue_item
-      WHERE id = $1 AND legal_entity_id = $2 AND kind = 'cross_contract_overlap'
-        AND status <> 'resolved' AND period = $3`,
-    [input.queue_item_id, period.legal_entity_id, period.year_month],
-  )
-  const overlapSubject = overlapItem.rows[0]
-  if (overlapSubject?.person_id && overlapSubject.entry_date) {
-    const live = await liveCrossContractOverlap(
-      appPool(),
-      period.legal_entity_id,
-      overlapSubject.person_id,
-      overlapSubject.entry_date,
-    )
-    throw new CrossContractOverlapUnresolved({
-      operation: 'payroll_close_override',
-      person_days: [{
-        queue_item_id: input.queue_item_id,
-        person_id: overlapSubject.person_id,
-        person_name_ar: live.person_name_ar,
-        job_no: live.job_no,
-        entry_date: live.entry_date,
-        entry_date_label: live.entry_date_label,
-        employment_contract_ids: live.employment_contract_ids,
-        attendance_record_ids: live.attendance_record_ids,
-        contract_labels_ar: live.contract_labels_ar,
-        overlap_seconds: live.overlap_seconds > 0 ? live.overlap_seconds : null,
-      }],
-    })
-  }
-
   if (!input.reason_code_id && !input.note) {
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.ReasonRequired,
@@ -596,15 +537,8 @@ export async function overrideBlocker(
   // recorded override would tell the accountant «the month is closed over this» while the day
   // is still contested, which is the one lie this whole mechanism exists to prevent.
   //
-  // It is refused here as a per-KIND guard on the route rather than by relying on the general
-  // overridable set: a new kind inherits NOTHING. PD-661's guard above is kind-specific for
-  // exactly this reason, and its witness is the proof — the property holds for the kinds
-  // someone wrote a refusal for, not as a general truth about blockers.
-  //
-  // Deliberately NOT `CrossContractOverlapUnresolved`: that class tells the user to «repair
-  // cross-contract overlap and reclassify», which is the wrong instruction for a contested
-  // device day. Same 409, same non-waivable meaning, the right words. Reusing the class would
-  // have been less code and a misleading message.
+  // It is refused here as a per-kind guard rather than by relying on the general overridable
+  // set: a new kind inherits nothing. This is the route wall for the R7 held-evidence state.
   const conflictItem = await appPool().query<{ id: string }>(
     `SELECT id
        FROM review_queue_item

@@ -23,7 +23,7 @@ import { seedReviewQueueItemFixture } from '../../fixtures/p3/attendance-records
 import {
   seedAttendanceRecordFixture,
 } from '../../fixtures/p3/index.js'
-import { seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
+import { seedAccountingPeriodFixture, seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
 
 /**
  * Phase 4, P4-T02 (delta) — the merge movers for the two classification tables.
@@ -100,6 +100,7 @@ async function seedPersonDay(
   seconds: number,
   contractIds: readonly string[] = ['CON-1'],
   statutoryDaySeconds = 28800,
+  legalEntityId?: string,
 ): Promise<void> {
   const total = seconds
   const day = statutoryDaySeconds
@@ -108,11 +109,11 @@ async function seedPersonDay(
        (id, legal_entity_id, person_id, entry_date, total_actual_seconds, statutory_basic_seconds,
         statutory_overtime_seconds, contract_count, contributing_contract_ids, trace_id,
         concurrency_check_kind, over_16h, over_24h, statutory_day_seconds)
-     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::text[], NULL, 'day_sum_only',
+     VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9::text[], NULL, 'time_overlap',
              $10, $11, $12)`,
     [
       id,
-      await defaultLegalEntityId(),
+      legalEntityId ?? await defaultLegalEntityId(),
       personId,
       entryDate,
       total,
@@ -226,7 +227,7 @@ describe('P4 movers · registration and independent assessment', () => {
             contributing_contract_ids, concurrency_check_kind, over_16h, over_24h,
             statutory_day_seconds)
          VALUES ('PDC-DUP-2', default_legal_entity_id(), $1, $2::date, 28800, 28800, 0, 1,
-                 ARRAY['CON-1']::text[], 'day_sum_only', false, false, 28800)`,
+                 ARRAY['CON-1']::text[], 'time_overlap', false, false, 28800)`,
         [person.id, MERGED_DAY],
       ),
     ).rejects.toMatchObject({ code: '23505', constraint: 'person_day_classification_current' })
@@ -289,9 +290,9 @@ describe('P4 movers · person_day_classification combines a same-day collision',
     expect(combined.contributing_contract_ids.toSorted()).toEqual(['CON-M', 'CON-S'])
     // 18 h > 16 h: the person-day alert verdict is re-derived on the combined total.
     expect(combined.over_16h).toBe(true)
-    // The merge sums two aggregates and never re-evaluates punch intervals, so it must not
-    // claim a time_overlap check (PD-347).
-    expect(combined.concurrency_check_kind).toBe('day_sum_only')
+    // The merge row uses the only supported concurrency vocabulary. When source attendance
+    // rows exist, the shared classifier rechecks their segments before the transaction ends.
+    expect(combined.concurrency_check_kind).toBe('time_overlap')
 
     // Nothing current still names the merged man, and the originals survive as evidence.
     expect(await currentRows(mergedId)).toHaveLength(0)
@@ -302,6 +303,41 @@ describe('P4 movers · person_day_classification combines a same-day collision',
     expect(superseded[0]?.superseded_by).toBe(combined.id)
     const mergedHistory = await allRows(mergedId)
     expect(mergedHistory.find((row) => row.id === 'PDC-M-1')?.superseded_by).toBe(combined.id)
+  })
+
+  it('leaves a closed-month person-day untouched instead of staging a new check kind', async () => {
+    const org = await seedOrgFixture({ n: 92 })
+    const survivorContract = await seedContractFixture({
+      n: 92, personId: survivorId, siteId: org.siteId, departmentId: org.openDepartmentId,
+    })
+    const mergedContract = await seedContractFixture({
+      n: 93, personId: mergedId, siteId: org.siteId, departmentId: org.openDepartmentId,
+    })
+    await seedAccountingPeriodFixture({
+      departmentId: org.openDepartmentId, yearMonth: '2026-05', status: 'closed',
+    })
+    await seedPersonDay(
+      'PDC-S-FROZEN', survivorId, MERGED_DAY, EIGHT_HOURS, [survivorContract.id], 28800, org.legalEntityId,
+    )
+    await seedPersonDay(
+      'PDC-M-FROZEN', mergedId, MERGED_DAY, TEN_HOURS, [mergedContract.id], 28800, org.legalEntityId,
+    )
+    // Model an older stored value. The merge must leave this frozen row alone; it must not
+    // manufacture `time_overlap` after skipping the shared recheck.
+    await ownerPool().query(
+      `UPDATE person_day_classification SET concurrency_check_kind = 'day_sum_only'
+        WHERE id = ANY($1::text[])`,
+      [['PDC-S-FROZEN', 'PDC-M-FROZEN']],
+    )
+
+    const preview = await mover.preview(mergedId, survivorId)
+    expect(preview.count, 'frozen history is not a movable day').toBe(0)
+    const moved = await withTransaction((tx) => mover.move(mergedId, survivorId, tx))
+    expect(moved).toBe(0)
+    expect((await currentRows(survivorId)).map((row) => [row.id, row.total_actual_seconds, row.concurrency_check_kind]))
+      .toEqual([['PDC-S-FROZEN', EIGHT_HOURS, 'day_sum_only']])
+    expect((await currentRows(mergedId)).map((row) => [row.id, row.total_actual_seconds, row.concurrency_check_kind]))
+      .toEqual([['PDC-M-FROZEN', TEN_HOURS, 'day_sum_only']])
   })
 
   it('exposes and refuses a collision whose two rows carry DIFFERENT statutory bounds', async () => {

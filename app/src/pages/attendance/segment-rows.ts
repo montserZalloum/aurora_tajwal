@@ -23,8 +23,6 @@ export const STARTS_NEXT_DAY_AR = 'يبدأ في اليوم التالي'
 export const EXEMPT_AR = 'معفى من البصمة'
 /** §15.3: an open conflict between the approved day and the device's own evidence. */
 export const CONFLICT_AR = 'تعارض بين الحضور المعتمد وبصمة الجهاز'
-/** A legacy totals-only capture has no clocks at all (PD-126). R9 — NOT a blank. */
-export const NO_TIMES_AR = 'بلا أوقات'
 
 /**
  * `origin` → what a supervisor reads. CHOSEN BY THE ENUM VALUE, never by a server `messageEn`
@@ -118,7 +116,7 @@ export const INCOMPLETE_AR = 'اكتب وقت الدخول ووقت الخروج
  */
 export type SegmentRowModel = {
   /** What the row is, in the screen's own vocabulary — the render branches on this. */
-  state: 'exempt' | 'device' | 'mixed' | 'accepted' | 'suggested' | 'blank' | 'legacy'
+  state: 'exempt' | 'device' | 'mixed' | 'accepted' | 'suggested' | 'blank'
   /** The stored segments, in the order they happened (§14). */
   segments: readonly AttendanceSegment[]
   /** The proposal, when the roster offered one and no attendance exists yet. */
@@ -132,9 +130,8 @@ export function segmentRowModel(input: {
   segments: readonly AttendanceSegment[]
   suggestion: readonly SuggestedSegment[]
   hasRecord: boolean
-  timesUnknown: boolean
 }): SegmentRowModel {
-  const { contractExempt, segments, suggestion, hasRecord, timesUnknown } = input
+  const { contractExempt, segments, suggestion, hasRecord } = input
   const crossesMidnight = segments.some((segment) => segment.crosses_midnight)
 
   // R9 first: an exempt contract-day has no attendance to correct, and offering it a clock
@@ -156,11 +153,6 @@ export function segmentRowModel(input: {
     return { state: 'accepted', segments, suggestion: [], crossesMidnight }
   }
 
-  // §15: a totals-only record has hours and no clocks. It is NOT a blank row and NOT an
-  // editable clock pair — the hours are real and there is no IN to edit.
-  if (hasRecord && timesUnknown) {
-    return { state: 'legacy', segments, suggestion: [], crossesMidnight: false }
-  }
   if (hasRecord) return { state: 'accepted', segments, suggestion: [], crossesMidnight }
   if (suggestion.length > 0) return { state: 'suggested', segments, suggestion, crossesMidnight }
   return { state: 'blank', segments, suggestion, crossesMidnight }
@@ -168,7 +160,7 @@ export function segmentRowModel(input: {
 
 /** Can the supervisor type into this row at all? Device and mixed rows are T-6's job. */
 export function isRowEditable(model: SegmentRowModel): boolean {
-  return model.state === 'suggested' || model.state === 'blank' || model.state === 'accepted' || model.state === 'legacy'
+  return model.state === 'suggested' || model.state === 'blank' || model.state === 'accepted'
 }
 
 /**
@@ -204,7 +196,6 @@ export function segmentSummaryAr(model: SegmentRowModel): string | null {
   if (model.state === 'exempt') return EXEMPT_AR
   if (model.state === 'device') return 'أوقات البصمة — تُراجَع في جهاز الحضور'
   if (model.state === 'mixed') return CONFLICT_AR
-  if (model.state === 'legacy') return NO_TIMES_AR
   if (model.state === 'suggested') return SEGMENT_ORIGIN_AR.roster_suggestion_accepted
   return null
 }

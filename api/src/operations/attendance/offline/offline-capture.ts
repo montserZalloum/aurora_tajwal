@@ -4,6 +4,7 @@ import {
   DomainError,
   type AdjustRecordInput,
   type ManualEntryInput,
+  type SegmentOrigin,
   type SourceFlag,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
@@ -16,6 +17,8 @@ import { createPayableService } from '../records.factories.js'
 import { segmentOrigin, originToSourceFlag } from '../segments/origin.js'
 import { entryDateForSegment } from '../segments/entry-date.js'
 import { composeSegmentInput, type ComposedSegment } from '../segments/segment-compose.js'
+import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
+import { recomputeReattributionShell } from '../records/reattribution-shell.js'
 
 /**
  * P3-T13 owns this file, and it lives HERE rather than in `surfaces/sync` for one reason:
@@ -49,9 +52,8 @@ import { composeSegmentInput, type ComposedSegment } from '../segments/segment-c
  *   `stale_reference_disagreement` review-queue item through the shared seam
  *   (`raiseQueueItems`) without a second round trip to `employment_contract`.
  *   `applyOfflineAdjustment` originally returned only `{ recordId }` — it implements only
- *   the FROM-TO correction (`in_at`/`out_at`, PD-108's same from-to synthesis, landing on
- *   `manual_in_at`/`manual_out_at`/`device_seconds` — two of PD-156's seven version-bumping
- *   columns).
+ *   the FROM-TO correction (`in_at`/`out_at`, PD-108's same from-to synthesis), updating the
+ *   effective segment and `device_seconds` together.
  *
  *   REWORK, review round (PD-180 permits widening `OfflineCaptureContext` and requires
  *   reporting the final shape): it now ALSO carries `legalEntityId` — the device's OWN
@@ -121,10 +123,8 @@ import { composeSegmentInput, type ComposedSegment } from '../segments/segment-c
  * typed by a supervisor"), which is equally true on both channels, and the channel is already
  * carried by the three columns above — never by `pairing_method`.
  *
- * `times_unknown` is now `input.seconds !== undefined` (PD-207) — the BODY SHAPE, decided
- * once here for both channels — replacing the old hard-coded `false` and its now-struck
- * "site mode" reasoning (PD-126 already ruled there is no such mode; see `manualEntrySchema`'s
- * own doc comment in `record.ts`). `accepted_suggestion` still decides `source_flag` only.
+ * The legacy sync-only `seconds` body never reaches this writer: sync parks it as a
+ * `sync_conflict`. `accepted_suggestion` decides the segment origin and record `source_flag`.
  */
 export type OfflineCaptureContext =
   | {
@@ -294,14 +294,14 @@ async function assertPeriodOpenForContractDay(tx: Tx, contractId: string, entryD
  * every stale capture, whatever the payload says. The client does not get to assert its own
  * freshness.
  *
- * PAYABLE_SECONDS IS ALWAYS INSERTED AS THE LITERAL `0` (PD-13/constraint 13):
+ * A NEW ROW'S PAYABLE_SECONDS IS INSERTED AS THE LITERAL `0` (PD-13/constraint 13):
  * `attendance_payable_only_by_layer()` (0301) raises `restrict_violation` on any INSERT
  * outside the payable layer with a non-zero value, and 0 is explicitly allowed by that
- * trigger's own comment. `version` is never set — 0301's DEFAULT starts it at 1, and the
- * payable-layer UPDATE does not move it.
+ * trigger's own comment. The insert relies on 0301's DEFAULT version 1; reviving a retained
+ * shell updates that row and increments its version once.
  *
- * Writes ONE `audit_event` (`action: 'create'`) in the SAME transaction as the record and
- * its `punch_pair`, right after both — item 5.
+ * Writes the attendance-record `audit_event` in the SAME transaction as the record and its
+ * `punch_pair`: `create` for a first capture and `update` when reviving a retained shell.
  */
 export async function applyOfflineManualEntry(
   input: ManualEntryInput,
@@ -323,17 +323,8 @@ export async function applyOfflineManualEntry(
     await assertPeriodOpenForDepartmentDay(tx, contract.departmentId, input.entry_date)
 
     let punchPairId: string | null = null
-    let manualInAt: string | null = null
-    let manualOutAt: string | null = null
     let deviceSeconds: number
-    // PD-673 R4 / WS-F: `times_unknown` IS NEVER SET TRUE BY A PRODUCT PATH AGAIN. The flag
-    // used to be decided by the BODY SHAPE (`input.seconds !== undefined`) — the totals arm
-    // said «I do not know when», so the row was stored as a total with no clocks. That arm is
-    // gone, so the only writer of a `true` left is the §19 legacy unit witness behind a
-    // test-only setting. Legacy rows keep updating freely and convert in place when segments
-    // are saved; 1150's `attendance_record_refuses_times_unknown` trigger is what enforces
-    // this after the cut-over, and this line is the code-side half of the same rule.
-    const timesUnknown = false
+    let segmentClocks: Array<{ in_at: string; out_at: string }> = []
     // PD-206: the channel lives in these three columns, never in `pairing_method`.
     const capturedOffline = offline.channel === 'offline'
     const referenceSliceId = offline.channel === 'offline' ? offline.referenceSliceId : null
@@ -346,6 +337,28 @@ export async function applyOfflineManualEntry(
     // re-decided. A STALE reference cannot have accepted anything, which is why the
     // `!staleReference` half is not optional.
     const acceptedSuggestion = !staleReference && input.accepted_suggestion === true
+    const { rows: shellRows } = await tx.query<{
+      id: string
+      device_seconds: number
+      payable_seconds: number
+      source_flag: SourceFlag
+      punch_pair_id: string | null
+      version: number
+      captured_at: Date | string
+      synced_at: Date | string | null
+      captured_offline: boolean
+      reference_slice_id: string | null
+      stale_reference: boolean
+    }>(
+      `SELECT id, device_seconds, payable_seconds, source_flag, punch_pair_id, version,
+              captured_at, synced_at, captured_offline, reference_slice_id, stale_reference
+         FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date
+          AND legal_entity_id = $3 AND voided_by_reattribution
+        FOR UPDATE`,
+      [contract.id, input.entry_date, offline.legalEntityId],
+    )
+    const shell = shellRows[0] ?? null
 
     if (input.segments !== undefined) {
       // WS-D §16 / D7: the SEGMENT arm. `n` segments on ONE contract-day = ONE record, and
@@ -396,6 +409,7 @@ export async function applyOfflineManualEntry(
           })
         }
         composedSegments.push(composed)
+        segmentClocks.push({ in_at: composed.inAt, out_at: composed.outAt })
 
         const pairId = ulid()
         pairIds.push(pairId)
@@ -428,17 +442,6 @@ export async function applyOfflineManualEntry(
       // has many segments and that column can only name one.
       deviceSeconds = composedSegments.reduce((sum, s) => sum + s.deviceSeconds, 0)
       punchPairId = pairIds[0] ?? null
-      // THE DAY'S EXTENT, NOT THE REQUEST'S ORDER. `manual_in_at`/`manual_out_at` are a
-      // two-column stand-in for a day that may now hold many segments, and the readers that
-      // still read them ask «when was this person present?» — so they get the EARLIEST IN and
-      // the LATEST OUT. Taking the first segment's IN and the last segment's OUT would be the
-      // same answer only when the caller happened to type the day in clock order, and a day
-      // roster legitimately holds a night segment and a morning one in either order:
-      // `22:00 → 02:00` then `09:00 → 12:00` would write an OUT BEFORE its IN and trip
-      // `attendance_record_manual_pair` (`out_at > in_at`) as a bare 500. Min/max is what makes
-      // the pair a containment of the day's work rather than a transcript of the dialog.
-      manualInAt = composedSegments.reduce((min, s) => (s.inAt < min ? s.inAt : min), composedSegments[0]!.inAt)
-      manualOutAt = composedSegments.reduce((max, s) => (s.outAt > max ? s.outAt : max), composedSegments[0]!.outAt)
     } else if (input.in_at !== undefined && input.out_at !== undefined) {
       let composed = composeFromTo(input.entry_date, input.in_at, input.out_at)
       // §16 (item 8): the typed segment's DAY is the grouping rule's answer, not the day the
@@ -459,8 +462,7 @@ export async function applyOfflineManualEntry(
       if (segmentEntryDate && segmentEntryDate !== input.entry_date) {
         composed = composeFromTo(segmentEntryDate, input.in_at, input.out_at)
       }
-      manualInAt = composed.inAt
-      manualOutAt = composed.outAt
+      segmentClocks = [{ in_at: composed.inAt, out_at: composed.outAt }]
       deviceSeconds = composed.deviceSeconds
 
       punchPairId = ulid()
@@ -482,16 +484,16 @@ export async function applyOfflineManualEntry(
         [
           punchPairId,
           offline.legalEntityId,
-          manualInAt,
-          manualOutAt,
+          composed.inAt,
+          composed.outAt,
           input.entry_date,
           deviceSeconds,
           contract.personId,
           contract.id,
           ctx.actorId,
           segmentOrigin('manual', acceptedSuggestion ? 'مقترح' : 'يدوي'),
-          acceptedSuggestion ? manualInAt : null,
-          acceptedSuggestion ? manualOutAt : null,
+          acceptedSuggestion ? composed.inAt : null,
+          acceptedSuggestion ? composed.outAt : null,
         ],
       )
     } else {
@@ -502,7 +504,6 @@ export async function applyOfflineManualEntry(
     }
 
     const sourceFlag: SourceFlag = acceptedSuggestion ? 'مقترح' : 'يدوي'
-    const suggestedSecondsValue = input.suggested_seconds?.seconds ?? null
     // D8: the online arm has no tablet capture instant distinct from the server's own — bind
     // the SAME value to both columns rather than letting `synced_at` read a second, separately
     // taken `now()` that could land a hair after `captured_at`. The offline arm keeps
@@ -517,52 +518,70 @@ export async function applyOfflineManualEntry(
       : { rows: [] as { name_ar: string }[] }
     const auditReason = input.note?.trim() || reasonRows[0]?.name_ar || ctx.reason || null
 
-    const recordId = ulid()
-    await tx.query(
-      `INSERT INTO attendance_record
-         (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
-          work_package_id, entry_date, device_seconds, payable_seconds, source_flag,
-          suggested_seconds, punch_pair_id, manual_in_at, manual_out_at, times_unknown,
-          captured_at, synced_at, captured_offline, reference_slice_id, stale_reference,
-          created_by)
-       VALUES ($1, $2, $3, $4, $5, $6,
-               $7, $8::date, $9, 0, $10, $11,
-               $12, $13::timestamptz, $14::timestamptz, $15,
-               $16::timestamptz, COALESCE($21::timestamptz, now()), $17, $18, $19,
-               $20)`,
-      [
-        recordId,
-        offline.legalEntityId,
-        contract.personId,
-        contract.id,
-        contract.siteId,
-        contract.departmentId,
-        contract.workPackageId,
-        input.entry_date,
-        deviceSeconds,
-        sourceFlag,
-        suggestedSecondsValue,
-        punchPairId,
-        manualInAt,
-        manualOutAt,
-        timesUnknown,
-        offline.capturedAt,
-        capturedOffline,
-        referenceSliceId,
-        staleReference,
-        ctx.actorId,
-        syncedAtOverride,
-      ],
-    )
+    const recordId = shell?.id ?? ulid()
+    if (shell) {
+      // Manual POST and offline replay share this composer. Both revive the retained record
+      // key, preserving the new segment origin (including an accepted roster suggestion).
+      await tx.query(
+        `UPDATE attendance_record
+            SET site_id = $2, department_id = $3, work_package_id = $4,
+                device_seconds = $5, source_flag = $6, punch_pair_id = $7,
+                captured_at = $8::timestamptz,
+                synced_at = COALESCE($9::timestamptz, now()),
+                captured_offline = $10, reference_slice_id = $11, stale_reference = $12,
+                version = version + 1
+          WHERE id = $1 AND legal_entity_id = $13`,
+        [
+          shell.id, contract.siteId, contract.departmentId, contract.workPackageId,
+          deviceSeconds, sourceFlag, punchPairId, offline.capturedAt, syncedAtOverride,
+          capturedOffline, referenceSliceId, staleReference, offline.legalEntityId,
+        ],
+      )
+    } else {
+      await tx.query(
+        `INSERT INTO attendance_record
+           (id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
+            work_package_id, entry_date, device_seconds, payable_seconds, source_flag,
+            punch_pair_id, captured_at, synced_at, captured_offline, reference_slice_id,
+            stale_reference, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6,
+                 $7, $8::date, $9, 0, $10, $11,
+                 $12::timestamptz, COALESCE($17::timestamptz, now()), $13, $14, $15,
+                 $16)`,
+        [
+          recordId,
+          offline.legalEntityId,
+          contract.personId,
+          contract.id,
+          contract.siteId,
+          contract.departmentId,
+          contract.workPackageId,
+          input.entry_date,
+          deviceSeconds,
+          sourceFlag,
+          punchPairId,
+          offline.capturedAt,
+          capturedOffline,
+          referenceSliceId,
+          staleReference,
+          ctx.actorId,
+          syncedAtOverride,
+        ],
+      )
+    }
 
-    // PD-110 allows a zero capture INSERT. Offline replay computes its payable amount in
-    // this transaction before the audit image and classification read the new record.
-    const offlinePayable = offline.channel === 'offline'
+    await recomputeReattributionShell(tx, recordId)
+
+    // PD-110 allows a zero capture INSERT. Offline replay computes its payable amount before
+    // the audit image; an online shell revival does the same so its update image includes the
+    // adjustments that re-apply to returned attendance.
+    const offlinePayable = offline.channel === 'offline' || shell
       ? await createPayableService().payable(recordId)
       : null
 
     // Item 5: one audit event, INSIDE this transaction, so it commits atomically with the
-    // record and its punch_pair. `before: null` — a CREATE has no prior state.
+    // record and its punch_pair. Reviving a shell is an UPDATE of its retained contract-day
+    // key; a first capture remains a CREATE.
     await createAuditWriter().write({
       actorId: ctx.actorId,
       legalEntityId: offline.legalEntityId,
@@ -570,8 +589,21 @@ export async function applyOfflineManualEntry(
       realm: ctx.realm,
       entityType: 'attendance_record',
       entityId: recordId,
-      action: 'create',
-      before: null,
+      action: shell ? 'update' : 'create',
+      before: shell ? {
+        id: shell.id,
+        device_seconds: shell.device_seconds,
+        payable_seconds: shell.payable_seconds,
+        source_flag: shell.source_flag,
+        punch_pair_id: shell.punch_pair_id,
+        captured_at: shell.captured_at,
+        synced_at: shell.synced_at,
+        captured_offline: shell.captured_offline,
+        reference_slice_id: shell.reference_slice_id,
+        stale_reference: shell.stale_reference,
+        voided_by_reattribution: true,
+        version: shell.version,
+      } : null,
       after: {
         id: recordId,
         legal_entity_id: offline.legalEntityId,
@@ -584,11 +616,9 @@ export async function applyOfflineManualEntry(
         device_seconds: deviceSeconds,
         payable_seconds: offlinePayable?.payable_seconds.seconds ?? 0,
         source_flag: sourceFlag,
-        suggested_seconds: suggestedSecondsValue,
         punch_pair_id: punchPairId,
-        manual_in_at: manualInAt,
-        manual_out_at: manualOutAt,
-        times_unknown: timesUnknown,
+        voided_by_reattribution: false,
+        segments: segmentClocks,
         captured_at: offline.capturedAt,
         captured_offline: capturedOffline,
         reference_slice_id: referenceSliceId,
@@ -639,8 +669,6 @@ type AdjustmentBeforeRow = {
   entry_date: string
   person_id: string
   employment_contract_id: string
-  manual_in_at: string | null
-  manual_out_at: string | null
   device_seconds: number
   punch_pair_id: string | null
   /** NULL on a MANUAL pair (PD-108/PD-206 — no events behind it); non-null on a
@@ -660,9 +688,8 @@ type AdjustmentBeforeRow = {
  * is called; by the time it is called the command has already won.
  *
  * ONLY THE FROM-TO CORRECTION IS IMPLEMENTED (`in_at`/`out_at`) — PD-108's same synthesis a
- * `manual_entry` owes, landing on `manual_in_at`/`manual_out_at`/`device_seconds`, three of
- * PD-156's seven version-bumping columns (0301), so a genuine central correction still moves
- * `version` by exactly one. The `to_seconds` shape (a bare payable target) THROWS: moving
+ * `manual_entry` owes, landing on the effective segment and `device_seconds`, so a genuine
+ * central correction still moves `version` by exactly one. The `to_seconds` shape (a bare payable target) THROWS: moving
  * `payable_seconds` past 0301's `attendance_payable_only_by_layer()` guard is the ONE thing
  * reserved for the payable layer (`operations/attendance/index.ts`'s own `PayableService`
  * doc). See this file's own header (item 7b) for the corrected claim about which spec sends
@@ -683,15 +710,10 @@ type AdjustmentBeforeRow = {
  * NULL (a manual pair — PD-108/PD-206, no events behind it) is UPDATED in place
  * (`punch_pair` carries an unrestricted `GRANT ... UPDATE`, `0002:41,:47` — only `punch_event`
  * and `attendance_adjustment` have that revoked) so `attendance_record.punch_pair_id` keeps
- * pointing at the same row; non-NULL (a DEVICE pair — real punch evidence) is never mutated
- * or deleted (INV-10) and a fresh manual pair is minted beside it, exactly as before. A
- * device pair left behind this way is marked superseded by the replacement, so day-grain
- * payable and classification readers retain the evidence without double-counting it. The
- * same UPDATE clears `times_unknown` (D5b): a
- * from-to correction over a totals-only record (reachable since PD-207) would otherwise trip
- * `attendance_record_times_unknown_has_no_times` (`0301:105-106`) the instant `manual_in_at`
- * lands — neither column is in `attendance_record_touch`'s watch list beyond the three PD-156
- * already counts, so the version still bumps by exactly one.
+ * pointing at the same row. A non-reuse update is only allowed when the day has no effective
+ * device/device_repaired segment: R7 makes replacing that evidence a T-6 act, so this path
+ * cannot mint a manual pair that supersedes it. The segment row is the sole source of interval
+ * facts. No duplicate clock values are written to `attendance_record`.
  */
 /**
  * D2's `accepted_by` is a FK to `user_account(id)` (migration 1150), so a job/queue actor —
@@ -699,11 +721,8 @@ type AdjustmentBeforeRow = {
  * into it verbatim: the insert dies on `punch_pair_accepted_by_fkey` (23503). `created_by` is
  * plain TEXT (`0300:338`) and keeps the raw actor, so the audit trail is unchanged.
  *
- * A missing `user_account` row is NOT an error here. `punch_pair_acceptance_is_recorded` is
- * DORMANT until WS-F sets `segments_required_from` (`1150:146-148`), and NULL is the honest
- * answer to «which supervisor pressed this» for a machine act. After the cut-over a typed
- * segment written by a non-user actor is refused by that trigger, which is the intended
- * pressure to route machine replays through a real user.
+ * A missing `user_account` row is not converted into an accepting user. The active segment
+ * trigger refuses typed segments without an authenticated accepting user.
  */
 async function resolveAcceptingUser(tx: Tx, actorId: string | null | undefined): Promise<string | null> {
   if (!actorId) return null
@@ -741,7 +760,6 @@ export async function applyOfflineAdjustment(
 
     const { rows } = await tx.query<AdjustmentBeforeRow>(
       `SELECT ar.entry_date::text AS entry_date, ar.person_id, ar.employment_contract_id,
-              ar.manual_in_at::text AS manual_in_at, ar.manual_out_at::text AS manual_out_at,
               ar.device_seconds, ar.punch_pair_id, ar.version, pp.in_event_id
          FROM attendance_record ar
          LEFT JOIN punch_pair pp ON pp.id = ar.punch_pair_id
@@ -754,6 +772,45 @@ export async function applyOfflineAdjustment(
     await assertPeriodOpenForContractDay(tx, before.employment_contract_id, before.entry_date)
 
     const composed = composeFromTo(before.entry_date, input.in_at, input.out_at)
+    const reuseExistingPair = before.punch_pair_id !== null && before.in_event_id === null
+    if (!reuseExistingPair) {
+      const { rows: deviceRows } = await tx.query<{
+        id: string
+        origin: SegmentOrigin
+        record_id: string | null
+      }>(
+        `SELECT pp.id, pp.origin, ar.id AS record_id
+           FROM punch_pair pp
+           LEFT JOIN attendance_record ar
+             ON ar.person_id = pp.person_id
+            AND ar.employment_contract_id = pp.employment_contract_id
+            AND ar.entry_date = pp.entry_date
+            AND NOT ar.voided_by_reattribution
+          WHERE pp.person_id = $1 AND pp.employment_contract_id = $2
+            AND pp.entry_date = $3::date
+            AND pp.origin IN ('device', 'device_repaired')
+            AND ${effectiveSegmentPredicateForDay('pp')}
+          ORDER BY pp.in_at, pp.id
+          LIMIT 1`,
+        [before.person_id, before.employment_contract_id, before.entry_date],
+      )
+      const device = deviceRows[0]
+      if (device) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.DeviceSegmentExists,
+          status: 409,
+          messageAr: 'يوجد حضور من الجهاز لهذا اليوم — استخدم T-6',
+          messageEn:
+            `from-to adjustment cannot supersede effective device segment ${device.id}; ` +
+            'R7 reserves that repair for T-6',
+          details: {
+            attendance_record_id: device.record_id,
+            punch_pair_id: device.id,
+            other_segment_origin: device.origin,
+          },
+        })
+      }
+    }
     const { rows: reasonRows } = await tx.query<{ name_ar: string }>(
       'SELECT name_ar FROM reason_code WHERE id = $1 AND legal_entity_id = $2',
       [input.reason_code_id, offline.legalEntityId],
@@ -765,7 +822,6 @@ export async function applyOfflineAdjustment(
     // deleted (INV-10). Reusing avoids BOTH the orphan a second from-to correction used to
     // leave behind and `punch_pair_one_manual_per_person_start`'s 23505 (`0300:370-372`) when
     // the standing pair was already manual.
-    const reuseExistingPair = before.punch_pair_id !== null && before.in_event_id === null
     // A machine replay has no `user_account`, and `accepted_by` is a FK to one.
     const acceptingUser = await resolveAcceptingUser(tx, ctx.actorId)
     let punchPairId: string
@@ -789,6 +845,7 @@ export async function applyOfflineAdjustment(
             SET in_at = $2::timestamptz, out_at = $3::timestamptz, duration_seconds = $4,
                 reason_code_id = $5, note = $6,
                 origin = $8, accepted_by = $9, accepted_at = now(),
+                version = version + 1,
                 suggested_in_at = CASE WHEN punch_pair.origin = 'roster_suggestion_accepted'
                   THEN COALESCE(punch_pair.suggested_in_at, punch_pair.in_at) ELSE NULL END,
                 suggested_out_at = CASE WHEN punch_pair.origin = 'roster_suggestion_accepted'
@@ -806,19 +863,9 @@ export async function applyOfflineAdjustment(
           acceptingUser,
         ],
       )
-      // The RECORD's rollup follows the segment, or the two would disagree in the one place a
-      // reader looks for «what produced this day» (study §10: `attendance_record.source_flag`
-      // is the per-record rollup of the segment origins, and the only mapping is
-      // `originToSourceFlag`). The relabelled segment is `supervisor_typed`, so a day that
-      // was `مقترح` because a suggestion had been accepted is now `يدوي` — a supervisor
-      // asserted times that differ from the roster's proposal. `source_flag` is not in
-      // `attendance_record_touch`'s watch list, so this moves no second version bump.
-      await tx.query(
-        `UPDATE attendance_record
-            SET source_flag = $2
-          WHERE id = $1 AND legal_entity_id = $3`,
-        [recordId, originToSourceFlag([segmentOrigin('manual', 'يدوي')]), offline.legalEntityId],
-      )
+      // The record's source badge is folded into the one final attendance_record UPDATE below.
+      // A same-duration retime still explicitly bumps version there, including when source was
+      // already يدوي and both rollup identifiers stay unchanged.
     } else {
       punchPairId = ulid()
       // PD-673 R1 / WS-B: a from-to correction is a supervisor TYPING two clocks, so its
@@ -869,27 +916,24 @@ export async function applyOfflineAdjustment(
       // «keep approved» honest, where the device segment «stays held and visible» (§15.3).
       await tx.query(
         `UPDATE punch_pair
-            SET superseded_by_pair_id = $1
+            SET superseded_by_pair_id = $1, version = version + 1
           WHERE person_id = $2 AND employment_contract_id = $3 AND entry_date = $4::date
             AND id <> $1 AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL`,
         [punchPairId, before.person_id, before.employment_contract_id, before.entry_date],
       )
     }
 
-    // Only manual_in_at, manual_out_at and device_seconds move among PD-156's seven watched
-    // columns, in ONE UPDATE, so attendance_record_touch() (0301) bumps `version` by exactly
-    // one, never twice. `times_unknown` is cleared unconditionally (D5b) — a from-to
-    // correction over a totals-only record now has a clock, and leaving the flag set would
-    // trip `attendance_record_times_unknown_has_no_times` (0301:105-106) the instant
-    // `manual_in_at` lands; the column is not in the touch trigger's watch list, so this adds
-    // no second version bump. The payable layer recomputes its column after this UPDATE.
+    // The effective segment pointer and device total move in one attendance-record update;
+    // interval clocks remain on punch_pair. The payable layer recomputes its derived column.
     await tx.query(
       `UPDATE attendance_record
-          SET manual_in_at = $2::timestamptz, manual_out_at = $3::timestamptz,
-              device_seconds = $4, punch_pair_id = $5, times_unknown = false
-        WHERE id = $1 AND legal_entity_id = $6`,
-      [recordId, composed.inAt, composed.outAt, composed.deviceSeconds, punchPairId, offline.legalEntityId],
+          SET device_seconds = $2, punch_pair_id = $3, source_flag = $4,
+              version = version + 1
+        WHERE id = $1 AND legal_entity_id = $5`,
+      [recordId, composed.deviceSeconds, punchPairId,
+        originToSourceFlag([segmentOrigin('manual', 'يدوي')]), offline.legalEntityId],
     )
+    await recomputeReattributionShell(tx, recordId)
 
     // PD-619: the pair/record already changed the payable base. This history row records
     // the human repair for T-1/T-8 with zero additional fold delta, so it cannot pay the
@@ -922,16 +966,13 @@ export async function applyOfflineAdjustment(
       action: 'update',
       before: {
         entry_date: before.entry_date,
-        manual_in_at: before.manual_in_at,
-        manual_out_at: before.manual_out_at,
         device_seconds: before.device_seconds,
         punch_pair_id: before.punch_pair_id,
         version: before.version,
       },
       after: {
         entry_date: before.entry_date,
-        manual_in_at: composed.inAt,
-        manual_out_at: composed.outAt,
+        segment: { in_at: composed.inAt, out_at: composed.outAt },
         device_seconds: composed.deviceSeconds,
         punch_pair_id: punchPairId,
         version: before.version + 1,

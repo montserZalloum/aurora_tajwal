@@ -371,12 +371,12 @@ describe('T-6 manual punch repair', () => {
   it('refuses an existing يدوي record with 409 and writes nothing else', async () => {
     const world = await seedRepairWorld([{ state: 'check_in', time: '07:00' }])
     const inPunch = world.punches[0]!
+    const { agent, userAccountId } = await app.asStaff()
     await seedAttendanceRecordFixture({
       employmentContractId: world.contract.id, departmentId: world.contract.departmentId!, entryDate: DAY,
-      sourceFlag: 'يدوي',
+      sourceFlag: 'يدوي', segmentSeconds: 8 * 3600, acceptedBy: userAccountId,
     })
     const reasonCodeId = await reason(`T6_MANUAL_EXISTS_${fixtureN}`)
-    const { agent, userAccountId } = await app.asStaff()
     const response = await postRepair(app, {
       in_event_id: inPunch.id, out_at: ammanInstant(DAY, '15:00'), reason_code_id: reasonCodeId,
     }, agent)

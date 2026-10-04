@@ -11,6 +11,13 @@ import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
+  postDeviceImport,
+  postManualSegment,
+  queueItemsForPerson,
+  seedAttendanceRuleLayer,
+  seedInoutWorld,
+} from '../../fixtures/inout/index.js'
+import {
   ensureSyncDeviceClientFixture,
   seedAttendanceRecordFixture,
   seedReferenceSliceFixture,
@@ -463,6 +470,231 @@ describe('sync-segments-replay.spec.ts — PD-673 R11 §14: the outbox segment p
       ])
     },
   )
+
+  it('a tablet capture replayed on a re-attribution shell revives through the shared segment writer', async () => {
+    await seedAttendanceRuleLayer()
+    const contractA = await seedInoutWorld({ period: PERIOD, n: 7401 })
+    const typed = await postManualSegment({
+      world: contractA, agent, entryDate: WORK_DAY, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typed.status, typed.text).toBe(201)
+    const imported = await postDeviceImport(agent, contractA, [
+      { date: WORK_DAY, time: '09:00', state: 'Check In' },
+      { date: WORK_DAY, time: '17:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const item = (await queueItemsForPerson(ownerPool(), contractA.personId))
+      .find((candidate) => candidate.kind === 'segment_conflict')
+    expect(item).toBeDefined()
+
+    const contractB = await seedInoutWorld({ period: PERIOD, n: 7402 })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      contractA.personId, contractB.contractId,
+    ])
+    await ownerPool().query('UPDATE punch_pair SET employment_contract_id = $2 WHERE held_by_item_id = $1', [
+      item!.id, contractB.contractId,
+    ])
+    const adopted = await agent.post(`/api/punches/conflicts/${item!.id}/resolve`).send({
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+
+    const shell = await ownerPool().query<{ id: string; voided_by_reattribution: boolean }>(
+      `SELECT id, voided_by_reattribution FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [contractA.contractId, WORK_DAY],
+    )
+    expect(shell.rows[0]?.voided_by_reattribution, 'the source contract is a shell before replay').toBe(true)
+
+    const device = await ensureSyncDeviceClientFixture({
+      siteId: contractA.siteId,
+      departmentId: contractA.departmentId,
+    })
+    const slice = await seedReferenceSliceFixture({
+      siteId: contractA.siteId,
+      departmentId: contractA.departmentId,
+      issuedTo: device.id,
+      coversFrom: dateOf(JULY, 1),
+      coversTo: dateOf(JULY, 31),
+    })
+    const key = 'p3-sync-shell-revival-key-1'
+    const command: SyncCommandInput = {
+      idempotency_key: key,
+      kind: 'manual_entry',
+      captured_at: ammanInstant(WORK_DAY, '18:30'),
+      reference_slice_id: slice.id,
+      payload: {
+        contract_id: contractA.contractId,
+        entry_date: WORK_DAY,
+        segments: [{ in_at: '18:00', out_at: '22:00' }],
+        accepted_suggestion: false,
+        suggested_seconds: null,
+        reason_code_id: reasonCodeId,
+        note: null,
+      },
+    }
+    const response = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id, commands: [command],
+    } satisfies SyncOutboxInput)
+    expect(response.status, `replay must not collide with the shell key — ${response.status}: ${response.text}`)
+      .toBe(201)
+    const body = response.body as SyncOutboxReplayResponse
+    expect(rowFor(body.rows, key)?.result).toBe('applied')
+    expect(body.totals).toEqual({ applied: 1, duplicate: 0, conflict_queued: 0, rejected: 0 })
+
+    const revived = await ownerPool().query<{
+      id: string; device_seconds: number; voided_by_reattribution: boolean
+    }>(
+      `SELECT id, device_seconds, voided_by_reattribution FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [contractA.contractId, WORK_DAY],
+    )
+    expect(revived.rows[0]).toEqual({
+      id: shell.rows[0]!.id, device_seconds: 4 * 3600, voided_by_reattribution: false,
+    })
+    const audit = await ownerPool().query<{ action: string; before: Record<string, unknown>; after: Record<string, unknown> }>(
+      `SELECT action, before, after FROM audit_event
+        WHERE entity_type = 'attendance_record' AND entity_id = $1
+          AND after ? 'segments'
+        ORDER BY at DESC LIMIT 1`,
+      [shell.rows[0]!.id],
+    )
+    expect(audit.rows[0]?.action, 'revival audits an update to the retained shell key').toBe('update')
+    expect(audit.rows[0]?.before['voided_by_reattribution']).toBe(true)
+    expect(audit.rows[0]?.after['voided_by_reattribution']).toBe(false)
+
+    const replayed = await agent.post('/api/sync/outbox').send({
+      device_client_id: device.id, commands: [command],
+    } satisfies SyncOutboxInput)
+    expect(replayed.status, replayed.text).toBe(200)
+    expect((replayed.body as SyncOutboxReplayResponse).totals).toEqual({
+      applied: 0, duplicate: 1, conflict_queued: 0, rejected: 0,
+    })
+  })
+
+  it('a concurrent manual and sync revival leaves the sync loser parked as a conflict, not a 500', async () => {
+    await seedAttendanceRuleLayer()
+    const contractA = await seedInoutWorld({ period: PERIOD, n: 7411 })
+    const typed = await postManualSegment({
+      world: contractA, agent, entryDate: WORK_DAY, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typed.status, typed.text).toBe(201)
+    const imported = await postDeviceImport(agent, contractA, [
+      { date: WORK_DAY, time: '09:00', state: 'Check In' },
+      { date: WORK_DAY, time: '17:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const item = (await queueItemsForPerson(ownerPool(), contractA.personId))
+      .find((candidate) => candidate.kind === 'segment_conflict')
+    expect(item).toBeDefined()
+
+    const contractB = await seedInoutWorld({ period: PERIOD, n: 7412 })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      contractA.personId, contractB.contractId,
+    ])
+    await ownerPool().query('UPDATE punch_pair SET employment_contract_id = $2 WHERE held_by_item_id = $1', [
+      item!.id, contractB.contractId,
+    ])
+    const adopted = await agent.post(`/api/punches/conflicts/${item!.id}/resolve`).send({
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+    const shell = await ownerPool().query<{ id: string; voided_by_reattribution: boolean }>(
+      `SELECT id, voided_by_reattribution FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [contractA.contractId, WORK_DAY],
+    )
+    expect(shell.rows[0]?.voided_by_reattribution).toBe(true)
+
+    const device = await ensureSyncDeviceClientFixture({
+      siteId: contractA.siteId,
+      departmentId: contractA.departmentId,
+    })
+    const slice = await seedReferenceSliceFixture({
+      siteId: contractA.siteId,
+      departmentId: contractA.departmentId,
+      issuedTo: device.id,
+      coversFrom: dateOf(JULY, 1),
+      coversTo: dateOf(JULY, 31),
+    })
+    const key = 'p3-sync-shell-race-key-1'
+    const command: SyncCommandInput = {
+      idempotency_key: key,
+      kind: 'manual_entry',
+      captured_at: ammanInstant(WORK_DAY, '18:30'),
+      reference_slice_id: slice.id,
+      payload: {
+        contract_id: contractA.contractId,
+        entry_date: WORK_DAY,
+        segments: [{ in_at: '18:00', out_at: '22:00' }],
+        accepted_suggestion: false,
+        suggested_seconds: null,
+        reason_code_id: reasonCodeId,
+        note: null,
+      },
+    }
+
+    // Hold the existing shell row so the online revival queues first at applyOfflineManualEntry's
+    // FOR UPDATE; the sync replay queues second and deterministically loses the re-check race.
+    const lockClient = await ownerPool().connect()
+    await lockClient.query('BEGIN')
+    await lockClient.query('SELECT id FROM attendance_record WHERE id = $1 FOR UPDATE', [shell.rows[0]!.id])
+    let transactionOpen = true
+    let manualResult: { status: number; text: string; body: unknown } | undefined
+    let syncResult: { status: number; text: string; body: unknown } | undefined
+    let syncDone: Promise<void> | undefined
+    let manualQueued = false
+    let syncQueued = false
+    const manualDone = agent.post('/api/attendance/manual').send({
+      contract_id: contractA.contractId,
+      entry_date: WORK_DAY,
+      segments: [{ in_at: '18:00', out_at: '22:00' }],
+      reason_code_id: reasonCodeId,
+      accepted_suggestion: false,
+      note: null,
+    }).then((response) => { manualResult = response })
+    const waitForShellWaiters = async (expected: number): Promise<boolean> => {
+      const deadline = Date.now() + 5000
+      while (Date.now() < deadline) {
+        const waiting = await ownerPool().query<{ count: number }>(
+          `SELECT count(*)::int AS count
+             FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid()
+              AND wait_event_type = 'Lock' AND query ILIKE '%voided_by_reattribution%'`,
+        )
+        if ((waiting.rows[0]?.count ?? 0) >= expected) return true
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      return false
+    }
+    try {
+      manualQueued = await waitForShellWaiters(1)
+      syncDone = agent.post('/api/sync/outbox').send({
+        device_client_id: device.id, commands: [command],
+      } satisfies SyncOutboxInput).then((response) => { syncResult = response })
+      syncQueued = await waitForShellWaiters(2)
+      await lockClient.query('COMMIT')
+      transactionOpen = false
+    } finally {
+      if (transactionOpen) await lockClient.query('ROLLBACK')
+      lockClient.release()
+    }
+    await Promise.all([manualDone, syncDone])
+    expect(manualQueued, 'the manual request reached the shell row first').toBe(true)
+    expect(syncQueued, 'the sync replay reached the same shell row second').toBe(true)
+    expect(manualResult?.status, manualResult?.text).toBe(201)
+    expect(syncResult?.status, `sync loser must receive a receipt, got ${syncResult?.status}: ${syncResult?.text}`)
+      .toBe(201)
+    const body = syncResult!.body as SyncOutboxReplayResponse
+    expect(rowFor(body.rows, key)?.result).toBe('conflict_queued')
+    expect(body.totals).toEqual({ applied: 0, duplicate: 0, conflict_queued: 1, rejected: 0 })
+    const finalRecord = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [contractA.contractId, WORK_DAY],
+    )
+    expect(finalRecord.rows[0]?.count, 'one retained contract-day key remains after both revivals').toBe(1)
+  })
 
   it(
     'a capture against a slice written under the OLD hash rule is re-validated whatever its age, ' +

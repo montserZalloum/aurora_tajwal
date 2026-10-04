@@ -11,8 +11,11 @@ import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.j
 import { type ScopeContext } from '../../../kernel/iam/index.js'
 import { authorizeWorkflowEdit, workflowEditAuditBlock } from '../workflow-edit-authority.js'
 import { withAttendanceSheetChangeBatch } from '../records/sheet-change-hooks.js'
+import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
+import { recomputeReattributionShell } from '../records/reattribution-shell.js'
 import { effectiveSegmentPredicateForDay } from './effective-segments.js'
+import { effectiveSegmentsOverlappingInterval } from './conflict-resolution.service.js'
 import { entryDateForSegment } from './entry-date.js'
 import { composeSegmentInput, type ComposedSegment } from './segment-compose.js'
 
@@ -92,6 +95,7 @@ export async function putRecordSegments(
    * route was never the only door. Authorization belongs to the act, not to the way in.
    */
   scope: ScopeContext,
+  options: { deferWriteHooks?: boolean } = {},
 ): Promise<PutRecordSegmentsResult> {
   return inTransaction((tx) =>
     withAttendanceSheetChangeBatch(
@@ -256,6 +260,36 @@ export async function putRecordSegments(
         const superseded = daySegments
           .filter((row) => row.origin === 'supervisor_typed' || row.origin === 'roster_suggestion_accepted')
           .map((row) => row.id)
+        // R1/R7 admission is person-wide, not scoped to this record's contract-day. Paste and
+        // timesheet also validate before they arrive here, but PUT is a direct writer too: ask
+        // the same interval reader here so cross-contract and adjacent-date collisions become
+        // the house 409 instead of the exclusion constraint's 23P01 at transaction commit.
+        for (let i = 0; i < composed.length; i += 1) {
+          const segment = composed[i]!
+          const overlaps = await effectiveSegmentsOverlappingInterval(
+            tx,
+            before.person_id,
+            new Date(segment.inAt),
+            new Date(segment.outAt),
+            superseded,
+          )
+          if (overlaps.length > 0) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.AttendanceOverlap,
+              status: 409,
+              messageAr: 'وقت الدوام يتداخل مع سجل آخر لهذا الموظف',
+              messageEn:
+                `segment ${i + 1} overlaps effective segment ${overlaps[0]!.id} of this person. ` +
+                'Effective attendance intervals cannot overlap across contracts or entry dates (R1/R7).',
+              details: {
+                attendance_record_id: recordId,
+                segment_index: i,
+                overlaps: overlaps.map((row) => row.id),
+                requested_interval: { in_at: segment.inAt, out_at: segment.outAt },
+              },
+            })
+          }
+        }
         // R5's `suggested_in_at`/`suggested_out_at` for the replacement: the ACCEPTED row being
         // retired is what the screen showed, so its instants are what «accepted» referred to. A
         // typed (not accepted) row is not a proposal, and editing one records no suggestion.
@@ -337,9 +371,7 @@ export async function putRecordSegments(
           )
         }
 
-        // The record is the rollup of EVERY effective segment, typed and device alike, and its
-        // `manual_*` pair is the extent of the TYPED ones — those two columns exist to say when
-        // a person was MANUALLY recorded, and on a mixed-origin day that is not the whole day.
+        // The record is the rollup of every effective segment, typed and device alike.
         const { rows: rollup } = await tx.query<{ total: number }>(
           `SELECT COALESCE(SUM(duration_seconds), 0)::int AS total
              FROM punch_pair
@@ -347,22 +379,28 @@ export async function putRecordSegments(
               AND ${effectiveSegmentPredicateForDay('punch_pair')}`,
           [before.person_id, before.employment_contract_id, before.entry_date],
         )
-        const typedExtents = composed.map((c) => ({ inAt: c.inAt, outAt: c.outAt }))
-        const manualInAt = typedExtents.reduce((min, e) => (e.inAt < min ? e.inAt : min), typedExtents[0]!.inAt)
-        const manualOutAt = typedExtents.reduce((max, e) => (e.outAt > max ? e.outAt : max), typedExtents[0]!.outAt)
         const totalSeconds = rollup[0]?.total ?? 0
-        // `times_unknown` is FALSE here by construction: this endpoint's whole subject is the
-        // day having times, and the 0301 CHECK refuses a `times_unknown` row that carries any.
         const { rows: updated } = await tx.query<{ version: number }>(
           `UPDATE attendance_record
-              SET device_seconds = $2, manual_in_at = $3::timestamptz, manual_out_at = $4::timestamptz,
-                  punch_pair_id = COALESCE(punch_pair_id, $5), times_unknown = false, version = version + 1
+              SET device_seconds = $2,
+                  punch_pair_id = COALESCE(punch_pair_id, $3), version = version + 1
             WHERE id = $1
         RETURNING version`,
-          [recordId, totalSeconds, manualInAt, manualOutAt, firstAdded],
+          [recordId, totalSeconds, firstAdded],
         )
+        await recomputeReattributionShell(tx, recordId)
 
         const after = await createPayableService().payable(recordId)
+        if (!options.deferWriteHooks) {
+          await attendanceRecordWriteHooks.run({
+            tx,
+            legalEntityId,
+            attendanceRecordIds: [recordId],
+            ctx: writeCtx,
+            reasonCodeId: input.reason_code_id,
+            workflowEdit: grant,
+          })
+        }
         const { rows: afterRows } = await tx.query<{ device_seconds: number; payable_seconds: number }>(
           'SELECT device_seconds, payable_seconds FROM attendance_record WHERE id = $1',
           [recordId],

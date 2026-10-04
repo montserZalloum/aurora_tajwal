@@ -91,9 +91,6 @@ import {
  *     (`docs/phases/README.md:53`). The contract (`sync.ts:318-326`) is honoured in shape; the
  *     data arrives with its phase. Asserted so the day a table appears, whoever wires it has
  *     a red line to turn green.
- *   · `times_unknown` is `false` for every contract: no site profile in the fixtures marks
- *     totals-only (`0301:74` is the record's column; the site-level flag is `site_profile`'s
- *     and carried-forward 32 records that Cementra carries none).
  *
  * ## Pins, sourced
  *
@@ -292,7 +289,6 @@ describe('GET /api/sync/reference-data — P3-T26 (PD-179, PD-300; sync.ts:182-3
         site_id: org.siteId,
         department_id: org.openDepartmentId,
         department_name_ar: 'التعبئة',
-        times_unknown: false,
       })
       expect(contractRow?.pattern_code).toEqual(expect.any(String))
       expect(contractRow?.pattern_name_ar).toBe('تغطية 2026-07')

@@ -102,8 +102,7 @@ async function seedTimedAttendanceDay(
     deviceSeconds: payableSeconds,
     payableSeconds,
     sourceFlag: 'يدوي',
-    manualInAt: inAt,
-    manualOutAt: outAt,
+    segments: [{ inAt: inAt, outAt: outAt, origin: 'supervisor_typed' }],
   })
 }
 

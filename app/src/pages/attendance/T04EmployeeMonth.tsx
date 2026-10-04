@@ -117,17 +117,9 @@ function overlapTimeDisplay(seconds: number): string {
     : `${hours}:${String(minutes).padStart(2, '0')}`
 }
 
-/**
- * §5.4.5 — the person-day concurrency check is a STORED FACT, not prose: on a
- * totals-only site the check degrades to the day sum and the UI must say which one
- * ran. The label map is the screen's only vocabulary for it.
- */
-// It names the METHOD, never a finding: `time_overlap` only says the punch times were
-// compared, so «تداخل» here would read as a detected overlap. A real one is a T-7
-// `attribution_ambiguous` item, not this field.
 const CONCURRENCY_CHECK_LABEL: Record<ConcurrencyCheckKind, string> = {
   time_overlap: 'بالنطاق الزمني',
-  day_sum_only: 'بمجموع اليوم فقط — لا أوقات بصمة في هذا الموقع',
+  day_sum_only: 'جمع اليوم فقط (سجل قديم)',
 }
 function secondsCell(s: SecondsObject | null) {
   return s === null
@@ -200,9 +192,8 @@ function DaySegment({ segment, className }: { segment: AttendanceSegment; classN
 }
 
 /**
- * PD-673 R2 — the day's EFFECTIVE segments, each with its origin. `[]` on a blank or
- * legacy totals-only day (there are no clocks to show), so the block is not rendered at
- * all there rather than as an empty list the reader has to interpret.
+ * PD-673 R2 — the day's EFFECTIVE segments, each with its origin. `[]` on a day with no
+ * attendance, so the block is not rendered there as an empty list to interpret.
  */
 function DaySegments({ cell }: { cell: PersonMonthDayCell }) {
   if (cell.segments.length === 0) return null
@@ -456,7 +447,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const personDayQuery = usePersonDay(personId ?? null, period)
   const personDayRows = personDayQuery.data?.rows ?? []
   const personDayCheckKinds = Array.from(new Set(personDayRows.map((row) => row.concurrency_check_kind)))
-  const mixedCheckKinds = personDayCheckKinds.length > 1
   // The legal daily limit the rows were measured against, named only when every row agrees.
   const statutoryDaySeconds = Array.from(new Set(personDayRows.map((row) => row.statutory_day_seconds)))
   const legalDayLimit = statutoryDaySeconds.length === 1 ? hoursDisplay({ seconds: statutoryDaySeconds[0] }) : null
@@ -808,7 +798,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] text-slate-500">طريقة الفحص:</span>
                   {personDayCheckKinds.map((kind) => (
-                    <Badge key={kind} tone={kind === 'day_sum_only' ? 'amber' : 'blue'}>
+                    <Badge key={kind} tone="blue">
                       {CONCURRENCY_CHECK_LABEL[kind]}
                     </Badge>
                   ))}
@@ -821,10 +811,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <div key={row.entry_date} data-testid={TESTIDS.t4.row} data-row-key={row.entry_date} className="border border-slate-200 rounded p-1.5 bg-white">
                       <div className="flex items-center justify-between gap-1">
                         <span className="num text-[10px] text-slate-500">{fmtDate(row.entry_date)}</span>
-                        {/* The method is stated once above; a day repeats it only as the exception. */}
-                        {mixedCheckKinds && row.concurrency_check_kind === 'day_sum_only' && (
-                          <Badge tone="amber">مجموع اليوم</Badge>
-                        )}
                       </div>
                       <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 text-[10px] text-slate-600">
                         <span>ضمن الحد اليومي القانوني <span className="num font-bold text-slate-700">{hoursDisplay({ seconds: row.statutory_basic_seconds })}</span></span>

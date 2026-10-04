@@ -270,12 +270,6 @@ export type SliceContract = {
    *  shown beside the row so «why does it say 12» is answerable with no network. */
   pattern_code: string | null
   pattern_name_ar?: string | null
-  /**
-   * §8: Cementra records daily totals with no clock times. The capture screen has to know
-   * this BEFORE it renders a from-to editor the site cannot fill — and the tablet cannot
-   * ask, which is why the site profile travels in the slice rather than being looked up.
-   */
-  times_unknown: boolean
 }
 
 /**
@@ -1045,13 +1039,10 @@ export type DailySheetPrintSegment = {
  * deleted when this payload arrives, because a printed number the client invented is a
  * number somebody will be asked to defend in front of the client.
  *
- * ## The three clocks facts a printed row carries, and why the scalars are no longer enough
+ * ## The segment facts a printed row carries
  *
- * `in_at`/`out_at`/`crosses_midnight` above are ONE pair — MIN in, MAX out (`daily-sheet.
- * service.ts`'s own LATERAL). On a SPLIT day that pair is not what happened: 08:00–12:00 and
- * 14:00–18:00 collapse into «08:00 – 18:00», a 10-hour stretch the supervisor never worked
- * and nobody may sign. `segments` (PD-673 R1, §16) is what the paper prints instead, one
- * line each; the scalars stay for the legacy rows and for the API's own consumers.
+ * `segments` (PD-673 R1, §16) is the paper's source for attendance clocks, one line per
+ * complete IN→OUT interval; it preserves split shifts and each segment's origin.
  *
  * ## `contract_exempt` (PD-673 R9)
  *
@@ -1080,19 +1071,13 @@ export type DailySheetPrintRow = {
   ot_unauthorised: string | null
   rest: string | null
   holiday: string | null
-  /** Wall-clock `HH:mm`. Null on a totals-only site (`times_unknown`) and on an absence, and
-   *  the sheet says WHICH — an empty pair with no explanation reads as data that went
-   *  missing. */
-  in_at: string | null
-  out_at: string | null
   /** BR-5: a night shift is one record on the day it started. The sheet marks the crossing
    *  rather than printing six hours on the wrong day's paper. */
   crosses_midnight: boolean
   /**
    * THE DAY'S EFFECTIVE SEGMENTS, in the order they happened (`loadEffectiveSegments`, §14).
    *
-   * Empty on a legacy totals-only day (`times_unknown`, R4 — «بلا أوقات») and on an absence,
-   * and `[]` on a fixed-pay exempt contract (R9, `contract_exempt` below). A FIELD rather
+   * Empty on an absence or a fixed-pay exempt contract (R9, `contract_exempt` below). A FIELD rather
    * than a convenience, because the three questions the sheet must answer are «what hours
    * happened», «does this day have segments at all» and «is this one of the exempt rows» —
    * and on a SPLIT DAY the first question has more than one answer. See

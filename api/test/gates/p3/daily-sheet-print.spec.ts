@@ -58,8 +58,8 @@ import {
  *      Decimal `toString()` drops a trailing `.0`; inv-09's golden pins `'14'` the same way),
  *      `adjusted` = any adjustment of kind ≠ `grace` (`grid.service.ts:374-391, :529`),
  *      `crosses_midnight` = `toBusinessDate(out) !== entry_date` (`grid.service.ts:483`),
- *      `in_at`/`out_at` = the Amman wall clock of `manual_*_at`, else the day's pairs
- *      (`grid.service.ts:340-346`), `null` on `times_unknown` and with no record.
+ *      `segments` = the day's effective IN→OUT intervals in Amman wall clocks
+ *      (`daily-sheet.service.ts`); no row-level MIN/MAX envelope is synthesized.
  *   3. **The footer is `GridTotals` plus three counts** (PD-325; `sync.ts:918-929`): `actual`
  *      = `hoursOf(Σ payable)`; `matloub` = `hoursOf(Σ required_seconds)` over rows whose roster
  *      covers the day (`grid.service.ts:534-538`; a covered REST day contributes 0 and still
@@ -87,11 +87,11 @@ import {
  * | # | person (name_ar) | cover                    | record on the day                                   | expected row |
  * |---|------------------|--------------------------|-----------------------------------------------------|--------------|
  * | 1 | ياسر (n=1)       | 8 h, no rest             | manual 07:00→15:00, payable 28 800, يدوي, + GRACE adj | عمل · '8' · 07:00–15:00 · adjusted FALSE |
- * | 2 | ياسر (SAME man, title JT-02) | 8 h, no rest | manual 18:00→06:00 (+1), payable 43 200, يدوي        | عمل · '12' · crosses_midnight TRUE · out_at '06:00' |
+ * | 2 | ياسر (SAME man, title JT-02) | 8 h, no rest | manual 18:00→06:00 (+1), payable 43 200, يدوي        | عمل · '12' · crosses_midnight TRUE · segment 18:00–06:00 |
  * | 3 | ابراهيم (n=3)    | 8 h, no rest             | none                                                | عمل · null · ABSENT |
  * | 4 | خالد (n=4)       | NONE                     | manual 08:00→12:00, payable 14 400, يدوي, out_of_roster (accepted), + DISCRETION adj with a note | خارج الروستر · '4' · adjusted TRUE · note |
  * | 5 | باسم (n=5)       | 8 h, rest weekday 5      | none                                                | جمعة · null · NOT absent |
- * | 6 | سامي (n=6)       | 8 h, no rest             | payable 0, times_unknown, آلي, stale_reference TRUE  | عمل · '0' · times null · not present |
+ * | 6 | سامي (n=6)       | 8 h, no rest             | one-hour device segment, آلي, stale_reference TRUE | عمل · '1' · real clocks · present |
  * | 7 | زيد (n=7)        | —, effective_to 2026-07-10 | —                                                 | NOT A ROW |
  *
  * Order by `name_ar, employment_contract_id`: ابراهيم(3) · باسم(5) · خالد(4) · سامي(6) ·
@@ -111,10 +111,8 @@ import {
  *
  * The first world let seven mutants live (review C ran them): `||` → `&&` on the exception
  * rule (its one exception is out-of-roster AND adjusted); `matloub`'s `null` branch (every
- * row is covered); the adjustment order (one non-grace adjustment per record); the pairs
- * LATERAL (every timed row has `manual_*`); a hardcoded `signed_by_title_ar: null`; and
- * `crosses_midnight` gated on `times_unknown` (the grid gates only the two CLOCKS —
- * `grid.service.ts:482-483` reads `manual_out_at ?? pair_out_at` regardless). A second
+ * row is covered); the adjustment order (one non-grace adjustment per record); the segment
+ * join; a hardcoded `signed_by_title_ar: null`; and the midnight crossing calculation. A second
  * department, same Friday, its own org (`seedOrgFixture({ n: 2 })`), five contracts:
  *
  * | # | person   | cover | record                                                             | expected row |
@@ -275,8 +273,7 @@ async function seedWorld(options: { sheetStatus?: 'open' | 'supervisor_signed' }
     deviceSeconds: 28_800,
     payableSeconds: 28_800,
     sourceFlag: 'يدوي',
-    manualInAt: amman(SHEET_DATE, '07:00'),
-    manualOutAt: amman(SHEET_DATE, '15:00'),
+    segments: [{ inAt: amman(SHEET_DATE, '07:00'), outAt: amman(SHEET_DATE, '15:00'), origin: 'supervisor_typed' }],
   })
   if (r1.outOfRoster) throw new Error('seedWorld: row 1 came back out of roster — the cover did not apply (PD-137)')
   // GRACE adds no hours and must NOT mark the row (`grid.service.ts:379`, §2.8).
@@ -289,8 +286,7 @@ async function seedWorld(options: { sheetStatus?: 'open' | 'supervisor_signed' }
     deviceSeconds: 43_200,
     payableSeconds: 43_200,
     sourceFlag: 'يدوي',
-    manualInAt: amman(SHEET_DATE, '18:00'),
-    manualOutAt: amman(NEXT_DAY, '06:00'),
+    segments: [{ inAt: amman(SHEET_DATE, '18:00'), outAt: amman(NEXT_DAY, '06:00'), origin: 'supervisor_typed' }],
   })
   if (r2.outOfRoster) throw new Error('seedWorld: row 2 came back out of roster — the cover did not apply (PD-137)')
 
@@ -301,8 +297,7 @@ async function seedWorld(options: { sheetStatus?: 'open' | 'supervisor_signed' }
     deviceSeconds: 14_400,
     payableSeconds: 14_400,
     sourceFlag: 'يدوي',
-    manualInAt: amman(SHEET_DATE, '08:00'),
-    manualOutAt: amman(SHEET_DATE, '12:00'),
+    segments: [{ inAt: amman(SHEET_DATE, '08:00'), outAt: amman(SHEET_DATE, '12:00'), origin: 'supervisor_typed' }],
     acceptOutOfRoster: true,
   })
   if (!r4.outOfRoster) throw new Error('seedWorld: row 4 was rostered — the negative control for خارج الروستر is unreachable')
@@ -314,14 +309,8 @@ async function seedWorld(options: { sheetStatus?: 'open' | 'supervisor_signed' }
     note: DISCRETION_NOTE,
   })
 
-  // PD-673 R10: this row used to be a TYPED ZERO (`deviceSeconds: 0`, `payableSeconds: 0`,
-  // `timesUnknown: true`) whose only job was to carry `stale_reference = true` into the print
-  // view. R10 retires that state — a day with no hours is a day state, not a record — and
-  // `attendance_record_refuses_times_unknown` refuses the row outright once WS-F's cut-over
-  // date is set. So the SUBJECT of this row is preserved (a stale-reference day IS printable,
-  // and it is the one the reader must not silently drop) by giving it real attendance: a
-  // one-hour machine day. The stale flag is then set on a row that could exist post-cut-over,
-  // which is what the case is actually about.
+  // R10: the stale-reference print case uses a one-hour machine segment. A day with no
+  // attendance is a day state with no record, so it cannot carry stale-reference evidence.
   const r6 = await seedAttendanceRecordFixture({
     employmentContractId: c6.id,
     departmentId,
@@ -380,8 +369,6 @@ function blankRow(
     kind,
     hours: null,
     ...PHASE_4_NULLS,
-    in_at: null,
-    out_at: null,
     crosses_midnight: false,
     // PD-673 R1: no `punch_pair` is seeded for this row, so there is no segment to print.
     segments: [],
@@ -411,12 +398,8 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       kind: 'خارج الروستر',
       hours: '4',
       ...PHASE_4_NULLS,
-      in_at: '08:00',
-      out_at: '12:00',
       crosses_midnight: false,
-      // PD-673 R1 + PD-108: a from-to entry IS a segment, so this row now carries the one
-      // `supervisor_typed` pair standing behind its `manual_*_at`. The printed row shows the
-      // segment set, not «no pair was seeded» — R1 made the pair the unit of attendance.
+      // PD-673 R1 + PD-108: a from-to entry is printed as its actual typed segment.
       segments: [{ in_at: '08:00', out_at: '12:00', origin: 'supervisor_typed', crosses_midnight: false }],
       // PD-673 R9 — nobody in this world is flagged exempt (§12.0 answers false).
       contract_exempt: false,
@@ -436,8 +419,6 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       kind: 'عمل',
       hours: '1',
       ...PHASE_4_NULLS,
-      in_at: '19:00',
-      out_at: '20:00',
       crosses_midnight: false,
       // PD-673 R1/R10: the machine day behind this row is ONE `device` segment, derived on
       // the fixture's fixed 20:00 window. It is no longer the typed zero this row used to be.
@@ -460,8 +441,6 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       kind: 'عمل',
       hours: '8',
       ...PHASE_4_NULLS,
-      in_at: '07:00',
-      out_at: '15:00',
       crosses_midnight: false,
       // PD-673 R1 + PD-108: the from-to entry behind this row is one typed segment.
       segments: [{ in_at: '07:00', out_at: '15:00', origin: 'supervisor_typed', crosses_midnight: false }],
@@ -483,8 +462,6 @@ function expectedRows(world: World): DailySheetPrintRow[] {
       kind: 'عمل',
       hours: '12',
       ...PHASE_4_NULLS,
-      in_at: '18:00',
-      out_at: '06:00',
       crosses_midnight: true,
       // PD-673 R1 + PD-108: the night shift is one typed segment whose OUT lands next day —
       // the crossing is carried by the instants, never re-decided from the clocks (§10).
@@ -523,7 +500,6 @@ const ROW_KEYS = [
   'employment_contract_id',
   'holiday',
   'hours',
-  'in_at',
   'job_no',
   'job_title_ar',
   'kind',
@@ -531,7 +507,6 @@ const ROW_KEYS = [
   'note',
   'ot_authorised',
   'ot_unauthorised',
-  'out_at',
   'out_of_roster',
   'person_id',
   'record_id',
@@ -703,7 +678,7 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       expect(view.totals.headcount_present).toBe(3)
     })
 
-    it('the SECOND world — pair-derived clocks (MIN in, MAX out), crosses_midnight from the pairs even on a times_unknown row, the two halves of the exception rule counted separately, the LATEST adjustment’s note, the signer’s title', async () => {
+    it('the SECOND world — segment-derived clocks, crosses_midnight, the two halves of the exception rule counted separately, the LATEST adjustment’s note, the signer’s title', async () => {
       const org = await seedOrgFixture({ n: 2 })
       const siteId = org.siteId
       const departmentId = org.openDepartmentId
@@ -729,20 +704,8 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       // W1: a day whose SEGMENT crosses midnight — 20:00 → 04:00 the next day — which is what
       // the print row has to notice and mark, and what the roster cannot explain by itself.
       //
-      // WHAT CHANGED. W1 used to be a totals-only row (`times_unknown: true`, so the print row
-      // showed NULL clocks) that ALSO held a separate pair crossing midnight, and the case proved
-      // the crossing was read off that pair even though the record itself had no clocks. That
-      // subject is retired: the owner ruled the cut-over immediate (WS-F ruling 1), so no
-      // environment holds an hours-only record, and the only way to build one was to move the
-      // cut-over date past this day — the manipulation the ruling exists to end.
-      //
-      // THE BUSINESS COVERAGE, KEPT AND STRENGTHENED. What the case protects is the CROSSING:
-      // a supervisor signing a sheet must see that the day runs past midnight, whatever the
-      // record's own shape. Post-cut-over the record IS the crossing segment, so the print row
-      // now shows real clocks AND the crossing — the harder and more useful half. The retired
-      // half is «clocks are null and the crossing comes off the pair anyway», which is the
-      // legacy «بلا أوقات» print row; it stays in the product until WS-G and has no row left to
-      // apply to.
+      // W1 is a real segment-backed overnight record. The signed sheet must show the segment's
+      // clocks and mark the date crossing; there is no clock-less print row after WS-G.
       const rw1 = await seedAttendanceRecordFixture({
         employmentContractId: w1.id,
         departmentId,
@@ -791,7 +754,7 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         entryDate: SHEET_DATE,
         deviceSeconds: 28_800,
         payableSeconds: 28_800,
-        segments: false,
+        segments: [],
       })
       if (rw2.outOfRoster) throw new Error('world 2: W2 came back out of roster — the cover did not apply (PD-137)')
 
@@ -803,8 +766,7 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         deviceSeconds: 14_400,
         payableSeconds: 14_400,
         sourceFlag: 'يدوي',
-        manualInAt: amman(SHEET_DATE, '09:00'),
-        manualOutAt: amman(SHEET_DATE, '13:00'),
+        segments: [{ inAt: amman(SHEET_DATE, '09:00'), outAt: amman(SHEET_DATE, '13:00'), origin: 'supervisor_typed' }],
       })
       if (!rw3.outOfRoster) throw new Error('world 2: W3 was rostered — the out-of-roster-only control is unreachable')
 
@@ -817,8 +779,7 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         deviceSeconds: 28_800,
         payableSeconds: 28_800,
         sourceFlag: 'يدوي',
-        manualInAt: amman(SHEET_DATE, '07:00'),
-        manualOutAt: amman(SHEET_DATE, '15:00'),
+        segments: [{ inAt: amman(SHEET_DATE, '07:00'), outAt: amman(SHEET_DATE, '15:00'), origin: 'supervisor_typed' }],
       })
       if (rw4.outOfRoster) throw new Error('world 2: W4 came back out of roster — the cover did not apply (PD-137)')
       const first = await seedAttendanceAdjustmentFixture({
@@ -870,26 +831,25 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         expect({ basic: row.basic, ot_authorised: row.ot_authorised, ot_unauthorised: row.ot_unauthorised, rest: row.rest, holiday: row.holiday }).toEqual(PHASE_4_NULLS)
       }
 
-      // W1: the CROSSING is the claim, and post-cut-over it is carried by the record's own
-      // segment — so the print row shows the real clocks AND marks the crossing. The old
-      // assertion (`in_at: null, out_at: null` with `crosses_midnight: true`) was the legacy
-      // «بلا أوقات» shape and is retired with its subject.
+      // W1: the crossing and clocks are carried by its own segment; the row has no
+      // synthesized MIN/MAX envelope.
       expect(byContract.get(w1.id), 'W1 — the day’s own segment crosses midnight, so the print row prints the clocks and marks the crossing (grid.service.ts:482-483)').toMatchObject({
         kind: 'عمل',
         hours: '8',
-        in_at: '20:00',
-        out_at: '04:00',
+        segments: [{ in_at: '20:00', out_at: '04:00', crosses_midnight: true }],
         crosses_midnight: true,
         source: 'آلي',
         adjusted: false,
         out_of_roster: false,
         record_id: rw1.id,
       })
-      expect(byContract.get(w2.id), 'W2 — the pairs LATERAL: MIN(in_at), MAX(out_at) (grid.service.ts:340-346)').toMatchObject({
+      expect(byContract.get(w2.id), 'W2 — the signed row preserves both effective segment clocks').toMatchObject({
         kind: 'عمل',
         hours: '8',
-        in_at: '06:00',
-        out_at: '14:00',
+        segments: [
+          { in_at: '06:00', out_at: '10:00', origin: 'device', crosses_midnight: false },
+          { in_at: '11:00', out_at: '14:00', origin: 'device', crosses_midnight: false },
+        ],
         crosses_midnight: false,
         source: 'آلي',
         adjusted: false,
@@ -898,8 +858,7 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
       expect(byContract.get(w3.id), 'W3 — out of roster and NOT adjusted').toMatchObject({
         kind: 'خارج الروستر',
         hours: '4',
-        in_at: '09:00',
-        out_at: '13:00',
+        segments: [{ in_at: '09:00', out_at: '13:00', crosses_midnight: false }],
         adjusted: false,
         out_of_roster: true,
         note: null,
@@ -946,8 +905,7 @@ describe('GET /api/daily-sheets/{id}/print — P3-T27 (PD-179; sync.ts:815-931; 
         deviceSeconds: 18_000,
         payableSeconds: 18_000,
         sourceFlag: 'يدوي',
-        manualInAt: amman(SHEET_DATE, '08:00'),
-        manualOutAt: amman(SHEET_DATE, '13:00'),
+        segments: [{ inAt: amman(SHEET_DATE, '08:00'), outAt: amman(SHEET_DATE, '13:00'), origin: 'supervisor_typed' }],
       })
       if (!record.outOfRoster) throw new Error('matloub-null world: the contract was rostered — the uncovered case is unreachable')
       const sheet = await seedDailySheetFixture({ departmentId, siteId: org.siteId, sheetDate: SHEET_DATE, status: 'open' })

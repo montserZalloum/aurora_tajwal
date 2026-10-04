@@ -776,7 +776,7 @@ export type GeographicEvidenceRecord = {
   employment_contract_id: string
   site_id: string
   site_name_ar: string
-  /** Null on a `times_unknown` site — which is why the check cannot run there at all. */
+  /** The effective segment instants used for the geographic check. */
   in_at: string | null
   out_at: string | null
   /**
@@ -850,8 +850,6 @@ export type GeographicCheckOutcome =
         | 'pair_not_in_matrix'
         /** One or both sites have no `geo_lat`/`geo_lng`, so no minimum could ever be seeded. */
         | 'site_missing_geo'
-        /** A totals-only site (Cementra today): no times exist, so there is no separation to measure. */
-        | 'times_unknown'
         /** Both records are at the same site; the ordered-pair key cannot represent it and needn't. */
         | 'same_site'
       site_a_id: string

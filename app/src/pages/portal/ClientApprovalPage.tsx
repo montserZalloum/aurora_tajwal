@@ -85,9 +85,7 @@ function workerColumns(id: SegmentTestIds): Col<ClientSheetRow>[] {
     { key: 'date', header: 'التاريخ', render: (row) => fmtDate(row.entry_date) },
     { key: 'hours', header: 'الساعات', numeric: true, render: (row) => <Num value={row.payable_seconds / 3600} kind="hours" bold /> },
     // The hours alone are a claim; the segments beside them are the evidence, and the
-    // ORIGIN on each is what keeps an accepted roster suggestion visibly «accepted by a
-    // supervisor» instead of arriving as an anonymous total. A totals-only legacy row has
-    // no segments to show, so the cell says so rather than rendering an empty list.
+    // ORIGIN on each keeps an accepted roster suggestion visibly «accepted by a supervisor».
     {
       key: 'segments',
       header: 'مصدر الساعات',
@@ -99,7 +97,7 @@ function workerColumns(id: SegmentTestIds): Col<ClientSheetRow>[] {
             ))}
           </div>
         )
-        : <span className="text-slate-400">ساعات محسوبة بلا فترات</span>,
+        : <span className="text-slate-400">—</span>,
     },
     { key: 'flags', header: 'العلامات', render: (row) => row.flags.length ? <div className="space-y-1">{row.flags.map((flag, index) => <Badge key={`${flag.flag}-${index}`} tone="amber">{flag.reason_ar}</Badge>)}</div> : <span className="text-emerald-800">لا استثناء</span> },
   ]

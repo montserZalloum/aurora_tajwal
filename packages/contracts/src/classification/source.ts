@@ -61,16 +61,19 @@ export const MIDNIGHT_SPLIT_SOURCE_LABEL_AR = {
 } as const satisfies Record<MidnightSplitSource, string>
 
 /**
- * PRD §5.4.5: which concurrency check ran on the person's day. On totals-only
- * sites the check degrades EXPLICITLY and the UI says so — a stored fact on
- * `person_day_classification`, not prose.
+ * New classifier outputs under PD-674. Every attended person-day has effective segments,
+ * so current writes always run `time_overlap`; `day_sum_only` is read below only for
+ * frozen or superseded rows created before the immediate cut-over.
  */
-export const CONCURRENCY_CHECK_KINDS = ['time_overlap', 'day_sum_only'] as const
-export type ConcurrencyCheckKind = (typeof CONCURRENCY_CHECK_KINDS)[number]
-export const concurrencyCheckKind = z.enum(CONCURRENCY_CHECK_KINDS)
+export const CONCURRENCY_CHECK_KINDS = ['time_overlap'] as const
+export type CurrentConcurrencyCheckKind = (typeof CONCURRENCY_CHECK_KINDS)[number]
+/** Read-compatible stored values; current classifiers write only `CONCURRENCY_CHECK_KINDS`. */
+export const PERSISTED_CONCURRENCY_CHECK_KINDS = ['time_overlap', 'day_sum_only'] as const
+export type ConcurrencyCheckKind = (typeof PERSISTED_CONCURRENCY_CHECK_KINDS)[number]
+export const concurrencyCheckKind = z.enum(PERSISTED_CONCURRENCY_CHECK_KINDS)
 export const CONCURRENCY_CHECK_KIND_LABEL_AR = {
   time_overlap: 'تداخل زمني',
-  day_sum_only: 'مجموع اليوم فقط',
+  day_sum_only: 'جمع اليوم فقط (سجل قديم)',
 } as const satisfies Record<ConcurrencyCheckKind, string>
 
 /**

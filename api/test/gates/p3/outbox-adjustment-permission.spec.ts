@@ -139,8 +139,6 @@ type World = {
 type RecordImage = {
   version: number
   device_seconds: number
-  manual_in_at: string | null
-  times_unknown: boolean
 }
 
 type ReceiptImage = {
@@ -257,7 +255,7 @@ function manualEntryCommand(world: World, key: string, entryDate: string, withRe
 
 async function readRecord(id: string): Promise<RecordImage> {
   const { rows } = await ownerPool().query<RecordImage>(
-    `SELECT version, device_seconds, manual_in_at::text AS manual_in_at, times_unknown
+    `SELECT version, device_seconds
        FROM attendance_record WHERE id = $1`,
     [id],
   )
@@ -357,7 +355,6 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
       const after = await readRecord(world.recordId)
       expect(after.version, 'a refused correction bumps nothing (0301:320-326)').toBe(before.version)
       expect(after.device_seconds, 'the seeded clock stands').toBe(SEEDED_DEVICE_SECONDS)
-      expect(after.manual_in_at, 'no manual clock was written').toBeNull()
       // R1: the record already carries its own typed segment, so "nothing was written" is the
       // count standing still — the refusal must add no pair of its own.
       expect(await countPairs(world.personId), 'the refusal inserted no punch_pair of its own').toBe(1)
@@ -420,11 +417,22 @@ describe('outbox-adjustment-permission.spec.ts — P3-FIX-07 / PD-211: the outbo
       const row = expectAppliedRow(response, key)
       expect(row.record_id).toBe(world.recordId)
       const after = await readRecord(world.recordId)
-      expect(after.version, 'ONE bump: manual_in_at/manual_out_at/device_seconds move in one UPDATE (PD-156)').toBe(2)
+      expect(after.version, 'ONE bump for the segment retiming and device duration update').toBe(2)
       expect(after.device_seconds, '07:00→16:00 composed by the writer, never retyped here').toBe(
         (Date.parse(ammanInstant(RECORD_DATE, '16:00')) - Date.parse(ammanInstant(RECORD_DATE, '07:00'))) / 1000,
       )
-      expect(after.times_unknown).toBe(false)
+      const activePair = await ownerPool().query<{ in_at: Date; out_at: Date }>(
+        `SELECT pp.in_at, pp.out_at
+           FROM punch_pair pp
+          WHERE pp.employment_contract_id = $1 AND pp.entry_date = $2::date
+            AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL
+            AND pp.out_at IS NOT NULL
+          ORDER BY pp.in_at`,
+        [world.contractId, RECORD_DATE],
+      )
+      expect(activePair.rows).toHaveLength(1)
+      expect(activePair.rows[0]?.in_at.getTime()).toBe(new Date(ammanInstant(RECORD_DATE, '07:00')).getTime())
+      expect(activePair.rows[0]?.out_at.getTime()).toBe(new Date(ammanInstant(RECORD_DATE, '16:00')).getTime())
       // R8 + R2: the repair INSERTS its replacement segment and the earlier one stays readable as
       // evidence (superseded, never deleted), so the pair count is the original typed segment
       // plus the new one.

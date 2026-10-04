@@ -87,9 +87,7 @@ type IntervalRow = {
   contract_id: string
   in_at: Date
   out_at: Date
-  /** R7: the overlapping SEGMENT's origin, so a device overlap can be refused with «استخدم T-6».
-   *  NULL for the `attendance_record` half of the union — a legacy record interval is not a
-   *  segment, so it keeps the generic `AttendanceOverlap` refusal. */
+  /** The non-shell record owning this interval, when present; a retained shell leaves this null. */
   origin: string | null
 }
 
@@ -247,7 +245,8 @@ export async function checkManualWrite(
     const { rows } = await tx.query<ExistingDayRow>(
       `SELECT id, person_id, version, payable_seconds
          FROM attendance_record
-        WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3`,
+        WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3
+          AND NOT voided_by_reattribution`,
       [contract.id, input.entry_date, legalEntityId],
     )
     // PD-208: a SECOND `POST /attendance/manual` on the same (contract, day) is 409
@@ -300,20 +299,14 @@ export async function checkManualWrite(
     } else {
       const { rows } = await tx.query<IntervalRow>(
         `WITH intervals AS (
-           SELECT ar.id AS record_id, ar.employment_contract_id AS contract_id,
-                  ar.manual_in_at AS in_at, ar.manual_out_at AS out_at,
-                  NULL::text AS origin
-             FROM attendance_record ar
-            WHERE ar.person_id = $1 AND ar.legal_entity_id = $2
-              AND ($7::text IS NULL OR NOT (
-                ar.id = $7::text AND ar.employment_contract_id = $3 AND ar.entry_date = $4::date
-              ))
-              AND ar.entry_date BETWEEN ($4::date - 1) AND ($4::date + 1)
-              AND ar.manual_in_at IS NOT NULL AND ar.manual_out_at IS NOT NULL
-           UNION ALL
-           SELECT NULL::text AS record_id, pp.employment_contract_id AS contract_id,
+           SELECT ar.id AS record_id, pp.employment_contract_id AS contract_id,
                   pp.in_at, pp.out_at, pp.origin
              FROM punch_pair pp
+             LEFT JOIN attendance_record ar
+               ON ar.person_id = pp.person_id
+              AND ar.employment_contract_id = pp.employment_contract_id
+              AND ar.entry_date = pp.entry_date
+              AND NOT ar.voided_by_reattribution
             WHERE pp.person_id = $1 AND pp.legal_entity_id = $2
               AND pp.employment_contract_id IS NOT NULL
               AND ($7::text IS NULL OR NOT EXISTS (

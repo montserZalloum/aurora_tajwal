@@ -217,7 +217,8 @@ describe('PD-673 WS-C3 Delta 1 · the two sheet-snapshot loaders are one fact', 
         EDIT_DATE,
       )
       expect(daySegment, 'the fixture day must have a segment for this case to place a pair beside').toBeDefined()
-      const dayEnd = new Date(daySegment!.out_at)
+      expect(daySegment!.out_at, 'an effective segment has a complete OUT clock').not.toBeNull()
+      const dayEnd = new Date(daySegment!.out_at!)
       expect(
         dayEnd.getTime(),
         'the fixture day is a derived window ending 20:00 Asia/Amman (p3/attendance-records.ts:125) — ' +

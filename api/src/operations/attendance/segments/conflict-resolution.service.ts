@@ -2,8 +2,6 @@ import { ulid } from 'ulid'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
-  Hours,
-  gracePolicyParameters,
   type EvidenceSpanDetails,
   type PostAdjustmentInput,
   type ReplacePunchPairInput,
@@ -13,9 +11,7 @@ import {
   type SourceFlag,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
-import { recordSubject } from '../../../kernel/identity/index.js'
 import { type ScopeContext } from '../../../kernel/iam/index.js'
-import { createResolver } from '../../../kernel/rules/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
@@ -27,6 +23,12 @@ import {
 import { authorizeWorkflowEdit, workflowEditAuditBlock } from '../workflow-edit-authority.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { createPayableService } from '../records/payable.service.js'
+import {
+  recheckDiscretionsAgainstBase,
+  resolveDiscretionCeiling as resolveCeiling,
+} from '../records/discretion-ceiling.js'
+import { upsertAttributedRecord } from '../records/record-upsert.js'
+import { recomputeReattributionShell } from '../records/reattribution-shell.js'
 import { composeFromTo } from '../offline/offline-capture.js'
 import { effectiveSegmentPredicateForDay } from './effective-segments.js'
 import { lockPersonSegments } from './segment-arrival.js'
@@ -107,24 +109,56 @@ async function loadPair(tx: Tx, pairId: string, legalEntityId: string): Promise<
   return row
 }
 
-/** The effective segments of one person on one day, ACROSS contracts (R1, R7). */
-async function effectiveSegmentsOfDay(
+/** Effective segments with a positive half-open interval overlap, including another entry date. */
+async function effectiveSegmentsOverlapping(
   tx: Tx,
   personId: string,
-  entryDate: string,
+  held: PairRow,
+): Promise<PairRow[]> {
+  if (held.out_at === null) return []
+  return effectiveSegmentsOverlappingInterval(tx, personId, held.in_at, held.out_at, [held.id])
+}
+
+export async function effectiveSegmentsOverlappingInterval(
+  tx: Tx,
+  personId: string,
+  inAt: Date,
+  outAt: Date,
   excludePairIds: readonly string[] = [],
 ): Promise<PairRow[]> {
   const { rows } = await tx.query<PairRow>(
     `SELECT ${PAIR_COLUMNS}
        FROM punch_pair
       WHERE person_id = $1
-        AND entry_date = $2::date
+        AND employment_contract_id IS NOT NULL
         AND ${effectiveSegmentPredicateForDay('punch_pair')}
-        AND NOT (id = ANY($3::text[]))
+        AND in_at < $3::timestamptz
+        AND out_at > $2::timestamptz
+        AND NOT (id = ANY($4::text[]))
       ORDER BY in_at, id`,
-    [personId, entryDate, [...excludePairIds]],
+    [personId, inAt, outAt, [...excludePairIds]],
   )
   return rows
+}
+
+type ContractDay = { contractId: string; entryDate: string }
+
+function contractDayKey(day: ContractDay): string {
+  return `${day.contractId}|${day.entryDate}`
+}
+
+function affectedContractDays(held: PairRow, approved: readonly PairRow[]): ContractDay[] {
+  const days = new Map<string, ContractDay>()
+  if (held.employment_contract_id !== null) {
+    const day = { contractId: held.employment_contract_id, entryDate: held.entry_date }
+    days.set(contractDayKey(day), day)
+  }
+  for (const pair of approved) {
+    if (pair.employment_contract_id === null) continue
+    const day = { contractId: pair.employment_contract_id, entryDate: pair.entry_date }
+    days.set(contractDayKey(day), day)
+  }
+  return [...days.values()]
 }
 
 type DayTotals = {
@@ -132,7 +166,6 @@ type DayTotals = {
   deviceSeconds: number
   payableSeconds: number
   sourceFlag: SourceFlag
-  timesUnknown: boolean
 }
 
 async function readDayTotals(
@@ -146,9 +179,8 @@ async function readDayTotals(
     device_seconds: number
     payable_seconds: number
     source_flag: SourceFlag
-    times_unknown: boolean
   }>(
-    `SELECT id, device_seconds, payable_seconds, source_flag, times_unknown
+    `SELECT id, device_seconds, payable_seconds, source_flag
        FROM attendance_record
       WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date`,
     [personId, contractId, entryDate],
@@ -159,7 +191,6 @@ async function readDayTotals(
     deviceSeconds: row?.device_seconds ?? 0,
     payableSeconds: row?.payable_seconds ?? 0,
     sourceFlag: row?.source_flag ?? 'آلي',
-    timesUnknown: row?.times_unknown ?? false,
   }
 }
 
@@ -169,6 +200,54 @@ async function recordIdFor(tx: Tx, personId: string, contractId: string, entryDa
     throw new Error(`no attendance_record for ${personId}/${contractId}/${entryDate}`)
   }
   return totals.recordId
+}
+
+/** Create the contract-day row when adopting the first effective segment for that contract. */
+async function ensureRecordForEffectiveDay(
+  tx: Tx,
+  personId: string,
+  contractId: string,
+  entryDate: string,
+  actorId: string,
+): Promise<{ recordId: string; created: boolean } | null> {
+  const { rows: existing } = await tx.query<{ id: string }>(
+    `SELECT id FROM attendance_record
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date`,
+    [personId, contractId, entryDate],
+  )
+  if (existing[0]) return { recordId: existing[0].id, created: false }
+
+  const { rows: pairs } = await tx.query<{ id: string }>(
+    `SELECT id FROM punch_pair
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+        AND ${effectiveSegmentPredicateForDay('punch_pair')}
+      ORDER BY in_at, id LIMIT 1`,
+    [personId, contractId, entryDate],
+  )
+  const pair = pairs[0]
+  if (!pair) return null
+
+  const { rows: contracts } = await tx.query<{
+    site_id: string
+    department_id: string | null
+    legal_entity_id: string
+  }>(
+    'SELECT site_id, department_id, legal_entity_id FROM employment_contract WHERE id = $1',
+    [contractId],
+  )
+  const contract = contracts[0]
+  if (!contract) throw new Error(`employment_contract ${contractId} does not exist`)
+  const upserted = await upsertAttributedRecord(tx, pair.id, {
+    personId,
+    employmentContractId: contractId,
+    entryDate,
+    siteId: contract.site_id,
+    departmentId: contract.department_id,
+    legalEntityId: contract.legal_entity_id,
+    actorId,
+    publishChange: false,
+  })
+  return upserted.recordId === null ? null : { recordId: upserted.recordId, created: true }
 }
 
 async function departmentOf(tx: Tx, contractId: string): Promise<string | null> {
@@ -203,9 +282,18 @@ export async function rederiveSegmentSeconds(tx: Tx, personId: string, contractI
     [personId, contractId, entryDate],
   )
   const total = rows[0]?.total ?? 0
+  const { rows: recordRows } = await tx.query<{ id: string }>(
+    `SELECT id FROM attendance_record
+      WHERE person_id = $1 AND employment_contract_id = $2 AND entry_date = $3::date
+      FOR UPDATE`,
+    [personId, contractId, entryDate],
+  )
+  if (recordRows[0]) await recomputeReattributionShell(tx, recordRows[0].id)
   await tx.query(
     `UPDATE attendance_record
-        SET device_seconds = $2, times_unknown = false, updated_at = now()
+        SET device_seconds = $2,
+            version = version + 1,
+            updated_at = now()
       WHERE person_id = $1 AND employment_contract_id = $3 AND entry_date = $4::date`,
     [personId, total, contractId, entryDate],
   )
@@ -241,86 +329,6 @@ export async function rederiveSourceFlag(tx: Tx, personId: string, contractId: s
     [personId, contractId, entryDate, flag],
   )
   return flag
-}
-
-/**
- * The BR-16 CEILING for a record-day, resolved the way station D resolves it — the same
- * `grace_policy` rule and the same shared runtime builder, so the ceiling refused here and
- * the ceiling applied in payroll cannot disagree. `null` when the day has no record to
- * resolve against, which is the only case in which the re-check is skipped.
- */
-async function resolveCeiling(
-  tx: Tx,
-  recordId: string,
-  entryDate: string,
-): Promise<{ ceilingSeconds: number; ruleId: string | null; discretionCeilingHours: string } | null> {
-  const subject = await recordSubject(tx, recordId)
-  if (!subject) return null
-  const resolution = await createResolver().resolve('grace_policy', subject, entryDate)
-  const params = gracePolicyParameters.parse(resolution.parameters)
-  return {
-    ceilingSeconds: Hours.fromDecimalHours(params.discretion_ceiling_hours).seconds,
-    ruleId: resolution.rule.id,
-    discretionCeilingHours: params.discretion_ceiling_hours,
-  }
-}
-
-/**
- * THE R8 RE-CHECK — «a resolution that changes the effective seconds re-checks existing
- * discretions against the new base and is refused while one would exceed the ceiling,
- * until it is revised».
- *
- * It is separate from the posting ceiling and refused with a separate code on purpose:
- * that one asks «is the raise you are POSTING legal?», this one asks «would this resolution
- * make a raise somebody ALREADY posted illegal?». Collapsing them would send the operator
- * hunting for an override on a decision they did not make.
- *
- * Only `discretion` rows are re-checked — a `grace` row is a 0-delta evidence row and an
- * `approved_reduction` moves the number down, and the ceiling only bounds what is ADDED
- * above the base.
- */
-async function recheckDiscretionsAgainstBase(
-  tx: Tx,
-  recordId: string,
-  newBaseSeconds: number,
-  ceiling: { ceilingSeconds: number; ruleId: string | null; discretionCeilingHours: string },
-  context: { queueItemId: string | null; act: string },
-): Promise<void> {
-  const { rows } = await tx.query<{ id: string; reason_code_id: string | null; to_seconds: number; from_seconds: number }>(
-    `SELECT id, reason_code_id, to_seconds, from_seconds
-       FROM attendance_adjustment
-      WHERE attendance_record_id = $1 AND kind = 'discretion'
-      ORDER BY at, seq, id`,
-    [recordId],
-  )
-  for (const row of rows) {
-    const delta = row.to_seconds - row.from_seconds
-    if (delta > ceiling.ceilingSeconds) {
-      throw new DomainError({
-        code: DOMAIN_ERROR_CODES.DiscretionCeilingExceededOnResolution,
-        status: 409,
-        messageAr:
-          `التعديل التقديري المعتمد يتجاوز السقف (${ceiling.discretionCeilingHours} ساعة) ` +
-          `على الساعات الجديدة — عدّل التقدير أولاً`,
-        messageEn:
-          `attendance_record ${recordId}: the approved discretion ${row.id} adds ${delta}s, ` +
-          `above the resolved ceiling of ${ceiling.ceilingSeconds}s, on the new base of ` +
-          `${newBaseSeconds}s. Revise it before this ${context.act}.`,
-        details: {
-          attendance_record_id: recordId,
-          queue_item_id: context.queueItemId,
-          attendance_adjustment_id: row.id,
-          reason_code_id: row.reason_code_id,
-          previous_base_seconds: { seconds: row.from_seconds },
-          new_base_seconds: { seconds: newBaseSeconds },
-          excess_seconds: { seconds: delta },
-          ceiling_seconds: { seconds: ceiling.ceilingSeconds },
-          ceiling_rule_id: ceiling.ruleId,
-          discretion_ceiling_hours: ceiling.discretionCeilingHours,
-        },
-      })
-    }
-  }
 }
 
 // ──────────────────────────────────────────────── the evidence-span refusal (R8)
@@ -548,35 +556,82 @@ export async function resolveSegmentConflict(
         const contractId = held.employment_contract_id
         const entryDate = held.entry_date
         await lockPersonSegments(tx, personId)
+        const approved = input.resolution === 'keep_approved'
+          ? []
+          : await effectiveSegmentsOverlapping(tx, personId, held)
         // PD-565: a closed or proposed month never changes. §15.4's last bullet says the same
-        // for the RESOLUTION, and this is the same helper the T-6 repair uses, so «closed»
-        // means one thing on this screen.
-        const departmentId = await departmentOf(tx, contractId)
-        if (departmentId !== null) {
-          await assertNoFrozenPeriod(tx, { departmentIds: [departmentId], from: entryDate, to: entryDate })
-        }
-
-        const before = await readDayTotals(tx, personId, contractId, entryDate)
-        const applied = await applyResolution(tx, {
-          item, held, personId, contractId, entryDate, legalEntityId, actorId: writeCtx.actorId, input,
-        })
-
-        // R8's re-check, run only when the act actually MOVED the base. `keep_approved`
-        // never does, and neither does an `edited` replacement that lands on the same
-        // seconds — the flag comes from the act, never from a guess about which act it was.
-        if (applied.baseMoved) {
-          const recordId = await recordIdFor(tx, personId, contractId, entryDate)
-          const ceiling = await resolveCeiling(tx, recordId, entryDate)
-          if (ceiling !== null) {
-            await recheckDiscretionsAgainstBase(tx, recordId, applied.newBaseSeconds, ceiling, {
-              queueItemId: itemId,
-              act: input.resolution,
+        // for every contract-month whose segment this act may supersede, not just the held
+        // pair's contract. The same helper the T-6 repair uses keeps «closed» consistent.
+        const affectedDays = affectedContractDays(held, approved)
+        const frozenChecks = new Set<string>()
+        for (const affectedDay of affectedDays) {
+          const checkKey = `${affectedDay.contractId}|${affectedDay.entryDate}`
+          if (frozenChecks.has(checkKey)) continue
+          frozenChecks.add(checkKey)
+          const departmentId = await departmentOf(tx, affectedDay.contractId)
+          if (departmentId !== null) {
+            await assertNoFrozenPeriod(tx, {
+              departmentIds: [departmentId], from: affectedDay.entryDate, to: affectedDay.entryDate,
             })
           }
         }
 
+        const before = await readDayTotals(tx, personId, contractId, entryDate)
+        const applied = await applyResolution(tx, {
+          item, held, approved, personId, contractId, entryDate, legalEntityId, actorId: writeCtx.actorId, input,
+        })
+
+        const payableByContractDay = new Map<string, Awaited<ReturnType<ReturnType<typeof createPayableService>['payable']>>>()
+        const recordIds: string[] = []
+        for (const affectedDay of applied.affectedContractDays) {
+          const ensured = await ensureRecordForEffectiveDay(
+            tx, personId, affectedDay.contractId, affectedDay.entryDate, writeCtx.actorId,
+          )
+          if (ensured === null) continue
+          const { recordId, created } = ensured
+          recordIds.push(recordId)
+
+          const key = contractDayKey(affectedDay)
+          const newBaseSeconds = created
+            ? (await readDayTotals(tx, personId, affectedDay.contractId, affectedDay.entryDate)).deviceSeconds
+            : await rederiveSegmentSeconds(tx, personId, affectedDay.contractId, affectedDay.entryDate)
+          if (!created) {
+            await rederiveSourceFlag(tx, personId, affectedDay.contractId, affectedDay.entryDate)
+          }
+
+          // R8's re-check applies to every contract whose base moved, including a shell's
+          // resulting zero. `keep_approved` never moves the base.
+          if (applied.baseMoved) {
+            const ceiling = await resolveCeiling(tx, recordId, affectedDay.entryDate)
+            if (ceiling !== null) {
+              await recheckDiscretionsAgainstBase(
+                tx,
+                recordId,
+                newBaseSeconds,
+                ceiling,
+                { queueItemId: itemId, act: input.resolution },
+              )
+            }
+          }
+
+          payableByContractDay.set(key, await createPayableService().payable(recordId))
+        }
+        if (applied.baseMoved && recordIds.length > 0) {
+          // Reclassify the shared person-day and publish the attendance write to workflow;
+          // all affected contract rows are passed together so a cross-contract shell cannot
+          // retain a classification or an approval from its pre-resolution hours.
+          await attendanceRecordWriteHooks.run({
+            tx,
+            legalEntityId,
+            attendanceRecordIds: recordIds,
+            ctx: writeCtx,
+            reasonCodeId: input.reason_code_id,
+          })
+        }
+
         const recordId = await recordIdFor(tx, personId, contractId, entryDate)
-        const trace = await createPayableService().payable(recordId)
+        const trace = payableByContractDay.get(contractDayKey({ contractId, entryDate }))
+          ?? await createPayableService().payable(recordId)
         const after = await readDayTotals(tx, personId, contractId, entryDate)
 
         await tx.query(
@@ -648,7 +703,7 @@ type AppliedResolution = {
   supersededPairId: string | null
   beforeEvidence: unknown
   afterEvidence: unknown
-  newBaseSeconds: number
+  affectedContractDays: ContractDay[]
   baseMoved: boolean
 }
 
@@ -668,6 +723,7 @@ async function applyResolution(
   args: {
     item: ConflictItem
     held: PairRow
+    approved: PairRow[]
     personId: string
     contractId: string
     entryDate: string
@@ -676,13 +732,12 @@ async function applyResolution(
     input: ResolveSegmentConflictInput
   },
 ): Promise<AppliedResolution> {
-  const { held, personId, contractId, entryDate, legalEntityId, actorId, input } = args
+  const { held, approved, personId, contractId, entryDate, legalEntityId, actorId, input } = args
   const heldEvidence = { inAt: held.in_at, outAt: held.out_at!, seconds: held.duration_seconds ?? 0 }
 
   // The APPROVED side: every effective segment of this person-day that is not the held one.
   // Person-grained, not contract-grained, because R7 makes the non-overlap law a per-person
   // one and a second contract's segment is exactly what a device file would collide with.
-  const approved = await effectiveSegmentsOfDay(tx, personId, entryDate, [held.id])
   const beforeEvidence = { device: evidenceOf([held]), approved: evidenceOf(approved) }
 
   if (input.resolution === 'keep_approved') {
@@ -697,7 +752,6 @@ async function applyResolution(
         details: { queue_item_id: args.item.id, field: 'note' },
       })
     }
-    const before = await readDayTotals(tx, personId, contractId, entryDate)
     return {
       effectivePairId: approved[0]?.id ?? held.id,
       effectiveSegment: {
@@ -709,7 +763,7 @@ async function applyResolution(
       supersededPairId: null,
       beforeEvidence,
       afterEvidence: beforeEvidence,
-      newBaseSeconds: before.deviceSeconds,
+      affectedContractDays: affectedContractDays(held, approved),
       baseMoved: false,
     }
   }
@@ -723,14 +777,7 @@ async function applyResolution(
     await tx.query('UPDATE punch_pair SET held_by_item_id = NULL, version = version + 1 WHERE id = $1', [held.id])
     const approvedIds = approved.map((pair) => pair.id)
     await supersedePairs(tx, approvedIds, held.id)
-    // A day whose approved side was a LEGACY TOTAL with no clocks at all (WS-C1's
-    // `approved_total_without_clocks`) is exactly the shape adoption fixes, and R4's answer
-    // is that saving segments CONVERTS the row: `times_unknown` goes false and the Σ of the
-    // effective segments becomes `device_seconds`. Without this the record would keep a
-    // `times_unknown = true` badge over device evidence it now has, and §18.3's legacy
-    // reads would keep rendering it as «بلا أوقات».
-    const newBase = await rederiveSegmentSeconds(tx, personId, contractId, entryDate)
-    const flag = await rederiveSourceFlag(tx, personId, contractId, entryDate)
+    const affectedDays = affectedContractDays(held, approved)
     return {
       effectivePairId: held.id,
       effectiveSegment: {
@@ -741,8 +788,8 @@ async function applyResolution(
       },
       supersededPairId: approvedIds[0] ?? null,
       beforeEvidence,
-      afterEvidence: { device: evidenceOf([held]), approved: [], source_flag: flag },
-      newBaseSeconds: newBase,
+      afterEvidence: { device: evidenceOf([held]), approved: [] },
+      affectedContractDays: affectedDays,
       baseMoved: true,
     }
   }
@@ -793,6 +840,30 @@ async function applyResolution(
     })
   }
 
+  const supersededIds = [held.id, ...approved.map((pair) => pair.id)]
+  const colliding = await effectiveSegmentsOverlappingInterval(
+    tx,
+    personId,
+    composed.inAt,
+    composed.outAt,
+    supersededIds,
+  )
+  if (colliding.length > 0) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.AttendanceOverlap,
+      status: 409,
+      messageAr: 'وقت الدوام يتداخل مع سجل آخر لهذا الموظف',
+      messageEn:
+        `the edited replacement overlaps effective segment ${colliding[0]!.id} outside the ` +
+        `held interval; R7 cannot supersede work the resolution did not select`,
+      details: {
+        queue_item_id: args.item.id,
+        punch_pair_id: held.id,
+        overlaps: colliding.map((pair) => pair.id),
+      },
+    })
+  }
+
   // The replacement is `supervisor_typed` and it keeps NO real punch — it supersedes the
   // device pair, so it may not keep that pair's events (they belong to the evidence that
   // stays readable through it). 1150's acceptance trigger therefore demands `accepted_by`.
@@ -804,13 +875,12 @@ async function applyResolution(
     keptEventIds: { in: null, out: null },
     keptPunchedAt: { in: null, out: null },
     reasonCodeId: input.reason_code_id, note: input.note, actorId: actorId,
-    supersede: [held.id, ...approved.map((pair) => pair.id)],
+    supersede: supersededIds,
   })
   // Clear the hold on the device pair FIRST, then supersede both sides onto the replacement.
   await tx.query('UPDATE punch_pair SET held_by_item_id = NULL WHERE id = $1', [held.id])
-  await supersedePairs(tx, [held.id, ...approved.map((pair) => pair.id)], replacementId)
-  const newBase = await rederiveSegmentSeconds(tx, personId, contractId, entryDate)
-  const flag = await rederiveSourceFlag(tx, personId, contractId, entryDate)
+  await supersedePairs(tx, supersededIds, replacementId)
+  const affectedDays = affectedContractDays(held, approved)
   return {
     effectivePairId: replacementId,
     effectiveSegment: {
@@ -827,8 +897,8 @@ async function applyResolution(
       out_at: composed.outAt.toISOString(),
       origin: 'supervisor_typed',
       duration_seconds: composed.seconds,
-    }, source_flag: flag },
-    newBaseSeconds: newBase,
+    } },
+    affectedContractDays: affectedDays,
     baseMoved: true,
   }
 }
@@ -960,12 +1030,15 @@ export async function replacePunchPair(
           })
         }
 
-        // The effective segments of the day, so the replacement can be admitted against the
-        // SAME law the constraint will enforce at COMMIT (R7).
-        const siblings = await effectiveSegmentsOfDay(tx, personId, entryDate, [pair.id])
-        const colliding = siblings.filter(
-          (other) =>
-            composed.inAt.getTime() < other.out_at!.getTime() && other.in_at.getTime() < composed.outAt.getTime(),
+        // Every effective interval of this person, including a segment filed on an adjacent
+        // entry date, so the replacement is admitted against the same half-open person-wide
+        // rule the exclusion constraint enforces at COMMIT (R1/R7).
+        const colliding = await effectiveSegmentsOverlappingInterval(
+          tx,
+          personId,
+          composed.inAt,
+          composed.outAt,
+          [pair.id],
         )
         if (colliding.length > 0) {
           throw new DomainError({
@@ -973,8 +1046,8 @@ export async function replacePunchPair(
             status: 409,
             messageAr: 'يوجد حضور فعّال يغطي نفس الفترة — لا يمكن الاستبدال',
             messageEn:
-              `the replacement overlaps effective segment ${colliding[0]!.id} of the same ` +
-              `person-day (R1: effective segments never overlap)`,
+              `the replacement overlaps effective segment ${colliding[0]!.id} of this person ` +
+              `(R1: effective segments never overlap across contracts or entry dates)`,
             details: {
               attendance_record_id: recordId,
               punch_pair_id: pairId,

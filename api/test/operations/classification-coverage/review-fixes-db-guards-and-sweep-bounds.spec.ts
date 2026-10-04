@@ -104,7 +104,6 @@ describe('classification review fixes · frozen DB guards and sweep bounds', () 
 
   it('refuses moving attendance_record.entry_date out of a closed month', async () => {
     const { org, contract } = await seedContract(11101)
-    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'closed' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
@@ -112,6 +111,9 @@ describe('classification review fixes · frozen DB guards and sweep bounds', () 
       deviceSeconds: EIGHT_HOURS,
       payableSeconds: 0,
     })
+    // Create source evidence while the month is writable, then close it to exercise
+    // the attendance_record UPDATE guard rather than the segment INSERT guard.
+    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'closed' })
 
     await expect(ownerPool().query(
       'UPDATE attendance_record SET entry_date = $2::date WHERE id = $1',
@@ -126,7 +128,6 @@ describe('classification review fixes · frozen DB guards and sweep bounds', () 
 
   it('refuses changing only the department_id of a closed-month attendance row', async () => {
     const { org, contract } = await seedContract(11102)
-    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'closed' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
@@ -134,6 +135,7 @@ describe('classification review fixes · frozen DB guards and sweep bounds', () 
       deviceSeconds: EIGHT_HOURS,
       payableSeconds: 0,
     })
+    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'closed' })
 
     await expect(ownerPool().query(
       'UPDATE attendance_record SET department_id = NULL WHERE id = $1',
@@ -165,7 +167,6 @@ describe('classification review fixes · frozen DB guards and sweep bounds', () 
 
   it('allows an updated_at touch on a proposed-month attendance row', async () => {
     const { org, contract } = await seedContract(11104)
-    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'proposed' })
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id,
       departmentId: org.openDepartmentId,
@@ -173,6 +174,7 @@ describe('classification review fixes · frozen DB guards and sweep bounds', () 
       deviceSeconds: EIGHT_HOURS,
       payableSeconds: 0,
     })
+    await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: CLOSED_MONTH, status: 'proposed' })
 
     await expect(ownerPool().query(
       'UPDATE attendance_record SET updated_at = now() WHERE id = $1',

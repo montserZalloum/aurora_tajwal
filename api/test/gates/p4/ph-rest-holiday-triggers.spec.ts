@@ -36,7 +36,7 @@ async function world() {
     const record = await seedAttendanceRecordFixture({
       employmentContractId: contract.id, departmentId: org.openDepartmentId, entryDate: entry,
       deviceSeconds: 47400, payableSeconds: 47700, sourceFlag: 'يدوي',
-      manualInAt: `${entry}T17:21:00+03:00`, manualOutAt: `${next}T06:31:00+03:00`,
+      segments: [{ inAt: `${entry}T17:21:00+03:00`, outAt: `${next}T06:31:00+03:00`, origin: 'supervisor_typed' }],
       ...(entry === PH_DATE ? { acceptOutOfRoster: true } : {}),
     })
     recordIds.push(record.id)

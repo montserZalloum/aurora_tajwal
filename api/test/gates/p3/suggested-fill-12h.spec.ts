@@ -39,8 +39,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *      rule as it now stands: acceptance is «the submitted SEGMENTS equal the server's
  *      fresh suggestion», compared on composed INSTANTS
  *      (`manual-entry.service.ts:552`), and the accepted segment lands
- *      `origin = 'roster_suggestion_accepted'`. `suggested_seconds` survives as the
- *      column the record keeps, and both columns are still asserted.
+ *      `origin = 'roster_suggestion_accepted'`. The pair keeps the accepted clocks as
+ *      suggestion provenance; the attendance record does not duplicate a suggestion total.
  *
  * ## Boundary — what this file does NOT re-prove (PD-152, R-40)
  *
@@ -236,7 +236,7 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
 
   describe(
     'POST /api/attendance/manual — accepting المقترح unchanged writes source_flag = مقترح ' +
-      'AND suggested_seconds (PD-140, folding R-23)',
+      'AND a roster_suggestion_accepted segment (PD-140, PD-673 R5)',
     () => {
       let app: TestApp
 
@@ -300,17 +300,10 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
               id?: string
               entry_date?: string
               source_flag?: string
-              suggested_seconds?: SecondsObject | null
             }
             trace_id?: string
           }
-          // gate.md:61 / spec.md:355 — accepting writes BOTH columns. A flag with no number
-          // loses the number that justified it; a number with no flag loses the fact that a
-          // human, not the machine, made the call.
           expect(responseBody.record?.source_flag, 'record.ts:301 — FR-ATT-11').toBe('مقترح')
-          expect(responseBody.record?.suggested_seconds, 'record.ts:308').toEqual<SecondsObject>(
-            twelveHourSeconds,
-          )
           expect(responseBody.record?.entry_date).toBe(ACCEPT_DATE)
           expect(
             typeof responseBody.trace_id,
@@ -325,37 +318,27 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
           expect(typeof recordId, 'no record id on the response body').toBe('string')
           if (typeof recordId !== 'string') return
 
-          // READ-BACK, not a fixture write: 0301:66's column is a raw INTEGER
-          // (`suggested_seconds INTEGER CHECK (... >= 0)`), never a `{ seconds }` object —
-          // the DB shape and the wire shape are deliberately not the same one, and trusting
-          // only the JSON body would miss a service that serialised the wrapper into the
-          // column itself.
-          const { rows } = await ownerPool().query<{
-            source_flag: string
-            suggested_seconds: number | null
-          }>('SELECT source_flag, suggested_seconds FROM attendance_record WHERE id = $1', [
-            recordId,
-          ])
+          const { rows } = await ownerPool().query<{ source_flag: string }>(
+            'SELECT source_flag FROM attendance_record WHERE id = $1', [recordId],
+          )
           const row = rows[0]
           expect(row, 'the record named an id that does not exist').toBeDefined()
           if (!row) return
           expect(row.source_flag, '0301:50-51').toBe('مقترح')
-          expect(row.suggested_seconds, '0301:66 — a raw INTEGER column, not {seconds:N}').toBe(
-            12 * HOUR,
-          )
 
-          // R5/WS-D: `source_flag = 'مقترح'` and a `suggested_seconds` number are what the
-          // ACCEPT wrote, but only the segment's own `origin` says the roster vouched for these
-          // INSTANTS rather than for a sum — a day whose segment is `supervisor_typed` carries
-          // the same two columns and is a typed day, not an accepted one. So the origin is
-          // asserted, read off the pair, not inferred from the flag above.
+          // R5: the segment's origin and suggested clocks preserve which exact roster
+          // instants were accepted.
           const { rows: segments } = await ownerPool().query<{
             origin: string
             in_at: string
             out_at: string
             duration_seconds: number
+            suggested_in_at: string | null
+            suggested_out_at: string | null
           }>(
-            `SELECT origin, in_at::text AS in_at, out_at::text AS out_at, duration_seconds
+            `SELECT origin, in_at::text AS in_at, out_at::text AS out_at, duration_seconds,
+                    suggested_in_at::text AS suggested_in_at,
+                    suggested_out_at::text AS suggested_out_at
                FROM punch_pair
               WHERE employment_contract_id = $1 AND entry_date = $2::date
                 AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL`,
@@ -366,6 +349,8 @@ describe('suggested-fill-12h.spec.ts — gate.md:61 / gate.md:123 (§2a); PD-126
             'roster_suggestion_accepted',
           )
           expect(segments[0]?.duration_seconds, 'the 12 h window the roster proposed').toBe(12 * HOUR)
+          expect(segments[0]?.suggested_in_at).toBe(segments[0]?.in_at)
+          expect(segments[0]?.suggested_out_at).toBe(segments[0]?.out_at)
         },
       )
     },

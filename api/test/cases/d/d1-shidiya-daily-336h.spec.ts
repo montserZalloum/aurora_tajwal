@@ -94,10 +94,10 @@ async function bulkSeedRecords(
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-          device_seconds, payable_seconds, source_flag, billable, times_unknown,
+          device_seconds, payable_seconds, source_flag, billable,
           captured_at, created_by)
        SELECT 'ATRF-' || $2 || '-' || g.d, $1, $2, $3, $4, g.d::date, g.sec, g.sec, 'آلي', true,
-              false, (g.d || 'T20:00:00+03:00')::timestamptz, 'fixture'
+              (g.d || 'T20:00:00+03:00')::timestamptz, 'fixture'
          FROM unnest($5::text[], $6::int[]) AS g(d, sec)
        ON CONFLICT (person_id, employment_contract_id, entry_date) DO NOTHING`,
       [

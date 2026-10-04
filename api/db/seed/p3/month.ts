@@ -399,10 +399,7 @@ type AttendanceRecordRow = {
   deviceSeconds: number
   payableSeconds: number
   sourceFlag: 'آلي' | 'يدوي' | 'مقترح'
-  suggestedSeconds: number | null
   punchPairId: string | null
-  manualInAt: string | null
-  manualOutAt: string | null
   capturedAt: string
 }
 
@@ -477,7 +474,7 @@ async function insertImportBatches(
             r.n, r.n, 0, 'completed', r.sha256
        FROM unnest($1::text[], $6::text[], $7::int[], $8::text[], $9::text[], $10::text[])
             AS r(id, site_id, n, key, name, sha256)
-     ON CONFLICT (id) DO NOTHING`,
+       ON CONFLICT (id) DO NOTHING`,
     [batchIds, SEED_ACTOR, importedAt, windowStart, windowEnd, siteIds, counts, objectKeys, objectNames, sha256s],
   )
 }
@@ -515,7 +512,15 @@ async function insertPunchEvents(rows: readonly PunchEventRow[]): Promise<void> 
 
 async function insertPunchPairs(rows: readonly PunchPairRow[]): Promise<void> {
   if (rows.length === 0) return
-  await ownerPool().query(
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    // The deterministic QA seed is an explicit fixture writer and may materialize its
+    // historical month inside a cloned DB whose accounting period is already closed.
+    // Keep the guard active for ordinary writes; this transaction-local override is
+    // scoped to this one seed insert and cannot leak through the owner pool.
+    await client.query(`SELECT set_config('tajwal.closed_period_write', 'on', true)`)
+    await client.query(
     // `crosses_midnight` is GENERATED (0300) — writing it is refused, so it is not in
     // this column list. `created_at` is `out_at`: the pair is materialised the instant
     // the closing punch arrives (or, for a manual entry, the instant the supervisor's
@@ -577,6 +582,10 @@ async function insertPunchPairs(rows: readonly PunchPairRow[]): Promise<void> {
                    $6::date[], $7::int[], $8::text[], $9::text[], $10::text[], $11::text[], $12::text[])
             AS r(id, in_event_id, in_at, out_event_id, out_at, entry_date, duration_seconds,
                  person_id, contract_id, batch_id, pairing_method, confidence)
+      -- PostgreSQL fires BEFORE INSERT triggers before resolving ON CONFLICT. Keep an
+      -- unchanged deterministic segment out of the insert so a re-seed remains a no-op
+      -- after its accounting period has closed.
+      WHERE NOT EXISTS (SELECT 1 FROM punch_pair existing WHERE existing.id = r.id)
      ON CONFLICT (id) DO NOTHING`,
     [
       rows.map((r) => r.id),
@@ -592,8 +601,15 @@ async function insertPunchPairs(rows: readonly PunchPairRow[]): Promise<void> {
       rows.map((r) => r.pairingMethod),
       rows.map((r) => r.confidence),
       SEED_ACTOR,
-    ],
-  )
+      ],
+    )
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 /**
@@ -620,10 +636,7 @@ async function insertAttendanceRecords(rows: readonly AttendanceRecordRow[]): Pr
     rows.map((r) => r.deviceSeconds),
     rows.map((r) => r.payableSeconds),
     rows.map((r) => r.sourceFlag),
-    rows.map((r) => r.suggestedSeconds),
     rows.map((r) => r.punchPairId),
-    rows.map((r) => r.manualInAt),
-    rows.map((r) => r.manualOutAt),
     rows.map((r) => r.capturedAt),
   ]
 
@@ -634,18 +647,15 @@ async function insertAttendanceRecords(rows: readonly AttendanceRecordRow[]): Pr
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-          device_seconds, payable_seconds, source_flag, suggested_seconds, punch_pair_id,
-          manual_in_at, manual_out_at, created_by, captured_at, created_at, updated_at)
+          device_seconds, payable_seconds, source_flag, punch_pair_id,
+          created_by, captured_at, created_at, updated_at)
        SELECT r.id, r.person_id, r.contract_id, r.site_id, r.department_id, r.entry_date::date,
-              r.device_seconds, r.payable_seconds, r.source_flag, r.suggested_seconds, r.punch_pair_id,
-              r.manual_in_at::timestamptz, r.manual_out_at::timestamptz, $15,
+              r.device_seconds, r.payable_seconds, r.source_flag, r.punch_pair_id, $12,
               r.captured_at::timestamptz, r.captured_at::timestamptz, r.captured_at::timestamptz
          FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::date[],
-                     $7::int[], $8::int[], $9::text[], $10::int[], $11::text[],
-                     $12::timestamptz[], $13::timestamptz[], $14::timestamptz[])
+                     $7::int[], $8::int[], $9::text[], $10::text[], $11::timestamptz[])
               AS r(id, person_id, contract_id, site_id, department_id, entry_date,
-                   device_seconds, payable_seconds, source_flag, suggested_seconds, punch_pair_id,
-                   manual_in_at, manual_out_at, captured_at)
+                   device_seconds, payable_seconds, source_flag, punch_pair_id, captured_at)
        -- RE-012/0724: a re-seed's row is already there, on a month a LATER seed phase
        -- (p5/walk.ts's own close) may since have closed — ON CONFLICT (id) DO NOTHING
        -- alone is not enough, because 0724's BEFORE INSERT closed-period guard fires per
@@ -859,8 +869,7 @@ export async function loadAttendanceMonth(): Promise<void> {
       // payable, it is `roundPayable()`'s number (BLOCKER, station D), not the exact
       // device duration — `device_seconds` above stays exact either way.
       payableSeconds: outOfRoster ? 0 : roundPayable(durationSeconds),
-      sourceFlag: 'آلي', suggestedSeconds: null, punchPairId: pairId,
-      manualInAt: null, manualOutAt: null,
+      sourceFlag: 'آلي', punchPairId: pairId,
       capturedAt: ammanInstant(addDaysStr(date, 1), 7, 0),
     })
   }
@@ -891,8 +900,7 @@ export async function loadAttendanceMonth(): Promise<void> {
    *  and real `in_at`/`out_at` (0300's `punch_pair_manual_has_no_events` CHECK is what
    *  makes this legal: it demands NULL events, not NULL times). PD-12's own words:
    *  "without it the entry-day rule and night/day split break" — both read `punch_pair`,
-   *  not `attendance_record.manual_in_at`, and a manual day left the pair out of the
-   *  table those two rules actually query (MAJOR, fixed here). No `import_batch_id`:
+   *  and the pair belongs in the table those rules actually query. No `import_batch_id`:
    *  nothing was imported, so nothing backs it. */
   function pushManual(contract: ContractRow, date: string, rosterSeconds: number | null, rnd: () => number): void {
     const baseSeconds = rosterSeconds ?? DEFAULT_SHIFT_SECONDS[contract.attendanceType] ?? 8 * 3600
@@ -912,8 +920,8 @@ export async function loadAttendanceMonth(): Promise<void> {
       // The typed times, exact — rounding (BLOCKER, station D) still applies: a
       // supervisor's from-to entry is payable exactly like a device day, and the
       // system rounding rule governs every non-zero payable value, not only آلي's.
-      deviceSeconds: 0, payableSeconds: roundPayable(durationSeconds), sourceFlag: 'يدوي', suggestedSeconds: null,
-      punchPairId: pairId, manualInAt, manualOutAt,
+      deviceSeconds: 0, payableSeconds: roundPayable(durationSeconds), sourceFlag: 'يدوي',
+      punchPairId: pairId,
       capturedAt: ammanInstant(addDaysStr(date, 1), 8, 0),
     })
   }

@@ -452,18 +452,10 @@ function manualRecordExists(): DomainError {
  * day the study describes («a typed morning when the device failed, plus a device afternoon»)
  * and it needs no review.
  *
- * TWO THINGS COUNT AS A COLLISION, and the second one is what keeps a legacy day safe:
- *
- *  1. An effective typed/accepted SEGMENT that overlaps. Effective means what it means
+ * An effective typed/accepted SEGMENT that overlaps is the collision. Effective means what it means
  *     everywhere else — attributed, not superseded, not held. A DEVICE segment on the same day
  *     is NOT a refusal here: T-6 is precisely the act that may supersede device evidence, so
  *     colliding with one is the point, not the problem.
- *  2. A human-source `attendance_record` on the day. Where it carries a manual interval, the
- *     same non-overlap test applies — that is the mixed-origin relaxation. Where it carries
- *     NONE (a totals-only day, reachable since PD-207), there is no interval to compare, and a
- *     day recorded by a human is treated as covering the whole day: T-6 must not quietly take
- *     over a day a supervisor already accounted for. Dropping this arm is what let a repair
- *     land on a manual day that no segment happened to describe.
  */
 async function assertNoOverlappingHumanSegment(
   tx: Tx,
@@ -482,17 +474,6 @@ async function assertNoOverlappingHumanSegment(
           AND pp.origin IN ('supervisor_typed', 'roster_suggestion_accepted')
           AND pp.in_at IS NOT NULL AND pp.out_at IS NOT NULL
           AND tstzrange(pp.in_at, pp.out_at, '[)') && tstzrange($3::timestamptz, $4::timestamptz, '[)')
-     ) OR EXISTS (
-       SELECT 1
-         FROM attendance_record ar
-        WHERE ar.person_id = $1 AND ar.legal_entity_id = $2
-          AND ar.entry_date = ($3::timestamptz AT TIME ZONE 'Asia/Amman')::date
-          AND ar.source_flag IN ('يدوي', 'مقترح', 'مرحّل')
-          AND (
-            (ar.manual_in_at IS NULL AND ar.manual_out_at IS NULL)
-            OR tstzrange(ar.manual_in_at, ar.manual_out_at, '[)')
-               && tstzrange($3::timestamptz, $4::timestamptz, '[)')
-          )
      ) AS exists`,
     [personId, legalEntityId, inAt, outAt],
   )

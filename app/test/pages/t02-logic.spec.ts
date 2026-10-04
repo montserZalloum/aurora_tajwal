@@ -5,7 +5,6 @@ import { isDayChange } from '../../src/pages/attendance/T02/logic'
 import {
   CONFLICT_AR,
   EXEMPT_AR,
-  NO_TIMES_AR,
   SEGMENT_ORIGIN_AR,
   ammanClockOf,
   draftOfSegment,
@@ -45,7 +44,7 @@ function suggestion(over: Partial<SuggestedSegment> = {}): SuggestedSegment {
   return { in_at: '2026-08-18T08:00:00+03:00', out_at: '2026-08-18T16:00:00+03:00', crosses_midnight: false, ...over }
 }
 
-const BLANK = { contractExempt: false, segments: [] as AttendanceSegment[], suggestion: [] as SuggestedSegment[], hasRecord: false, timesUnknown: false }
+const BLANK = { contractExempt: false, segments: [] as AttendanceSegment[], suggestion: [] as SuggestedSegment[], hasRecord: false }
 
 describe('segmentRowModel — which of the seven states a day is', () => {
   it('reads an exempt contract-day as exempt even when it carries stray punches', () => {
@@ -84,12 +83,11 @@ describe('segmentRowModel — which of the seven states a day is', () => {
     expect(isRowEditable(proposed)).toBe(true)
   })
 
-  it('reads a totals-only record as «بلا أوقات» and never as a blank row', () => {
-    // §15 / PD-126: a legacy capture has real payable hours and NO clocks. Rendering it blank
-    // would invite a supervisor to re-enter hours the system already holds.
-    const legacy = segmentRowModel({ ...BLANK, hasRecord: true, timesUnknown: true, segments: [] })
-    expect(legacy.state).toBe('legacy')
-    expect(segmentSummaryAr(legacy)).toBe(NO_TIMES_AR)
+  it('keeps an unrecorded work day blank until a segment or roster proposal exists', () => {
+    const blank = segmentRowModel(BLANK)
+    expect(blank.state).toBe('blank')
+    expect(segmentSummaryAr(blank)).toBeNull()
+    expect(isRowEditable(blank)).toBe(true)
   })
 
   it('reports a 24 h or overnight day as crossing midnight so it is never read as zero', () => {

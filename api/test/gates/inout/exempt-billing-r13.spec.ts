@@ -653,12 +653,12 @@ describe('PD-673 R13 · a re-run never rewrites history', () => {
     const { createInvoiceService } = await import('../../../src/money/billing/index.js')
     const { seedUser } = await import('../../fixtures/p0/index.js')
     const issuer = await seedUser({ id: 'R13-ISSUER' })
-    const issuerContext = { ...CTX, actorId: issuer.id } as never
+    const issuerContext: WriteContext = { ...CTX, actorId: issuer.id }
     const commercialContractId = await commercialContractOf(world)
     const draft = await createInvoiceService().createDraft(
       {
         commercial_contract_id: commercialContractId,
-        work_package_id: world.workPackageId,
+        work_package_id: workPackageId,
         period: PERIOD,
       },
       issuerContext,
@@ -723,6 +723,114 @@ describe('PD-673 R13 · a re-run never rewrites history', () => {
     ).toBeLessThan(0)
     expect(corrections[0]?.classification_source).toBe('roster_required')
     expect(corrections[0]?.quantity_basis).toBe('roster_required_hours')
+  })
+
+  it('holds an invoiced roster correction when its price cell has since been archived', async () => {
+    await seedPayrollRuleLayer({ parameters: EXEMPT_RULES, taxBrackets: false, ssBounds: false })
+    const world = await seedInoutWorld({
+      period: PERIOD,
+      fingerprintExempt: true,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+    })
+    const workPackageId = await asBillingSubject(world)
+    await flagContractJobTitleAsBillingTitle(world)
+    await priceRegularHour(world, { uom: 'hour', rate: '2.5000' })
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: await commercialContractOf(world) }, period: PERIOD },
+      CTX,
+    )
+    const { rows: originalRows } = await ownerPool().query<{
+      id: string
+      quantity_seconds: number
+      unit_rate: string | null
+      price_list_item_id: string | null
+    }>(
+      `SELECT id, quantity_seconds, unit_rate, price_list_item_id FROM billing_line
+        WHERE employment_contract_id = $1 AND source_kind = 'roster_required' AND status = 'draft'`,
+      [world.contractId],
+    )
+    const original = originalRows[0]
+    expect(original?.id, 'the first run must capture a priced roster_required line').toBeTruthy()
+    expect(Number(original?.unit_rate)).toBe(2.5)
+    expect(original?.price_list_item_id).toBe(`r13-cell-${world.contractId}`)
+
+    const { createInvoiceService } = await import('../../../src/money/billing/index.js')
+    const { seedUser } = await import('../../fixtures/p0/index.js')
+    const issuer = await seedUser({ id: 'R13-NO-RATE-ISSUER' })
+    const issuerContext: WriteContext = { ...CTX, actorId: issuer.id }
+    const commercialContractId = await commercialContractOf(world)
+    const draft = await createInvoiceService().createDraft(
+      {
+        commercial_contract_id: commercialContractId,
+        work_package_id: workPackageId,
+        period: PERIOD,
+      },
+      issuerContext,
+    )
+    await createInvoiceService().issue(draft.invoice.id, {}, issuerContext)
+
+    await ownerPool().query(
+      `UPDATE employment_contract SET effective_to = $2::date WHERE id = $1`,
+      [world.contractId, `${PERIOD}-15`],
+    )
+    await ownerPool().query(
+      `UPDATE price_list_item SET archived_at = now() WHERE id = $1`,
+      [`r13-cell-${world.contractId}`],
+    )
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: commercialContractId }, period: PERIOD },
+      CTX,
+    )
+
+    const { rows: corrections } = await ownerPool().query<{
+      id: string
+      adjusts_billing_line_id: string | null
+      quantity_seconds: number | null
+      status: string
+      hold_reason: string | null
+      billable: boolean
+      unit_rate: string | null
+      rate_source: string | null
+      price_list_item_id: string | null
+      exact_amount: string | null
+      amount: string | null
+      classification_source: string
+      quantity_basis: string
+    }>(
+      `SELECT id, adjusts_billing_line_id, quantity_seconds, status, hold_reason, billable,
+              unit_rate, rate_source, price_list_item_id, exact_amount, amount,
+              classification_source, quantity_basis
+         FROM billing_line
+        WHERE employment_contract_id = $1 AND source_kind = 'adjustment'
+          AND status <> 'void'`,
+      [world.contractId],
+    )
+    expect(corrections).toHaveLength(1)
+    const correction = corrections[0]
+    expect(correction?.adjusts_billing_line_id).toBe(original?.id)
+    expect(correction?.quantity_seconds).toBeLessThan(0)
+    expect(correction).toMatchObject({
+      status: 'held',
+      hold_reason: 'no_rate',
+      billable: false,
+      unit_rate: null,
+      rate_source: 'none',
+      price_list_item_id: null,
+      exact_amount: null,
+      amount: null,
+      classification_source: 'roster_required',
+      quantity_basis: 'roster_required_hours',
+    })
+
+    const { rows: queueItems } = await ownerPool().query<{ kind: string; status: string }>(
+      `SELECT kind, status FROM review_queue_item
+        WHERE kind = 'billing_no_rate'
+          AND subject_ref->>'billing_line_id' = $1`,
+      [correction?.id],
+    )
+    expect(queueItems, 'a held no-rate adjustment must enter the normal billing queue').toHaveLength(1)
   })
 })
 

@@ -190,11 +190,9 @@ describe('PD-673 · a split shift is segments on one record, not a second record
       reasonCodeId,
     })
 
-    // THE BUG THIS WITNESS WAS WRITTEN FOR. Writing the record's `manual_in_at` from the FIRST
-    // segment and `manual_out_at` from the LAST makes this pair 22:00 → 12:00, which is an OUT
-    // before its IN and trips `attendance_record_manual_pair` as a bare 500. The record must
-    // carry the day's EXTENT — earliest IN, latest OUT — which is a containment of the day's
-    // work rather than a transcript of the order the dialog happened to be filled in.
+    // Each segment keeps its own clocks. Combining the 22:00→02:00 night span with the
+    // 09:00→12:00 morning span into one scalar pair would reverse its endpoints; the model
+    // stores both valid intervals directly on their segment rows.
     expect(
       split.status,
       'WS-D — the segments of a day may be posted in any order; the record carries the ' +
@@ -206,13 +204,13 @@ describe('PD-673 · a split shift is segments on one record, not a second record
       record?.device_seconds,
       'the rollup is the sum of both segments whatever order they were typed in',
     ).toBe(hoursBetween('22:00', '02:00', true) + hoursBetween('09:00', '12:00'))
-    expect(
-      (record?.manual_in_at ?? '') < (record?.manual_out_at ?? ''),
-      'the record’s manual_in_at/manual_out_at pair is a valid interval (out strictly after in)',
-    ).toBe(true)
-
     const segments = await readSegments(ownerPool(), world.personId, world.contractId, FIRST_DAY)
     expect(segments, 'both segments stand as their own effective rows').toHaveLength(2)
+    expect(segments.map((segment) => segment.duration_seconds).toSorted((a, b) => (a ?? 0) - (b ?? 0))).toEqual([
+      hoursBetween('09:00', '12:00'),
+      hoursBetween('22:00', '02:00', true),
+    ])
+    expect(segments.every((segment) => segment.out_at !== null && Date.parse(segment.out_at) > Date.parse(segment.in_at))).toBe(true)
   })
 
   it('WS-D: a segment the grouping rule places on ANOTHER contract-day is refused with the segment named — one call is one day', async () => {

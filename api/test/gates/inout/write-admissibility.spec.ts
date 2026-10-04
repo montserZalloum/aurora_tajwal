@@ -114,6 +114,51 @@ describe('WS-C4b attendance write admissibility', () => {
     expect(after[0]?.origin).toMatch(/^device/)
   })
 
+  it('a from-to repair cannot replace an explicitly linked device segment behind the R7 gate', async () => {
+    const world = await seedInoutWorld({ period: PERIOD })
+    const { agent } = await app!.asStaff()
+    const imported = await postDeviceImport(agent, world, [
+      { date: DAY, time: '09:00', state: 'Check In' },
+      { date: DAY, time: '13:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const beforeSegments = await readSegments(ownerPool(), world.personId, world.contractId, DAY)
+    const devicePair = beforeSegments.find((segment) => segment.origin === 'device')
+    expect(devicePair).toBeDefined()
+    const record = await ownerPool().query<{ id: string; version: number; source_flag: string }>(
+      `SELECT id, version, source_flag FROM attendance_record
+        WHERE employment_contract_id = $1 AND entry_date = $2::date`, [world.contractId, DAY],
+    )
+    expect(record.rows[0]?.source_flag).toBe('آلي')
+    // Device imports normally leave this pointer NULL. Link the pair here to exercise the
+    // otherwise-reachable `applyOfflineAdjustment` new-pair branch: if that branch runs, it
+    // would relabel the device evidence as supervisor-typed and change the source badge.
+    await ownerPool().query('UPDATE attendance_record SET punch_pair_id = $2 WHERE id = $1', [
+      record.rows[0]!.id, devicePair!.id,
+    ])
+    const linkedVersion = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [record.rows[0]!.id],
+    )
+
+    const corrected = await agent.put(`/api/attendance/${record.rows[0]!.id}`).send({
+      kind: 'repair', in_at: '10:00', out_at: '14:00', reason_code_id: reasonCodeId,
+      note: 'تصحيح وقت البصمة من T-1', expected_version: linkedVersion.rows[0]!.version,
+    })
+    expect(corrected.status, corrected.text).toBe(409)
+    expect((corrected.body as { code?: string }).code).toBe('DeviceSegmentExists')
+    const afterSegments = await readSegments(ownerPool(), world.personId, world.contractId, DAY)
+    expect(afterSegments.filter((segment) => segment.superseded_by_pair_id === null && segment.held_by_item_id === null)
+      .map((segment) => segment.origin)).toEqual(['device'])
+    const afterRecord = await ownerPool().query<{ device_seconds: number; source_flag: string }>(
+      'SELECT device_seconds, source_flag FROM attendance_record WHERE id = $1', [record.rows[0]!.id],
+    )
+    expect(afterRecord.rows[0]).toEqual({ device_seconds: 4 * 3600, source_flag: 'آلي' })
+    const deviceAfter = await ownerPool().query<{ superseded_by_pair_id: string | null }>(
+      'SELECT superseded_by_pair_id FROM punch_pair WHERE id = $1', [devicePair!.id],
+    )
+    expect(deviceAfter.rows[0]?.superseded_by_pair_id).toBeNull()
+  })
+
   it('stamps accepted_by/accepted_at on a typed write and leaves the proposed clocks NULL', async () => {
     const world: InoutWorld = await seedInoutWorld({ period: PERIOD })
     const { agent, userAccountId } = await app!.asStaff()

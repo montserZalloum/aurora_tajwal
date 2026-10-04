@@ -19,8 +19,6 @@ import {
   PH_CROSSING_NIGHT_SHA256,
   STANDARD_DAY_COHORT,
   STANDARD_DAY_COHORT_SHA256,
-  TOTALS_ONLY_DAY,
-  TOTALS_ONLY_DAY_SHA256,
   dayBucketSums,
   gridRowByName,
 } from './index.js'
@@ -44,7 +42,7 @@ import {
  */
 
 describe('p4 fixtures', () => {
-  it('loads all ten at their committed checksums', () => {
+  it('loads all remaining authored fixtures at their committed checksums', () => {
     expect(GRID_JPMC_SHADEEH_SHA256).toBe('92c1fe9a949cffd8ba61de684743e10c202b51f0b7658e7870fca2714bbabd68')
     expect(GRID_CEMENTRA_OTHER_SHA256).toBe('43230e757b243986e916ebe09b2e24920fdd9730288142f8671b30dbae097b0f')
     expect(GRID_PHOSPHATE_SHA256).toBe('08d9c75da9f04a5ecd231dba5bf93269c584e4bc0be9269e89a7337b789dca12')
@@ -53,8 +51,7 @@ describe('p4 fixtures', () => {
     expect(PH_CROSSING_NIGHT_SHA256).toBe('abc34ceff63757171b88cd123bd78220e145dc84a3470ac743d88509db3cec67')
     expect(STANDARD_DAY_COHORT_SHA256).toBe('7f707a38b9033ccf76273abfd2aa2a555f34ca72af1a7a8c062556c8d0ff0baf')
     expect(AUTHORISATION_CASES_SHA256).toBe('59c44bcc0ebd2fddc4900af38f94d525763bb22c39d4b38ab081fc4b5067f02c')
-    expect(TOTALS_ONLY_DAY_SHA256).toBe('b1eb7b6d090b21e71fe7c7006ae3d2d5e24d9517cfdf174188df68af629f5856')
-    expect(OVERLAPPING_TIMED_RECORDS_SHA256).toBe('accce8ac842ff40363fc94575608e8ef1095a3eb35b7cd38d5c12242b12852a9')
+    expect(OVERLAPPING_TIMED_RECORDS_SHA256).toBe('8ae90fea8f2ee3c45926e73449f3bd2c273a7c6982bcb26594a0507dfa0d3782')
   })
 
   describe('the five corpus grids', () => {
@@ -321,14 +318,7 @@ describe('p4 fixtures', () => {
       expect(after.record.entry_date >= AUTHORISATION_CASES.gate_from).toBe(true)
     })
 
-    it('the totals-only day degrades to day_sum_only, and the timed records overlap', () => {
-      expect(TOTALS_ONLY_DAY.records.every((r) => r.punch_in === null && r.punch_out === null)).toBe(true)
-      expect(TOTALS_ONLY_DAY.expected.person_day.concurrency_check_kind).toBe('day_sum_only')
-      expect(TOTALS_ONLY_DAY.expected.person_day.total_actual_hours).toBe(16)
-      expect(TOTALS_ONLY_DAY.expected.person_day.summed_contract_hours).toBe(16)
-      expect(TOTALS_ONLY_DAY.expected.person_day.statutory_overtime_hours).toBe(8)
-      expect(TOTALS_ONLY_DAY.expected.person_day.over_16h).toBe(false) // 16 is not > 16
-
+    it('the timed fixture covers overlap and the no-overlap control', () => {
       expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.concurrency_check_kind).toBe('time_overlap')
       expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.overlap_seconds).toBe(3600)
       expect(OVERLAPPING_TIMED_RECORDS.overlap_case.expected.queue_item).toBe('cross_contract_overlap')

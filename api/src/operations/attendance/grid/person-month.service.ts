@@ -267,9 +267,6 @@ type RecordDbRow = {
   corrected: boolean
   out_of_roster: boolean
   out_of_roster_accepted_at: Date | null
-  suggested_seconds: number | null
-  times_unknown: boolean
-  manual_out_at: Date | null
   pair_out_at: Date | null
 }
 
@@ -289,8 +286,7 @@ async function fetchRecords(
                EXISTS (SELECT 1 FROM attendance_adjustment aa
                         WHERE aa.attendance_record_id = ar.id
                           AND aa.kind IN ('correction', 'repair', 'discretion')) AS corrected,
-               ar.out_of_roster_accepted_at, ar.suggested_seconds, ar.times_unknown,
-               ar.manual_out_at, pp.out_at AS pair_out_at
+               ar.out_of_roster_accepted_at, pp.out_at AS pair_out_at
           FROM attendance_record ar
           LEFT JOIN LATERAL (
             SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
@@ -452,7 +448,6 @@ type AlertEvidenceContribution = {
   payable_seconds: number
   in_at: string | null
   out_at: string | null
-  times_unknown: boolean
 }
 
 type AlertRow = {
@@ -463,7 +458,6 @@ type AlertRow = {
   evidence: {
     total_payable_seconds: number
     threshold_seconds: number
-    degraded_to_day_sum: boolean
     contributions: AlertEvidenceContribution[]
   }
   blocks_close: boolean
@@ -571,7 +565,6 @@ function buildPersonDayAlerts(
     total_seconds: { seconds: row.evidence.total_payable_seconds },
     threshold_seconds: { seconds: row.evidence.threshold_seconds },
     blocks_close: row.blocks_close,
-    degraded_to_day_sum: row.evidence.degraded_to_day_sum,
     contributions: row.evidence.contributions.map((c) => {
       const info = enrichment.get(c.attendance_record_id)
       return {
@@ -584,7 +577,6 @@ function buildPersonDayAlerts(
         payable_seconds: { seconds: c.payable_seconds },
         in_at: c.in_at,
         out_at: c.out_at,
-        times_unknown: c.times_unknown,
       }
     }),
     review_queue_item_id: row.id,
@@ -733,7 +725,7 @@ function buildStrip(
     const outOfRoster = record?.out_of_roster ?? false
     const dayKind = deriveDayKind(roster?.day_kind ?? null, outOfRoster, date)
     const isAdjusted = record !== undefined && adjustedRecordIds.has(record.id)
-    const outAt = record ? (record.manual_out_at ?? record.pair_out_at) : null
+    const outAt = record?.pair_out_at ?? null
     const crossesMidnight = record !== undefined && outAt !== null && toBusinessDate(outAt) !== record.entry_date
 
     // PD-673 R1/R2, both map lookups off the month's two batched reads — never a query per
@@ -762,9 +754,7 @@ function buildStrip(
       crosses_midnight: crossesMidnight,
       out_of_roster: outOfRoster,
       out_of_roster_accepted: record ? record.out_of_roster_accepted_at !== null : false,
-      times_unknown: record?.times_unknown ?? false,
       locked: isLockedStatus(sheetsByDate.get(date)),
-      suggested_seconds: record?.suggested_seconds != null ? { seconds: record.suggested_seconds } : null,
       attendance: factsByDate.get(date) ?? unjudgedDay(contract.employment_contract_id, date),
       segments,
       superseded_segments: superseded,

@@ -882,7 +882,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                           suggestion={cell.record_id === null ? (suggestions.get(contractId)?.segments ?? []) : []}
                           contractExempt={cell.contract_exempt}
                           hasRecord={cell.record_id !== null}
-                          timesUnknown={cell.times_unknown}
                           hours={cell.hours}
                           locked={cellLocked}
                           pending={writePending}

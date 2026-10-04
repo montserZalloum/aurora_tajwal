@@ -179,9 +179,8 @@ export function suggestedSegmentInputs(
 }
 
 /**
- * PREFILL FROM THE CELL'S EFFECTIVE SEGMENTS (§14). `[]` on a blank day and on a legacy
- * totals-only day alike — `record_id` and `hours` already say which is which, and this
- * function refuses to guess (see the page, which opens one blank row instead).
+ * PREFILL FROM THE CELL'S EFFECTIVE SEGMENTS (§14). A blank day has no segments, and this
+ * function refuses to guess a clock pair (the page opens one blank row instead).
  *
  * The two flags are RECOVERED, not stored: a segment whose Amman clock is equal on both
  * ends with `crosses_midnight` is the 24 h spelling, and a segment whose Amman DATE is the
@@ -518,7 +517,6 @@ export function cellTooltip(name: string, cell: GridCell, locked: boolean): stri
       : ' — التفصيل الكامل في التتبّع (BR-5a)'
     parts.push(note)
   }
-  if (cell.suggested_hours !== null) parts.push(`المقترح: ${cell.suggested_hours} ساعة`)
   if (cell.out_of_roster) parts.push(cell.out_of_roster_accepted_at === null ? 'خارج الروستر — بانتظار القبول (FR-ATT-6)' : 'خارج الروستر — مقبول')
   if (locked) parts.push('مقفل (DS-59)')
   // P4-FIX-08: the MONTHLY `ClassificationSummaryRow` values were removed from the cell

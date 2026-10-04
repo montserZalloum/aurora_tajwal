@@ -82,9 +82,7 @@ const BASE_CELL: Omit<PersonMonthDayCell, 'day' | 'date'> = {
   crosses_midnight: false,
   out_of_roster: false,
   out_of_roster_accepted: false,
-  times_unknown: false,
   locked: false,
-  suggested_seconds: null,
   // G-21: the server's day fact; these specs are about hours and blanks, not attendance.
   attendance: {
     employment_contract_id: '',
@@ -187,9 +185,9 @@ function buildMonthResponse(): PersonMonthResponse {
 }
 
 /**
- * The statutory split the server supplies: day 1 is 6.5 h basic + 2.5 h statutory
- * overtime (a totals-only site, so `day_sum_only`); day 2 is 8 h basic + 8 h overtime
- * over the 8 h statutory day (a timed site, `time_overlap`). `23400`/`9000` seconds —
+ * The statutory split the server supplies from segment-backed records: day 1 is 6.5 h basic
+ * + 2.5 h statutory overtime; day 2 is 8 h basic + 8 h overtime over the 8 h statutory day.
+ * `23400`/`9000` seconds —
  * distinctive hours a client re-split of the month's 8 h days cannot produce.
  */
 function buildPersonDayResponse(): PersonDayResponse {
@@ -201,8 +199,8 @@ function buildPersonDayResponse(): PersonDayResponse {
       entry_date: dateOf(1),
       total_actual_seconds: 23400,
       summed_contract_seconds: 23400,
-      interval_union_seconds: null,
-      overlap_seconds: null,
+      interval_union_seconds: 23400,
+      overlap_seconds: 0,
       cross_contract_overlap_open: false,
       cross_date_overlap_seconds: 0,
       cross_date_overlap_dates: [],
@@ -211,7 +209,7 @@ function buildPersonDayResponse(): PersonDayResponse {
       contract_count: 1,
       contributing_contract_ids: [CONTRACT_ID],
       trace_id: null,
-      concurrency_check_kind: 'day_sum_only',
+      concurrency_check_kind: 'time_overlap',
       over_16h: false,
       over_24h: false,
       statutory_day_seconds: 28800,
@@ -402,9 +400,7 @@ describe('P4 · T-4 renders the person-day classification split from the server'
     expect(within(card).getAllByText('2.5').length, 'the statutory overtime split is missing').toBeGreaterThan(0)
     // §5.4.5: the screen says WHICH check ran, in the contract's own vocabulary.
     expect(within(card).getByText('طريقة الفحص:')).toBeTruthy()
-    expect(within(card).getByText(/بمجموع اليوم فقط/)).toBeTruthy()
     expect(within(card).getByText('بالنطاق الزمني')).toBeTruthy()
-    expect(within(card).getAllByText('مجموع اليوم').length, 'the totals-only per-day badge is missing').toBeGreaterThan(0)
     expect(within(card).getByTestId(TESTIDS.t4.overlapFlag)).toBeTruthy()
     expect(within(card).getByTestId(TESTIDS.t4.moneyBlocked).textContent).toMatch(/الرواتب والفوترة/)
     expect(within(card).getAllByTestId(TESTIDS.t4.overlapDetails)).toHaveLength(1)

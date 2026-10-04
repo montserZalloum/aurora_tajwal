@@ -4,11 +4,9 @@ import {
   BillingRunResponse,
   BillingRunScope,
   AmbiguousRuleResolution,
-  CrossContractOverlapUnresolved,
   NoRuleResolves,
   type BillingClassificationRow,
   type ClassificationIncompleteDetails,
-  type CrossContractOverlapDetails,
   type ResolutionTraceStep,
   type TargetingSubject,
   billingRecognitionParameters,
@@ -44,7 +42,6 @@ import {
 import type { ContractDayInput } from "../../payroll/index.js";
 import { NotFoundException } from "@nestjs/common";
 import { appPool } from "../../../platform/db/pool.js";
-import { readCrossContractOverlapBlocksForRecords } from "../../cross-contract-overlap-gate.js";
 import { currentTx, onCommit, withTransaction, type Tx } from "../../../platform/db/tx.js";
 import { publishEvent } from "../../../platform/sse.js";
 import { scoped } from "../../../kernel/iam/index.js";
@@ -83,8 +80,6 @@ export type AttendanceCandidate = {
   version: number;
   source: string | null;
   manual_reason: string | null;
-  manual_in_at: string | null;
-  manual_out_at: string | null;
   payable_seconds: number | null;
   billable: boolean;
   cost_charged_to_department_id: string | null;
@@ -319,10 +314,6 @@ async function loadAttendance(
              ar.version,
              ar.source_flag AS source,
              NULL::text AS manual_reason,
-             to_char(ar.manual_in_at AT TIME ZONE 'UTC',
-               'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS manual_in_at,
-             to_char(ar.manual_out_at AT TIME ZONE 'UTC',
-               'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS manual_out_at,
              ar.payable_seconds,
              ar.billable,
              ar.cost_charged_to_department_id,
@@ -355,6 +346,7 @@ async function loadAttendance(
       WHERE ar.legal_entity_id = $1
         AND ar.entry_date >= $2::date
         AND ar.entry_date < ($3::date + INTERVAL '1 month')
+        AND NOT ar.voided_by_reattribution
         AND ${scopePredicate(request.scope)}
         AND cc.valid_from <= ar.entry_date
         AND (cc.valid_to IS NULL OR ar.entry_date < cc.valid_to)
@@ -786,7 +778,7 @@ async function loadSnapshotInputs(
       ).rows;
 
   return canonical({
-    version: 3,
+    version: 4,
     scope: request.scope,
     period: request.period,
     attendance: candidates.toSorted((left, right) => left.id.localeCompare(right.id)).map((candidate) => ({
@@ -794,8 +786,6 @@ async function loadSnapshotInputs(
       entry_date: candidate.entry_date,
       source: candidate.source,
       manual_reason: candidate.manual_reason,
-      manual_in_at: candidate.manual_in_at,
-      manual_out_at: candidate.manual_out_at,
       payable_seconds: candidate.payable_seconds,
       billable: candidate.billable,
       cost_charged_to_department_id: candidate.cost_charged_to_department_id,
@@ -1641,6 +1631,7 @@ async function loadContractIdsForScope(
                         WHERE ar.legal_entity_id = $1
                           AND ar.entry_date >= $3::date
                           AND ar.entry_date < ($3::date + INTERVAL '1 month')
+                          AND NOT ar.voided_by_reattribution
                           AND ar_ec.effective_from < ($3::date + INTERVAL '1 month')
                           AND (ar_ec.effective_to IS NULL OR $3::date < ar_ec.effective_to)
                           AND ${kind === 'site'
@@ -1905,15 +1896,13 @@ async function exemptRestEntitlementSeconds(
       employmentContractId,
       date: `${period}-01`,
     });
-    const resolution = await createResolver().resolve(
-      'rest_proration',
-      subject ?? {
-        employment_contract_id: employmentContractId,
-        person_id: personId,
-        legal_entity_id: projection.legalEntityId,
-      },
-      `${period}-01`,
-    );
+    // Match payroll's `subjectFor`: an absent contract subject is an integrity failure, not
+    // a license to resolve against a partial vector that loses contract, site, and tag rules.
+    // contractSubject() returns undefined only when the employment_contract row is absent.
+    if (subject === undefined) {
+      throw new Error(`exemptRestEntitlementSeconds: no targeting subject for contract ${employmentContractId}`)
+    }
+    const resolution = await createResolver().resolve('rest_proration', subject, `${period}-01`)
     parameters = resolution.parameters;
     ruleId = resolution.step.ruleId ?? null;
   } catch (error) {
@@ -2155,6 +2144,7 @@ async function createAdditionalLines(
     const alreadyInvoiced = await tx.query<{
       id: string
       quantity_seconds: number | null
+      unit_rate: string | null
       person_id: string | null
       employment_contract_id: string | null
       work_package_id: string | null
@@ -2164,7 +2154,7 @@ async function createAdditionalLines(
       price_list_item_id: string | null
       uom: string
     }>(
-      `SELECT id, quantity_seconds, person_id, employment_contract_id, work_package_id,
+      `SELECT id, quantity_seconds, unit_rate, person_id, employment_contract_id, work_package_id,
               department_id, billing_title_id, grade_id, price_list_item_id, uom
          FROM billing_line
         WHERE legal_entity_id = $1 AND employment_contract_id = $2
@@ -2200,16 +2190,55 @@ async function createAdditionalLines(
     if (invoiced !== undefined) {
       const delta = rosteredHours.requiredSeconds - Number(invoiced.quantity_seconds ?? 0);
       if (delta === 0) continue;
-      // `lineAmount` is the run's own money arithmetic, so the 4-dp `amount` is the
-      // truncation of the full-precision `exact` and `billing_line_amount_is_truncated_exact`
-      // holds by construction rather than by a second hand-rolled rounding.
-      const money = lineAmount({ quantitySeconds: delta, quantity: null, unitRate: rate.unit_rate });
+      // The adjustment is priced from the current resolution. If its rate is now held, the
+      // correction is held with the normal no-rate shape even though the invoiced line keeps
+      // its historical captured rate.
+      const priced = 'unit_rate' in rate
+      const money = priced
+        ? lineAmount({ quantitySeconds: delta, quantity: null, unitRate: rate.unit_rate })
+        : null
       const traceId = newTraceId();
+      const correctionFormula: BillingLineDraft['trace_steps'][number] = {
+        kind: 'formula',
+        label: 'roster_required_correction',
+        from: `rostering_projection:${contractId}:${period}:billing:${rosteredHours.inputsHash}`,
+        value: String(delta),
+        unit: 'seconds',
+      }
+      const correctionDraft: BillingLineDraft = {
+        source_kind: 'adjustment',
+        attendance_record_id: null,
+        billing_classification_id: null,
+        person_id: invoiced.person_id,
+        employment_contract_id: invoiced.employment_contract_id,
+        entry_date: null,
+        period_of_work: period,
+        work_package_id: invoiced.work_package_id,
+        commercial_contract_id: subject.commercial_contract_id,
+        department_id: invoiced.department_id,
+        billing_title_id: invoiced.billing_title_id,
+        grade_id: invoiced.grade_id,
+        hour_class: 'regular',
+        classification_source: 'roster_required',
+        quantity_basis: 'roster_required_hours',
+        quantity_seconds: delta,
+        quantity: null,
+        uom: 'hour',
+        unit_rate: priced ? rate.unit_rate : null,
+        rate_source: priced ? rate.rate_source : 'none',
+        price_list_item_id: priced ? rate.price_list_item_id : null,
+        exact_amount: money?.exactAmount ?? null,
+        amount: money?.amount ?? null,
+        billable: priced,
+        hold_reason: priced ? null : 'no_rate',
+        status: priced ? 'draft' : 'held',
+        trace_steps: [...rate.trace_steps, correctionFormula],
+      }
       // Direct INSERT, the way `corrections/credit-note.service.ts:263` writes an adjustment:
       // `insertBillingLines` hardcodes `adjusts_billing_line_id` to NULL for every manual line,
       // and changing that shared hot path to serve one kind is a worse trade than a second
       // writer that the table's own `billing_line_subject_by_kind` already allows.
-      await tx.query(
+      const { rows: inserted } = await tx.query<{ id: string }>(
         `INSERT INTO billing_line
            (id, legal_entity_id, source_kind, person_id, employment_contract_id, entry_date,
             period_of_work, work_package_id, commercial_contract_id, department_id,
@@ -2219,43 +2248,44 @@ async function createAdditionalLines(
             adjusts_billing_line_id)
          VALUES ($1, $2, 'adjustment', $3, $4, NULL, $5, $6, $7, $8, $9, $10,
                  'regular', 'roster_required', 'roster_required_hours',
-                 $11, NULL, 'hour', $12, 'price_list', $13, $14, $15, $16, NULL, 'draft', $17, $18, $19)`,
+                 $11, NULL, 'hour', $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+         RETURNING id`,
         [
           newId(),
           entityId,
-          invoiced.person_id,
-          invoiced.employment_contract_id,
-          period,
-          invoiced.work_package_id,
-          subject.commercial_contract_id,
-          invoiced.department_id,
-          invoiced.billing_title_id,
-          invoiced.grade_id,
-          delta,
-          rate.unit_rate,
-          invoiced.price_list_item_id,
-          money?.exactAmount ?? null,
-          money?.amount ?? null,
-          true,
+          correctionDraft.person_id,
+          correctionDraft.employment_contract_id,
+          correctionDraft.period_of_work,
+          correctionDraft.work_package_id,
+          correctionDraft.commercial_contract_id,
+          correctionDraft.department_id,
+          correctionDraft.billing_title_id,
+          correctionDraft.grade_id,
+          correctionDraft.quantity_seconds,
+          correctionDraft.unit_rate,
+          correctionDraft.rate_source,
+          correctionDraft.price_list_item_id,
+          correctionDraft.exact_amount,
+          correctionDraft.amount,
+          correctionDraft.billable,
+          correctionDraft.hold_reason,
+          correctionDraft.status,
           traceId,
           runId,
           invoiced.id,
         ],
       );
+      const correctionId = inserted[0]?.id
+      if (correctionId === undefined) throw new Error(`roster_required adjustment for ${invoiced.id} was not inserted`)
+      if (correctionDraft.hold_reason === 'no_rate') {
+        noRateQueueItems.push(noRateQueueItemForLine(entityId, { id: correctionId }, correctionDraft, period))
+      }
       await insertTrace(
         tx,
         traceId,
         { employment_contract_id: contractId, period },
-        { billing_line_id: invoiced.id },
-        [
-          {
-            kind: 'formula',
-            label: 'roster_required_correction',
-            from: `rostering_projection:${contractId}:${period}:billing:${rosteredHours.inputsHash}`,
-            value: String(delta),
-            unit: 'seconds',
-          },
-        ],
+        { billing_line_id: correctionId },
+        correctionDraft.trace_steps,
         'billing',
         1,
       );
@@ -2692,28 +2722,6 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
       approvalReasonCounts[row.reason] = (approvalReasonCounts[row.reason] ?? 0) + 1;
     }
     const approvedCandidates = candidates.filter((candidate) => !blockedIds.has(candidate.id));
-    const overlapDays = await readCrossContractOverlapBlocksForRecords(
-      tx,
-      entityId,
-      candidates.map((candidate) => candidate.id),
-    );
-    if (overlapDays.length > 0) {
-      const additionalBlockers = blockedRows.length > 0
-        ? [{
-            code: 'ApprovalChainIncomplete',
-            details: {
-              count: blockedRows.length,
-              reason_counts: approvalReasonCounts,
-            },
-          }]
-        : undefined;
-      const details: CrossContractOverlapDetails = {
-        operation: 'billing_run',
-        person_days: overlapDays,
-        ...(additionalBlockers ? { additional_blockers: additionalBlockers } : {}),
-      };
-      throw new CrossContractOverlapUnresolved(details);
-    }
     // PD-543: a record this run would bill with a missing or stale day classification
     // refuses the run, before any snapshot, row or line is written (classification-gate.ts).
     classificationRefusal = await readBillingClassificationGaps(

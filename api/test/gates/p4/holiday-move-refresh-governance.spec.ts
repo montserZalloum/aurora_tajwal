@@ -85,8 +85,7 @@ async function seedHolidayWorld(n: number): Promise<HolidayWorld> {
       deviceSeconds: 47400,
       payableSeconds: 47700,
       sourceFlag: 'يدوي',
-      manualInAt: `${entryDate}T17:21:00+03:00`,
-      manualOutAt: `${nextDay(entryDate)}T06:31:00+03:00`,
+      segments: [{ inAt: `${entryDate}T17:21:00+03:00`, outAt: `${nextDay(entryDate)}T06:31:00+03:00`, origin: 'supervisor_typed' }],
       ...(entryDate === OLD_DATE || entryDate === NEW_DATE ? { acceptOutOfRoster: true } : {}),
     })
     recordIds.push(record.id)

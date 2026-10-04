@@ -101,18 +101,14 @@ describe('bulk manual timesheet import (MA-5)', () => {
       id: string
       source_flag: string
       payable_seconds: number
-      times_unknown: boolean
     }>(
-      `SELECT id, source_flag, payable_seconds, times_unknown
+      `SELECT id, source_flag, payable_seconds
          FROM attendance_record WHERE person_id = $1 ORDER BY entry_date`,
       [person.id],
     )
     expect(writes.rows).toHaveLength(2)
-    expect(writes.rows[0]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 8 * HOUR, times_unknown: false })
-    // `times_unknown: true` was the old answer for a 7.5 h row, and R11 removes the row that
-    // could produce it. Every imported day now says WHEN it happened, which is what the column
-    // means: a day whose times are unknown is a day this pipeline can no longer create.
-    expect(writes.rows[1]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 7.5 * HOUR, times_unknown: false })
+    expect(writes.rows[0]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 8 * HOUR })
+    expect(writes.rows[1]).toMatchObject({ source_flag: 'يدوي', payable_seconds: 7.5 * HOUR })
     const masterNumberWrite = await ownerPool().query<{ source_flag: string; payable_seconds: number }>(
       'SELECT source_flag, payable_seconds FROM attendance_record WHERE person_id = $1',
       [masterNumberPerson.id],
@@ -344,8 +340,7 @@ describe('bulk manual timesheet import (MA-5)', () => {
       departmentId: overlapOld.departmentId ?? contract.departmentId,
       entryDate: DATE,
       sourceFlag: 'يدوي',
-      manualInAt: `${DATE}T08:00:00+03:00`,
-      manualOutAt: `${DATE}T16:00:00+03:00`,
+      segments: [{ inAt: `${DATE}T08:00:00+03:00`, outAt: `${DATE}T16:00:00+03:00`, origin: 'supervisor_typed' }],
       deviceSeconds: 8 * HOUR,
       payableSeconds: 0,
     })
@@ -477,10 +472,10 @@ describe('bulk manual timesheet import (MA-5)', () => {
       'SELECT kind, to_seconds FROM attendance_adjustment WHERE attendance_record_id = $1', [manualUpdate.id],
     )
     expect(correction.rows).toEqual([])
-    const converted = await ownerPool().query<{ times_unknown: boolean; payable_seconds: number; source_flag: string }>(
-      'SELECT times_unknown, payable_seconds, source_flag FROM attendance_record WHERE id = $1', [manualUpdate.id],
+    const converted = await ownerPool().query<{ payable_seconds: number; source_flag: string }>(
+      'SELECT payable_seconds, source_flag FROM attendance_record WHERE id = $1', [manualUpdate.id],
     )
-    expect(converted.rows[0]).toMatchObject({ times_unknown: false, payable_seconds: 7 * HOUR, source_flag: 'يدوي' })
+    expect(converted.rows[0]).toMatchObject({ payable_seconds: 7 * HOUR, source_flag: 'يدوي' })
     const deviceAfter = await ownerPool().query<{ source_flag: string; payable_seconds: number; version: number }>(
       'SELECT source_flag, payable_seconds, version FROM attendance_record WHERE id = $1', [device.id],
     )

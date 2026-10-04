@@ -112,9 +112,6 @@ type RecordDbRow = {
   out_of_roster: boolean
   out_of_roster_accepted_at: Date | null
   version: number
-  suggested_seconds: number | null
-  times_unknown: boolean
-  manual_out_at: Date | null
   pair_out_at: Date | null
   /** P4-FIX-09 — the record's CURRENT `day_classification` row, or nulls when none exists. */
   dc_midnight_split_applied: boolean | null
@@ -437,8 +434,8 @@ async function fetchRecords(
                EXISTS (SELECT 1 FROM attendance_adjustment aa
                         WHERE aa.attendance_record_id = ar.id
                           AND aa.kind IN ('correction', 'repair', 'discretion')) AS corrected,
-               ar.out_of_roster_accepted_at, ar.version, ar.suggested_seconds, ar.times_unknown,
-               ar.manual_out_at, pp.out_at AS pair_out_at,
+               ar.out_of_roster_accepted_at, ar.version,
+               pp.out_at AS pair_out_at,
                dc.midnight_split_applied AS dc_midnight_split_applied,
                dc.holiday_seconds AS dc_holiday_seconds,
                dc.basic_seconds AS dc_basic_seconds,
@@ -455,6 +452,7 @@ async function fetchRecords(
                AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
           ) pp ON TRUE
          WHERE ar.employment_contract_id = ANY($1) AND ar.entry_date BETWEEN $2 AND $3
+           AND NOT ar.voided_by_reattribution
       `,
       values: [contractIds, start, lastDay],
     },
@@ -630,13 +628,13 @@ function buildRow(
     const kind = deriveDayKind(roster?.day_kind ?? null, outOfRoster, date)
     const adjustment = record ? adjustments.get(record.id) : undefined
     const adjusted = adjustment !== undefined
-    const outAt = record ? (record.manual_out_at ?? record.pair_out_at) : null
+    const outAt = record?.pair_out_at ?? null
     const crossesMidnight = record !== undefined && outAt !== null && toBusinessDate(outAt) !== record.entry_date
 
     // PD-673 R1: the day's EFFECTIVE segments and whether evidence is open. Both keyed by a
     // MAP LOOKUP, never a query — the population was read once for the whole grid above.
-    // `segments` is `[]` on a blank day and on a legacy totals-only day alike; `record_id`
-    // and `hours` already say which of those two it is (see `grid.ts:196-215`).
+    // `segments` is `[]` on a blank day; `record_id` and `hours` say whether this contract
+    // has a recorded day (see `grid.ts:196-215`).
     const segments = segmentsByKey.get(segmentKey(contract.employment_contract_id, date)) ?? []
     const hasOpenEvidence = openEvidence.has(`${contract.person_id}|${date}`)
     // PD-673 R9: THE PREDICATE'S OWN ANSWER, read off the batched verdicts. A MISSING KEY IS
@@ -661,8 +659,6 @@ function buildRow(
         : null,
       record_id: record?.id ?? null,
       version: record?.version ?? null,
-      suggested_hours: record?.suggested_seconds != null ? hoursOf(record.suggested_seconds) : null,
-      times_unknown: record?.times_unknown ?? false,
       midnight_split: record ? projectMidnightSplit(record) : null,
       note: adjustment?.note ?? null,
       segments,

@@ -343,9 +343,8 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
     },
     {
       // PD-673 R1/D2 — the hours above are a number; these are the fact. The origin on
-      // each is what keeps an accepted roster suggestion visibly «accepted by a
-      // supervisor» in the employee's own portal too, and a totals-only day with no
-      // segments says so rather than rendering an empty list.
+      // each keeps an accepted roster suggestion visibly «accepted by a supervisor» in
+      // the employee's own portal too.
       key: 'segments', header: 'فترات اليوم',
       render: (r) => r.segments.length
         ? (
@@ -353,7 +352,7 @@ function AttendanceTab({ period, onPeriod }: { period: string; onPeriod: (p: str
             {r.segments.map((segment) => <MySegment key={segment.pair_id} segment={segment} />)}
           </div>
         )
-        : <span className="text-slate-400">لا فترات مسجَّلة</span>,
+        : <span className="text-slate-400">—</span>,
     },
     {
       // PD-673 R9 — the day's state, in words: «معفى من البصمة» on an exempt day, and the

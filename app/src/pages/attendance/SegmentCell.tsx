@@ -27,8 +27,7 @@ import type { AttendanceSegment, SuggestedSegment } from '@tajwal/contracts'
  * FIVE STATES, ONE CELL. A row is one of: exempt (greyed, no clocks), device (read-only +
  * T-6), mixed (read-only + T-6, because §15 resolves a half-device day on T-6), accepted
  * (a supervisor's own segments, editable), suggested (the roster's proposal, prefilled and
- * waiting for one Enter), blank, and legacy (a totals-only record — «بلا أوقات», hours still
- * real). The state is DECIDED in `segment-rows.ts`, not here, so the three screens cannot
+ * waiting for one Enter), and blank. The state is DECIDED in `segment-rows.ts`, not here, so the three screens cannot
  * disagree about which of the five they are looking at.
  */
 export function SegmentCell({
@@ -36,7 +35,6 @@ export function SegmentCell({
   suggestion,
   contractExempt,
   hasRecord,
-  timesUnknown,
   hours,
   locked,
   pending,
@@ -52,7 +50,6 @@ export function SegmentCell({
   suggestion: readonly SuggestedSegment[]
   contractExempt: boolean
   hasRecord: boolean
-  timesUnknown: boolean
   /** The server's own hours string (1 dp). NEVER recomputed here — see `segment-rows.ts`. */
   hours: string | null
   locked: boolean
@@ -78,7 +75,7 @@ export function SegmentCell({
   inputRef?: (el: HTMLInputElement | null) => void
   onFocus?: () => void
 }) {
-  const model = segmentRowModel({ contractExempt, segments, suggestion, hasRecord, timesUnknown })
+  const model = segmentRowModel({ contractExempt, segments, suggestion, hasRecord })
   const summary = segmentSummaryAr(model)
   // §16/D7: a split day has no inline editor. The fast path writes ONE pair and the write
   // REPLACES the day's segment set, so a two-period row that took that path would drop a

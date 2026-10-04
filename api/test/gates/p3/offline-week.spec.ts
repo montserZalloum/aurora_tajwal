@@ -857,12 +857,19 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
               // away tablet's own (rejected) guess. ----
               const { rows: day6Rows } = await ownerPool().query<{
                 version: number
-                manual_in_at: Date | null
-                manual_out_at: Date | null
+                in_at: Date
+                out_at: Date
               }>(
-                `SELECT version, manual_in_at, manual_out_at
-                   FROM attendance_record
-                  WHERE id = $1`,
+                `SELECT ar.version, pp.in_at, pp.out_at
+                   FROM attendance_record ar
+                   JOIN punch_pair pp
+                     ON pp.employment_contract_id = ar.employment_contract_id
+                    AND pp.entry_date = ar.entry_date
+                    AND pp.superseded_by_pair_id IS NULL
+                    AND pp.held_by_item_id IS NULL
+                    AND pp.out_at IS NOT NULL
+                  WHERE ar.id = $1
+                  ORDER BY pp.in_at`,
                 [day6Record.id],
               )
               const day6After = day6Rows[0]
@@ -874,11 +881,11 @@ describe('offline-week.spec.ts — gate.md:69; PRD.md:2500 §7.2; PD-148/PD-156/
                   "the central edit's 2, it does not advance to 3",
               ).toBe(2)
               expect(
-                day6After.manual_in_at?.getTime(),
+                day6After.in_at.getTime(),
                 "the CENTRAL edit's in_at survives — not the away tablet's rejected 08:00",
               ).toBe(new Date(ammanInstant(day6Date, centralInAt)).getTime())
               expect(
-                day6After.manual_out_at?.getTime(),
+                day6After.out_at.getTime(),
                 "the CENTRAL edit's out_at survives — not the away tablet's rejected 16:30",
               ).toBe(new Date(ammanInstant(day6Date, centralOutAt)).getTime())
 

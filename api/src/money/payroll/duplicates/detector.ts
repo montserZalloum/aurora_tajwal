@@ -1,5 +1,4 @@
 import {
-  effectiveSegmentPredicateForDay,
   raiseQueueItems,
   resolveQueueSlaForEntity,
   type QueueItemSla,
@@ -11,42 +10,22 @@ import type { DuplicateDetector } from '../index.js'
 /**
  * P5-T14 — the INV-4 DETECTIVE half (spec §2.20, PRD §5.5.8, gate.md §2.1 row 2).
  *
- *   > Per period: any `attendance_record_id` appearing on more than one payable line,
- *   > or any person-day paid on two records describing the same hours across
- *   > statements, is checked against `internal_transfer`; unexplained ⇒ a
+ *   > Per period: any `attendance_record_id` appearing on more than one payable line is
+ *   > checked against `internal_transfer`; unexplained ⇒ a
  *   > `cross_statement_duplicate` queue item. Per-record uniqueness
  *   > (`UNIQUE(attendance_record_id)` on derived payable lines) is the PREVENTIVE half.
  *
  * THIS SERVICE IS THE DETECTIVE HALF, NAMED AS SUCH. 0504's partial unique index
  * `payslip_line_one_payable_per_record` is the preventive rail: two payable lines for
  * one record cannot exist, and it is tested in `inv-04-per-record-unique.spec.ts`.
- * This detector is the half a constraint cannot express: the same hours paid on TWO
- * DIFFERENT records of one person across statements — a shape the per-record index
- * never sees, because the two lines name two different records.
- *
- * TWO QUERIES, ONE VERDICT.
- *   (1) LINES. Every `attendance_record_id` on more than one PAYABLE line across the
- *       period's slips (`payslip_line` joins `payslip` by `period_ref`).
- *   (2) RECORDS, LEGACY ROWS ONLY. Every person-day with two `attendance_record` rows of one
- *       person on one `entry_date`, from different CONTRACTS (the «different statements» the
- *       spec names), with equal payable seconds and a classified basic on BOTH — «two
- *       records describing the same hours across statements» — AND at least one of the two
- *       records carrying NO effective segment.
- *
- *       WHY THE LEGACY RESTRICTION (PD-673 WS-C1). Migration 1151 makes two effective,
- *       attributed segments of one person unable to overlap, and an overlapping device pair
- *       now arrives HELD with a critical `segment_conflict`. So an overlap detector is dead
- *       code on post-cut-over data: the constraint and the arrival path own it, and a day
- *       where both records have effective segments raises NOTHING here on purpose. What is
- *       left is the pre-cut-over corpus — `times_unknown` totals rows and records with no
- *       pair (R4/R12 keep them readable until WS-G) — which the constraint cannot police
- *       because it has no segments to police. The guard is «at least ONE», not «neither»:
- *       one straggler totals row beside a real segment day is still worth a look.
+ * The detector now checks only repeated lines for the same attendance record. R7 owns
+ * duplicate physical work across different records: the exclusion constraint rejects
+ * overlapping effective segments, while an arriving device segment is retained as held
+ * evidence with a critical `segment_conflict` item. A held segment is never payable.
  * A group is EXPLAINED when an `internal_transfer` for the person names any of its
  * records in `source_attendance_record_ids` — the recorded move (§2.15). Anything
- * unexplained raises ONE `cross_statement_duplicate` per `(person, entry_date)`
- * (`subjectRefKeysFor`'s own subject, `attendance/queue.ts`), with the record ids, the
- * slip ids and the amounts as evidence. Returns the item ids.
+ * unexplained raises ONE `cross_statement_duplicate` per `(person, entry_date)` with the
+ * record ids, slip ids and amounts as evidence. Returns the item ids.
  *
  * STATUS READING (PD-398). Spec §2.20 says a move is an APPLIED `internal_transfer`, and
  * 0511's `internal_transfer_applied_is_complete` makes an applied transfer carry both
@@ -180,118 +159,6 @@ export function createDuplicateDetector(): DuplicateDetector {
           group.recordIds.add(row.attendance_record_id)
           for (const id of row.payslip_ids) group.payslipIds.add(id)
           for (const amount of row.amounts) group.amounts.add(amount)
-        }
-
-        // (2) RECORDS — the same hours on two records across statements, LEGACY ROWS ONLY.
-        //
-        // PD-673 WS-C1 changed what this half is FOR. Migration 1151 makes two EFFECTIVE,
-        // ATTRIBUTED segments of one person unable to overlap at all — an EXCLUDE constraint,
-        // deferred — and an overlapping device pair now arrives HELD with a critical
-        // `segment_conflict` (`segments/segment-arrival.ts`). So for post-cut-over data the
-        // overlap is owned by the constraint and the arrival path, and a detector query
-        // hunting for overlapping segments can never match: it would be dead code asserting
-        // an impossibility. A day where BOTH records carry effective segments therefore raises
-        // NOTHING here, deliberately, and the two owner paths own it.
-        //
-        // What is left for this detector is the LEGACY corpus: pre-cut-over person-days whose
-        // rows are totals rather than segments — `times_unknown` hours, or a record with no
-        // pair at all (R4/R12 keep those readable until WS-G). Those rows have no segments
-        // for the constraint to police, so two of them across two contracts describing the
-        // same hours is exactly the «two records describing the same hours across statements»
-        // this detector was written for, and the ORIGINAL equal-payable-seconds heuristic is
-        // the right test for it: without instants there is nothing else to compare.
-        //
-        // The legacy guard is «at least ONE of the two records has no effective segment on
-        // that date» — NOT «neither». One straggler totals row beside a real segment day is
-        // still a legacy duplicate worth a supervisor's eye, and requiring both would let
-        // exactly that case through.
-        //
-        // `effectiveSegmentPredicateForDay` is R3's/R7's single definition of «effective»
-        // (attributed, not superseded, not held, complete), read through the module barrel so
-        // this legacy guard cannot drift from the eleven other readers.
-        //
-        // POST-CUT-OVER, «THE SAME HOURS ON TWO RECORDS» IS R7's PROTECTION, NOT THIS
-        // DETECTOR'S (owner, 3 Oct 2026; immediate cut-over, migration 1156). The harm PRD-INV-4
-        // names cannot be reached any more, and it is worth being exact about why, because an
-        // earlier version of this comment claimed a second live shape and added a rule for it
-        // that was wrong twice over — it flagged the one legitimate case and could not reach the
-        // case it aimed at.
-        //
-        // The only way to pay one shift twice is to have two EFFECTIVE SEGMENTS of one person
-        // covering the same minutes, and R7 forbids exactly that: `1151`'s
-        // `punch_pair_effective_segments_do_not_overlap` refuses the row, and a device pair that
-        // overlaps something already effective is stored HELD with a critical `segment_conflict`
-        // (`operations/attendance/segments/segment-arrival.ts`) — held, so it is not effective, so
-        // it is not priced. A typed copy of a shift's instants onto a second contract is refused
-        // at write admissibility, and a device copy is HELD. Neither becomes a second effective
-        // copy, so there is nothing here to detect.
-        //
-        // «One device file read as two contracts» is NOT an exception: WS-B attributes a pair to
-        // exactly ONE contract, so a genuine split shift (08:00–12:00 on A, 12:00–16:00 on B) is
-        // two pairs from ONE `import_batch_id` with equal payable and no overlap. Any rule keyed
-        // on the batch flags that legitimate double shift; any rule keyed on the instants is
-        // R7's and already holds. What is left here is the pre-cut-over corpus, kept readable
-        // until WS-G retires it.
-        const { rows: dayRows } = await tx.query<{
-          person_id: string
-          entry_date: string
-          legal_entity_id: string
-          payable_seconds: number
-          record_ids: string[]
-          peer_ids: string[]
-        }>(
-          `SELECT a.person_id, to_char(a.entry_date, 'YYYY-MM-DD') AS entry_date,
-                  a.legal_entity_id, a.payable_seconds,
-                  array_agg(DISTINCT a.id) AS record_ids,
-                  array_agg(DISTINCT b.id) AS peer_ids
-             FROM attendance_record a
-             JOIN attendance_record b
-               ON b.person_id = a.person_id
-              AND b.entry_date = a.entry_date
-              AND b.id <> a.id
-              AND b.employment_contract_id <> a.employment_contract_id
-              AND b.payable_seconds = a.payable_seconds
-              AND b.payable_seconds > 0
-             JOIN day_classification da
-               ON da.attendance_record_id = a.id AND da.basic_seconds > 0
-             JOIN day_classification db
-               ON db.attendance_record_id = b.id AND db.basic_seconds > 0
-            WHERE to_char(a.entry_date, 'YYYY-MM') = $1
-              AND (
-                -- The legacy corpus, kept readable until WS-G: at least ONE of the two records
-                -- carries no effective segment, so there are no instants for 1151 to compare
-                -- and «the same hours twice» is all there is to go on. Post-cut-over no row can
-                -- satisfy this — see the note above; the protection is R7's, not this rule's.
-                NOT EXISTS (
-                  SELECT 1 FROM punch_pair pa
-                   WHERE pa.employment_contract_id = a.employment_contract_id
-                     AND pa.entry_date = a.entry_date
-                     AND ${effectiveSegmentPredicateForDay('pa')}
-                )
-                OR NOT EXISTS (
-                  SELECT 1 FROM punch_pair pb
-                   WHERE pb.employment_contract_id = b.employment_contract_id
-                     AND pb.entry_date = b.entry_date
-                     AND ${effectiveSegmentPredicateForDay('pb')}
-                )
-              )
-            GROUP BY a.person_id, a.entry_date, a.legal_entity_id, a.payable_seconds`,
-          [input.periodRef],
-        )
-        for (const row of dayRows) {
-          const group = groupOf(groups, row)
-          for (const id of [...row.record_ids, ...row.peer_ids]) group.recordIds.add(id)
-          // The slips and amounts, when the records were priced at all.
-          const { rows: priced } = await tx.query<{ payslip_id: string; amount: string }>(
-            `SELECT DISTINCT l.payslip_id, l.amount::text AS amount
-               FROM payslip_line l
-              WHERE l.payable = true AND l.attendance_record_id = ANY($1::text[])`,
-            [[...row.record_ids, ...row.peer_ids]],
-          )
-          for (const price of priced) {
-            group.payslipIds.add(price.payslip_id)
-            group.amounts.add(price.amount)
-          }
         }
 
         if (groups.size === 0) return { queueItemIds: [] }

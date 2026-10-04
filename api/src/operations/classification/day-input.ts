@@ -38,10 +38,9 @@ import { rosterDay, type RosterDay } from '../rostering/index.js'
 
 /**
  * The phase-3 facts this builder needs. The instants are ALREADY RESOLVED BY THE CALLER from
- * the punch pair first (`punch_pair.in_event.punched_at` / `out_event.punched_at`) and the
- * manual fields otherwise (`attendance_record.manual_in_at` / `manual_out_at`, PD-12); this
- * builder does NOT query the attendance row or its pair — it maps what it is handed. Omit both
- * on a totals-only site (Cementra, spec §2.1).
+ * the effective punch segments; this builder does NOT query the attendance row or its pairs —
+ * it maps what it is handed. Omit both when the classified input represents no measured
+ * attendance.
  */
 export type AttendanceDayRow = {
   employmentContractId: string
@@ -49,9 +48,9 @@ export type AttendanceDayRow = {
   entryDate: string
   /** `attendance_record.payable_seconds`, already rounded at station D. */
   payableSeconds: number
-  /** Caller-resolved in-time: punch pair first, `manual_in_at` otherwise. */
+  /** Caller-resolved first effective segment in-time. */
   inAt?: string | Date | null
-  /** Caller-resolved out-time: punch pair first, `manual_out_at` otherwise. */
+  /** Caller-resolved last effective segment out-time. */
   outAt?: string | Date | null
 }
 

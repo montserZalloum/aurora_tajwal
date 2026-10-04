@@ -36,7 +36,6 @@ import { TESTIDS, childTestId } from '../../testids'
 import {
   ENDS_NEXT_DAY_AR,
   EXEMPT_AR,
-  NO_TIMES_AR,
   SEGMENT_ORIGIN_AR,
   STARTS_NEXT_DAY_AR,
   ammanClockOf,
@@ -67,14 +66,11 @@ function hoursText(seconds: number): string {
  * The day's own words: one clock pair per period, and WHO vouched for each of them (D2).
  *
  * PD-673 R9: an EXEMPT contract-day carries no segments because none are required of it, so
- * without the verdict it prints the same «بلا أوقات» as a legacy totals-only capture and a
- * supervisor cannot tell «his pay is not measured by the clock» from «nobody timed him» —
- * on a sheet they are about to sign. The two words come from `segment-rows`, so this screen
- * never spells an enum key, and an exempt row that DOES carry real punches still shows them:
- * they are evidence (§12.1), and the hours beside them already carry the pay.
+ * the approval read names that state explicitly. Effective segments are printed one by one;
+ * an unexpected segmentless non-exempt row has no attendance times to print.
  */
 function segmentsTextOf(row: DailySheetWorkerApprovalRow): string {
-  if (row.segments.length === 0) return row.contract_exempt ? EXEMPT_AR : NO_TIMES_AR
+  if (row.segments.length === 0) return row.contract_exempt ? EXEMPT_AR : '—'
   return row.segments
     .map((segment) => `${ammanClockOf(segment.in_at)} – ${ammanClockOf(segment.out_at)} · ${SEGMENT_ORIGIN_AR[segment.origin]}`)
     .join('   ·   ')
@@ -212,12 +208,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const correctionReasonRows = correctionReasons.data?.rows ?? []
   /**
    * WHICH EDITOR, decided by the day and by nothing else (PD-673 R1). A RETURNED sheet is
-   * corrected as SEGMENTS — a clock pair per period — on every row that can be corrected, because
-   * a correction of what happened is a change of times and a decimal-hours box cannot say WHICH
-   * time moved (R8). A legacy totals-only row (PD-126) has real hours and no clocks, so the editor
-   * offers it the one EMPTY pair it never got: saving segments converts the record in place (R4,
-   * study §18.3), which is the same act T-1 un-hides on a legacy cell. Guessing either way would
-   * invent a claim.
+   * corrected as SEGMENTS — a clock pair per period — because a correction of what happened is a
+   * change of times and a decimal-hours box cannot say WHICH time moved (R8).
    *
    * R9 is the one row that opens NOTHING: an exempt contract-day is not measured by the clock, so
    * a clock pair on it would be a claim the contract cannot make.
@@ -317,11 +309,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function openWorkerEdit(row: DailySheetWorkerApprovalRow) {
     // R9: an exempt contract-day has no attendance to correct, so it is not offered an editor.
     if (row.contract_exempt) return
+    // R1: only segment-backed attendance can be edited or signed as attendance.
+    if (row.segments.length === 0) return
     setEditingWorker(row)
-    // R1/R4: the day as it stands — its own segments, or ONE EMPTY PAIR for a legacy totals-only
-    // row, whose hours are real and whose clocks were never captured. Saving that pair is the
-    // conversion R4 allows, and it writes SEGMENTS, never a `seconds` or `to_seconds` body.
-    setEditSegments(row.segments.length > 0 ? row.segments.map(draftOfSegment) : [emptyDraft()])
+    setEditSegments(row.segments.map(draftOfSegment))
     setEditReasonId('')
     setEditNote('')
     setEditError('')
@@ -397,7 +388,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'source', header: 'مصدر الساعات', render: (row) => row.source_flag === 'manual' ? 'إدخال يدوي' : row.source_flag === 'suggested' ? 'مقترح' : 'مسجّل' },
     // R9: an exempt contract-day is corrected by nobody — «قراءة فقط» says so, exactly as the
     // «تعديل» button already does for a sheet this station may not edit.
-    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' && !row.contract_exempt ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
+    { key: 'edit', header: 'التصحيح', align: 'center', render: (row) => detailData?.state === 'returned' && detailData.can_edit_returned && actionStation?.station_kind !== 'client_rep' && !row.contract_exempt && row.segments.length > 0 ? <Button data-testid={TESTIDS.t16.editWorker} variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openWorkerEdit(row)}>تعديل</Button> : 'قراءة فقط' },
   ]
 
   return (
@@ -510,9 +501,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {batch.error && <Callout tone="red" title="تعذّر اعتماد الكشوف">{arabicError(batch.error, 'تعذّر اعتماد الكشوف')}</Callout>}
       </Modal>
 
-      {/* PD-673 R1: THE DAY IS CORRECTED AS SEGMENTS, on every correctable row — a legacy
-          totals-only one included, which opens on the one empty pair it never had (R4, §18.3).
-          Two ≥44 px clocks per period, «إضافة فترة» for the second half of a split shift, and the
+      {/* PD-673 R1: THE DAY IS CORRECTED AS SEGMENTS on every correctable row. Two ≥44 px clocks
+          per period, «إضافة فترة» for the second half of a split shift, and the
           explicit «ينتهي في اليوم التالي» that is the only spelling of a 24-hour day. */}
       <Modal
         data-testid={TESTIDS.t16.editDialog}

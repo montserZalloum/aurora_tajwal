@@ -141,10 +141,8 @@ function hoursDisplay(seconds: number | null | undefined): string {
  * segments side by side so the person deciding is not sent to look, plus the hour
  * difference between them.
  *
- * `existing_segment` has NO clocks when the day is a pre-cut-over hours-only approval
- * (`conflict_with = 'approved_total_without_clocks'`) — a total with no instants. The
- * panel therefore renders absence («—») instead of inventing clocks, which is the whole
- * point of §15.4: a fabricated 08:00-18:00 in front of a decider is worse than no clock.
+ * The R7 overlap hold carries complete device and approved segments. The panel renders their
+ * persisted clocks directly and never invents a pair for the reviewer.
  */
 type ConflictSegmentSide = {
   punch_pair_id: string | null

@@ -111,8 +111,8 @@ export type GridQuery = z.infer<typeof gridQuerySchema>
 
 /**
  * One day of one contract. PRD §6.4.1's four facts, in their precedence order, plus
- * the six a write path needs — `record_id`, `version`, `locked`, `out_of_roster`,
- * `out_of_roster_accepted_at`, `times_unknown`.
+ * the five a write path needs — `record_id`, `version`, `locked`, `out_of_roster`,
+ * `out_of_roster_accepted_at`.
  *
  * The four facts occupy four different visual channels and never compete:
  *   1. `hours`            the value      — the cell's text
@@ -224,21 +224,6 @@ export type GridCell = {
    */
   version: number | null
   /**
-   * §2.10, kept on the record (`suggested_seconds`, 0301) even after the value is
-   * edited, so the diff and the corner mark can still say what the roster expected.
-   * `null` on rest days and public holidays — «no suggestion» is an answer, and it is
-   * why Ctrl+D must skip those days instead of filling them with a nominal 8.
-   */
-  suggested_hours: string | null
-  /**
-   * Spec §8. A totals-only site (Cementra) records a day sum with no clock times. The
-   * concurrency and geographic checks degrade to the day sum on these rows AND SAY SO,
-   * and — the part T-1 cares about — the F2 editor's from-to fields are impossible
-   * here (PD-12 has no times to capture), so the cell must be able to tell the editor
-   * to fall back before the user has typed anything.
-   */
-  times_unknown: boolean
-  /**
    * BR-5a, phase 4. `null` until it lands, and the tooltip says «التفصيل الكامل في
    * التتبّع» rather than inventing one. The prototype currently HALVES the cell's hours
    * 50/50 when the next day is a public holiday and prints that as if it were the
@@ -264,9 +249,7 @@ export type GridCell = {
    * question «does this day have segments?» and the question «does this day have a
    * record?» are different, and `record_id` already answers the second: INV-7 lives in
    * `hours` (`null` = no record, `"0.0"` = a recorded zero) and this field must not
-   * blur it. A legacy totals-only day has a record, a `hours` string and NO segments —
-   * an empty list there is the truth, and it is exactly what tells the F2 editor it is on
-   * a `times_unknown` cell with no clocks to edit (PD-126's totals-only sites).
+   * blur it. Every attendance record has at least one effective segment after cut-over.
    */
   segments: readonly AttendanceSegment[]
   /**
@@ -752,13 +735,8 @@ export type SuggestedFillRow = {
   /**
    * `null` IS AN ANSWER, and it is the important one: §2.10 gives no suggestion on a
    * `راحة` or `عطلة رسمية` day, and Ctrl+D must skip those cells rather than fill them.
-   * `{ seconds }` AND NOT A BARE NUMBER. This is `attendance_record.suggested_seconds`
-   * (0301), and `AttendanceRecordRow.suggested_seconds` and
-   * `PersonMonthDayCell.suggested_seconds` in `./record.js` both answer that same column
-   * as `SecondsObject | null`. One column may not cross the wire in two shapes inside one
-   * package — «the wrapper is the unit and the suffix is the column» (`record.js`) — or a
-   * client written against T-4 divides a `{ seconds }` object by 3600 here. The KEY still
-   * matches spec §4's row; only the unit is made explicit.
+   * `{ seconds }` is the roster projection's suggested amount of time. It does not come from
+   * an attendance record and is not persisted on `attendance_record`.
    */
   suggested_seconds: SecondsObject | null
   /** The same quantity as the cell would render it, so accepting does not re-derive the text. */

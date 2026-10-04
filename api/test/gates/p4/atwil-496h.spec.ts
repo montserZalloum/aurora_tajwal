@@ -36,8 +36,8 @@ import { ownerPool } from '../../setup.js'
  *   8 h attendance records.
  * - **Golden not from the SUT.** `05-cementra-other/grid.json`: عتويل's two 248 h rows with
  *   zero overtime; spec §2.7's 8 h × 31 statutory figure.
- * - **Negative control is reachable.** 16 h is NOT > 16 h; seeded records carry no punch times,
- *   so a run claiming `time_overlap` fails the `day_sum_only` pin.
+ * - **Negative control is reachable.** 16 h is NOT > 16 h; every seeded record has an effective
+ *   segment, so the interval union and zero overlap are checked from real clocks.
  * - **Pins sourced.** spec §2.7 (FR-EMP-16, PRD §5.4.4–5.4.5), gate.md's `atwil-496h` row.
  * - **Tenancy probe: N/A.** In-process runner, no route.
  */

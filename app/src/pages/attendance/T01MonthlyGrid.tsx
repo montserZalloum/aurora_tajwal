@@ -427,8 +427,6 @@ type EditorState = {
   corrected: boolean
   /** The previous adjustment's note, shown in the header — never prefilled into the new draft. */
   existingNote: string | null
-  /** §8 totals-only sites have no clock times — the from-to mode is impossible there (PD-12). */
-  timesUnknown: boolean
   /**
    * THE DAY'S SEGMENTS CAME FROM THE DEVICE, so this editor cannot edit them. R7
    * (amending PD-256/618/619) makes superseding device evidence a T-6 act ONLY: a typed
@@ -736,7 +734,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       source: cell.source,
       corrected: cell.corrected,
       existingNote: cell.note,
-      timesUnknown: cell.times_unknown,
       // R7: a DEVICE segment is T-6's to correct. A typed or accepted one is the
       // supervisor's own, and editing it is exactly what this editor is for.
       segmentsReadOnly: cell.segments.some((segment) => segment.origin === 'device'),

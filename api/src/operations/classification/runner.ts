@@ -240,10 +240,9 @@ type AttendanceRow = {
   entry_date_label: string
   payable_seconds: number
   source_flag: string
+  /** A technical zero-segment shell after reattribution; it is never a person-day input. */
+  voided_by_reattribution: boolean
   out_of_roster: boolean
-  times_unknown: boolean
-  manual_in_at: Date | null
-  manual_out_at: Date | null
   legal_entity_id: string
   attendance_type: string
   job_title_id: string | null
@@ -802,14 +801,16 @@ export function buildClassificationRunner(
     )
     const { opened, closed } = await writePlans(tx, legalEntityId, [plan], slaByKind, ctx)
     if (!plan.unchanged) {
-      await personDay.classify(
-        {
-          personId: record.person_id,
-          entryDate: record.entry_date,
-          statutoryDaySeconds: STATUTORY_DAY_SECONDS,
-        },
-        { ...ctx, legalEntityId },
-      )
+      if (!record.voided_by_reattribution) {
+        await personDay.classify(
+          {
+            personId: record.person_id,
+            entryDate: record.entry_date,
+            statutoryDaySeconds: STATUTORY_DAY_SECONDS,
+          },
+          { ...ctx, legalEntityId },
+        )
+      }
       await publishAttendanceSheetChange({
         tx,
         legalEntityId,
@@ -942,7 +943,7 @@ export function buildClassificationRunner(
         counters.changedCount += 1
       }
       plans.push(plan)
-      touched.add(`${record.person_id}|${record.entry_date}`)
+      if (!record.voided_by_reattribution) touched.add(`${record.person_id}|${record.entry_date}`)
     }
 
     if (plans.length > 0) {
@@ -1031,8 +1032,8 @@ export function buildClassificationRunner(
         employmentContractId: record.employment_contract_id,
         entryDate: record.entry_date,
         payableSeconds: record.payable_seconds,
-        inAt: record.punch_in_at ?? record.manual_in_at,
-        outAt: record.punch_out_at ?? record.manual_out_at,
+        inAt: record.punch_in_at,
+        outAt: record.punch_out_at,
       },
       { standardDaySeconds },
       tx,
@@ -1821,8 +1822,8 @@ async function resolveCallerLegalEntity(
 const RECORD_COLUMNS = `
   ar.id, ar.person_id, ar.employment_contract_id, ar.site_id, ar.department_id,
   to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date, ar.payable_seconds, ar.source_flag,
-  to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label,
-  ar.out_of_roster, ar.times_unknown, ar.manual_in_at, ar.manual_out_at,
+  to_char(ar.entry_date, 'DD/MM/YYYY') AS entry_date_label, ar.voided_by_reattribution,
+  ar.out_of_roster,
   ec.legal_entity_id, ec.attendance_type, ec.job_title_id, ec.grade_id, ec.contract_type_id,
   ec.work_package_id, ec.overtime_eligible, s.client_id,
   person.name_ar AS person_name_ar, department.name_ar AS department_name_ar,

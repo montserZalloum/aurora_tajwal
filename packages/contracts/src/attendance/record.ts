@@ -142,26 +142,7 @@ export type AttendanceRecordRow = {
   out_of_roster_accepted_by: string | null
   out_of_roster_accepted_at: string | null
 
-  /**
-   * What the roster suggested (§2.10). Kept after the value is edited, so T-1 can draw the
-   * corner mark and T-14 can show suggested-versus-actual without re-walking phase 2.
-   */
-  suggested_seconds: SecondsObject | null
-
   punch_pair_id: string | null
-  /**
-   * PD-12 / third meeting §2.1: manual entry is FROM-TO like BioTime, never total hours.
-   * `TIMESTAMPTZ` here and `HH:mm` on the way in — see `manualEntrySchema` for why the
-   * client sends a clock and the server composes the instant.
-   */
-  manual_in_at: string | null
-  manual_out_at: string | null
-  /**
-   * Spec §8: a `times_unknown` record — written from a `seconds` body, never a site mode
-   * or a site profile (PD-126) — carries a day sum and no clock times.
-   */
-  times_unknown: boolean
-
   /** §7.2. Typed on a tablet on Tuesday, taken by the server on Friday: both facts, one row. */
   captured_at: string
   synced_at: string | null
@@ -242,76 +223,17 @@ export type AttendanceRecordDetailResponse = z.infer<typeof attendanceRecordDeta
 // ───────────────────────────────────────────────────────────── manual entry
 
 /**
- * `POST /attendance/manual` — PD-12, third meeting §2.1. The customer's correction is
- * binding: manual entry is FROM-TO, like BioTime, never total hours. A supervisor who can
- * only type «11.5» has already made the rounding decision, off the record, in his head.
+ * `POST /attendance/manual` — PD-12 and PD-673. Every manual attendance write is a complete
+ * IN→OUT segment set. The server derives payable hours from those segments; a day total is not
+ * an attendance input. The legacy sync schema below still recognizes an old offline `seconds`
+ * command so the server can park it as a sync conflict instead of rejecting its whole batch.
  *
- * TWO WAYS TO SAY THE SAME THING, AND EXACTLY ONE PER CALL — the shape `adjustRecordSchema`
- * already uses sixty lines below, and deliberately NOT a discriminated union, so this file
- * teaches one pattern for «a total, or a clock, never both» rather than two:
- *   · `in_at` + `out_at` — the from-to entry. The default, and the only shape a day with
- *     punches behind it may ever use.
- *   · `seconds` — the payable total, for the two kinds of day that have NO clock times to
- *     type at all.
- * PD-140 settles PD-126's internal disagreement in favour of the second path, and the
- * second path does not weaken the first. The two days are:
- *   · a `times_unknown` record (spec §8): written from a `seconds` body, with no site mode
- *     and no site profile behind it (PD-126) — the record carries a day sum and there is no
- *     in-time and no out-time anywhere behind it. §2.12's paste of a bare number onto a
- *     blank day is the same act arriving from the grid.
- *   · «المقترح» accepted unchanged (§2.10): the roster suggests a NUMBER OF HOURS, not a
- *     pair of instants — the seeded مقترح row is `device_seconds 0`, `manual_in_at NULL`,
- *     `punch_pair_id NULL`. With `in_at`/`out_at` required, accepting a suggestion forces
- *     the caller to INVENT two times, which is PD-12's off-the-record rounding decision
- *     arriving from the other side.
+ * `in_at` / `out_at` are wall-clock `HH:mm` values paired with the supplied business date.
+ * The server composes each segment instant in Asia/Amman and stores it on `punch_pair`.
+ * `ends_next_day` is the only spelling of a 24-hour segment (equal clocks plus the flag).
  *
- * WHAT THIS SCHEMA CANNOT CHECK ABOUT THE TOTALS PATH, AND WHO CHECKS IT INSTEAD (P3-T11).
- * Not «is the body well-formed» — that is below — but «is this DAY allowed to have no
- * times». `attendance_record.times_unknown` is a READ field in this package and a request
- * field nowhere — `AttendanceRecordRow`, `PersonDayContribution` and `PersonMonthDayCell`
- * here, plus `grid.ts`, `sync.ts` and `device.ts`; a Zod schema sees a request body and can
- * no more see that column than it can see the database.
- * So the refusal that shape provokes is never a service-level 422: any existing
- * `attendance_record` on (person, contract, entry_date) answers `409 AttendanceRecordExists`
- * whatever the body shape (PD-208), and the CHECK (`0301:104-106`,
- * `attendance_record_times_unknown_has_no_times`) is the only guard on a `times_unknown`
- * row's own shape. The refinement below answers only the question a body can answer: either
- * `seconds` or `in_at`/`out_at`, never both, never neither. The same task owes the other half:
- * `0301:105-106` (`attendance_record_times_unknown_has_no_times`) forbids a totals-only
- * row a `punch_pair` while spec §2.11 makes the synthesised `punch_pair(method = manual)`
- * mandatory for from-to, so the totals path is a SECOND service write path that creates no
- * pair — not a branch inside the first one.
- *
- * `in_at` / `out_at` ARE CLOCK TIMES (`HH:mm`), not instants, and that is a deliberate
- * reading of §4's `{contract_id, entry_date, in_at, out_at}`:
- *   1. `entry_date` is already in the payload. If the times were instants the date would be
- *      derivable from them, and two sources for one fact is one of them being wrong.
- *   2. CONVENTIONS §3: business dates are computed in Asia/Amman by ONE helper
- *      (`platform/time.ts`), never ad hoc. A client that composes a `timestamptz` is doing
- *      the conversion ad hoc, on a tablet whose own clock is the thing under suspicion.
- *   3. It is what the humans type. T-1's F2 editor and §2.12's paste both parse `06:00-18:00`.
- * The server composes `manual_in_at` / `manual_out_at` in Amman and stores the instants.
- *
- * WHAT THE SCHEMA CAN ENCODE ABOUT MIDNIGHT: `out_at < in_at` on the clock is LEGAL and
- * means the shift crossed midnight — 18:00 → 06:00 is an eighteen-hundred start and a
- * six-o'clock finish the next morning. The entry day STAYS THE IN-DAY (BR-5), the record is
- * one row on `entry_date`, and phase 4's BR-5a split appears in the tooltip and the trace,
- * never as a second row. So the schema refuses only `out_at === in_at`, which is either a
- * zero-length shift or an exact twenty-four hours and is not a thing anybody means to type.
- *
- * WHAT IT CANNOT, and where the refusal therefore lives:
- *   · the span ceiling — `max_span_hours` (20) is a resolved `grace_policy` parameter, so a
- *     20 h 42 m entry is accepted here, written, and raises `over_20h_span` in the queue.
- *     Flagged, never auto-closed (§2.5).
- *   · a record already existing on (person, contract, entry_date) — 409 with
- *     `AttendanceRecordExistsDetails`, because the UNIQUE key is the only honest judge, and
- *     because the caller's next move is `PUT /attendance/{id}` and it needs the id.
- *   · whether the contract is active on `entry_date`, and whether the date is inside a
- *     closed period.
- *   · whether the record may be `times_unknown` at all — the CHECK above (`0301:104-106`)
- *     is the only guard, never a site flag (PD-126, PD-208).
  * The endpoint takes `Idempotency-Key` like every mutating endpoint (CONVENTIONS §4); the
- * offline outbox replays this exact payload as a `manual_entry` command.
+ * offline outbox replays this exact segment payload as a `manual_entry` command.
  */
 /** A day cannot pay more than a day: the one bound on a `seconds` body and on a pasted cell (§2.12),
  *  named once so `paste.service.ts` cites it instead of copying it (PD-272's sibling). */
@@ -332,9 +254,8 @@ const manualEntryBaseSchema = z
     ends_next_day: z.boolean().optional(),
     /**
      * The segment arm, `n` segments on ONE contract-day (D7) — one record, a split shift.
-     * The `in_at`/`out_at` and `seconds` arms above stay accepted and deprecated (WS-F
-     * removes them); this is the one that can express a second half of a night shift, since
-     * the single-pair arm has nowhere to put `starts_next_day`.
+     * The `in_at`/`out_at` form above is a one-segment shorthand; both forms normalize to the
+     * same segment-backed write. A segment list can also express a split or next-day portion.
      */
     segments: segmentInputsSchema.optional(),
     /**
@@ -1008,10 +929,8 @@ export type PersonDayContribution = {
   site_id: string
   site_name_ar: string
   payable_seconds: SecondsObject
-  /** Null on a totals-only row; their absence is why the check below degraded. */
   in_at: string | null
   out_at: string | null
-  times_unknown: boolean
 }
 
 /**
@@ -1021,8 +940,8 @@ export type PersonDayContribution = {
  * عتويل works 16-hour days on one contract and never trips a row-level check; the man who
  * appears on two Cementra statements for the same Tuesday does, and only a sum across
  * contracts can see him. This extends validation §7-3 from cross-statement to cross-contract.
- * (In phase 3 a «statement» reaches the database as `attendance_record` rows with
- * `times_unknown = true`, so the sum over records IS the sum over contracts and statements.)
+ * The cross-contract total uses each record's classified payable seconds, while physical
+ * overlap is measured from its complete effective segments.
  *
  *   > 16 h → `over_16h_person_day`, an ALERT AND NEVER A BLOCK. The client's reality
  *            genuinely includes 18 h and 22 h days; a system that refused them would be
@@ -1030,10 +949,8 @@ export type PersonDayContribution = {
  *   > 24 h → `over_24h_person_day`, a hard flag at `severity = 'critical'`. Twenty-five
  *            hours in a day did not happen; something upstream is wrong.
  *
- * `degraded_to_day_sum` is §5.4.5's honesty requirement made into a field. Concurrency
- * detection REQUIRES time-stamped attendance; on a `times_unknown` record (PD-126, PD-198)
- * the check falls back, for that record's contribution, to `Σ hours ≤ 24`, and the UI must
- * say which check ran — «a check that silently does less is worse than one that refuses».
+ * All attendance rows carry complete segments after the immediate cut-over, so this alert
+ * always evaluates elapsed time from the effective segments.
  */
 export type PersonDayAlert = {
   person_id: string
@@ -1050,7 +967,6 @@ export type PersonDayAlert = {
    * PRD §5.3.5 is explicit that even the 24 h flag is a flag and not a refusal.
    */
   blocks_close: boolean
-  degraded_to_day_sum: boolean
   /** Every record that contributed, so the alert can be judged without another request. */
   contributions: readonly PersonDayContribution[]
   review_queue_item_id: string | null
@@ -1100,12 +1016,10 @@ export type PersonMonthDayCell = {
   /** False while the record is evidence and not yet payable hours (§5.3.8(1)). */
   out_of_roster_accepted: boolean
   /** No clock times behind this number; the concurrency check degraded for this day. */
-  times_unknown: boolean
   /** A signed `daily_sheet` on this day (PD-143, PD-244) — the ONLY cell lock in phase 3; the closed
    *  period is the COLUMN lock the client reads from `locked_days`. */
   locked: boolean
   /** What the roster suggested (§2.10), kept even after the value was edited. */
-  suggested_seconds: SecondsObject | null
   /** The day's attendance fact — status and lateness as the policies in effect judged them. */
   attendance: AttendanceDayFact
   /**
