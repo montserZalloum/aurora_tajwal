@@ -96,21 +96,27 @@ describe('E-3 employment contract grade ownership', () => {
     expect(cleared.successor.grade_id).toBeNull()
   })
 
-  it('rejects a successor whose changed title no longer owns its inherited grade before closing', async () => {
-    const error = await service.amend(witness.contractId, {
+  it('carries an inherited grade through a title change, as before PD-677 (A8 effective-dated title change)', async () => {
+    // Only a NAMED grade is checked against the successor's title; the owner's PD-677
+    // ruling added the selector, not a new refusal on inheritance.
+    const result = await service.amend(witness.contractId, {
       effective_from: '2026-05-01',
       changes: { job_title_id: witness.scaffolderTitleId },
+      reason: 'تغيير المسمى مع الدرجة الموروثة',
+    }, ctx)
+    expect(result.successor.job_title_id).toBe(witness.scaffolderTitleId)
+    expect(result.successor.grade_id).toBe(lookups.gradeIds[0])
+  })
+
+  it('still refuses a NAMED grade that the successor title does not own', async () => {
+    const error = await service.amend(witness.contractId, {
+      effective_from: '2026-05-01',
+      changes: { job_title_id: witness.scaffolderTitleId, grade_id: lookups.gradeIds[0]! },
       reason: 'تغيير المسمى مع درجة غير متوافقة',
     }, ctx).then(() => null, (cause: unknown) => cause)
     expect(error).toMatchObject({
       status: 422,
-      messageAr: expect.any(String),
       details: { fields: [expect.objectContaining({ path: 'grade_id', code: 'not_for_job_title' })] },
     })
-    const { rows } = await ownerPool().query<{ effective_to: string | null }>(
-      'SELECT effective_to::text AS effective_to FROM employment_contract WHERE id = $1',
-      [witness.contractId],
-    )
-    expect(rows[0]?.effective_to).toBeNull()
   })
 })

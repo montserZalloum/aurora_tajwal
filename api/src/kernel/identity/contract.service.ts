@@ -729,7 +729,13 @@ export class PgContractService implements ContractService {
       // produces. Computed and checked BEFORE the close, so a refused amendment leaves
       // the predecessor open rather than relying on the rollback to reopen it.
       const fields = successorFieldsFrom(predecessor, input.changes)
-      await assertGradeBelongsToJobTitle(tx, fields.gradeId, fields.jobTitleId)
+      // PD-677: only a NAMED grade is checked against the successor's title. An inherited
+      // grade is carried as it always was, exactly like an inherited work package
+      // (PD-675) — re-validating it would refuse every routine amendment, an
+      // effective-dated title change included, on a contract graded before the check.
+      if (input.changes.grade_id !== undefined && input.changes.grade_id !== null) {
+        await assertGradeBelongsToJobTitle(tx, fields.gradeId, fields.jobTitleId)
+      }
       if (input.changes.work_package_id !== undefined && input.changes.work_package_id !== null) {
         await assertWorkPackageCoherent(tx, fields.workPackageId, fields.siteId, input.effective_from, ctx.principal.legalEntityId)
       }
