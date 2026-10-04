@@ -63,8 +63,8 @@ import { NegativeNetDecisionDialog } from './P04/NegativeNetDecision'
  * `setTimeout` are DELETED, not commented out (CONVENTIONS §6). The halted list is the
  * wire's `run.halts`, one row per `PAYSLIP_HALT_REASONS` member when the server sends
  * them, each with the T-7 link its `queue_item_id` points at; `KIND_LEGEND` covers the
- * ten closed halt reasons (the prototype's four-member `BlockKind` is gone). The
- * legend is a `Record<PayslipHaltReason, …>`, so a tenth reason in the contract is a
+ * fourteen closed halt reasons (the prototype's four-member `BlockKind` is gone). The
+ * legend is a `Record<PayslipHaltReason, …>`, so a new reason in the contract is a
  * compile error, never a raw server value at a clerk.
  *
  * THE PERIOD (PD-400): the toolbar picks a department × month from the P-1 matrix
@@ -94,7 +94,7 @@ const SLIP_STATUS_LABEL: Record<PayslipStatus, string> = {
 }
 
 /**
- * The ten closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
+ * The closed halt reasons (spec §2.1, §1.2) with the rule each enforces and why the
  * run halts instead of inventing a value. Keyed by `PayslipHaltReason`, so the contract
  * and this table must move together.
  */
@@ -171,6 +171,18 @@ const HALT_LEGEND: Record<PayslipHaltReason, { label: string; rule: string; mean
     rule: 'قرار الصافي السالب',
     meaning: 'أُوقف صرف هذا الشهر بقرار موثّق؛ المبلغ باقٍ للمراجعة حتى تحويله إلى ترحيل أو تحمّله من الشركة.',
   },
+  required_seconds_zero: {
+    label: 'مقام المطلوب صفر لعقد الشفتات',
+    rule: 'BR-3',
+    meaning:
+      'لا يعرّف BR-3 مبلغاً لعقد شهري لا يحتوي جزءه من الفترة على ثوانٍ مطلوبة. راجع أيام العقد والروستر، ثم اطلب قرار قاعدة الدفع قبل إعادة التشغيل.',
+  },
+  pay_model_error: {
+    label: 'تعذّر احتساب نموذج أجر العقد',
+    rule: 'نموذج الأجر · مراجعة مطلوبة',
+    meaning:
+      'تعذّر تقييم أجر هذا العقد؛ راجع بيانات العقد وقاعدة الأجر للشخص المذكور ومعرّف العقد أدناه، ثم صحّح السبب وأعد التشغيل.',
+  },
 }
 
 const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber' | 'cyan'> = {
@@ -188,6 +200,8 @@ const HALT_TONE: Record<PayslipHaltReason, 'red' | 'orange' | 'purple' | 'amber'
   ss_pot_missing: 'red',
   override_unmatched: 'amber',
   negative_net_suspended: 'purple',
+  required_seconds_zero: 'red',
+  pay_model_error: 'red',
 }
 
 /** PD-542: make the best-effort classification halt evidence readable in the refusal table. */
@@ -455,11 +469,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     { key: 'rule', header: 'القاعدة', render: (h) => <RefTag>{HALT_LEGEND[h.reason].rule}</RefTag> },
     {
       key: 'person',
-      header: 'الشخص',
+      header: 'الشخص / العقد',
       render: (h) => (
         <div>
           <div className="font-semibold text-slate-700">{h.person_name_ar ?? '—'}</div>
           {h.master_job_number && <Code className="text-[10px] text-slate-500">{h.master_job_number}</Code>}
+          {h.employment_contract_id && <Code className="block text-[10px] text-slate-500">{h.employment_contract_id}</Code>}
           {h.reason === 'negative_net' && h.summed_net && !runCycleId && (
             <Button
               data-testid={TESTIDS.p2.negativeNetDecision}
@@ -877,7 +892,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           refId="BR-9e · §4.6 · §2.10"
           bodyClass="p-0"
         >
-          <DataTable rowTestId={TESTIDS.p2.row} cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}`} rowTone={() => 'danger'} />
+          <DataTable rowTestId={TESTIDS.p2.row} cols={haltCols} rows={halts} rowKey={(h) => `${h.person_id}-${h.reason}-${h.employment_contract_id ?? h.payslip_id ?? ''}`} rowTone={() => 'danger'} />
           <EnvelopeFooter n={counts?.halted ?? halts.length} label="حالة حجب" />
         </Card>
       )}

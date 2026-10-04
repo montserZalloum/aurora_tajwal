@@ -71,7 +71,7 @@ export const TESTIDS = {
   },
   a4: {
     row: 'a4-row', activate: 'a4-activate', activationDialog: 'dialog-a4-activation',
-    confirmActivation: 'a4-confirm-activation',
+    confirmActivation: 'a4-confirm-activation', grade: 'a4-grade',
   },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
@@ -194,7 +194,7 @@ export const TESTIDS = {
     personSearch: 'e3-person-search', contractSearch: 'e3-contract-search', row: 'e3-row', link: 'e3-link',
     unlink: 'e3-unlink', confirmLink: 'e3-confirm-link', reason: 'e3-reason', addContract: 'e3-add-contract',
     asOf: 'e3-as-of', pager: 'e3-pager', primary: 'e3-primary', amend: 'e3-amend', close: 'e3-close',
-    site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', attendanceType: 'e3-attendance-type',
+    site: 'e3-site', department: 'e3-department', jobTitle: 'e3-job-title', grade: 'e3-grade', amendGrade: 'e3-amend-grade', contractGrade: 'e3-contract-grade', attendanceType: 'e3-attendance-type',
     workPackage: 'e3-work-package', workPackageHint: 'e3-work-package-hint', workPackageError: 'e3-work-package-error', amendWorkPackage: 'e3-amend-work-package',
     amendWorkPackageHint: 'e3-amend-work-package-hint', amendWorkPackageError: 'e3-amend-work-package-error', contractWorkPackage: 'e3-contract-work-package',
     payRate: 'e3-pay-rate', payRateKind: 'e3-pay-rate-kind', overtimeEligible: 'e3-overtime-eligible',

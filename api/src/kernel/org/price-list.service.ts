@@ -186,8 +186,8 @@ async function supersedePriceListSource(
   }
 }
 
-function cellKey(item: { billing_title_id: string; grade_id: string; hour_class: string }): string {
-  return `${item.billing_title_id}|${item.grade_id}|${item.hour_class}`
+function cellKey(item: { billing_title_id: string; grade_id: string | null; hour_class: string }): string {
+  return `${item.billing_title_id}|${item.grade_id ?? ''}|${item.hour_class}`
 }
 
 /**
@@ -672,10 +672,10 @@ export class PgPriceListService implements PriceListService {
       // `PriceListItemDiffRow` carries the rates but not the `uom` — the diff is about
       // what CHANGED, and a unit of measure that did not change is not part of it. The
       // value to write comes from the payload the operator actually submitted.
-      const cellKey = (c: { billing_title_id: string; grade_id: string; hour_class: string }): string =>
-        `${c.billing_title_id}\u0000${c.grade_id}\u0000${c.hour_class}`
+      const cellKey = (c: { billing_title_id: string; grade_id: string | null; hour_class: string }): string =>
+        `${c.billing_title_id}\u0000${c.grade_id ?? ''}\u0000${c.hour_class}`
       const submitted = new Map(items.map((item) => [cellKey(item), item]))
-      const uomOf = (c: { billing_title_id: string; grade_id: string; hour_class: string }): string => {
+      const uomOf = (c: { billing_title_id: string; grade_id: string | null; hour_class: string }): string => {
         const item = submitted.get(cellKey(c))
         if (!item) throw new Error(`price list ${id}: no submitted cell for ${cellKey(c)}`)
         return item.uom
@@ -704,7 +704,7 @@ export class PgPriceListService implements PriceListService {
           // item that happens to share the title × grade × hour-class of a matrix cell.
           `UPDATE price_list_item
               SET unit_rate = $5::numeric, uom = $6
-            WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+            WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id IS NOT DISTINCT FROM $3::text
               AND hour_class = $4 AND person_id IS NULL AND archived_at IS NULL`,
           [id, changed.billing_title_id, changed.grade_id, changed.hour_class, changed.unit_rate_after, uomOf(changed)],
         )
@@ -716,7 +716,7 @@ export class PgPriceListService implements PriceListService {
           // archive a person row standing beside it.
           `UPDATE price_list_item
               SET archived_at = now()
-            WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id = $3
+            WHERE price_list_id = $1 AND billing_title_id = $2 AND grade_id IS NOT DISTINCT FROM $3::text
               AND hour_class = $4 AND person_id IS NULL AND archived_at IS NULL`,
           [id, removed.billing_title_id, removed.grade_id, removed.hour_class],
         )

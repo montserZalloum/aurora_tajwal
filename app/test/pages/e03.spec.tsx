@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EmploymentContractRow } from '@tajwal/contracts'
+import type { EmploymentContractRow, GradeRow } from '@tajwal/contracts'
 import E03ContractLinking from '../../src/pages/employee/E03ContractLinking'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
@@ -91,6 +91,8 @@ const PACKING = 'DP-CEM-PACK'
 const SUCTION = 'DP-CEM-SUCT'
 const JT_LABOURER = 'JT-01'
 const JT_OPERATOR = 'JT-06'
+const GRADE_LABOURER = 'GRADE-LABOURER-A'
+const GRADE_OPERATOR = 'GRADE-OPERATOR-B'
 const PERSON_NAME_AR = 'زيد المشاقبة'
 const SITE_NAME_AR = 'موقع الإسمنت'
 const PACKING_NAME_AR = 'التعبئة'
@@ -128,6 +130,15 @@ const NEW_RATE_FROM = '2026-04-30'
 
 /** PD-26. A masked field is this literal, never `null` (`api/src/kernel/iam/index.ts`). */
 const MASKED = '•••'
+
+const gradeLabourer: GradeRow = {
+  id: GRADE_LABOURER, job_title_id: JT_LABOURER, code: 'A', name_ar: 'درجة أ', sort_order: 1,
+  archived_at: null, headcount: 1,
+}
+const gradeOperator: GradeRow = {
+  id: GRADE_OPERATOR, job_title_id: JT_OPERATOR, code: 'B', name_ar: 'درجة ب', sort_order: 1,
+  archived_at: null, headcount: 0,
+}
 
 /**
  * `GET /persons/{id}/contracts?as_of=` rows, imported rather than restated so a field
@@ -174,6 +185,7 @@ const packing = contractRow({
   id: C_MONTHLY,
   department_id: PACKING,
   job_title_id: JT_LABOURER,
+  grade_id: GRADE_LABOURER,
   attendance_type: 'شهري',
   pay_rate_kind: 'monthly',
   pay_rate: MONTHLY_RATE,
@@ -501,6 +513,9 @@ function serveSeededState() {
       { id: JT_OPERATOR, code: 'OPERATOR', name_ar: OPERATOR_NAME_AR },
     ]),
   })
+  serve('GET', /^\/api\/job-titles\/([^/?]+)\/grades(?:\?|$)/, (match) => ({
+    body: listOf(match[1] === JT_LABOURER ? [gradeLabourer] : match[1] === JT_OPERATOR ? [gradeOperator] : []),
+  }))
   serve('GET', /^\/api\/tags(\?|$)/, {
     body: listOf([{
       id: 'TAG-OVERTIME', code: 'مؤهل للإضافي', name_ar: 'مؤهل للإضافي', description: null,
@@ -1369,6 +1384,60 @@ describe('the rate unit and overtime follow the attendance type', () => {
 })
 
 describe('amending a rate', () => {
+  it('loads create grades for the selected title and posts the selected grade', async () => {
+    serveSeededState()
+    serve('POST', /^\/api\/persons\/[^/]+\/contracts$/, { body: { contract: suction, warnings: [] } })
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAdd()
+
+    await waitFor(() => setControl(/الموقع/, CEM))
+    await waitFor(() => setControl(/القسم/, PACKING))
+    await waitFor(() => setControl(/المسمى الوظيفي/, JT_OPERATOR))
+    const gradeSelect = screen.getByTestId(TESTIDS.e3.grade) as HTMLSelectElement
+    await waitFor(() => expect([...gradeSelect.options].some((option) => option.value === GRADE_OPERATOR)).toBe(true))
+    expect(gradeSelect.options[0]?.textContent).toBe('بدون درجة — يُسعَّر من خانة كل الدرجات')
+    expect([...gradeSelect.options].some((option) => option.value === GRADE_LABOURER)).toBe(false)
+    fireEvent.change(gradeSelect, { target: { value: GRADE_OPERATOR } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e3.attendanceType), { target: { value: 'شفتات' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e3.payRate), { target: { value: '325.0000' } })
+    fireEvent.change(screen.getByTestId(TESTIDS.e3.effectiveFrom), { target: { value: '2026-10-01' } })
+    fireEvent.click(screen.getByTestId(TESTIDS.e3.submitAdd))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /^\/api\/persons\/[^/]+\/contracts$/)
+      if (!posts.length) throw new Error('the add-contract form sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).grade_id).toBe(GRADE_OPERATOR)
+  })
+
+  it('shows a contract grade in the row and lets a successor explicitly clear it', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/contracts/${C_MONTHLY}/amend$`), {
+      body: { closed: closedDaily, successor: successorDaily, warnings: [] },
+    })
+    mount(`?person=${ZAID}`)
+    const monthly = await seededRows().then(() => row(C_MONTHLY))
+    expect(within(monthly).getByTestId(TESTIDS.e3.contractGrade).textContent).toBe('درجة أ')
+
+    openAmend(C_MONTHLY)
+    const form = within(screen.getByTestId(TESTIDS.e3.amendDialog))
+    const gradeSelect = form.getByTestId(TESTIDS.e3.amendGrade) as HTMLSelectElement
+    await waitFor(() => expect(gradeSelect.value).toBe(GRADE_LABOURER))
+    fireEvent.change(gradeSelect, { target: { value: '' } })
+    fireEvent.change(form.getByTestId(TESTIDS.e3.amendEffectiveFrom), { target: { value: NEW_RATE_FROM } })
+    fireEvent.change(form.getByTestId(TESTIDS.e3.amendReason), { target: { value: 'مسح الدرجة من العقد الخلف' } })
+    fireEvent.click(form.getByTestId(TESTIDS.e3.submitAmend))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', /\/amend$/)
+      if (!posts.length) throw new Error('the amendment sent nothing')
+      return posts
+    })
+    expect(bodyOf(post).changes).toMatchObject({ grade_id: null })
+  })
+
   it('shows the contract work-package name, client and commercial contract', async () => {
     serveSeededState()
     mount(`?person=${ZAID}`)

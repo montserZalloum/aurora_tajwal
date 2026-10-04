@@ -136,6 +136,25 @@ async function assertWorkPackageCoherent(
   }
 }
 
+/** A contract grade is scoped to its own job title, including on a merged successor. */
+async function assertGradeBelongsToJobTitle(
+  tx: Tx,
+  gradeId: string | null,
+  jobTitleId: string,
+): Promise<void> {
+  if (gradeId === null) return
+  const { rows } = await tx.query<{ id: string }>(
+    'SELECT id FROM grade WHERE id = $1 AND job_title_id = $2 LIMIT 1',
+    [gradeId, jobTitleId],
+  )
+  if (!rows[0]) {
+    throw validationFailed(
+      [field('grade_id', 'not_for_job_title', 'الدرجة لا تتبع المسمى الوظيفي المختار', 'grade must belong to the selected job title')],
+      'grade must belong to the selected job title',
+    )
+  }
+}
+
 /**
  * FR-EMP-8, service-side. The code is `ValidationFailed` because no member of the closed
  * `DOMAIN_ERROR_CODES` union names this refusal and PD-40 forbids inventing one locally —
@@ -566,6 +585,7 @@ export class PgContractService implements ContractService {
         )
         if (!rows[0]) throw new Error(`department ${input.department_id} does not exist`)
       }
+      await assertGradeBelongsToJobTitle(tx, input.grade_id, input.job_title_id)
       await assertWorkPackageCoherent(tx, input.work_package_id, input.site_id, input.effective_from, ctx.principal.legalEntityId)
 
       const id = ulid()
@@ -709,6 +729,7 @@ export class PgContractService implements ContractService {
       // produces. Computed and checked BEFORE the close, so a refused amendment leaves
       // the predecessor open rather than relying on the rollback to reopen it.
       const fields = successorFieldsFrom(predecessor, input.changes)
+      await assertGradeBelongsToJobTitle(tx, fields.gradeId, fields.jobTitleId)
       if (input.changes.work_package_id !== undefined && input.changes.work_package_id !== null) {
         await assertWorkPackageCoherent(tx, fields.workPackageId, fields.siteId, input.effective_from, ctx.principal.legalEntityId)
       }

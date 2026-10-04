@@ -237,20 +237,19 @@ const cases: Record<string, () => Promise<void>> = {
       const titleName = 'QA A4 Smoke Billing'
       const titleCount = Number(readonlyQuery(`SELECT count(*) FROM job_title WHERE code='${titleCode}'`, { name: 'smoke-a4-existing-title', config }).result.trim())
       if (!titleCount) await a5.createJobTitle(adminPage, { code: titleCode, nameAr: titleName, nameEn: titleName, billing: true }, { config })
-      const gradeCount = Number(readonlyQuery(`SELECT count(*) FROM grade g JOIN job_title jt ON jt.id=g.job_title_id WHERE jt.code='${titleCode}' AND g.code='QA-1' AND g.archived_at IS NULL`, { name: 'smoke-a4-existing-grade', config }).result.trim())
-      if (!gradeCount) await a5.createGrade(adminPage, { titleCode, code: 'QA-1', nameAr: 'QA A4 Smoke Grade' }, { config })
-
       const listCode = 'QA-R03-SMOKE-A4-PL1'
       const listCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE code='${listCode}'`, { name: 'smoke-a4-existing-price-list', config }).result.trim())
       if (!listCount) {
         const created = await a4.createPriceList(adminPage, { client: clientName, contract: contractCode, name: 'QA A4 Smoke Price List', code: listCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-4 price-list smoke create failed')
       }
-      const itemCount = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.code='${listCode}' AND i.archived_at IS NULL`, { name: 'smoke-a4-existing-price-items', config }).result.trim())
-      if (!itemCount) {
-        const saved = await a4.setPriceListRates(adminPage, { client: clientName, contract: contractCode, priceList: listCode, rows: [{ billingTitle: titleName, grade: 'QA-1', rates: { 'أساسي': '1.00' } }] }, { config })
+      const allGradeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.code='${listCode}' AND i.grade_id IS NULL AND i.archived_at IS NULL`, { name: 'smoke-a4-existing-all-grades-cell', config }).result.trim())
+      if (!allGradeCount) {
+        const saved = await a4.setPriceListRates(adminPage, { client: clientName, contract: contractCode, priceList: listCode, rows: [{ billingTitle: titleName, grade: null, rates: { 'أساسي': '1.00' } }] }, { config })
         if (saved.status < 200 || saved.status >= 300) throw new Error('A-4 price-rate smoke save failed')
-      } else process.stdout.write('SKIP a4.setPriceListRates reason=smoke list already has price cells\n')
+      } else process.stdout.write('SKIP a4.setPriceListRates reason=all-grades smoke cell already exists\n')
+      const allGradeReadback = Number(readonlyQuery(`SELECT count(*) FROM price_list_item i JOIN price_list pl ON pl.id=i.price_list_id WHERE pl.code='${listCode}' AND i.grade_id IS NULL AND i.archived_at IS NULL AND i.hour_class='regular'`, { name: 'smoke-a4-all-grades-readback', config }).result.trim())
+      if (allGradeReadback !== 1) throw new Error('A-4 all-grades cell was not persisted exactly once')
 
       const status = readonlyQuery(`SELECT status FROM price_list WHERE code='${listCode}'`, { name: 'smoke-a4-price-list-status', config }).result.trim()
       if (status === 'draft') {
@@ -673,12 +672,14 @@ FROM person WHERE id='${C1.id}'`
       if (picker.error !== 0 || !picker.options.includes('بدون حزمة عمل') || !picker.emptyHint?.includes('لن يُفوتر هذا العقد')) {
         throw new Error('E-3 narrow work-package picker smoke failed')
       }
-      const created = await e3.createContract(hrPage, { person, personId, site, department, jobTitle: 'عامل عام', attendanceType: 'شفتات', payRate: '325', effectiveFrom: '2026-09-01', isPrimary: true }, { config })
+      const gradeCode = readonlyQuery("SELECT g.code FROM grade g JOIN job_title jt ON jt.id=g.job_title_id WHERE jt.name_ar='عامل عام' AND g.archived_at IS NULL ORDER BY g.sort_order, g.code LIMIT 1", { name: 'smoke-e3-grade-option', config }).result.trim()
+      const created = await e3.createContract(hrPage, { person, personId, site, department, jobTitle: 'عامل عام', grade: gradeCode || null, attendanceType: 'شفتات', payRate: '325', effectiveFrom: '2026-09-01', isPrimary: true }, { config })
       if (created.status < 200 || created.status >= 300) throw new Error('E-3 contract create failed')
       const contract = (created.json as { contract?: { id?: string } }).contract?.id
       if (!contract) throw new Error(`E-3 contract id missing: ${JSON.stringify(created.json)}`)
       const primary = readonlyQuery(`SELECT is_primary FROM employment_contract WHERE id='${contract}'`, { name: 'smoke-e3-created-primary-contract', config }).result.trim()
       if (primary !== 't') throw new Error('E-3 create action did not persist the requested primary-contract flag')
+      const gradeBefore = readonlyQuery(`SELECT grade_id FROM employment_contract WHERE id='${contract}'`, { name: 'smoke-e3-created-grade', config }).result.trim()
       const allowance = await e3.addAllowance(hrPage, { person, personId, contract, scope: 'personal', amount: '10', validFrom: '2026-09-01', reason: 'فحص المكتبة' }, { config })
       const allowanceId = (allowance.json as { id?: string; allowance?: { id?: string } }).allowance?.id ?? (allowance.json as { id?: string }).id
       if (!allowanceId) throw new Error(`E-3 allowance id missing: ${JSON.stringify(allowance.json)}`)
@@ -689,6 +690,8 @@ FROM person WHERE id='${C1.id}'`
       const amendedContract = await e3.amendContract(hrPage, { person, personId, contract, newRate: '330', effectiveFrom: '2026-09-16', reason: 'فحص تعديل العقد', asOf: '2026-09-10' }, { config })
       const contractSuccessor = (amendedContract.json as { successor?: { id?: string }; newContract?: { id?: string }; id?: string }).successor?.id ?? (amendedContract.json as { newContract?: { id?: string } }).newContract?.id ?? (amendedContract.json as { id?: string }).id
       if (!contractSuccessor) throw new Error(`E-3 contract successor id missing: ${JSON.stringify(amendedContract.json)}`)
+      const gradeAfter = readonlyQuery(`SELECT grade_id FROM employment_contract WHERE id='${contractSuccessor}'`, { name: 'smoke-e3-successor-grade', config }).result.trim()
+      if ((gradeBefore || '') !== (gradeAfter || '')) throw new Error('E-3 successor did not inherit its predecessor grade')
       await e3.endContract(hrPage, { person, personId, contract: contractSuccessor, effectiveTo: '2026-09-28', reason: 'استقالة — RC-C2', asOf: '2026-09-20' }, { config })
     } finally { await closeContext(hr) }
   },

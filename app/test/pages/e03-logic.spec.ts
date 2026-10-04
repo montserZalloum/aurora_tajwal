@@ -42,6 +42,7 @@ const addForm: AddForm = {
   work_package_id: '',
   department_id: '',
   job_title_id: 'JT-1',
+  grade_id: '',
   attendance_type: 'يوميات',
   pay_rate: '1.2500',
   pay_rate_kind: LUMP_SUM_DEFAULT_RATE_KIND,
@@ -60,6 +61,11 @@ describe('toCreateBody', () => {
     expect(body.billing_rate).toBeNull()
     expect(body.site_id).toBe('SITE-1')
     expect(body.pay_rate).toBe('1.2500')
+    expect(body.grade_id).toBeNull()
+  })
+  it('sends the selected grade, while an empty selector leaves the contract ungraded', () => {
+    expect(toCreateBody({ ...addForm, grade_id: 'GRADE-A' }).grade_id).toBe('GRADE-A')
+    expect(toCreateBody(addForm).grade_id).toBeNull()
   })
   it('derives pay_rate_kind from the three attendance types the client ruled', () => {
     // «ما رح يكون شهري ويكون ريته يومي» (call of 21 Sep). The three below are his own
@@ -151,6 +157,14 @@ describe('toAmendChanges', () => {
   })
   it('carries the pay rate that was typed, trimmed', () => {
     expect(toAmendChanges({ pay_rate: ' 2.2500 ', contract: dailyContract })).toEqual({ pay_rate: '2.2500' })
+  })
+  it('leaves an untouched grade unnamed, sends a changed grade, and allows an explicit clear', () => {
+    expect(toAmendChanges({ pay_rate: '', grade_id: 'GRADE-A', grade_changed: false, contract: dailyContract }))
+      .not.toHaveProperty('grade_id')
+    expect(toAmendChanges({ pay_rate: '', grade_id: 'GRADE-B', grade_changed: true, contract: dailyContract }))
+      .toEqual({ grade_id: 'GRADE-B' })
+    expect(toAmendChanges({ pay_rate: '', grade_id: '', grade_changed: true, contract: dailyContract }))
+      .toEqual({ grade_id: null })
   })
   it('corrects a legacy شفتات/hourly unit to monthly alongside a new rate (E2E-011)', () => {
     // The server checks the MERGED successor; an inherited `hourly` is refused.

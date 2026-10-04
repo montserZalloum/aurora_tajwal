@@ -2,6 +2,7 @@ import { ulid } from 'ulid'
 import {
   AmbiguousRuleResolution,
   ContinuityViolation,
+  DomainError,
   Money,
   NoRuleResolves,
   TaxBracketsMissing,
@@ -29,6 +30,7 @@ import {
   createRestEntitlementCalculator,
 } from '../rest.factories.js'
 import { holidayDayContribution } from '../templates/holiday-allowance.js'
+import { RequiredSecondsZeroError } from '../templates/pay-model/shifts.js'
 import { createSsAssessmentService } from '../ss.factories.js'
 import { SsPotMissing, SsWageBoundMissing } from '../ss/assessment.service.js'
 import { createIncomeTaxCalculator } from '../tax-eos.factories.js'
@@ -109,6 +111,8 @@ const REAL_HALT_REASONS = new Set([
   'denominator_inversion',
   'ss_pot_missing',
   'override_unmatched',
+  'required_seconds_zero',
+  'pay_model_error',
 ])
 
 type RunHalt = {
@@ -364,13 +368,21 @@ function holidayAllowanceWindowsFor(
 }
 
 function haltReasonFor(error: unknown): string | null {
+  // A deliberate refusal keeps its own status and message, and a database error has
+  // already aborted the transaction, so a halted slip could not be written after it.
+  if (error instanceof DomainError) return null
+  if (error instanceof Error && typeof (error as { code?: unknown }).code === 'string'
+      && 'severity' in error) return null
+  if (error instanceof RequiredSecondsZeroError) return 'required_seconds_zero'
   if (error instanceof ContinuityViolation) return 'continuity'
   if (error instanceof NoRuleResolves) return 'no_rule'
   if (error instanceof AmbiguousRuleResolution) return 'ambiguous_rule'
   // INV-16 at run time (spec §2.4, 0515): the resolved ot_rule's premium denominator is
   // above the basic one — the RULE is the subject, so the reason names it.
   if (error instanceof Error && error.name === 'PremiumDenominatorInversion') return 'denominator_inversion'
-  return null
+  // An evaluator/pricer exception is scoped to this person's contract. Persist a named
+  // halt instead of failing the whole payroll start with an unexpected HTTP 500.
+  return 'pay_model_error'
 }
 
 export async function ensureActor(tx: Tx, actorId: string, realm: 'staff' | 'external'): Promise<void> {

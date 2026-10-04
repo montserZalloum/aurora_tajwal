@@ -65,6 +65,7 @@ export type StartPayrollRunResponse = z.infer<typeof startPayrollRunResponseSche
 /** One halted subject: the person, the reason and the queue item it raised (spec §1.1). */
 export const payrollRunHaltSchema = z.strictObject({
   person_id: id,
+  employment_contract_id: id.optional(),
   reason: payslipHaltReason,
   queue_item_id: id.nullable(),
   summed_net: moneyString.optional(),
