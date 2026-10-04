@@ -515,6 +515,7 @@ describe('P4-FIX-12b · rule activation queues live department-month classificat
         billingScope,
         world.currentPeriod,
         billingCandidates,
+        world.contractIds,
       ),
     )
     expect(billingGaps, 'billing reads the new rule-set drift before the drain').toMatchObject({

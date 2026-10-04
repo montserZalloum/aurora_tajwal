@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   EID_2026_WITH_25TH,
   P5_PERIOD_MAY,
+  payslipLines,
+  seedAccountingPeriodFixture,
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
 import { createBillingRunService } from '../../../src/money/billing/index.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 
@@ -170,6 +173,103 @@ describe('PD-673 · the unworked-holiday allowance needs no attendance record (o
       'the allowance is the rostered seconds of the unworked day — the nominal, not a device ' +
         'total, and only the one day nobody worked',
     ).toBe(ONE_DAY_SECONDS)
+  })
+
+  it('bills an hourly attendance-based worker for a recognized unworked holiday even when payroll pays no holiday allowance', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: PERIOD,
+      attendanceType: 'يوميات',
+      payRateKind: 'hourly',
+      payRate: '5.0000',
+      hireDate: `${PERIOD}-01`,
+      publicHolidays: EID_2026_WITH_25TH,
+      workedDays: ALL_DAYS_EXCEPT_26,
+      phZeroRecords: false,
+      ssEnrolled: false,
+    })
+    const accountingPeriod = await seedAccountingPeriodFixture({
+      departmentId: month.department.id,
+      yearMonth: PERIOD,
+    })
+
+    const { rows: holidayRecords } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date`,
+      [month.contract.id, PH_DATE],
+    )
+    expect(holidayRecords, 'the hourly witness has no attendance record on the holiday').toHaveLength(0)
+
+    const payrollRun = await createPayrollRunService().start(
+      { accounting_period_id: accountingPeriod.id, version_kind: 'payment' },
+      CTX,
+    )
+    const { rows: slips } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM payslip WHERE payroll_run_id = $1 AND person_id = $2 AND status <> 'halted'`,
+      [payrollRun.run_id, month.person.id],
+    )
+    expect(slips, 'the hourly attendance-based payroll slip is priced').toHaveLength(1)
+    const allowanceLines = (await payslipLines(slips[0]!.id)).filter(
+      (line) => line.line_type === 'holiday_allowance',
+    )
+    expect(
+      allowanceLines.reduce((total, line) => total + Number(line.quantity_seconds ?? 0), 0),
+      'the payroll holiday-allowance template pays no aggregate for an hourly worker',
+    ).toBe(0)
+
+    await ownerPool().query(
+      `UPDATE employment_contract SET work_package_id = $1 WHERE id = $2`,
+      [month.org.workPackageId, month.contract.id],
+    )
+    await ownerPool().query(
+      `INSERT INTO rostering_refresh_consumption (employment_contract_id, period, consumer, consumed_generation)
+       SELECT employment_contract_id, period, 'classification', generation
+         FROM rostering_projection_refresh_queue
+        WHERE employment_contract_id = $1 AND period = $2
+       ON CONFLICT (employment_contract_id, period, consumer) DO UPDATE
+          SET consumed_generation = GREATEST(
+                rostering_refresh_consumption.consumed_generation, EXCLUDED.consumed_generation)`,
+      [month.contract.id, PERIOD],
+    )
+    await ownerPool().query(
+      `INSERT INTO client_holiday_recognition
+         (commercial_contract_id, holiday_id, recognised, billing_treatment, created_by)
+       SELECT $1, h.id, true, 'as_holiday', 'wsa-wit-holiday'
+         FROM holiday h
+        WHERE h.date = $2::date
+       ON CONFLICT (commercial_contract_id, holiday_id) DO UPDATE
+          SET recognised = true, billing_treatment = 'as_holiday'`,
+      [month.org.commercialContractId, PH_DATE],
+    )
+    await ownerPool().query(
+      `UPDATE price_list SET status = 'active' WHERE id = $1`,
+      [month.lookups.priceListId],
+    )
+    await ownerPool().query(
+      `INSERT INTO price_list_item
+         (id, price_list_id, billing_title_id, grade_id, hour_class, unit_rate, uom, unconfirmed)
+       VALUES ('WIT-HOURLY-PH-RATE', $1, $2, $3, 'holiday_unworked', '1.0000', 'hour', false)
+       ON CONFLICT (id) DO UPDATE SET unit_rate = EXCLUDED.unit_rate`,
+      [month.lookups.priceListId, month.lookups.billingTitleId, month.lookups.gradeIds[2]],
+    )
+
+    await createBillingRunService().start(
+      { scope: { commercial_contract_id: month.org.commercialContractId }, period: PERIOD },
+      CTX,
+    )
+    const { rows: lines } = await ownerPool().query<{
+      quantity_seconds: number | null
+      amount: string | null
+      status: string
+      hold_reason: string | null
+    }>(
+      `SELECT quantity_seconds, amount, status, hold_reason FROM billing_line
+        WHERE commercial_contract_id = $1 AND person_id = $2
+          AND hour_class = 'holiday_unworked' AND period_of_work = $3 AND status <> 'void'`,
+      [month.org.commercialContractId, month.person.id, PERIOD],
+    )
+    expect(lines, 'the client-recognized unworked public holiday creates a billing line').toHaveLength(1)
+    expect(lines[0]).toMatchObject({ quantity_seconds: ONE_DAY_SECONDS, status: 'draft', hold_reason: null })
+    expect(Number(lines[0]?.amount), 'the exact hourly holiday rate resolves to a positive charge').toBeGreaterThan(0)
   })
 })
 

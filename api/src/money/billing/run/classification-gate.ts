@@ -31,12 +31,13 @@ import type { BillingWriteContext } from './shared.js'
  * `operations/classification` (`gates/p7/dependency-law.spec.ts`); the function is the shared
  * definition, the TypeScript readers only wrap it.
  *
- * THE POPULATION IS THE RUN'S OWN RECORDS. Coverage is read over the candidates' contracts
- * and the billing month, then narrowed to the approved, in-scope records this run selects:
- * an unapproved record, or a record attributed to another work package, is not billed here
- * and does not hold this run. The PD-673 R10 day gaps are read over the same contracts over
- * the same month, and are NOT narrowed to candidate records — a day with no record has no id
- * to narrow by, and that is the whole reason it needs its own gap.
+ * THE RECORD POPULATION IS THE RUN'S OWN APPROVED CANDIDATES. Coverage is read over their
+ * contracts and the billing month, then narrowed to the approved, in-scope records this run
+ * selects: an unapproved record, or a record attributed to another work package, is not billed
+ * here and does not hold this run. PD-673 R10 day gaps are read over every attendance-based
+ * contract in the run scope, regardless of whether that contract has an approved record
+ * candidate; a day with no record has no id to narrow by, and an empty candidate set must not
+ * make an unresolved contract-day disappear.
  *
  * ## PD-673 R10: A DAY THAT HAS NO RECORD IS NOW A GAP OF ITS OWN
  * Before the cut-over, a day the person did not attend still produced a typed-zero record,
@@ -86,25 +87,31 @@ function scopeDetails(scope: BillingRunScope, period: string): Record<string, st
   }
 }
 
-/** `null` when every candidate is classified and current; otherwise the refusal's details. */
+/** `null` when candidate records are classified/current and run-scope days are resolved. */
 export async function readBillingClassificationGaps(
   tx: Tx,
   entityId: string,
   scope: BillingRunScope,
   period: string,
   candidates: readonly BillingClassificationCandidate[],
+  scopeContractIds: readonly string[],
 ): Promise<ClassificationIncompleteDetails | null> {
-  if (candidates.length === 0) return null
-  const contractIds = [...new Set(candidates.map((candidate) => candidate.employment_contract_id))].toSorted()
+  // Record gaps apply only to attendance records the run could bill. A record without
+  // approval is not billed by this run and must not hold it here. Day gaps have a broader
+  // population: every attendance-based contract in the run scope, including a contract with
+  // no approved candidates at all.
+  const candidateContractIds = [...new Set(candidates.map((candidate) => candidate.employment_contract_id))].toSorted()
   const candidateIds = new Set(candidates.map((candidate) => candidate.id))
   const { from, to } = monthBounds(period)
-  const { rows } = await tx.query<GapRow>(
-    `SELECT attendance_record_id, employment_contract_id,
-            to_char(entry_date, 'YYYY-MM-DD') AS entry_date, gap, halt
-       FROM classification_coverage_gaps($1::text[], $2::date, $3::date)
-      ORDER BY employment_contract_id, entry_date, attendance_record_id`,
-    [contractIds, from, to],
-  )
+  const { rows } = candidateContractIds.length === 0
+    ? { rows: [] as GapRow[] }
+    : await tx.query<GapRow>(
+        `SELECT attendance_record_id, employment_contract_id,
+                to_char(entry_date, 'YYYY-MM-DD') AS entry_date, gap, halt
+           FROM classification_coverage_gaps($1::text[], $2::date, $3::date)
+          ORDER BY employment_contract_id, entry_date, attendance_record_id`,
+        [candidateContractIds, from, to],
+      )
   const gaps = rows.filter((row) => candidateIds.has(row.attendance_record_id))
 
   // PD-673 R10 — the DAY gaps. 0408's function is record-keyed, and after the cut-over the day
@@ -113,7 +120,7 @@ export async function readBillingClassificationGaps(
   // billing the period as if the undecided day did not exist.
   const dayGaps = await readUnassessedDayGaps(tx, legalEntityGateScope(entityId, to), {
     legalEntityId: entityId,
-    contractIds,
+    contractIds: scopeContractIds,
     from,
     to,
   })
