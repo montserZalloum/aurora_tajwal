@@ -86,11 +86,63 @@ export async function clickAndWaitForApi<T = unknown>(
       && urlMatches(response.url(), options.urlPattern),
     { timeout },
   )
+  // Observe a timeout while the click is still pending; the original promise remains
+  // awaitable below, but Node must not treat its early rejection as unhandled.
+  void responsePromise.catch(() => undefined)
   try {
     await locator.click({ timeout })
   } catch (cause) {
     void responsePromise.catch(() => undefined)
     throw asHarnessError(cause, 'SELECTOR_NOT_FOUND', 'Could not click the selected action control.')
+  }
+
+  let response: Awaited<ReturnType<Page['waitForResponse']>>
+  try {
+    response = await responsePromise
+  } catch (cause) {
+    throw asHarnessError(cause, 'TIMEOUT', `No ${method} API response matched the configured URL pattern.`)
+  }
+  const json = await responseJson(response) as T
+  const result: ApiActionResult<T> = { status: response.status(), json, url: response.url(), method }
+
+  if (response.status() === 401) {
+    const actor = actorForContext(options.page.context())
+    if (actor) {
+      await loginAs(options.page.context(), actor)
+      throw new HarnessError('AUTH_RECOVERED', 'The QA session expired. Reauthentication succeeded; retry this step.')
+    }
+  }
+  if (response.status() < 200 || response.status() >= 300) {
+    throw new ProductError('API_NON_2XX', `The ${method} request returned HTTP ${response.status()}.`, {
+      status: response.status(),
+      payload: json,
+    })
+  }
+  if (await visibleError(options.page)) {
+    throw new ProductError('VISIBLE_ERROR', 'The UI displayed an error callout after the API request.')
+  }
+  return result
+}
+
+export async function pressAndWaitForApi<T = unknown>(
+  locator: Locator,
+  key: string,
+  options: ApiActionOptions,
+): Promise<ApiActionResult<T>> {
+  const timeout = options.timeoutMs ?? loadConfig().timeoutMs
+  const method = options.method.toUpperCase()
+  await requireVisible(locator, 'Keyboard action field', timeout)
+  const responsePromise = options.page.waitForResponse(
+    (response) => response.request().method().toUpperCase() === method
+      && urlMatches(response.url(), options.urlPattern),
+    { timeout },
+  )
+  void responsePromise.catch(() => undefined)
+  try {
+    await locator.press(key, { timeout })
+  } catch (cause) {
+    void responsePromise.catch(() => undefined)
+    throw asHarnessError(cause, 'SELECTOR_NOT_FOUND', 'Could not send the selected keyboard action.')
   }
 
   let response: Awaited<ReturnType<Page['waitForResponse']>>

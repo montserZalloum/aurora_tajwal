@@ -574,6 +574,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       return (
         <button
           type="button"
+          data-testid={TESTIDS.t3.cell}
+          data-row-key={entry.row.employment_contract_id}
+          data-col-key={iso}
+          data-person-key={entry.group.job_no ?? entry.group.name_ar}
+          data-record-id={cell.record_id ?? ''}
           disabled={locked}
           onClick={() => openEditor(entry, iso)}
           title={cellTooltip(entry.group.name_ar, cell, locked)}
@@ -666,23 +671,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       toolbar={(
         <>
           <div className="flex items-center bg-slate-50 border border-slate-300 rounded overflow-hidden">
-            <button onClick={() => changeWeek(-1)} title="الأسبوع السابق" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
+            <button data-testid={TESTIDS.t3.weekPrevious} onClick={() => changeWeek(-1)} title="الأسبوع السابق" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
               <ChevronRight className="w-4 h-4" />
             </button>
-            <span className="num text-sm font-bold text-slate-800 px-2">{fmtDate(weekDates[0])} – {fmtDate(weekDates[6])}</span>
-            <button onClick={() => changeWeek(1)} title="الأسبوع التالي" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
+            <span data-testid={TESTIDS.t3.weekRange} data-week-start={weekDates[0]} data-week-end={weekDates[6]} className="num text-sm font-bold text-slate-800 px-2">{fmtDate(weekDates[0])} – {fmtDate(weekDates[6])}</span>
+            <button data-testid={TESTIDS.t3.weekNext} onClick={() => changeWeek(1)} title="الأسبوع التالي" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-600 hover:bg-slate-200">
               <ChevronLeft className="w-4 h-4" />
             </button>
           </div>
 
           <Control label="الموقع">
-            <ControlSelect value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
+            <ControlSelect data-testid={TESTIDS.t3.site} value={effectiveSiteId} onChange={(e) => { setSiteId(e.target.value); setDepartmentId('') }}>
               {sites.map((s) => <option key={s.id} value={s.id}>{s.name_ar}</option>)}
             </ControlSelect>
           </Control>
 
           <Control label="القسم">
-            <ControlSelect value={effectiveDepartmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+            <ControlSelect data-testid={TESTIDS.t3.department} value={effectiveDepartmentId} onChange={(e) => setDepartmentId(e.target.value)}>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name_ar}</option>)}
             </ControlSelect>
           </Control>

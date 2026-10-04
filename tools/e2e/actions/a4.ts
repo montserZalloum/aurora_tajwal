@@ -94,3 +94,36 @@ export async function setPriceListRates(page: ActionPage, input: {
     })
   })
 }
+
+/** Select one visible price-list row by business code and confirm its A-4 activation. */
+export async function activatePriceList(page: ActionPage, input: {
+  client: string; contract: string; priceListCode: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-4', 'activatePriceList', opts, async () => {
+    await selectA4Option(a4ToolbarSelect(page, 'العميل'), input.client)
+    await selectA4Option(a4ToolbarSelect(page, 'العقد التجاري'), input.contract)
+
+    const preferredRows = page.getByTestId('a4-row').filter({ hasText: input.priceListCode })
+    const preferredCount = await preferredRows.count()
+    const fallbackRows = page.getByRole('row').filter({ hasText: input.priceListCode })
+    const rows = preferredCount ? preferredRows : fallbackRows
+    const count = preferredCount || await fallbackRows.count()
+    if (count !== 1) {
+      throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-4 price-list row for ${input.priceListCode}.`)
+    }
+    const listRow = rows.first()
+    const listId = await listRow.getAttribute('data-row-key')
+    if (!listId) throw new HarnessError('SELECTOR_NOT_FOUND', `A-4 row for ${input.priceListCode} has no stable key.`)
+    await listRow.click()
+    await page.getByTestId('a4-activate')
+      .or(page.getByRole('button', { name: 'اعتماد القائمة', exact: true })).first().click()
+
+    const modal = page.getByTestId('dialog-a4-activation')
+      .or(page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: 'اعتماد قائمة الأسعار' }).last()).first()
+    await modal.waitFor({ state: 'visible' })
+    return clickAndWaitForApi(modal.getByTestId('a4-confirm-activation')
+      .or(modal.getByRole('button', { name: 'تأكيد الاعتماد', exact: true })).first(), {
+      page, method: 'PUT', urlPattern: `/api/price-lists/${listId}`,
+    })
+  })
+}

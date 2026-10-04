@@ -35,9 +35,34 @@ import * as a15 from './a15.js'
 import * as a21 from './a21.js'
 import * as t7 from './t7.js'
 import * as t2 from './t2.js'
+import * as t1 from './t1.js'
+import * as t3 from './t3.js'
 
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
+
+function requiredSmokeEnv(name: string, pattern?: RegExp): string {
+  const value = process.env[name]?.trim()
+  if (!value) throw new HarnessError('CONFIGURATION', `Set ${name} for this segment-action smoke.`)
+  if (pattern && !pattern.test(value)) throw new HarnessError('CONFIGURATION', `${name} has an invalid smoke fixture value.`)
+  return value
+}
+
+function useInvitedQaPassword(actorLogin: string): void {
+  if (/^U-\d+$/.test(actorLogin)) return
+  const passwordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE
+  const password = process.env.TAJWAL_QA_INVITED_PASSWORD ?? (passwordFile ? readFileSync(passwordFile, 'utf8').trim() : '')
+  if (password.length < 12) throw new HarnessError('CONFIGURATION', 'A private QA owner-role password is required for the segment-action smoke.')
+  process.env.SEED_DEFAULT_PASSWORD = password
+}
+
+function segmentActionActor(): string {
+  const configured = process.env.TAJWAL_E2E_SEGMENT_ACTION_ACTOR?.trim()
+  if (!configured) return 'QA-R03-OT-AUTH'
+  if (!/^[A-Za-z0-9_-]+$/.test(configured)) throw new HarnessError('CONFIGURATION', 'TAJWAL_E2E_SEGMENT_ACTION_ACTOR has an invalid login value.')
+  return configured
+}
+
 const config = loadConfig()
 if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIGURATION', 'Action smoke requires a guarded tajwal_qa_* database.')
 const health = await fetch(`${config.appUrl}/api/health`)
@@ -49,7 +74,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a2', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a4', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -89,6 +114,35 @@ const cases: Record<string, () => Promise<void>> = {
       } else process.stdout.write('SKIP a1.createCommercialContract reason=smoke contract already exists\n')
     }
     finally { await closeContext(admin) }
+  },
+  'a1-successor': async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const clientCode = 'QA-R04-SMOKE-A1S'
+      const clients = await a1.readClients(adminPage, { config })
+      if (!clients.some(row => Object.values(row).includes(clientCode))) {
+        await a1.createClient(adminPage, { code: clientCode, nameAr: 'QA عميل إصدار اختبار', nameEn: 'QA successor smoke client' }, { config })
+      }
+
+      const contractCode = 'QA-R04-SMOKE-A1S-CC'
+      const contractCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}'`, { name: 'smoke-a1-successor-contract', config }).result.trim())
+      if (!contractCount) {
+        const created = await a1.createCommercialContract(adminPage, { clientCode, code: contractCode, validFrom: '2026-01-01', validTo: '2026-12-31' }, { config })
+        if (created.status < 200 || created.status >= 300) throw new Error('A-1 successor smoke contract create failed')
+      }
+
+      const successorCount = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-existing', config }).result.trim())
+      if (!successorCount) {
+        const created = await a1.createCommercialContractSuccessor(adminPage, {
+          clientCode, contractCode, effectiveFrom: '2026-10-03', validTo: '2027-12-31',
+        }, { config })
+        if (created.status < 200 || created.status >= 300) throw new Error('A-1 successor smoke action failed')
+      } else process.stdout.write('SKIP a1.createCommercialContractSuccessor reason=smoke successor already exists\n')
+
+      const verified = Number(readonlyQuery(`SELECT count(*) FROM commercial_contract WHERE code='${contractCode}' AND valid_from='2026-10-03' AND valid_to='2027-12-31' AND supersedes_commercial_contract_id IS NOT NULL`, { name: 'smoke-a1-successor-readback', config }).result.trim())
+      if (verified !== 1) throw new Error('A-1 successor smoke read-back did not find the dated version')
+    } finally { await closeContext(admin) }
   },
   a2: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })
@@ -147,6 +201,14 @@ const cases: Record<string, () => Promise<void>> = {
         const saved = await a4.setPriceListRates(adminPage, { client: clientName, contract: contractCode, priceList: listCode, rows: [{ billingTitle: titleName, grade: 'QA-1', rates: { 'أساسي': '1.00' } }] }, { config })
         if (saved.status < 200 || saved.status >= 300) throw new Error('A-4 price-rate smoke save failed')
       } else process.stdout.write('SKIP a4.setPriceListRates reason=smoke list already has price cells\n')
+
+      const status = readonlyQuery(`SELECT status FROM price_list WHERE code='${listCode}'`, { name: 'smoke-a4-price-list-status', config }).result.trim()
+      if (status === 'draft') {
+        const activated = await a4.activatePriceList(adminPage, { client: clientName, contract: contractCode, priceListCode: listCode }, { config })
+        if (activated.status < 200 || activated.status >= 300) throw new Error('A-4 price-list activation smoke failed')
+      } else if (status !== 'active') throw new Error(`A-4 smoke price-list status ${status || '(missing)'} is not activatable`)
+      const activeCount = Number(readonlyQuery(`SELECT count(*) FROM price_list WHERE code='${listCode}' AND status='active'`, { name: 'smoke-a4-price-list-active-readback', config }).result.trim())
+      if (activeCount !== 1) throw new Error('A-4 activation smoke did not leave the QA list active')
     }
     finally { await closeContext(admin) }
   },
@@ -797,6 +859,97 @@ FROM person WHERE id='${C1.id}'`
     catch (error) { if ((error as { kind?: string }).kind === 'API_NON_2XX') return; throw error }
     throw new Error('P-12 unexpectedly settled an already settled C1 slip')
   },
+  't1-segments': async () => {
+    const actorLogin = segmentActionActor()
+    useInvitedQaPassword(actorLogin)
+    const fixture = {
+      alias: requiredSmokeEnv('TAJWAL_E2E_T1_ALIAS', /^[A-Za-z0-9_-]+$/),
+      date: requiredSmokeEnv('TAJWAL_E2E_T1_DATE', /^\d{4}-\d{2}-\d{2}$/),
+      siteName: requiredSmokeEnv('TAJWAL_E2E_T1_SITE'),
+      departmentName: requiredSmokeEnv('TAJWAL_E2E_T1_DEPARTMENT'),
+      clockIn: requiredSmokeEnv('TAJWAL_E2E_T1_CLOCK_IN', /^\d{2}:\d{2}$/),
+      clockOut: requiredSmokeEnv('TAJWAL_E2E_T1_CLOCK_OUT', /^\d{2}:\d{2}$/),
+      reasonCode: requiredSmokeEnv('TAJWAL_E2E_T1_REASON'),
+      note: requiredSmokeEnv('TAJWAL_E2E_T1_NOTE'),
+    }
+    const owner = await createContext(browser, { config, userId: actorLogin })
+    try {
+      const ownerPage = await loginAs(owner, actorLogin, config)
+      const result = await t1.createManualEntry(ownerPage, fixture, { config, evidence: 'full', evidenceKey: 'R04-T1-segment-create-before-import' })
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'recordId',ar.id,'pairId',pp.id,'origin',pp.origin,'sourceFlag',ar.source_flag,'inAt',pp.in_at,'outAt',pp.out_at,'seconds',extract(epoch FROM (pp.out_at-pp.in_at))::integer)
+         FROM attendance_record ar JOIN person p ON p.id=ar.person_id JOIN punch_pair pp ON pp.id=ar.punch_pair_id
+         WHERE p.master_job_number='${fixture.alias}' AND ar.entry_date=DATE '${fixture.date}' AND pp.origin='supervisor_typed'
+           AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL LIMIT 1`,
+        { name: 'r04-t1-segment-create-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('T-1 create smoke did not read back a supervisor-typed segment.')
+      const safe = { actor: actorLogin, httpStatus: result.status, readback: JSON.parse(readbackRaw) }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t1-segment-create.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  't2-suggestion': async () => {
+    const actorLogin = segmentActionActor()
+    useInvitedQaPassword(actorLogin)
+    const fixture = {
+      worker: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_ALIAS', /^[A-Za-z0-9_-]+$/),
+      date: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_DATE', /^\d{4}-\d{2}-\d{2}$/),
+      site: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_SITE'),
+      department: requiredSmokeEnv('TAJWAL_E2E_T2_SUGGESTION_DEPARTMENT'),
+    }
+    const owner = await createContext(browser, { config, userId: actorLogin })
+    try {
+      const ownerPage = await loginAs(owner, actorLogin, config)
+      const result = await t2.acceptRosterSuggestion(ownerPage, fixture, { config, evidence: 'shot', evidenceKey: 'R04-T2-roster-suggestion-accepted' })
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'recordId',ar.id,'sourceFlag',ar.source_flag,'origin',pp.origin,'inAt',pp.in_at,'outAt',pp.out_at,'acceptedAt',pp.accepted_at)
+         FROM attendance_record ar JOIN person p ON p.id=ar.person_id JOIN punch_pair pp ON pp.id=ar.punch_pair_id
+         WHERE p.master_job_number='${fixture.worker}' AND ar.entry_date=DATE '${fixture.date}' AND pp.origin='roster_suggestion_accepted'
+           AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL LIMIT 1`,
+        { name: 'r04-t2-roster-suggestion-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('T-2 suggestion smoke did not read back a roster-suggestion segment.')
+      const safe = { actor: actorLogin, httpStatus: result.status, clocks: result.clocks, readback: JSON.parse(readbackRaw) }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t2-roster-suggestion.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
+  't3-segments': async () => {
+    const actorLogin = segmentActionActor()
+    useInvitedQaPassword(actorLogin)
+    const fixture = {
+      worker: requiredSmokeEnv('TAJWAL_E2E_T3_ALIAS', /^[A-Za-z0-9_-]+$/),
+      date: requiredSmokeEnv('TAJWAL_E2E_T3_DATE', /^\d{4}-\d{2}-\d{2}$/),
+      siteName: requiredSmokeEnv('TAJWAL_E2E_T3_SITE'),
+      departmentName: requiredSmokeEnv('TAJWAL_E2E_T3_DEPARTMENT'),
+      clockIn: requiredSmokeEnv('TAJWAL_E2E_T3_CLOCK_IN', /^\d{2}:\d{2}$/),
+      clockOut: requiredSmokeEnv('TAJWAL_E2E_T3_CLOCK_OUT', /^\d{2}:\d{2}$/),
+      reasonCode: requiredSmokeEnv('TAJWAL_E2E_T3_REASON'),
+      note: requiredSmokeEnv('TAJWAL_E2E_T3_NOTE'),
+    }
+    const owner = await createContext(browser, { config, userId: actorLogin })
+    try {
+      const ownerPage = await loginAs(owner, actorLogin, config)
+      const before = await t3.readPersonDay(ownerPage, fixture, { config })
+      if (!before.recordId) throw new HarnessError('CONFIGURATION', 'T-3 segment smoke requires an existing typed record on its configured business day.')
+      const result = await t3.writeManualSegments(ownerPage, { ...fixture }, { config, evidence: 'shot', evidenceKey: 'R04-T3-segment-replacement' })
+      const after = await t3.readPersonDay(ownerPage, fixture, { config })
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'recordId',ar.id,'segmentId',pp.id,'origin',pp.origin,'inAt',pp.in_at,'outAt',pp.out_at,'seconds',extract(epoch FROM (pp.out_at-pp.in_at))::integer)
+         FROM attendance_record ar JOIN person p ON p.id=ar.person_id
+         JOIN punch_pair pp ON pp.person_id=ar.person_id AND pp.employment_contract_id=ar.employment_contract_id AND pp.entry_date=ar.entry_date
+           AND pp.superseded_by_pair_id IS NULL AND pp.held_by_item_id IS NULL
+         WHERE p.master_job_number='${fixture.worker}' AND ar.entry_date=DATE '${fixture.date}' AND pp.origin='supervisor_typed'
+         ORDER BY pp.in_at LIMIT 1`,
+        { name: 'r04-t3-segment-replacement-readback', config },
+      ).result.trim()
+      if (!readbackRaw || after.recordId !== before.recordId) throw new Error('T-3 segment smoke did not preserve and read back its attendance record.')
+      const safe = { actor: actorLogin, httpStatus: result.status, recordId: after.recordId, text: after.text, readback: JSON.parse(readbackRaw) }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t3-segment-write.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
+    } finally { await closeContext(owner) }
+  },
   t6: async () => {
     const supervisor = await createContext(browser, { config, userId: 'U-140' })
     try {
@@ -804,6 +957,39 @@ FROM person WHERE id='${C1.id}'`
       const day = await t6.readPunchesForPersonDay(supervisorPage, { alias: C1.job, date: '2026-08-18' }, { config })
       if (day.alias !== C1.job || day.date !== '2026-08-18') throw new Error('T-6 person/day read lost its business key')
       process.stdout.write('SKIP t6.repairPair reason=no verified safe unmatched overnight pair in the QA snapshot\n')
+    } finally { await closeContext(supervisor) }
+  },
+  't6-conflict-resolution': async () => {
+    const fixture = {
+      alias: requiredSmokeEnv('TAJWAL_E2E_T6_CONFLICT_ALIAS', /^[A-Za-z0-9_-]+$/),
+      date: requiredSmokeEnv('TAJWAL_E2E_T6_CONFLICT_DATE', /^\d{4}-\d{2}-\d{2}$/),
+      reasonText: requiredSmokeEnv('TAJWAL_E2E_T6_CONFLICT_REASON'),
+      note: requiredSmokeEnv('TAJWAL_E2E_T6_CONFLICT_NOTE'),
+      resolution: requiredSmokeEnv('TAJWAL_E2E_T6_CONFLICT_RESOLUTION', /^(adopt_device|keep_approved|edited)$/) as t6.SegmentConflictChoice,
+      ...(process.env.TAJWAL_E2E_T6_CONFLICT_CLOCK_IN ? { clockIn: process.env.TAJWAL_E2E_T6_CONFLICT_CLOCK_IN } : {}),
+      ...(process.env.TAJWAL_E2E_T6_CONFLICT_CLOCK_OUT ? { clockOut: process.env.TAJWAL_E2E_T6_CONFLICT_CLOCK_OUT } : {}),
+    }
+    const supervisor = await createContext(browser, { config, userId: 'U-140' })
+    try {
+      const ownerPage = await loginAs(supervisor, 'U-140', config)
+      const result = await t6.resolveOpenSegmentConflict(ownerPage, fixture, { config, evidence: 'full', evidenceKey: 'R04-T6-segment-conflict-resolution' })
+      const payload = result.json as { queue_item_id?: string; segment?: { punch_pair_id?: string }; record?: { id?: string } }
+      if (!payload.queue_item_id || !payload.segment?.punch_pair_id || !payload.record?.id) throw new Error('T-6 conflict result omitted its queue, segment, or record identity.')
+      const readbackRaw = readonlyQuery(
+        `SELECT json_build_object('database',current_database(),'kind',q.kind,'queueStatus',q.status,'resolution',q.resolution_kind,'pairId',pp.id,'origin',pp.origin,'heldBy',pp.held_by_item_id,'recordId',ar.id,'recordSource',ar.source_flag,'deviceSeconds',ar.device_seconds,'payableSeconds',ar.payable_seconds)
+         FROM review_queue_item q JOIN punch_pair pp ON pp.id='${payload.segment.punch_pair_id}'
+         JOIN attendance_record ar ON ar.id='${payload.record.id}' AND ar.person_id=pp.person_id AND ar.entry_date=pp.entry_date
+         WHERE q.id='${payload.queue_item_id}'`,
+        { name: 'r04-t6-segment-conflict-resolution-readback', config },
+      ).result.trim()
+      if (!readbackRaw) throw new Error('T-6 conflict SQL readback was empty.')
+      const readback = JSON.parse(readbackRaw) as { kind: string; queueStatus: string; resolution: string; heldBy: string | null }
+      if (readback.kind !== 'segment_conflict' || readback.queueStatus !== 'resolved' || readback.resolution !== fixture.resolution || readback.heldBy !== null) {
+        throw new Error(`T-6 conflict resolution readback mismatch: ${readbackRaw}`)
+      }
+      const safe = { actor: 'U-140', fixture, result, readback }
+      writeFileSync(path.join(config.runDir, 'data', 'action-smoke-t6-conflict-resolution.json'), `${JSON.stringify(safe, null, 2)}\n`, { mode: 0o600 })
+      process.stdout.write(`${JSON.stringify(safe)}\n`)
     } finally { await closeContext(supervisor) }
   },
   'r03-t7-site-filter': async () => {
