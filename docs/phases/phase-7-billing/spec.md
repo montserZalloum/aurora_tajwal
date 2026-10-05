@@ -504,5 +504,5 @@ Security (PRD §7.3): sale rates, amounts and cost figures are field-visibility 
 | §3.2.7 `non_labor_item` | catalog only | + `non_labor_usage`, `cost_rate NULL`, kinds as a lookup | the invoice needs the usage row; profitability needs a cost when known; a logistics module needs to add kinds |
 | §3.2.7 `invoice` | `invoice_template_id` referenced, no table | `invoice_template` created here; phase 1's FK added now | templates are configuration (third meeting §3) |
 | §5.7.1a | corrections described | `billing_correction` ledger with cause and target; `client_choice` as a queue item | B-6 needs a list, and the ledger entry needs a source |
-| `INV-21` on billing | silent | unauthorised OT is `held_overtime_seconds`, priced nowhere until resolved; the class stays visible | the PRD prices only the authorised half in payroll and says nothing for the invoice; holding is the only choice that is neither a silent zero nor a silent payment |
+| `INV-21` on billing | silent | [Amended by PD-679] An unresolved unauthorised OT item remains held; once resolved `accepted_unauthorised`, those hours are billed at the regular rate and the premium is withheld. | PRD §5.3.8 says authorisation controls the premium, not the existence of the hours; PRD-INV-21 forbids a premium without authorisation |
 | §2.4 stack | Node 22 etc. | as phase 0 | — |

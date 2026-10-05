@@ -35,6 +35,45 @@ import { requestScope } from '../../../platform/http/session.guard.js'
  *  reasoning `import-support.ts`'s `LEGAL_ENTITY_SCOPE` records. */
 export const LEGAL_ENTITY_SCOPE = { legal_entity: 'legal_entity_id' } as const
 
+/** Shared by POST validation and A-17's narrow picker: only human staff may request OT. */
+export const STAFF_REQUESTER_ACCOUNT_PREDICATE = "ua.realm = 'staff' AND ua.is_system = false"
+
+/**
+ * Builds a legal-entity-scoped staff account lookup for create validation and A-17's
+ * requester picker. Keep one outer WHERE clause: `scoped()` appends its data-scope
+ * predicate by inspecting the query text, so a subquery WHERE would choose the wrong
+ * connector.
+ */
+export function scopedStaffRequesterAccountQuery(
+  ctx: ScopeContext,
+  options: {
+    select: string
+    accountId?: string
+    excludeAccountId?: string
+    activeOnly?: boolean
+  },
+): { text: string; values: unknown[] } {
+  const values: unknown[] = []
+  const predicates = [STAFF_REQUESTER_ACCOUNT_PREDICATE]
+  if (options.activeOnly) predicates.push("ua.status = 'active'")
+  if (options.accountId !== undefined) {
+    values.push(options.accountId)
+    predicates.push(`ua.id = $${values.length}`)
+  }
+  if (options.excludeAccountId !== undefined) {
+    values.push(options.excludeAccountId)
+    predicates.push(`ua.id <> $${values.length}`)
+  }
+  return scopedByLegalEntity(
+    {
+      text: `SELECT ${options.select} FROM user_account ua WHERE ${predicates.join(' AND ')}`,
+      values,
+    },
+    ctx,
+    'ua.legal_entity_id',
+  )
+}
+
 export function scopedByLegalEntity<Q extends { text: string; values: unknown[] }>(
   query: Q,
   ctx: ScopeContext,
@@ -233,10 +272,10 @@ export async function assertCreateReferencesResolve(
   // `realm = 'staff'`: the segregation this column exists for is staff-internal (§7.3, "a
   // supervisor may not approve his own overtime") — an external account requesting overtime
   // has no meaning here.
-  const requestedByQuery = scopedByLegalEntity(
-    { text: "SELECT legal_entity_id FROM user_account WHERE id = $1 AND realm = 'staff'", values: [body.requested_by] },
-    ctx,
-  )
+  const requestedByQuery = scopedStaffRequesterAccountQuery(ctx, {
+    select: 'ua.legal_entity_id',
+    accountId: body.requested_by,
+  })
 
   const [scopeRefResult, departmentResult, reasonCodeResult, requestedByResult] = await Promise.all([
     pool.query<{ legal_entity_id: string }>(scopeRefQuery.text, scopeRefQuery.values),

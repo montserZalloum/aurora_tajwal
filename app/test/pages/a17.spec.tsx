@@ -178,22 +178,10 @@ const LIVE_WORK_PACKAGE_ID = '01WORKPKG00000000LIVE0001'
 const LIVE_WORK_PACKAGE_NAME = 'حزمة عمل حية من الخادم — لا يوجد في seed-data'
 const LIVE_CONTRACT_ID = '01CONTRACT000000000LIVE01'
 // R2-006 (rules-engine QA run 02): «مقدِّم الطلب» (`requested_by`) is a live STAFF
-// user_account, never the targeted employee's person id. SELF is the session's own
-// row (`is_self: true`) — it must never appear in the picker, since `authorised_by`
-// is always the session and the two can never legally be the same account.
+// user_account, never the targeted employee's person id. The endpoint excludes the
+// session account, since `authorised_by` is always the session.
 const LIVE_REQUESTER_ID = '01USER0000000000LIVEREQ01'
 const LIVE_REQUESTER_NAME = 'مقدِّم طلب حي من الخادم'
-const SELF_ACCOUNT_ID = '01USER0000000000SESSION01'
-const SELF_ACCOUNT_NAME = 'حساب الجلسة نفسه'
-
-function userRow(overrides: { id: string; display_name: string; is_self: boolean }) {
-  return {
-    id: overrides.id, realm: 'staff' as const, login: overrides.id, display_name: overrides.display_name,
-    status: 'active' as const, legal_entity_id: 'TAJWAL', person_id: null, client_id: null,
-    last_login_at: null, created_at: '2026-01-01T00:00:00.000Z', is_self: overrides.is_self,
-    roles: [], scopes: [],
-  }
-}
 
 function serveLiveOrgFixtures() {
   serve('GET', /^\/api\/sites(\?|$)/, {
@@ -242,16 +230,12 @@ function serveLiveOrgFixtures() {
       totals: {},
     },
   })
-  // R2-006: «مقدِّم الطلب» — live STAFF accounts, the session's own row included so the
-  // exclusion itself is provable (not merely "the fixture never offered one").
-  serve('GET', /^\/api\/users(\?|$)/, {
+  // A-17's narrow requester endpoint returns picker fields only; the server excludes self.
+  serve('GET', /^\/api\/overtime-authorizations\/requester-options(\?|$)/, {
     body: {
       rows: [
-        userRow({ id: LIVE_REQUESTER_ID, display_name: LIVE_REQUESTER_NAME, is_self: false }),
-        userRow({ id: SELF_ACCOUNT_ID, display_name: SELF_ACCOUNT_NAME, is_self: true }),
+        { id: LIVE_REQUESTER_ID, display_name: LIVE_REQUESTER_NAME },
       ],
-      total_row_count: 2,
-      totals: {},
     },
   })
   serve('GET', new RegExp(`^/api/persons/${LIVE_PERSON_ID}/contracts(\\?|$)`), {
@@ -585,6 +569,27 @@ it('mounts cleanly against an empty seeded state — the prototype renders; only
   expect(screen.getByText('سجل التفويضات')).toBeTruthy()
 })
 
+it('populates the requester picker from its narrow endpoint', async () => {
+  mount()
+  const dialog = openCreateDialog()
+  const requester = selectFor(dialog, 'مقدِّم الطلب')
+
+  await waitFor(() => expect(Array.from(requester.options).map((option) => option.value)).toContain(LIVE_REQUESTER_ID))
+  expect(Array.from(requester.options).map((option) => option.value)).toEqual([LIVE_REQUESTER_ID])
+  expect(callsTo('GET', /^\/api\/overtime-authorizations\/requester-options/)).toHaveLength(1)
+})
+
+it('shows an amber callout when requester options fail to load', async () => {
+  serve('GET', /^\/api\/overtime-authorizations\/requester-options(\?|$)/, {
+    status: 403,
+    body: { code: 'Forbidden', message_ar: 'ممنوع', message_en: 'Forbidden' },
+  })
+  mount()
+  openCreateDialog()
+
+  expect(await screen.findByText('تعذّر تحميل قائمة مقدِّمي الطلب')).toBeTruthy()
+})
+
 // ── clause 1: create without a document → the form refuses (gate.md §3 item 8) ─────────
 
 describe('the form refuses to create an authorisation without the document (INV-21, FR-ATT-6)', () => {
@@ -761,10 +766,6 @@ describe('the create form binds live ids, never a @tajwal/seed-data fixture', ()
         Array.from(requesterSelect.options).some((o) => o.value === LIVE_REQUESTER_ID && o.textContent === LIVE_REQUESTER_NAME),
         'the requester picker does not offer the live staff account GET /users returned',
       ).toBe(true)
-      expect(
-        Array.from(requesterSelect.options).some((o) => o.value === SELF_ACCOUNT_ID),
-        'the requester picker offers the session\'s own account — it can never legally be requested_by (authorised_by is always the session)',
-      ).toBe(false)
     })
 
     // The help text names the segregation rule, in Arabic.
@@ -794,10 +795,9 @@ describe('the create form binds live ids, never a @tajwal/seed-data fixture', ()
     expect(form?.get('scope_ref')).toBe(LIVE_PERSON_ID)
     // R2-006: requested_by is the LIVE STAFF requester the dedicated picker offers —
     // never the employee's person id (the bug this fix closes) and never the session's
-    // own account (excluded from the picker outright).
+    // own account (excluded from the endpoint response).
     expect(form?.get('requested_by')).toBe(LIVE_REQUESTER_ID)
     expect(form?.get('requested_by')).not.toBe(LIVE_PERSON_ID)
-    expect(form?.get('requested_by')).not.toBe(SELF_ACCOUNT_ID)
     expect(form?.get('department_id')).toBe(LIVE_DEPARTMENT_ID)
   })
 

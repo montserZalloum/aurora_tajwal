@@ -7,11 +7,13 @@ import {
 } from '@tanstack/react-query'
 import {
   AUTHORIZATION_DOCUMENT_PART,
+  otRequesterOptionsResponseSchema,
   type CreateAuthorizationInput,
   type OtAuthorizationStatus,
   type OtScopeKind,
   type OvertimeAuthorizationListResponse,
   type OvertimeAuthorizationRow,
+  type OtRequesterOptionsResponse,
   type RevokeAuthorizationInput,
   type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
@@ -59,9 +61,26 @@ export { AUTHORIZATION_DOCUMENT_PART } from '@tajwal/contracts'
 // ── query keys (stable primitives only) ──────────────────────────────────────
 
 const KEYS = {
+  requesterOptions: () => ['overtime-authorizations', 'requester-options'] as const,
   list: (params: OvertimeAuthorizationParams) => ['overtime-authorizations', 'list', params] as const,
   listAll: () => ['overtime-authorizations'] as const,
   unauthorised: (period: string, params: PageParams) => ['overtime', 'unauthorised', period, params] as const,
+}
+
+/** `GET /overtime-authorizations/requester-options` — A-17 only, never the IAM directory. */
+export function useOtRequesterOptions(): UseQueryResult<OtRequesterOptionsResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery<OtRequesterOptionsResponse, ApiError>(
+    {
+      queryKey: KEYS.requesterOptions(),
+      queryFn: async () =>
+        otRequesterOptionsResponseSchema.parse(
+          await api.get<unknown>('/overtime-authorizations/requester-options'),
+        ),
+      enabled: hasProvider,
+    },
+    client,
+  )
 }
 
 export type OvertimeAuthorizationParams = PageParams & {

@@ -210,6 +210,19 @@ export const createAuthorizationSchema = z
   })
 export type CreateAuthorizationInput = z.infer<typeof createAuthorizationSchema>
 
+/** The complete payload available to A-17's requester picker. */
+export const otRequesterOptionSchema = z.strictObject({
+  id,
+  display_name: z.string(),
+})
+
+/** `GET /overtime-authorizations/requester-options` — only picker rows, never IAM accounts. */
+export const otRequesterOptionsResponseSchema = z.strictObject({
+  rows: z.array(otRequesterOptionSchema),
+})
+export type OtRequesterOption = z.infer<typeof otRequesterOptionSchema>
+export type OtRequesterOptionsResponse = z.infer<typeof otRequesterOptionsResponseSchema>
+
 /** What the controller has after parsing the multipart request. */
 export type AuthorizationDocumentPart = {
   /** The original filename, kept for `stored_object.original_name` and A-17's list. */

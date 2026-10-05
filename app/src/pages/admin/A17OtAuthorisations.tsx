@@ -24,6 +24,7 @@ import { refusalOf } from '../../lib/api-errors'
 import { useFlash } from '../../lib/use-flash'
 import {
   useCreateAuthorization,
+  useOtRequesterOptions,
   useOvertimeAuthorizations,
   useRevokeAuthorization,
   useUnauthorisedOvertime,
@@ -33,7 +34,6 @@ import {
 import { useContracts, useReasonCodes, usePersons } from '../../api/identity'
 import { usePage } from '../../api/query-plumbing'
 import { useAllDepartments, useSites, useWorkPackages } from '../../api/org'
-import { useUsers } from '../../api/users'
 import { useMe } from '../../api/auth'
 import { useDepartmentNames, usePersonNames, useUserNames, useWorkPackageNames } from '../../api/name-resolvers'
 
@@ -115,10 +115,9 @@ const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')
  * and the LIST query's `LEFT JOIN user_account requested_user ON requested_user.id =
  * oa.requested_by` (`authorisation-support.ts`) already treated it as an account id —
  * A-17 alone disagreed. «مقدِّم الطلب» is now its OWN picker, over live STAFF accounts
- * (`useUsers({realm: 'staff'})`, the same endpoint A-13 lists from), excluding the
- * session's own row (`UserRow.is_self` — `authorised_by` is ALWAYS the session, so a
- * self row can never legally be `requested_by` and is never worth showing). The server
- * now validates `requested_by` names an existing staff account too
+ * (`useOtRequesterOptions`), excluding the session's own account on the server
+ * (`authorised_by` is ALWAYS the session, so a self row can never legally be `requested_by`).
+ * The server now validates `requested_by` names an existing staff account too
  * (`assertCreateReferencesResolve`, 422 `not_found` otherwise) — a person id can no
  * longer slip through even if some future caller bypasses this screen's own picker.
  */
@@ -229,11 +228,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const effectivePkgId = draft.targetPkgId || workPackages[0]?.id || ''
   // R2-006: «مقدِّم الطلب» (`requested_by`) — a live STAFF account, never the employee.
   // `authorised_by` is ALWAYS the session (`ctx.actorId`, `overtime-authorization.service.ts`),
-  // so the session's own row (`is_self`) can never legally be the requester — excluded
-  // outright, the same "the default list is what a picker may still offer" rule A-1/A-6/
+  // so the session's own account can never legally be the requester — excluded outright,
+  // the same "the default list is what a picker may still offer" rule A-1/A-6/
   // A-10's own tag picker already follows for a row that must never be offered.
-  const staffUsersQuery = useUsers({ realm: 'staff' })
-  const staffRequesters = (staffUsersQuery.data?.rows ?? []).filter((u) => !u.is_self && u.status === 'active')
+  const staffUsersQuery = useOtRequesterOptions()
+  const staffRequesters = staffUsersQuery.data?.rows ?? []
   const effectiveRequesterId = draft.targetRequesterId || staffRequesters[0]?.id || ''
   // The contract picker for `contract_period` reads the SELECTED person's own contracts,
   // live on the authorisation's own `from` date (never "today" — the contract has to be
@@ -722,10 +721,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={effectiveRequesterId}
               onChange={(e) => setDraft((d) => ({ ...d, targetRequesterId: e.target.value }))}
             >
-              {staffRequesters.length === 0 && <option value="">…تُحمَّل الحسابات</option>}
+              {staffRequesters.length === 0 && staffUsersQuery.isPending && <option value="">…تُحمَّل الحسابات</option>}
+              {staffRequesters.length === 0 && staffUsersQuery.isSuccess && <option value="">لا يوجد مقدِّمو طلب نشطون</option>}
               {staffRequesters.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
             </Select>
           </Field>
+          {staffUsersQuery.isError && (
+            <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل قائمة مقدِّمي الطلب">
+              أعد تحميل الشاشة للمحاولة مجدداً.
+            </Callout>
+          )}
         </div>
 
         {/* R2-008 (PD-570): `overtime_authorization` seeds no reason codes anywhere,

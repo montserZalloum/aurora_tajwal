@@ -232,6 +232,8 @@ export type LinePricerContext = {
   /** K5: the priced title may differ from the contract's (`billing_title_override`). */
   billingTitleOverrideId: string | null
   billingTitleOverrideReason: string | null
+  /** Latest accepted unauthorised-OT queue item captured by the pricing caller. */
+  acceptedUnauthorisedOvertimeItemId?: string | null
 }
 
 /** T05 — the classification-to-line mapper of spec §2.3 (R-2's held OT twin included). */

@@ -73,6 +73,18 @@ function billingTraceSteps(line: BillingLineRow, trace: BillingTraceStep[]): Tra
     })
   }
 
+  if (trace.some((step) =>
+    step.kind === 'input'
+    && step.label === 'accepted_unauthorised overtime → regular rate'
+    && step.from.startsWith('review_queue_item:'),
+  )) {
+    steps.push({
+      layer: 'مدخل',
+      label: 'معالجة الساعات الإضافية',
+      detail: 'عمل إضافي غير مفوَّض — يُفوتر بالسعر العادي',
+    })
+  }
+
   if (rateSteps.length > 0 || line.rate_source !== null) {
     steps.push({
       layer: 'قالب',
@@ -203,6 +215,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             value={row.amount}
             kind="money"
             steps={steps}
+            stepTestId={TESTIDS.b1.acceptedUnauthorisedTraceStep}
             onOpen={() => setTraceLineId(row.id)}
           />
         )

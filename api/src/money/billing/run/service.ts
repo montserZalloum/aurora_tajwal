@@ -63,6 +63,7 @@ import {
   priceListOwnerInContractChainSql,
   priceListOwnersInContractChainCteSql,
 } from "../pricing/contract-chain.js";
+import { loadLatestUnauthorisedOvertimeReviews } from "../pricing/unauthorised-overtime-review.js";
 // PD-673 R7 — the exempt carve-out for the `segment_conflict` hold.
 import { refreshRosteringProjection } from "../../../operations/rostering/index.js";
 import {
@@ -467,6 +468,14 @@ async function loadSnapshotInputs(
     ...candidates.map((candidate) => candidate.commercial_contract_id),
   ])].toSorted();
   const attendanceIds = candidates.map((candidate) => candidate.id).toSorted();
+  const unauthorisedOvertimeReviews = [...(
+    await loadLatestUnauthorisedOvertimeReviews(entityId, attendanceIds, tx)
+  ).values()].map((review) => ({
+    attendance_record_id: review.attendanceRecordId,
+    item_id: review.itemId,
+    status: review.status,
+    resolution_kind: review.resolutionKind,
+  }));
   const dayClassificationRows =
     attendanceIds.length === 0
       ? []
@@ -822,6 +831,9 @@ async function loadSnapshotInputs(
     // release a RERUN and nothing more: resolving the ticket removes the record from the next
     // run's snapshot, and there is no release service that touches an already-issued invoice.
     open_segment_conflicts: openSegmentConflicts,
+    ...(unauthorisedOvertimeReviews.length > 0
+      ? { unauthorised_overtime_reviews: unauthorisedOvertimeReviews }
+      : {}),
     attendance_approval: approvals
       .map((row) => ({
         attendance_record_id: row.attendance_record_id,
@@ -1055,6 +1067,7 @@ function asPricingContext(
   candidate: AttendanceCandidate,
   classification: Classification,
   override: ExistingOverride | undefined,
+  acceptedUnauthorisedOvertimeItemId: string | null,
 ): LinePricerContext {
   const billingTitleId = override?.titleId ?? candidate.billing_title_id;
   if (billingTitleId === null) {
@@ -1072,6 +1085,7 @@ function asPricingContext(
     priceListId: candidate.commercial_contract_price_list_id,
     billingTitleOverrideId: override?.titleId ?? null,
     billingTitleOverrideReason: override?.titleId ? `${override.evidenceKey}: ${override.note}` : null,
+    acceptedUnauthorisedOvertimeItemId,
   };
 }
 
@@ -1333,6 +1347,7 @@ async function createAttendanceLines(
   classifications: Classification[],
   overrides: ExistingOverride[],
   approvalByRecordId: ReadonlyMap<string, { approval_instance_id: string | null; approved_fingerprint: string | null }>,
+  acceptedUnauthorisedOvertimeByRecordId: ReadonlyMap<string, string>,
   midnightChoiceIds: ReadonlySet<string>,
   openConflictRecordIds: ReadonlySet<string>,
   payrollRead: CurrentPayrollPeriodRead,
@@ -1423,7 +1438,12 @@ async function createAttendanceLines(
       // raised because that queue subject is an existing billing line.
       continue;
     }
-    const context = asPricingContext(candidate, classification, override);
+    const context = asPricingContext(
+      candidate,
+      classification,
+      override,
+      acceptedUnauthorisedOvertimeByRecordId.get(candidate.id) ?? null,
+    );
     const result = await pricer.price(classification, context);
     const trace: PendingAttendanceTrace = {
       candidate,
@@ -2924,6 +2944,16 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
             (row) => row.attendance_record_id,
           ),
         );
+        const acceptedUnauthorisedOvertimeByRecordId = new Map(
+          ((snapshotInput.unauthorised_overtime_reviews ?? []) as Array<{
+            attendance_record_id: string
+            item_id: string
+            status: string
+            resolution_kind: string | null
+          }>)
+            .filter((row) => row.status === 'resolved' && row.resolution_kind === 'accepted_unauthorised')
+            .map((row) => [row.attendance_record_id, row.item_id] as const),
+        );
         await createAttendanceLines(
           tx,
           entityId,
@@ -2932,6 +2962,7 @@ async function runInsideTransaction(input: RunInput): Promise<BillingRunExecutio
           currentClassifications,
           existingOverrides,
           approvalByRecordId,
+          acceptedUnauthorisedOvertimeByRecordId,
           openMidnightChoiceIds,
           openConflictRecordIds,
           payrollRead,
