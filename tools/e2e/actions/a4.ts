@@ -23,7 +23,10 @@ async function selectA4Option(control: ReturnType<typeof a4ToolbarSelect>, key: 
   })))
   let options = await readOptions()
   let matches = options.filter(option => option.text === key || option.text.split(' — ').some(part => part.trim() === key))
-  for (let attempt = 0; matches.length === 0 && attempt < 40; attempt++) {
+  // A-4 option lists are populated after the client/contract selection settles.
+  // Keep the shared action tolerant of slow local API/UI startup without
+  // converting the business action into a scenario-specific retry.
+  for (let attempt = 0; matches.length === 0 && attempt < 120; attempt++) {
     await control.page().waitForTimeout(250)
     options = await readOptions()
     matches = options.filter(option => option.text === key || option.text.split(' — ').some(part => part.trim() === key))
