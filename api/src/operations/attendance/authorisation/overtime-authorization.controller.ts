@@ -16,6 +16,7 @@ import {
   type OtPolicyReportResponse,
   type OvertimeAuthorizationListResponse,
   type OvertimeAuthorizationRow,
+  type OtRequesterOptionsResponse,
   type RevokeAuthorizationInput,
   type UnauthorisedOvertimeListResponse,
   type UnauthorisedOvertimeQuery,
@@ -26,6 +27,7 @@ import { requestScope } from '../../../platform/http/session.guard.js'
 import { zodBody } from '../../../platform/http/validation.pipe.js'
 import { createLocalVolumeObjectStore } from '../../../platform/object-store/index.js'
 import { buildOvertimeAuthorizationService } from './overtime-authorization.service.js'
+import { listOtRequesterOptions } from './requester-options.js'
 import { otPolicyReport } from './policy-report.js'
 import {
   assertCreateReferencesResolve,
@@ -55,6 +57,13 @@ const OT_AUTHORISATION_PERMISSION = 'attendance.ot_authorisation.manage'
 export class OvertimeAuthorizationController {
   private service() {
     return buildOvertimeAuthorizationService({ objects: createLocalVolumeObjectStore() })
+  }
+
+  /** A-17's minimal requester picker; `/users` keeps its IAM directory permission. */
+  @RequirePermission(OT_AUTHORISATION_PERMISSION)
+  @Get('requester-options')
+  async requesterOptions(@Req() request: HttpRequest): Promise<OtRequesterOptionsResponse> {
+    return listOtRequesterOptions(requestScope(request))
   }
 
   /**
