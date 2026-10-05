@@ -21,6 +21,10 @@ import { currentTx, inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { lineAmount } from '../amounts.js'
+import {
+  acceptedUnauthorisedOvertimeItemId,
+  loadLatestUnauthorisedOvertimeReviews,
+} from '../pricing/unauthorised-overtime-review.js'
 import type {
   BillingLineDraft,
   CorrectionDetectionOptions,
@@ -504,6 +508,7 @@ async function loadLiveInvoice(
 }
 
 async function loadCurrentClasses(
+  tx: Tx,
   classification: CorrectionClassification,
   subject: SubjectLine,
   context: Awaited<ReturnType<typeof loadPricingContext>>,
@@ -535,6 +540,13 @@ async function loadCurrentClasses(
   }
 
   const pricer = createLinePricer()
+  const acceptedUnauthorisedItemId = acceptedUnauthorisedOvertimeItemId(
+    (await loadLatestUnauthorisedOvertimeReviews(
+      classification.legal_entity_id,
+      [classification.attendance_record_id],
+      tx,
+    )).get(classification.attendance_record_id),
+  )
   const drafts: BillingLineDraft[] = []
   for (const group of overrideGroups.values()) {
     const priced = await pricer.price(classification, {
@@ -551,6 +563,7 @@ async function loadCurrentClasses(
         ? null
         : group.source.billing_title_id,
       billingTitleOverrideReason: group.source.billing_title_override_reason,
+      acceptedUnauthorisedOvertimeItemId: acceptedUnauthorisedItemId,
     })
     drafts.push(...priced.filter((draft) => group.classes.has(draft.hour_class)))
   }
@@ -751,7 +764,7 @@ async function computeDetection(
   const classification = await loadClassification(tx, anchor.attendance_record_id, legalEntityId)
   if (!classification) return { kind: 'blocked', reason: 'classification_missing' }
   const context = await loadPricingContext(tx, classification, anchor)
-  const { classes: current, held } = await loadCurrentClasses(classification, anchor, context, originals)
+  const { classes: current, held } = await loadCurrentClasses(tx, classification, anchor, context, originals)
   if (held) return { kind: 'blocked', reason: 'held' }
   const billed = await loadBilled(tx, anchor.attendance_record_id, legalEntityId)
   const allClasses = [...new Set([...current.keys(), ...billed.keys()])].toSorted((a, b) => {

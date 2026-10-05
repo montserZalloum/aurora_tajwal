@@ -39,6 +39,10 @@ import {
 } from './shared.js'
 import { lockBillingContractPeriod } from './lock.js'
 import { createCurrentPayrollPeriodRead } from '../../payroll/index.js'
+import {
+  acceptedUnauthorisedOvertimeItemId,
+  loadLatestUnauthorisedOvertimeReviews,
+} from '../pricing/unauthorised-overtime-review.js'
 // PD-673 R7 — the exempt carve-out for the `segment_conflict` hold.
 import { isFixedPayExempt } from '../../../operations/attendance/facts/fixed-pay-exempt.js'
 import {
@@ -547,6 +551,13 @@ async function setTitleOverride(
       [entityId, before.attendance_record_id],
     )
     const context = await loadOverrideContext(tx, entityId, before)
+    const latestUnauthorisedOvertimeReview = (
+      await loadLatestUnauthorisedOvertimeReviews(
+        entityId,
+        [context.candidate.id],
+        tx,
+      )
+    ).get(context.candidate.id)
     // PD-673 R7 — same carve-out as the run, for the same reason: this reprice is a fresh
     // decision about money, so it re-reads live rather than inheriting the run's snapshot, and a
     // fixed-pay exempt contract is never frozen by a conflict. The predicate is DATED (WS-X1), so
@@ -570,6 +581,9 @@ async function setTitleOverride(
       priceListId: context.contractPriceListId,
       billingTitleOverrideId: input.billing_title_id,
       billingTitleOverrideReason: `${input.evidence_key}: ${input.note ?? input.reason_code_id}`,
+      acceptedUnauthorisedOvertimeItemId: acceptedUnauthorisedOvertimeItemId(
+        latestUnauthorisedOvertimeReview,
+      ),
     }
     const drafts = await createLinePricer().price(context.classification, pricingContext)
     const usedDrafts = new Set<number>()

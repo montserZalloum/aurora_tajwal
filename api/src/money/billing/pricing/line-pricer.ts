@@ -484,6 +484,7 @@ async function loadDetails(
 function bucketsOf(
   classification: BillingClassificationRow,
   details: DayDetails,
+  acceptedUnauthorisedOvertimeItemId: string | null,
 ): Bucket[] {
   const buckets: Bucket[] = []
   if (classification.regular_seconds > 0) {
@@ -542,13 +543,31 @@ function bucketsOf(
   }
 
   if (classification.held_overtime_seconds > 0) {
-    buckets.push({
-      hourClass: 'overtime',
-      seconds: classification.held_overtime_seconds,
-      holdReason: 'unauthorised_overtime',
-      billable: false,
-      label: 'held_overtime_seconds',
-    })
+    if (acceptedUnauthorisedOvertimeItemId !== null) {
+      buckets.push({
+        hourClass: 'regular',
+        seconds: classification.held_overtime_seconds,
+        holdReason: null,
+        billable: true,
+        label: 'accepted_unauthorised_overtime_seconds',
+        traceSteps: [{
+          kind: 'input',
+          label: 'accepted_unauthorised overtime → regular rate',
+          from: `review_queue_item:${acceptedUnauthorisedOvertimeItemId}`,
+          value: String(classification.held_overtime_seconds),
+          unit: 'seconds',
+          expr: 'accepted_unauthorised overtime is billed at the regular rate; no premium applies',
+        }],
+      })
+    } else {
+      buckets.push({
+        hourClass: 'overtime',
+        seconds: classification.held_overtime_seconds,
+        holdReason: 'unauthorised_overtime',
+        billable: false,
+        label: 'held_overtime_seconds',
+      })
+    }
   }
   return buckets
 }
@@ -725,7 +744,7 @@ export function createLinePricerImpl(
       const billingTitleId = context.billingTitleOverrideId ?? context.billingTitleId
       const buckets = consolidatedBuckets(
         classification.attendance_record_id,
-        bucketsOf(classification, details),
+        bucketsOf(classification, details, context.acceptedUnauthorisedOvertimeItemId ?? null),
       )
       const resolvedBuckets: ResolvedBucket[] = []
       for (const bucket of buckets) {

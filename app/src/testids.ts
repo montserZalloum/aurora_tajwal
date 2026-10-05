@@ -596,6 +596,7 @@ export const TESTIDS = {
     billingClassificationRefusal: 'b1-billing-classification-refusal',
     billingApprovalIncomplete: 'b1-billing-approval-incomplete',
     overlapRefusal: 'b1-overlap-refusal',
+    acceptedUnauthorisedTraceStep: 'b1-accepted-unauthorised-trace-step',
   },
   r7: { dayCard: 'r7-day-card', dayDetail: 'r7-day-detail', month: 'r7-month', person: 'r7-person', row: 'r7-row' },
   r9: { previewKeptCodes: 'r9-preview-kept-codes', dialogKeptCodes: 'r9-dialog-kept-codes' },

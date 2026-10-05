@@ -261,6 +261,41 @@ describe('B-1 shows a held line with its Arabic hold reason and never the raw co
   })
 })
 
+describe('B-1 explains accepted unauthorised overtime at the regular rate (PD-679)', () => {
+  it('shows the Arabic pricing explanation and hides the queue item id', async () => {
+    serveBase()
+    serve('GET', /^\/api\/billing\/lines\/01BILLINE00000000000000001$/, {
+      body: {
+        line: REGULAR,
+        trace: [{
+          kind: 'input',
+          label: 'accepted_unauthorised overtime → regular rate',
+          from: 'review_queue_item:RQI-INTERNAL-679',
+          value: '7200',
+          unit: 'seconds',
+          expr: 'accepted_unauthorised overtime is billed at the regular rate; no premium applies',
+        }],
+      },
+    })
+    mount()
+    await settle()
+    fireEvent.click(screen.getAllByTitle('لماذا هذا الرقم؟')[0]!)
+
+    await waitFor(() => {
+      expect(callsTo('GET', /^\/api\/billing\/lines\/01BILLINE00000000000000001$/).length).toBe(1)
+    })
+    await waitFor(() => {
+      const steps = screen.getAllByTestId(TESTIDS.b1.acceptedUnauthorisedTraceStep)
+      expect(steps.some((step) =>
+        step.textContent?.includes('عمل إضافي غير مفوَّض — يُفوتر بالسعر العادي'),
+      )).toBe(true)
+    })
+    const text = document.body.textContent ?? ''
+    expect(text).not.toContain('RQI-INTERNAL-679')
+    expect(text).not.toContain('accepted_unauthorised')
+  })
+})
+
 describe('B-1 explains a billing run refused for incomplete day classification (PD-543)', () => {
   it('shows the missing and stale counts and names each blocking day', async () => {
     serveBase()
