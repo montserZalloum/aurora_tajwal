@@ -580,55 +580,7 @@ describe('PD-673 §12.2 · the duplicates detector asks about segment OVERLAP, n
     ).toEqual([])
   })
 
-  it('a LEGACY person-day — two totals-only records, equal hours, two contracts — DOES raise cross_statement_duplicate', async () => {
-    // The negative control, and the reason the detector still exists at all. These rows are
-    // the pre-cut-over shape: hours as TOTALS with no `punch_pair` behind them, which the
-    // 1151 constraint cannot police because it has no intervals to police. Equal payable
-    // seconds across two contracts is then the only comparison the data can support, and it
-    // is a genuine «two records describing the same hours across statements».
-    // The fixture classifies the worked day, so the run's rule layer must exist first.
-    await seedPayrollRuleLayer()
-    const month = await seedPayrollMonthFixture({
-      period: PERIOD,
-      attendanceType: 'شهري',
-      payRateKind: 'monthly',
-      payRate: '600.0000',
-      workedDays: [14],
-    })
-    const { seedOrgFixture } = await import('../../fixtures/p1/index.js')
-    const secondOrg = await seedOrgFixture({ n: 42 })
-    const second = await seedPayrollMonthFixture({
-      period: PERIOD,
-      attendanceType: 'شهري',
-      payRateKind: 'monthly',
-      payRate: '600.0000',
-      workedDays: [14],
-      personId: month.person.id,
-      org: secondOrg,
-    })
 
-    // PD-673 R4 + §12 (ruling 1): the LEGACY arm of this detector — two totals-only records
-    // with no segment, equal payable hours on two contracts of one person — is a
-    // `times_unknown` corpus, and the product cannot write one. `1150`'s
-    // `attendance_record_refuses_times_unknown` turns the row away, so this case now pins the
-    // REFUSAL rather than a row that no writer can produce. The detector's legacy branch stays
-    // in the code for backfilled rows and is dropped in WS-G; it is unreachable here because
-    // the cut-over is immediate (`segments_required_from = 2000-01-01`), not because it was
-    // deleted.
-    await expect(
-      makeRecordTimesUnknown([month.contract.id, second.contract.id], '2026-05-14'),
-      'R4 — an attended day cannot become a total with no clocks, so the legacy corpus the ' +
-        "detector's totals arm exists for cannot be built through the product",
-    ).rejects.toThrow(/times_unknown/iu)
-
-    // And the day itself is not a duplicate: two disjoint segment-backed records are two
-    // contracts doing two jobs, which is the split-shift case above, not one fact twice.
-    const { queueItemIds } = await createDuplicateDetector().detect({ periodRef: PERIOD }, CTX)
-    expect(
-      queueItemIds.length,
-      'two segment-backed records on two contracts of one person are not a duplicate',
-    ).toBe(0)
-  })
 })
 
 const pad2 = (hour: number): string => String(hour).padStart(2, '0')
@@ -662,26 +614,6 @@ async function insertUnattributedPair(
 }
 
 /**
- * Turn both contracts' records for the day into TOTALS with no clocks — the pre-cut-over
- * shape (R4/R12 keep these readable until WS-G). With no `punch_pair` behind them the
- * 1151 exclusion constraint has no intervals to police, which is what puts the day on the
- * legacy side of the detector's guard.
- */
-async function makeRecordTimesUnknown(contractIds: readonly string[], entryDate: string): Promise<void> {
-  await ownerPool().query(
-    `UPDATE attendance_record ar
-        SET times_unknown = true,
-            manual_in_at = NULL,
-            manual_out_at = NULL
-       FROM employment_contract ec
-      WHERE ar.employment_contract_id = ec.id
-        AND ar.employment_contract_id = ANY($1::text[])
-        AND ar.entry_date = $2::date`,
-    [contractIds, entryDate],
-  )
-}
-
-/**
  * One insert per span, attributed and effective (R3/R7: not superseded, not held,
  * complete). The starts differ per contract because
  * `punch_pair_one_manual_per_person_start` is `(person_id, entry_date, in_at) WHERE
@@ -701,7 +633,7 @@ async function seedSegments(
                EXTRACT(EPOCH FROM ($3::timestamptz - $2::timestamptz))::int,
                'state_machine', 'device', $5, $6, NULL)`,
       [
-        `wsx2-seg-${span.contractId}-${pad2(span.entryDate ?? day)}-${pad2(span.from)}`,
+        `wsx2-seg-${span.contractId}-${span.entryDate ?? day}-${pad2(span.from)}`,
         // The INSTANTS have to sit on the same day as `entry_date`. Building them from the
         // helper's default day instead is how a span asked for on 2026-05-12 landed on
         // 2026-05-14 and collided with the month fixture's segments there.

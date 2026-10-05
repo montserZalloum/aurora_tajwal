@@ -18,17 +18,13 @@ import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
-import {
-  effectiveSegmentPredicateForDay,
-  loadEffectiveSegments,
-  segmentKey,
-} from '../../operations/attendance/segments/effective-segments.js'
+import { loadEffectiveSegments, segmentKey } from '../../operations/attendance/segments/effective-segments.js'
 import { rosterDays } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
 import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { pageOf, pagedList } from '../../platform/http/pagination.js'
-import { BUSINESS_TIMEZONE, toBusinessDate } from '../../platform/time.js'
+import { BUSINESS_TIMEZONE } from '../../platform/time.js'
 import type { DailySheetService } from './index.js'
 import { dailySheetSignedHooks } from './sign-hooks.js'
 import { deriveDayKind, hoursOf, scopedByLegalEntity } from './sync-support.js'
@@ -308,6 +304,7 @@ async function queryDailySheetList(ctx: ScopeContext, query: ListDailySheetsQuer
                  WHERE ec.department_id = ds.department_id
                    AND ec.legal_entity_id = ds.legal_entity_id
                    AND ar.legal_entity_id = ds.legal_entity_id
+                   AND NOT ar.voided_by_reattribution
                    AND ec.effective_from <= ds.sheet_date
                    AND (ec.effective_to IS NULL OR ec.effective_to > ds.sheet_date)
                    AND ar.entry_date = ds.sheet_date) AS actual_seconds,
@@ -317,6 +314,7 @@ async function queryDailySheetList(ctx: ScopeContext, query: ListDailySheetsQuer
                  WHERE ec.department_id = ds.department_id
                    AND ec.legal_entity_id = ds.legal_entity_id
                    AND ar.legal_entity_id = ds.legal_entity_id
+                   AND NOT ar.voided_by_reattribution
                    AND ec.effective_from <= ds.sheet_date
                    AND (ec.effective_to IS NULL OR ec.effective_to > ds.sheet_date)
                    AND ar.entry_date = ds.sheet_date
@@ -471,17 +469,10 @@ type PrintRecordDbRow = {
   payable_seconds: number
   source_flag: SourceFlag
   out_of_roster: boolean
-  times_unknown: boolean
   stale_reference: boolean
-  manual_in_at: Date | null
-  manual_out_at: Date | null
-  pair_in_at: Date | null
-  pair_out_at: Date | null
 }
 
-/** The day's records for those contracts, `in_at`/`out_at` from `manual_*` else the day's
- *  punch pairs — `grid.service.ts:334-358`'s own LATERAL, copied (`fetchRecords`), plus
- *  `in_at` (which the grid never renders and the print view does). */
+/** The day's records for those contracts, with clocks from effective segments. */
 async function loadPrintRecords(
   ctx: ScopeContext,
   contractIds: readonly string[],
@@ -492,18 +483,10 @@ async function loadPrintRecords(
     {
       text: `
         SELECT ar.id, ar.employment_contract_id, ar.device_seconds, ar.payable_seconds,
-               ar.source_flag, ar.out_of_roster, ar.times_unknown, ar.stale_reference,
-               ar.manual_in_at, ar.manual_out_at, pp.in_at AS pair_in_at, pp.out_at AS pair_out_at
+               ar.source_flag, ar.out_of_roster, ar.stale_reference
           FROM attendance_record ar
-          LEFT JOIN LATERAL (
-            SELECT MIN(p.in_at) AS in_at, MAX(p.out_at) AS out_at
-              FROM punch_pair p
-             WHERE p.person_id = ar.person_id
-               AND p.employment_contract_id = ar.employment_contract_id
-               AND p.entry_date = ar.entry_date
-               AND ${effectiveSegmentPredicateForDay('p')}
-          ) pp ON TRUE
          WHERE ar.employment_contract_id = ANY($1) AND ar.entry_date = $2
+           AND NOT ar.voided_by_reattribution
       `,
       values: [[...contractIds], sheetDate],
     },
@@ -564,9 +547,8 @@ function ammanClock(at: Date): string {
  * ORDER IS THE READER'S: `loadEffectiveSegments` orders `BY in_at`, so a split day prints
  * 08:00–12:00 before 14:00–18:00 with nothing to sort client-side.
  *
- * `[]` is a real answer, not a failure: a legacy totals-only day (R4), an absence, and a
- * fixed-pay exempt contract (R9) all have none, and `contract_exempt` is what tells the last
- * of those apart from the first two.
+ * `[]` is a real answer for an absence or fixed-pay exempt contract (R9); `contract_exempt`
+ * distinguishes the latter.
  */
 function printSegmentsOf(
   segmentsByKey: Map<string, AttendanceSegment[]>,
@@ -627,15 +609,8 @@ async function buildPrintView(sheet: PrintSheetDbRow, ctx: ScopeContext): Promis
     const kind = deriveDayKind(rosterDay?.day_kind ?? null, outOfRoster, sheet.sheet_date)
     const adjustment = record ? adjustmentByRecord.get(record.id) : undefined
     const adjusted = adjustment !== undefined
-    // `times_unknown` gates the RENDERED clocks only — `crosses_midnight` is read off the
-    // record's own out instant regardless (`grid.service.ts:482-483`): a totals-only
-    // capture can still hold a punch pair that crossed midnight, and the sheet marks the
-    // crossing even though it prints no times for the row (PD-325).
-    const outAtForCrossing = record ? (record.manual_out_at ?? record.pair_out_at) : null
-    const crossesMidnight = outAtForCrossing !== null && toBusinessDate(outAtForCrossing) !== sheet.sheet_date
-    const rawInAt = record && !record.times_unknown ? (record.manual_in_at ?? record.pair_in_at) : null
-    const rawOutAt = record && !record.times_unknown ? (record.manual_out_at ?? record.pair_out_at) : null
-
+    const printSegments = printSegmentsOf(segmentsByKey, contract.employment_contract_id, sheet.sheet_date)
+    const crossesMidnight = printSegments.some((segment) => segment.crosses_midnight)
     rows.push({
       employment_contract_id: contract.employment_contract_id,
       person_id: contract.person_id,
@@ -645,13 +620,10 @@ async function buildPrintView(sheet: PrintSheetDbRow, ctx: ScopeContext): Promis
       kind,
       hours: record ? hoursOf(record.payable_seconds) : null,
       ...PHASE_4_NULLS,
-      in_at: rawInAt !== null ? ammanClock(rawInAt) : null,
-      out_at: rawOutAt !== null ? ammanClock(rawOutAt) : null,
       crosses_midnight: crossesMidnight,
       // PD-673 R1: the day's segments as the paper prints them — one line each, Amman
-      // clocks, no pair id. `[]` on a legacy totals-only day, an absence, or an exempt
-      // contract, and `contract_exempt` below is what tells those three apart.
-      segments: printSegmentsOf(segmentsByKey, contract.employment_contract_id, sheet.sheet_date),
+      // clocks, no pair id. `[]` on an absence or an exempt contract, distinguished below.
+      segments: printSegments,
       // PD-673 R9: absent from the map is NOT exempt — `fixedPayExemptVerdicts` returns a
       // verdict per contract-day it could judge, and «could not prove it» reads as `false`.
       contract_exempt:
@@ -769,7 +741,8 @@ export class PgDailySheetService implements DailySheetService {
         // `dailySheetSignedHooks`'s own doc comment (`sign-hooks.ts`) says why.
         const { rows: sheetRecordRows } = await tx.query<{ id: string }>(
           `SELECT id FROM attendance_record
-            WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+            WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date
+              AND NOT voided_by_reattribution`,
           [after.legal_entity_id, after.department_id, after.sheet_date],
         )
         await dailySheetSignedHooks.run({

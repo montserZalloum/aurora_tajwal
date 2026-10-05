@@ -27,6 +27,7 @@ import { appPool } from '../../../platform/db/pool.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { pagedList, type PageWindow } from '../../../platform/http/pagination.js'
+import { priceListOwnerInContractChainSql } from '../pricing/contract-chain.js'
 import type { QuotationService } from '../index.js'
 
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
@@ -475,6 +476,8 @@ async function loadPriceListSource(
   tx: Queryable,
   contract: {
     id: string
+    price_list_id: string | null
+    price_list_owner_id: string | null
     price_list_code: string | null
   },
   validFrom: string,
@@ -483,7 +486,9 @@ async function loadPriceListSource(
   // A contract pointer names a price-list lineage, not one forever-current row
   // (R-25). A draft pointer still supplies the lineage code, but cannot itself be
   // the source selected for acceptance (R-24).
-  const lineageCode = contract.price_list_code
+  if (contract.price_list_id !== null && contract.price_list_owner_id === null) return null
+  const ownerContractId = contract.price_list_owner_id ?? contract.id
+  const lineageCode = contract.price_list_id === null ? null : contract.price_list_code
   const { rows } = await tx.query<PriceListSource>(
     `SELECT p.id, p.commercial_contract_id, p.code,
             p.valid_from::text AS valid_from, p.valid_to::text AS valid_to
@@ -502,12 +507,12 @@ async function loadPriceListSource(
               JOIN price_list department_list
                 ON department_list.id = d.price_list_override_id
              WHERE d.legal_entity_id = $2
-               AND department_list.commercial_contract_id = $1
+               AND ${priceListOwnerInContractChainSql('$5::text', '$2::text', 'department_list.commercial_contract_id')}
                AND department_list.code = p.code
           )
         )
       ORDER BY p.code, p.valid_from, p.id`,
-    [contract.id, legalEntityId, validFrom, lineageCode],
+    [ownerContractId, legalEntityId, validFrom, lineageCode, contract.id],
   )
   if (rows.length > 1) {
     throw ambiguousPriceLists(
@@ -534,15 +539,18 @@ async function buildAcceptancePlan(
     valid_from: string
     valid_to: string | null
     price_list_id: string | null
+    price_list_owner_id: string | null
     price_list_code: string | null
   }>(
     `SELECT c.id, c.client_id, c.code, c.valid_from::text AS valid_from,
             c.valid_to::text AS valid_to, c.price_list_id,
+            pointed_price_list.commercial_contract_id AS price_list_owner_id,
             pointed_price_list.code AS price_list_code
        FROM commercial_contract c
        LEFT JOIN price_list pointed_price_list
-         ON pointed_price_list.id = c.price_list_id
+        ON pointed_price_list.id = c.price_list_id
         AND pointed_price_list.legal_entity_id = c.legal_entity_id
+        AND ${priceListOwnerInContractChainSql('c.id', 'c.legal_entity_id', 'pointed_price_list.commercial_contract_id')}
       WHERE c.legal_entity_id = $1
         AND ($2::text IS NULL OR c.id = $2)
         AND ($2::text IS NOT NULL OR c.client_id = $3)

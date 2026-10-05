@@ -334,8 +334,8 @@ export type SeededAttendance = {
 }
 
 /**
- * Insert a day of `attendance_record` rows (the SUBJECT of a run) with the paper's
- * in/out instants as `manual_in_at`/`manual_out_at`. `payable_seconds` is written under the
+ * Insert a day of segment-backed `attendance_record` rows (the SUBJECT of a run) with the paper's
+ * in/out instants in `punch_pair`. `payable_seconds` is written under the
  * payable-recompute setting the phase-3 helper uses (0301's guard).
  */
 export async function seedAttendanceDays(options: {
@@ -378,20 +378,20 @@ export async function seedAttendanceDays(options: {
     for (const day of options.days) {
       const id = `ATR-P7T04A-${options.contract.id.slice(-8)}-${day.date}`
       // PD-673 R1: the day's COMPLETE SEGMENT, written before the record that sums it. The
-      // paper's instants are the segment's instants — this helper has always taken `inAt`/
-      // `outAt` and put them in `manual_in_at`/`manual_out_at`, which is R1's shape stored in
-      // the wrong column: PD-108/PD-12 make a from-to entry a real `punch_pair`, and
+      // paper's instants are the segment's instants — PD-108/PD-12 make a from-to entry a real `punch_pair`, and
       // `attendance_record_has_effective_segment` (1150:342-375) refuses a record without one
       // at COMMIT once WS-F's cut-over date is set. `origin` follows `sourceFlag`: these are
       // hand-entered days («يدوي» is the default here), so they are `supervisor_typed` and
       // carry an acceptor.
       const needsAcceptor = (options.sourceFlag ?? 'يدوي') !== 'آلي'
       let pairId: string | null = null
+      let deviceSeconds = day.payableSeconds
       const hasClocks = day.inAt !== undefined && day.outAt !== undefined
       if (day.payableSeconds > 0 || hasClocks) {
         const inAt =
           day.inAt ?? new Date(new Date(`${day.date}T20:00:00+03:00`).getTime() - day.payableSeconds * 1000).toISOString()
         const outAt = day.outAt ?? `${day.date}T20:00:00+03:00`
+        deviceSeconds = Math.floor((Date.parse(outAt) - Date.parse(inAt)) / 1000)
         if (needsAcceptor && acceptedById === null) {
           throw new Error(
             `seedAttendanceDays: ${options.contract.id} on ${day.date} is a ${options.sourceFlag ?? 'يدوي'} ` +
@@ -430,10 +430,10 @@ export async function seedAttendanceDays(options: {
       await client.query(
         `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-            captured_at, device_seconds, payable_seconds, source_flag, manual_in_at, manual_out_at,
+            captured_at, device_seconds, payable_seconds, source_flag,
             billable, cost_charged_to_department_id, created_by)
          VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz, $8, $9, $10,
-                 $11::timestamptz, $12::timestamptz, $13, $14, $15)
+                 $11, $12, $13)
          ON CONFLICT (person_id, employment_contract_id, entry_date) DO NOTHING`,
         [
           id,
@@ -443,11 +443,9 @@ export async function seedAttendanceDays(options: {
           departmentId,
           day.date,
           `${day.date}T20:00:00+03:00`,
-          day.payableSeconds,
+          deviceSeconds,
           day.payableSeconds,
           options.sourceFlag ?? 'يدوي',
-          day.inAt ?? null,
-          day.outAt ?? null,
           day.billable ?? true,
           day.costChargedToDepartmentId ?? null,
           'p7-t04a-fixture',

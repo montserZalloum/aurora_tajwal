@@ -114,7 +114,7 @@ import type { ReasonCodeRow } from '../../src/api/identity'
  * reason domain — PD-286). T-3 is a one-department tablet sheet: it AUTO-SELECTS the
  * first site and its first department once the catalogue answers, so the grid request
  * leaves on mount and no `chooseOption` helper is needed (unlike t01's, whose toolbar
- * waits for a pick). No assertion, timeout, fixture value or title below changed.
+ * waits for a pick).
  */
 
 // ── the screen under test ────────────────────────────────────────────────────
@@ -169,9 +169,7 @@ function blankCell(day: number): GridCell {
     out_of_roster_accepted_at: null,
     record_id: null,
     version: null,
-    suggested_hours: null,
-    times_unknown: false,
-    midnight_split: null,
+      midnight_split: null,
     note: null,
   }
 }
@@ -626,7 +624,16 @@ describe('INV-7 — a blank day and a recorded zero are not the same pixel, acro
       'عامل تعدين',
       monthCells({
         [Number(NO_RECORD_DAY.slice(8, 10))]: { hours: null, source: null },
-        [Number(RECORDED_ZERO_DAY.slice(8, 10))]: { hours: '0.0', kind: 'عمل', source: 'آلي' },
+        [Number(RECORDED_ZERO_DAY.slice(8, 10))]: {
+          hours: '0.0', kind: 'عمل', source: 'آلي', record_id: 'ATT-RECORDED-ZERO', version: 1,
+          segment_count: 1,
+          segments: [{
+            pair_id: 'PAIR-RECORDED-ZERO',
+            in_at: `${RECORDED_ZERO_DAY}T08:00:00+03:00`,
+            out_at: `${RECORDED_ZERO_DAY}T08:01:00+03:00`,
+            origin: 'device', crosses_midnight: false,
+          }],
+        },
       }),
     )
     const group = personGroup('P-BLANK-1', 'JPM-9600', NAME, [row])
@@ -635,7 +642,7 @@ describe('INV-7 — a blank day and a recorded zero are not the same pixel, acro
     }))
   }
 
-  it('renders the exact server string for a day recorded at zero hours, never a client-rounded number', async () => {
+  it('renders the exact server zero beside the segment-backed attendance, never a client-rounded number', async () => {
     serveWeekWithOneRecordedZero()
     mount()
     await waitForGridRequest()
@@ -643,12 +650,12 @@ describe('INV-7 — a blank day and a recorded zero are not the same pixel, acro
     // `hours` crosses the wire as a STRING, one decimal place (grid.ts:50-56), and
     // `Num`'s string branch passes it through UNPARSED (`Num.tsx:29`,
     // `fmtMoneyString`) — the exact discipline `a09.spec.tsx`'s "576.9230" test
-    // applies to money applies here to hours. "0.0" is what a real recorded zero
-    // looks like; "0" is a JS-number reformatting nothing in this payload asked for.
+    // applies to money applies here to hours. A zero-payable row still has real attendance
+    // clocks; "0" is a JS-number reformatting nothing in this payload asked for.
     expect(
       cellText(NAME, RECORDED_ZERO_DAY),
       'the recorded-zero cell does not show the server\'s exact "0.0"',
-    ).toBe('0.0')
+    ).toBe('08:00–08:010.0')
   })
 
   it('renders no digit at all for a day the server says has no record', async () => {

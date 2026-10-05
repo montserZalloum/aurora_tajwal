@@ -296,42 +296,6 @@ const authorisation = load<AuthorisationCases>('authorisation-cases.json')
 export const AUTHORISATION_CASES = authorisation.data
 export const AUTHORISATION_CASES_SHA256 = sha256Of(authorisation.text)
 
-export type TotalsOnlyDay = {
-  origin: 'authored'
-  fixture: 'totals-only-day'
-  authored_by: string
-  why_authored: string
-  expectation_source: string
-  person_ref: string
-  entry_date: string
-  statutory_day_hours: number
-  records: Array<{
-    record_ref: string
-    contract_ref: string
-    actual_hours: number
-    punch_in: string | null
-    punch_out: string | null
-  }>
-  expected: {
-    per_contract_overtime_hours: number[]
-    person_day: {
-      total_actual_hours: number
-      summed_contract_hours: number
-      statutory_basic_hours: number
-      statutory_overtime_hours: number
-      contract_count: number
-      over_16h: boolean
-      over_24h: boolean
-      concurrency_check_kind: 'day_sum_only'
-    }
-    note: string
-  }
-}
-
-const totalsOnly = load<TotalsOnlyDay>('totals-only-day.json')
-export const TOTALS_ONLY_DAY = totalsOnly.data
-export const TOTALS_ONLY_DAY_SHA256 = sha256Of(totalsOnly.text)
-
 export type OverlappingTimedRecords = {
   origin: 'authored'
   fixture: 'overlapping-timed-records'
@@ -384,12 +348,11 @@ const overlapping = load<OverlappingTimedRecords>('overlapping-timed-records.jso
 export const OVERLAPPING_TIMED_RECORDS = overlapping.data
 export const OVERLAPPING_TIMED_RECORDS_SHA256 = sha256Of(overlapping.text)
 
-/** The five authored fixtures, for assertions that hold for all of them. */
+/** The four segment-compatible authored fixtures, for assertions that hold for all of them. */
 export const AUTHORED_FIXTURES = [
   PH_CROSSING_NIGHT,
   STANDARD_DAY_COHORT,
   AUTHORISATION_CASES,
-  TOTALS_ONLY_DAY,
   OVERLAPPING_TIMED_RECORDS,
 ] as const
 

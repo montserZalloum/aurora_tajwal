@@ -14,7 +14,6 @@ import { today } from '../../../platform/time.js'
 import type { PeriodMatrixQuery } from '../index.js'
 import { daysLate, monthRange, QueueSlaResolver } from './support.js'
 import { queueItemSubject } from '../../../operations/attendance/queues/subject-label.js'
-import { readCrossContractOverlapBlocksForDepartmentMonths } from '../../cross-contract-overlap-gate.js'
 
 /**
  * P5-T15 — `PeriodMatrixQuery` (spec §4 `GET /payroll/periods?site=&from=&to=`, P-1).
@@ -180,10 +179,6 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
       const sla = code ? new QueueSlaResolver(code) : null
       const blocking = new Map<string, { owner: string; count: number; subject: string | null }>()
       for (const item of openItems) {
-        // This kind is a domain blocker, never a mutable queue-SLA choice. Its department
-        // projection comes from the live contract rows below because the item itself has
-        // no single department_id.
-        if (item.kind === 'cross_contract_overlap') continue
         const key = `${item.department_id}|${item.period}|${item.kind}`
         const resolved = sla ? await sla.for(item.kind, item.site_id) : null
         // P-1 shows what BLOCKS the close (spec §2.17 «blocking counts by kind + owner»);
@@ -196,33 +191,6 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
           subject: held?.subject ?? queueItemSubject(item),
           count: (held?.count ?? 0) + 1,
         })
-      }
-
-      const overlapByDepartmentMonth = await readCrossContractOverlapBlocksForDepartmentMonths(
-        appPool(),
-        ctx.principal.legalEntityId,
-        departmentIds,
-        months,
-      )
-      for (const departmentId of departmentIds) {
-        for (const month of months) {
-          const period = byDepartmentMonth.get(`${departmentId}|${month}`)
-          // A proposed/closed month is frozen history and no longer carries an active gate.
-          if (period && period.status !== 'open' && period.status !== 'reopened') continue
-          const overlapDays = overlapByDepartmentMonth.get(`${departmentId}|${month}`) ?? []
-          if (overlapDays.length === 0) continue
-          blocking.set(`${departmentId}|${month}|cross_contract_overlap`, {
-            owner: 'payroll_accountant',
-            count: overlapDays.length,
-            subject: overlapDays.length === 1
-              ? queueItemSubject({
-                  subject_ref: { entry_date: overlapDays[0]!.entry_date },
-                  person_name_ar: overlapDays[0]!.person_name_ar,
-                  job_no: overlapDays[0]!.job_no,
-                })
-              : null,
-          })
-        }
       }
 
       const ownerRoles = [...new Set([...blocking.values()].map((entry) => entry.owner))]

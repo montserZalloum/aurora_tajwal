@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAttributionService } from '../../../src/operations/attendance/index.js'
 import { attendanceDayFacts } from '../../../src/operations/attendance/facts/day-facts.js'
-import {
-  legalEntityGateScope,
-  readUnassessedDayGaps,
-} from '../../../src/operations/attendance/facts/unassessed-day-gaps.js'
+import { legalEntityGateScope } from '../../../src/operations/attendance/facts/unassessed-day-gaps.js'
 import {
   defaultLegalEntityId,
   seedContractFixture,
@@ -200,7 +197,7 @@ describe('PD-673 R7/R10 · a settled attribution closes its own ambiguity item, 
     return rows[0]
   }
 
-  async function dayState(contractId: string): Promise<{ status: string; pending_reasons: string[] }> {
+  async function dayState(contractId: string): Promise<{ status: string; pending_reasons: readonly string[] }> {
     const facts = await attendanceDayFacts(legalEntityGateScope(world.legalEntityId, ENTRY_DATE), {
       employmentContractIds: [contractId],
       from: ENTRY_DATE,

@@ -8,6 +8,7 @@ import {
 import type pg from 'pg'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx, type Tx } from '../../../platform/db/tx.js'
+import { priceListOwnerInContractChainSql } from './contract-chain.js'
 import type {
   HeldRate,
   RateResolution,
@@ -165,7 +166,7 @@ async function lineageFromPointer(
          FROM price_list pl
         WHERE pl.id = $1
           AND pl.legal_entity_id = $2
-          AND pl.commercial_contract_id = $3
+          AND ${priceListOwnerInContractChainSql('$3::text', '$2::text', 'pl.commercial_contract_id')}
         LIMIT 1`,
       [pointerId, legalEntityId, commercialContractId],
     )
@@ -272,9 +273,9 @@ async function contractPriceList(
             SELECT 1
               FROM department d
               JOIN price_list department_pl
-                ON department_pl.id = d.price_list_override_id
+               ON department_pl.id = d.price_list_override_id
                AND department_pl.legal_entity_id = cc.legal_entity_id
-               AND department_pl.commercial_contract_id = cc.id
+               AND ${priceListOwnerInContractChainSql('cc.id', 'cc.legal_entity_id', 'department_pl.commercial_contract_id')}
              WHERE d.legal_entity_id = cc.legal_entity_id
                AND department_pl.code = pl.code
           )
@@ -334,7 +335,6 @@ async function priceListItem(
        JOIN price_list pl
          ON pl.id = $1
         AND pl.legal_entity_id = cc.legal_entity_id
-        AND pl.commercial_contract_id = cc.id
        JOIN price_list_item pli ON pli.price_list_id = pl.id
       WHERE cc.id = $2
         AND pl.status <> 'draft'

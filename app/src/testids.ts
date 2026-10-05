@@ -338,8 +338,6 @@ export const TESTIDS = {
     segment: 't9-segment',
     /** R9: a fixed-pay exempt contract-day prints «معفى من البصمة», never a blank line. */
     exempt: 't9-exempt',
-    /** PD-126: a legacy totals-only row prints «بلا أوقات» — hours without clocks. */
-    legacyNoTimes: 't9-legacy-no-times',
     /** A day state that is not attendance (R10): absence, rest, leave. */
     absent: 't9-absent',
     /** R8/D3: an adjustment prints on its own line, «تسوية», never as attendance times. */
@@ -369,7 +367,7 @@ export const TESTIDS = {
     segmentStartsNextDay: 't16-segment-starts-next-day',
     // PD-673 R1, study §20 (T-16): a returned sheet is corrected with SEGMENTS, so the worker
     // dialog gets the same clock pair and the same «ينتهي في اليوم التالي» switch as T-2. The
-    // old `editHours` numeric box stays only for a legacy `times_unknown` row (study §15).
+    // `editHours` is the separate R8 adjustment action; attendance clocks are edited as segments.
     editSegmentIn: 't16-edit-segment-in', editSegmentOut: 't16-edit-segment-out',
     editSegments: 't16-edit-segments', editExempt: 't16-exempt',
   },
@@ -423,10 +421,7 @@ export const TESTIDS = {
   },
   t5: { downloadReport: 't5-download-report' },
   t3: {
-    reason: 't3-edit-reason', note: 't3-edit-note', error: 't3-edit-error',
-    // PD-673 R8: the legacy row's hours act posts `POST /attendance/{id}/adjustments`, and its kind
-    // is the supervisor's own statement (a raise / a cut) that the server checks against the figures.
-    kind: 't3-edit-kind',
+    reason: 't3-edit-reason', note: 't3-edit-note',
     // PD-673 R1, §20 (T-3): a week cell answers «WHEN was he here?», so it carries the day's
     // IN–OUT pair and a segment count for a split, beside the server's hours string.
     segmentCell: 't3-segment-cell', exemptCell: 't3-exempt-cell', segmentSheet: 'dialog-t3-segments',

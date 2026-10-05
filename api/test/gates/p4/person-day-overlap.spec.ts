@@ -8,7 +8,7 @@ import {
 } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
-import { seedAccountingPeriodFixture, seedPayrollRuleLayer, P5_PERIOD_MAY } from '../../fixtures/p5/index.js'
+import { seedAccountingPeriodFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import {
   postDeviceImport,
   postManualSegment,
@@ -18,13 +18,12 @@ import {
   seedAttendanceRuleLayer,
   seedInoutWorld,
 } from '../../fixtures/inout/index.js'
-import { readCrossContractOverlapBlocksForRecords } from '../../../src/money/cross-contract-overlap-gate.js'
 import { collectBlockers } from '../../../src/money/payroll/close/support.js'
 import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { summarizeCrossContractIntervals } from '../../../src/operations/attendance/cross-contract-overlap.js'
-import { liveCrossContractOverlap } from '../../../src/operations/attendance/cross-contract-overlap-live.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { ownerPool } from '../../setup.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 
 /**
  * `gates/p4/person-day-overlap.spec.ts` — PD-673, after the 3 Oct owner ruling.
@@ -41,9 +40,9 @@ import { ownerPool } from '../../setup.js'
  *   `tstzrange(in_at, out_at, '[)')`, deferrable — deliberately per PERSON and not per contract,
  *   which 1151's own comment (`:62-65`) records as subsuming the write-time cross-contract check.
  *
- * PD-661's gate reads each record's intervals as
- * `COALESCE(<effective segments>, manual_in_at / manual_out_at)`
- * (`cross-contract-overlap-live.ts:100-127`). So after the cut-over:
+ * PD-661's old reader combined effective segments with scalar attendance-record clocks. WS-G
+ * removes that reader and its whole-run money gates. The segment constraint now owns overlap
+ * prevention, while late device evidence uses R7's held `segment_conflict` path.
  *
  *   · the first branch cannot hold an overlap — the database refuses to store one;
  *   · the second branch needs a record with NO effective segment, and there is no such record in
@@ -74,8 +73,8 @@ import { ownerPool } from '../../setup.js'
  * | a decision-only resolution is refused, an override cannot unblock the close | `gates/inout/conflict-money.spec.ts:294` |
  * | resolution releases the gates                      | both of the above rerun/resolve halves, and the release below |
  *
- * PD-661's own code is removed in WS-G. Until then it is defence in depth over a state no
- * environment has.
+ * PD-661's whole-run money gate has been removed; the witnesses below exercise the reachable
+ * segment and person-scoped R7 behavior.
  */
 
 const HOUR = 3600
@@ -160,14 +159,14 @@ describe('PD-673 · one person, two contracts, one day — the interval law on r
 
     // The instants are STATED, not derived: this witness is about the overlap law, and a derived
     // window would be the fixture's convention sliding the day to suit itself.
-    const morning = await seedAttendanceRecordFixture({
+    await seedAttendanceRecordFixture({
       employmentContractId: contractA.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
       payableSeconds: 4 * HOUR,
       segments: [{ inAt: `${ENTRY_DATE}T08:00:00+03:00`, outAt: `${ENTRY_DATE}T12:00:00+03:00` }],
     })
-    const afternoon = await seedAttendanceRecordFixture({
+    await seedAttendanceRecordFixture({
       employmentContractId: contractB.id,
       departmentId: org.openDepartmentId,
       entryDate: ENTRY_DATE,
@@ -209,25 +208,6 @@ describe('PD-673 · one person, two contracts, one day — the interval law on r
     expect(day.statutory_basic_seconds).toBe(8 * HOUR)
     expect(day.statutory_overtime_seconds, 'an 8-hour day has no statutory overtime').toBe(0)
 
-    // And the gate itself, asked directly through its own reader, on the real data.
-    const legalEntityId = org.legalEntityId
-    const live = await liveCrossContractOverlap(ownerPool(), legalEntityId, person.id, ENTRY_DATE)
-    expect(live.has_positive_overlap, 'two contracts on one day is ordinary, not an overlap').toBe(false)
-    expect(live.overlap_seconds).toBe(0)
-    expect(live.interval_union_seconds, 'the union is read off the SEGMENTS, and is 8 hours').toBe(8 * HOUR)
-    expect(
-      live.employment_contract_ids.toSorted(),
-      'both contracts contribute — the reader saw the day whole',
-    ).toEqual([contractA.id, contractB.id].toSorted())
-
-    const blocks = await readCrossContractOverlapBlocksForRecords(
-      ownerPool(), legalEntityId, [morning.id, afternoon.id],
-    )
-    expect(
-      blocks,
-      'a legal split shift must not open a money blocker. If this fails, the gate is still ' +
-        'reading something post-cut-over that cannot overlap',
-    ).toEqual([])
   })
 })
 
@@ -301,34 +281,7 @@ describe('PD-673 R7 · the reachable overlap is HELD with a critical segment_con
         'person-scoped halt (§15.4), and this is the assertion that keeps the two apart',
     ).toEqual([])
 
-    // Now ask PD-661 directly, through its own reader, about the day that really exists.
-    const { rows: meta } = await ownerPool().query<{ id: string; legal_entity_id: string }>(
-      `SELECT ar.id, ec.legal_entity_id
-         FROM attendance_record ar
-         JOIN employment_contract ec ON ec.id = ar.employment_contract_id
-        WHERE ar.person_id = $1 AND ar.employment_contract_id = $2 AND ar.entry_date = $3::date`,
-      [world.personId, world.contractId, ENTRY_DATE],
-    )
-    expect(meta, 'the attended day must have a record for the gate to read').toHaveLength(1)
-
-    const live = await liveCrossContractOverlap(ownerPool(), meta[0]!.legal_entity_id, world.personId, ENTRY_DATE)
-    expect(
-      live.has_positive_overlap,
-      'the two hours of shared evidence are HELD, and a held pair is not effective — so PD-661 ' +
-        'sees one clean day. It has to: §12.0 adds segment_conflict to the OTHER detectors on ' +
-        'purpose, never to this one',
-    ).toBe(false)
-    expect(live.overlap_seconds).toBe(0)
-    expect(live.interval_union_seconds, 'PD-661 reads the 4 typed hours, not the 4 device ones').toBe(4 * HOUR)
-
-    const blocks = await readCrossContractOverlapBlocksForRecords(
-      ownerPool(), meta[0]!.legal_entity_id, [meta[0]!.id],
-    )
-    expect(
-      blocks,
-      'the money gate must not open on a day the conflict path already holds — otherwise §15.4 ' +
-        'and PD-661 would both block, twice, for one overlap',
-    ).toEqual([])
+    expect(effective[0]?.duration_seconds).toBe(4 * HOUR)
   })
 })
 
@@ -377,6 +330,10 @@ describe('PD-673 R7 §15.4 · the block belongs to the contested department-mont
     const neighbour = await seedAccountingPeriodFixture({
       departmentId: otherOrg.openDepartmentId, yearMonth: PERIOD, status: 'open',
     })
+    const periodIds = new Map([
+      [world.departmentId, contested.id],
+      [otherOrg.openDepartmentId, neighbour.id],
+    ])
 
     const legalEntityId = otherOrg.legalEntityId
     const record = await recordFacts(
@@ -391,9 +348,10 @@ describe('PD-673 R7 §15.4 · the block belongs to the contested department-mont
         'proves nothing about a run',
     ).toBe(legalEntityId)
 
-    const blockersFor = (departmentId: string) => collectBlockers(ownerPool(), {
+    const blockersFor = (departmentId: string) => withTransaction((tx) => collectBlockers(tx, {
+      id: periodIds.get(departmentId) ?? null,
       legal_entity_id: legalEntityId, department_id: departmentId, year_month: PERIOD,
-    })
+    }))
     const neighbourId = otherOrg.openDepartmentId
 
     const contestedBefore = (await blockersFor(world.departmentId)).map((b) => b.queue_item_id)
@@ -572,13 +530,6 @@ describe('PD-673 · the scenarios that survive the cut-over, on segments', () =>
       'a legitimate multi-contract day raises no review item of any kind — PD-661’s scenarios ' +
         'were the only thing that ever put one here',
     ).toEqual([])
-    const live = await liveCrossContractOverlap(ownerPool(), org.legalEntityId, person.id, ENTRY_DATE)
-    expect(live.has_positive_overlap).toBe(false)
-    expect(
-      await readCrossContractOverlapBlocksForRecords(
-        ownerPool(), org.legalEntityId, [recordA.id, recordB.id],
-      ),
-    ).toEqual([])
   })
 
   // The old table's one surviving unit, kept verbatim in substance: the interval arithmetic is
@@ -711,11 +662,13 @@ describe('PD-673 R7 · a cross-midnight device arrival lands on ONE entry_date, 
     const period = await seedAccountingPeriodFixture({
       departmentId: world.departmentId, yearMonth: PERIOD, status: 'open',
     })
-    const blockers = (await collectBlockers(ownerPool(), {
-      legal_entity_id: await legalEntityOfContract(world.contractId),
+    const legalEntityId = await legalEntityOfContract(world.contractId)
+    const blockers = (await withTransaction((tx) => collectBlockers(tx, {
+      id: period.id,
+      legal_entity_id: legalEntityId,
       department_id: world.departmentId,
       year_month: PERIOD,
-    })).map((b) => b.queue_item_id)
+    }))).map((b) => b.queue_item_id)
     expect(
       blockers,
       '§15.4 — the conflict blocks the department-month holding the contested day',
@@ -875,15 +828,19 @@ describe('PD-673 R7 §15.4 · the block follows the CONFLICT, not the person —
       segments: [{ inAt: `${ENTRY_DATE}T12:00:00+03:00`, outAt: `${ENTRY_DATE}T16:00:00+03:00` }],
     })
 
+    const periodIds = new Map<string, string>()
     for (const departmentId of [world.departmentId, orgY.openDepartmentId]) {
-      await seedAccountingPeriodFixture({ departmentId, yearMonth: PERIOD, status: 'open' })
+      const row = await seedAccountingPeriodFixture({ departmentId, yearMonth: PERIOD, status: 'open' })
+      periodIds.set(departmentId, row.id)
     }
-    await seedAccountingPeriodFixture({
+    const zPeriod = await seedAccountingPeriodFixture({
       departmentId: orgZ.openDepartmentId, yearMonth: PERIOD, status: 'open',
     })
-    const blockersFor = (departmentId: string) => collectBlockers(ownerPool(), {
+    periodIds.set(orgZ.openDepartmentId, zPeriod.id)
+    const blockersFor = (departmentId: string) => withTransaction((tx) => collectBlockers(tx, {
+      id: periodIds.get(departmentId) ?? null,
       legal_entity_id: legalEntityId, department_id: departmentId, year_month: PERIOD,
-    }).then((list) => list.map((b) => b.queue_item_id))
+    })).then((list) => list.map((b) => b.queue_item_id))
 
     expect(
       await blockersFor(world.departmentId),

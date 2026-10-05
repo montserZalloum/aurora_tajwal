@@ -412,8 +412,7 @@ function completedChangeEvent() {
   const snapshot = (payableSeconds: number) => ({
     attendance_record_id: '01RECORD000000000000T2DIFF1', person_id: '01PERSON000000000000T2DIFF1', person_name_ar: 'العامل سامر',
     employment_contract_id: '01CONTRACT00000000000T2DIFF1', payable_seconds: payableSeconds, actual_seconds: payableSeconds,
-    manual_in_at: null, manual_out_at: null, first_in_at: null, last_out_at: null, times_unknown: false,
-    out_of_roster: false, out_of_roster_accepted_by: null, out_of_roster_accepted_at: null, day_kind: null,
+    first_in_at: null, last_out_at: null, out_of_roster: false, out_of_roster_accepted_by: null, out_of_roster_accepted_at: null, day_kind: null,
     classification_source: null, roster_seconds: null, ph_allowance_seconds: null, standard_day_applied: null,
     qualifies_as_worked_day: null, basic_seconds: payableSeconds, overtime_seconds: 0, rest_day_seconds: 0,
     holiday_seconds: 0, authorised_overtime_seconds: 0, unauthorised_overtime_seconds: 0,
@@ -502,7 +501,6 @@ function gridFromSeed(dept: string, year: number, month: number): GridResponse {
       record_id: d.hours === null ? null : `REC-${row.contractId}-${d.day}`,
       version: d.hours === null ? null : 1,
       suggested_hours: null,
-      times_unknown: false,
       midnight_split: null,
       note: null,
     }})

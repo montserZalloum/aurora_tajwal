@@ -129,7 +129,7 @@ export async function resetAttendanceApprovalState(): Promise<void> {
   const client = await ownerPool().connect()
   try {
     await client.query('BEGIN')
-    // F-3/PD-660: tajwal.closed_period_write is transaction-local and is set ONLY by this dev/QA approval-state reset.
+    // F-3/PD-660: tajwal.closed_period_write is transaction-local for this dev/QA approval-state reset.
     await client.query(`SELECT set_config('tajwal.closed_period_write', 'on', true)`)
     await client.query(`DELETE FROM approval_sheet_snapshot`)
     await client.query(`DELETE FROM approval_instance_event`)

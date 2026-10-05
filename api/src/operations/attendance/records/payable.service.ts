@@ -51,6 +51,7 @@ type RecordRow = {
   entryDate: string
   deviceSeconds: number
   payableSeconds: number
+  voidedByReattribution: boolean
   outOfRoster: boolean
   outOfRosterAcceptedBy: string | null
   outOfRosterAcceptedAt: string | null
@@ -87,6 +88,7 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
     entry_date: string
     device_seconds: number
     payable_seconds: number
+    voided_by_reattribution: boolean
     out_of_roster: boolean
     out_of_roster_accepted_by: string | null
     out_of_roster_accepted_at: Date | null
@@ -97,6 +99,7 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
             ec.site_id, ec.department_id, ec.job_title_id, ec.grade_id, ec.contract_type_id,
             ec.attendance_type,
             ar.entry_date::text AS entry_date, ar.device_seconds, ar.payable_seconds,
+            ar.voided_by_reattribution,
             ar.out_of_roster, ar.out_of_roster_accepted_by, ar.out_of_roster_accepted_at,
             EXISTS (
               SELECT 1
@@ -107,7 +110,7 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
                  AND ds.department_id = ar.department_id
                  AND ds.sheet_date = ar.entry_date
             ) AS has_live_approval_instance,
-            COALESCE(pp.in_at, ar.manual_in_at) AS in_at
+            pp.in_at AS in_at
        FROM attendance_record ar
        JOIN employment_contract ec ON ec.id = ar.employment_contract_id
        LEFT JOIN LATERAL (
@@ -135,6 +138,7 @@ async function loadRecord(tx: Tx, recordId: string): Promise<RecordRow> {
     entryDate: row.entry_date,
     deviceSeconds: row.device_seconds,
     payableSeconds: row.payable_seconds,
+    voidedByReattribution: row.voided_by_reattribution,
     outOfRoster: row.out_of_roster,
     outOfRosterAcceptedBy: row.out_of_roster_accepted_by,
     outOfRosterAcceptedAt: row.out_of_roster_accepted_at ? row.out_of_roster_accepted_at.toISOString() : null,
@@ -288,12 +292,15 @@ export function createPayableService(): PayableService {
         }
 
         // Grace: automatic, written only when late-within-grace (PD-201/PD-202).
-        await maybeWriteGrace(tx, record, subject)
+        // A PD-619/R10 shell retains an attendance_record id for R1 and history only. Its
+        // prior adjustment rows stay as evidence, but they cannot create payable time after
+        // the last effective segment has moved away.
+        if (!record.voidedByReattribution) await maybeWriteGrace(tx, record, subject)
 
         // Step 3: the fold. spec.md:354 — base := base − adj.from_seconds + adj.to_seconds,
         // over the record's adjustments in (at, seq) order. Read off the row; T08 encodes no
         // belief about what from_seconds/to_seconds mean beyond that (PD-203).
-        const adjustmentRows = await loadAdjustments(tx, recordId)
+        const adjustmentRows = record.voidedByReattribution ? [] : await loadAdjustments(tx, recordId)
         let runningBase = roundedTo
         // M2/F12: the FIRST adjustment whose fold takes the base negative — named in the
         // refusal below so an operator does not have to re-derive which row did it. A plain

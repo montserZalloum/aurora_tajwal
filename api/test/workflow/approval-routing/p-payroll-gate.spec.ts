@@ -33,6 +33,7 @@ import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import { seedRoutingWorld } from './fixtures.js'
 import { seedPermissions } from '../../../db/seed/access-control.js'
+import type { Pool } from 'pg'
 
 const PERIOD = '2026-09'
 const HOURS = 8 * 60 * 60
@@ -58,7 +59,7 @@ const HOURS = 8 * 60 * 60
  * exclusion constraint (1151) would refuse an overlapping one. Extending an existing segment
  * is the one «the day changed» that is legal all the way to COMMIT.
  */
-async function moveSegmentOut(db: { query: (sql: string, values?: unknown[]) => Promise<unknown> }, recordId: string): Promise<void> {
+async function moveSegmentOut(db: Pool, recordId: string): Promise<void> {
   const { rowCount } = await db.query(
     `UPDATE punch_pair
         SET out_at = out_at + interval '1 hour',

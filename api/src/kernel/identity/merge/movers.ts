@@ -4,6 +4,7 @@ import { createAuditWriter } from '../../audit/index.js'
 import type { ScopeContext } from '../../iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { buildPersonDayClassificationService } from '../../../operations/classification/person-day.js'
+import { recomputeReattributionShell } from '../../../operations/attendance/records/reattribution-shell.js'
 import {
   liveCrossContractOverlap,
   liveCrossContractOverlapEvidence,
@@ -499,7 +500,22 @@ const PERSON_DAY_COLLISION_SQL = `
      AND s.superseded_at IS NULL
    WHERE m.person_id = $1
      AND m.superseded_at IS NULL
+     AND m.id <> ALL($3::text[])
+     AND s.id <> ALL($3::text[])
    ORDER BY m.entry_date
+`
+
+const FROZEN_PERSON_DAY_IDS_SQL = `
+  SELECT DISTINCT pdc.id
+    FROM person_day_classification pdc
+    CROSS JOIN LATERAL unnest(pdc.contributing_contract_ids) AS contribution(contract_id)
+    JOIN employment_contract ec
+      ON ec.id = contribution.contract_id AND ec.legal_entity_id = pdc.legal_entity_id
+    JOIN accounting_period ap
+      ON ap.department_id = ec.department_id AND ap.legal_entity_id = ec.legal_entity_id
+     AND trim(ap.year_month) = to_char(pdc.entry_date, 'YYYY-MM')
+   WHERE pdc.person_id = ANY($1::text[]) AND pdc.superseded_at IS NULL
+     AND ap.status IN ('proposed', 'closed')
 `
 
 type PersonDayCollision = {
@@ -581,10 +597,8 @@ function irreconcilableBoundConflict(
  *     not something a merge may pick between. `preview` reports it and `move` refuses with
  *     `MergeConflict` BEFORE any write, so nothing is repointed or superseded.
  *
- * The combined row's `concurrency_check_kind` is `day_sum_only` UNCONDITIONALLY, even when
- * both originals were `time_overlap`: the merge sums two already-aggregated person-day rows
- * and never re-evaluates the underlying punch intervals, so claiming a `time_overlap` check
- * would be a stored fact nobody performed (PRD §5.4.5).
+ * Frozen current rows are left untouched. Mutable collisions are combined and reclassified
+ * through the shared writer before commit, so only those rows stage a `time_overlap` result.
  */
 const personDayMover: Mover = {
   entity: 'person_day_classifications',
@@ -592,15 +606,21 @@ const personDayMover: Mover = {
   personColumns: ['person_id'],
 
   async preview(mergedPersonId, survivorPersonId): Promise<MoverPreview> {
+    const { rows: frozenRows } = await appPool().query<{ id: string }>(FROZEN_PERSON_DAY_IDS_SQL, [
+      [mergedPersonId, survivorPersonId],
+    ])
+    const frozenIds = frozenRows.map((row) => row.id)
     const [{ rows: mergedRows }, { rows: collisions }] = await Promise.all([
       appPool().query<{ entry_date: string }>(
         `SELECT entry_date FROM person_day_classification
-          WHERE person_id = $1 AND superseded_at IS NULL ORDER BY entry_date`,
-        [mergedPersonId],
+          WHERE person_id = $1 AND superseded_at IS NULL AND id <> ALL($2::text[])
+          ORDER BY entry_date`,
+        [mergedPersonId, frozenIds],
       ),
       appPool().query<PersonDayCollision>(PERSON_DAY_COLLISION_SQL, [
         mergedPersonId,
         survivorPersonId,
+        frozenIds,
       ]),
     ])
 
@@ -628,6 +648,10 @@ const personDayMover: Mover = {
   },
 
   async move(mergedPersonId, survivorPersonId, tx, ctx): Promise<number> {
+    const { rows: frozenRows } = await tx.query<{ id: string }>(FROZEN_PERSON_DAY_IDS_SQL, [
+      [mergedPersonId, survivorPersonId],
+    ])
+    const frozenIds = frozenRows.map((row) => row.id)
     // 0. Read the collisions FIRST and refuse an irreconcilable one before any write, so a
     //    refusal leaves every row exactly where it was. The read is stable: the repoint in
     //    step 1 only affects rows with no survivor counterpart, and this query is filtered
@@ -635,6 +659,7 @@ const personDayMover: Mover = {
     const { rows: collisions } = await tx.query<PersonDayCollision>(PERSON_DAY_COLLISION_SQL, [
       mergedPersonId,
       survivorPersonId,
+      frozenIds,
     ])
     const irreconcilable = collisions.filter(differingBound)
     if (irreconcilable.length > 0) {
@@ -645,8 +670,9 @@ const personDayMover: Mover = {
       `SELECT legal_entity_id, to_char(entry_date, 'YYYY-MM-DD') AS entry_date
          FROM person_day_classification
         WHERE person_id = ANY($1::text[]) AND superseded_at IS NULL
+          AND id <> ALL($2::text[])
         ORDER BY legal_entity_id, entry_date`,
-      [[mergedPersonId, survivorPersonId]],
+      [[mergedPersonId, survivorPersonId], frozenIds],
     )
 
     // 1. Repoint every current merged row the survivor does not already hold for that day.
@@ -655,13 +681,14 @@ const personDayMover: Mover = {
           SET person_id = $2
         WHERE m.person_id = $1
           AND m.superseded_at IS NULL
+          AND m.id <> ALL($3::text[])
           AND NOT EXISTS (
             SELECT 1 FROM person_day_classification s
              WHERE s.legal_entity_id = m.legal_entity_id
                AND s.person_id = $2
                AND s.entry_date = m.entry_date
                AND s.superseded_at IS NULL)`,
-      [mergedPersonId, survivorPersonId],
+      [mergedPersonId, survivorPersonId, frozenIds],
     )
 
     // 2. Combine each same-bound collision into one current row and supersede both originals.
@@ -703,8 +730,8 @@ const personDayMover: Mover = {
           overtime,
           collision.survivor_contracts + collision.merged_contracts,
           contributing,
-          // NEVER `time_overlap`: the merge does not re-evaluate punch intervals.
-          'day_sum_only',
+          // Frozen rows were excluded before writes; mutable days are reclassified below before commit.
+          'time_overlap',
           total > SIXTEEN_HOURS,
           total > TWENTY_FOUR_HOURS,
           collision.survivor_bound,
@@ -737,6 +764,18 @@ async function reclassifyMergedPersonDays(
       dates.add(new Date(center + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
     }
     candidateDatesByEntity.set(affected.legal_entity_id, dates)
+  }
+
+  // Phase 3 has already moved both attendance_record and punch_pair. Refresh the retained-shell
+  // flag on the final identity so a merge cannot leave a stale flag after those two movers.
+  for (const [legalEntityId, dates] of candidateDatesByEntity) {
+    const { rows } = await tx.query<{ id: string }>(
+      `SELECT id FROM attendance_record
+        WHERE legal_entity_id = $1 AND person_id = $2 AND entry_date = ANY($3::date[])
+        ORDER BY entry_date, id`,
+      [legalEntityId, survivorPersonId, [...dates]],
+    )
+    for (const row of rows) await recomputeReattributionShell(tx, row.id)
   }
 
   const classifier = buildPersonDayClassificationService()

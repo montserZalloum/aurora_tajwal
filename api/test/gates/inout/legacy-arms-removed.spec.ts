@@ -109,8 +109,7 @@ describe('WS-F · PD-673 R4 — the hours-only write arms are refused', () => {
     expect(res.status, res.text).toBeLessThan(300)
     const record = await readRecord(ownerPool(), world.contractId, DAY)
     expect(record, 'the segment arm is how a day is written now').toBeDefined()
-    // R4: `times_unknown` is never set true by a product path again.
-    expect(record!.times_unknown).toBe(false)
+    expect(record!.device_seconds).toBe(9 * 3600)
   })
 
   it('PUT /attendance/{id} refuses a `to_seconds` body and writes nothing', async () => {
@@ -161,6 +160,14 @@ describe('WS-F · PD-673 R4 — the hours-only write arms are refused', () => {
     })
     expect(created.status, created.text).toBeLessThan(300)
     const before = await readRecord(ownerPool(), world.contractId, DAY)
+    const beforeSegments = await ownerPool().query<{ id: string; in_at: string; out_at: string | null }>(
+      `SELECT id, in_at::text AS in_at, out_at::text AS out_at
+         FROM punch_pair
+        WHERE employment_contract_id = $1 AND entry_date = $2::date
+          AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL
+        ORDER BY in_at`,
+      [world.contractId, DAY],
+    )
     const version = await currentVersion(before!.id)
 
     const res = await agent.put(`/api/attendance/${before!.id}`).send({
@@ -175,9 +182,16 @@ describe('WS-F · PD-673 R4 — the hours-only write arms are refused', () => {
 
     expect(res.status, res.text).toBe(422)
     const after = await readRecord(ownerPool(), world.contractId, DAY)
-    // The clock did not move: a retired kind is refused before it can re-time anything.
-    expect(after!.manual_in_at).toEqual(before!.manual_in_at)
-    expect(after!.manual_out_at).toEqual(before!.manual_out_at)
+    expect(after!.device_seconds).toBe(before!.device_seconds)
+    const afterSegments = await ownerPool().query<{ id: string; in_at: string; out_at: string | null }>(
+      `SELECT id, in_at::text AS in_at, out_at::text AS out_at
+         FROM punch_pair
+        WHERE employment_contract_id = $1 AND entry_date = $2::date
+          AND superseded_by_pair_id IS NULL AND held_by_item_id IS NULL
+        ORDER BY in_at`,
+      [world.contractId, DAY],
+    )
+    expect(afterSegments.rows).toEqual(beforeSegments.rows)
   })
 
   it('a segment edit records accepted_by and accepted_at — 1150 requires them after the cut-over', async () => {

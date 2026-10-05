@@ -59,11 +59,8 @@ function changeSnapshot(row: SheetSnapshotRow | null): DailySheetChangeSnapshot 
     employment_contract_id: row.employment_contract_id,
     payable_seconds: row.payable_seconds,
     actual_seconds: row.actual_seconds,
-    manual_in_at: instant(row.manual_in_at),
-    manual_out_at: instant(row.manual_out_at),
     first_in_at: instant(row.first_in_at),
     last_out_at: instant(row.last_out_at),
-    times_unknown: row.times_unknown,
     out_of_roster: row.out_of_roster,
     out_of_roster_accepted_by: row.out_of_roster_accepted_by,
     out_of_roster_accepted_at: instant(row.out_of_roster_accepted_at),
@@ -738,7 +735,8 @@ async function sheetHours(tx: Tx, sheet: DailySheetContext): Promise<number> {
   const { rows } = await tx.query<{ seconds: number }>(
     `SELECT COALESCE(sum(payable_seconds), 0)::int AS seconds
       FROM attendance_record
-      WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+      WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date
+        AND NOT voided_by_reattribution`,
     [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date],
   )
   return Number(rows[0]?.seconds ?? 0)
@@ -957,7 +955,8 @@ async function dailySheetBatchExpectedCount(
        FROM approval_instance ai
        JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
        JOIN attendance_record ar ON ar.legal_entity_id = ds.legal_entity_id
-        AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+         AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+         AND NOT ar.voided_by_reattribution
       WHERE ai.legal_entity_id = $1 AND ai.current_station_id = $2
         AND ai.state IN ('at_station', 'returned') AND ds.department_id = $3
         AND ds.sheet_date >= $4::date AND ds.sheet_date <= $5::date
@@ -1753,7 +1752,8 @@ export function createPgApprovalService(): ApprovalService {
         const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
         const { rows: versionRows } = await tx.query<{ id: string; version: number }>(
           `SELECT id, version FROM attendance_record
-            WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
+            WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date
+              AND NOT voided_by_reattribution`,
           [sheet.legal_entity_id, sheet.department_id, sheet.sheet_date],
         )
         const versions = new Map(versionRows.map((row) => [row.id, row.version]))
@@ -2013,11 +2013,8 @@ export function createPgApprovalService(): ApprovalService {
           person_name_ar: row.person_name_ar,
           employment_contract_id: row.employment_contract_id,
           payable_seconds: row.payable_seconds,
-          manual_in_at: row.manual_in_at ? new Date(row.manual_in_at).toISOString() : null,
-          manual_out_at: row.manual_out_at ? new Date(row.manual_out_at).toISOString() : null,
           first_in_at: row.first_in_at ? new Date(row.first_in_at).toISOString() : null,
           last_out_at: row.last_out_at ? new Date(row.last_out_at).toISOString() : null,
-          times_unknown: row.times_unknown,
           out_of_roster: row.out_of_roster,
           out_of_roster_accepted: row.out_of_roster_accepted_by !== null,
           day_kind: row.day_kind,
@@ -2119,6 +2116,7 @@ export function createPgApprovalService(): ApprovalService {
                   WHERE flag_record.legal_entity_id = ai.legal_entity_id
                     AND flag_record.department_id = ds.department_id
                     AND flag_record.entry_date = ds.sheet_date
+                    AND NOT flag_record.voided_by_reattribution
                     AND (
                       EXISTS (SELECT 1 FROM approval_subject_flag flag
                                WHERE flag.attendance_record_id = flag_record.id)
@@ -2214,6 +2212,7 @@ export function createPgApprovalService(): ApprovalService {
                FROM attendance_record ar
               WHERE ar.legal_entity_id = ai.legal_entity_id
                 AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+                AND NOT ar.voided_by_reattribution
            ) worker_stats ON true
           WHERE ai.legal_entity_id = $1 AND ai.state IN ('at_station', 'returned')
             AND ($2::text IS NULL OR c.id = $2)
@@ -2306,6 +2305,7 @@ export function createPgApprovalService(): ApprovalService {
              JOIN attendance_record ar
                ON ar.legal_entity_id = ds.legal_entity_id
               AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+              AND NOT ar.voided_by_reattribution
             WHERE ds.id = ANY($1::text[])
             ORDER BY ds.id, ar.employment_contract_id, ar.id`,
           [sheetIds],
@@ -2435,11 +2435,8 @@ export function createPgApprovalService(): ApprovalService {
             person_name_ar: worker.person_name_ar,
             employment_contract_id: worker.employment_contract_id,
             payable_seconds: worker.payable_seconds,
-            manual_in_at: worker.manual_in_at ? new Date(worker.manual_in_at).toISOString() : null,
-            manual_out_at: worker.manual_out_at ? new Date(worker.manual_out_at).toISOString() : null,
             first_in_at: worker.first_in_at ? new Date(worker.first_in_at).toISOString() : null,
             last_out_at: worker.last_out_at ? new Date(worker.last_out_at).toISOString() : null,
-            times_unknown: worker.times_unknown,
             out_of_roster: worker.out_of_roster,
             out_of_roster_accepted: worker.out_of_roster_accepted_by !== null,
             day_kind: worker.day_kind,

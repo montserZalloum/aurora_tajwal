@@ -76,16 +76,14 @@ type RecordRow = {
   device_seconds: number
   /**
    * R8's BASE: the day's EFFECTIVE SEGMENT SECONDS, summed the way every reader sums them.
-   * NOT `device_seconds` — on a row whose clocks are legacy totals (`times_unknown`, WS-C1)
-   * the two disagree, and a paste that chose `discretion` vs `approved_reduction` on the
-   * stored column while `postAdjustment` measures on the segments would post a reduction the
-   * adjustment refuses, or a raise it measures from the wrong zero. One base, both sides.
+   * The same segment sum is used by `postAdjustment` when it validates a correction.
    */
   segment_seconds: number
+  segment_count: number
+  segment_in_at: Date | null
+  segment_out_at: Date | null
   source_flag: SourceFlag
   version: number
-  manual_in_at: Date | null
-  manual_out_at: Date | null
 }
 
 /** One classified cell, kept richer than the wire `PasteDiffRow` — `afterSeconds`,
@@ -233,11 +231,9 @@ type Classified = {
    */
   segments: SegmentInput[] | null
   /**
-   * A BARE NUMBER on a day with no record (PD-673, R8): refused with «أدخل الدخول والخروج».
-   * The old path wrote a `times_unknown` record of N seconds. PD-12 is binding — manual entry
-   * is from-to, never total hours — so a number on a blank day has no clocks to write, and
-   * inventing them is how a 7 turned into an 07:00-14:00 the day never worked. Set here, acted
-   * on in `apply` by never writing the cell at all.
+   * A bare number on a day with no record (PD-673, R8) is refused with «أدخل الدخول والخروج».
+   * Manual attendance requires the actual IN→OUT segments, so a number on a blank day has no
+   * clocks to write. Set here, acted on in `apply` by never writing the cell at all.
    */
   numericNeedsClocks: boolean
 }
@@ -267,8 +263,9 @@ function classifyCell(
   entryDate: string,
   beforeSeconds: number | null,
   deviceSeconds: number | null,
-  recordManualInAt: Date | null,
-  recordManualOutAt: Date | null,
+  recordSegmentCount: number,
+  recordSegmentInAt: Date | null,
+  recordSegmentOutAt: Date | null,
   locked: boolean,
 ): Classified {
   if (locked) {
@@ -326,9 +323,9 @@ function classifyCell(
     // ignore the dialog. A SINGLE segment keeps the stricter old test (ends AND total), which
     // is what makes a re-paste of the identical cell `same` rather than a no-op `change`.
     if (segments.length === 1) {
-      const sameInAt = recordManualInAt !== null && recordManualInAt.getTime() === Date.parse(composeFromTo(entryDate, first.in_at, first.out_at).inAt)
-      const sameOutAt = recordManualOutAt !== null && recordManualOutAt.getTime() === Date.parse(composeFromTo(entryDate, first.in_at, first.out_at).outAt)
-      if (totalSeconds === beforeSeconds && sameInAt && sameOutAt) {
+      const sameInAt = recordSegmentInAt !== null && recordSegmentInAt.getTime() === Date.parse(composeFromTo(entryDate, first.in_at, first.out_at).inAt)
+      const sameOutAt = recordSegmentOutAt !== null && recordSegmentOutAt.getTime() === Date.parse(composeFromTo(entryDate, first.in_at, first.out_at).outAt)
+      if (totalSeconds === beforeSeconds && recordSegmentCount === 1 && sameInAt && sameOutAt) {
         return {
           status: 'same', after: null, afterSeconds: null, note: null,
           parsedInAt: first.in_at, parsedOutAt: first.out_at,
@@ -394,8 +391,8 @@ function classifyCell(
   // adjustment the R8 rules measure — a raise above the day's effective segment seconds is a
   // `discretion` (ceiling + note), a number below it is an `approved_reduction`. On a day with
   // NO record there is no base to measure against and nothing to reduce, so the cell is REFUSED
-  // with «أدخل الدخول والخروج»: the old path wrote a `times_unknown` record of N seconds, and
-  // PD-12 is binding that manual entry is from-to, never total hours.
+  // with «أدخل الدخول والخروج»: attendance writes carry segment clocks, while hours edits
+  // apply only to an existing segment-backed day.
   if (beforeSeconds === null) {
     return {
       status: 'invalid',
@@ -466,13 +463,31 @@ async function readRecordsAndSheets(
     {
       text: `
         SELECT r.employment_contract_id, r.entry_date::text AS entry_date, r.id, r.payable_seconds,
-               r.device_seconds, r.source_flag, r.version, r.manual_in_at, r.manual_out_at,
+               r.device_seconds, r.source_flag, r.version,
                (SELECT COALESCE(SUM(p.duration_seconds), 0)::int
                   FROM punch_pair p
                  WHERE p.person_id = r.person_id
                    AND p.employment_contract_id = r.employment_contract_id
                    AND p.entry_date = r.entry_date
-                   AND ${effectiveSegmentPredicateForDay('p')}) AS segment_seconds
+                   AND ${effectiveSegmentPredicateForDay('p')}) AS segment_seconds,
+               (SELECT COUNT(*)::int
+                  FROM punch_pair p
+                 WHERE p.person_id = r.person_id
+                   AND p.employment_contract_id = r.employment_contract_id
+                   AND p.entry_date = r.entry_date
+                   AND ${effectiveSegmentPredicateForDay('p')}) AS segment_count,
+               (SELECT MIN(p.in_at)
+                  FROM punch_pair p
+                 WHERE p.person_id = r.person_id
+                   AND p.employment_contract_id = r.employment_contract_id
+                   AND p.entry_date = r.entry_date
+                   AND ${effectiveSegmentPredicateForDay('p')}) AS segment_in_at,
+               (SELECT MAX(p.out_at)
+                  FROM punch_pair p
+                 WHERE p.person_id = r.person_id
+                   AND p.employment_contract_id = r.employment_contract_id
+                   AND p.entry_date = r.entry_date
+                   AND ${effectiveSegmentPredicateForDay('p')}) AS segment_out_at
           FROM attendance_record r
          WHERE r.employment_contract_id = ANY($1) AND r.entry_date = ANY($2::date[])
       `,
@@ -581,8 +596,9 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
         cell.date,
         beforeSeconds,
         deviceSeconds,
-        record?.manual_in_at ?? null,
-        record?.manual_out_at ?? null,
+        record?.segment_count ?? 0,
+        record?.segment_in_at ?? null,
+        record?.segment_out_at ?? null,
         locked,
       )
       let status = classified.status
@@ -787,6 +803,7 @@ async function writeSegmentsForDay(
       ctx,
       args.legalEntityId,
       args.scope,
+      { deferWriteHooks: true },
     )
     recordId = replaced.record.id
     payableSeconds = replaced.record.payable_seconds
@@ -901,8 +918,9 @@ async function apply(
         row.date,
         beforeSeconds,
         deviceSeconds,
-        record?.manual_in_at ?? null,
-        record?.manual_out_at ?? null,
+        record?.segment_count ?? 0,
+        record?.segment_in_at ?? null,
+        record?.segment_out_at ?? null,
         locked,
       )
       let status = classified.status

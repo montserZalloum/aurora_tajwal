@@ -42,15 +42,7 @@ export async function liveCrossContractOverlaps(
             person.name_ar AS person_name_ar, person.master_job_number AS job_no,
             COALESCE(dc.actual_seconds, ar.payable_seconds) AS payable_seconds,
             (COALESCE(ap.status, 'open') IN ('open', 'reopened')) AS period_is_mutable,
-            (ar.times_unknown OR COALESCE(pp.open_pair_count, 0) > 0 OR
-              (COALESCE(pp.pair_count, 0) = 0 AND
-                (ar.manual_in_at IS NULL OR ar.manual_out_at IS NULL))) AS times_unknown,
-            COALESCE(
-              pp.intervals,
-              CASE WHEN ar.manual_in_at IS NOT NULL AND ar.manual_out_at IS NOT NULL
-                THEN jsonb_build_array(jsonb_build_object('in_at', ar.manual_in_at, 'out_at', ar.manual_out_at))
-                ELSE '[]'::jsonb END
-            ) AS intervals
+            COALESCE(pp.intervals, '[]'::jsonb) AS intervals
        FROM touched
        JOIN attendance_record ar
          ON ar.legal_entity_id = $1 AND ar.person_id = touched.person_id
@@ -67,9 +59,7 @@ export async function liveCrossContractOverlaps(
          ON dc.attendance_record_id = ar.id AND dc.person_id = ar.person_id
         AND dc.legal_entity_id = ar.legal_entity_id
        LEFT JOIN LATERAL (
-         SELECT COUNT(*)::int AS pair_count,
-                COUNT(*) FILTER (WHERE p.out_at IS NULL)::int AS open_pair_count,
-                jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
+         SELECT jsonb_agg(jsonb_build_object('in_at', p.in_at, 'out_at', p.out_at)
                           ORDER BY p.in_at) FILTER (WHERE p.out_at IS NOT NULL) AS intervals
            FROM punch_pair p
           WHERE p.legal_entity_id = ar.legal_entity_id

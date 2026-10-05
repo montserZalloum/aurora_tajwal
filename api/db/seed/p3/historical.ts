@@ -38,17 +38,13 @@ import { SEED_ACTOR, attendanceRecordId, punchPairId } from './keys.js'
  *
  * EVIDENCE SHAPES, per `0300`/`0301`:
  *   - the crossing is a MANUAL punch pair (PD-12/PD-108): `pairing_method = 'manual'`,
- *     NULL event ids, real `in_at`/`out_at`, and the `attendance_record` carries
- *     `punch_pair_id` AND the two `manual_*_at` instants (`p3/month.ts`'s `pushManual()`
- *     shape, reused rather than reinvented);
+ *     NULL event ids, real `in_at`/`out_at`, and the `attendance_record` carries its
+ *     `punch_pair_id`;
  *   - **PD-673 R1/R4: THERE IS NO LONGER A TOTALS-ONLY SHAPE.** This file used to seed six of
- *     them (spec §8's «a day sum with no clock times, `times_unknown = true`, no pair») — the
- *     state R4 retires, whose old witness is a day state and not a record. They are gone rather
- *     than converted: a day that says «8 h, nobody says when» is the ambiguity the segment
- *     model exists to remove, so leaving a seedable version of it would teach a reader to
- *     expect it. Each such day is now a real segment with a real window, and
- *     `times_unknown` is written FALSE everywhere. `source_flag = 'يدوي'` throughout: these
- *     are a supervisor's imported tally, not a device read.
+ *     them (spec §8's «a day sum with no clock times, no pair») — the legacy state R4 retires.
+ *     They are gone rather than converted: a day that says «8 h, nobody says when» is the ambiguity the segment
+ *     model exists to remove. Each attended day is seeded as a real segment with a real window.
+ *     `source_flag = 'يدوي'` throughout: these are a supervisor's imported tally, not a device read.
  * `payable_seconds` is written with `tajwal.payable_recompute = on` declared once for the
  * whole transaction — PD-110's guard (0301) and 0301's own «option (b)» for a batch — the
  * same standing-in-for-the-payable-layer the month loader does, not a bypass.
@@ -123,11 +119,7 @@ async function loadContract(id: string): Promise<ContractRow> {
 
 /**
  * ONE ATTENDED DAY, as PD-673 R1 writes it: two instants, a derived length, and the record
- * behind it. There is no longer a `TotalsPlan` arm — a totals-only day is a
- * `times_unknown` row with no segment behind it, and R4 retires the whole state (its witness
- * is a day state, not a record). The six such rows this file used to seed are gone rather
- * than converted, because «worked 8 h, nobody says when» is precisely the ambiguity the model
- * removes; a seeded day that stays ambiguous teaches a reader to expect it.
+ * behind it. Every attendance record is paired with a complete segment.
  */
 type TimedPlan = {
   contract: ContractRow
@@ -192,7 +184,14 @@ function julyPlans(jpmc: ContractRow): TimedPlan[] {
 
 async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
   if (timed.length === 0) return
-  await ownerPool().query(
+  const client = await ownerPool().connect()
+  try {
+    await client.query('BEGIN')
+    // This deterministic QA fixture may seed May/July into cloned databases where those
+    // accounting periods have since closed. Keep the override transaction-local and
+    // limited to this explicit seed insert; service writes still meet the DB guard.
+    await client.query(`SELECT set_config('tajwal.closed_period_write', 'on', true)`)
+    await client.query(
     // `crosses_midnight` is GENERATED (0300) — never written. NULL event ids and NULL
     // `*_event_punched_at` are PD-12/PD-108's manual pair; `created_at` is `out_at`, the
     // instant the supervisor's typed out-time closes it.
@@ -231,6 +230,10 @@ async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
        FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[], $4::date[], $5::int[],
                    $6::text[], $7::text[])
             AS r(id, in_at, out_at, entry_date, duration_seconds, person_id, contract_id)
+     -- Avoid firing the BEFORE INSERT period guard for an existing deterministic row:
+     -- PostgreSQL runs BEFORE triggers before resolving ON CONFLICT. Re-seeding an
+     -- unchanged historical witness is a no-op even when its month has since closed.
+     WHERE NOT EXISTS (SELECT 1 FROM punch_pair existing WHERE existing.id = r.id)
      ON CONFLICT (id) DO NOTHING`,
     [
       timed.map((p) => punchPairId(p.contract.id, p.entryDate)),
@@ -241,17 +244,22 @@ async function insertPunchPairs(timed: readonly TimedPlan[]): Promise<void> {
       timed.map((p) => p.contract.personId),
       timed.map((p) => p.contract.id),
       SEED_ACTOR,
-    ],
-  )
+      ],
+    )
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<void> {
   if (timed.length === 0) return
 
-  // One shape, one statement. `times_unknown` is written FALSE and unconditionally (R4: the
-  // state is retired — its old witness is a day state, not a record), and `device_seconds` is
-  // the segment's own length (R3), where the old totals arm wrote a flat 0 beside a real
-  // payable number and no pair at all.
+  // One shape, one statement. The row points to its complete segment, and device seconds
+  // equal that segment's measured length.
   const ids = timed.map((p) => attendanceRecordId(p.contract.id, p.entryDate))
   const personIds = timed.map((p) => p.contract.personId)
   const contractIds = timed.map((p) => p.contract.id)
@@ -259,8 +267,6 @@ async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<voi
   const departmentIds = timed.map((p) => p.contract.departmentId)
   const entryDates = timed.map((p) => p.entryDate)
   const pairIds = timed.map((p) => punchPairId(p.contract.id, p.entryDate))
-  const manualInAts = timed.map((p) => p.inAt)
-  const manualOutAts = timed.map((p) => p.outAt)
   // The instant a person would have captured it: a manual entry closes at its own out-time.
   const capturedAts = timed.map((p) => p.outAt)
 
@@ -273,18 +279,16 @@ async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<voi
     await client.query(
       `INSERT INTO attendance_record
          (id, person_id, employment_contract_id, site_id, department_id, entry_date,
-          device_seconds, payable_seconds, source_flag, suggested_seconds, punch_pair_id,
-          manual_in_at, manual_out_at, times_unknown, captured_at, created_by, created_at,
+          device_seconds, payable_seconds, source_flag, punch_pair_id, captured_at, created_by, created_at,
           updated_at)
        SELECT r.id, r.person_id, r.contract_id, r.site_id, r.department_id, r.entry_date::date,
-              r.payable_seconds, r.payable_seconds, 'يدوي', NULL, r.punch_pair_id,
-              r.manual_in_at::timestamptz, r.manual_out_at::timestamptz, false,
-              r.captured_at::timestamptz, $12, r.captured_at::timestamptz,
+              r.payable_seconds, r.payable_seconds, 'يدوي', r.punch_pair_id,
+              r.captured_at::timestamptz, $10, r.captured_at::timestamptz,
               r.captured_at::timestamptz
          FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::date[],
-                     $7::int[], $8::text[], $9::timestamptz[], $10::timestamptz[], $11::timestamptz[])
+                     $7::int[], $8::text[], $9::timestamptz[])
               AS r(id, person_id, contract_id, site_id, department_id, entry_date,
-                   payable_seconds, punch_pair_id, manual_in_at, manual_out_at, captured_at)
+                   payable_seconds, punch_pair_id, captured_at)
        -- RE-012/0724, same reasoning as p3/month.ts's loader: a re-seed's row already
        -- exists, possibly in a month a later seed phase has since closed, and 0724's
        -- BEFORE INSERT guard fires per row before the ON CONFLICT clause is consulted.
@@ -301,8 +305,6 @@ async function insertAttendanceRecords(timed: readonly TimedPlan[]): Promise<voi
         entryDates,
         timed.map((p) => p.durationSeconds),
         pairIds,
-        manualInAts,
-        manualOutAts,
         capturedAts,
         SEED_ACTOR,
       ],

@@ -107,7 +107,13 @@ async function authorizeManualEdit(
   })
 }
 
-type ExistingRecordForKey = { id: string; personId: string; version: number; payableSeconds: number }
+type ExistingRecordForKey = {
+  id: string
+  personId: string
+  version: number
+  payableSeconds: number
+  voidedByReattribution: boolean
+}
 
 /**
  * `POST /attendance/manual`'s own pre-check (PD-208): an existing row on
@@ -123,14 +129,22 @@ async function selectExistingRecordForContractDay(
   entryDate: string,
   legalEntityId: string,
 ): Promise<ExistingRecordForKey | null> {
-  const { rows } = await tx.query<{ id: string; person_id: string; version: number; payable_seconds: number }>(
-    `SELECT id, person_id, version, payable_seconds
+  const { rows } = await tx.query<{
+    id: string; person_id: string; version: number; payable_seconds: number; voided_by_reattribution: boolean
+  }>(
+    `SELECT id, person_id, version, payable_seconds, voided_by_reattribution
        FROM attendance_record
       WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3`,
     [contractId, entryDate, legalEntityId],
   )
   const row = rows[0]
-  return row ? { id: row.id, personId: row.person_id, version: row.version, payableSeconds: row.payable_seconds } : null
+  return row ? {
+    id: row.id,
+    personId: row.person_id,
+    version: row.version,
+    payableSeconds: row.payable_seconds,
+    voidedByReattribution: row.voided_by_reattribution,
+  } : null
 }
 
 /**
@@ -161,11 +175,7 @@ type FullRecordDbRow = {
   out_of_roster: boolean
   out_of_roster_accepted_by: string | null
   out_of_roster_accepted_at: Date | null
-  suggested_seconds: number | null
   punch_pair_id: string | null
-  manual_in_at: Date | null
-  manual_out_at: Date | null
-  times_unknown: boolean
   captured_at: Date
   synced_at: Date | null
   captured_offline: boolean
@@ -185,8 +195,8 @@ const FULL_RECORD_SELECT = `
          EXISTS (SELECT 1 FROM attendance_adjustment aa
                   WHERE aa.attendance_record_id = attendance_record.id
                     AND aa.kind IN ('correction', 'repair', 'discretion')) AS corrected,
-         out_of_roster_accepted_by, out_of_roster_accepted_at, suggested_seconds,
-         punch_pair_id, manual_in_at, manual_out_at, times_unknown,
+         out_of_roster_accepted_by, out_of_roster_accepted_at,
+         punch_pair_id,
          captured_at, synced_at, captured_offline, reference_slice_id, stale_reference,
          version, trace_id, created_by, created_at, updated_at
     FROM attendance_record
@@ -215,11 +225,7 @@ function mapFullRecordRow(row: FullRecordDbRow): AttendanceRecordRow {
     out_of_roster_accepted_at: row.out_of_roster_accepted_at
       ? row.out_of_roster_accepted_at.toISOString()
       : null,
-    suggested_seconds: row.suggested_seconds !== null ? { seconds: row.suggested_seconds } : null,
     punch_pair_id: row.punch_pair_id,
-    manual_in_at: row.manual_in_at ? row.manual_in_at.toISOString() : null,
-    manual_out_at: row.manual_out_at ? row.manual_out_at.toISOString() : null,
-    times_unknown: row.times_unknown,
     captured_at: row.captured_at.toISOString(),
     synced_at: row.synced_at ? row.synced_at.toISOString() : null,
     captured_offline: row.captured_offline,
@@ -665,7 +671,7 @@ async function manualEntry(input: ManualEntryInput, rawCtx: WriteContext): Promi
       effectiveInput.entry_date,
       ctx.legalEntityId,
     )
-    if (existing) {
+    if (existing && !existing.voidedByReattribution) {
       throw attendanceRecordExistsError(effectiveInput.entry_date, existing, effectiveInput.contract_id)
     }
     // RE-012/PD-565: refused up front, before the SAVEPOINT dance and the INSERT below.

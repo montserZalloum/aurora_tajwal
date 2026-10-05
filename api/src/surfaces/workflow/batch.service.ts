@@ -225,6 +225,7 @@ async function batchDailySheets(
          JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
          JOIN attendance_record ar ON ar.legal_entity_id = ds.legal_entity_id
           AND ar.department_id = ds.department_id AND ar.entry_date = ds.sheet_date
+          AND NOT ar.voided_by_reattribution
         WHERE ai.legal_entity_id = $1 AND ai.current_station_id = $2
           AND ai.state IN ('at_station', 'returned') AND ds.department_id = $3
           AND ds.sheet_date >= $4::date AND ds.sheet_date <= $5::date

@@ -30,10 +30,9 @@ import { rosterCoverKind } from './source.js'
  *                             parameter is unset and an unassigned day is
  *                             rest-day work (spec §2.5).
  *
- * `inAt` / `outAt` are OPTIONAL, not nullable: they are absent on totals-only
- * sites (Cementra — spec §2.1), which is exactly what degrades the concurrency
- * check to `day_sum_only`. Punch times when they exist, `manual_in_at` /
- * `manual_out_at` (PD-12) for manual entry.
+ * `inAt` / `outAt` are OPTIONAL for inputs that do not represent a worked attendance record.
+ * A record that participates in person-day overlap classification must provide complete
+ * effective segment intervals.
  */
 
 /**

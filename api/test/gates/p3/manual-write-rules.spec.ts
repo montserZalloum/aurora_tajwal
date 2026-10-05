@@ -253,17 +253,20 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     const { rows: records } = await ownerPool().query<{
       source_flag: string
       device_seconds: number
-      times_unknown: boolean
-      manual_in_at: Date | null
-      manual_out_at: Date | null
     }>(
-      `SELECT source_flag, device_seconds, times_unknown, manual_in_at, manual_out_at
-         FROM attendance_record WHERE id = $1`,
+      `SELECT source_flag, device_seconds FROM attendance_record WHERE id = $1`,
       [recordId],
     )
-    expect(records[0]).toMatchObject({ source_flag: 'يدوي', device_seconds: 9 * HOUR, times_unknown: false })
-    expect(records[0]?.manual_in_at).not.toBeNull()
-    expect(records[0]?.manual_out_at).not.toBeNull()
+    expect(records[0]).toMatchObject({ source_flag: 'يدوي', device_seconds: 9 * HOUR })
+    const { rows: createdPairs } = await ownerPool().query<{ in_at: Date; out_at: Date }>(
+      `SELECT in_at, out_at FROM punch_pair
+        WHERE employment_contract_id = (SELECT employment_contract_id FROM attendance_record WHERE id = $1)
+          AND entry_date = $2::date AND superseded_by_pair_id IS NULL`,
+      [recordId, ENTRY_DATE],
+    )
+    expect(createdPairs).toHaveLength(1)
+    expect(createdPairs[0]?.in_at.toISOString()).toBe(new Date(`${ENTRY_DATE}T08:00:00+03:00`).toISOString())
+    expect(createdPairs[0]?.out_at.toISOString()).toBe(new Date(`${ENTRY_DATE}T17:00:00+03:00`).toISOString())
     const { rows: punchEvents } = await ownerPool().query<{ count: number }>(
       'SELECT count(*)::int AS count FROM punch_event',
     )
@@ -346,7 +349,8 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
     // is the whole difference between «the hours moved» and «the day now says 08:00–16:00».
     expect(adjustAudits[0]?.after).toMatchObject({ channel: 'grid', device_seconds: 8 * HOUR })
     const { rows: afterClocks } = await ownerPool().query<{ in_at: Date; out_at: Date }>(
-      'SELECT manual_in_at AS in_at, manual_out_at AS out_at FROM attendance_record WHERE id = $1',
+      `SELECT in_at, out_at FROM punch_pair
+        WHERE id = (SELECT punch_pair_id FROM attendance_record WHERE id = $1)`,
       [recordId],
     )
     expect(afterClocks[0]?.in_at.toISOString()).toBe(
@@ -504,8 +508,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       deviceSeconds: 9 * HOUR,
       payableSeconds: 9 * HOUR,
       sourceFlag: 'يدوي',
-      manualInAt: `${ENTRY_DATE}T08:00:00+03:00`,
-      manualOutAt: `${ENTRY_DATE}T17:00:00+03:00`,
+      segments: [{ inAt: `${ENTRY_DATE}T08:00:00+03:00`, outAt: `${ENTRY_DATE}T17:00:00+03:00`, origin: 'supervisor_typed' }],
       segmentSeconds: 9 * HOUR,
     })
     const { agent } = await app.asStaff()
@@ -538,8 +541,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       deviceSeconds: 13 * HOUR,
       payableSeconds: 13 * HOUR,
       sourceFlag: 'يدوي',
-      manualInAt: `${totalsDate}T06:00:00+03:00`,
-      manualOutAt: `${totalsDate}T19:00:00+03:00`,
+      segments: [{ inAt: `${totalsDate}T06:00:00+03:00`, outAt: `${totalsDate}T19:00:00+03:00`, origin: 'supervisor_typed' }],
       acceptedBy: totalsAcceptor,
     })
     const overDay = await agent.post('/api/attendance/manual').send({
@@ -563,8 +565,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       deviceSeconds: 8 * HOUR,
       payableSeconds: 8 * HOUR,
       sourceFlag: 'يدوي',
-      manualInAt: '2026-08-24T22:00:00+03:00',
-      manualOutAt: '2026-08-25T06:00:00+03:00',
+      segments: [{ inAt: '2026-08-24T22:00:00+03:00', outAt: '2026-08-25T06:00:00+03:00', origin: 'supervisor_typed' }],
       segmentSeconds: 8 * HOUR,
     })
     const { agent } = await app.asStaff()
@@ -624,7 +625,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
         // PD-673 R1: `originalPairId` above IS this record's segment — the case is about a
         // from-to reaching it. A derived window of the same length would overlap it, and
         // 1151's exclusion constraint would refuse the fixture instead of the write.
-        segments: false,
+        segments: [],
         sourceFlag: 'آلي',
         punchPairId: null,
       })
@@ -714,7 +715,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       // the record must not gain a derived segment of its own — `punch_pair_one_manual_per_
       // person_start` aside, a second window here overlaps the seeded one and 1151's exclusion
       // constraint correctly refuses it at COMMIT. The seeded pair IS this record's segment.
-      segments: false,
+      segments: [],
     })
     const { agent } = await app.asStaff()
 
@@ -783,14 +784,11 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       deviceSeconds: 3 * HOUR,
       payableSeconds: 3 * HOUR,
       sourceFlag: 'يدوي',
-      manualInAt: '2026-08-27T15:00:00+03:00',
-      manualOutAt: '2026-08-27T18:00:00+03:00',
+      segments: [{ inAt: '2026-08-27T15:00:00+03:00', outAt: '2026-08-27T18:00:00+03:00', origin: 'supervisor_typed' }],
     })
-    // PD-673 R1/D5 needs no second segment here: the record's own `manual_in_at`/`manual_out_at`
-    // already derive its `supervisor_typed` segment, so 1151's `attendance_record_has_effective_segment`
-    // is satisfied by 15:00–18:00 itself. A second, narrower segment on the same day would
-    // overlap that one and 1151's exclusion constraint would refuse the fixture — the other
-    // lane's helper is for records whose hours are NOT already an interval.
+    // PD-673 R1/D5: the record's explicit `supervisor_typed` segment is the attendance interval;
+    // a second, narrower segment on the same day would overlap it and 1151's exclusion
+    // constraint would refuse the fixture.
     const manualTarget = await seedAttendanceRecordFixture({
       employmentContractId: world.contractAId,
       departmentId: world.departmentId,
@@ -845,7 +843,7 @@ describe('manual attendance write rules (MA-1, MA-2, MA-6)', () => {
       // PD-673 R1: the correction under test runs 08:00→00:30, which is exactly the window a
       // derived 12:00→20:00 segment would occupy, so the fixture cannot own one here. The
       // 2026-08-29 pair above is the NEXT day's evidence this case exists to reach.
-      segments: false,
+      segments: [],
     })
     const { agent } = await app.asStaff()
     const response = await agent.put(`/api/attendance/${target.id}`).send({

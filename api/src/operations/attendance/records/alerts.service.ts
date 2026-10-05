@@ -29,7 +29,6 @@ type ContributionRow = {
   payable_seconds: number
   in_at: Date | null
   out_at: Date | null
-  times_unknown: boolean
 }
 
 /**
@@ -56,9 +55,8 @@ async function contributionsFor(
     `SELECT ar.id AS attendance_record_id, ar.employment_contract_id, ar.department_id,
             d.name_ar AS department_name_ar, ar.site_id, s.name_ar AS site_name_ar,
             ar.payable_seconds,
-            COALESCE(pp.in_at, ar.manual_in_at) AS in_at,
-            COALESCE(pp.out_at, ar.manual_out_at) AS out_at,
-            ar.times_unknown
+            pp.in_at,
+            pp.out_at
        FROM attendance_record ar
        JOIN site s ON s.id = ar.site_id
        LEFT JOIN department d ON d.id = ar.department_id
@@ -82,7 +80,6 @@ async function raiseAndBuild(
   personId: string,
   entryDate: string,
   totalSeconds: number,
-  degraded: boolean,
   contributions: readonly PersonDayContribution[],
   legalEntityId: string,
   spec: PersonDayKindSpec,
@@ -95,7 +92,6 @@ async function raiseAndBuild(
   const evidence = {
     total_payable_seconds: totalSeconds,
     threshold_seconds: spec.thresholdSeconds,
-    degraded_to_day_sum: degraded,
     contributions: contributions.map((c) => ({
       attendance_record_id: c.attendance_record_id,
       employment_contract_id: c.employment_contract_id,
@@ -103,7 +99,6 @@ async function raiseAndBuild(
       payable_seconds: c.payable_seconds.seconds,
       in_at: c.in_at,
       out_at: c.out_at,
-      times_unknown: c.times_unknown,
     })),
   }
 
@@ -146,7 +141,6 @@ async function raiseAndBuild(
     total_seconds: { seconds: totalSeconds },
     threshold_seconds: { seconds: spec.thresholdSeconds },
     blocks_close: sla.blocksClose,
-    degraded_to_day_sum: degraded,
     contributions,
     review_queue_item_id: itemId,
   }
@@ -162,23 +156,9 @@ async function personDay(
     if (rows.length === 0) return []
 
     const totalSeconds = rows.reduce((sum, row) => sum + row.payable_seconds, 0)
-    // PD-198: degraded when ANY contributing record has no resolvable in_at/out_at —
-    // times_unknown, OR both punch_pair_id and manual_in_at are null (which is exactly when
-    // the COALESCE above reads NULL) — never merely `times_unknown` alone.
-    // PD-240: `false` only when EVERY contributor supplies BOTH instants — an open pair (out_at
-    // NULL) degrades the check exactly as a missing in_at does.
-    //
-    // PD-673 R10 — VERDICT: NO CHANGE. `contributionsFor` already reads its instants through
-    // `effectiveSegmentPredicateForDay`, so post-cut-over they come from real IN/OUT segments
-    // and `times_unknown` is `false` on every row: the `times_unknown ||` arm is the
-    // pre-cut-over shape of what `in_at === null || out_at === null` already says, and both
-    // arms now agree. The `rows.length === 0` early return is also right after the cut-over: a
-    // day state (absent, leave, rest, holiday, exempt) has no record, so it contributes no
-    // seconds and raises nothing — which is correct, because both thresholds here are about an
-    // IMPOSSIBLE SPAN of attendance, and a span needs attendance. A day with no attendance is
-    // not an over-16h day, and its undecidedness is spoken for by the PD-673 R10 day gap in
-    // the payroll and billing gates, not by an alert.
-    const degraded = rows.some((row) => row.times_unknown || row.in_at === null || row.out_at === null)
+    // A record must have effective segment clocks after the immediate cut-over. Keep this
+    // query's no-record behavior: a day state has no attendance contribution and is not a
+    // span alert.
 
     const contributions: PersonDayContribution[] = rows.map((row) => ({
       attendance_record_id: row.attendance_record_id,
@@ -190,7 +170,6 @@ async function personDay(
       payable_seconds: { seconds: row.payable_seconds },
       in_at: row.in_at ? row.in_at.toISOString() : null,
       out_at: row.out_at ? row.out_at.toISOString() : null,
-      times_unknown: row.times_unknown,
     }))
 
     // PD-165: the two thresholds are INDEPENDENT — both raised at 25 h, never a ladder.
@@ -213,7 +192,7 @@ async function personDay(
     const alerts: PersonDayAlert[] = []
     for (const spec of specs) {
       alerts.push(
-        await raiseAndBuild(tx, personId, entryDate, totalSeconds, degraded, contributions, legalEntityId, spec),
+        await raiseAndBuild(tx, personId, entryDate, totalSeconds, contributions, legalEntityId, spec),
       )
     }
     return alerts
@@ -241,8 +220,8 @@ async function geographicCandidates(
   const { rows } = await queryable().query<GeoRow>(
     `SELECT ar.id AS attendance_record_id, ar.employment_contract_id, ar.site_id,
             s.name_ar AS site_name_ar,
-            COALESCE(pp.in_at, ar.manual_in_at) AS in_at,
-            COALESCE(pp.out_at, ar.manual_out_at) AS out_at,
+            pp.in_at,
+            pp.out_at,
             ar.source_flag
        FROM attendance_record ar
        JOIN site s ON s.id = ar.site_id
@@ -253,7 +232,8 @@ async function geographicCandidates(
             AND p.entry_date = ar.entry_date AND ${effectiveSegmentPredicateForDay('p')}
        ) pp ON TRUE
       WHERE ar.person_id = $1 AND ar.entry_date = $2::date AND ar.legal_entity_id = $3
-      ORDER BY COALESCE(pp.in_at, ar.manual_in_at) ASC NULLS LAST, ar.employment_contract_id`,
+        AND NOT ar.voided_by_reattribution
+      ORDER BY pp.in_at ASC NULLS LAST, ar.employment_contract_id`,
     [personId, entryDate, legalEntityId],
   )
   return rows
@@ -296,14 +276,7 @@ async function evaluateConsecutivePair(
   legalEntityId: string,
 ): Promise<GeographicCheckOutcome> {
   if (earlierRow.in_at === null || laterRow.in_at === null) {
-    return {
-      verdict: 'not_evaluated',
-      person_id: personId,
-      entry_date: entryDate,
-      reason: 'times_unknown',
-      site_a_id: earlierRow.site_id,
-      site_b_id: laterRow.site_id,
-    }
+    throw new Error(`AlertsService.geographic: record on ${entryDate} has no effective segment clocks`)
   }
 
   if (earlierRow.site_id === laterRow.site_id) {

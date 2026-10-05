@@ -152,17 +152,16 @@ export async function readUnassessedDayGaps(
   // operator must fix. Gapping them here as well would DOUBLE-REPORT one day as two unrelated
   // problems and, worse, would hold a run on a day that is already accounted for.
   //
-  // SHELLS COUNT AS A RECORD, deliberately. `voided_by_reattribution` (PD-619) is a record
-  // whose totals were re-attributed to the SURVIVOR on the same person-day, so the day is not an
-  // undecided day state; and 0408's function reads `attendance_record` WITHOUT filtering shells,
-  // so filtering them here would open a blind spot where a shell exists, its classification does
-  // not, and neither half reports anything. Symmetry with the record-keyed half is the
-  // invariant: a contract-day with a row is that half's business, never this one's.
+  // A re-attribution shell is retained for audit and the R1 trigger, but it is not attendance:
+  // its last effective segment moved away. This gap reader excludes shells so the roster day
+  // gets its configured pending/absent result. The separate record-keyed classification
+  // coverage reader still sees stored shells; this path keeps payroll's no-record semantics.
   const { rows: recordedRows } = await q.query<{ employment_contract_id: string; entry_date: string }>(
     `SELECT DISTINCT ar.employment_contract_id, ar.entry_date::text AS entry_date
        FROM attendance_record ar
       WHERE ar.employment_contract_id = ANY($1::text[])
         AND ar.entry_date BETWEEN $2::date AND $3::date
+        AND NOT ar.voided_by_reattribution
         AND ar.employment_contract_id IS NOT NULL`,
     [attendanceBased, input.from, to],
   )

@@ -246,13 +246,9 @@ describe('PD-673 §20 (T-9) — the printed row carries the day\'s SEGMENTS and 
       expect(JSON.stringify(segment)).not.toMatch(/pair_id/)
     }
 
-    // AND THE POINT OF THE WHOLE SLICE: the invented MIN/MAX pair must not be what a client
-    // reads as the day's attendance. It is still on the row for the legacy/API consumers —
-    // what must not happen is a print view that has ONLY it.
-    expect(
-      [split!.in_at, split!.out_at],
-      'the row still carries the MIN/MAX pair (that is correct — `segments` is additive)',
-    ).toEqual(['08:00', '18:00'])
+    // The print row carries only the actual segments, with no invented row-level envelope.
+    expect(split).not.toHaveProperty('in_at')
+    expect(split).not.toHaveProperty('out_at')
     expect(split!.segments).toHaveLength(2)
   })
 

@@ -157,10 +157,7 @@ type WriteResultBody = {
     version?: number
     device_seconds?: { seconds?: number }
     payable_seconds?: { seconds?: number }
-    times_unknown?: boolean
     punch_pair_id?: string | null
-    manual_in_at?: string | null
-    manual_out_at?: string | null
     out_of_roster?: boolean
     out_of_roster_accepted_by?: string | null
     out_of_roster_accepted_at?: string | null
@@ -552,14 +549,11 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
       })
       assertSanity(created, [201])
       const createdBody = created.body as WriteResultBody
-      const { rows: typed } = await ownerPool().query<{ times_unknown: boolean; punch_pair_id: string | null }>(
-        'SELECT times_unknown, punch_pair_id FROM attendance_record WHERE id = $1',
+      const { rows: typed } = await ownerPool().query<{ punch_pair_id: string | null }>(
+        'SELECT punch_pair_id FROM attendance_record WHERE id = $1',
         [createdBody.record?.id],
       )
-      expect(typed[0], 'the SUBJECT: a day whose hours are a person\'s own claim, with a segment behind it').toMatchObject({
-        times_unknown: false,
-      })
-      expect(typed[0]?.punch_pair_id, 'R4 — the row is never times_unknown, and it has a real pair').toBeTruthy()
+      expect(typed[0]?.punch_pair_id, 'the supervisor typed a segment, and the row names its pair').toBeTruthy()
 
       const inAt = ammanInstant(ENTRY_DATE, '07:00')
       const firstOutAt = ammanInstant(ENTRY_DATE, '15:00')
@@ -574,14 +568,17 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
         expected_version: createdBody.record?.version,
       })
       assertSanity(first, [200])
-      expect(first.status, 'D5b: never a 23514 (attendance_record_times_unknown_has_no_times) wearing a 500').toBe(200)
+      expect(first.status, 'the segment correction is accepted').toBe(200)
       const firstBody = first.body as WriteResultBody
-      expect(firstBody.record?.times_unknown, 'the record carries a clock — and was never legacy to begin with').toBe(false)
       const pairId = firstBody.record?.punch_pair_id
       expect(typeof pairId, 'a from-to correction synthesises a real punch_pair (PD-108)').toBe('string')
       expect(firstBody.record?.device_seconds).toEqual({ seconds: firstDuration })
-      expect(new Date(firstBody.record?.manual_in_at ?? '').getTime()).toBe(new Date(inAt).getTime())
-      expect(new Date(firstBody.record?.manual_out_at ?? '').getTime()).toBe(new Date(firstOutAt).getTime())
+      const { rows: correctedPair } = await ownerPool().query<{ in_at: Date; out_at: Date }>(
+        'SELECT in_at, out_at FROM punch_pair WHERE id = $1',
+        [pairId],
+      )
+      expect(correctedPair[0]?.in_at.getTime()).toBe(new Date(inAt).getTime())
+      expect(correctedPair[0]?.out_at.getTime()).toBe(new Date(firstOutAt).getTime())
 
       const { rows: pairsAfter } = await ownerPool().query<{ n: string; total: string | null }>(
         `SELECT count(*)::text AS n, sum(duration_seconds)::text AS total
@@ -615,7 +612,6 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
       assertSanity(created, [201])
       const createdBody = created.body as WriteResultBody
       const recordId = createdBody.record?.id ?? ''
-      expect(createdBody.record?.times_unknown, 'PD-673 R4: a created day is never times_unknown').toBe(false)
       const pairId = createdBody.record?.punch_pair_id
       expect(typeof pairId, 'a created day has a real punch_pair (PD-108)').toBe('string')
 
@@ -647,11 +643,11 @@ describe('fal-c3-manual-writes.spec.ts — P3-FAL-C3 F1–F4 (PD-250, PD-208/PD-
       expect(Number(rows[0]?.total), 'SUM(duration_seconds) is the corrected figure ONCE, never twice').toBe(
         secondDuration,
       )
-      const { rows: recordRows } = await ownerPool().query<{ times_unknown: boolean; device_seconds: number }>(
-        'SELECT times_unknown, device_seconds FROM attendance_record WHERE id = $1',
+      const { rows: recordRows } = await ownerPool().query<{ device_seconds: number }>(
+        'SELECT device_seconds FROM attendance_record WHERE id = $1',
         [recordId],
       )
-      expect(recordRows[0]).toEqual({ times_unknown: false, device_seconds: secondDuration })
+      expect(recordRows[0]).toEqual({ device_seconds: secondDuration })
     })
 
     it('the retired totals create is refused, so no new times_unknown row can exist to be corrected (PD-673 R1/R4)', async () => {

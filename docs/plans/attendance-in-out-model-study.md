@@ -991,3 +991,7 @@ Remaining work: owner go for the merge to main (then migrate tajwal_dev) and for
 WS-F lanes: F2 legacy write arms · F3 absent-day readers + billing gap · F4 holiday option (a) + exempt billing (R13) · F5 seeds/fixtures + `withSegments` · R2 regressions · then F1 the switch (migration) + full-suite integration. Scoping report: F0 (orchestrator scratchpad), summarised in each brief.
 4. **Exempt rest_pay (owner, 3 Oct).** A fixed-pay exempt contract priced hourly, on a client with `bills_rest_pay`, bills the rest entitlement **in full, unprorated** — as if the month were fully worked — through the same rest-entitlement calculator in an unprorated mode (the worked ÷ available proration answers 0 for a contract with no attendance by design). Consistent with المطلوب: exempt billing reads the roster, never attendance.
 5. **Recognized unworked public holidays (owner, 3 Oct).** An unworked public holiday is billed for every attendance-based worker whose client recognizes the holiday, including daily and hourly workers, whether or not payroll pays a holiday allowance. The payroll aggregate caps billing only where payroll computes one.
+
+## Appendix: WS-G frozen-month evidence ruling (4 Oct 2026, orchestrator — applying R1 + PD-565)
+
+Under PD-673 R1 and PD-565, evidence for a frozen month lands only as unattributed punches; the PD-110 zero-payable `attendance_record` capture exception is retired, not mirrored by WS-G.

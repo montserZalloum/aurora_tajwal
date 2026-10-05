@@ -714,6 +714,23 @@ async function processManualEntry(
       stale_reference: staleReference,
     })
     const firstRefusal = verdicts[0]
+    const conflictReceipt = async (existing: RecordForConflict): Promise<SyncOutboxResult> => {
+      const item = await raiseManualEntryConflict(tx, device, existing, command)
+      const receipt = await insertReceipt(tx, {
+        idempotencyKey: command.idempotency_key,
+        deviceClientId: device.id,
+        commandKind: 'manual_entry',
+        applied: false,
+        result: 'conflict_queued',
+        attendanceRecordId: null,
+        dailySheetId: null,
+        conflictQueueItemId: item.id,
+        capturedAt: command.captured_at,
+        referenceSliceId: command.reference_slice_id,
+        rejectionReason: null,
+      })
+      return replyFromReceipt(receipt)
+    }
     if (firstRefusal?.code === DOMAIN_ERROR_CODES.AttendanceRecordExists) {
       const existing = await selectExistingRecordForContractDay(
         tx,
@@ -721,49 +738,27 @@ async function processManualEntry(
         command.payload.entry_date,
         device.legalEntityId,
       )
-      if (existing) {
-        const item = await raiseManualEntryConflict(tx, device, existing, command)
-        const receipt = await insertReceipt(tx, {
-          idempotencyKey: command.idempotency_key,
-          deviceClientId: device.id,
-          commandKind: 'manual_entry',
-          applied: false,
-          result: 'conflict_queued',
-          attendanceRecordId: null,
-          dailySheetId: null,
-          conflictQueueItemId: item.id,
-          capturedAt: command.captured_at,
-          referenceSliceId: command.reference_slice_id,
-          rejectionReason: null,
-        })
-        return replyFromReceipt(receipt)
-      }
+      if (existing) return conflictReceipt(existing)
     }
     if (firstRefusal) throw new SyncCommandRejected(manualWriteRefusalText(firstRefusal))
 
-    // PD-673 R11 / §14 (`POST /attendance/manual`: «The `seconds` arm is removed online; the
-    // outbox keeps a legacy parse arm that routes to a `sync_conflict`»). Parked HERE, after
+    // PD-673 R11 / §14 (`POST /attendance/manual`: the online `seconds` arm is removed; the
+    // outbox retains its legacy parse arm and parks it as `sync_conflict`). Parked HERE, after
     // the day gates and before any write, for two reasons that are the same reason:
     //   · a closed month is still `rejected` (RE-012 pins it) — that refusal is about the DAY,
     //     and a queue item for a day nobody may write would be a task with no possible finish;
     //   · a day that already holds a record is still the item-1a conflict above — again about
     //     the DAY, and §2.15's answer to it is the conflict, not a second opinion about the
     //     payload.
-    // By here the only question left is «is this payload still expressible», and a total is
-    // not: R11 removes the arm because a total cannot say WHEN, and a record built from one
-    // would be hours nobody can place on a timeline. WS-F removes the ONLINE arm; until then
-    // the tablets in the field still hold these in their outboxes, and this is where they go.
+    // Compatibility read only: an older offline tablet may still have a `seconds` command.
+    // Keep parsing it so `parkLegacySecondsCommand` records `sync_conflict`; never apply the
+    // total as attendance, and let later commands in the batch keep replaying.
     //
-    // `seconds` WINS EVEN ALONGSIDE `segments`, deliberately. `manualEntrySyncSchema` carries
-    // no superRefine (only the online `manualEntrySchema` has one, and it says «exactly one
-    // arm»), so a command that names both reaches here. Applying the segments and dropping the
-    // typed total would quietly discard hours a supervisor entered; a `sync_conflict` asks a
-    // human instead. A money-bearing command that says two different things is not one this
-    // build may guess about.
+    // Every command with `seconds` is parked, including one that also carries segments. The
+    // online schema rejects that combination; sync preserves old envelope parsing and asks for
+    // a human decision instead of choosing which of two attendance claims to apply.
     //
-    // THE SINGLE-PAIR `in_at`/`out_at` ARM IS NOT TOUCHED HERE. It says WHEN, so R11 does not
-    // reach it, and WS-F is the lane that retires it; a payload that is a from-to capture and
-    // nothing else still applies exactly as it did.
+    // A from-to payload says WHEN and is normalized to one segment by the ordinary write path.
     if (command.payload.seconds !== undefined) {
       const item = await parkLegacySecondsCommand(tx, device, command)
       const receipt = await insertReceipt(tx, {
@@ -793,7 +788,29 @@ async function processManualEntry(
       capturedAt: command.captured_at,
       staleReference,
     }
-    const applied = await applyOfflineManualEntry(command.payload, offline, ctx)
+    // The manual POST and a tablet replay can both observe a shell before either revives it.
+    // The shell row lock serializes their writes, but the loser can wake after the winner has
+    // cleared the shell flag and attempt the unique contract-day INSERT. Recover only that
+    // expected 23505 with a savepoint, then emit the same conflict_queued receipt as the
+    // ordinary pre-existing-record path. A different 23505 with no winning record still fails.
+    await tx.query('SAVEPOINT sync_manual_entry_shell_race')
+    let applied: Awaited<ReturnType<typeof applyOfflineManualEntry>>
+    try {
+      applied = await applyOfflineManualEntry(command.payload, offline, ctx)
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
+        await tx.query('ROLLBACK TO SAVEPOINT sync_manual_entry_shell_race')
+        const winner = await selectExistingRecordForContractDay(
+          tx,
+          command.payload.contract_id,
+          command.payload.entry_date,
+          device.legalEntityId,
+        )
+        if (winner) return conflictReceipt(winner)
+      }
+      throw error
+    }
+    await tx.query('RELEASE SAVEPOINT sync_manual_entry_shell_race')
 
     // PD-182, AS WIDENED BY PD-673 R11: the gate is the SLICE'S AGE, never a comparison of
     // two `roster_version_hash` values — nothing on the server produces a second hash to
@@ -1751,16 +1768,14 @@ export class PgSyncService implements SyncService {
       // (the walk returns contract-then-date order), else null.
       pattern_code: patternByContract.get(contract.employment_contract_id)?.code ?? null,
       pattern_name_ar: patternByContract.get(contract.employment_contract_id)?.name_ar ?? null,
-      // No site-level totals-only profile exists in the tree this phase (carried-forward
-      // 32, STATUS.md — Cementra carries none): a declared false, NOT a column read, so
-      // nothing here invents a `site_profile` lookup against a column nothing populates.
-      times_unknown: false,
+      // No site-level exempt profile exists in this slice: the API declares false rather than
+      // inventing a profile lookup against data the schema does not carry.
     }))
 
     const reasonCodes = await loadSliceReasonCodes(ctx)
-    // No `leave_*` table exists in the tree — `leave_type`/`leave_request`/`leave_balance`
-    // are phase 5's (docs/phases/README.md:53). The contract's shape is honoured; the
-    // data arrives with its phase (declared green-by-ruling in the falsifier's header).
+    // Leave storage exists from migration 0506, but this reference-slice response does not yet
+    // project dated leave requests. Keep the declared field empty until this surface owns that
+    // projection rather than inventing leave days from a different slice.
     const leaveDays: SliceLeaveDay[] = []
 
     // PD-306's canonical roster hash, and the whole of the rule — including the segment column

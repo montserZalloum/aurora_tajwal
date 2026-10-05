@@ -8,52 +8,9 @@ import { ownerPool } from '../../setup.js'
 import { GRID_CEMENTRA_OTHER } from '../../fixtures/p4/index.js'
 
 /**
- * `gate.md` §2, `cases/d/d2-multi-contract-496h.spec.ts` (D2):
- *
- *   > النجار (Cementra-other May) and عتويل (two contracts): per-contract overtime 0 on each
- *   > row; `person_day_classification.total = 16 h` per day, `statutory_overtime = 8 h` per
- *   > day, **248 h** for the month, `concurrency_check_kind = day_sum_only`.
- *
- * ## THE `day_sum_only` PIN, CORRECTED POST-CUT-OVER (PD-673, 3 Oct)
- *
- * `day_sum_only` was the honest verdict when a record carried HOURS ONLY: with no instants,
- * `computeGroup` (`person-day.ts:786-819`) cannot subtract the minutes two contracts share, so
- * it sums the day and says so. R1 retired the hours-only record — migration 1156 sets
- * `segments_required_from = '2000-01-01'`, so no such row exists in any environment — and the
- * records this case seeds are now SEGMENT-backed. A timed row takes the real path:
- * `everyRowTimed` holds, so the verdict is **`time_overlap`**, and the engine computes the
- * overlap instead of assuming it.
- *
- * The MONEY IS UNCHANGED, and that is the point of this rewrite rather than an accident: R7
- * («effective segments of one person never overlap, ever») plus `punch_pair_effective_segments_do_not_overlap`
- * (1151) mean two contracts of one person on one day are SEQUENCED, so `overlap_seconds` is
- * 0 and `total = MAX(maxSingleContractSeconds, Σ − overlap) = 16 h` — the same figure the
- * day-sum produced. So the business behaviour the old pin protected is asserted here in its
- * post-cut-over form and is STRONGER, not weaker: both contracts' hours are counted
- * (`summed_contract_seconds = 16 h`), no minute is counted twice (`overlap_seconds = 0`), and
- * the two segments tile the day without a gap (`interval_union_seconds = 16 h`).
- *
- * The `day_sum_only` BRANCH is NOT deleted. It is still live for pre-cut-over rows, for a row
- * whose intervals are unreadable, and unconditionally on the identity-merge path
- * (`kernel/identity/merge/movers.ts:707`); removing it is WS-G's business, not this case's.
- * What this case now pins is that the branch is UNREACHABLE for a record that has segments:
- * the `day_sum_only` path returns `overlap_seconds = null`, so the `0` asserted below is what
- * the real overlap check produced, not a default.
- *
- * ## §2.5 A — the checks this file answers
- *
- * - **Red for the right reason.** `createPersonDayClassificationService().classify(…)` throws
- *   `owedBy('PersonDayClassificationService', 'P4-T08')`.
- * - **Reaches the writer.** T08's person-day pass; fixtures seed the two contracts and their
- *   month of 8 h records — never a person-day row.
- * - **Golden not from the SUT.** `api/test/fixtures/corpus/05-cementra-other/grid.json`:
- *   عتويل's two rows carry 248 h actual and 0 overtime each (16 h/day on the person).
- * - **Negative control is reachable.** `over_16h` stays `false` at exactly 16 h, so a `>=`
- *   would fail; and a `day_sum_only` verdict over segments would leave `overlap_seconds` null
- *   and be caught by the assertions below.
- * - **Pins sourced.** spec §2.7, `totals-only-day.json`, gate.md's D2 row (the `day_sum_only`
- *   cell is superseded by the correction above, and this file says which value replaced it).
- * - **Tenancy probe: N/A.** No route.
+ * PD-673/PD-674 segment-backed D2 coverage. The two contracts contribute 8 h each per day;
+ * R7 keeps their effective segments sequential, so the person-day classifier checks the real
+ * interval union and reports zero overlap while preserving the 16 h statutory total.
  */
 
 const HOUR = 3600
@@ -162,10 +119,7 @@ describe('D2 · two 8 h contracts, 0 contract overtime, 8 h person-day statutory
       expect(row.statutory_basic_seconds).toBe(8 * HOUR)
       expect(row.statutory_overtime_seconds).toBe(8 * HOUR)
       expect(row.contract_count).toBe(2)
-      // Post-cut-over the verdict is the REAL overlap check, and the three columns that check
-      // produces are what replaces the old `day_sum_only` pin (see the header). `day_sum_only`
-      // returns nulls for the last two, so these are the assertions that say «the day-sum
-      // fallback did not run» rather than merely «it would have given the same answer».
+      // Every input has effective segments, so these are values from the real interval check.
       expect(row.concurrency_check_kind).toBe('time_overlap')
       expect(row.summed_contract_seconds, 'both contracts are counted').toBe(16 * HOUR)
       expect(row.interval_union_seconds, "the two 8 h segments tile the day with no gap").toBe(16 * HOUR)

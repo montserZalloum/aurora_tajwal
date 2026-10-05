@@ -43,7 +43,7 @@ import {
  *      TWO contracts of one man crosses 16 h — two badges, two sites, two devices, one file —
  *      ends the upload with exactly ONE open `over_16h_person_day` item for `{person_id,
  *      entry_date}` carrying PD-199's evidence (`total_payable_seconds`, `threshold_seconds`,
- *      `degraded_to_day_sum`, `contributions[]` naming BOTH records), readable through the
+ *      `contributions[]` naming BOTH records), readable through the
  *      landed `GET /api/review-queue?kind=`. A byte-different second file touching the same
  *      day raises no second item (`raiseQueueItems`'s `ON CONFLICT (kind, subject_key) WHERE
  *      status <> 'resolved' DO NOTHING`, `review-queue-writer.ts:85`; PD-199's second-call
@@ -444,13 +444,11 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
       expect(item.legal_entity_id).toBe(await defaultLegalEntityId())
       expect(Object.keys(item.evidence).toSorted(), 'PD-199\'s evidence keys').toEqual([
         'contributions',
-        'degraded_to_day_sum',
         'threshold_seconds',
         'total_payable_seconds',
       ])
       expect(item.evidence.total_payable_seconds, 'Σ of the two records the pipeline paid').toBe(payableTotal)
       expect(item.evidence.threshold_seconds).toBe(OVER_16H_SECONDS)
-      expect(item.evidence.degraded_to_day_sum, 'both records carry both instants (PD-198/PD-240)').toBe(false)
       const contributions = item.evidence.contributions as { attendance_record_id: string }[]
       expect(
         contributions.map((c) => c.attendance_record_id).toSorted(),
@@ -655,8 +653,7 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
         deviceSeconds: 3.5 * 3600,
         payableSeconds: 3.5 * 3600,
         sourceFlag: 'يدوي',
-        manualInAt: `${DAY}T11:30:00+03:00`,
-        manualOutAt: `${DAY}T15:00:00+03:00`,
+        segments: [{ inAt: `${DAY}T11:30:00+03:00`, outAt: `${DAY}T15:00:00+03:00`, origin: 'supervisor_typed' }],
       })
       expect(manual.outOfRoster, 'premise — covered (PD-137)').toBe(false)
       // Only site A's punches arrive by file.
@@ -719,8 +716,7 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
         deviceSeconds: 1.5 * 3600,
         payableSeconds: 1.5 * 3600,
         sourceFlag: 'يدوي',
-        manualInAt: `${DAY}T07:00:00+03:00`,
-        manualOutAt: `${DAY}T08:30:00+03:00`,
+        segments: [{ inAt: `${DAY}T07:00:00+03:00`, outAt: `${DAY}T08:30:00+03:00`, origin: 'supervisor_typed' }],
       })
       const manualB = await seedAttendanceRecordFixture({
         employmentContractId: world.contractB,
@@ -730,8 +726,7 @@ describe('station-e-on-import.spec.ts — P3-T24d: personDay() and geographic() 
         deviceSeconds: 6.25 * 3600,
         payableSeconds: 6.25 * 3600,
         sourceFlag: 'يدوي',
-        manualInAt: `${DAY}T08:45:00+03:00`,
-        manualOutAt: `${DAY}T15:00:00+03:00`,
+        segments: [{ inAt: `${DAY}T08:45:00+03:00`, outAt: `${DAY}T15:00:00+03:00`, origin: 'supervisor_typed' }],
       })
       expect(manualA.outOfRoster, 'premise — covered (PD-137)').toBe(false)
       expect(manualB.outOfRoster, 'premise — covered (PD-137)').toBe(false)

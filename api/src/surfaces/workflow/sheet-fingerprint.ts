@@ -14,13 +14,15 @@ import { effectiveSegmentPredicateForDay } from '../../operations/attendance/seg
  * `approval_instance.submitted_fingerprint` / `approved_fingerprint` values is needed — a
  * stored value with no prefix simply IS a v1 approval, the only other kind that has existed.
  *
- * **v1 is FROZEN, byte for byte.** `buildSheetFingerprintV1` reproduces the pre-WS-C hash
- * exactly and nothing may be added to `canonicalRow`. That is the whole mechanism by which
+ * **The v1 comparator is read-only and frozen, byte for byte.** Stored approval fingerprints
+ * are plain TEXT with no schema version constraint, so an unprefixed v1 value can still exist.
+ * Its former manual-time inputs are reconstructed from effective manual punch pairs, and its
+ * former `times_unknown` input is the post-cut-over constant `false`.
+ * Nothing may be added to `canonicalRow`. That is the whole mechanism by which
  * «existing approvals must not all invalidate at deploy» holds rather than being hoped for: a
  * sheet approved before the deploy is compared in the version it was approved in, so the
- * arrival of v2 does not re-open every approved sheet in the client. §23.1's risk row says the
- * same: «v1 stays computable; v2 applies to sheets submitted after the cut-over only; stored
- * approvals compare against v1».
+ * arrival of v2 does not re-open every approved sheet in the client. Stored approvals compare
+ * in their stored version; new approvals write v2.
  *
  * **v2 adds the open `segment_conflict` item ids of each record's day.** §15.4 requires an open
  * conflict to re-open an approved sheet, and a held segment changes NOTHING the v1 material can
@@ -41,11 +43,11 @@ export type SheetSnapshotRow = {
   employment_contract_id: string
   payable_seconds: number
   actual_seconds: number | null
-  manual_in_at: string | Date | null
-  manual_out_at: string | Date | null
+  v1_manual_in_at: string | Date | null
+  v1_manual_out_at: string | Date | null
   first_in_at: string | Date | null
   last_out_at: string | Date | null
-  times_unknown: boolean
+  v1_times_unknown: boolean
   out_of_roster: boolean
   out_of_roster_accepted_by: string | null
   out_of_roster_accepted_at: string | Date | null
@@ -81,11 +83,11 @@ function canonicalRow(row: SheetSnapshotRow): readonly unknown[] {
     row.employment_contract_id,
     row.payable_seconds,
     row.actual_seconds,
-    instant(row.manual_in_at),
-    instant(row.manual_out_at),
+    instant(row.v1_manual_in_at),
+    instant(row.v1_manual_out_at),
     instant(row.first_in_at),
     instant(row.last_out_at),
-    row.times_unknown,
+    row.v1_times_unknown,
     row.out_of_roster,
     row.out_of_roster_accepted_by,
     instant(row.out_of_roster_accepted_at),
@@ -107,19 +109,19 @@ function canonicalRow(row: SheetSnapshotRow): readonly unknown[] {
   ]
 }
 
-/** The position of `times_unknown` inside the frozen v1 row, so the v2 row stays one edit. */
+/** The position of `times_unknown` in the frozen v1 material, so the v2 row stays one edit. */
 const TIMES_UNKNOWN_INDEX = 8
 
 /**
  * v2's row, and the ONLY difference from `canonicalRow` above: `times_unknown` is GONE.
  *
  * PD-673 R10 — after the cut-over an approved TOTAL with no clocks behind it does not exist,
- * so `times_unknown` is `false` on every row of every environment by the time v2 is computed.
+ * so the compatibility value is `false` on every current row by the time v2 is computed.
  * Hashing a column that is constant is not harmless, it is misleading: a future `true` could
  * only mean a pre-cut-over shape had leaked into a post-cut-over sheet, and a fingerprint that
  * carried the column would treat that leak as ordinary content and stay approved. The field
- * stays on `SheetSnapshotRow` because v1 still reads it (§23.1: «v1 stays computable; stored
- * approvals compare against v1») and v1 must not change by one byte.
+ * stays on the internal snapshot only as the v1 comparator input; it is not read from a database
+ * column or exposed on workflow contracts.
  *
  * `first_in_at` / `last_out_at` STAY: `loadDailySheetSnapshot` computes them from effective
  * segments (`effectiveSegmentPredicateForDay`), so they are segment-backed post-cut-over and
@@ -212,11 +214,11 @@ export async function loadDailySheetSnapshot(
             ar.employment_contract_id,
             ar.payable_seconds,
             dc.actual_seconds,
-            ar.manual_in_at,
-            ar.manual_out_at,
-            COALESCE(punches.first_in_at, ar.manual_in_at) AS first_in_at,
-            COALESCE(punches.last_out_at, ar.manual_out_at) AS last_out_at,
-            ar.times_unknown,
+            punches.v1_manual_in_at,
+            punches.v1_manual_out_at,
+            punches.first_in_at,
+            punches.last_out_at,
+            false AS v1_times_unknown,
             ar.out_of_roster,
             ar.out_of_roster_accepted_by,
             ar.out_of_roster_accepted_at,
@@ -237,13 +239,16 @@ export async function loadDailySheetSnapshot(
             ar.source_flag,
             conflicts.ids AS open_segment_conflict_ids
        FROM daily_sheet ds
-       JOIN attendance_record ar
+      JOIN attendance_record ar
          ON ar.legal_entity_id = ds.legal_entity_id
         AND ar.department_id = ds.department_id
         AND ar.entry_date = ds.sheet_date
+        AND NOT ar.voided_by_reattribution
        JOIN person ON person.id = ar.person_id
        LEFT JOIN LATERAL (
-         SELECT MIN(pp.in_at) AS first_in_at, MAX(pp.out_at) AS last_out_at
+         SELECT MIN(pp.in_at) AS first_in_at, MAX(pp.out_at) AS last_out_at,
+                MIN(pp.in_at) FILTER (WHERE pp.pairing_method = 'manual') AS v1_manual_in_at,
+                MAX(pp.out_at) FILTER (WHERE pp.pairing_method = 'manual') AS v1_manual_out_at
            FROM punch_pair pp
           WHERE pp.person_id = ar.person_id
             AND pp.employment_contract_id = ar.employment_contract_id
@@ -265,8 +270,8 @@ export async function loadDailySheetSnapshot(
   )
   const snapshotRows = rows.map((row) => ({
     ...row,
-    manual_in_at: instant(row.manual_in_at),
-    manual_out_at: instant(row.manual_out_at),
+    v1_manual_in_at: instant(row.v1_manual_in_at),
+    v1_manual_out_at: instant(row.v1_manual_out_at),
     first_in_at: instant(row.first_in_at),
     last_out_at: instant(row.last_out_at),
     out_of_roster_accepted_at: instant(row.out_of_roster_accepted_at),
@@ -300,10 +305,9 @@ export async function loadDailySheetSnapshots(
     `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id,
             ar.person_id, person.name_ar AS person_name_ar,
             ar.employment_contract_id, ar.payable_seconds, dc.actual_seconds,
-            ar.manual_in_at, ar.manual_out_at,
-            COALESCE(punches.first_in_at, ar.manual_in_at) AS first_in_at,
-            COALESCE(punches.last_out_at, ar.manual_out_at) AS last_out_at,
-            ar.times_unknown, ar.out_of_roster,
+            punches.v1_manual_in_at, punches.v1_manual_out_at,
+            punches.first_in_at, punches.last_out_at,
+            false AS v1_times_unknown, ar.out_of_roster,
             ar.out_of_roster_accepted_by, ar.out_of_roster_accepted_at,
             dc.roster_day_kind AS day_kind, dc.classification_source,
             dc.roster_seconds, dc.ph_allowance_seconds, dc.standard_day_applied,
@@ -317,9 +321,12 @@ export async function loadDailySheetSnapshots(
          ON ar.legal_entity_id = ds.legal_entity_id
         AND ar.department_id = ds.department_id
         AND ar.entry_date = ds.sheet_date
+        AND NOT ar.voided_by_reattribution
        JOIN person ON person.id = ar.person_id
        LEFT JOIN LATERAL (
-         SELECT MIN(pp.in_at) AS first_in_at, MAX(pp.out_at) AS last_out_at
+         SELECT MIN(pp.in_at) AS first_in_at, MAX(pp.out_at) AS last_out_at,
+                MIN(pp.in_at) FILTER (WHERE pp.pairing_method = 'manual') AS v1_manual_in_at,
+                MAX(pp.out_at) FILTER (WHERE pp.pairing_method = 'manual') AS v1_manual_out_at
            FROM punch_pair pp
           WHERE pp.person_id = ar.person_id
             AND pp.employment_contract_id = ar.employment_contract_id
@@ -344,8 +351,8 @@ export async function loadDailySheetSnapshots(
   for (const row of rows) {
     const snapshotRow: SheetSnapshotRow = {
       ...row,
-      manual_in_at: instant(row.manual_in_at),
-      manual_out_at: instant(row.manual_out_at),
+      v1_manual_in_at: instant(row.v1_manual_in_at),
+      v1_manual_out_at: instant(row.v1_manual_out_at),
       first_in_at: instant(row.first_in_at),
       last_out_at: instant(row.last_out_at),
       out_of_roster_accepted_at: instant(row.out_of_roster_accepted_at),

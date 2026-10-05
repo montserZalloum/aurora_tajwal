@@ -2,7 +2,7 @@ import type { Agent } from 'supertest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
-import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture as seedAttendanceRecordFixtureRaw } from '../../fixtures/p3/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
@@ -29,6 +29,13 @@ const OPEN_MONTH = '2026-06'
 const OPEN_DATE = `${OPEN_MONTH}-12`
 /** 8 h, the hours the retired `seconds: {seconds: 8 * 3600}` bodies meant (PD-673). */
 const EIGHT_HOUR_SEGMENT = [{ in_at: '07:00', out_at: '15:00' }]
+
+/** These attendance rows are historical inputs in the period-under-test. */
+async function seedAttendanceRecordFixture(
+  options: Parameters<typeof seedAttendanceRecordFixtureRaw>[0],
+) {
+  return seedAttendanceRecordFixtureRaw({ ...options, closedPeriodHistory: true })
+}
 
 async function seedWorld(n: number, monthStatus: 'closed' | 'open' | 'proposed') {
   const org = await seedOrgFixture()

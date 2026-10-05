@@ -145,7 +145,6 @@ type RecordRow = {
   device_seconds: number
   payable_seconds: number
   source_flag: string
-  times_unknown: boolean
 }
 
 async function count(sql: string, params: unknown[] = []): Promise<number> {
@@ -163,7 +162,7 @@ async function cleaningActionCountForBatch(batchId: string): Promise<number> {
 
 async function recordFor(contractId: string, entryDate: string): Promise<RecordRow | undefined> {
   const { rows } = await ownerPool().query<RecordRow>(
-    `SELECT id, legal_entity_id, punch_pair_id, device_seconds, payable_seconds, source_flag, times_unknown
+    `SELECT id, legal_entity_id, punch_pair_id, device_seconds, payable_seconds, source_flag
        FROM attendance_record
       WHERE employment_contract_id = $1 AND entry_date = $2::date`,
     [contractId, entryDate],
@@ -281,9 +280,8 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
     // day has no single pair, so `record-upsert.ts` leaves the column null and the day-grain
     // readers take a lateral MIN/MAX over the day's pairs. The first cut of this line asserted
     // `.not.toBeNull()`; the P3-T24 lane refused it under PD-190 with the ruling cited, and was
-    // right. The device origin is pinned by `source_flag` and `times_unknown` below instead.
+    // right. The device origin is pinned by `source_flag` below instead.
     expect(record.punch_pair_id, 'PD-239 — no single pair id on a day-grain record').toBeNull()
-    expect(record.times_unknown).toBe(false)
     expect(record.source_flag, '0301:50-51 — the automatic source flag').toBe('آلي')
     expect(record.device_seconds, 'Σ of the day\'s pairs — 07:02 → 15:05').toBe(DEVICE_SECONDS)
     expect(record.legal_entity_id).toBe(await defaultLegalEntityId())

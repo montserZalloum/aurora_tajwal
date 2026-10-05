@@ -54,11 +54,8 @@ type ImportRowDb = {
 type ExistingAttendance = {
   id: string
   source_flag: string
-  manual_in_at: Date | null
-  manual_out_at: Date | null
   payable_seconds: number
   device_seconds: number
-  times_unknown: boolean
   version: number
 }
 
@@ -360,7 +357,7 @@ async function reasonFor(code: string, legalEntityId: string, tx: Tx): Promise<s
 
 async function existingAttendance(contractId: string, date: string, legalEntityId: string, tx: Tx): Promise<ExistingAttendance | null> {
   const { rows } = await tx.query<ExistingAttendance>(
-    `SELECT id, source_flag, manual_in_at, manual_out_at, payable_seconds, device_seconds, times_unknown, version
+    `SELECT id, source_flag, payable_seconds, device_seconds, version
        FROM attendance_record
       WHERE employment_contract_id = $1 AND entry_date = $2::date AND legal_entity_id = $3`,
     [contractId, date, legalEntityId],
@@ -404,10 +401,8 @@ async function daySegments(
  * whether the day already holds THESE instants — a re-import of a night shift is unchanged when
  * `22:00 → 06:00` is already the day's segment, whatever the day happens to total.
  *
- * A day with NO segments never matches, which is what makes the legacy conversion fall out on its
- * own: a `times_unknown` totals row has nothing to compare against, so the verdict is `update`
- * and the write goes through the segment API that CONVERTS it — never `unchanged`, even when the
- * seconds happen to agree.
+ * A day with NO segments never matches. Every live attendance row is segment-backed after the
+ * immediate cut-over.
  */
 function segmentsEqualDay(
   proposed: ReadonlyArray<{ inAt: string; outAt: string }>,
@@ -525,12 +520,8 @@ async function evaluateRow(
     if (existing && ['آلي', 'مصلح', 'مرحّل'].includes(existing.source_flag)) {
       errorCodes.push('device_attendance_exists')
     }
-    // R11, orchestrator ruling: CONVERTING A LEGACY TOTALS DAY IS AN UPDATE, NEVER `unchanged`.
-    // A `times_unknown` row holds no segment, so `segmentsEqualDay` cannot match it whatever the
-    // seconds say — a 7 h file over a 7 h legacy row still goes through the segment API and
-    // leaves a day with real clocks behind. The permission it needs is the one `PUT
-    // /attendance/{id}/segments` requires (`attendance.adjustment.create`), because writing a
-    // day that already exists IS that act, and a totals row is a day that already exists.
+    // Replacing the segment set on an existing day requires the permission used by `PUT
+    // /attendance/{id}/segments` (`attendance.adjustment.create`).
     if (existing && !scope.principal.permissions.includes('attendance.adjustment.create')) {
       errorCodes.push('adjust_permission')
     }
@@ -575,8 +566,8 @@ async function evaluateRow(
     existing: existing ? {
       id: existing.id,
       source: existing.source_flag,
-      in_at: timeText(existing.manual_in_at),
-      out_at: timeText(existing.manual_out_at),
+      in_at: timeText(heldSegments[0]?.inAt ?? null),
+      out_at: timeText(heldSegments.at(-1)?.outAt ?? null),
       seconds: existing.payable_seconds,
     } : null,
     verdict,
@@ -1078,7 +1069,7 @@ export function createTimesheetImportService() {
 
 async function existingAttendanceById(id: string, legalEntityId: string, tx: Tx): Promise<ExistingAttendance | null> {
   const { rows } = await tx.query<ExistingAttendance>(
-    `SELECT id, source_flag, manual_in_at, manual_out_at, payable_seconds, device_seconds, times_unknown, version
+    `SELECT id, source_flag, payable_seconds, device_seconds, version
        FROM attendance_record WHERE id = $1 AND legal_entity_id = $2 FOR UPDATE`,
     [id, legalEntityId],
   )

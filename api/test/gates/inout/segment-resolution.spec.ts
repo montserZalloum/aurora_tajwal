@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { ApprovalInboxResponse, GridResponse, ListDailySheetsResponse } from '@tajwal/contracts'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
+import { seedLookupsFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
+import { seedPunchPairFixture } from '../../fixtures/p3/index.js'
+import { seedStationActor } from '../../fixtures/p6/index.js'
+import { seedChainFixture } from '../../fixtures/p6/chains.js'
+import { ammanInstant } from '../../fixtures/corpus/index.js'
 import {
   HOUR,
   dayOf,
@@ -14,6 +20,18 @@ import {
 import { ownerPool } from '../../setup.js'
 import { createOverrideService } from '../../../src/kernel/audit/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { attendanceDayFacts } from '../../../src/operations/attendance/facts/day-facts.js'
+import {
+  legalEntityGateScope,
+  readUnassessedDayGaps,
+} from '../../../src/operations/attendance/facts/unassessed-day-gaps.js'
+import { createBillingRunService } from '../../../src/money/billing/index.js'
+import { readPayrollInputs } from '../../../src/money/payroll/run/inputs.js'
+import { seedAccountingPeriodFixture, seedPayrollRuleLayer, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
+import { writeCtx } from '../../fixtures/p7/engine-world.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { suggestedSegmentsForDate } from '../../../src/operations/attendance/grid/suggested-segments.js'
 
 /**
  * `gates/inout/segment-resolution.spec.ts` — PD-673 WS-C4a: the three audited acts, the
@@ -53,6 +71,25 @@ function resolveConflict(agent: StaffAgent, itemId: string, body: Record<string,
   return agent.post(`/api/punches/conflicts/${itemId}/resolve`).send(body)
 }
 
+async function freshSuggestedSegments(
+  world: { contractId: string; personId: string },
+  entryDate: string,
+): Promise<Array<{ in_at: string; out_at: string; ends_next_day?: boolean }>> {
+  const answers = await suggestedSegmentsForDate(
+    [{ employment_contract_id: world.contractId, person_id: world.personId }],
+    entryDate,
+  )
+  const offered = answers.get(world.contractId)
+  if (!offered || offered.segments === null || offered.segments.length === 0) {
+    throw new Error(`fixture: no fresh roster suggestion for ${world.contractId} on ${entryDate}`)
+  }
+  return offered.segments.map((segment) => ({
+    in_at: segment.in_at.slice(11, 16),
+    out_at: segment.out_at.slice(11, 16),
+    ...(segment.out_at.slice(0, 10) === segment.in_at.slice(0, 10) ? {} : { ends_next_day: true }),
+  }))
+}
+
 describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustments', () => {
   let app: TestApp
   let reasonCodeId: string
@@ -86,6 +123,82 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
     const conflict = items.find((item) => item.kind === 'segment_conflict')
     expect(conflict, 'R7/L-1 — the overlap opens a review item').toBeDefined()
     return { world, item: conflict!, typed }
+  }
+
+  /** A's typed segment overlaps a held device pair moved onto contract B; B's non-overlap
+   * anchor creates its record so adoption must rederive both contract records. */
+  async function crossContractConflictedWorld(
+    agent: Awaited<ReturnType<TestApp['asStaff']>>['agent'],
+    n: number,
+    includeBEndpointAnchor = true,
+  ) {
+    const contractA = await seedInoutWorld({ period: PERIOD, n: 1 })
+    const typedA = await postManualSegment({
+      world: contractA, agent, entryDate: ENTRY_DATE, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typedA.status, `contract A's segment must exist — got ${typedA.status} (${typedA.text})`).toBe(201)
+    const recordA = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    const versionA = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [recordA!.id],
+    )
+    const adjustmentA = await agent.post(`/api/attendance/${recordA!.id}/adjustments`).send({
+      kind: 'discretion', to_seconds: { seconds: 9 * HOUR }, reason_code_id: reasonCodeId,
+      note: 'ساعة تقديرية على العقد الأول', override_id: null, expected_version: versionA.rows[0]!.version,
+    })
+    expect(adjustmentA.status, `contract A's approved raise is a live adjustment — got ${adjustmentA.status} (${adjustmentA.text})`)
+      .toBe(200)
+    const imported = await postDeviceImport(agent, contractA, [
+      { date: ENTRY_DATE, time: '09:00', state: 'Check In' },
+      { date: ENTRY_DATE, time: '17:00', state: 'Check Out' },
+    ])
+    expect(imported.status, `contract B's device evidence must be held — got ${imported.status} (${imported.text})`).toBe(201)
+    const item = (await queueItemsForPerson(ownerPool(), contractA.personId))
+      .find((entry) => entry.kind === 'segment_conflict')
+    expect(item, 'the device overlaps A and is held for R7 review').toBeDefined()
+    const contractB = await seedInoutWorld({ period: PERIOD, n })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      contractA.personId,
+      contractB.contractId,
+    ])
+    if (includeBEndpointAnchor) {
+      const typedB = await postManualSegment({
+        world: contractB, agent, entryDate: ENTRY_DATE, inClock: '17:00', outClock: '18:00', reasonCodeId,
+      })
+      expect(typedB.status, `contract B's record anchor must exist — got ${typedB.status} (${typedB.text})`).toBe(201)
+    }
+    const movedHeldPair = await ownerPool().query<{ id: string }>(
+      `UPDATE punch_pair SET employment_contract_id = $2
+        WHERE held_by_item_id = $1 RETURNING id`,
+      [item!.id, contractB.contractId],
+    )
+    expect(movedHeldPair.rows, 'the held evidence is now on contract B').toHaveLength(1)
+    return { contractA, contractB, item: item! }
+  }
+
+  async function prepareBillableContract(contractId: string, orgIndex = 1, onlyDate?: string) {
+    const org = await seedOrgFixture({ n: orgIndex })
+    const lookups = await seedLookupsFixture({
+      n: 50 + orgIndex,
+      commercialContractId: org.commercialContractId,
+      priceListStatus: 'active',
+    })
+    await ownerPool().query('UPDATE commercial_contract SET price_list_id = $2 WHERE id = $1', [
+      org.commercialContractId, lookups.priceListId,
+    ])
+    await ownerPool().query(
+      `UPDATE employment_contract
+          SET work_package_id = $2, job_title_id = $3, grade_id = $4,
+              billing_title_id = $5, billing_rate = NULL
+        WHERE id = $1`,
+      [contractId, org.workPackageId, lookups.jobTitleIds[0], lookups.gradeIds[2], lookups.billingTitleId],
+    )
+    if (onlyDate) {
+      await ownerPool().query(
+        'UPDATE employment_contract SET effective_from = $2::date, effective_to = ($2::date + 1) WHERE id = $1',
+        [contractId, onlyDate],
+      )
+    }
+    return org
   }
 
   // ───────────────────────────────────────────────────── adopt_device (§15.3)
@@ -138,6 +251,716 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
     expect(resolved.rows[0]?.resolution_ref, 'the ref carries the segments it displaced').toHaveProperty('superseded_pair_id')
   })
 
+  it('adopt_device re-derives a superseded record on another contract and leaves it as a zero-pay shell', async () => {
+    const { agent } = await app.asStaff()
+    const { contractA, contractB, item } = await crossContractConflictedWorld(agent, 2, false)
+
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, `adopt_device must reclassify both contracts — got ${adopted.status} (${adopted.text})`).toBe(200)
+
+    const { rows: recordB } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE employment_contract_id = $1 AND entry_date = $2::date',
+      [contractB.contractId, ENTRY_DATE],
+    )
+    expect(recordB[0]?.version, 'the adopted segment creates contract B once without a second re-derive bump').toBe(1)
+
+    const recordA = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    expect(recordA, 'R10 retains contract A history as a shell').toBeDefined()
+    expect(recordA!.device_seconds, 'contract A has no effective segment').toBe(0)
+    expect(recordA!.payable_seconds, 'a shell has no payable time').toBe(0)
+    const shell = await ownerPool().query<{ voided_by_reattribution: boolean }>(
+      'SELECT voided_by_reattribution FROM attendance_record WHERE id = $1', [recordA!.id],
+    )
+    expect(shell.rows[0]?.voided_by_reattribution, 'the retained shell is excluded from attendance').toBe(true)
+
+    const classification = await ownerPool().query<{ actual_seconds: number }>(
+      'SELECT actual_seconds FROM day_classification WHERE attendance_record_id = $1', [recordA!.id],
+    )
+    expect(classification.rows[0]?.actual_seconds, 'the write hook reclassifies the old hours to zero')
+      .toBe(0)
+    const personDay = await ownerPool().query<{ total_actual_seconds: number }>(
+      `SELECT total_actual_seconds FROM person_day_classification
+        WHERE person_id = $1 AND entry_date = $2::date AND superseded_at IS NULL`,
+      [contractA.personId, ENTRY_DATE],
+    )
+    expect(personDay.rows[0]?.total_actual_seconds, 'the live person-day contains only adopted B 09:00–17:00')
+      .toBe(8 * HOUR)
+
+    const legalEntity = await ownerPool().query<{ id: string }>(
+      'SELECT legal_entity_id AS id FROM employment_contract WHERE id = $1', [contractA.contractId],
+    )
+    const facts = await attendanceDayFacts(
+      legalEntityGateScope(legalEntity.rows[0]!.id, ENTRY_DATE),
+      { employmentContractIds: [contractA.contractId], from: ENTRY_DATE, to: ENTRY_DATE },
+    )
+    expect(
+      facts.find((fact) => fact.employment_contract_id === contractA.contractId)?.status,
+      'with no effective segment, A is an unattended day decided by absence policy',
+    ).toMatch(/^(pending|absent)$/)
+
+    const period = await seedAccountingPeriodFixture({ departmentId: contractA.departmentId, yearMonth: PERIOD })
+    const payrollRun = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment' })
+    const payrollInputs = await readPayrollInputs(payrollRun.id)
+    const inputA = payrollInputs.find((input) => input.contract.id === contractA.contractId)
+    expect(inputA, 'the contract remains in payroll scope').toBeDefined()
+    const payrollDayA = inputA!.classifiedDays.find((day) => day.date === ENTRY_DATE)
+    expect(payrollDayA?.hasRecord, 'payroll treats the shell day as an unrecorded absence-policy day')
+      .toBe(false)
+    expect(payrollDayA?.actualSeconds, 'payroll does not count A\'s old eight hours').toBe(0)
+    expect(inputA!.rollup.actualSeconds, 'payroll does not price A\'s old eight hours').toBe(0)
+
+    const commercial = await ownerPool().query<{ id: string }>(
+      `SELECT cc.id
+         FROM employment_contract ec
+         JOIN site s ON s.id = ec.site_id
+         JOIN commercial_contract cc ON cc.client_id = s.client_id
+        WHERE ec.id = $1`, [contractA.contractId],
+    )
+    const billingRun = await createBillingRunService().start(
+      { scope: { commercial_contract_id: commercial.rows[0]!.id }, period: PERIOD },
+      writeCtx(),
+    )
+    const billedA = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM billing_line
+        WHERE attendance_record_id = $1 AND status <> 'void'`, [recordA!.id],
+    )
+    expect(billedA.rows[0]?.count, `billing run ${billingRun.run_id} does not price shell A`).toBe(0)
+
+    const countable = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM attendance_record
+        WHERE id = $1 AND NOT voided_by_reattribution AND payable_seconds > 0`, [recordA!.id],
+    )
+    expect(countable.rows[0]?.count, 'payroll and billing must not count A after its segment moved').toBe(0)
+  })
+
+  it('adopt_device refuses when any superseded contract falls in a frozen month', async () => {
+    const { agent } = await app.asStaff()
+    const { contractA, item } = await crossContractConflictedWorld(agent, 3)
+
+    await ownerPool().query(
+      `INSERT INTO accounting_period (id, legal_entity_id, department_id, year_month, status, approved_by, closed_at)
+       VALUES ('wsg-cross-closed', default_legal_entity_id(), $1, $2, 'closed',
+         (SELECT id FROM user_account ORDER BY id LIMIT 1), now())`,
+      [contractA.departmentId, PERIOD],
+    )
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اختبار رفض الشهر المجمد',
+    })
+    expect(adopted.status, 'the operation checks both contract-months before changing evidence').toBe(409)
+  })
+
+  it('a shell revived through PUT segments becomes visible, payable, classified, and billable again', async () => {
+    await seedPayrollRuleLayer()
+    const { agent } = await app.asStaff()
+    const { contractA, item } = await crossContractConflictedWorld(agent, 4)
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+    const shell = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    expect(shell).toBeDefined()
+
+    const revived = await agent.put(`/api/attendance/${shell!.id}/segments`).send({
+      segments: [{ in_at: '18:00', out_at: '22:00' }],
+      reason_code_id: reasonCodeId,
+      expected_version: (await ownerPool().query<{ version: number }>(
+        'SELECT version FROM attendance_record WHERE id = $1', [shell!.id],
+      )).rows[0]!.version,
+    })
+    expect(revived.status, `the typed set must revive the shell — got ${revived.status} (${revived.text})`).toBe(200)
+
+    const row = await ownerPool().query<{
+      device_seconds: number; payable_seconds: number; voided_by_reattribution: boolean
+    }>(
+      'SELECT device_seconds, payable_seconds, voided_by_reattribution FROM attendance_record WHERE id = $1',
+      [shell!.id],
+    )
+    expect(row.rows[0]).toEqual({
+      device_seconds: 4 * HOUR,
+      payable_seconds: expect.any(Number),
+      voided_by_reattribution: false,
+    })
+    expect(row.rows[0]!.payable_seconds, 'the existing adjustment is applied when attendance returns').toBeGreaterThan(0)
+
+    const legalEntity = await ownerPool().query<{ id: string }>(
+      'SELECT legal_entity_id AS id FROM employment_contract WHERE id = $1', [contractA.contractId],
+    )
+    const facts = await attendanceDayFacts(
+      legalEntityGateScope(legalEntity.rows[0]!.id, ENTRY_DATE),
+      { employmentContractIds: [contractA.contractId], from: ENTRY_DATE, to: ENTRY_DATE },
+    )
+    expect(
+      facts.find((fact) => fact.employment_contract_id === contractA.contractId)?.status,
+      'attendance day facts see the revived work',
+    ).toBe('present')
+
+    const classification = await ownerPool().query<{ actual_seconds: number }>(
+      'SELECT actual_seconds FROM day_classification WHERE attendance_record_id = $1', [shell!.id],
+    )
+    expect(classification.rows[0]?.actual_seconds,
+      'classification reflects the revived segment through its payable grace/adjustment result')
+      .toBe(row.rows[0]!.payable_seconds)
+
+    const grid = await agent.get('/api/attendance/grid').query({
+      department: contractA.departmentId,
+      period: PERIOD,
+    })
+    expect(grid.status, grid.text).toBe(200)
+    const gridBody = grid.body as GridResponse
+    const gridContract = gridBody.groups.flatMap((group) => group.rows)
+      .find((contract) => contract.employment_contract_id === contractA.contractId)
+    expect(gridContract?.cells[7]?.hours, 'T-1 lists the revived shell day as attended hours')
+      .not.toBeNull()
+    expect(Number(gridContract?.cells[7]?.hours)).toBeGreaterThan(0)
+
+    const dailySheets = await agent.get('/api/daily-sheets').query({
+      department: contractA.departmentId,
+      date: ENTRY_DATE,
+    })
+    expect(dailySheets.status, dailySheets.text).toBe(200)
+    const t3Body = dailySheets.body as ListDailySheetsResponse
+    const t3Sheet = t3Body.rows.find((sheet) => sheet.sheet_date === ENTRY_DATE)
+    expect(t3Sheet?.actual.seconds, 'T-3 lists the revived record in the daily sheet total')
+      .toBe(row.rows[0]!.payable_seconds)
+
+    const { rows: clientRows } = await ownerPool().query<{ client_id: string; legal_entity_id: string }>(
+      `SELECT s.client_id, ec.legal_entity_id
+         FROM site s JOIN employment_contract ec ON ec.site_id = s.id
+        WHERE s.id = $1 AND ec.id = $2`, [contractA.siteId, contractA.contractId],
+    )
+    const clientChain = await seedChainFixture({
+      n: 4673,
+      scopeKind: 'client',
+      scopeRef: clientRows[0]!.client_id,
+      clientApprovalEnabled: false,
+      validFrom: '2020-01-01',
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+        { sequence: 2, stationKind: 'custom', roleCode: 'department_head' },
+      ],
+    })
+    const preparer = await seedStationActor(app, {
+      roleCode: 'site_supervisor',
+      scopes: [
+        { kind: 'legal_entity', ref: clientRows[0]!.legal_entity_id },
+        { kind: 'department', ref: contractA.departmentId },
+      ],
+      permissions: ['attendance.attendance_record.manage'],
+    })
+    const approver = await seedStationActor(app, {
+      roleCode: 'department_head',
+      scopes: [
+        { kind: 'legal_entity', ref: clientRows[0]!.legal_entity_id },
+        { kind: 'department', ref: contractA.departmentId },
+      ],
+      permissions: ['workflow.approval.act', 'workflow.approval.read'],
+    })
+    expect(t3Sheet, 'the same sheet T-16 reviews exists').toBeDefined()
+    const submitted = await preparer.agent.post(`/api/daily-sheets/${t3Sheet!.id}/sign`).send({
+      signed_by: preparer.userAccountId,
+      note: null,
+      route: [clientChain.stations[1]!.id],
+    })
+    expect(submitted.status, submitted.text).toBe(200)
+    const inbox = await approver.agent.get('/api/approvals/inbox').query({
+      station_id: clientChain.stations[1]!.id,
+      department_id: contractA.departmentId,
+      date_from: ENTRY_DATE,
+      date_to: ENTRY_DATE,
+      page: 1,
+      limit: 25,
+    })
+    expect(inbox.status, inbox.text).toBe(200)
+    const inboxBody = inbox.body as ApprovalInboxResponse
+    const inboxSheet = inboxBody.rows.find((sheet) => sheet.daily_sheet_id === t3Sheet!.id)
+    expect(inboxSheet?.payable_seconds, 'T-16 lists the revived day in approval hours')
+      .toBe(row.rows[0]!.payable_seconds)
+    expect(inboxSheet?.workers).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        employment_contract_id: contractA.contractId,
+        payable_seconds: row.rows[0]!.payable_seconds,
+        segments: expect.arrayContaining([
+          expect.objectContaining({ origin: 'supervisor_typed' }),
+        ]),
+      }),
+    ]))
+
+    const period = await seedAccountingPeriodFixture({ departmentId: contractA.departmentId, yearMonth: PERIOD })
+    const payrollRun = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment' })
+    const payrollInputs = await readPayrollInputs(payrollRun.id)
+    const payrollA = payrollInputs.find((input) => input.contract.id === contractA.contractId)
+    expect(payrollA?.rollup.actualSeconds, 'payroll includes the revived contract-day')
+      .toBe(row.rows[0]!.payable_seconds)
+
+    const billingOrg = await prepareBillableContract(contractA.contractId, 1, ENTRY_DATE)
+    // The billing fixture changes the contract dimensions used by the classification
+    // fingerprint after the segment writer's hook ran; refresh that witness before billing.
+    await createClassificationRunner().reclassify(shell!.id, writeCtx())
+    // These roster rows were seeded directly, so consume their classification generation
+    // after the explicit record reclassification, matching the normal roster-change drain.
+    await ownerPool().query(
+      `INSERT INTO rostering_refresh_consumption
+         (employment_contract_id, period, consumer, consumed_generation)
+       SELECT employment_contract_id, period, 'classification', generation
+         FROM rostering_projection_refresh_queue
+        WHERE employment_contract_id = $1 AND period = $2
+       ON CONFLICT (employment_contract_id, period, consumer) DO UPDATE
+         SET consumed_generation = GREATEST(
+           rostering_refresh_consumption.consumed_generation, EXCLUDED.consumed_generation
+         )`,
+      [contractA.contractId, PERIOD],
+    )
+    await completeDepartmentDaysFixture({ departmentId: contractA.departmentId, yearMonth: PERIOD })
+    const { rows: billingEntity } = await ownerPool().query<{ legal_entity_id: string }>(
+      'SELECT legal_entity_id FROM employment_contract WHERE id = $1', [contractA.contractId],
+    )
+    const gaps = await readUnassessedDayGaps(
+      ownerPool(),
+      legalEntityGateScope(billingEntity[0]!.legal_entity_id, ENTRY_DATE),
+      {
+        legalEntityId: billingEntity[0]!.legal_entity_id,
+        contractIds: [contractA.contractId],
+        from: `${PERIOD}-01`,
+        to: `${PERIOD}-31`,
+      },
+    )
+    expect(gaps, 'the revived attended day and the narrowed employment window have no open gaps').toEqual([])
+    await createBillingRunService().start(
+      { scope: { work_package_id: billingOrg.workPackageId }, period: PERIOD },
+      writeCtx(),
+    ).catch((error: unknown) => {
+      const details = error && typeof error === 'object' && 'details' in error
+        ? (error as { details?: unknown }).details
+        : null
+      throw new Error(`revived-shell billing refusal details: ${JSON.stringify(details)}`)
+    })
+    const billed = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM billing_line
+        WHERE attendance_record_id = $1 AND status <> 'void'`, [shell!.id],
+    )
+    expect(billed.rows[0]?.count, 'billing includes the revived attendance record').toBeGreaterThan(0)
+  })
+
+  it('PUT segments refuses a person-wide overlap on another contract with the house 409', async () => {
+    const { agent } = await app.asStaff()
+    const { contractA, item } = await crossContractConflictedWorld(agent, 5404)
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+    const shell = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    expect(shell).toBeDefined()
+    const version = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [shell!.id],
+    )
+
+    const refused = await agent.put(`/api/attendance/${shell!.id}/segments`).send({
+      segments: [{ in_at: '09:00', out_at: '17:00' }],
+      reason_code_id: reasonCodeId,
+      expected_version: version.rows[0]!.version,
+    })
+    expect(refused.status, `overlap with another contract must be a named refusal — ${refused.status}: ${refused.text}`)
+      .toBe(409)
+    expect((refused.body as { code?: string }).code).toBe('AttendanceOverlap')
+    expect(refused.text).toContain('يتداخل مع سجل آخر')
+    const after = await ownerPool().query<{ voided_by_reattribution: boolean; device_seconds: number }>(
+      'SELECT voided_by_reattribution, device_seconds FROM attendance_record WHERE id = $1', [shell!.id],
+    )
+    expect(after.rows[0]).toEqual({ voided_by_reattribution: true, device_seconds: 0 })
+  })
+
+  it('POST /attendance/manual routes a shell day to its segment writer instead of refusing “record exists”', async () => {
+    const { agent } = await app.asStaff()
+    const { contractA, item } = await crossContractConflictedWorld(agent, 5)
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+    const shell = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    expect(shell).toBeDefined()
+
+    const created = await agent.post('/api/attendance/manual').send({
+      contract_id: contractA.contractId,
+      entry_date: ENTRY_DATE,
+      segments: [{ in_at: '18:00', out_at: '22:00' }],
+      reason_code_id: reasonCodeId,
+    })
+    expect(created.status, `a shell is revived through its existing record — got ${created.status} (${created.text})`)
+      .toBeLessThan(300)
+    expect(created.body.record.id).toBe(shell!.id)
+    const row = await ownerPool().query<{ voided_by_reattribution: boolean; device_seconds: number }>(
+      'SELECT voided_by_reattribution, device_seconds FROM attendance_record WHERE id = $1', [shell!.id],
+    )
+    expect(row.rows[0]).toEqual({ voided_by_reattribution: false, device_seconds: 4 * HOUR })
+  })
+
+  it('a shell revival accepts the fresh roster suggestion without a reason and keeps its origin', async () => {
+    const { agent } = await app.asStaff()
+    const { contractA, contractB, item } = await crossContractConflictedWorld(agent, 5402, false)
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+
+    const bDevice = (await readSegments(ownerPool(), contractA.personId, contractB.contractId, ENTRY_DATE))
+      .find((segment) => segment.origin === 'device')
+    expect(bDevice).toBeDefined()
+    const version = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM punch_pair WHERE id = $1', [bDevice!.id],
+    )
+    const movedOutsideSuggestion = await agent.post(`/api/punches/pairs/${bDevice!.id}/replace`).send({
+      segments: [{ in_at: '18:00', out_at: '22:00' }],
+      reason_code_id: reasonCodeId,
+      note: 'تصحيح موقع البصمة',
+      expected_version: version.rows[0]!.version,
+    })
+    expect(movedOutsideSuggestion.status, movedOutsideSuggestion.text).toBe(200)
+
+    const suggestion = await freshSuggestedSegments(contractA, ENTRY_DATE)
+    const accepted = await agent.post('/api/attendance/manual').send({
+      contract_id: contractA.contractId,
+      entry_date: ENTRY_DATE,
+      segments: suggestion,
+      accepted_suggestion: true,
+      reason_code_id: null,
+      note: null,
+    })
+    expect(accepted.status, `accepting a fresh suggestion on a shell must succeed — ${accepted.status}: ${accepted.text}`)
+      .toBe(201)
+    const shell = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    expect(accepted.body.record.id).toBe(shell?.id)
+    const saved = await ownerPool().query<{ origin: string; accepted_by: string | null; source_flag: string }>(
+      `SELECT pp.origin, pp.accepted_by, ar.source_flag
+         FROM attendance_record ar JOIN punch_pair pp ON pp.id = ar.punch_pair_id
+        WHERE ar.id = $1`, [shell!.id],
+    )
+    expect(saved.rows[0]?.origin).toBe('roster_suggestion_accepted')
+    expect(saved.rows[0]?.accepted_by).toBeTruthy()
+    expect(saved.rows[0]?.source_flag).toBe('مقترح')
+  })
+
+  it('shell revival rechecks pre-existing discretion against the new base and refuses over-ceiling deltas', async () => {
+    const { agent } = await app.asStaff()
+    const { contractA, item } = await crossContractConflictedWorld(agent, 5403, false)
+    const adopted = await resolveConflict(agent, item.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد البصمة للعقد الثاني',
+    })
+    expect(adopted.status, adopted.text).toBe(200)
+    const shell = await readRecord(ownerPool(), contractA.contractId, ENTRY_DATE)
+    expect(shell).toBeDefined()
+    await ownerPool().query(
+      `INSERT INTO attendance_adjustment
+         (id, attendance_record_id, kind, from_seconds, to_seconds, reason_code_id, note, actor_id)
+       VALUES ('wsg-shell-over-ceiling', $1, 'discretion', 0, $2, $3,
+         'تقدير سابق قبل استعادة اليوم', 'wsg-shell-actor')`,
+      [shell!.id, 3 * HOUR, reasonCodeId],
+    )
+
+    const revived = await agent.post('/api/attendance/manual').send({
+      contract_id: contractA.contractId,
+      entry_date: ENTRY_DATE,
+      segments: [{ in_at: '18:00', out_at: '22:00' }],
+      reason_code_id: reasonCodeId,
+      note: 'استعادة اليوم',
+    })
+    expect(revived.status, `R8 must refuse an over-ceiling discretion on revival — ${revived.status}: ${revived.text}`)
+      .toBe(409)
+    expect((revived.body as { code?: string }).code).toBe('DiscretionCeilingExceededOnResolution')
+    const after = await ownerPool().query<{ device_seconds: number; voided_by_reattribution: boolean }>(
+      'SELECT device_seconds, voided_by_reattribution FROM attendance_record WHERE id = $1', [shell!.id],
+    )
+    expect(after.rows[0]).toEqual({ device_seconds: 0, voided_by_reattribution: true })
+    const segments = await readSegments(ownerPool(), contractA.personId, contractA.contractId, ENTRY_DATE)
+    expect(segments.filter((segment) => segment.superseded_by_pair_id === null && segment.held_by_item_id === null))
+      .toEqual([])
+  })
+
+  it('edited refuses a replacement interval that would overlap effective work outside the held span', async () => {
+    const { agent } = await app.asStaff()
+    const contractA = await seedInoutWorld({ period: PERIOD, n: 5301 })
+    const typedA = await postManualSegment({
+      world: contractA, agent, entryDate: ENTRY_DATE, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typedA.status, typedA.text).toBe(201)
+    const imported = await postDeviceImport(agent, contractA, [
+      { date: ENTRY_DATE, time: '09:00', state: 'Check In' },
+      { date: ENTRY_DATE, time: '17:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const item = (await queueItemsForPerson(ownerPool(), contractA.personId))
+      .find((candidate) => candidate.kind === 'segment_conflict')
+    expect(item).toBeDefined()
+
+    const contractC = await seedInoutWorld({ period: PERIOD, n: 5302 })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      contractA.personId, contractC.contractId,
+    ])
+    const cWork = await postManualSegment({
+      world: contractC, agent, entryDate: ENTRY_DATE, inClock: '18:00', outClock: '22:00', reasonCodeId,
+    })
+    expect(cWork.status, cWork.text).toBe(201)
+    const cSegment = (await readSegments(ownerPool(), contractA.personId, contractC.contractId, ENTRY_DATE))
+      .find((segment) => segment.origin === 'supervisor_typed')
+    expect(cSegment).toBeDefined()
+
+    const edited = await resolveConflict(agent, item!.id, {
+      resolution: 'edited', segments: [{ in_at: '14:00', out_at: '22:00' }],
+      reason_code_id: reasonCodeId, note: 'تعديل حدود فترة البصمة',
+    })
+    expect(edited.status, `R7 must refuse before the exclusion constraint — ${edited.status}: ${edited.text}`)
+      .toBe(409)
+    expect((edited.body as { code?: string }).code).toBe('AttendanceOverlap')
+    expect(edited.text).toContain('يتداخل مع سجل آخر')
+    const cSegmentAfter = await ownerPool().query<{ superseded_by_pair_id: string | null }>(
+      'SELECT superseded_by_pair_id FROM punch_pair WHERE id = $1', [cSegment!.id],
+    )
+    expect(cSegmentAfter.rows[0]?.superseded_by_pair_id, 'the refused resolution never widens its supersede set')
+      .toBeNull()
+  })
+
+  it('adopt_device supersedes only positive overlaps across contracts and entry dates', async () => {
+    const { agent } = await app.asStaff()
+    const contractA = await seedInoutWorld({ period: PERIOD, n: 10 })
+    const typedA = await postManualSegment({
+      world: contractA, agent, entryDate: ENTRY_DATE, inClock: '11:00', outClock: '12:00', reasonCodeId,
+    })
+    expect(typedA.status, typedA.text).toBe(201)
+    const imported = await postDeviceImport(agent, contractA, [
+      { date: ENTRY_DATE, time: '09:00', state: 'Check In' },
+      { date: ENTRY_DATE, time: '17:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const item = (await queueItemsForPerson(ownerPool(), contractA.personId))
+      .find((entry) => entry.kind === 'segment_conflict')
+    expect(item).toBeDefined()
+
+    const contractB = await seedInoutWorld({ period: PERIOD, n: 11 })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      contractA.personId, contractB.contractId,
+    ])
+    const ownB = await postManualSegment({
+      world: contractB, agent, entryDate: ENTRY_DATE, inClock: '17:00', outClock: '18:00', reasonCodeId,
+    })
+    expect(ownB.status, ownB.text).toBe(201)
+    const pairB = (await readSegments(ownerPool(), contractA.personId, contractB.contractId, ENTRY_DATE))
+      .find((pair) => pair.origin === 'supervisor_typed')
+    expect(pairB).toBeDefined()
+    await ownerPool().query('UPDATE punch_pair SET employment_contract_id = $2 WHERE held_by_item_id = $1', [
+      item!.id, contractB.contractId,
+    ])
+
+    const contractC = await seedInoutWorld({ period: PERIOD, n: 12 })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      contractA.personId, contractC.contractId,
+    ])
+    const previousDay = '2026-07-07'
+    const crossDate = await postManualSegment({
+      world: contractC, agent, entryDate: previousDay, inClock: '22:00', outClock: '10:00', reasonCodeId,
+    })
+    expect(crossDate.status, crossDate.text).toBe(201)
+    const ownC = await postManualSegment({
+      world: contractC, agent, entryDate: ENTRY_DATE, inClock: '18:00', outClock: '22:00', reasonCodeId,
+    })
+    expect(ownC.status, ownC.text).toBe(201)
+    const cPairs = await ownerPool().query<{ id: string; entry_date: string; in_at: Date; out_at: Date }>(
+      `SELECT id, entry_date::text AS entry_date, in_at, out_at FROM punch_pair
+        WHERE employment_contract_id = $1 AND person_id = $2 AND origin = 'supervisor_typed'
+          AND entry_date IN ('2026-07-07'::date, $3::date)
+        ORDER BY entry_date, in_at`, [contractC.contractId, contractA.personId, ENTRY_DATE],
+    )
+    expect(cPairs.rows).toHaveLength(2)
+    const crossDateId = cPairs.rows.find((pair) => pair.entry_date === previousDay)!.id
+    const sameDayId = cPairs.rows.find((pair) => pair.entry_date === ENTRY_DATE)!.id
+
+    const adopted = await resolveConflict(agent, item!.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد النطاق المتداخل فقط',
+    })
+    expect(adopted.status, `only overlapping evidence should move — got ${adopted.status} (${adopted.text})`).toBe(200)
+
+    const outcomes = await ownerPool().query<{ id: string; superseded_by_pair_id: string | null }>(
+      'SELECT id, superseded_by_pair_id FROM punch_pair WHERE id = ANY($1::text[])',
+      [[pairB!.id, crossDateId, sameDayId]],
+    )
+    const byId = new Map(outcomes.rows.map((row) => [row.id, row.superseded_by_pair_id]))
+    expect(byId.get(pairB!.id), 'B’s 17:00–18:00 touches the held pair at its endpoint and survives')
+      .toBeNull()
+    expect(byId.get(crossDateId), 'C’s D−1 22:00–D 10:00 has a positive overlap and is superseded')
+      .toBeTruthy()
+    expect(byId.get(sameDayId), 'C’s 18:00–22:00 interval is outside the held evidence and survives')
+      .toBeNull()
+
+    const cRecord = await readRecord(ownerPool(), contractC.contractId, ENTRY_DATE)
+    expect(cRecord?.device_seconds, 'the third contract keeps its same-day four hours').toBe(4 * HOUR)
+    const priorRecord = await readRecord(ownerPool(), contractC.contractId, previousDay)
+    expect(priorRecord?.device_seconds, 'the cross-date segment is removed from its own entry-date rollup').toBe(0)
+  })
+
+  it('adopt_device also supersedes a positive overlap on D+1 while preserving the held interval', async () => {
+    const { agent } = await app.asStaff()
+    const worldA = await seedInoutWorld({ period: PERIOD, n: 5501 })
+    const typed = await postManualSegment({
+      world: worldA, agent, entryDate: ENTRY_DATE, inClock: '22:00', outClock: '00:30', reasonCodeId,
+    })
+    expect(typed.status, typed.text).toBe(201)
+    const nextDate = dayOf(PERIOD, 9)
+    const imported = await postDeviceImport(agent, worldA, [
+      { date: ENTRY_DATE, time: '22:00', state: 'Check In' },
+      { date: nextDate, time: '10:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const item = (await queueItemsForPerson(ownerPool(), worldA.personId))
+      .find((candidate) => candidate.kind === 'segment_conflict')
+    expect(item).toBeDefined()
+
+    const worldC = await seedInoutWorld({ period: PERIOD, n: 5502 })
+    await ownerPool().query('UPDATE employment_contract SET person_id = $1 WHERE id = $2', [
+      worldA.personId, worldC.contractId,
+    ])
+    const nextDayOverlap = await postManualSegment({
+      world: worldC, agent, entryDate: nextDate, inClock: '05:00', outClock: '07:00', reasonCodeId,
+    })
+    expect(nextDayOverlap.status, nextDayOverlap.text).toBe(201)
+    const cPairBefore = (await readSegments(ownerPool(), worldA.personId, worldC.contractId, nextDate))
+      .find((segment) => segment.origin === 'supervisor_typed')
+    expect(cPairBefore).toBeDefined()
+
+    const adopted = await resolveConflict(agent, item!.id, {
+      resolution: 'adopt_device', reason_code_id: reasonCodeId, note: 'اعتماد نطاق البصمة الليلي',
+    })
+    expect(adopted.status, `D+1 overlap is superseded without a commit error — ${adopted.status}: ${adopted.text}`)
+      .toBe(200)
+    const cPairAfter = await ownerPool().query<{ superseded_by_pair_id: string | null }>(
+      'SELECT superseded_by_pair_id FROM punch_pair WHERE id = $1', [cPairBefore!.id],
+    )
+    expect(cPairAfter.rows[0]?.superseded_by_pair_id).toBeTruthy()
+    const cRecord = await readRecord(ownerPool(), worldC.contractId, nextDate)
+    expect(cRecord?.device_seconds, 'the other contract retains history as a zero-base shell').toBe(0)
+  })
+
+  it('same-duration from-to correction bumps version and rejects the prior expected_version', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD, n: 5 })
+    const typed = await postManualSegment({
+      world, agent, entryDate: ENTRY_DATE, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typed.status, typed.text).toBe(201)
+    const record = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
+    expect(record).toBeDefined()
+    const before = await ownerPool().query<{
+      version: number; source_flag: string; device_seconds: number; punch_pair_id: string
+    }>(
+      'SELECT version, source_flag, device_seconds, punch_pair_id FROM attendance_record WHERE id = $1', [record!.id],
+    )
+    const expectedVersion = before.rows[0]!.version
+    expect(before.rows[0]?.source_flag).toBe('يدوي')
+    const pairBefore = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM punch_pair WHERE id = $1', [before.rows[0]!.punch_pair_id],
+    )
+
+    const corrected = await agent.put(`/api/attendance/${record!.id}`).send({
+      kind: 'repair', in_at: '09:00', out_at: '17:00', reason_code_id: reasonCodeId,
+      note: 'تصحيح وقت بنفس المدة', expected_version: expectedVersion,
+    })
+    expect(corrected.status, corrected.text).toBe(200)
+    const after = await ownerPool().query<{
+      version: number; source_flag: string; device_seconds: number; punch_pair_id: string
+    }>(
+      'SELECT version, source_flag, device_seconds, punch_pair_id FROM attendance_record WHERE id = $1', [record!.id],
+    )
+    expect(after.rows[0]?.version, 'segment clocks changed although every watched rollup kept its value')
+      .toBe(expectedVersion + 1)
+    expect(after.rows[0]?.device_seconds).toBe(before.rows[0]?.device_seconds)
+    expect(after.rows[0]?.source_flag).toBe(before.rows[0]?.source_flag)
+    const pairAfter = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM punch_pair WHERE id = $1', [after.rows[0]!.punch_pair_id],
+    )
+    expect(pairAfter.rows[0]?.version, 'the segment correction also invalidates stale pair edits')
+      .toBe(pairBefore.rows[0]!.version + 1)
+
+    const stale = await agent.put(`/api/attendance/${record!.id}`).send({
+      kind: 'repair', in_at: '10:00', out_at: '18:00', reason_code_id: reasonCodeId,
+      note: 'محاولة على نسخة قديمة', expected_version: expectedVersion,
+    })
+    expect(stale.status, 'the second supervisor must receive a stale-version refusal').toBe(409)
+    expect((stale.body as { code?: string }).code).toBe('AttendanceRecordVersionConflict')
+  })
+
+  it('database guard refuses attributed segment-clock edits in a proposed month and permits late unattributed evidence', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD, n: 6 })
+    const typed = await postManualSegment({
+      world, agent, entryDate: ENTRY_DATE, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typed.status, typed.text).toBe(201)
+    const pair = (await readSegments(ownerPool(), world.personId, world.contractId, ENTRY_DATE))[0]
+    expect(pair).toBeDefined()
+    const proposer = await ownerPool().query<{ id: string }>('SELECT id FROM user_account ORDER BY id LIMIT 1')
+    await ownerPool().query(
+      `INSERT INTO accounting_period (id, department_id, year_month, status, proposed_by, proposed_at)
+       VALUES ('wsg-m2-proposed', $1, $2, 'proposed', $3, now())`,
+      [world.departmentId, PERIOD, proposer.rows[0]!.id],
+    )
+
+    await expect(ownerPool().query(
+      `UPDATE punch_pair SET in_at = in_at + interval '1 hour', out_at = out_at + interval '1 hour'
+        WHERE id = $1`, [pair!.id],
+    )).rejects.toMatchObject({ code: '23001' })
+
+    const late = await ownerPool().query<{ id: string }>(
+      `INSERT INTO punch_pair
+         (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+          origin, confidence, person_id, employment_contract_id, created_by)
+       VALUES ('wsg-m2-late-unattributed', default_legal_entity_id(),
+         '2026-07-08 16:00:00+00', '2026-07-08 17:00:00+00', $1::date, 3600,
+         'state_machine', 'device', 'machine', $2, NULL, 'wsg-m2')
+       RETURNING id`,
+      [ENTRY_DATE, world.personId],
+    )
+    expect(late.rows[0]?.id, 'PD-565 permits an unattributed late segment in a frozen month')
+      .toBe('wsg-m2-late-unattributed')
+  })
+
+  it('database guard refuses record pointer changes and attributed segment inserts in a closed month', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD, n: 7 })
+    const typed = await postManualSegment({
+      world, agent, entryDate: ENTRY_DATE, inClock: '08:00', outClock: '16:00', reasonCodeId,
+    })
+    expect(typed.status, typed.text).toBe(201)
+    const record = await readRecord(ownerPool(), world.contractId, ENTRY_DATE)
+    const pair = (await readSegments(ownerPool(), world.personId, world.contractId, ENTRY_DATE))[0]
+    expect(record).toBeDefined()
+    expect(pair).toBeDefined()
+    const approver = await ownerPool().query<{ id: string }>('SELECT id FROM user_account ORDER BY id LIMIT 1')
+    await ownerPool().query(
+      `INSERT INTO accounting_period (id, department_id, year_month, status, approved_by, closed_at)
+       VALUES ('wsg-m2-closed', $1, $2, 'closed', $3, now())`,
+      [world.departmentId, PERIOD, approver.rows[0]!.id],
+    )
+
+    await expect(ownerPool().query(
+      'UPDATE attendance_record SET punch_pair_id = NULL WHERE id = $1', [record!.id],
+    )).rejects.toMatchObject({ code: '23001' })
+    await expect(ownerPool().query(
+      `UPDATE punch_pair
+          SET in_at = in_at + interval '1 hour', out_at = out_at + interval '1 hour'
+        WHERE id = $1`, [pair!.id],
+    )).rejects.toMatchObject({ code: '23001' })
+    await expect(ownerPool().query(
+      `INSERT INTO punch_pair
+         (id, legal_entity_id, in_at, out_at, entry_date, duration_seconds, pairing_method,
+          origin, confidence, person_id, employment_contract_id, reason_code_id, note,
+          created_by, accepted_by, accepted_at)
+       VALUES ('wsg-m2-attributed-insert', default_legal_entity_id(),
+         '2026-07-08 16:00:00+00', '2026-07-08 17:00:00+00', $1::date, 3600,
+         'manual', 'supervisor_typed', 'manual', $2, $3, $4, 'closed period witness',
+         'wsg-m2', $5, now())`,
+      [ENTRY_DATE, world.personId, world.contractId, reasonCodeId, approver.rows[0]!.id],
+    )).rejects.toMatchObject({ code: '23001' })
+  })
+
   it('adopt_device CONVERTS a record whose approved side was a total with no device evidence', async () => {
     const { agent } = await app.asStaff()
     const world = await seedInoutWorld({ period: PERIOD })
@@ -173,12 +996,6 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
     // the SUPERVISOR'S number and it says so, in the badge and in the hours.
     expect(beforeRow!.source_flag, 'the approved side is a person\'s claim, so the badge is يدوي').toBe('يدوي')
     expect(beforeRow!.device_seconds, 'and its hours are the supervisor\'s 4 h').toBe(4 * HOUR)
-    expect(
-      beforeRow!.times_unknown,
-      'R4 + the immediate cut-over: no row may claim it has no trusted clocks, so there is NO ' +
-        'legacy badge left on this day to convert FROM. `true` is unreachable by any product ' +
-        'path, and 1150 refuses the false → true flip at the database.',
-    ).toBe(false)
 
     // A device pair on the same day now conflicts with the supervisor's segment, and adopting it
     // CONVERTS the record onto the device's own statement.
@@ -205,7 +1022,6 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
     // no-op by the hours alone. The BADGE is what makes it visible: the record was the
     // supervisor's and is now the device's, which is the whole claim of the act.
     expect(after?.source_flag, 'R3 — the badge is re-derived from the effective segments, so it is آلي now').toBe('آلي')
-    expect(after?.times_unknown, 'and it stays false: the conversion writes segment seconds, not a flag').toBe(false)
 
     // R2, and the audit this act exists for: the supervisor's segment is SUPERSEDED, still
     // stored, and still answerable. A resolution that deleted the approved side would leave a
@@ -420,6 +1236,40 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
       (accepted.body as { replacement: { origin: string } }).replacement.origin,
       '§14 rev 5 — no kept punch means supervisor_typed, decided by the server',
     ).toBe('supervisor_typed')
+  })
+
+  it('T-6 replacement checks an adjacent entry date before the deferred overlap constraint', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD })
+    const imported = await postDeviceImport(agent, world, [
+      { date: ENTRY_DATE, time: '10:00', state: 'Check In' },
+      { date: ENTRY_DATE, time: '18:00', state: 'Check Out' },
+    ])
+    expect(imported.status, imported.text).toBe(201)
+    const pair = (await readSegments(ownerPool(), world.personId, world.contractId, ENTRY_DATE))[0]!
+    const nextDate = dayOf(PERIOD, 9)
+    await seedPunchPairFixture({
+      entryDate: nextDate,
+      inAt: ammanInstant(nextDate, '05:00'),
+      outAt: ammanInstant(nextDate, '13:00'),
+      personId: world.personId,
+      employmentContractId: world.contractId,
+    })
+    const version = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM punch_pair WHERE id = $1', [pair.id],
+    )
+
+    // Old D 10:00→18:00 did not overlap; this equal-duration replacement D 22:00→D+1 06:00
+    // does overlap the effective D+1 05:00→13:00 segment by one hour.
+    const refused = await agent.post(`/api/punches/pairs/${pair.id}/replace`).send({
+      segments: [{ in_at: '22:00', out_at: '06:00' }],
+      reason_code_id: reasonCodeId,
+      note: 'تغيير موقع الدوام',
+      expected_version: version.rows[0]!.version,
+    })
+    expect(refused.status, `T-6 must name the adjacent-date overlap — ${refused.status}: ${refused.text}`).toBe(409)
+    expect((refused.body as { code?: string }).code).toBe('AttendanceOverlap')
+    expect(refused.text).toContain('يوجد حضور فعّال')
   })
 
   // ───────────────────────────────────── R8 adjustments + the 409 + re-check

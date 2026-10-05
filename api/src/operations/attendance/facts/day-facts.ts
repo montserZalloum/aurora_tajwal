@@ -167,10 +167,10 @@ async function loadRecordDays(
   }>(
     `SELECT ar.employment_contract_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date,
             SUM(ar.payable_seconds) OVER w                                 AS payable_seconds,
-            MIN(COALESCE(pp.in_at, ar.manual_in_at)) OVER w                 AS first_in_at,
+            MIN(pp.in_at) OVER w                                           AS first_in_at,
             ar.site_id, ar.department_id, ar.work_package_id,
             ROW_NUMBER() OVER (PARTITION BY ar.employment_contract_id, ar.entry_date
-                               ORDER BY COALESCE(pp.in_at, ar.manual_in_at) NULLS LAST, ar.id) AS n
+                               ORDER BY pp.in_at NULLS LAST, ar.id) AS n
        FROM attendance_record ar
        LEFT JOIN LATERAL (
          SELECT MIN(p.in_at) AS in_at
@@ -181,6 +181,7 @@ async function loadRecordDays(
        ) pp ON TRUE
       WHERE ar.employment_contract_id = ANY($1::text[])
         AND ar.entry_date BETWEEN $2::date AND $3::date
+        AND NOT ar.voided_by_reattribution
      WINDOW w AS (PARTITION BY ar.employment_contract_id, ar.entry_date)`,
     [[...contractIds], from, to],
   )
