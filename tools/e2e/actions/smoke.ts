@@ -69,6 +69,11 @@ if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIG
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
+if (only === 'b2-cancel-draft') {
+  const { runB2CancelDraftSmoke } = await import('./smoke-b2-cancel.js')
+  await runB2CancelDraftSmoke()
+  process.exit(0)
+}
 if (only && approvalRoutingTokens.has(only)) {
   const { runApprovalRoutingSmoke } = await import('./smoke-approval-routing.js')
   await runApprovalRoutingSmoke(only as 'a1' | 'a2' | 'a13' | 'a14' | 'n1' | 't2' | 't2-manual' | 't2-u4-refusal' | 't2-route-probe' | 't16' | 'c1' | 'p11' | 'p2' | 'b1' | 'b2' | 't8')

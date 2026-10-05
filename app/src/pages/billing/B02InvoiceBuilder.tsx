@@ -386,7 +386,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
             <Callout tone="blue" title="توجد فاتورة مسوّدة لهذه الفترة">
               <span>حالة الفاتورة: {INVOICE_STATUS_LABEL_AR[draftInvoice.status]}.</span>{' '}
               {draftTemplateMismatch && <p className="mt-1 text-amber-800">قالب المسوّدة يختلف عن القالب الذي عاينته. اختر قالب المسوّدة وأعد المعاينة، أو ألغِها قبل إنشاء فاتورة جديدة.</p>}
-              {canManageInvoice && draftInvoice.supersedes_invoice_id === null && <Button className="mr-2" variant="danger" onClick={() => setCancelTarget(draftInvoice)}>إلغاء المسوّدة</Button>}
+              {canManageInvoice && draftInvoice.supersedes_invoice_id === null && <Button data-testid="b2-cancel-draft" className="mr-2" variant="danger" onClick={() => setCancelTarget(draftInvoice)}>إلغاء المسوّدة</Button>}
             </Callout>
           )}
 
@@ -447,14 +447,15 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
       </Modal>
 
       <Modal
+        data-testid="b2-cancel-dialog"
         open={!!cancelTarget}
         onClose={() => { setCancelTarget(null); setCancelReasonId('') }}
         title="إلغاء الفاتورة المسوّدة"
         icon={<X className="w-4 h-4" />}
-        footer={<><Button onClick={() => setCancelTarget(null)}>تراجع</Button><Button variant="danger" disabled={!cancelReasonId || cancelInvoice.isPending} onClick={() => void submitCancel()}>تأكيد الإلغاء</Button></>}
+        footer={<><Button onClick={() => setCancelTarget(null)}>تراجع</Button><Button data-testid="b2-confirm-cancel" variant="danger" disabled={!cancelReasonId || cancelInvoice.isPending} onClick={() => void submitCancel()}>تأكيد الإلغاء</Button></>}
       >
         <Field label="سبب الإلغاء" required>
-          <Select value={cancelReasonId} onChange={(event) => setCancelReasonId(event.target.value)}>
+          <Select data-testid="b2-cancel-reason" value={cancelReasonId} onChange={(event) => setCancelReasonId(event.target.value)}>
             <option value="">اختر السبب</option>
             {reasonRows.map((reason) => <option key={reason.id} value={reason.id}>{reason.name_ar}</option>)}
           </Select>

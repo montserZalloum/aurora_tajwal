@@ -34,6 +34,40 @@ export async function previewInvoice(page: ActionPage, input: { contract: string
   })
 }
 
+/** Cancel a recoverable B-2 draft through the UI with its required billing reason. */
+export async function cancelDraftInvoice(page: ActionPage, input: {
+  contract: string
+  period: string
+  invoiceId: string
+  reasonCodeLabelAr: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'B-2', 'cancelDraftInvoice', opts, async () => {
+    await selectInvoiceScope(page, input.contract, input.period)
+    const draftBanner = page.getByText('توجد فاتورة مسوّدة لهذه الفترة', { exact: true })
+    await draftBanner.waitFor({ state: 'visible' })
+    const cancelButton = page.getByTestId('b2-cancel-draft').or(page.getByRole('button', { name: 'إلغاء المسوّدة', exact: true })).first()
+    await cancelButton.click()
+    const reason = page.getByTestId('b2-cancel-reason').or(page.getByLabel('سبب الإلغاء')).first()
+    await reason.waitFor({ state: 'visible' })
+    await reason.selectOption({ label: input.reasonCodeLabelAr })
+    const confirm = page.getByTestId('b2-confirm-cancel').or(page.getByRole('button', { name: 'تأكيد الإلغاء', exact: true })).first()
+    const response = await clickAndWaitForApi<{ invoice?: { id?: string; status?: string } }>(confirm, {
+      page,
+      method: 'POST',
+      urlPattern: /\/api\/invoices\/[^/]+\/cancel(?:\?|$)/,
+      timeoutMs: 120_000,
+    })
+    const invoice = response.json.invoice
+    if (invoice?.id !== input.invoiceId || invoice.status !== 'cancelled') {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'The B-2 cancel response did not confirm the expected draft as cancelled.', {
+        payload: { expectedInvoiceId: input.invoiceId, responseInvoice: invoice ?? null },
+      })
+    }
+    await draftBanner.waitFor({ state: 'hidden' })
+    return { response: response.json, invoiceId: invoice.id, status: invoice.status }
+  })
+}
+
 /** Preview in the visible builder, then report its blocker refusal or issue the invoice from the confirmation dialog. */
 export async function issueInvoice(page: ActionPage, input: { contract: string; period: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'B-2', 'issueInvoice', opts, async () => {
