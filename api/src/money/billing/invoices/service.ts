@@ -43,6 +43,7 @@ import { grandTotal, taxAmount } from '../amounts.js'
 import type { InvoiceService } from '../index.js'
 import { lockBillingContractPeriod } from '../run/lock.js'
 import { readAttendanceApprovals } from './attendance-approval-hooks.js'
+import { priceListOwnerInContractChainSql } from '../pricing/contract-chain.js'
 
 type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
@@ -1219,7 +1220,11 @@ async function resolveTemplateId(
     `SELECT t.id,
         (t.valid_from < ($4::date + INTERVAL '1 month')
          AND (t.valid_to IS NULL OR t.valid_to > $4::date)) AS in_force,
-        (t.commercial_contract_id IS NULL OR t.commercial_contract_id = $3) AS applies_to_contract
+        (t.commercial_contract_id IS NULL OR ${priceListOwnerInContractChainSql(
+          '$3::text',
+          '$2::text',
+          't.commercial_contract_id',
+        )}) AS applies_to_contract
        FROM invoice_template t
       WHERE t.id = $1
         AND t.legal_entity_id = $2`,

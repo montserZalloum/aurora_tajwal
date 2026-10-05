@@ -18,6 +18,7 @@ import { pagedList, pageOf } from '../../../platform/http/pagination.js'
 import { today } from '../../../platform/time.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import type { InvoiceTemplateService } from '../index.js'
+import { priceListOwnerInContractChainSql } from '../pricing/contract-chain.js'
 
 type BillingWriteContext = WriteContext & { legalEntityId?: string }
 
@@ -224,7 +225,14 @@ export class PgInvoiceTemplateService implements InvoiceTemplateService {
     const where: string[] = []
     if (query.contract !== undefined) {
       values.push(query.contract)
-      where.push(`t.commercial_contract_id = $${values.length}`)
+      // Shared templates are entity-wide; owned templates follow price-list predecessor rules.
+      where.push(
+        `(t.commercial_contract_id IS NULL OR ${priceListOwnerInContractChainSql(
+          `$${values.length}::text`,
+          't.legal_entity_id',
+          't.commercial_contract_id',
+        )})`,
+      )
     }
     const base = {
       text: `SELECT ${TEMPLATE_COLUMNS} FROM invoice_template t${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`,
