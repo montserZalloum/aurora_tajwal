@@ -67,7 +67,8 @@ function assertSeconds(
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new ContinuityViolation(
       `continuity guard: ${name} is ${value} — every bucket must be a non-negative integer ` +
-        `number of seconds (CONVENTIONS §3; rounding happened at station D, never here).`,
+        `number of seconds (CONVENTIONS §3; configured rounding belongs to station D, never here; ` +
+        `the OD-6 default keeps exact seconds).`,
     )
   }
 }

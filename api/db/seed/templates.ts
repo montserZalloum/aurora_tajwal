@@ -113,6 +113,23 @@ const PAY_MODEL_NAME_AR: Record<PayModelCode, string> = {
  * seeded by the phase-0 code holds.
  */
 export const HISTORICAL_TEMPLATE_SCHEMAS: Partial<Record<RuleKind, Record<number, unknown>>> = {
+  rounding: {
+    1: {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean', default: true },
+        granularity: {
+          type: 'string',
+          enum: ['exact_minutes', 'nearest_quarter', 'nearest_half', 'nearest_hour'],
+          default: 'nearest_quarter',
+        },
+        applied_at: { type: 'string', enum: ['per_day', 'per_month_total'], default: 'per_day' },
+      },
+      required: ['enabled', 'granularity', 'applied_at'],
+      additionalProperties: false,
+    },
+  },
   classification_source: {
     1: {
       type: 'object',

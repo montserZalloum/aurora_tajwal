@@ -16,8 +16,9 @@ export class CheckoutThresholdRegularHoursRequiredError extends Error {
 /**
  * `checkout_threshold` uses the payable hours printed by the signed sheet. The bands are
  * deliberately not consulted here: R-18 makes them a cross-check, while `regular_hours`
- * is the quantity that reproduces the paper. This remains a pure, integer-seconds pass
- * (DD-16; phase-7 spec §2.4).
+ * is the quantity that reproduces the paper. This remains a pure, integer-seconds pass;
+ * the supplied payable seconds are exact by default and may reflect an explicit upstream
+ * rounding policy (PD-697; phase-7 spec §2.4).
  */
 export const checkoutThresholdSource: CheckoutThresholdSource = {
   key: 'checkout_threshold',

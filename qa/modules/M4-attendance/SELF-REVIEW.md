@@ -2,6 +2,8 @@
 
 Baseline: **`QA-BASELINE-1`** (`8010a27`, see `qa/BASELINE.md`). Drift measured at the start of this module (18 Sep 2026): HEAD `9182f11`, 13 commits past the baseline; `git diff 8010a27 9182f11 --stat` over every attendance path (`api/src/operations/attendance`, `api/src/surfaces/sync`, `packages/contracts/src/attendance`, `api/db/migrations`, `api/test/gates/p3`, `api/test/cases/c`, `api/test/cases/l`, `inv-07/18/21`, `docs/phases/phase-3-attendance`, `app/src/pages/attendance`, `app/src/pwa`, `app/src/api/attendance*`, the T page specs, `app/test/pwa`, `docs/requirements.md`, `docs/PRD.md`, `api/db/seed/p3`, `packages/seed-data/src/attendance.ts`, A-15/A-17/A-20, the three ops docs, `matrix.ts`) shows **two files, neither an attendance rule**: `api/test/authz/matrix.ts` (+11/−1, `payroll.override.read`, PD-425) and `api/test/gates/p3/seed-idempotent.spec.ts` (+9/−3, `seedAll({walk:false})` from P5-T30a). Every pointer in this module was read in a detached worktree at `8010a27`; they hold at HEAD, but the baseline of record does not move. The working tree at the close carried the concurrent payroll session's uncommitted changes (`all-or-prorate.ts`, `pay_model.ts`, corpus units/out) — none under an attendance path; M4 read the committed baseline only.
 
+**6 Oct 2026 addendum (OD-6 / PD-697 and PD-619):** baseline predictions below remain historical. The current attendance/payroll default uses exact integer seconds, so the C5 person-day alerts retain their corpus margins (`QA-137` closed). Payroll `priceWindowRollups` now consumes explicitly configured `per_month_total` rounding (`QA-135` closed); quarter-hour rounding remains an explicit policy.
+
 Method: one session (Opus 5), no relay lanes — as M5. The orchestrator read every D4 source itself (requirements §4.3/§7/§8/§10 C+L, PRD §3.2.4/§3.5/§4.3/§5.3/§5.4.5/§6.4/§6.4.1/§7.1/§7.2, v3 ثالثاً, the third meeting's attendance sections, the review-queues answer, the T-2 mockup, the phase-3 spec and gate in full incl. §2a/§3a, 241 phase-3 PDs as one-liners with ~60 in full, the STATUS gate run and every wave's «recorded, not fixed» paragraph, carried-forward 31–51, the three ops docs, the two fingerprint units' docs and their pairing functions, X7 §7–§8), then read the ENGINE directly (the pairing state machine and the pairing service in full, the cleaning engine's rule walk, resolution, attribution, record-upsert, the payable fold, the alert branches, the manual-entry refusals, the paste verdicts, `deriveDayKind`, the grid's group builder, the offline composition, the sync replay predicates, the queue actions and the escalation job, the pull/health branches, every controller's decorators, the enums, the CHECK/INDEX/TRIGGER list of 0300–0310, the matrix block, the seeds' gate date and estate) — per M5's lesson that a spec clause with no implementing branch is visible only by reading the function. Nothing was run: no vitest, no seed, no browser, no workbook.
 
 Mechanical checks (script over the two files, run after the repairs in §0):
@@ -65,11 +67,11 @@ Rows follow `qa/SOURCE-MAP.md` §D4 and `RULES.md`'s own «Sources read»; each 
 
 | Id | Why | Recorded as |
 |---|---|---|
-| P1 | the alerts sum rounded payable; the three corpus >24 h days round to 86,400 | S-097 (`QA-137`) |
+| P1 | Historical at 18 Sep: the default rounded the three corpus >24 h days to 86,400. OD-6 / PD-697 now leaves exact seconds and C5 verifies the alerts through `PayableService` (`QA-137` closed). | S-097 (`QA-137`) |
 | P2 | the FILO repairer has no production caller | S-010 (`QA-138`) |
 | P3 | department-string «agreement» is exact equality with `name_ar` | S-018 (`QA-133`) |
 | P4 | `PUT` `kind: correction` above device seconds has no ceiling | S-071 (`QA-134`) |
-| P5 | `per_month_total` has no consumer | S-067 (`QA-135`) |
+| P5 | Historical at 18 Sep: `per_month_total` had no consumer. PD-619 now applies the explicit mode in payroll `priceWindowRollups` (`QA-135` closed). | S-067 (`QA-135`) |
 | P6 | `first_day_back_allowance_enabled` is dead | S-075 (`QA-136`) |
 | P7 | T-1's group `alerts: []`, buckets null | S-166 (`QA-138`) |
 | P8 | a worked PH tints violet; `غياب`/`إجازة معتمدة` never | S-159, S-167 (`QA-151`) |
@@ -93,7 +95,7 @@ Plus twelve predictions that ride existing ids or record two readings without a 
 
 ## 3. Evidence gaps (what no source answers)
 
-1. **No customer number exists above the pair.** Rounding granularity and `applied_at` (DD-16 `unconfirmed`, blocker 7), the 15-minute grace, the 1.0 h discretion ceiling, the 3/5-minute cleaning windows, the 20 h span and window, the 48 h SLA, the 4 h mismatch tolerance (`QA-52`), the 7-day staleness window — every one is a PRD/build default; the corpus proves only that NO rounding rule exists (C7) and never exercised س1/س2 (VA §19). 129 of 228 scenarios are therefore spec-derived by construction.
+1. **No customer number exists above the pair for the remaining open configuration values.** OD-6 / PD-697 settles the system default as no rounding at exact integer-second precision; customer-specific rounding is still explicit configuration, and the corpus proves no universal rounding rule (C7). The 15-minute grace, 1.0 h discretion ceiling, 3/5-minute cleaning windows, 20 h span/window, 48 h SLA, 4 h mismatch tolerance (`QA-52`), and 7-day staleness window are PRD/build defaults; the corpus never exercised س1/س2 (VA §19). 129 of 228 scenarios are therefore spec-derived by construction.
 2. **No corpus instance of**: a badge reassigned mid-month, a person punching at two sites in one day (the geographic check), a sync conflict, a stale slice, an authorisation (2,586 + 385.5 h ungated), a grace or discretion cell as such (every workbook cell is an undifferentiated hand-typed number), a `department_string_mismatch` AGREEMENT — the design's whole authorisation/offline/geography layer has no customer witness and will meet its first real case at go-live.
 3. **The FILO export is two days wide** (14–15 Aug) with no payslip counterpart; 182 of 213 rows are cut at the window; whether the client exports daily (the unit's question 1), what `TEJ` vs `TB` mean (question 2, `QA-11`) and which of the six departments are Tajwal's (question 3) are unanswered — the mismatch detector's semantics (`QA-133`) cannot be settled without the third.
 4. **Cementra and JPMC have no attendance evidence at all** (R4; the ladder) — every multi-contract person the attribution chain was designed for is at Cementra, totals-only; step 2 (roster windows) has never met a real punch.
@@ -104,14 +106,14 @@ Plus twelve predictions that ride existing ids or record two readings without a 
 9. **Whether an unprovisioned tablet should capture at all** (PD-296's `DEFAULT_SITE_ID = 'JPMC'`) and whether a tablet may sign another site's department (PD-326) are the owner's, unruled.
 10. **The cadence rule** («daily, at most weekly; monthly batching excluded», FR-ATT-8) has no enforcement point and no source says whether it should have one (S-139).
 11. **The 14-vs-81 punch-state breach** is two definitions with no adjudicator (`QA-146`); and whether the kind should raise items at all is unstated (the PRD lists it on T-7).
-12. **Which layer rounds the month under `per_month_total`** — the PRD says «the month rollup (phase 5)»; phase 5 does not; M5 gap 12 is now `QA-135` and belongs to M6's re-freeze reading.
+12. **Resolved (PD-619 / PD-697):** payroll `priceWindowRollups` rounds the dated class subtotal when a `per_month_total` rule is explicitly configured; attendance days remain exact.
 13. **The T-2 mockup's PIN sign-off and «سماح» state** have no customer source and no landed counterpart (§1's completeness note).
 
 ## 4. Contradictions
 
 The twenty-three new ids `QA-132`…`QA-154` are tabulated in `RULES.md` (the closing candidates table, both pointers each) and appended to `qa/OPEN-QUESTIONS.md` §K; six existing ids carry an `(update)` row there (`QA-23`, `QA-29`, `QA-64`, `QA-69`, `QA-71`, `QA-92`). The four this review ranks highest for the owner:
 
-- **`QA-137`** — the >24 h hard flag FR-ATT-9 was written for is defeated by the shipped rounding on the production path; the corpus's own three cases raise nothing. One line (`device_seconds` instead of `payable_seconds` in the alert's sum) or a decision that the alert is a payable-hours concept.
+- **`QA-137` (closed by OD-6 / PD-697)** — the 18 Sep nearest-quarter default hid the three >24 h margins. Exact seconds now reach alerts by default, and C5 asserts 86,460 / 86,580 / 86,460 through `PayableService`.
 - **`QA-134`** — a `correction` above device seconds is an unbounded hours grant with a reason code; PD-270 closed the paste door and left the `PUT` door open. BR-16's whole point.
 - **`QA-133`** — on a real Attarat estate every resolved FILO punch raises `department_string_mismatch`; the detector has no definable «agreement». Not money, but a queue nobody can clear.
 - **`QA-138`** together with `QA-142`, `QA-92`'s update and `QA-150` — the present-green-dead set now has six named members in this module: the FILO repairer, the escalation job, the mismatch detector, the silence reconcile, `first_day_back`, `per_month_total`. Each is proved by a spec that calls it directly and reached by nothing in production.
@@ -128,11 +130,11 @@ The thirty-five scenarios `SCENARIOS.md`'s closing line names, in the order to r
 
 | Scenario | Prediction | Root pointer |
 |---|---|---|
-| M4-S-097 | the corpus's three >24 h days raise nothing under `nearest_quarter` | `alerts.service.ts` L162; `payable.service.ts` L34, L265 |
+| M4-S-097 | at the 18 Sep baseline, the corpus's three >24 h days raised nothing under the then-universal `nearest_quarter` default; OD-6 / PD-697 closed this | `alerts.service.ts` L162; historical payable default; current C5 |
 | M4-S-010 | FILO upload pairs as `state_machine`; `filo_night_repairs: 0`; no repair action | `filo.factories.ts`; `import.service.ts` (no call) |
 | M4-S-018 | every resolved FILO punch raises `department_string_mismatch` | `resolution.service.ts` L106–140 |
 | M4-S-071 | a `correction` +5 h writes with no ceiling | `manual-entry.service.ts` L435; `record.ts` L424 |
-| M4-S-067 | the month sum is never rounded under `per_month_total` | `grep per_month_total api/src` |
+| M4-S-067 | at the 18 Sep baseline, payroll did not consume `per_month_total`; PD-619 / PD-697 closed this with the explicit payroll consumer | historical payroll code; current `inputs.ts` |
 | M4-S-166 | group `alerts: []`, buckets null on T-1 | `grid.service.ts` L654–662 |
 | M4-S-143 | a real tablet's replay 404s (`issued_to`) | `sync.service.ts` L296 vs L1399 |
 | M4-S-142 | a cold offline start lands on login | gate walk item 11 |
@@ -170,10 +172,10 @@ The thirty-five scenarios `SCENARIOS.md`'s closing line names, in the order to r
 |---|---|---|---|
 | Seam 1 — the withheld out-of-roster payable (0 until acceptance, released whole) | M5 (D5) | S-213, S-074, S-096, S-165 | the classified row follows `payable_seconds` in the acceptance transaction; which reading of «evidence» the owner wants (`QA-126`) |
 | Seam 2 — the pair instants (`MIN(in_at)/MAX(out_at)` per day-pairs, manual times, none for `times_unknown`) | M5 (D5) | S-214, S-038, S-088, S-090 | the midnight partition reads these; a split shift's envelope spans both pairs — decide pairs vs envelope (`QA-129` sits on top) |
-| Seam 3 — the phase-3 person-day items from Σ payable over every status | M5 (D5) | S-215, S-095, S-103 | the re-evaluation must not close a real item on a halted contract-day's disappearance (`QA-128`); the rounding hole (`QA-137`) sits under both |
+| Seam 3 — the phase-3 person-day items from Σ payable over every status | M5 (D5) | S-215, S-095, S-103 | the re-evaluation must not close a real item on a halted contract-day's disappearance (`QA-128`); exact payable seconds reach alerts by default, while explicitly configured rounding still flows through both layers (`QA-137` closed) |
 | Seam 4 — the authorisation entity, modes and gate date; the reader's department-only subject | M5 (D5) | S-216, S-123, S-124 | `cover()`'s consumption and the split (M5-S-042/S-051); PD-189's whole-vs-excess |
 | every writer classifies in its own transaction; the absence predicate is phase 4's | M5 (D5) | S-217 | `computed_by_run_id` per write; `exceptions_only` reads the zero row (M5-S-135) |
-| `blocks_close` stored here, read at the close; `per_month_total` owed to the rollup; `payable_seconds` the only hours figure; the per-day gate | M6/M7 (D6) | S-218, S-067, S-118, S-232 | own the month rounding or strike the value; the blockers list on P-11; DD-16 with the customer |
+| `blocks_close` stored here, read at the close; `per_month_total` consumed by the rollup; `payable_seconds` the only hours figure; the per-day gate | M6/M7 (D6) | S-218, S-067, S-118, S-232 | test payroll consumption only when the explicit monthly-total rule is selected; OD-6 settles the no-rounding default; the blockers list on P-11 |
 | badge ↔ person mapping, scopes, validity, merge, `device_work_code`; the 24 missing ids; `TEJ`/`TB` | M2 (D2) | S-219, S-015, S-016, S-022 | E-4's map/mark-foreign/dismiss; the identifier CHECKs; the customer questions |
 | the roster walk at day grain; the drain hook; T-13/T-14's roster hours; M3's three rows | M3 (D3) | S-220, S-079, S-087, S-158 | nothing owed back — accounted for |
 | `status`/`current_station_id`; the client's signature; notifications; A-19; approve-all; rejected records; the re-open hook | phase 6 (D7/D8) | S-221 | the six absences |
@@ -186,7 +188,7 @@ The thirty-five scenarios `SCENARIOS.md`'s closing line names, in the order to r
 - Did not open a single `.xlsx`/`.xls` or the four corpus JSON files themselves — every T1 number comes from the fixtures' DOCUMENTED ledgers (`expected`, `FILO_AUG`), the units' reports/docs, `analysis/*.md`, the gate's §2a and the specs' headers.
 - Did not read `import.service.ts` (2,192 lines), `sync.service.ts` (1,661), `comparison.service.ts`, `daily-sheet.service.ts`, `person-month.service.ts`, `metrics.ts`, `registry.ts`, `alert-rules.ts`, the two parsers' bodies, `roster-window.ts`, `shift-window.ts` or the T pages in full — the regions read are listed in `RULES.md` «Sources read»; the rest was grepped for the facts cited.
 - Did not verify the July corpus's `punch_state_breach` count under either definition (14 vs 81) — both are read from documents (`QA-146`); nor re-run the unit's `build_shifts` against the fixture to prove the 706/148 counts are insensitive to the oldest/newest fallback (S-041 asks the tester to).
-- Did not compute which of the seeded August night crews would trip `QA-137`'s rounding hole — the corpus's three days are the witness; the seed's `roundPayable()` is a second instance the tester should measure.
+- Did not compute which seeded August night crews cross the >24 h alert threshold — OD-6 makes the seed's `roundPayable()` exact by default; the corpus's three days are the production-path witness for `QA-137`.
 - Did not resolve any of `QA-132`…`QA-154`, the six updates, the STATUS-vs-spec FILO disagreement, or the T-2 mockup's PIN — all recorded, none adjudicated.
 - Did not touch `qa/modules/M1-*`, `M3-*`, `M5-*`, `qa/QA-MASTER.md`, `qa/SOURCE-MAP.md`, `qa/COVERAGE-PLAN.md`, or any file outside this module's directory, `qa/OPEN-QUESTIONS.md` §K (+ the six update rows), `qa/STATE.md` §0/§10 and the drift row in `qa/BASELINE.md`.
 - Did not modify product code, tests, docs, seeds, or the baseline worktree (`scratchpad/baseline`, detached at `8010a27`, left in place for the next module).

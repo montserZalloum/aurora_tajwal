@@ -106,7 +106,8 @@ export {
  * A classification source (spec §2.2): `roster_comparison` in this phase;
  * `checkout_threshold` and `calendar` register in phase 7 WITHOUT new branches
  * here — the interface is the seam. `firstPass` is PURE: no DB access, no clock,
- * no rounding (DD-16 — rounding happened at station D). The `DayInput` builder
+ * no rounding (PD-697: input already reflects station D; it is exact by default and may
+ * reflect an explicitly configured rounding policy). The `DayInput` builder
  * (`day-input.ts`, T04) reads `transition_day_override` FIRST (§5.2.3) and hands
  * the result in.
  */

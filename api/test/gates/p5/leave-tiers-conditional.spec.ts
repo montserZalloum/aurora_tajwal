@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { DecideLeaveRequestInput } from '@tajwal/contracts'
-import { createLeaveRequestService } from '../../../src/money/payroll/index.js'
+import type { CreateLeaveTypeInput, DecideLeaveRequestInput } from '@tajwal/contracts'
+import { createLeaveRequestService, createLeaveTypeService } from '../../../src/money/payroll/index.js'
+import { leaveTypeFindings } from '../../../src/kernel/rules/completeness/additional-checks.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import {
   seedLeaveRequestFixture,
   seedLeaveTypesFixture,
   seedPayrollMonthFixture,
 } from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
 
 /**
  * `gates/p5/leave-tiers-conditional.spec.ts` — `gate.md:99` (§2.3):
@@ -62,6 +64,195 @@ function day(tierApplied: readonly unknown[], index: number): { pct?: string } {
 }
 
 describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never unconditional 100 %', () => {
+  it('A-7 refuses an empty schedule and completeness points legacy empty schedules to A-7', async () => {
+    const emptyType: CreateLeaveTypeInput = {
+      code: 'NO-TIERS',
+      name_ar: 'إجازة غير مكتملة',
+      annual_entitlement_days: '0.00',
+      accrual_rule: 'none',
+      carries_over: false,
+      expires_with_contract_year: false,
+      balance_cap_days: null,
+      requires_document: false,
+      direct_grant: false,
+      counts_toward_rest_week: false,
+      window_kind: 'per_contract_year',
+      tiers: [],
+    }
+    await expect(createLeaveTypeService().create(emptyType, CTX)).rejects.toMatchObject({
+      status: 422,
+      code: 'ValidationFailed',
+      details: { fix_link: '/admin/leave-types' },
+    })
+
+    const findings = leaveTypeFindings('test-rule-set', [{
+      code: emptyType.code,
+      name_ar: emptyType.name_ar,
+      legal_entity_id: 'TAJWAL',
+      tiers: [],
+      has_window: true,
+    }])
+    expect(findings).toContainEqual(expect.objectContaining({
+      severity: 'error',
+      code: 'leave_tiers_missing',
+      fix_link: '/admin/leave-types',
+    }))
+  })
+
+  it('P-5 refuses an old leave type with no live tiers before it writes an approval', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const annual = leaveTypes.ANNUAL
+    if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      classify: false,
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: annual,
+      from: '2026-05-04',
+      to: '2026-05-04',
+      days: '1.00',
+      status: 'requested',
+    })
+    await ownerPool().query(
+      `UPDATE leave_tier SET archived_at = now()
+        WHERE leave_type_id = $1 AND archived_at IS NULL`,
+      [annual],
+    )
+
+    await expect(createLeaveRequestService().decide(
+      request.id,
+      { note: null, document_key: null, condition_kind: null },
+      CTX,
+    )).rejects.toMatchObject({
+      status: 422,
+      code: 'ValidationFailed',
+      message: expect.stringContaining('A-7 Leave Types'),
+      details: { leave_type_id: annual, fix_link: '/admin/leave-types' },
+    })
+
+    const { rows } = await ownerPool().query<{ status: string; tier_applied: unknown[] }>(
+      'SELECT status, tier_applied FROM leave_request WHERE id = $1',
+      [request.id],
+    )
+    expect(rows[0]).toMatchObject({ status: 'requested', tier_applied: [] })
+  })
+
+  it('an explicit 0% tier remains a valid intentionally unpaid leave policy', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const unpaid = leaveTypes.UNPAID
+    if (unpaid === undefined) throw new Error('seedLeaveTypesFixture returned no UNPAID id')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      classify: false,
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: unpaid,
+      from: '2026-05-04',
+      to: '2026-05-04',
+      days: '1.00',
+      status: 'requested',
+    })
+
+    const approved = await createLeaveRequestService().decide(
+      request.id,
+      { note: null, document_key: null, condition_kind: null },
+      CTX,
+    )
+    expect(approved.request.status).toBe('approved')
+    expect(day(approved.tier_applied, 0).pct).toBe('0.00')
+    expect((approved.tier_applied[0] as { sequence: number | null }).sequence).toBe(1)
+  })
+
+  it('a normal paid annual leave tier still snapshots 100%', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const annual = leaveTypes.ANNUAL
+    if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      classify: false,
+    })
+    const request = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: annual,
+      from: '2026-05-04',
+      to: '2026-05-04',
+      days: '1.00',
+      status: 'requested',
+    })
+
+    const approved = await createLeaveRequestService().decide(
+      request.id,
+      { note: null, document_key: null, condition_kind: null },
+      CTX,
+    )
+    expect(approved.request.status).toBe('approved')
+    expect(day(approved.tier_applied, 0).pct).toBe('100.00')
+  })
+
+  it('an existing approved request cannot be cancelled, rejected or re-approved; its saved snapshot stays intact', async () => {
+    const leaveTypes = await seedLeaveTypesFixture()
+    const annual = leaveTypes.ANNUAL
+    if (annual === undefined) throw new Error('seedLeaveTypesFixture returned no ANNUAL id')
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+      classify: false,
+    })
+    const priorSnapshot = [{ date: '2026-05-04', pct: '0.00', sequence: null }]
+    const approved = await seedLeaveRequestFixture({
+      personId: month.person.id,
+      contractId: month.contract.id,
+      leaveTypeId: annual,
+      from: '2026-05-04',
+      to: '2026-05-04',
+      days: '1.00',
+      status: 'approved',
+      tierApplied: priorSnapshot,
+    })
+    const before = await ownerPool().query(
+      `SELECT status, tier_applied FROM leave_request WHERE id = $1`,
+      [approved.id],
+    )
+
+    const service = createLeaveRequestService()
+    const input = { note: null, document_key: null, condition_kind: null }
+    for (const decision of ['cancel', 'reject', 'approve'] as const) {
+      await expect(service.decide(approved.id, input, CTX, decision)).rejects.toMatchObject({
+        status: 409,
+        code: 'ValidationFailed',
+        details: { leave_request_id: approved.id, status: 'approved' },
+      })
+    }
+
+    const after = await ownerPool().query(
+      `SELECT status, tier_applied FROM leave_request WHERE id = $1`,
+      [approved.id],
+    )
+    expect(after.rows).toEqual(before.rows)
+    expect(after.rows[0]).toMatchObject({ status: 'approved', tier_applied: priorSnapshot })
+  })
+
   it('day 20 with NO hospitalisation evidence pays 0 % (not 100 %)', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const sick = leaveTypes.SICK

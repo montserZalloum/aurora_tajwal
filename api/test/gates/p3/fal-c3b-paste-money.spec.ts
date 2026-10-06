@@ -64,13 +64,11 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * Every seconds figure is a literal this file chose; hours strings are literals too, never
  * `Hours.fromDecimalHours(<the pasted text>)` — that is the parser `apply` itself runs, and
  * routing both sides of an assertion through it would blind the assertion to a parser
- * defect (`paste-diff-applies-nothing.spec.ts`'s own «Golden numbers» reasoning). The one
- * derived-looking number, `CREATE_ROUNDED_SECONDS = 29_700`, is `nearest_quarter`'s answer to
- * 29,520 s by PD-193's symmetric rounding (`rounding.ts:58`: step 900; 29,520 / 900 = 32.8 →
- * 33 × 900) — the shipped default granularity (`rounding.ts:28-30`), pinned as a literal.
- * `'8.3'` is `hoursOf(29_700)`: 8.25 h at ONE decimal place, `ROUND_HALF_UP`
- * (`grid-support.ts:78-95`). The ceiling `'1.0000'` is `grace_policy.ts:43-46`'s shipped
- * default, verbatim.
+ * defect (`paste-diff-applies-nothing.spec.ts`'s own «Golden numbers» reasoning). OD-6 / PD-697
+ * makes the payable default exact: the blank-day input `'8.2'` yields 29,520 punch seconds.
+ * The grid still displays one decimal place (`grid-support.ts:78-95`), so the wire value stays
+ * `'8.2'`; this display formatting does not establish a rounding policy. The ceiling
+ * `'1.0000'` is `grace_policy.ts:43-46`'s shipped default, verbatim.
  *
  * ## Pins
  *
@@ -79,7 +77,7 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * (the flip-controller pattern, PD-210). 422 `DiscretionCeilingExceeded` with
  * `DiscretionCeilingExceededDetails` — `record.ts:530-541`, BR-16. 422 `ValidationFailed`
  * for a discretion with a null note — PD-270's own last clause. A create stores an effective
- * typed segment and the payable layer's rounded result.
+ * typed segment and the payable layer's result under its resolved policy (exact seconds by default).
  *
  * ## Tenancy
  *
@@ -134,8 +132,8 @@ function departmentOf(contract: ContractFixture): string {
   return contract.departmentId
 }
 
-/** `grace-vs-discretion.spec.ts:205-226`, verbatim in shape: the shipped rounding +
- *  grace_policy pair at legal-entity level, so BR-16's ceiling RESOLVES (PD-275). */
+/** `grace-vs-discretion.spec.ts:205-226`, verbatim in shape: an exact-seconds rounding
+ *  parameter plus a grace_policy at legal-entity level, so BR-16's ceiling RESOLVES (PD-275). */
 async function activateGraceAndRounding(): Promise<void> {
   await seedRuleTemplates()
   const { id } = await seedDraftRuleSet({
@@ -687,8 +685,8 @@ describe('fal-c3b-paste-money.spec.ts — P3-FAL-C3b-01…06, the paste money pa
       if (!row) throw new Error('unreachable')
       expect(row.created).toBe(true)
       expect(row.before).toBeNull()
-      // 9 h of clocks, rounded to the nearest quarter by the payable layer — the WRITTEN
-      // number, never the pasted string.
+      // 9 h of clocks, unchanged under OD-6's exact-seconds default — the WRITTEN number,
+      // never the pasted string.
       expect(row.after, 'the WRITTEN number, not the pasted cell').toBe('9')
 
       const { rows } = await ownerPool().query<{

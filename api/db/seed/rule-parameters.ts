@@ -78,10 +78,10 @@ const DD_NOTE: Partial<Record<RuleKind, string>> = {
     'unconfirmed — DD-15: the leave-tier accrual window is open with legal counsel + HR; ' +
     'shipped default accrual_window=per_contract_year.',
   rounding:
-    'unconfirmed — DD-16: time-rounding granularity is open with customer payroll; shipped ' +
-    'default granularity=nearest_quarter, applied_at=per_day. Phase 3 widened the template ' +
-    'from one granularity to four and from one applied_at to two, so the choice DD-16 ' +
-    'describes is now expressible; symmetric only — there is no always_up.',
+    'OD-6 owner decision (6 Oct 2026): do not round attendance or payroll time by default; ' +
+    'actual punch-derived seconds are used. Configure a rounding rule explicitly for a ' +
+    'customer/site/profile when required. Explicit rounding remains symmetric; there is no ' +
+    'always_up or always_down mode.',
   ot_authorization:
     'unconfirmed — third meeting §1.2: the customer called a blanket authorisation ' +
     'requirement unworkable («أي واحد بطلع نص ساعة زيادة بصير بده إضافة، بصير معقّدة») and ' +

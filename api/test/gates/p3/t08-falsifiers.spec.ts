@@ -105,8 +105,9 @@ function subjectAt(entryDate: string): TargetingSubject {
 /** PD-138: no incumbent to supersede — a fresh minimal `system` set carrying only `rounding`,
  *  mirroring `c7-rounding-is-a-choice.spec.ts`'s own `activateRounding` (`setup.ts` truncates
  *  `rule_set` per test, PD-147). FAL-1 does not test rounding's own arithmetic — an exact
- *  multiple of every `ROUNDING_STEP_SECONDS` is chosen below so the default granularity is a
- *  no-op — it tests whether the layer PERSISTS what it computed. */
+ *  multiple of every `ROUNDING_STEP_SECONDS` is chosen below. OD-6's default is already exact;
+ *  the fixture also stays stable if an explicit supported mode is selected. It tests whether
+ *  the layer PERSISTS what it computed. */
 async function activateRoundingOnly(): Promise<void> {
   await seedRuleTemplates()
   const { id } = await seedDraftRuleSet({

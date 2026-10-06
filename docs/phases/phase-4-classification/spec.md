@@ -17,7 +17,7 @@ day_classification(id, legal_entity_id, attendance_record_id, employment_contrac
                                                        --   rest cover; NULL only when NO pattern day covers the
                                                        --   date (unassigned). Corrected by 0403 (P4-FIX-01)
                    roster_day_kind,                    -- work | rest | public_holiday | unassigned
-                   actual_seconds int,                 -- = attendance_record.payable_seconds (rounded at D, never here)
+                   actual_seconds int,                 -- = attendance_record.payable_seconds (exact punch seconds by default; explicit rounding occurs at D)
                    basic_seconds int, overtime_seconds int, rest_day_seconds int, holiday_seconds int,
                    ph_allowance_seconds int,           -- the day's own pattern hours when it is an UNWORKED PH
                                                        --   (input to holiday_allowance, phase 5); 0 otherwise
@@ -133,7 +133,7 @@ Grants: the application role has no `DELETE` on any of these (`INV-10`); `midnig
 
 | Input | Source (phase) | Notes |
 |---|---|---|
-| `attendance_record` | 3 | `payable_seconds` (already rounded per `rounding.applied_at`, adjustments applied), `entry_date` (`BR-5`, Asia/Amman), `out_of_roster` (generated), `source_flag` (derived from the segments' `origin`), `status` |
+| `attendance_record` | 3 | `payable_seconds` (exact punch-derived seconds plus adjustments by default; an explicitly configured rounding policy may apply at D), `entry_date` (`BR-5`, Asia/Amman), `out_of_roster` (generated), `source_flag` (derived from the segments' `origin`), `status` |
 | **effective segments of the day** | 3 | the classification input (PD-673 R1/R3): attributed, `superseded_by_pair_id IS NULL`, `held_by_item_id IS NULL` — `punch_pair.in_at` / `out_at` for device evidence, the typed clocks for `supervisor_typed` / `roster_suggestion_accepted` / `device_repaired`, each carrying its `origin`. A day may hold **several** segments (a split shift), and **each** segment is split at midnight by §2.3. A legacy `times_unknown` record has none and is classified on its day-sum (PD-673 R4) |
 | roster for the contract-day | 2 | `transition_day_override` first, else the `pattern_day` of the dated `pattern_assignment` covering `entry_date`; gives `day_kind` and `hours`; `client_holiday_recognition` decides whether a PH is a PH **for this contract** (`FR-FRI-11`) |
 | overtime cover | 3 | `overtime_authorization` rows covering `(person \| contract \| department \| package, entry_date)` with `status = authorised` and remaining ceiling |

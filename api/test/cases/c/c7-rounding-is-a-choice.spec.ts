@@ -3,6 +3,7 @@ import {
   ROUNDING_APPLIED_AT,
   ROUNDING_GRANULARITIES,
   ROUNDING_STEP_SECONDS,
+  LEGACY_UNCONFIRMED_ROUNDING_DEFAULT_NOTE,
   roundingParameters,
   type PayableTrace,
   type RoundingAppliedAt,
@@ -14,6 +15,7 @@ import { activateSeededRuleSet, seedDraftRuleSet, target } from '../../fixtures/
 import { seedContractFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { ownerPool } from '../../setup.js'
 import { PHOSPHATE_JULY_CELLS, ammanInstant, punchesOf, salaryCell } from '../../fixtures/corpus/index.js'
 
 /**
@@ -22,13 +24,11 @@ import { PHOSPHATE_JULY_CELLS, ammanInstant, punchesOf, salaryCell } from '../..
  * «no rounding rule exists (س2 becomes a choice)», echoed at `requirements.md:161`
  * — FR-ATT-12, device/payable are separate layers — and `:162` — FR-ATT-14: «Never
  * round on capture; round only when computing pay … symmetric (nearest) — never
- * always-up or always-down … the corpus proves no rule exists»). `gate.md:21`'s row,
- * verbatim: «`11h22m` → `11.5` under `nearest_half` and `11.25` under
- * `nearest_quarter`; `5h40m` → `5.75` under quarter; rounding is symmetric
- * (`nearest`), `always_up` does not exist in the schema; `applied_at = per_day`
- * rounds each day, `per_month_total` leaves the day exact». `gate.md` §2a carries no
- * correction for this row — checked against the current tree (`grep -n c7 gate.md`
- * finds only line 21), not assumed.
+ * always-up or always-down … the corpus proves no rule exists»). OD-6 / PD-697 now
+ * makes exact integer seconds the default, and `gate.md:21` records that default while
+ * retaining named quarter/half examples as explicitly configured modes. This file checks
+ * both: no rounding from the legacy frozen seed marker and the arithmetic of each
+ * explicitly selected granularity and application point.
  *
  * ## THE LEDGER WAS WRONG ABOUT THIS FILE, AND THE CORRECTION IS THE OPERATIVE ONE
  * (PD-132, `DECISIONS.md:310`)
@@ -59,23 +59,19 @@ import { PHOSPHATE_JULY_CELLS, ammanInstant, punchesOf, salaryCell } from '../..
  * ## R-37 / PD-132 — THE 5h40m DISAGREEMENT IS NOT AN ERROR, IT IS THE POINT
  * (handoff `:1181-1185`)
  *
- * `gate.md:21` asserts `5h40m` → `5.75` under `nearest_quarter`; the corpus's own
- * answer for that duration is `6` (`nearest_hour`, verified below). **BOTH ARE
- * TRUE and they answer different questions**: the corpus records what the WORKBOOK
- * did; the gate states what the SYSTEM must do under a NAMED rule. Because of that,
+ * The explicit `nearest_quarter` case below maps `5h40m` → `5.75`; the corpus's own
+ * answer for that duration is `6` (`nearest_hour`, verified below). **BOTH ARE TRUE
+ * and they answer different questions**: the corpus records what the WORKBOOK did;
+ * the test verifies what the SYSTEM does under a NAMED rule. Because of that,
  * every single assertion below NAMES its granularity — an assertion that does not
  * name its granularity is asserting nothing (R-37's own phrase).
  *
- * ## THE ARITHMETIC BELOW IS THIS FILE'S OWN, NOT THE IMPLEMENTATION'S
+ * ## THE ARITHMETIC BELOW IS THIS FILE'S INDEPENDENT ORACLE
  *
- * `rounding.ts` (`packages/contracts/src/rules/templates/rounding.ts`) is exactly
- * 61 lines and ends at `ROUNDING_STEP_SECONDS` (`:56-61`) — there is NO rounding
- * CODE anywhere in this tree. `round_symmetric` is spec pseudocode only
- * (`spec.md:337` — **not** `spec.md:316` as PD-132 states; that citation has MOVED
- * since T03a regenerated the corpus, and the corrected location is recorded here)
- * and is not a symbol that exists to import. So `roundToStepSymmetric` below
- * SPECIFIES the arithmetic; it does not describe an implementation, because none
- * exists. Verified against `ROUNDING_STEP_SECONDS` under round-half-up:
+ * Production rounding is implemented in `payable.service.ts`; payroll's explicit
+ * `per_month_total` consumer is `run/inputs.ts`. `roundToStepSymmetric` below remains
+ * an independent oracle rather than calling that implementation, so expected values can
+ * catch implementation errors. Verified against `ROUNDING_STEP_SECONDS` under round-half-up:
  * `40920/1800 → 41400`; `40920/900 → 40500`; `20400/900 → 20700`; and this file's
  * own additional case, `20400/1800 → 19800` — proving the rule rounds DOWN too,
  * never `always_up`.
@@ -83,13 +79,10 @@ import { PHOSPHATE_JULY_CELLS, ammanInstant, punchesOf, salaryCell } from '../..
  * ## PD-139 / R-19 — THE TWO VALUE EXPORTS EXIST (verified against the current
  * tree, not assumed from the ruling)
  *
- * `ROUNDING_GRANULARITIES` and `ROUNDING_APPLIED_AT` are defined at `rounding.ts:36`
- * and `:44` and re-exported as VALUES (not merely types) from
- * `rules/templates/index.ts:87-88` and `contracts/src/index.ts:88-89` — importing
- * either from `@tajwal/contracts` below compiles. `always_up` is asserted absent
- * from both the granularity list and the schema's own key set, and that refusal is
- * a real, GREEN assertion today: the schema already ships it, only the PAYABLE
- * LAYER is unbuilt.
+ * `ROUNDING_GRANULARITIES` and `ROUNDING_APPLIED_AT` are values re-exported from
+ * `@tajwal/contracts`. `always_up` is absent from both the granularity list and the
+ * schema's own key set. The current default is `exact_minutes`, which preserves each
+ * integer second; explicit rules retain all existing configured modes.
  *
  * ## PD-138 — THIS FILE NEEDS NO INCUMBENT RULE SET AT ALL (`DECISIONS.md:326`,
  * handoff §A.2.2/§A.2.3 `:122-151`)
@@ -122,26 +115,22 @@ import { PHOSPHATE_JULY_CELLS, ammanInstant, punchesOf, salaryCell } from '../..
  * `PRD.md:1434`)
  *
  * `per_day` rounds each day; `per_month_total` leaves each day exact and rounds the
- * SUM once, in phase 5's rollup (`PRD.md:1434`: the two diverge by up to ±3.25 h
+ * SUM once in payroll's `priceWindowRollups` (`run/inputs.ts`; the two can diverge by up to ±3.25 h
  * over 26 days). Two of biotime_id 58's own real days — 1 Jul (40,920 s) and 4 Jul
  * (52,380 s, `18:00 → 08:33`) — build a two-day "month" below: under `per_day` the
  * two independently-rounded days sum to **92,700 s**; under `per_month_total`
- * `PayableService` itself must leave each day exact (asserted directly), and this
- * file's own single extra step — rounding the exact sum once, since no phase-5
- * rollup service exists yet to call — gives **93,600 s**. If the two agreed, the
- * case would prove nothing about which rule ran.
+ * `PayableService` itself leaves each day exact (asserted directly), and this file's
+ * independent oracle rounds the exact sum once to **93,600 s**. The P5 consumer test
+ * independently exercises `priceWindowRollups`. If the answers agreed, the case would
+ * prove nothing about which rule ran.
  *
  * ## WHERE THE RED COMES FROM
  *
- * `createPayableService()` throws `owedBy('PayableService', 'P3-T08')`
- * (`operations/attendance/records.factories.ts:10-12`, the message
- * `not-implemented.ts:12` writes) the instant it is called — before `recordId` is
- * even read. Every assertion against a `PayableTrace` below is written against
- * what `.payable()` will answer once P3-T08 lands, never against today's throw or
- * a bare `.toThrow()` — the throw itself IS this file's sanctioned red. The two
- * describe blocks that touch no service at all (the schema, and the corpus) are
- * GREEN today: the granularity constants, the `always_up` refusal, and the corpus
- * cells already ship — PD-132's own closing line.
+ * This case reaches the implemented `PayableService` with real database-backed records.
+ * The no-rounding witness checks the OD-6 compatibility path for a frozen pre-decision
+ * system rule; the other service cases assert explicit modes. The schema and corpus blocks
+ * remain independent controls for the supported settings and the workbook's recorded
+ * values; none treats those workbook values as a universal rule.
  *
  * ## BOUNDARY — what this file does NOT re-prove
  *
@@ -149,15 +138,14 @@ import { PHOSPHATE_JULY_CELLS, ammanInstant, punchesOf, salaryCell } from '../..
  * (record)` itself (spec.md §2.8) is a FUNCTION, not the identity … rounding's own
  * correctness is `c7-rounding-is-a-choice.spec.ts`'s (`gate.md:21`) scope, not this
  * file's" — this IS that scope, and it does not re-derive `c5`'s person-day alerts,
- * `c6`'s suggested-fill roster walk, or `c8`'s truth-hierarchy resolution. DD-16
- * (`DECISIONS.md:26`) stays `unconfirmed` until the customer chooses a granularity;
- * `per_day` is only the shipped DEFAULT (`rounding.ts:31`), asserted below as one
- * value among four this file tests, never as the only legal one.
+ * `c6`'s suggested-fill roster walk, or `c8`'s truth-hierarchy resolution. PD-697 records
+ * OD-6: the system default is no rounding at exact integer-second precision. This file
+ * proves explicitly configured granularities and both application points; the corpus
+ * values remain witnesses, not a universal pay rule.
  */
 
-/** THIS FILE'S OWN ARITHMETIC — see "THE ARITHMETIC BELOW" above. Round-half-up to
- *  the nearest multiple of `stepSeconds`; not read from any implementation, because
- *  `rounding.ts` contains none. */
+/** Independent oracle — see "THE ARITHMETIC BELOW" above. Round-half-up to the nearest
+ *  multiple of `stepSeconds`; do not route expected values through production rounding. */
 function roundToStepSymmetric(deviceSeconds: number, stepSeconds: number): number {
   return Math.round(deviceSeconds / stepSeconds) * stepSeconds
 }
@@ -184,9 +172,13 @@ const W14_SECONDS = 40_920 // 15 Jul 06:48 → 18:10, biotime_id 14 — the four
  *  (`setup.ts:128-131` truncates `rule_set` before EACH test, so there is never one
  *  to collide with). `seedRuleTemplates()` is the REAL production loader — never
  *  p0's `defaultSchemaFor` stand-in, which has no branch for `rounding`. */
-async function activateRounding(granularity: RoundingGranularity, appliedAt: RoundingAppliedAt): Promise<void> {
+async function activateRounding(
+  granularity: RoundingGranularity,
+  appliedAt: RoundingAppliedAt,
+  notes?: string,
+): Promise<void> {
   await seedRuleTemplates()
-  const { id } = await seedDraftRuleSet({
+  const { id, ruleIds } = await seedDraftRuleSet({
     rules: [
       {
         kind: 'rounding',
@@ -197,6 +189,11 @@ async function activateRounding(granularity: RoundingGranularity, appliedAt: Rou
       },
     ],
   })
+  if (notes !== undefined) {
+    const ruleId = ruleIds[0]
+    if (ruleId === undefined) throw new Error('c7 fixture: seeded rounding rule has no id')
+    await ownerPool().query('UPDATE rule SET notes = $2 WHERE id = $1', [ruleId, notes])
+  }
   await activateSeededRuleSet(id)
 }
 
@@ -238,6 +235,13 @@ describe('C7 — rounding is a decision somebody has to make, not a fact to disc
 
     it('ROUNDING_APPLIED_AT is exactly per_day and per_month_total', () => {
       expect(ROUNDING_APPLIED_AT).toEqual(['per_day', 'per_month_total'])
+    })
+
+    it('defaults to exact punch seconds; exact_minutes has one-second precision (OD-6)', () => {
+      const defaults = roundingParameters.parse({})
+      expect(defaults.granularity).toBe('exact_minutes')
+      expect(defaults.applied_at).toBe('per_day')
+      expect(ROUNDING_STEP_SECONDS.exact_minutes).toBe(1)
     })
 
     it('ROUNDING_STEP_SECONDS gives the exact divisor for each granularity, in seconds (rounding.ts:56-61)', () => {
@@ -323,7 +327,7 @@ describe('C7 — rounding is a decision somebody has to make, not a fact to disc
       ).toBe(W14_SECONDS)
       expect(salaryCell(PHOSPHATE_JULY_CELLS, 14, 15), 'the sheet cell for entry_date 2026-07-15').toBe(12)
 
-      // Exhaustive: 12h = 43,200 s under every one of the four shipped granularities.
+      // Exhaustive: 12h = 43,200 s under every supported granularity.
       for (const [name, step] of Object.entries(ROUNDING_STEP_SECONDS)) {
         expect(roundToStepSymmetric(W14_SECONDS, step), `${name} of 40,920 s is never 12h = 43,200 s`).not.toBe(
           43_200,
@@ -341,6 +345,19 @@ describe('C7 — rounding is a decision somebody has to make, not a fact to disc
   })
 
   describe('PayableService rounds under a NAMED granularity, applied_at = per_day (P3-T08; gate.md:21)', () => {
+    it('treats only the frozen unconfirmed DD-16 system default as no rounding (OD-6)', async () => {
+      await activateRounding('nearest_quarter', 'per_day', LEGACY_UNCONFIRMED_ROUNDING_DEFAULT_NOTE)
+      const { contractId, departmentId } = await seedWitnessContract()
+      const recordId = await seedCoveredRecord(contractId, departmentId, W58_DATE, W58_SECONDS)
+
+      const trace = await createPayableService().payable(recordId)
+      expect(trace.rounding.granularity).toBe('exact_minutes')
+      expect(trace.rounding.applied).toBe(false)
+      expect(trace.rounding.rule_id).toBeNull()
+      expect(trace.rounding.to.seconds).toBe(W58_SECONDS)
+      expect(trace.payable_seconds.seconds).toBe(W58_SECONDS)
+    })
+
     it('nearest_half: 40,920 s (11h22m) rounds to 41,400 s = 11.5 h', async () => {
       await activateRounding('nearest_half', 'per_day')
       const { contractId, departmentId } = await seedWitnessContract()
@@ -392,7 +409,7 @@ describe('C7 — rounding is a decision somebody has to make, not a fact to disc
     })
   })
 
-  describe('applied_at: per_day rounds each day; per_month_total leaves each day exact and rounds once (spec.md:337-338; DD-16)', () => {
+  describe('applied_at: per_day rounds each day; per_month_total leaves each day exact and payroll rounds once (spec.md:337-338; PD-619)', () => {
     /** The same two-day "month" (biotime_id 58's own 1 Jul and 4 Jul) under whichever
      *  `applied_at` the caller is testing — always `nearest_quarter`, so the two
      *  answers below are comparable numbers, not two different granularities. */
@@ -421,7 +438,7 @@ describe('C7 — rounding is a decision somebody has to make, not a fact to disc
       expect(perDaySum, 'per_day: the SUM of two independently-rounded days').toBe(92_700)
     })
 
-    it('per_month_total leaves each day EXACT at the record level; rounding the exact month sum once (phase 5) gives 93,600 s — 900 s more than per_day', async () => {
+    it('per_month_total leaves each day EXACT at the record level; the independent monthly calculation gives 93,600 s — 900 s more than per_day', async () => {
       await activateRounding('nearest_quarter', 'per_month_total')
       const { day1, day4 } = await seedMonth()
 

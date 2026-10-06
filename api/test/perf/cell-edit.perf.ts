@@ -84,9 +84,10 @@ import { createTestApp, type TestApp } from '../support/app.js'
  * ## Two seconds, chosen the way `grace-vs-discretion.spec.ts` chose its own
  *
  * Every duration below (28 800 / 32 400 / 43 200 / 50 400 s) is an exact multiple of all
- * four `ROUNDING_STEP_SECONDS` (1, 900, 1800, 3600 — `rounding.ts:56-61`), so whichever
- * granularity `seedAttendanceRuleLayer()`'s shipped `rounding` rule carries, rounding is a
- * no-op on it and `payable_seconds` equals the requested `to_seconds` exactly. Chosen to
+ * four `ROUNDING_STEP_SECONDS` (1, 900, 1800, 3600 — `rounding.ts:56-61`). OD-6's default
+ * is exact seconds; the same fixtures also stay stable under every explicit granularity
+ * `seedAttendanceRuleLayer()` can carry, so `payable_seconds` equals the requested
+ * `to_seconds` exactly. Chosen to
  * cross no threshold this file has an opinion about — not a golden number (CONVENTIONS §5
  * governs numbers taken FROM something; these are test inputs picked to avoid disturbing an
  * unrelated rule, same distinction `person-day-alerts.spec.ts`'s own header draws).

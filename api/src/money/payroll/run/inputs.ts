@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import {
   AmbiguousRuleResolution,
   Hours,
+  isLegacyUnconfirmedSystemRoundingDefault,
   NoRuleResolves,
   ROUNDING_STEP_SECONDS,
   roundingParameters,
@@ -864,7 +865,14 @@ async function priceWindowRollups(
         const resolution = await createSnapshotResolver(ruleSetId).resolve(
           'rounding', { ...subject, date: window.firstDate }, window.firstDate,
         )
-        params = roundingParameters.parse(resolution.parameters)
+        const parsed = roundingParameters.parse(resolution.parameters)
+        if (!isLegacyUnconfirmedSystemRoundingDefault({
+          scopeLevel: resolution.rule.scopeLevel,
+          notes: resolution.rule.notes,
+          parameters: parsed,
+        })) {
+          params = parsed
+        }
         ruleId = resolution.rule.id
         ruleSetVersion = resolution.step.ruleSetVersion ?? undefined
       } catch (error) {

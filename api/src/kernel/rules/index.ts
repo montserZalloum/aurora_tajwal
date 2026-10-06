@@ -289,6 +289,7 @@ export type CompletenessCode =
   | 'missing_default'
   | 'denominator_inversion'
   | 'premium_below_basic'
+  | 'leave_tiers_missing'
   | 'leave_tiers_not_contiguous'
   // Phase 0: the winning leave_policy rule's window; phase 5 (T08): a `leave_type` with
   // no `leave_accrual_window` row (spec §3, DD-15) — one code, `parameter` says which.
