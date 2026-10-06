@@ -74,9 +74,10 @@ export function periodBounds(period: string): {
  * recorded.
  *
  * ROUNDED, explicitly, at the call site — `Hours.toDecimalHours()` (`money.ts:303-306`) is
- * an UNROUNDED quotient at 40-digit precision, so a `nearest_quarter` payable (the
- * resolved rounding rule's own default, `rounding.ts:29-30`) renders "8.25" or a 41-digit
- * string, and `hoursString` (`enums.ts:476`, `^\d+(\.\d)?$`) accepts neither. `ROUND_HALF_UP`
+ * an UNROUNDED quotient at 40-digit precision, so an explicitly configured
+ * `nearest_quarter` payable renders "8.25" or a 41-digit
+ * string, and `hoursString` (`enums.ts:476`, `^\d+(\.\d)?$`) accepts neither. OD-6's
+ * no-rounding default does not change this display precision. `ROUND_HALF_UP`
  * (not the module-wide `Dec` default of `ROUND_DOWN`, `money.ts:38`) is deliberate and
  * scoped to THIS call site alone: a bare `.toFixed(1)`/the ambient default would haircut a
  * displayed 8.25 down to "8.2", a quarter-hour a customer can dispute, and this string is

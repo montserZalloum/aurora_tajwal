@@ -11,7 +11,7 @@ type CalendarSource = {
  * Calendar classification applies an explicit date override before the declared weekday
  * rule. Ordinary days use the configured base; `flat` uses the declared standard day and
  * falls back to the phase-4 no-standard-day identity when that value is absent. Pure and
- * integer-seconds only (phase-7 spec §2.4; DD-16).
+ * integer-seconds only (phase-7 spec §2.4; PD-697's no-rounding default is applied upstream).
  */
 export const calendarSource: CalendarSource = {
   key: 'calendar',

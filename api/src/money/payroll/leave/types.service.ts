@@ -29,6 +29,7 @@ import {
   type LeaveTypeDbRow,
 } from './leave-support.js'
 import type { LeaveTypeService } from '../index.js'
+import { missingLeaveTierScheduleError } from './errors.js'
 
 /**
  * A-7's leave catalogue (spec §1.4, §4; FR-PAY-15; PD-372).
@@ -149,6 +150,7 @@ function contiguityError(
 }
 
 function assertContiguous(tiers: readonly LeaveTierLike[], nameAr: string): void {
+  if (tiers.length === 0) throw missingLeaveTierScheduleError(nameAr)
   const findings = leaveTierContiguityFindings(tiers)
   if (findings.length > 0) throw contiguityError(findings, nameAr)
 }

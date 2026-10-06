@@ -3,8 +3,9 @@ import type { Buckets, ClassificationSourceParameters, DayInput } from '@tajwal/
 /**
  * `roster_comparison` — spec §2.2's first pass, the ONLY source registered in this phase.
  *
- * The function is PURE: no DB, no clock, no rounding (spec §2.2; DD-16 — rounding happened
- * at station D and `DayInput.actualSeconds` is already `attendance_record.payable_seconds`).
+ * The function is PURE: no DB, no clock, no rounding (spec §2.2; PD-697 leaves the default
+ * exact at station D, while an explicit policy may already have rounded
+ * `DayInput.actualSeconds` in `attendance_record.payable_seconds`).
  * The caller (`day-input.ts`) resolves the day's roster cover and the standard day before
  * handing them in; the `ClassificationSourceRegistry` (`sources/index.ts`) resolves the
  * winning parameter's `source` to THIS object, and the continuity guard runs on its output

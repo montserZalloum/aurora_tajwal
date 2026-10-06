@@ -294,6 +294,8 @@ export {
   restProrationParameters,
   ROUNDING_APPLIED_AT,
   ROUNDING_GRANULARITIES,
+  LEGACY_UNCONFIRMED_ROUNDING_DEFAULT_NOTE,
+  isLegacyUnconfirmedSystemRoundingDefault,
   roundingParameters,
   ROUNDING_STEP_SECONDS,
   ssAllocationParameters,

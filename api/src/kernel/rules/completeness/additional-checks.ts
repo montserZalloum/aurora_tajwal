@@ -249,6 +249,8 @@ export type LeaveTypeCompletenessInput = {
  * not the winning rule's `sick_tiers` — the template ships the statutory default and the
  * table is what the site actually runs. For every type of the entity: contiguity within
  * each condition_kind and coverage of `[1, max]`, and a window row for every type.
+ * An empty tier table is a missing policy, not an unpaid policy; unpaid is expressed by a
+ * live tier with `pay_percentage = 0`.
  */
 export function leaveTypeFindings(
   setId: string,
@@ -257,6 +259,20 @@ export function leaveTypeFindings(
   const rows: CompletenessRow[] = []
   for (const type of types) {
     const cohort = { legal_entity: type.legal_entity_id }
+    if (type.tiers.length === 0) {
+      rows.push({
+        severity: 'error',
+        code: 'leave_tiers_missing',
+        kind: 'leave_policy',
+        cohort,
+        rules: [],
+        parameter: 'leave_tier',
+        message_ar:
+          `نوع الإجازة «${type.name_ar}» بلا شرائح إعداد — أضف شريحة في A-7 «أنواع الإجازات»؛ ` +
+          'نسبة 0٪ الصريحة صالحة للإجازة غير المدفوعة',
+        fix_link: '/admin/leave-types',
+      })
+    }
     for (const finding of leaveTierContiguityFindings(type.tiers)) {
       const days =
         finding.gap_from_day === null || finding.gap_to_day === null

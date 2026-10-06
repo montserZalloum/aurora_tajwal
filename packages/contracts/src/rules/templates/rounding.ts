@@ -20,17 +20,46 @@ import { templateEnabled } from './common.js'
  * merely the presence of the four values.
  *
  * `per_month_total` leaves the DAY exact and rounds the month's sum (phase 5's
- * rollup). `per_day` rounds each day. They are different money on the same hours,
- * which is why DD-16 stays `unconfirmed` until the customer says which.
+ * rollup). `per_day` rounds each day. They are different money on the same hours.
+ * OD-6 settles the system default as no rounding; a customer/site/profile that
+ * explicitly enables rounding still chooses its granularity and application point.
  */
 export const roundingParameters = z.strictObject({
   enabled: templateEnabled,
   granularity: z
     .enum(['exact_minutes', 'nearest_quarter', 'nearest_half', 'nearest_hour'])
-    .default('nearest_quarter'),
+    .default('exact_minutes'),
   applied_at: z.enum(['per_day', 'per_month_total']).default('per_day'),
 })
 export type RoundingParameters = z.infer<typeof roundingParameters>
+
+/**
+ * The exact note on the frozen system-v1 rule shipped before OD-6. That rule's
+ * nearest-quarter parameters were a seed default, not an explicit customer policy.
+ * Existing rule sets stay immutable; consumers treat this one marker as no rounding
+ * until a customer-authored rule supersedes it. Scope-specific rules and rules with
+ * any other provenance remain effective.
+ */
+export const LEGACY_UNCONFIRMED_ROUNDING_DEFAULT_NOTE =
+  'unconfirmed — DD-16: time-rounding granularity is open with customer payroll; shipped ' +
+  'default granularity=nearest_quarter, applied_at=per_day. Phase 3 widened the template ' +
+  'from one granularity to four and from one applied_at to two, so the choice DD-16 ' +
+  'describes is now expressible; symmetric only — there is no always_up.'
+
+/** True only for the superseded, frozen system-v1 seed choice. */
+export function isLegacyUnconfirmedSystemRoundingDefault(input: {
+  scopeLevel: number
+  notes?: string | null
+  parameters: RoundingParameters
+}): boolean {
+  return (
+    input.scopeLevel === 0 &&
+    input.notes === LEGACY_UNCONFIRMED_ROUNDING_DEFAULT_NOTE &&
+    input.parameters.enabled &&
+    input.parameters.granularity === 'nearest_quarter' &&
+    input.parameters.applied_at === 'per_day'
+  )
+}
 
 /** The four granularities as a value, for the payable layer's own table. */
 export const ROUNDING_GRANULARITIES = [

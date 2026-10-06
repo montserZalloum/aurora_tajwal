@@ -1433,8 +1433,8 @@ async function seedAuthWorld(): Promise<AuthWorld> {
     gradeId: lookups.gradeIds[0],
   })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8 })
-  // deviceSeconds matches payableSeconds (both 13 h, already a multiple of the system set's
-  // default nearest_quarter/900s step): a device_seconds = 0 / payable_seconds != 0 pair is
+  // deviceSeconds matches payableSeconds (both 13 h, exact under the system default and a
+  // multiple of every explicit rounding step): a device_seconds = 0 / payable_seconds != 0 pair is
   // impossible in production — attendance_payable_only_by_layer() (0301) only lets a nonzero
   // payable_seconds through when payable.service.ts's OWN layer set it, and that layer always
   // derives it FROM device_seconds. Left at the old device_seconds = 0 default, PD-563's own

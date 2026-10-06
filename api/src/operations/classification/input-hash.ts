@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto'
 export type ClassificationInputHashMaterial = {
   attendanceRecordId: string
   entryDate: string
-  /** `attendance_record.payable_seconds` — already rounded at station D (DD-16). */
+  /** `attendance_record.payable_seconds` from station D — exact by default (PD-697). */
   actualSeconds: number
   sourceFlag: string
   /** `attendance_record.out_of_roster` (generated, 0301). */

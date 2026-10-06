@@ -5,6 +5,7 @@ import {
   NoRuleResolves,
   ROUNDING_STEP_SECONDS,
   gracePolicyParameters,
+  isLegacyUnconfirmedSystemRoundingDefault,
   roundingParameters,
   type AdjustmentKind,
   type PayableAdjustmentStep,
@@ -269,7 +270,16 @@ export function createPayableService(): PayableService {
 
         // Step 2: rounding. PD-195 — on NoRuleResolves, never throw: report a no-op trace,
         // rule_id null, exact_minutes/per_day, from = to = device_seconds, delta 0.
-        const roundingResolution: Resolution | null = await resolveOrNull('rounding', subject, record.entryDate)
+        const resolvedRounding: Resolution | null = await resolveOrNull('rounding', subject, record.entryDate)
+        const roundingResolution =
+          resolvedRounding &&
+          !isLegacyUnconfirmedSystemRoundingDefault({
+            scopeLevel: resolvedRounding.rule.scopeLevel,
+            notes: resolvedRounding.rule.notes,
+            parameters: roundingParameters.parse(resolvedRounding.parameters),
+          })
+            ? resolvedRounding
+            : null
         const roundingParams = roundingResolution ? roundingParameters.parse(roundingResolution.parameters) : null
         const granularity: RoundingGranularity = roundingParams?.granularity ?? 'exact_minutes'
         const appliedAt: RoundingAppliedAt = roundingParams?.applied_at ?? 'per_day'

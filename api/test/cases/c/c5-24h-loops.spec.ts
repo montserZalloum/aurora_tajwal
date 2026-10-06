@@ -16,7 +16,11 @@ import {
   seedCorpusIdentitiesFixture,
   seedCorpusPunchesFixture,
 } from '../../fixtures/p3/index.js'
-import { createAlertsService, createPairingService } from '../../../src/operations/attendance/index.js'
+import {
+  createAlertsService,
+  createPairingService,
+  createPayableService,
+} from '../../../src/operations/attendance/index.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -117,29 +121,20 @@ import { ownerPool } from '../../setup.js'
  * (`seedAttendanceRuleLayer`) so the future `AlertsService` resolves that default for real
  * rather than this file merely assuming it.
  *
- * ## Where the red comes from
+ * ## Production path
  *
- * `createPairingService()` throws `owedBy('PairingService', 'P3-T07')`
- * (`operations/attendance/not-implemented.ts`) the instant it is called; `createAlertsService()`
- * throws `owedBy('AlertsService', 'P3-T08')` the same way. Both throws happen BEFORE any
- * argument is examined, so every assertion below each call is written against what that call
- * will answer once its owning task ships — never against a bare `toThrow()` or a status code,
- * which would assert today's absence and invert the day the task lands (the trap that caught
- * three of wave 1's four lanes).
+ * Pairing and person-day alerts run through their production services. In the alert block,
+ * this spec also sends all three corpus durations through `PayableService` before querying
+ * alerts, so the oracle checks the value that classification and payroll actually consume.
  *
  * ## One `it()` per heavy setup (PD-147/R-21)
  *
  * `test/setup.ts` truncates every business table before EACH test. The pairing block below
- * imports أيمن دويرج's own July punches (63 rows) once, in one `it()`. The alerts block needs
- * no punch import at all and is a second, independent `it()`: §2.9's alert is computed on
- * `Σ payable_seconds` over RECORDS, and this file feeds those seconds directly — the exact
- * sums verified independently below, never re-derived through a second implementation of
- * pairing the alert does not need. **`payable(record)` itself (spec.md §2.8) is a FUNCTION, not
- * the identity** — `round_symmetric(device_seconds, r)` under `nearest_hour` would round all
- * three of this file's margins (60/180/60 s over 86,400) down to exactly 86,400 and erase every
- * alert invisibly. `payableSeconds` is seeded directly below to hold the margin still; rounding's
- * own correctness is `c7-rounding-is-a-choice.spec.ts`'s (`gate.md:21`) scope, not this file's —
- * recorded here so the gap is a decision, not an oversight.
+ * imports أيمن دويرج's own July punches (63 rows) once, in one `it()`. The alert block also
+ * writes the three independently verified corpus durations to `device_seconds`, then runs
+ * each record through the real payable layer before `AlertsService`. OD-6 makes exact punch
+ * seconds the default, so the 60/180/60-second margins above 24 h now survive the production
+ * path without the old fixture bypass. Explicit rounding modes remain covered by C7.
  *
  * ## The boundary — what this file does NOT re-prove
  *
@@ -438,6 +433,20 @@ describe('C5 — الزغول (49), البياري (50) and أيمن دويرج 
         payableSeconds: 86_460,
       })
       expect(bayariRecord04.outOfRoster).toBe(false)
+
+      // OD-6: the new default is exact punch-derived seconds. Recompute through the same
+      // payable layer used after imports so these 60/180-second alert margins are not fixture-only.
+      const payable = createPayableService()
+      for (const [recordId, seconds] of [
+        [zaghloulRecord.id, 86_460],
+        [bayariRecord29.id, 86_580],
+        [bayariRecord04.id, 86_460],
+      ] as const) {
+        const trace = await payable.payable(recordId)
+        expect(trace.rounding.granularity).toBe('exact_minutes')
+        expect(trace.rounding.to.seconds).toBe(seconds)
+        expect(trace.payable_seconds.seconds).toBe(seconds)
+      }
 
       // ---- the future correct behaviour: AlertsService, P3-T08 ----
       //

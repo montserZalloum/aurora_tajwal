@@ -7,8 +7,10 @@ import { rosterDay, type RosterDay } from '../rostering/index.js'
  * and never touches the database; this is the seam that reads the roster BEFORE the pure pass,
  * exactly as spec §2.2's `DayInput` is defined:
  *
- *   - actual seconds     `attendance_record.payable_seconds` — already rounded at station D
- *                        (DD-16). Carried on the row handed in; never re-derived here.
+ *   - actual seconds     `attendance_record.payable_seconds` — station D's stored result.
+ *                        OD-6 defaults it to exact integer seconds; an explicit rounding
+ *                        policy or recorded adjustment is already reflected in the row.
+ *                        Carried on the row handed in; never re-derived here.
  *   - the roster cover   `transition_day_override` FIRST, else the dated assigned
  *                        `pattern_day` (§5.2.3) — resolved through the EXISTING day-grain
  *                        seam `rosterDay()` (`operations/rostering/projections/roster-day.ts`),
@@ -46,7 +48,7 @@ export type AttendanceDayRow = {
   employmentContractId: string
   /** BR-5: the day the shift STARTED, Asia/Amman. */
   entryDate: string
-  /** `attendance_record.payable_seconds`, already rounded at station D. */
+  /** `attendance_record.payable_seconds`, computed at station D (exact by default). */
   payableSeconds: number
   /** Caller-resolved first effective segment in-time. */
   inAt?: string | Date | null
@@ -89,7 +91,8 @@ export async function buildDayInput(
   if (!Number.isSafeInteger(row.payableSeconds) || row.payableSeconds < 0) {
     throw new Error(
       `day-input: payable_seconds ${row.payableSeconds} is not a non-negative integer — ` +
-        `actual seconds are integer seconds, already rounded at station D (CONVENTIONS §3, DD-16)`,
+        `actual seconds must be integer seconds from station D (CONVENTIONS §3, PD-697); ` +
+        `classification never rounds or re-derives them`,
     )
   }
 

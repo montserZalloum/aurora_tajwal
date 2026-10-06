@@ -85,7 +85,11 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
     await seedUser({ id: AUTHOR, login: 'rf563-author' })
     await seedUser({ id: ACTIVATOR, login: 'rf563-activator' })
 
-    // The active system set: rounding stays nearest_quarter everywhere.
+    // Two departments keep the closed-inside-the-window case separate from the open month.
+    const org = await seedOrgFixture({ n: 1 })
+    const closedOrg = await seedOrgFixture({ n: 2 })
+
+    // The only rounding policy is an explicit department rule. There is no universal system default.
     const base = await seedDraftRuleSet({
       id: fixtureId('SETRF563', 1),
       name: 'rf563 base',
@@ -94,8 +98,8 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
         {
           id: 'RULE-RF563-BASE-ROUND',
           kind: 'rounding',
-          targeting: target('legal_entity', 'eq', 'TAJWAL'),
-          scopeLevel: SCOPE_LEVELS.system,
+          targeting: target('department', 'in', [org.openDepartmentId, closedOrg.openDepartmentId]),
+          scopeLevel: SCOPE_LEVELS.department,
           templateId: templateId('rounding'),
           parameters: roundingParameters.parse({
             enabled: true,
@@ -107,10 +111,8 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
     })
     await activateSeededRuleSet(base.id, { by: ACTIVATOR, effectiveFrom: '2026-01-01' })
 
-    // TWO organisations/departments so the "closed inside the window" case does not close
-    // the OPEN record's own department-month (accounting_period is per department-month).
-    const org = await seedOrgFixture({ n: 1 })
-    const closedOrg = await seedOrgFixture({ n: 2 })
+    // Accounting periods close per department-month, so these departments can exercise
+    // open and closed periods independently.
     const lookups = await seedLookupsFixture({ commercialContractId: org.commercialContractId })
     const closedLookups = await seedLookupsFixture({ commercialContractId: closedOrg.commercialContractId })
     const openPerson = await seedPersonFixture({ n: 1, nameAr: 'سجل مفتوح' })
@@ -217,18 +219,6 @@ describe('PD-563 · rule-set activation re-pays rounding on open records, skips 
       version: 2,
       createdBy: AUTHOR,
       rules: [
-        {
-          id: 'RULE-RF563-DRAFT-SYS-ROUND',
-          kind: 'rounding',
-          targeting: target('legal_entity', 'eq', 'TAJWAL'),
-          scopeLevel: SCOPE_LEVELS.system,
-          templateId: templateId('rounding'),
-          parameters: roundingParameters.parse({
-            enabled: true,
-            granularity: 'nearest_quarter',
-            applied_at: 'per_day',
-          }),
-        },
         {
           id: 'RULE-RF563-DEPT-ROUND',
           kind: 'rounding',

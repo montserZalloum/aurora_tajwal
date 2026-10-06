@@ -216,7 +216,8 @@ export function ammanInstant(date: string, clock: string): string {
 
 /**
  * Build the `DayInput` one AMCO paper row hands `firstPass`: actual seconds are the paper's
- * working + OT (already rounded at station D), the roster cover is the grid's modal work day
+ * working + OT hours converted to integer seconds. The fixture treats those as supplied input
+ * and does not recompute attendance rounding. The roster cover is the grid's modal work day
  * (10 h), and the in/out instants are on the entry date in Asia/Amman.
  */
 export function amcoDayInput(row: AmcoRow, date: string, coverSeconds = 10 * 3600): DayInput {

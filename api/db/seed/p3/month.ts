@@ -1,5 +1,10 @@
 import { SEED_PERIOD, DEVICES, EMPLOYEES, daysInMonth, isoDay, seeded } from '@tajwal/seed-data'
-import { ROUNDING_STEP_SECONDS, roundingParameters, type RoundingGranularity } from '@tajwal/contracts'
+import {
+  isLegacyUnconfirmedSystemRoundingDefault,
+  ROUNDING_STEP_SECONDS,
+  roundingParameters,
+  type RoundingGranularity,
+} from '@tajwal/contracts'
 import { appPool } from '../../../src/platform/db/pool.js'
 import { employmentContractId } from '../p1/keys.js'
 import { ownerPool } from '../owner-pool.js'
@@ -35,17 +40,13 @@ import { placeholderSha256, placeholderSizeBytes } from './placeholders.js'
  *               the whole batched insert (option (b) of the two the guard allows) and
  *               says so at the call site, rather than working around the trigger.
  *               STATION D (`punch_pair.duration_seconds`'s own 0300 comment: "Rounding
- *               is station D and lives in one place") is this module standing in for
- *               that one place too, not skipping it: `roundPayable()` reads the ACTIVE
- *               system `rounding` rule's `granularity`/`applied_at` back out of the
- *               database (`systemRoundingRule()`, the same shape `p3/queue.ts`'s
- *               `systemQueueSlaRule()` reads `queue_sla` with) and rounds every non-zero
- *               `payable_seconds` this module writes to `ROUNDING_STEP_SECONDS[granularity]`
- *               — SYMMETRIC nearest, never floor, never ceil, per the template's own
- *               header. `device_seconds` is left exact either way (rule 3, below): the
- *               rounding is what the WORKER IS PAID for, not what the machine measured.
- *               A future real payable layer replaces `roundPayable()`; until then this is
- *               the one place in the seed that number comes from.
+ *               is station D and lives in one place") is simulated by this seed through
+ *               `roundPayable()`, which reads the ACTIVE system policy. PD-697 makes the
+ *               default `exact_minutes` (one second), so seeded payable seconds stay exact;
+ *               only an explicitly configured rounding rule changes them. Configured modes
+ *               remain symmetric nearest, never floor or ceil. `device_seconds` stays exact
+ *               either way. A future real payable layer replaces `roundPayable()`; until
+ *               then this is the one place in the seed that derives the seeded payable value.
  *   PD-109      `out_of_roster` is set by a STATEMENT trigger over 0299's
  *               `rostering_day()`, running AFTER this module's own INSERT. This
  *               module never computes or writes the column; it seeds a handful of
@@ -317,17 +318,23 @@ async function loadRoster(contractIds: readonly string[]): Promise<Map<string, R
 }
 
 /**
- * The ACTIVE system `rounding` rule's parameters (DD-16, PD-110's station D), read back
+ * The ACTIVE system `rounding` policy (OD-6 / PD-697, PD-110's station D), read back
  * exactly the way `p3/queue.ts`'s `systemQueueSlaRule()` reads `queue_sla`: through
  * `appPool()` — this is a SELECT off `rule`/`rule_set`, not a write the app role is
  * refused — never `ownerPool()`, which stays reserved for the writes 0301's guard
  * actually gates. `seedSystemRuleSet()` (root `index.ts` step 9) seeds it on the
- * template's own defaults (`granularity = nearest_quarter`, `applied_at = per_day`),
- * ACTIVE, well before `seedPhase3()` runs, so this always finds exactly one row.
+ * template's own defaults (`granularity = exact_minutes`, one-second precision), ACTIVE,
+ * well before `seedPhase3()` runs, so this always finds exactly one row. The reader also
+ * maps the frozen pre-OD-6 system seed marker to the no-rounding default without changing
+ * that activated rule.
  */
 async function systemRoundingRule(): Promise<{ granularity: RoundingGranularity; appliedPerDay: boolean }> {
-  const { rows } = await appPool().query<{ parameters: unknown }>(
-    `SELECT r.parameters
+  const { rows } = await appPool().query<{
+    parameters: unknown
+    notes: string | null
+    scope_level: number
+  }>(
+    `SELECT r.parameters, r.notes, r.scope_level
        FROM rule r
        JOIN rule_set s ON s.id = r.rule_set_id
       WHERE s.kind = 'system' AND s.status = 'active'
@@ -340,6 +347,13 @@ async function systemRoundingRule(): Promise<{ granularity: RoundingGranularity;
     )
   }
   const parsed = roundingParameters.parse(rows[0]!.parameters)
+  if (isLegacyUnconfirmedSystemRoundingDefault({
+    scopeLevel: rows[0]!.scope_level,
+    notes: rows[0]!.notes,
+    parameters: parsed,
+  })) {
+    return { granularity: 'exact_minutes', appliedPerDay: true }
+  }
   return { granularity: parsed.granularity, appliedPerDay: parsed.applied_at === 'per_day' }
 }
 
@@ -866,8 +880,8 @@ export async function loadAttendanceMonth(): Promise<void> {
       // Evidence captured on a day the roster does not cover is not payable until a
       // supervisor accepts it (§5.3.8) — the "recorded zero" half of PRD-INV-7's pair,
       // richer than مقترح's because device_seconds here is real and nonzero. When it IS
-      // payable, it is `roundPayable()`'s number (BLOCKER, station D), not the exact
-      // device duration — `device_seconds` above stays exact either way.
+      // payable, it is `roundPayable()`'s result (station D). Under PD-697's default
+      // that remains the exact device duration; an explicit policy may change it.
       payableSeconds: outOfRoster ? 0 : roundPayable(durationSeconds),
       sourceFlag: 'آلي', punchPairId: pairId,
       capturedAt: ammanInstant(addDaysStr(date, 1), 7, 0),

@@ -115,6 +115,8 @@ export { restProrationParameters } from './rest_proration.js'
 export type { RestProrationParameters } from './rest_proration.js'
 export {
   roundingParameters,
+  LEGACY_UNCONFIRMED_ROUNDING_DEFAULT_NOTE,
+  isLegacyUnconfirmedSystemRoundingDefault,
   ROUNDING_GRANULARITIES,
   ROUNDING_APPLIED_AT,
   ROUNDING_STEP_SECONDS,
@@ -183,7 +185,7 @@ export const TEMPLATE_CURRENT_VERSION: Record<RuleKind, number> = {
   holiday_allowance: 2,
   ot_rule: 2,
   ot_authorization: 1,
-  rounding: 1,
+  rounding: 2,
   allowance_proration: 2,
   ss_policy: 2,
   ss_allocation: 2,

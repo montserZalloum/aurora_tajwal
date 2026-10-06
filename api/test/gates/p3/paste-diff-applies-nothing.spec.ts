@@ -373,8 +373,9 @@ describe('paste diff/apply · a preview that writes nothing is the whole control
     // `409 NoRuleResolves` (errors.ts: «a gap, not a default»), which is the control working.
     // Found by the P3-T11c lane, which refused to weaken the kind rule to force a green.
     // The same legal-entity-level rounding + grace_policy world `grace-vs-discretion.spec.ts`
-    // activates (its `activateGraceAndRounding`): the shipped defaults, so the 1.0 h ceiling
-    // admits this file's 1 h discretion and `nearest_quarter` leaves 32,400 s exact.
+    // activates (its `activateGraceAndRounding`): the exact-seconds rounding default and
+    // 1.0 h grace ceiling. The latter admits this file's 1 h discretion; 32,400 s also
+    // stays unchanged under every supported explicit rounding step.
     await seedRuleTemplates()
     const ruleSet = await seedDraftRuleSet({
       rules: [

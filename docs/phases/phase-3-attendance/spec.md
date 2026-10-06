@@ -79,7 +79,7 @@ punch_pair(id, in_event_id, out_event_id NULL, entry_date date,
 attendance_record(id, legal_entity_id, person_id, employment_contract_id, site_id, department_id,
                   work_package_id NULL, entry_date date,
                   device_seconds int,                 -- what the machine said
-                  payable_seconds int,                -- after rounding + adjustments (FR-ATT-12)
+                  payable_seconds int,                -- exact punch seconds + adjustments by default; explicit rounding policy may apply (FR-ATT-12/14)
                   source_flag,                        -- FR-ATT-11: آلي | يدوي | مقترح | مرحّل
                   billable bool, cost_charged_to_department_id,   -- FR-BIL-4
                   out_of_roster bool GENERATED,       -- v1.1, FR-ATT-6: no pattern_day of
@@ -123,8 +123,8 @@ attendance_adjustment(id, attendance_record_id, from_seconds, to_seconds,
     -- The current practice conflates them; the system must not.
     -- PLAN: + override_id NULL (a discretion above the ceiling is an override, phase 0 entity),
     --       + rule_id NULL, trace_id NULL (which grace_policy/rounding rule applied, §4.5),
-    --       + approved_by NULL. payable_seconds = device_seconds → rounding → Σ adjustments,
-    --       recomputed by the payable layer (§2.8), never edited directly.
+    --       + approved_by NULL. payable_seconds = device_seconds → optional configured rounding → Σ adjustments,
+    --       recomputed by the payable layer (§2.8), never edited directly. Default is exact seconds.
 
 overtime_authorization(id, legal_entity_id, scope_kind, scope_ref, from_date, to_date,
                        hours_ceiling NUMERIC(10,2) NULL,
@@ -223,10 +223,10 @@ sync_outbox_receipt(idempotency_key TEXT PRIMARY KEY, device_client_id, command_
 A  punch / upload / suggested fill / manual entry     → punch_event (or a manual punch_pair)
 B  clean & pair (EXACT seconds)                       → punch_pair.duration_seconds
 C  attribute to (person, contract, entry day)         → attendance_record.device_seconds
-D  round at pay time + adjustments                    → attendance_record.payable_seconds
+D  exact punch seconds by default; apply configured rounding + adjustments → attendance_record.payable_seconds
 ```
 
-Rounding happens at **D, never at B** — exact device minutes are preserved because the records are potential court evidence (`FR-ATT-14`, AD-3). Classification (E) is phase 4 and reads `payable_seconds` plus the pair's `in_at`/`out_at`.
+Rounding, when explicitly configured, happens at **D, never at B** — exact device seconds are preserved because the records are potential court evidence (`FR-ATT-14`, AD-3). With no explicit rounding policy, `payable_seconds` starts from the exact punch-derived seconds. Classification (E) is phase 4 and reads `payable_seconds` plus the pair's `in_at`/`out_at`.
 
 ### 2.2 BioTime export importer (`FR-ATT-1`)
 
@@ -363,8 +363,8 @@ On resolution the record is upserted on `(person_id, employment_contract_id, ent
 
 ```
 payable(record):
-    r     := resolve(rounding, record, entry_date)       # exact_minutes | nearest_quarter | nearest_half | nearest_hour, SYMMETRIC
-    base  := r.applied_at = per_day ? round_symmetric(device_seconds, r) : device_seconds
+    r     := resolve(rounding, record, entry_date)       # explicit policy; absent/superseded legacy default = exact_minutes/per_day
+    base  := r.enabled AND r.applied_at = per_day ? round_symmetric(device_seconds, r) : device_seconds
              # per_month_total: the month rollup (phase 5) rounds the sum; the day stays exact
     grace := resolve(grace_policy, record, entry_date)
     for adj in adjustments ordered by at:  base := base − adj.from_seconds + adj.to_seconds
@@ -447,7 +447,7 @@ A pg-boss cron per device (`poll_minutes`) runs `PunchSource.listPunches` for th
 
 | Kind | Parameters (defaults) | Implemented here | Completeness assertions |
 |---|---|---|---|
-| `rounding` | `granularity ∈ {exact_minutes, nearest_quarter, nearest_half, nearest_hour}` (`nearest_quarter`), `applied_at ∈ {per_day, per_month_total}` (`per_day`, DD-16); **symmetric only** — no `always_up`/`always_down` value exists | §2.8 | every cohort resolves one |
+| `rounding` | `granularity ∈ {exact_minutes, nearest_quarter, nearest_half, nearest_hour}` (`exact_minutes`, one-second resolution), `applied_at ∈ {per_day, per_month_total}` (`per_day`); **symmetric only** — no `always_up`/`always_down` value exists. Non-exact modes require an explicit policy. | §2.8 | every cohort resolves one |
 | `grace_policy` | `lateness_grace_minutes` (15), `discretion_ceiling_hours` (1.0), `first_day_back_allowance_reason_code`, `duplicate_window_minutes` (3), `noise_pair_minutes` (5), `max_span_hours` (20), `pairing_window_hours` (20), `roster_mismatch_tolerance_hours` (24, PD-546) | §2.5, §2.8, §2.17 | every cohort resolves one; ceiling ≥ 0 |
 | `ot_authorization` | `mode ∈ {required, required_above_threshold, not_required}` (`required`), `threshold_hours_per_period` | §2.14 (policy + cover; classification in phase 4) | every cohort with `overtime_eligible = true` resolves one; `not_required` is listed as a reported choice |
 | `queue_sla` | per kind: `due_after_hours` (48), `escalates_to_role` (department head), `blocks_close` (false except `unauthorised_overtime`, `negative_rest_gap` → true) | §2.13 defaults; UI in phase 6 | every queue kind has one |

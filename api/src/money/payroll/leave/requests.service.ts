@@ -34,6 +34,7 @@ import {
   type LeaveTypeDbRow,
 } from './leave-support.js'
 import type { LeaveRequestService } from '../index.js'
+import { approvedLeaveIsFinalError, missingLeaveTierScheduleError } from './errors.js'
 
 /**
  * Leave requests and their approval (spec §1.4, §2.7; FR-PAY-15; PD-372).
@@ -451,6 +452,7 @@ export function createLeaveRequestService(): LeaveRequestService {
       const entityId = (ctx as { legalEntityId?: string }).legalEntityId
       return await inTransaction(async (tx) => {
         const request = await readRequestScoped(tx, id, entityId)
+        if (request.status === 'approved') throw approvedLeaveIsFinalError(id)
         const decidedOn = today()
 
         if (decision !== 'approve') {
@@ -473,6 +475,16 @@ export function createLeaveRequestService(): LeaveRequestService {
         }
 
         const type = await readTypeScoped(tx, request.leave_type_id, entityId)
+        const { rows: scheduleRows } = await tx.query<{ has_live_tiers: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1 FROM leave_tier
+              WHERE leave_type_id = $1 AND archived_at IS NULL
+           ) AS has_live_tiers`,
+          [type.id],
+        )
+        if (scheduleRows[0]?.has_live_tiers !== true) {
+          throw missingLeaveTierScheduleError(type.name_ar, type.id)
+        }
         const condition = input.condition_kind ?? 'none'
         const tiers = await loadTiers(tx, type.id, condition)
         if (tiers.some((tier) => tier.condition_evidence_required) && input.document_key === null) {

@@ -60,7 +60,7 @@
 - `billing_recognition`: العطلة العامة المعترف بها عند غياب قرار للعقد؛ `bill_unworked = false` (DD-8).
 - `allowance_proration`: البسط أيام العمل والمقام أيام النمط (DD-14).
 - `leave_policy`: نافذة الاستحقاق سنة العقد (`per_contract_year`) (DD-15).
-- `rounding`: أقرب ربع ساعة على مستوى اليوم (`nearest_quarter`, `per_day`) (DD-16).
+- `rounding`: لا تقريب افتراضيًا؛ تُستخدم ثواني البصمات الدقيقة، وأي تقريب يحتاج إعدادًا صريحًا للموقع أو الملف (OD-6 / PD-697).
 - `midnight_ph`: مصدر تقسيم ساعات منتصف الليل هو الإضافي أولاً (`overtime_first`) (DD-17).
 - `ot_authorization`: المطلوب تصريح، والحد `0.0000`؛ الاختيار بين التصريح العام والتصريح بعد حد معيّن لم يُحسم.
 - `correction_policy`: `next_period_adjustment` كافتراضي عام؛ عمود العقد فارغ ويورثه (DD-18).
