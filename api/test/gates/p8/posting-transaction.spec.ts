@@ -32,7 +32,7 @@ it('rolls back every opening write when a voucher clash fails plan 40 of 60', as
   for (const input of ordered) entered.push(await plans.create(batch.id, input, migrationWriteContext(actors.entererId)))
   const collision = world.subjects.find((row) => row.person.id === clash.person_id)
   if (!collision) throw new Error('synthetic voucher-clash person missing')
-  await seedAdvanceFixture({ personId: collision.person.id, requestedAmount: '1.0000', approvedAmount: '1.0000', status: 'disbursed', voucherNo: clash.voucher_no, channel: 'bank' })
+  const conflictingAdvance = await seedAdvanceFixture({ personId: collision.person.id, requestedAmount: '1.0000', approvedAmount: '1.0000', status: 'disbursed', voucherNo: clash.voucher_no, channel: 'bank' })
 
   const verified = await verifyPlans(entered, actors.verifierId)
   expect(verified).toHaveLength(60)
@@ -64,6 +64,24 @@ it('rolls back every opening write when a voucher clash fails plan 40 of 60', as
   ])
   expect({ openingPlans, advances, balances, annualBalances, transfers, reviewItems, audits }).toEqual({ openingPlans: 0, advances: 0, balances: 0, annualBalances: 0, transfers: 0, reviewItems: 0, audits: 0 })
   expect(ssAfter.rows).toEqual(ssBefore.rows)
+  const failedBatch = await ownerPool().query<{ status: string }>('SELECT status FROM opening_balance_batch WHERE id = $1', [batch.id])
+  expect(failedBatch.rows[0]?.status).toBe('reconciled')
   const rolledBackHireDate = await ownerPool().query<{ hire_date: string }>('SELECT hire_date::text FROM person WHERE id = $1', [hireDate.person_id])
   expect(rolledBackHireDate.rows[0]?.hire_date).toBe(world.batchPlanSubjects.find((row) => row.person.id === hireDate.person_id)?.hireDate)
+
+  // The first failure left the reconciled batch untouched. Repair its conflicting source
+  // voucher, then prove the same batch is retryable and a duplicate post creates no extra rows.
+  await ownerPool().query('UPDATE advance SET voucher_no = $2 WHERE id = $1', [conflictingAdvance.id, `${clash.voucher_no}-cleared`])
+  const posting = createOpeningBalancePostingService()
+  const retried = await posting.post(batch.id, migrationWriteContext(actors.posterId))
+  expect(retried).toEqual({ batch_id: batch.id, posted_plan_count: 60 })
+  expect(await tableCount('SELECT count(*) FROM opening_balance_plan WHERE batch_id = $1 AND status = \'posted\'', [batch.id])).toBe(60)
+  expect(await tableCount('SELECT count(*) FROM advance WHERE opening_balance_plan_id IN (SELECT id FROM opening_balance_plan WHERE batch_id = $1)', [batch.id])).toBe(12)
+  expect(await tableCount("SELECT count(*) FROM audit_event WHERE entity_type = 'opening_balance_batch' AND entity_id = $1 AND action = 'apply'", [batch.id])).toBe(1)
+
+  const duplicate = await posting.post(batch.id, migrationWriteContext(actors.posterId))
+  expect(duplicate).toEqual(retried)
+  expect(await tableCount('SELECT count(*) FROM opening_balance_plan WHERE batch_id = $1 AND status = \'posted\'', [batch.id])).toBe(60)
+  expect(await tableCount('SELECT count(*) FROM advance WHERE opening_balance_plan_id IN (SELECT id FROM opening_balance_plan WHERE batch_id = $1)', [batch.id])).toBe(12)
+  expect(await tableCount("SELECT count(*) FROM audit_event WHERE entity_type = 'opening_balance_batch' AND entity_id = $1 AND action = 'apply'", [batch.id])).toBe(1)
 })

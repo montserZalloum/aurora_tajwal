@@ -32,6 +32,7 @@ import {
   openingBalancePlanCreateSchema,
 } from '@tajwal/contracts'
 import { subjectRefKeysFor } from '@tajwal/contracts'
+import { reasonCodeId } from '../../../db/seed/p1/keys.js'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { requireReason, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { createPersonService, personInScopeClause, personScopeColumns } from '../../kernel/identity/index.js'
@@ -334,13 +335,58 @@ async function listControls(
 }
 
 async function postedReasonCodeId(tx: Pick<Tx, 'query'>, entityId: string): Promise<string> {
-  const { rows } = await tx.query<{ id: string }>(
-    `SELECT id FROM reason_code WHERE legal_entity_id = $1 AND code = 'MIG-OPENING-POST' AND retired_at IS NULL`,
+  const code = 'MIG-OPENING-POST'
+  const { rows: entityRows } = await tx.query<{ is_default: boolean }>(
+    'SELECT is_default FROM legal_entity WHERE id = $1',
     [entityId],
   )
-  const id = rows[0]?.id
-  if (!id) throw new Error('reason code MIG-OPENING-POST is not seeded for this entity')
-  return id
+  const entity = entityRows[0]
+  if (!entity) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 422,
+      messageAr: 'الكيان القانوني المرتبط بالدفعة غير موجود',
+      messageEn: 'opening balance batch legal entity does not exist',
+      details: { legal_entity_id: entityId },
+    })
+  }
+
+  // Match P6's entity-aware seed convention: preserve the existing default id, and
+  // qualify IDs for non-default entities with the entity id. This runs inside the
+  // post transaction, so a later posting failure rolls the system row back with it.
+  const id = reasonCodeId(entity.is_default ? code : `${entityId}:${code}`)
+  await tx.query(
+    `INSERT INTO reason_code
+       (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
+     VALUES ($1, $2, 'migration', $3, 'ترحيل الأرصدة الافتتاحية بعد المطابقة', true, false)
+     ON CONFLICT (legal_entity_id, domain, code) DO NOTHING`,
+    [id, entityId, code],
+  )
+  const { rows: reasonRows } = await tx.query<{ id: string; retired_at: Date | string | null }>(
+    `SELECT id, retired_at FROM reason_code
+      WHERE legal_entity_id = $1 AND domain = 'migration' AND code = $2`,
+    [entityId, code],
+  )
+  const reason = reasonRows[0]
+  if (!reason) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'تعذر تجهيز رمز ترحيل الرصيد الافتتاحي لهذا الكيان',
+      messageEn: 'could not resolve the opening balance post reason for this legal entity',
+      details: { legal_entity_id: entityId },
+    })
+  }
+  if (reason.retired_at !== null) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed,
+      status: 409,
+      messageAr: 'رمز ترحيل الرصيد الافتتاحي متوقف لهذا الكيان',
+      messageEn: 'opening balance post reason is retired for this legal entity',
+      details: { legal_entity_id: entityId },
+    })
+  }
+  return reason.id
 }
 
 async function reasonCode(
@@ -1939,7 +1985,7 @@ export function createPostingService(): OpeningBalancePostingService {
         const entityId = await entityForWrite(ctx, tx)
         const scope = requireEntityWideScope(ctx, entityId)
         const batch = await loadBatch(tx, batchId, entityId, ctx, true)
-        await assertBatchWritable(batch)
+        if (batch.status === 'void') throw validationError('a void batch cannot be changed', { batch_id: batch.id })
         const sensitiveAction = batch.control_source === 'internal' ? 'payroll.opening_balance.internal_close' : 'payroll.opening_balance.post'
         const reason = requireReason(ctx.reason, sensitiveAction)
         if (batch.control_source === 'internal' && !ctx.permissions?.includes('payroll.opening_balance.internal_close')) {
@@ -1952,6 +1998,12 @@ export function createPostingService(): OpeningBalancePostingService {
         )
         const { rows: planRows } = await tx.query<PlanDbRow>(`${plansQuery.text} ORDER BY p.id FOR UPDATE`, plansQuery.values)
         const activePlans = planRows.filter((plan) => plan.status !== 'void')
+        if (batch.status === 'posted') {
+          const unposted = activePlans.filter((plan) => plan.status !== 'posted').map((plan) => `plan:${plan.id}`)
+          if (unposted.length > 0) throw new ReconciliationIncomplete(unposted)
+          return { batch_id: batchId, posted_plan_count: activePlans.length }
+        }
+        await assertBatchWritable(batch)
         const unverified = activePlans.filter((plan) => plan.status !== 'verified').map((plan) => `plan:${plan.id}`)
         if (unverified.length > 0) throw new ReconciliationIncomplete(unverified)
         for (const plan of activePlans) {
