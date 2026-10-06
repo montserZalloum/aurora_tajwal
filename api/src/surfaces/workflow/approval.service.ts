@@ -45,6 +45,7 @@ import { createChainService } from './chain.factories.js'
 import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { loadDailySheetSnapshot, loadDailySheetSnapshots, type SheetSnapshotRow } from './sheet-fingerprint.js'
 import { carryReturnedHolderEdits } from './change-event-handoff.js'
+import { assertDailySheetReady } from '../../operations/attendance/index.js'
 
 function changeSnapshot(row: SheetSnapshotRow | null): DailySheetChangeSnapshot | null {
   if (!row) return null
@@ -1190,6 +1191,12 @@ export async function approveDailySheetBatchMember(
     route,
     stationScopeForSheet(sheet),
   )
+  await assertDailySheetReady(tx, {
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+    legalEntityId: sheet.legal_entity_id,
+  })
   const pathSignature = JSON.stringify({
     source_authorization: {
       acting_for_user_id: authorization.actingForUserId,
@@ -1331,6 +1338,12 @@ async function actAtDailySheet(
         route,
         stationScopeForSheet(sheet),
       )
+  await assertDailySheetReady(tx, {
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+    legalEntityId: sheet.legal_entity_id,
+  })
   const snapshot = await loadDailySheetSnapshot(tx, sheet.id)
   const totalSeconds = await sheetHours(tx, sheet)
   const decision = station.station_kind === 'preparer' && instance.state === 'returned' ? 'submit' : 'approve'
@@ -1614,6 +1627,12 @@ export function createPgApprovalService(): ApprovalService {
       const run = async (t: Tx): Promise<void> => {
         const sheet = await loadDailySheetForUpdate(t, dailySheetId, legalEntityId)
         if (!sheet) throw dailySheetNotFound(dailySheetId)
+        await assertDailySheetReady(t, {
+          departmentId: sheet.department_id,
+          siteId: sheet.site_id,
+          date: sheet.sheet_date,
+          legalEntityId: sheet.legal_entity_id,
+        })
 
         let resolved: { chain: { id: string }; stations: ApprovalStationRow[] }
         try {

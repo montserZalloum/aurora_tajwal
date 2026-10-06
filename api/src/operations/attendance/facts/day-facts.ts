@@ -275,14 +275,17 @@ async function loadLeaveDays(
   return out
 }
 
-/** Unresolved presence-holding review items by person-day. */
-async function loadHoldingItems(
+/** The actual unresolved presence-holding queue rows, with the id T-7 uses to resolve them. */
+export async function readPresenceHoldingItems(
+  q: Pick<pg.Pool, 'query'>,
   personIds: readonly string[],
   from: string,
   to: string,
-): Promise<Map<string, QueueKind[]>> {
-  const { rows } = await queryable().query<{ person_id: string; date: string; kind: QueueKind }>(
-    `SELECT pe.person_id, to_char(pe.entry_date_provisional, 'YYYY-MM-DD') AS date, q.kind
+): Promise<Array<{ id: string; person_id: string; date: string; kind: QueueKind }>> {
+  if (personIds.length === 0) return []
+  const { rows } = await q.query<{ id: string; person_id: string; date: string; kind: QueueKind }>(
+    `SELECT q.id, pe.person_id,
+            to_char(pe.entry_date_provisional, 'YYYY-MM-DD') AS date, q.kind
        FROM review_queue_item q
        JOIN punch_event pe ON pe.id = q.subject_ref ->> 'punch_event_id'
       WHERE q.kind = ANY($4::text[])
@@ -290,7 +293,8 @@ async function loadHoldingItems(
         AND pe.person_id = ANY($1::text[])
         AND pe.entry_date_provisional BETWEEN $2::date AND $3::date
      UNION
-     SELECT q.subject_ref ->> 'person_id', q.subject_ref ->> 'entry_date', q.kind
+     SELECT q.id, q.subject_ref ->> 'person_id',
+            q.subject_ref ->> 'entry_date', q.kind
        FROM review_queue_item q
       WHERE q.kind = ANY($4::text[])
         AND q.status <> 'resolved'
@@ -327,6 +331,21 @@ async function loadHoldingItems(
         )`,
     [[...personIds], from, to, [...PRESENCE_HOLDING_KINDS]],
   )
+  return rows.map((row) => ({
+    id: row.id,
+    person_id: row.person_id,
+    date: row.date,
+    kind: row.kind,
+  }))
+}
+
+/** Unresolved presence-holding review items by person-day. */
+async function loadHoldingItems(
+  personIds: readonly string[],
+  from: string,
+  to: string,
+): Promise<Map<string, QueueKind[]>> {
+  const rows = await readPresenceHoldingItems(queryable(), personIds, from, to)
   const out = new Map<string, QueueKind[]>()
   for (const row of rows) {
     const k = key(row.person_id, row.date)

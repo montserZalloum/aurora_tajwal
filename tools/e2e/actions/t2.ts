@@ -36,6 +36,129 @@ export async function readDailySheet(page: ActionPage, input: DailySheetScope, o
   })
 }
 
+type ReadinessBlocker = {
+  kind: string
+  employee: { display_name: string; employee_number: string | null }
+  day: string
+  description: string
+  resolution: { label: string; href: string } | null
+}
+
+type ReadinessResult = {
+  ready: boolean
+  date: string
+  blockers: ReadinessBlocker[]
+  signDisabled: boolean
+  signReason: string
+  panelText: string
+}
+
+/** Read the authoritative API result and the T-2 panel for the selected department/day. */
+export async function readDailySheetReadiness(page: ActionPage, input: DailySheetScope, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'readDailySheetReadiness', opts, async (): Promise<ReadinessResult> => {
+    await selectDailySheet(page, input)
+    const departmentId = await page.getByTestId('t2-department').inputValue()
+    const response = await page.evaluate(async ({ departmentId, date }) => {
+      const result = await fetch(`/api/daily-sheets/readiness?${new URLSearchParams({ department_id: departmentId, date })}`, {
+        credentials: 'include',
+      })
+      let body: {
+        ready?: boolean
+        date?: string
+        blockers?: ReadinessBlocker[]
+        message_ar?: string
+        messageAr?: string
+      } = {}
+      try { body = await result.json() as typeof body } catch { /* status carries the failure */ }
+      return { status: result.status, body }
+    }, { departmentId, date: input.date })
+    if (response.status !== 200 || typeof response.body.ready !== 'boolean' || !Array.isArray(response.body.blockers)) {
+      throw new ProductError('API_NON_2XX', `T-2 readiness read returned HTTP ${response.status}.`, { status: response.status, payload: response.body })
+    }
+
+    const panel = page.getByTestId('t2-readiness')
+    await panel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.waitForFunction(() => {
+      const text = document.querySelector('[data-testid="t2-readiness"]')?.textContent ?? ''
+      return text.includes('كشف الدوام جاهز للإرسال') || text.includes('كشف الدوام غير جاهز للإرسال')
+    }, undefined, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const panelText = (await panel.innerText()).trim()
+    const sign = page.getByTestId('t2-sign-off')
+    const signDisabled = await sign.isDisabled()
+    const signReason = (await sign.getAttribute('title')) ?? ''
+    for (const blocker of response.body.blockers) {
+      if (!panelText.includes(blocker.employee.display_name) || !panelText.includes(blocker.description)) {
+        throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted ${blocker.kind} for ${blocker.employee.display_name}.`)
+      }
+      if (blocker.resolution && !(await panel.locator(`a[href="${blocker.resolution.href.replaceAll('"', '\\"')}"]`).count())) {
+        throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted the resolution link for ${blocker.kind}.`)
+      }
+    }
+    if (!response.body.ready && (!signDisabled || !signReason.includes('التوقيع متوقف'))) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'T-2 showed readiness blockers without disabling sign and exposing its reason.')
+    }
+    return {
+      ready: response.body.ready,
+      date: response.body.date ?? input.date,
+      blockers: response.body.blockers.map((blocker) => ({
+        kind: blocker.kind,
+        employee: blocker.employee,
+        day: blocker.day,
+        description: blocker.description,
+        resolution: blocker.resolution,
+      })),
+      signDisabled,
+      signReason,
+      panelText,
+    }
+  })
+}
+
+/** Probe the direct sign endpoint after the T-2 panel has shown a real blocker. */
+export async function assertDailySheetSignRefused(page: ActionPage, input: DailySheetScope & {
+  sheetId?: string
+  route?: readonly string[]
+  expectedKind?: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'assertDailySheetSignRefused', opts, async () => {
+    const readiness = await readDailySheetReadiness(page, input, opts)
+    if (readiness.ready || readiness.blockers.length === 0) {
+      throw new HarnessError('CONFIGURATION', `T-2 sign refusal probe needs a seeded blocker for ${input.date}.`)
+    }
+    if (input.expectedKind && !readiness.blockers.some((blocker) => blocker.kind === input.expectedKind)) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 had no expected ${input.expectedKind} blocker.`)
+    }
+    const selected = {
+      departmentId: await page.getByTestId('t2-department').inputValue(),
+      siteId: await page.getByTestId('t2-site').inputValue(),
+    }
+    const sheetId = input.sheetId ?? await page.evaluate(async ({ departmentId, siteId, date }) => {
+      const query = new URLSearchParams({ department: departmentId, site: siteId, date, page: '1', limit: '50' })
+      const response = await fetch(`/api/daily-sheets?${query}`, { credentials: 'include' })
+      if (!response.ok) return null
+      const body = await response.json() as { rows?: Array<{ id?: string }> }
+      return body.rows?.[0]?.id ?? null
+    }, { ...selected, date: input.date })
+    if (!sheetId) throw new HarnessError('SELECTOR_NOT_FOUND', `T-2 has no daily-sheet id for ${input.date}.`)
+    const direct = await page.evaluate(async ({ sheetId, route }) => {
+      const response = await fetch(`/api/daily-sheets/${encodeURIComponent(sheetId)}/sign`, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signed_by: null, note: null, route }),
+      })
+      let body: { code?: string; details?: { blockers?: Array<{ kind: string }> } } = {}
+      try { body = await response.json() as typeof body } catch { /* status still proves refusal */ }
+      return { status: response.status, code: body.code ?? '', blockers: body.details?.blockers ?? [] }
+    }, { sheetId, route: [...(input.route ?? [])] })
+    if (direct.status !== 409 || direct.code !== 'DailySheetNotReady') {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `Direct T-2 sign returned HTTP ${direct.status} ${direct.code}; expected 409 DailySheetNotReady.`, { status: direct.status, payload: direct })
+    }
+    if (input.expectedKind && !direct.blockers.some((blocker) => blocker.kind === input.expectedKind)) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `Direct T-2 sign refusal omitted ${input.expectedKind}.`, { payload: direct })
+    }
+    return { status: direct.status, code: direct.code, blockerKinds: [...new Set(direct.blockers.map((blocker) => blocker.kind))] }
+  })
+}
+
 /**
  * Open the department/day through T-2's normal list request and assert the prepared open
  * sheet is visible and signable. Legacy-build fallback note: builds predating the T-2 list

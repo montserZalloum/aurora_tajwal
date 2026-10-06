@@ -6,6 +6,7 @@ import { buildGridRows, daysInMonth, SITES } from '@tajwal/seed-data'
 import { actSchema, dailySheetChangeEventSchema, listDailySheetsQuerySchema, manualEntrySchema, postAdjustmentSchema, signSheetSchema, unsignedSheetDaysQuerySchema } from '@tajwal/contracts'
 import type {
   DailySheetApprovalResponse,
+  DailySheetReadinessResponse,
   DepartmentRow,
   GridCell,
   GridColumnTotal,
@@ -322,6 +323,14 @@ const DAILY_SHEET_ROW = {
   signed_offline: false,
 }
 
+const DAILY_SHEET_READINESS: DailySheetReadinessResponse = {
+  department_id: DEPARTMENT_ID,
+  date: DEFAULT_DATE,
+  ready: true,
+  blockers: [],
+  checked_at: '2026-08-18T06:00:00.000Z',
+}
+
 const PREPARER_STATION_ID = '01STATION000000000000T2PREP'
 const NEXT_STATION_ID = '01STATION000000000000T2NEXT'
 const PREPARER_ROLE_ID = '01ROLE000000000000000T2PREP'
@@ -575,6 +584,7 @@ let calls: Array<{ method: string; url: string; init: RequestInit }> = []
 let contractValidationFailures: Array<{ method: string; url: string }> = []
 let fetchMock: ReturnType<typeof vi.fn>
 let approvalReply: DailySheetApprovalResponse = DAILY_SHEET_APPROVAL
+let readinessReply: DailySheetReadinessResponse = DAILY_SHEET_READINESS
 let permissionsReply: string[] = []
 let unsignedDaysCount = 1
 let dailySheetRowsReply: Array<typeof DAILY_SHEET_ROW> = [DAILY_SHEET_ROW]
@@ -603,6 +613,7 @@ beforeEach(() => {
   splitDayOnFirstRow = false
   contractValidationFailures = []
   approvalReply = DAILY_SHEET_APPROVAL
+  readinessReply = DAILY_SHEET_READINESS
   permissionsReply = []
   unsignedDaysCount = 1
   dailySheetRowsReply = [DAILY_SHEET_ROW]
@@ -723,6 +734,7 @@ function mount() {
       },
     }
   })
+  serve('GET', /^\/api\/daily-sheets\/readiness(?:\?.*)?$/, () => ({ body: readinessReply }))
   serve('GET', /^\/api\/daily-sheets\/[^/]+\/approval$/, { body: approvalReply })
   serve('GET', /^\/api\/daily-sheets\/unsigned-days(?:\?.*)?$/, {
     body: { department_id: DEPARTMENT_ID, date_from: '2026-08-12', date_to: DEFAULT_DATE, count: unsignedDaysCount },
@@ -960,6 +972,42 @@ describe('T-2 signs through the server, not a local flag', () => {
     fireEvent.click(confirm)
   }
 
+  it('shows readiness blockers with direct links and disables sign with the blocker reason', async () => {
+    readinessReply = {
+      ...DAILY_SHEET_READINESS,
+      ready: false,
+      blockers: [{
+        kind: 'unpaired_punch',
+        employee: {
+          id: '01PERSON000000000000T2BLOCK',
+          employment_contract_id: '01CONTRACT00000000000T2BLOCK',
+          display_name: 'عامل يحتاج مراجعة',
+          employee_number: '90077',
+        },
+        day: DEFAULT_DATE,
+        description: 'تنتظر بصمة العامل العثور على الزوج.',
+        resolution: { label: 'فتح بند المراجعة', href: '/attendance/queues?item=01QUEUE000000000000T2BLOCK' },
+        review_queue_item_id: '01QUEUE000000000000T2BLOCK',
+      }],
+    }
+    mount()
+
+    const panel = await screen.findByTestId(TESTIDS.t2.readinessPanel)
+    const blocker = await within(panel).findByTestId(TESTIDS.t2.readinessBlocker)
+    expect(blocker.textContent).toContain('عامل يحتاج مراجعة')
+    expect(blocker.textContent).toContain('تنتظر بصمة العامل العثور على الزوج.')
+    const link = within(panel).getByTestId(TESTIDS.t2.readinessLink)
+    expect(link.getAttribute('href')).toBe('/attendance/queues?item=01QUEUE000000000000T2BLOCK')
+    expect(panel.textContent).not.toContain('01PERSON000000000000T2BLOCK')
+    expect(panel.textContent).not.toContain('01CONTRACT00000000000T2BLOCK')
+
+    const sign = screen.getByTestId(TESTIDS.t2.signOff) as HTMLButtonElement
+    await waitFor(() => expect(sign.disabled).toBe(true))
+    expect(sign.getAttribute('title')).toContain('التوقيع متوقف')
+    expect(callsTo('GET', /^\/api\/daily-sheets\/readiness(?:\?|$)/).length).toBeGreaterThan(0)
+    expect(callsTo('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/)).toHaveLength(0)
+  })
+
   it('posts to POST /api/daily-sheets/{id}/sign with an Idempotency-Key', async () => {
     mount()
     await openSignOffAndConfirm()
@@ -1147,10 +1195,12 @@ describe('T-2 signs through the server, not a local flag', () => {
 
     const completedCallout = await screen.findByTestId(TESTIDS.t2.completedApproval)
     expect(completedCallout.textContent).toContain('اكتمل اعتماد الكشف')
-    expect(completedCallout.textContent).toContain('اعتُمد الكشف من جميع محطات المسار. أي تصحيح الآن يتم عبر شاشة التعديل ويبدأ دورة اعتماد جديدة من المُعِدّ.')
+    expect(completedCallout.textContent).toContain('اعتمد العميل كشف الدوام نهائياً. بيانات الحضور نهائية وغير قابلة للتعديل.')
     expect(completedCallout.className).toContain('bg-emerald-50')
     expect(screen.queryByText('الكشف في مسار الاعتماد')).toBeNull()
     expect(screen.getByTestId(TESTIDS.t2.status).textContent).toBe('مقفل')
+    const row = screen.getAllByTestId(TESTIDS.t2.row)[0]!
+    expect((within(row).getByTestId(TESTIDS.t2.edit) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('does not describe a locked sheet without an active approval instance as in path', async () => {
@@ -1175,10 +1225,12 @@ describe('T-2 signs through the server, not a local flag', () => {
     expect(screen.getByText('استكمال ساعات العامل')).toBeTruthy()
     expect(screen.getByText('يرجى مراجعة ساعات يوم العمل')).toBeTruthy()
     expect(screen.queryByText(/طلب استرجاع رسمي/)).toBeNull()
-    const correctionPathCopy = 'ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.'
+    const correctionPathCopy = 'يمكن للمُعِدّ إجراء التصحيح المسموح به ما دام الكشف مُعاداً داخلياً. بعد اعتماد العميل النهائي يصبح الحضور نهائياً ولا يمكن تعديله.'
     expect(screen.getByText(correctionPathCopy)).toBeTruthy()
+    const row = screen.getAllByTestId(TESTIDS.t2.row)[0]!
+    expect((within(row).getByTestId(TESTIDS.t2.edit) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(signOff)
-    expect(screen.getAllByText(correctionPathCopy)).toHaveLength(2)
+    expect(screen.getAllByText(correctionPathCopy)).toHaveLength(1)
     const route = screen.getByTestId(TESTIDS.t2.route)
     const destination = within(route).getByRole('combobox', { name: 'الوجهة التالية' })
     expect(destination.className).toContain('min-h-[44px]')
@@ -1191,6 +1243,15 @@ describe('T-2 signs through the server, not a local flag', () => {
     expect(actSchema.parse(JSON.parse(String(call.init.body)))).toEqual({
       subject_kind: 'daily_sheet', subject_ref: DAILY_SHEET_ROW.id, decision: 'approve', route: [NEXT_STATION_ID], note: null,
     })
+  })
+
+  it('keeps cells locked at a non-returned station even before final completion', async () => {
+    approvalReply = inPathApprovalFixture
+    mount()
+
+    expect(await screen.findByText('الكشف في مسار الاعتماد')).toBeTruthy()
+    const row = screen.getAllByTestId(TESTIDS.t2.row)[0]!
+    expect((within(row).getByTestId(TESTIDS.t2.edit) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('labels the server unsigned-days count with the seven-day window and Arabic agreement', async () => {

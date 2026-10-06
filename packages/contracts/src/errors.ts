@@ -394,6 +394,10 @@ export const DOMAIN_ERROR_CODES = {
    * sealed, and the offline replay refuses the same condition with a `rejected` receipt.
    */
   DailySheetAlreadySigned: 'DailySheetAlreadySigned',
+  /** A department-day cannot enter or advance approval until attendance decisions are final. */
+  DailySheetNotReady: 'DailySheetNotReady',
+  /** Attendance writes that would change a sheet after completed client approval are refused. */
+  DailySheetImmutable: 'DailySheetImmutable',
   /**
    * `POST /devices` with a serial another device already carries. 409 (PD-329), `details` =
    * `{ serial }` and nothing else: `device.serial` is UNIQUE across legal entities (0304:33), so

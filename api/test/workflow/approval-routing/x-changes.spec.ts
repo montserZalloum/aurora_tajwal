@@ -5,7 +5,7 @@ import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedIdentifierFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAccountingPeriodFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
-import { buildCsvUploadFixture, ensureDeviceFixture } from '../../fixtures/p3/index.js'
+import { buildCsvUploadFixture, ensureDeviceFixture, seedAttendanceAdjustmentFixture } from '../../fixtures/p3/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import type { Agent } from 'supertest'
 import { ownerPool } from '../../setup.js'
@@ -22,7 +22,6 @@ import { createClassificationRunner } from '../../../src/operations/classificati
 import { closeBlockers } from '../../../src/money/payroll/close/periods.service.js'
 import { readAttendanceDayApprovalPredicate } from '../../../src/kernel/approval/index.js'
 import { reconcileLiveApprovalSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
-import { seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
 import { configureRoutingChain, seedRoutingWorld } from './fixtures.js'
 
 const SHEET_DATE = '2026-09-01'
@@ -320,6 +319,17 @@ describe('X · attendance approval sheet change handling', () => {
 
   it('D7 · a 500-pair import rechecks each sheet once per pair, with the unsigned path staying cheap', async () => {
     const world = await seedRoutingWorld(app, ['2026-09-01', '2026-09-02'], { n: 8750 })
+    // This sheet's signed baseline contains the one employee who exists at that point. The
+    // bulk-import population is introduced after sign so the case can exercise pair-level
+    // change-hook cost without signing an already incomplete 500-person department-day.
+    const currentSheet = world.sheets[1]!
+    const signed = await world.preparer.agent.post(`/api/daily-sheets/${currentSheet.id}/sign`).send({
+      signed_by: null,
+      note: null,
+      route: [world.final.id],
+    })
+    expect(signed.status, signed.text).toBe(200)
+
     const extra = await Promise.all(Array.from({ length: 499 }, async (_, index) => {
       const n = 10_000 + index
       const person = await seedPersonFixture({ n })
@@ -352,14 +362,6 @@ describe('X · attendance approval sheet change handling', () => {
         world.org.siteId,
       ],
     )
-
-    const currentSheet = world.sheets[1]!
-    const signed = await world.preparer.agent.post(`/api/daily-sheets/${currentSheet.id}/sign`).send({
-      signed_by: null,
-      note: null,
-      route: [world.final.id],
-    })
-    expect(signed.status, signed.text).toBe(200)
 
     const rechecks = new Map<string, number>()
     const counterName = 'p4_d7_sheet_recheck_counter'
@@ -430,8 +432,66 @@ describe('X · attendance approval sheet change handling', () => {
     })
   })
 
-  it('single-record reclassification publishes its day_classification change to the sheet', async () => {
-    await seedAttendanceRuleLayer()
+  it('single-record reclassification publishes its changed day_classification to the submitted sheet', async () => {
+    const world = await seedRoutingWorld(app)
+    const sheet = await sign(world)
+
+    const { rows: before } = await ownerPool().query<{ actual_seconds: number; basic_seconds: number }>(
+      `SELECT actual_seconds, basic_seconds FROM day_classification WHERE attendance_record_id = $1`,
+      [world.records[0]!.id],
+    )
+    expect(before).toEqual([{ actual_seconds: 28_800, basic_seconds: 28_800 }])
+
+    const reasonCodeId = await reasonCode()
+    await seedAttendanceAdjustmentFixture({
+      attendanceRecordId: world.records[0]!.id,
+      kind: 'approved_reduction',
+      fromSeconds: 28_800,
+      toSeconds: 25_200,
+      reasonCodeId,
+      note: 'خصم معتمد لإثبات إعادة التصنيف',
+      actorId: world.preparer.userAccountId,
+      approvedBy: world.approver.userAccountId,
+    })
+
+    // Recompute payable seconds and reclassify in one sheet-change batch. The reclassification
+    // has a real attendance input change, while the approval trail records one user-attributed
+    // post-submit event with the final before/after classification rows.
+    const reclassified = await withTransaction((tx) => withAttendanceSheetChangeBatch(tx, {
+      legalEntityId: world.org.legalEntityId,
+      actorId: world.approver.userAccountId,
+      source: 'user',
+    }, async () => {
+      await createPayableService().payable(world.records[0]!.id)
+      return createClassificationRunner().reclassify(world.records[0]!.id, {
+        actorId: world.approver.userAccountId,
+        actorRole: 'department_head',
+        realm: 'staff',
+        requestId: ulid(),
+        legalEntityId: world.org.legalEntityId,
+      })
+    }))
+    expect(reclassified.day_classification).toMatchObject({
+      actual_seconds: 25_200,
+      basic_seconds: 25_200,
+      overtime_seconds: 0,
+    })
+
+    const events = await changeRows(sheet.id)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      event_type: 'changed_after_submit',
+      actor_id: world.approver.userAccountId,
+      source: 'user',
+    })
+    expect(events[0]!.details.rows).toContainEqual(expect.objectContaining({
+      attendance_record_id: world.records[0]!.id,
+      before: expect.objectContaining({ actual_seconds: 28_800, basic_seconds: 28_800 }),
+      after: expect.objectContaining({ actual_seconds: 25_200, basic_seconds: 25_200 }),
+    }))
+  })
+
+  it('single-record reclassification with unchanged attendance keeps the submitted sheet current', async () => {
     const world = await seedRoutingWorld(app)
     const sheet = await sign(world)
 
@@ -444,17 +504,14 @@ describe('X · attendance approval sheet change handling', () => {
     })
 
     const events = await changeRows(sheet.id)
-    expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({
-      event_type: 'changed_after_submit',
-      actor_id: world.approver.userAccountId,
-      source: 'user',
-    })
-    expect(events[0]!.details.rows).toContainEqual(expect.objectContaining({
-      attendance_record_id: world.records[0]!.id,
-      before: expect.anything(),
-      after: expect.anything(),
-    }))
+    // A ready-to-sign sheet already has a current classification. Re-running the same
+    // classifier with unchanged inputs is a no-op and must not fabricate a post-submit change.
+    expect(events).toEqual([])
+    const { rows: current } = await ownerPool().query<{ state: string; cycle: number }>(
+      'SELECT state, cycle FROM approval_instance WHERE daily_sheet_id = $1 AND state <> \'superseded\'',
+      [sheet.id],
+    )
+    expect(current).toEqual([{ state: 'at_station', cycle: 1 }])
   })
 
   it('X4 · a correction after completion supersedes the approval and restarts cycle 2 at the preparer', async () => {

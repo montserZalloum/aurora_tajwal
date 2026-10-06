@@ -324,6 +324,7 @@ export const TESTIDS = {
     manualReason: 't2-manual-reason', manualNote: 't2-manual-note',
     signOffDialog: 'dialog-sign-off-attendance', confirmSignOff: 't2-confirm-sign-off',
     approvalPath: 't2-approval-path', completedApproval: 't2-completed-approval', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
+    readinessPanel: 't2-readiness', readinessBlocker: 't2-readiness-blocker', readinessLink: 't2-readiness-link', readinessReason: 't2-readiness-reason',
     routeDestination: 't2-route-destination-1', routeDestinationNext: 't2-route-destination-2',
   },
   /**

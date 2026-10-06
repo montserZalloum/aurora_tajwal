@@ -18,6 +18,7 @@ import { ulid } from 'ulid'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
+import { assertDailySheetReady } from '../../operations/attendance/index.js'
 import { loadEffectiveSegments, segmentKey } from '../../operations/attendance/segments/effective-segments.js'
 import { rosterDays } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -133,7 +134,6 @@ export async function signDailySheetRow(
       supervisor_signed_by: sheet.supervisor_signed_by,
     })
   }
-
   let signedBy: string | null = input.signed_by ?? null
   if (signedBy === null) {
     signedBy = audit.actorId
@@ -146,6 +146,13 @@ export async function signDailySheetRow(
     )
     if (rows.length === 0) throw new UnknownSignerRefusal(signedBy)
   }
+
+  await assertDailySheetReady(tx, {
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+    legalEntityId: sheet.legal_entity_id,
+  })
 
   // PD-326: «note when given» — a null body note means NONE GIVEN, not «erase the sheet's
   // note», so a pre-existing note (however it got there) survives an unspecified body.

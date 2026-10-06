@@ -12,6 +12,8 @@ import { seedHolidayFixture, seedRosterCoverFixture } from '../p2/index.js'
 import { seedAttendanceMonthFixture } from '../p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { completeDepartmentDaysFixture } from '../approval/complete-sheets.js'
+import { drainRefreshQueue } from '../../../src/operations/rostering/index.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 
 /**
  * `seedPayrollMonthFixture` — a person, one contract, a roster and a month of
@@ -144,6 +146,8 @@ export type SeedPayrollMonthOptions = {
   reducedDaySeconds?: number
   /** Default `true`; `false` keeps the legacy untitled, unpriced contract for negative controls. */
   billingReady?: boolean
+  /** Rest-day work days whose positive acceptance decision is part of this payroll fixture. */
+  acceptOutOfRosterDays?: readonly number[]
   /** `completed` by default for normal payroll fixtures; approval-gate cases opt into `unsigned`. */
   approvalState?: 'completed' | 'unsigned'
   /**
@@ -334,6 +338,24 @@ export async function seedPayrollMonthFixture(
     })
     dayCount = recordCount
   }
+  for (const day of options.acceptOutOfRosterDays ?? []) {
+    const entryDate = `${options.period}-${String(day).padStart(2, '0')}`
+    const accepted = await ownerPool().query(
+      `UPDATE attendance_record
+          SET out_of_roster_accepted_by = 'fixture-supervisor',
+              out_of_roster_accepted_at = $3::timestamptz
+        WHERE employment_contract_id = $1 AND entry_date = $2::date
+          AND out_of_roster = true AND out_of_roster_accepted_at IS NULL
+        RETURNING id`,
+      [contract.id, entryDate, `${entryDate}T21:00:00+03:00`],
+    )
+    if (accepted.rowCount !== 1) {
+      throw new Error(
+        `seedPayrollMonthFixture: expected one unresolved out-of-roster record to accept for ${entryDate}; ` +
+          `updated ${accepted.rowCount ?? 0}`,
+      )
+    }
+  }
   if (zeroSecondDays.length > 0) {
     // A REDUCED DAY (PD-673 R10), not a row with no hours in it.
     //
@@ -367,6 +389,9 @@ export async function seedPayrollMonthFixture(
       MONTH_CTX,
     )
     classificationRunId = run_id
+    // Roster seeding can queue one last derived refresh. Drain it before the readiness-gated
+    // sign fixture so its new baseline reflects the completed roster generation.
+    await withTransaction((tx) => drainRefreshQueue(tx))
   }
 
   if (options.approvalState !== 'unsigned' && dayCount > 0) {

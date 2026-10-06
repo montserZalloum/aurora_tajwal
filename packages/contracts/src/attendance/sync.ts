@@ -17,6 +17,16 @@ import type {
   SyncCommandKind,
   SyncResult,
 } from './enums.js'
+import type { DailySheetReadinessBlocker } from './daily-sheet-readiness.js'
+
+export type SyncOutboxRejectionDetails = {
+  code: 'DailySheetNotReady'
+  details: {
+    department_id: string
+    date: string
+    blockers: readonly DailySheetReadinessBlocker[]
+  }
+}
 
 /**
  * The offline surface (PRD §7.2, spec §1.3 and §2.15) and the daily sheet (FR-ATT-7, §1.3,
@@ -153,6 +163,8 @@ export type SyncOutboxReceiptRow = {
    *  always asked of an offline capture, and the one nobody can answer afterwards. */
   reference_slice_id: string | null
   rejection_reason: string | null
+  /** Structured blockers for a `sheet_sign` rejected because attendance is not ready. */
+  rejection_details?: SyncOutboxRejectionDetails
 }
 
 /**
@@ -758,6 +770,8 @@ export type SyncOutboxResult = {
    *  rendered on T-11 beside the command — a rejection the supervisor cannot read is a
    *  rejection he answers by sending it again. */
   rejection_reason?: string
+  /** Durable blocker details for an unready offline sheet-sign refusal. */
+  rejection_details?: SyncOutboxRejectionDetails
 }
 
 /**

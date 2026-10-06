@@ -17,11 +17,16 @@ import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { JULY, dateOf, seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import {
   ensureSyncDeviceClientFixture,
+  seedAttendanceRecordFixture,
+  seedAttendanceRuleLayer,
   seedDailySheetFixture,
   seedReferenceSliceFixture,
 } from '../../fixtures/p3/index.js'
 import { seedChainFixture, seedStationActor, type StationActorFixture } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { drainRefreshQueue } from '../../../src/operations/rostering/index.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 import {
   createTestApp,
   seedSecondLegalEntity,
@@ -226,12 +231,13 @@ type ReceiptImage = {
   daily_sheet_id: string | null
   attendance_record_id: string | null
   rejection_reason: string | null
+  rejection_details: unknown | null
   applied_at: Date | null
 }
 
 async function readReceipt(idempotencyKey: string): Promise<ReceiptImage | undefined> {
   const { rows } = await ownerPool().query<ReceiptImage>(
-    `SELECT result, daily_sheet_id, attendance_record_id, rejection_reason, applied_at
+    `SELECT result, daily_sheet_id, attendance_record_id, rejection_reason, rejection_details, applied_at
        FROM sync_outbox_receipt WHERE idempotency_key = $1`,
     [idempotencyKey],
   )
@@ -273,6 +279,36 @@ async function seedWorld(options: { chain?: boolean } = {}): Promise<World> {
     permissions: ['attendance.attendance_record.manage', 'workflow.approval.act', 'workflow.approval.read'],
   })
   await seedRosterCoverFixture({ contractIds: [contract.id], period: JULY, hours: 8 })
+  const activeRule = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM rule_set
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'
+        AND effective_from <= $2::date AND ($3::date < effective_to OR effective_to IS NULL)
+      LIMIT 1`,
+    [org.legalEntityId, SHEET_DATE, OFFLINE_DATE],
+  )
+  if (!activeRule.rows[0]) await seedAttendanceRuleLayer()
+  // The positive sign cases begin with a clean department-day. The missing day in the
+  // manual-entry case below is intentionally left empty so that command can resolve it.
+  for (const entryDate of [SHEET_DATE, OFFLINE_DATE]) {
+    await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId,
+      entryDate,
+      payableSeconds: 28_800,
+      deviceSeconds: 28_800,
+      segmentSeconds: 28_800,
+    })
+  }
+  await createClassificationRunner().run(
+    { scope: 'person', ref: contract.personId, period: JULY },
+    {
+      actorId: 'daily-sheet-sign-readiness-fixture',
+      actorRole: 'system',
+      realm: 'staff',
+      requestId: 'daily-sheet-sign-readiness-fixture',
+    },
+  )
+  await withTransaction((tx) => drainRefreshQueue(tx))
   const device = await ensureSyncDeviceClientFixture({ siteId: contract.siteId, departmentId })
   const slice = await seedReferenceSliceFixture({
     siteId: contract.siteId,
@@ -836,6 +872,52 @@ describe('daily-sheet-sign.spec.ts — P3-T27: POST /api/daily-sheets/{id}/sign 
       expect(row?.daily_sheet_id, 'a rejection applies nothing and names no sheet').toBeUndefined()
       expect(await readSheet(signed.id)).toEqual(before)
       expect((await readReceipt(key))?.result).toBe('rejected')
+    })
+
+    it('case 8a — an unready offline sheet_sign returns structured blockers and its receipt replays them', async () => {
+      const world = await seedWorld()
+      const { rows: records } = await ownerPool().query<{ id: string }>(
+        `SELECT id FROM attendance_record
+          WHERE employment_contract_id = $1 AND entry_date = $2::date
+            AND NOT voided_by_reattribution`,
+        [world.contractId, OFFLINE_DATE],
+      )
+      expect(records).toHaveLength(1)
+      await ownerPool().query('DELETE FROM day_classification WHERE attendance_record_id = $1', [records[0]!.id])
+
+      const key = 'p3-t27-sheet-sign-readiness-receipt-key-1'
+      const command = sheetSignCommand(world, key, OFFLINE_DATE)
+      const body: SyncOutboxInput = { device_client_id: world.deviceId, commands: [command] }
+      const first = await world.preparer.agent.post('/api/sync/outbox').send(body)
+      expect(first.status, first.text).toBe(201)
+      const firstRow = rowFor(first, key)
+      expect(firstRow).toMatchObject({
+        result: 'rejected',
+        rejection_details: {
+          code: 'DailySheetNotReady',
+          details: {
+            department_id: world.departmentId,
+            date: OFFLINE_DATE,
+            blockers: [expect.objectContaining({
+              kind: 'classification_missing',
+              employee: expect.objectContaining({ id: world.personId }),
+              day: OFFLINE_DATE,
+            })],
+          },
+        },
+      })
+      expect((await readReceipt(key))?.rejection_details).toEqual(firstRow?.rejection_details)
+
+      const replay = await world.preparer.agent.post('/api/sync/outbox').send(body)
+      expect(replay.status, replay.text).toBe(200)
+      expect(rowFor(replay, key)).toEqual({ ...firstRow, result: 'duplicate' })
+
+      const status = await world.preparer.agent.get('/api/sync/status').query({ device_client_id: world.deviceId })
+      expect(status.status, status.text).toBe(200)
+      expect(status.body.rows).toContainEqual(expect.objectContaining({
+        idempotency_key: key,
+        rejection_details: firstRow?.rejection_details,
+      }))
     })
 
     it('case 9 — a sheet_sign naming a department that does not exist is rejected («does not exist») and creates NO sheet', async () => {

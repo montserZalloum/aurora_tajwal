@@ -189,3 +189,27 @@ export type DailySheetStatus = 'open' | 'supervisor_signed' | 'client_signed' | 
 export function isLockedStatus(status: DailySheetStatus | undefined): boolean {
   return status !== undefined && status !== 'open'
 }
+
+/** One edit-lock rule shared by the attendance grid and paste. */
+export function isSheetCellLockedForEdit(
+  status: DailySheetStatus | undefined,
+  returnedInternal: boolean,
+): boolean {
+  if (status === undefined) return false
+  if (status === 'locked') return true
+  return isLockedStatus(status) && !returnedInternal
+}
+
+/** SQL half of the same returned-internal grant rule; callers use alias ds. */
+export const RETURNED_INTERNAL_EDIT_EXISTS_SQL = `EXISTS (
+  SELECT 1
+    FROM approval_instance ai
+    JOIN approval_station station
+      ON station.id = ai.current_station_id
+     AND station.legal_entity_id = ai.legal_entity_id
+   WHERE ai.daily_sheet_id = ds.id
+     AND ai.legal_entity_id = ds.legal_entity_id
+     AND ai.state = 'returned'
+     AND station.station_kind <> 'client_rep'
+     AND station.is_external = false
+)`

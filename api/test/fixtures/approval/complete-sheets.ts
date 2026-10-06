@@ -195,7 +195,20 @@ async function approveSheet(
       legalEntityId: day.legal_entity_id,
     }
     const input: SignSheetInput = { signed_by: signer.id, note: null, route }
-    await createDailySheetService().sign(sheetId, input, write, scopeContext(signer, preparer, day))
+    try {
+      await createDailySheetService().sign(sheetId, input, write, scopeContext(signer, preparer, day))
+    } catch (error) {
+      const details = typeof error === 'object' && error !== null && 'details' in error
+        ? JSON.stringify((error as { details: unknown }).details)
+        : null
+      if (details) {
+        throw new Error(
+          `completeDepartmentDaysFixture: ${day.department_id}/${day.sheet_date} is not ready: ${details}`,
+          { cause: error },
+        )
+      }
+      throw error
+    }
     instance = await latestInstance(sheetId)
     if (!instance) throw new Error(`completeDepartmentDaysFixture: signing ${sheetId} created no approval instance`)
   }

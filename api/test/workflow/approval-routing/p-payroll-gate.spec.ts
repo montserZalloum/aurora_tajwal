@@ -397,6 +397,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       payRateKind: 'monthly',
       payRate: '600.0000',
       workedDays: [4, 5],
+      acceptOutOfRosterDays: [4],
       classify: true,
     })
     const completedCount = await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
@@ -627,6 +628,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       payRateKind: 'monthly',
       payRate: '600.0000',
       workedDays: [4],
+      acceptOutOfRosterDays: [4],
       classify: true,
     })
     const sheetCount = await completeDepartmentDaysFixture({ departmentId: month.department.id, yearMonth: PERIOD })
@@ -770,6 +772,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       payRateKind: 'monthly',
       payRate: '600.0000',
       workedDays: [11],
+      acceptOutOfRosterDays: [11],
       classify: true,
       ssEnrolled: false,
     })

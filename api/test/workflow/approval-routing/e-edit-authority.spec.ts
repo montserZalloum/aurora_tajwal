@@ -3,7 +3,7 @@ import type { Agent } from 'supertest'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedContractFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture, seedAttendanceRuleLayer } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { seedStationActor, seedClientRepActor } from '../../fixtures/p6/index.js'
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
 import { seedDelegationFixture } from '../../fixtures/p6/delegations.js'
@@ -339,7 +339,6 @@ describe('E · additive returned-holder edit authority (PD-654)', () => {
 
   it('returned authority covers accept-out-of-roster on a rest-day record', async () => {
     const world = await seedRoutingWorld(app)
-    await seedAttendanceRuleLayer()
     const { middle, actor } = await internalMiddle(app, world, 8306)
     await returnSheetToMiddle(world, middle, actor)
     const person = await seedPersonFixture({ n: 8306 })

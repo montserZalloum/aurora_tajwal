@@ -27,7 +27,15 @@ import {
   withAttendanceSheetChangeBatch,
   type PasteService,
 } from '../index.js'
-import { hoursOf, hoursOrNull, isLockedStatus, periodBounds, scopedByLegalEntity, type DailySheetStatus } from './grid-support.js'
+import {
+  hoursOf,
+  hoursOrNull,
+  isSheetCellLockedForEdit,
+  periodBounds,
+  RETURNED_INTERNAL_EDIT_EXISTS_SQL,
+  scopedByLegalEntity,
+  type DailySheetStatus,
+} from './grid-support.js'
 import { effectiveSegmentPredicateForDay } from '../segments/effective-segments.js'
 import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { manualWriteRefusalError } from './manual-write-rules.js'
@@ -428,14 +436,6 @@ type Runner = Pick<Tx, 'query'>
 
 type SheetWriteState = { status: DailySheetStatus; returnedInternal: boolean }
 
-function isCellLockedForPaste(sheet: SheetWriteState | undefined): boolean {
-  if (!sheet) return false
-  // A returned internal approval station has temporary edit authority even while the
-  // legacy daily_sheet projection still says signed. A month lock remains absolute.
-  if (sheet.status === 'locked') return true
-  return isLockedStatus(sheet.status) && !sheet.returnedInternal
-}
-
 async function readRecordsAndSheets(
   runner: Runner,
   scope: ScopeContext,
@@ -499,18 +499,7 @@ async function readRecordsAndSheets(
   const sheetQuery = scopedByLegalEntity(
     {
       text: `SELECT ds.sheet_date::text AS date, ds.status,
-                    EXISTS (
-                      SELECT 1
-                        FROM approval_instance ai
-                        JOIN approval_station station
-                          ON station.id = ai.current_station_id
-                         AND station.legal_entity_id = ai.legal_entity_id
-                       WHERE ai.daily_sheet_id = ds.id
-                         AND ai.legal_entity_id = ds.legal_entity_id
-                         AND ai.state = 'returned'
-                         AND station.station_kind <> 'client_rep'
-                         AND station.is_external = false
-                    ) AS returned_internal
+               ${RETURNED_INTERNAL_EDIT_EXISTS_SQL} AS returned_internal
                FROM daily_sheet ds
               WHERE ds.department_id = $1 AND ds.sheet_date = ANY($2::date[])`,
       values: [departmentId, dates],
@@ -590,7 +579,8 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
       const record = recordByKey.get(`${cell.contract.employment_contract_id}|${cell.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
       const deviceSeconds = record?.segment_seconds ?? null
-      const locked = isCellLockedForPaste(sheetByDate.get(cell.date))
+      const state = sheetByDate.get(cell.date)
+      const locked = isSheetCellLockedForEdit(state?.status, state?.returnedInternal ?? false)
       const classified = classifyCell(
         cell.raw,
         cell.date,
@@ -912,7 +902,8 @@ async function apply(
       const record = recordByKey.get(`${row.employmentContractId}|${row.date}`) ?? null
       const beforeSeconds = record?.payable_seconds ?? null
       const deviceSeconds = record?.segment_seconds ?? null
-      const locked = isCellLockedForPaste(sheetByDate.get(row.date))
+      const state = sheetByDate.get(row.date)
+      const locked = isSheetCellLockedForEdit(state?.status, state?.returnedInternal ?? false)
       const classified = classifyCell(
         row.raw,
         row.date,

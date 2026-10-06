@@ -30,8 +30,9 @@ import { owedBy } from '../not-implemented.js'
 import {
   deriveDayKind,
   hoursOf,
-  isLockedStatus,
+  isSheetCellLockedForEdit,
   periodBounds,
+  RETURNED_INTERNAL_EDIT_EXISTS_SQL,
   scopedByLegalEntity,
   sumNullableSeconds,
   type DailySheetStatus,
@@ -498,7 +499,7 @@ async function fetchAdjustments(
 /**
  * PD-143/PD-244, `grid-support.ts`'s `isLockedStatus` — the ONLY phase-3 cell lock, a signed
  * `daily_sheet` keyed `(department_id, sheet_date)`. One department here, so a flat
- * `Map<date, status>` is enough (`person-month.service.ts`'s sibling reads across several
+ * date-to-state map is enough (`person-month.service.ts`'s sibling reads across several
  * departments and keys one level deeper).
  */
 async function fetchDailySheetStatuses(
@@ -507,12 +508,13 @@ async function fetchDailySheetStatuses(
   departmentId: string,
   start: string,
   lastDay: string,
-): Promise<Map<string, DailySheetStatus>> {
-  const map = new Map<string, DailySheetStatus>()
+): Promise<Map<string, { status: DailySheetStatus; returnedInternal: boolean }>> {
+  const map = new Map<string, { status: DailySheetStatus; returnedInternal: boolean }>()
   const query = scopedByLegalEntity(
     {
       text: `
-        SELECT sheet_date::text AS date, status
+        SELECT ds.sheet_date::text AS date, ds.status,
+               ${RETURNED_INTERNAL_EDIT_EXISTS_SQL} AS returned_internal
           FROM daily_sheet ds
          WHERE ds.department_id = $1 AND ds.sheet_date BETWEEN $2 AND $3
       `,
@@ -521,8 +523,14 @@ async function fetchDailySheetStatuses(
     ctx,
     'ds.legal_entity_id',
   )
-  const { rows } = await pool.query<{ date: string; status: DailySheetStatus }>(query.text, query.values)
-  for (const row of rows) map.set(row.date, row.status)
+  const { rows } = await pool.query<{
+    date: string
+    status: DailySheetStatus
+    returned_internal: boolean
+  }>(query.text, query.values)
+  for (const row of rows) {
+    map.set(row.date, { status: row.status, returnedInternal: row.returned_internal })
+  }
   return map
 }
 
@@ -597,7 +605,7 @@ function buildRow(
   rosterByContract: Map<string, Map<string, RosterDay>>,
   recordsByContract: Map<string, Map<string, RecordDbRow>>,
   adjustments: Map<string, AdjustmentInfo>,
-  sheetsByDate: Map<string, DailySheetStatus>,
+  sheetsByDate: Map<string, { status: DailySheetStatus; returnedInternal: boolean }>,
   /** PD-673 R1: the whole grid's effective segments, keyed `${contract}|${date}`. */
   segmentsByKey: Map<string, AttendanceSegment[]>,
   /** PD-673 R1: person-days with an open `unpaired_punch`/`orphan_out`, keyed `${person}|${date}`. */
@@ -652,7 +660,10 @@ function buildRow(
       corrected: record?.corrected ?? false,
       source: record ? record.source_flag : null,
       crosses_midnight: crossesMidnight,
-      locked: isLockedStatus(sheetsByDate.get(date)),
+      locked: isSheetCellLockedForEdit(
+        sheetsByDate.get(date)?.status,
+        sheetsByDate.get(date)?.returnedInternal ?? false,
+      ),
       out_of_roster: outOfRoster,
       out_of_roster_accepted_at: record?.out_of_roster_accepted_at
         ? record.out_of_roster_accepted_at.toISOString()

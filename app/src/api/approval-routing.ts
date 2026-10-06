@@ -26,6 +26,8 @@ import {
   createApprovalChainSchema,
   dailySheetApprovalResponseSchema,
   dailySheetRowSchema,
+  dailySheetReadinessQuerySchema,
+  dailySheetReadinessResponseSchema,
   historyQuerySchema,
   historyResponseSchema,
   rejectResponseSchema,
@@ -54,6 +56,7 @@ import {
   type ClientChainCoverageResponse,
   type CreateApprovalChainInput,
   type DailySheetApprovalResponse,
+  type DailySheetReadinessResponse,
   type DailySheetRow,
   type HistoryResponse,
   type ListDailySheetsResponse,
@@ -78,6 +81,7 @@ const keys = {
   coverage: ['approval-routing', 'coverage'] as const,
   reasons: ['approval-routing', 'reasons'] as const,
   unsignedDays: (departmentId: string | undefined, throughDate: string | undefined) => ['approval-routing', 'unsigned-days', departmentId ?? null, throughDate ?? null] as const,
+  readiness: (departmentId: string | undefined, date: string) => ['approval-routing', 'daily-sheet-readiness', departmentId ?? null, date] as const,
   correctionReasons: ['approval-routing', 'correction-reasons'] as const,
 }
 
@@ -140,6 +144,24 @@ export function useApprovalDailySheets(
     queryKey: ['approval-routing', 'daily-sheets', departmentId ?? null, siteId ?? null, date],
     queryFn: async () => listDailySheetsResponseSchema.parse(await api.get<unknown>(`/daily-sheets?${searchParams(query ?? {})}`)),
     enabled: hasProvider && query !== null,
+  }, client)
+}
+
+export function useDailySheetReadiness(
+  departmentId: string | undefined,
+  date: string,
+  enabled: boolean,
+): UseQueryResult<DailySheetReadinessResponse, ApiError> {
+  const { client, hasProvider } = useAmbientClient()
+  const query = departmentId ? dailySheetReadinessQuerySchema.parse({ department_id: departmentId, date }) : null
+  return useQuery({
+    queryKey: keys.readiness(departmentId, date),
+    queryFn: async () => dailySheetReadinessResponseSchema.parse(
+      await api.get<unknown>(`/daily-sheets/readiness?${searchParams(query!)}`),
+    ),
+    enabled: hasProvider && enabled && query !== null,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   }, client)
 }
 

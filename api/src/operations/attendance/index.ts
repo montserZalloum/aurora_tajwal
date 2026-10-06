@@ -751,6 +751,11 @@ export { createGridService } from './grid.factories.js'
 // is judged present / absent / pending and lateness is counted, by the resolved policies.
 export { attendanceDayFacts, summariseAttendanceDays, sumAttendanceSummaries } from './facts/day-facts.js'
 export type { AttendanceDayFactsQuery } from './facts/day-facts.js'
+export {
+  assertDailySheetReady,
+  computeDailySheetReadiness,
+  readDailySheetReadiness,
+} from './daily-sheet-readiness.js'
 // PD-673 R9 / §12.0 — the ONE fingerprint-exempt predicate. Re-exported so every
 // exempt-aware caller (payroll, billing, SS, the data-quality report) reaches the same
 // dated, per-contract answer through this module rather than re-deriving one.

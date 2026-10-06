@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common'
 import {
   listDailySheetsQuerySchema,
+  dailySheetReadinessQuerySchema,
   signSheetSchema,
   unsignedSheetDaysQuerySchema,
   type UnsignedSheetDaysQuery,
@@ -9,6 +10,8 @@ import {
   type DailySheetRow,
   type ListDailySheetsQuery,
   type ListDailySheetsResponse,
+  type DailySheetReadinessQuery,
+  type DailySheetReadinessResponse,
   type SignSheetInput,
 } from '@tajwal/contracts'
 import type { HttpRequest } from '../../platform/http/http-request.js'
@@ -18,6 +21,7 @@ import { zodBody } from '../../platform/http/validation.pipe.js'
 import { createDailySheetService } from './index.js'
 import { writeContextFrom } from './sync-support.js'
 import { readUnsignedSheetDays } from './unsigned-sheet-days.service.js'
+import { readDailySheetReadiness } from '../../operations/attendance/index.js'
 
 /**
  * `GET /api/daily-sheets`, `GET /api/daily-sheets/{id}/print`, `POST /api/daily-sheets/{id}/sign`
@@ -33,6 +37,15 @@ import { readUnsignedSheetDays } from './unsigned-sheet-days.service.js'
  */
 @Controller('daily-sheets')
 export class DailySheetsController {
+  @RequirePermission('attendance.attendance_record.manage', 'attendance.signed_sheet.read')
+  @Get('readiness')
+  async readiness(
+    @Query(zodBody(dailySheetReadinessQuerySchema)) query: DailySheetReadinessQuery,
+    @Req() req: HttpRequest,
+  ): Promise<DailySheetReadinessResponse> {
+    return readDailySheetReadiness(requestScope(req), query)
+  }
+
   @RequirePermission('attendance.attendance_record.manage')
   @Get('unsigned-days')
   async unsignedDays(

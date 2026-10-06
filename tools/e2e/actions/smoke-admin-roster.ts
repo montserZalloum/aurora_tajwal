@@ -101,8 +101,17 @@ const cases: Record<string, () => Promise<void>> = {
     if (!rows.length) throw new Error('R-5 has no assignments in the seeded QA clone')
   },
   t2: async () => {
-    const result = await t2.readDailySheet(await pageFor('U-152'), { date: '2026-09-29', site, department }, { config })
+    const page = await pageFor('U-152')
+    const scope = { date: '2026-09-29', site, department }
+    const result = await t2.readDailySheet(page, scope, { config })
     if (!result.date || !Array.isArray(result.rows)) throw new Error('T-2 daily sheet read is not structured')
+    const readiness = await t2.readDailySheetReadiness(page, scope, { config })
+    if (readiness.date !== scope.date || readiness.ready !== (readiness.blockers.length === 0)) {
+      throw new Error('T-2 readiness response is inconsistent')
+    }
+    if (!readiness.ready) {
+      await t2.assertDailySheetSignRefused(page, { ...scope, expectedKind: readiness.blockers[0]!.kind }, { config })
+    }
   },
 }
 

@@ -34,8 +34,16 @@ import {
   type GridPersonGroup,
   type SuggestedFillRow,
 } from '../../api/attendance'
-import { useApprovalDailySheets, useDailySheetApproval, useRouteSignSheet, useApprovalAct, useUnsignedSheetDays, useAttendanceCorrectionReasons } from '../../api/approval-routing'
-import { Link } from 'react-router-dom'
+import {
+  useApprovalDailySheets,
+  useDailySheetApproval,
+  useDailySheetReadiness,
+  useRouteSignSheet,
+  useApprovalAct,
+  useUnsignedSheetDays,
+  useAttendanceCorrectionReasons,
+} from '../../api/approval-routing'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ApprovalPath } from '../../ui/ApprovalPath'
 import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
@@ -158,10 +166,20 @@ function unsignedDaysText(count: number): string {
 export default function Screen({ screen }: { screen: ScreenDef }) {
   const me = useMe()
   const canReadApprovalChains = me.data?.permissions.includes('workflow.approval_chain.read') === true
-  const [siteId, setSiteId] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
+  const [searchParams] = useSearchParams()
+  const [siteId, setSiteId] = useState(() => searchParams.get('site') ?? '')
+  const [departmentId, setDepartmentId] = useState(() => searchParams.get('department') ?? '')
   const [date, setDate] = useRememberedDay('tajwal.t2.date') // G-12: last day chosen, else today
   const { message: toast, flash } = useFlash()
+
+  useEffect(() => {
+    const linkedSite = searchParams.get('site')
+    const linkedDepartment = searchParams.get('department')
+    const linkedDate = searchParams.get('date')
+    if (linkedSite) setSiteId(linkedSite)
+    if (linkedDepartment) setDepartmentId(linkedDepartment)
+    if (linkedDate && /^\d{4}-\d{2}-\d{2}$/.test(linkedDate)) setDate(linkedDate)
+  }, [searchParams, setDate])
 
   const [manualReason, setManualReason] = useState('')
   const [manualNote, setManualNote] = useState('')
@@ -220,6 +238,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // lock this screen, and be the id a sign would post to).
   const sheetsQuery = useApprovalDailySheets(deferredDepartmentId || undefined, effectiveSiteId || undefined, date)
   const sheet = sheetsQuery.data?.rows[0] ?? null
+  const readinessQuery = useDailySheetReadiness(deferredDepartmentId || undefined, date, !!deferredDepartmentId)
+  const readiness = readinessQuery.data ?? null
   const approvalQuery = useDailySheetApproval(sheet?.id, !!deferredDepartmentId)
   const approval = approvalQuery.data ?? null
   const signStartStationId = approval?.action_station_id ?? approval?.chain_stations.find((station) => station.station_kind === 'preparer')?.station_id ?? null
@@ -256,7 +276,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const signSheet = useRouteSignSheet()
   const approvalAct = useApprovalAct()
   const signPending = signSheet.isPending || approvalAct.isPending
-  const writePending = manualEntry.isPending || postAdjustment.isPending || acceptOutOfRoster.isPending
+  const writePending = manualEntry.isPending || postAdjustment.isPending || acceptOutOfRoster.isPending || putSegments.isPending
+  const readinessWritePending = useRef(false)
+  useEffect(() => {
+    if (readinessWritePending.current && !writePending) void readinessQuery.refetch()
+    readinessWritePending.current = writePending
+  }, [writePending, readinessQuery.refetch])
 
   // A new (department, day) discards every day-scoped local fact: the suggestion
   // prefill, the edits, and the just-signed flag all belong to the day they name.
@@ -538,6 +563,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (signPending) return
     setSignError(null)
     setMissingChainError(false)
+    if (!readinessQuery.isSuccess || !readinessQuery.data.ready) {
+      setSignError('لا يمكن الإرسال قبل اكتمال التحقق من جاهزية الحضور.')
+      void readinessQuery.refetch()
+      return
+    }
     if (sheet) {
       const onSuccess = () => {
         setJustSigned(true)
@@ -547,6 +577,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       const onError = (err: ApiError) => {
         setSignError(err.messageAr || 'تعذّر إرسال الكشف')
         setMissingChainError(err.code === 'ApprovalChainMissing')
+        if (err.code === 'DailySheetNotReady') void readinessQuery.refetch()
       }
       if (returnedToPreparer && approval?.action_station_id) {
         approvalAct.mutate({
@@ -563,14 +594,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
   }
   /** PD-291: the sign action is offered only once the day's sheet row is known. */
-  const sheetReady = sheet !== null
+  const sheetReady = sheet !== null && readinessQuery.isSuccess && readiness?.ready === true
   const sheetHint = sheetsQuery.isError
     ? (sheetsQuery.error.messageAr || 'تعذّر تحميل كشف اليوم')
     : !deferredDepartmentId || sheetsQuery.isPending
       ? 'جارٍ تحميل كشف اليوم…'
       : !sheet
         ? 'لا كشف لهذا اليوم بعد'
-        : null
+        : readinessQuery.isPending
+          ? 'جارٍ التحقق من جاهزية الحضور…'
+          : readinessQuery.isError
+            ? (readinessQuery.error.messageAr || 'تعذّر التحقق من جاهزية الحضور')
+            : readiness && !readiness.ready
+              ? `التوقيع متوقف: ${new Intl.NumberFormat('ar-JO').format(readiness.blockers.length)} قرارات حضور معلّقة`
+              : null
 
   /** DS-55 — F2 edits the focused (or first editable) row, Enter walks to the next. */
   const [focusContract, setFocusContract] = useState<string | null>(null)
@@ -727,11 +764,65 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {suggest.error.messageAr || 'تعذّر الاتصال بالخادم'}
         </Callout>
       )}
+      {deferredDepartmentId && (
+        <Callout
+          tone={readinessQuery.isError || (readiness && !readiness.ready) ? 'red' : 'emerald'}
+          title={readinessQuery.isPending
+            ? 'جارٍ التحقق من جاهزية كشف الدوام'
+            : readinessQuery.isError
+              ? 'تعذّر التحقق من جاهزية الحضور'
+              : readiness?.ready
+                ? 'كشف الدوام جاهز للإرسال'
+                : 'كشف الدوام غير جاهز للإرسال'}
+          className="shrink-0"
+          data-testid={TESTIDS.t2.readinessPanel}
+        >
+          {readinessQuery.isPending && <p>انتظر نتيجة التحقق قبل إرسال الكشف.</p>}
+          {readinessQuery.isError && (
+            <p data-testid={TESTIDS.t2.readinessReason}>
+              {readinessQuery.error.messageAr || 'لا يمكن الإرسال حتى ينجح التحقق من الجاهزية.'}
+            </p>
+          )}
+          {readiness?.ready && <p>لا توجد قرارات حضور معلّقة لهذا القسم في هذا اليوم.</p>}
+          {readiness && !readiness.ready && (
+            <>
+              <p data-testid={TESTIDS.t2.readinessReason}>
+                التوقيع متوقف حتى تُحسم القرارات التالية ({new Intl.NumberFormat('ar-JO').format(readiness.blockers.length)}):
+              </p>
+              <ul className="mt-2 space-y-2">
+                {readiness.blockers.map((blocker, index) => (
+                  <li
+                    key={blocker.review_queue_item_id ?? `${blocker.kind}:${blocker.employee.id}:${blocker.day}:${index}`}
+                    data-testid={TESTIDS.t2.readinessBlocker}
+                    className="rounded border border-red-200 bg-white/70 p-2"
+                  >
+                    <div className="font-bold">
+                      {blocker.employee.display_name}
+                      {blocker.employee.employee_number && <span className="ms-2 font-normal">رقم العامل {blocker.employee.employee_number}</span>}
+                      <span className="ms-2 font-normal">{fmtDate(blocker.day)}</span>
+                    </div>
+                    <p className="mt-1">{blocker.description}</p>
+                    {blocker.resolution && (
+                      <Link
+                        data-testid={TESTIDS.t2.readinessLink}
+                        className="mt-1 inline-flex min-h-[36px] items-center font-semibold underline"
+                        to={blocker.resolution.href}
+                      >
+                        {blocker.resolution.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Callout>
+      )}
       {returnedToPreparer && approval?.latest_rejection && (
         <Callout tone="amber" title="أُعيد الكشف إليك للتعديل" icon={<AlertTriangle className="w-3.5 h-3.5" />} className="shrink-0">
           <strong>{approval.latest_rejection.reason_ar}</strong>
           {approval.latest_rejection.note && <p className="mt-1">{approval.latest_rejection.note}</p>}
-          <p className="mt-2">ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.</p>
+          <p className="mt-2">يمكن للمُعِدّ إجراء التصحيح المسموح به ما دام الكشف مُعاداً داخلياً. بعد اعتماد العميل النهائي يصبح الحضور نهائياً ولا يمكن تعديله.</p>
         </Callout>
       )}
       {approval?.chain_status === 'missing' && (
@@ -742,7 +833,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       )}
       {sheetLocked && !returnedToPreparer && approval?.state === 'completed' && (
         <Callout tone="emerald" title="اكتمل اعتماد الكشف" className="shrink-0" data-testid={TESTIDS.t2.completedApproval}>
-          اعتُمد الكشف من جميع محطات المسار. أي تصحيح الآن يتم عبر شاشة التعديل ويبدأ دورة اعتماد جديدة من المُعِدّ.
+          اعتمد العميل كشف الدوام نهائياً. بيانات الحضور نهائية وغير قابلة للتعديل.
         </Callout>
       )}
       {sheetLocked && !returnedToPreparer && approval?.state === 'at_station' && (
@@ -1016,7 +1107,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       >
         <p className="mb-3 text-sm text-slate-600">
-          ما دام الكشف في مسار الاعتماد، يمكن للمحطة الحالية إعادته خطوة واحدة للتعديل. بعد اكتمال الاعتماد، يبدأ أي تصحيح عبر شاشة التعديل دورة اعتماد جديدة من المُعِدّ.
+          لا يُرسل الكشف حتى تكتمل جاهزية الحضور. بعد اعتماد العميل النهائي تصبح بيانات الحضور نهائية وغير قابلة للتعديل.
         </p>
         <Callout tone="emerald" title="ملخص الكشف الجاهز للاعتماد">
           <div className="grid grid-cols-2 gap-1 num text-[11px] pt-1">

@@ -15,6 +15,7 @@ import {
   type SyncCommandKind,
   type SyncOutboxInput,
   type SyncOutboxReceiptRow,
+  type SyncOutboxRejectionDetails,
   type SyncOutboxReplayResponse,
   type SyncOutboxResult,
   type SyncReferenceDataQuery,
@@ -85,8 +86,8 @@ import {
  * earlier command's receipt already committed — a tablet that resends gets `duplicate` for
  * those and the same 500 for the poisoned one, forever. `replayOutbox`'s loop now wraps ONLY
  * `dispatchCommand` in a `try/catch` and converts a narrow, ENUMERATED set of deterministic
- * refusals — `SyncCommandRejected` below, thrown only for a shape the server can never apply
- * (a `to_seconds` adjustment, an unimplemented `sheet_sign`) — into a `rejected` receipt,
+ * refusals — `SyncCommandRejected` below, thrown only for deterministic decisions such as
+ * a `to_seconds` adjustment or an unready `sheet_sign` — into a `rejected` receipt,
  * written in a FRESH transaction because the failed command's own has already rolled back.
  * Nothing else is caught: a transient failure (a pool timeout, a deadlock, a serialisation
  * failure) must still 500 and let the tablet retry, because `rejection_reason` is write-once
@@ -175,13 +176,14 @@ type StoredReceiptRow = {
   captured_at: string
   reference_slice_id: string | null
   rejection_reason: string | null
+  rejection_details: SyncOutboxRejectionDetails | null
 }
 
 /** Bare column list — used for `RETURNING` on the receipt's own table, no alias needed. */
 const RECEIPT_COLUMNS =
   `idempotency_key, device_client_id, command_kind, received_at::text AS received_at, ` +
   `applied_at::text AS applied_at, result, conflict_queue_item_id, attendance_record_id, ` +
-  `daily_sheet_id, captured_at::text AS captured_at, reference_slice_id, rejection_reason`
+  `daily_sheet_id, captured_at::text AS captured_at, reference_slice_id, rejection_reason, rejection_details`
 
 /** The SAME columns, `sor.`-qualified — for the JOINed, scoped read below, where an
  *  unqualified `SELECT *`-style list would be ambiguous against `sync_device_client`'s own
@@ -190,7 +192,7 @@ const RECEIPT_COLUMNS_QUALIFIED =
   `sor.idempotency_key, sor.device_client_id, sor.command_kind, ` +
   `sor.received_at::text AS received_at, sor.applied_at::text AS applied_at, sor.result, ` +
   `sor.conflict_queue_item_id, sor.attendance_record_id, sor.daily_sheet_id, ` +
-  `sor.captured_at::text AS captured_at, sor.reference_slice_id, sor.rejection_reason`
+  `sor.captured_at::text AS captured_at, sor.reference_slice_id, sor.rejection_reason, sor.rejection_details`
 
 /** `sync_outbox_receipt` has no `legal_entity_id` of its own — scoped by joining
  *  `sync_device_client` (`sync-support.ts`'s own doc comment). */
@@ -229,6 +231,8 @@ type NewReceipt = {
   /** `sync_outbox_receipt_rejected_has_reason` (0305:194-195): required, and ONLY legal,
    *  on `result: 'rejected'` — every other path passes `null`. */
   rejectionReason: string | null
+  /** Structured readiness blockers for the offline `DailySheetNotReady` refusal. */
+  rejectionDetails?: SyncOutboxRejectionDetails | null
 }
 
 /** One row, one command, forever (0305:170-207's own comment). `applied_at` is set from
@@ -239,9 +243,9 @@ async function insertReceipt(tx: Tx, input: NewReceipt): Promise<StoredReceiptRo
     `INSERT INTO sync_outbox_receipt
        (idempotency_key, device_client_id, command_kind, applied_at, result,
         conflict_queue_item_id, attendance_record_id, daily_sheet_id, captured_at,
-        reference_slice_id, rejection_reason)
+        reference_slice_id, rejection_reason, rejection_details)
      VALUES ($1, $2, $3, CASE WHEN $4::boolean THEN now() ELSE NULL END, $5, $6, $7, $8,
-             $9::timestamptz, $10, $11)
+             $9::timestamptz, $10, $11, $12::jsonb)
      RETURNING ${RECEIPT_COLUMNS}`,
     [
       input.idempotencyKey,
@@ -255,6 +259,7 @@ async function insertReceipt(tx: Tx, input: NewReceipt): Promise<StoredReceiptRo
       input.capturedAt,
       input.referenceSliceId,
       input.rejectionReason,
+      input.rejectionDetails ?? null,
     ],
   )
   const row = rows[0]
@@ -281,6 +286,7 @@ function replyFromReceipt(receipt: StoredReceiptRow, resultOverride?: SyncResult
       ? { conflict_item_id: receipt.conflict_queue_item_id }
       : {}),
     ...(receipt.rejection_reason !== null ? { rejection_reason: receipt.rejection_reason } : {}),
+    ...(receipt.rejection_details !== null ? { rejection_details: receipt.rejection_details } : {}),
   }
 }
 
@@ -1131,7 +1137,12 @@ async function processSheetSign(
       // signature and instance, then write a per-command rejected receipt so later
       // offline commands in this batch still replay.
       if (error instanceof DomainError) {
-        throw new SyncCommandRejected(`${error.code}: ${error.messageAr}`)
+        throw new SyncCommandRejected(
+          `${error.code}: ${error.messageAr}`,
+          error.code === DOMAIN_ERROR_CODES.DailySheetNotReady
+            ? { code: 'DailySheetNotReady', details: error.details as SyncOutboxRejectionDetails['details'] }
+            : null,
+        )
       }
       throw error
     }
@@ -1146,13 +1157,13 @@ async function processSheetSign(
  *
  *   1. `processAdjustment` — a `to_seconds` (payable-target) correction. Deterministic:
  *      `command.payload.to_seconds !== undefined` is a pure shape check, no I/O at all.
- *   2. `processSheetSign` (PD-326) — an unknown/foreign department (a successfully-answered
- *      scoped read that found no row), an already-signed sheet, or an unresolvable
- *      `signed_by` (`DailySheetAlreadySignedRefusal`/`UnknownSignerRefusal`,
- *      `daily-sheet.service.ts` — the SAME two refusals the online route turns into a
- *      409/422). Each is a domain fact this transaction's own reads answered definitely; a
- *      pool timeout or a deadlock during one of those reads throws a plain pg error instead,
- *      caught by none of this, and 500s exactly like every other transient failure below.
+ *   2. `processSheetSign` (PD-326/PD-683) — an unknown/foreign department (a successfully-
+ *      answered scoped read that found no row), an already-signed sheet, an unresolvable
+ *      `signed_by` (`DailySheetAlreadySignedRefusal`/`UnknownSignerRefusal`), or an
+ *      unready department-day (`DailySheetNotReady`, whose blockers are kept on the receipt).
+ *      Each is a domain fact this transaction's own reads answered definitely; a pool timeout
+ *      or a deadlock during one of those reads throws a plain pg error instead, caught by none
+ *      of this, and 500s exactly like every other transient failure below.
  *
  * `replayOutbox`'s loop catches ONLY `instanceof SyncCommandRejected` around the dispatch
  * call — a pool timeout, a deadlock, a serialisation failure or a statement timeout throws
@@ -1161,7 +1172,10 @@ async function processSheetSign(
  * `daily-sheet.service.ts`'s shared signer, caught here before it can escape as one.
  */
 class SyncCommandRejected extends Error {
-  constructor(public readonly rejectionReason: string) {
+  constructor(
+    public readonly rejectionReason: string,
+    public readonly rejectionDetails: SyncOutboxRejectionDetails | null = null,
+  ) {
     super(rejectionReason)
     this.name = 'SyncCommandRejected'
   }
@@ -1254,7 +1268,7 @@ function dispatchCommand(
 }
 
 /**
- * Item 1c: writes the `rejected` receipt for one of the two enumerated deterministic
+ * Item 1c: writes the `rejected` receipt for an enumerated deterministic
  * refusals. A FRESH transaction — the failed command's own has already rolled back
  * (`withTransaction`'s own catch: ROLLBACK, release, rethrow) by the time `dispatchCommand`'s
  * rejection reaches the loop, so `inTransaction` here opens a brand new one rather than
@@ -1265,6 +1279,7 @@ async function writeRejectedReceipt(
   command: SyncCommandInput,
   device: DeviceInfo,
   reason: string,
+  rejectionDetails: SyncOutboxRejectionDetails | null = null,
 ): Promise<SyncOutboxResult> {
   const receipt = await inTransaction((tx) =>
     insertReceipt(tx, {
@@ -1279,6 +1294,7 @@ async function writeRejectedReceipt(
       capturedAt: command.captured_at,
       referenceSliceId: command.reference_slice_id,
       rejectionReason: reason,
+      rejectionDetails,
     }),
   )
   return replyFromReceipt(receipt)
@@ -1561,6 +1577,7 @@ type StatusReceiptDbRow = {
   captured_at: Date
   reference_slice_id: string | null
   rejection_reason: string | null
+  rejection_details: SyncOutboxRejectionDetails | null
 }
 
 function mapStatusReceiptRow(row: StatusReceiptDbRow): SyncOutboxReceiptRow {
@@ -1577,6 +1594,7 @@ function mapStatusReceiptRow(row: StatusReceiptDbRow): SyncOutboxReceiptRow {
     captured_at: row.captured_at.toISOString(),
     reference_slice_id: row.reference_slice_id,
     rejection_reason: row.rejection_reason,
+    ...(row.rejection_details !== null ? { rejection_details: row.rejection_details } : {}),
   }
 }
 
@@ -1955,7 +1973,7 @@ export class PgSyncService implements SyncService {
             row = await dispatchCommand(command, device, ctx, scope)
           } catch (error) {
             if (error instanceof SyncCommandRejected) {
-              row = await writeRejectedReceipt(command, device, error.rejectionReason)
+              row = await writeRejectedReceipt(command, device, error.rejectionReason, error.rejectionDetails)
             } else {
               throw error
             }
@@ -2000,7 +2018,7 @@ export class PgSyncService implements SyncService {
     const { rows: receiptRows } = await appPool().query<StatusReceiptDbRow>(
       `SELECT idempotency_key, device_client_id, command_kind, received_at, applied_at, result,
               conflict_queue_item_id, attendance_record_id, daily_sheet_id, captured_at,
-              reference_slice_id, rejection_reason
+              reference_slice_id, rejection_reason, rejection_details
          FROM sync_outbox_receipt
         WHERE ${rowFilters.join(' AND ')}
         ORDER BY received_at DESC, idempotency_key DESC

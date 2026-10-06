@@ -1,18 +1,38 @@
 import type { TestApp } from '../../support/app.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
-import { seedAttendanceRecordFixture, seedDailySheetFixture } from '../../fixtures/p3/index.js'
+import { seedAttendanceRecordFixture, seedAttendanceRuleLayer, seedDailySheetFixture } from '../../fixtures/p3/index.js'
 import { seedClientRepActor, seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { seedChainFixture, type SeedChainStationOption } from '../../fixtures/p6/chains.js'
+import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { drainRefreshQueue } from '../../../src/operations/rostering/index.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+
+const ROUTING_CLASSIFICATION_CONTEXT = {
+  actorId: 'approval-routing-readiness-fixture',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'approval-routing-readiness-fixture',
+} as const
 
 export async function seedRoutingWorld(
   app: TestApp,
   dates: string[] = ['2026-09-01'],
-  options: { clientFinal?: boolean; n?: number; attendedSegmentSeconds?: number } = {},
+  options: { clientFinal?: boolean; n?: number; attendedSegmentSeconds?: number; restWeekdays?: readonly number[] } = {},
 ) {
   const n = options.n ?? 1
   const org = await seedOrgFixture({ n })
+  const dateBounds = [...dates].toSorted()
+  const activeRule = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM rule_set
+      WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'
+        AND effective_from <= $2::date
+        AND (effective_to IS NULL OR $3::date < effective_to)
+      LIMIT 1`,
+    [org.legalEntityId, dateBounds[0] ?? '2026-09-01', dateBounds.at(-1) ?? '2026-09-30'],
+  )
+  if (!activeRule.rows[0]) await seedAttendanceRuleLayer()
   const person = await seedPersonFixture({ n })
   const contract = await seedContractFixture({
     n,
@@ -20,7 +40,7 @@ export async function seedRoutingWorld(
     siteId: org.siteId,
     departmentId: org.openDepartmentId,
   })
-  await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-09', hours: 8, restWeekdays: [] })
+  await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-09', hours: 8, restWeekdays: options.restWeekdays ?? [] })
 
   const records: Array<{ id: string; entryDate: string }> = []
   const sheets: Array<{ id: string; entryDate: string }> = []
@@ -31,6 +51,10 @@ export async function seedRoutingWorld(
       entryDate,
       payableSeconds: 28_800,
       deviceSeconds: 28_800,
+      // Most routing cases use September's in-roster work days. Tests outside that
+      // seeded month still need a final base sheet, so resolve the fixture's derived
+      // out-of-roster decision rather than carrying an unrelated readiness blocker.
+      acceptOutOfRoster: !entryDate.startsWith('2026-09-'),
       // PD-673 R1 + the owner's 3 Oct cut-over ruling (immediate, 2000-01-01): every
       // attendance row in every environment must be segment-backed, so a totals-only row is
       // no longer a legal fact to seed — `attendance_record_has_effective_segment` (1150)
@@ -47,6 +71,15 @@ export async function seedRoutingWorld(
     records.push({ id: record.id, entryDate })
     sheets.push({ id: sheet.id, entryDate })
   }
+
+  const classifier = createClassificationRunner()
+  for (const period of [...new Set(dates.map((date) => date.slice(0, 7)))]) {
+    await classifier.run({ scope: 'person', ref: person.id, period }, ROUTING_CLASSIFICATION_CONTEXT)
+  }
+  // The manual classification pass above resolves the fixture's records. Consume the roster
+  // generation too, so 1102 does not correctly report those rows as stale immediately after
+  // classification. This mirrors the production roster writer's awaited refresh drain.
+  await withTransaction((tx) => drainRefreshQueue(tx))
 
   const chain = await seedChainFixture({
     n,

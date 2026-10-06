@@ -4,6 +4,7 @@ import type { Tx } from '../../platform/db/tx.js'
 import { findFrozenPeriods } from '../../platform/periods/frozen-periods.js'
 import { loadDailySheetSnapshots, buildSheetFingerprint, type SheetSnapshotRow } from './sheet-fingerprint.js'
 import { createChainService } from './chain.factories.js'
+import { loadStationsForChain } from './chain.service.js'
 import { createNotificationRouter } from './notifications.factories.js'
 import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { recipientsForRoleWithinScope } from './approval.service.js'
@@ -368,6 +369,16 @@ async function recheckInstance(
   }
   const snapshot = await latestSnapshot(tx, instance.id, currentPathActionId)
   if (instance.state === 'completed') {
+    const stations = await loadStationsForChain(tx, instance.chain_id)
+    if (stations.at(-1)?.station_kind === 'client_rep') {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.DailySheetImmutable,
+        status: 409,
+        messageAr: 'اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد.',
+        messageEn: 'attendance is immutable after final client approval',
+        details: { daily_sheet_id: sheet.id },
+      })
+    }
     await restartCompleted(tx, sheet, instance, current, snapshot, cause)
     return true
   }
