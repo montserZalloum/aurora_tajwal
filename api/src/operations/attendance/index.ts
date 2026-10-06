@@ -348,7 +348,11 @@ export type PairingSummary = {
  * same pass the whole batch would give it). Used when a new badge identifier re-resolves
  * only the punches it covers (`reprocessBadge`); absent, a pass covers the whole batch.
  */
-export type BatchStreamScope = { rawBadges: ReadonlySet<string> }
+export type BatchStreamScope = {
+  rawBadges: ReadonlySet<string>
+  /** Optional reader boundary for badge reprocessing; omitted for ordinary whole-batch passes. */
+  deviceSerials?: ReadonlySet<string>
+}
 
 export interface PairingService {
   pair(batchId: string, rule: PairingRule, scope?: BatchStreamScope, runNo?: number): Promise<PairingSummary>

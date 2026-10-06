@@ -10,10 +10,11 @@ import type { Queryable } from './person.repository.js'
  * ```
  * resolve(device_serial, site_id, raw_badge, punched_at):
  *     entry_date := provisional_entry_date(device_serial, raw_badge, punched_at)
- *     candidate  := person_identifier WHERE kind IN (client_badge, biotime_id)
- *                                       AND value = raw_badge
- *                                       AND scope matches (device or site)
- *                                       AND entry_date ∈ [valid_from, valid_to)
+ *     device_candidates := live rows WHERE kind IN (client_badge, biotime_id)
+ *                                     AND value = raw_badge
+ *                                     AND scope_device_serial = device_serial
+ *     candidate  := device_candidates if any, otherwise live site rows for the reader
+ *                   with entry_date ∈ [valid_from, valid_to)
  *     exactly one -> resolved (following person.merged_into_person_id)
  *     none        -> quarantine(unknown_badge)   # NEVER auto-create (§7-13)
  *     many        -> quarantine(ambiguous_badge) # naming EVERY candidate
@@ -86,19 +87,29 @@ type CandidateRow = { identifier_id: string; person_id: string }
  * followed to the survivor — however many merges deep, so a merged man's old badge
  * still resolves and resolves to the man who now holds his history (FR-EMP-5).
  *
- * The scope predicate is `(device OR site)` and admits no third case: a row scoped to
- * neither is not a candidate at all, because an unscoped badge is a claim about the
- * whole estate rather than about one reader.
+ * A device-specific candidate wins as an intentional exception. Site-scoped candidates
+ * are considered only when no live device-specific candidate exists for this reader.
+ * Unscoped rows are never candidates.
  */
 const CANDIDATES_SQL = `
   WITH RECURSIVE candidate AS (
-    SELECT pi.id AS identifier_id, pi.person_id
-      FROM person_identifier pi
-     WHERE pi.kind = ANY($1::text[])
-       AND pi.value = $2
-       AND (pi.scope_device_serial = $3 OR pi.scope_site_id = $4)
-       AND pi.valid_from <= $5::date
-       AND (pi.valid_to IS NULL OR $5::date < pi.valid_to)
+    WITH matching AS MATERIALIZED (
+      SELECT pi.id AS identifier_id, pi.person_id, pi.scope_device_serial
+        FROM person_identifier pi
+       WHERE pi.kind = ANY($1::text[])
+         AND pi.value = $2
+         AND (pi.scope_device_serial = $3 OR pi.scope_site_id = $4)
+         AND pi.valid_from <= $5::date
+         AND (pi.valid_to IS NULL OR $5::date < pi.valid_to)
+    )
+    SELECT identifier_id, person_id
+      FROM matching
+     WHERE scope_device_serial = $3
+    UNION ALL
+    SELECT identifier_id, person_id
+      FROM matching
+     WHERE scope_device_serial IS NULL
+       AND NOT EXISTS (SELECT 1 FROM matching WHERE scope_device_serial = $3)
   ),
   redirect (identifier_id, person_id, depth) AS (
     SELECT c.identifier_id, c.person_id, 0 FROM candidate c

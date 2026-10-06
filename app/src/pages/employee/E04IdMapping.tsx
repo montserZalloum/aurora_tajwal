@@ -28,23 +28,23 @@ import { messageOf } from '../../lib/api-errors'
 import { todayIso } from '../../lib/iso-date'
 import type { ScreenDef } from '../../nav/screens'
 import { OPTION_PAGE, useAmbientClient, usePage } from '../../api/query-plumbing'
+import { TESTIDS } from '../../testids'
 
 /**
  * E-4 «ربط معرّفات البصمة» — wired to `GET /persons/{id}/identifiers` and
  * `GET /identity/unresolved-badges` (spec §4, §5).
  *
- * Case A1 as a SCREEN. One man is 82308 internally, TB121 on the Attarat device and
+ * Case A1 as a SCREEN. One man is 82308 internally, TB121 across the Attarat site and
  * BioTime 12 at the maintenance site, and none of those numbers is derivable from
- * another. A badge is unique only within `(kind, scope, period)` — migration 0103's own
- * comment on `person_identifier_one_live_owner` — so:
+ * another. A client badge defaults to the site scope; a deliberately selected device
+ * row is an exception that takes precedence on that reader. So:
  *
  *   Every value is rendered WITH ITS SCOPE. «TB121» in a column of its own is a string
  *   that identifies nobody, and «12» without its site is a BioTime enrolment number in a
  *   space that overlaps job numbers.
  *
- *   The same digits on two devices are TWO ROWS. Collapsing them to one row per kind is
- *   the obvious tidy-up, and it is what makes last January's punches resolve to whoever
- *   holds the card today.
+ *   A site-wide row is one mapping for every reader there. A device-specific exception
+ *   stays separate, so each row remains visible with the scope that controls it.
  *
  *   `scope_site_id` is an OPAQUE id on the wire, so the name is joined from
  *   `GET /api/sites`. The prototype's `siteById()` answered `SITES[0]` for an id it did
@@ -64,6 +64,7 @@ const VALIDITY_HINT = 'تعديل فترة الصلاحية'
 const ADD_MAPPING_HINT = 'ربط بطاقة بموظف'
 
 type ManualIdentifierKind = 'client_badge' | 'biotime_id'
+type BadgeMappingScope = 'site' | 'device'
 type KnownEmployee = { id: string; name_ar: string; master_job_number: string | null }
 type MappingSuccess = {
   value: string
@@ -232,6 +233,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [pickerSubmitted, setPickerSubmitted] = useState('')
   const [candidateId, setCandidateId] = useState<string>()
   const [validFrom, setValidFrom] = useState('')
+  const [mapScope, setMapScope] = useState<BadgeMappingScope>('site')
   const [note, setNote] = useState('')
   const [reason, setReason] = useState('')
   const [validTo, setValidTo] = useState('')
@@ -240,6 +242,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [manualPickerSubmitted, setManualPickerSubmitted] = useState('')
   const [manualCandidateId, setManualCandidateId] = useState<string>()
   const [manualKind, setManualKind] = useState<ManualIdentifierKind>('client_badge')
+  const [manualScope, setManualScope] = useState<BadgeMappingScope>('site')
   const [manualValue, setManualValue] = useState('')
   const [manualDeviceSerial, setManualDeviceSerial] = useState('')
   /** The user picked the device himself — the auto-pick below never overrides that. */
@@ -278,7 +281,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    * saved fine and then matched no punch at all. The chosen employee's sites (only a search
    * row carries them) put his own devices first; if they hold exactly one, it is picked.
    */
-  const pickingDevice = addDialog && manualKind === 'client_badge'
+  const pickingDevice = addDialog && manualKind === 'client_badge' && manualScope === 'device'
   const manualDevices = useDevices({}, { enabled: pickingDevice })
   const manualEmployeeSites =
     (manualSelectedPerson ?? (searchedPerson?.id === manualCandidateId ? searchedPerson : undefined))?.sites
@@ -363,6 +366,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setPickerSubmitted('')
     setCandidateId(undefined)
     setValidFrom(todayIso())
+    setMapScope('site')
     setMapDialog({ sighting })
   }
 
@@ -372,6 +376,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     setManualPickerSubmitted('')
     setManualCandidateId(personId)
     setManualKind('client_badge')
+    setManualScope('site')
     setManualValue('')
     setManualDeviceSerial('')
     setManualDeviceTouched(false)
@@ -603,8 +608,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title="الرقم بلا نطاقه لا يدلّ على أحد"
         right={<RefTag>FR-EMP-1 / §3.5</RefTag>}
       >
-        تفرَّد البطاقة ضمن (النوع، النطاق، الفترة) لا على مستوى النظام: قد تعود الأرقام نفسها لأشخاص
-        مختلفين على أجهزة مختلفة، ومعرّفات ساعة البصمة فضاء منفصل عن الأرقام الوظيفية. لذلك يظهر
+        تُطبّق بطاقة العميل على كل أجهزة الموقع افتراضياً، ويمكن حفظ استثناء لجهاز واحد؛ وعندها
+        يتقدّم استثناء الجهاز على الربط العام. قد تعود الأرقام نفسها لأشخاص مختلفين ضمن نطاقات
+        مستقلة، ومعرّفات ساعة البصمة فضاء منفصل عن الأرقام الوظيفية. لذلك يظهر
         النطاق بجانب كل قيمة، ويُغلق الصفّ ويُفتح صفّ جديد عند إعادة تسليم البطاقة — ولا يُحرَّر رقم
         بطاقة في مكانه أبداً، فذلك يعيد كتابة تاريخ كل بصمة حُلَّت عبره. معرّف البطاقة أو البصمة
         ليس الرقم الوظيفي: قد يتطابق الرقمان مصادفة، لكن إدخال أحدهما هنا لا يغيّر الآخر.
@@ -693,7 +699,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 !manualCandidateId ||
                 !manualValue.trim() ||
                 !manualValidFrom ||
-                (manualKind === 'client_badge' ? !manualDeviceSerial : !manualSiteId) ||
+                (manualKind === 'client_badge' && manualScope === 'device' ? !manualDeviceSerial : !manualSiteId) ||
                 !!heldBySamePerson || !!heldByOther ||
                 createIdentifier.isPending
               }
@@ -702,13 +708,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   !manualCandidateId ||
                   !manualValue.trim() ||
                   !manualValidFrom ||
-                  (manualKind === 'client_badge' ? !manualDeviceSerial : !manualSiteId)
+                  (manualKind === 'client_badge' && manualScope === 'device' ? !manualDeviceSerial : !manualSiteId)
                 ) return
                 const body: CreateIdentifierInput = {
                   kind: manualKind,
                   value: manualValue.trim(),
-                  scope_device_serial: manualKind === 'client_badge' ? manualDeviceSerial : null,
-                  scope_site_id: manualKind === 'biotime_id' ? manualSiteId : null,
+                  scope_device_serial: manualKind === 'client_badge' && manualScope === 'device' ? manualDeviceSerial : null,
+                  scope_site_id: manualKind === 'biotime_id' || (manualKind === 'client_badge' && manualScope === 'site') ? manualSiteId : null,
                   valid_from: manualValidFrom,
                   valid_to: manualValidTo || null,
                   source: 'e4_manual_mapping',
@@ -731,7 +737,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       reprocess: created.reprocess ?? null,
                       returnTo,
                       scopeLabel:
-                        manualKind === 'client_badge'
+                        manualKind === 'client_badge' && manualScope === 'device'
                           ? `الجهاز ${manualDeviceSerial}`
                           : `الموقع ${siteNames.get(manualSiteId) ?? manualSiteId}`,
                     })
@@ -830,12 +836,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   onChange={(e) => {
                     const kind = e.target.value as ManualIdentifierKind
                     setManualKind(kind)
+                    setManualScope('site')
                     setManualDeviceSerial('')
                     setManualDeviceTouched(false)
                     setManualSiteId('')
                   }}
                 >
-                  <option value="client_badge">بطاقة دخول على جهاز محدد</option>
+                  <option value="client_badge">بطاقة دخول — افتراضيًا على مستوى الموقع</option>
                   <option value="biotime_id">معرّف ساعة البصمة على مستوى موقع</option>
                 </Select>
               </Field>
@@ -853,7 +860,36 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </Field>
             </div>
 
-            {manualKind === 'client_badge' ? (
+            {manualKind === 'client_badge' && (
+              <Field label="نطاق بطاقة العميل" required hint="الافتراضي يطبّق البطاقة على كل أجهزة الموقع. اختر جهازاً واحداً فقط عند وجود استثناء مقصود.">
+                <div className="flex flex-wrap gap-4 text-xs">
+                  <label className="flex items-center gap-2">
+                    <input
+                      data-testid={TESTIDS.e4.manualScopeSite}
+                      type="radio"
+                      name="e4-manual-badge-scope"
+                      value="site"
+                      checked={manualScope === 'site'}
+                      onChange={() => setManualScope('site')}
+                    />
+                    كل أجهزة الموقع (افتراضي)
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      data-testid={TESTIDS.e4.manualScopeDevice}
+                      type="radio"
+                      name="e4-manual-badge-scope"
+                      value="device"
+                      checked={manualScope === 'device'}
+                      onChange={() => setManualScope('device')}
+                    />
+                    هذا الجهاز فقط (استثناء)
+                  </label>
+                </div>
+              </Field>
+            )}
+
+            {manualKind === 'client_badge' && manualScope === 'device' ? (
               manualDevices.isError ? (
                 <Field
                   label="رقم الجهاز"
@@ -913,10 +949,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field
                 label="الموقع"
                 required
-                hint="معرّف ساعة البصمة يُطابق على أجهزة هذا الموقع."
+                hint={manualKind === 'client_badge' ? 'تُطابق بطاقة العميل على كل قارئات هذا الموقع.' : 'معرّف ساعة البصمة يُطابق على أجهزة هذا الموقع.'}
               >
                 <Select
-                  aria-label="موقع معرّف البصمة"
+                  aria-label={manualKind === 'client_badge' ? 'موقع بطاقة العميل' : 'موقع معرّف البصمة'}
                   value={manualSiteId}
                   onChange={(e) => setManualSiteId(e.target.value)}
                 >
@@ -1002,11 +1038,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Button
               variant="primary"
               icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-              disabled={!candidateId || !validFrom || mapSighting.isPending}
+              disabled={!candidateId || !validFrom || (mapScope === 'site' && !mapDialog?.sighting.site_id) || mapSighting.isPending}
               onClick={() => {
                 if (!mapDialog || !candidateId || !validFrom) return
                 mapSighting.mutate(
-                  { sightingId: mapDialog.sighting.id, person_id: candidateId, valid_from: validFrom },
+                  { sightingId: mapDialog.sighting.id, person_id: candidateId, valid_from: validFrom, scope: mapScope },
                   { onSuccess: (sighting) => { setMappedBadge({ value: sighting.raw_badge, reprocess: sighting.reprocess ?? null, returnTo }); setMapDialog(null) } },
                 )
               }}
@@ -1033,6 +1069,34 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Stat label="أول ظهور" value={<Code>{fmtDate(mapDialog.sighting.first_seen_at)}</Code>} />
               <Stat label="عدد البصمات" value={<Num value={mapDialog.sighting.punch_count} kind="int" />} />
             </div>
+
+            <Field label="نطاق الربط" required hint="الافتراضي يطبّق البطاقة على كل قارئات الموقع. اختر جهاز هذا البلاغ فقط عند وجود استثناء مقصود.">
+              <div className="flex flex-wrap gap-4 text-xs">
+                <label className="flex items-center gap-2">
+                  <input
+                    data-testid={TESTIDS.e4.mapScopeSite}
+                    type="radio"
+                    name="e4-map-badge-scope"
+                    value="site"
+                    checked={mapScope === 'site'}
+                    disabled={!mapDialog.sighting.site_id}
+                    onChange={() => setMapScope('site')}
+                  />
+                  كل أجهزة الموقع (افتراضي)
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    data-testid={TESTIDS.e4.mapScopeDevice}
+                    type="radio"
+                    name="e4-map-badge-scope"
+                    value="device"
+                    checked={mapScope === 'device'}
+                    onChange={() => setMapScope('device')}
+                  />
+                  هذا الجهاز فقط (استثناء)
+                </label>
+              </div>
+            </Field>
 
             <Field label="بحث برقم وظيفي أو اسم" hint="الاسم يساعد في البحث لكنه ليس مفتاحاً — تحقّق من الرقم الوظيفي قبل الإسناد (INV-8)">
               <Input

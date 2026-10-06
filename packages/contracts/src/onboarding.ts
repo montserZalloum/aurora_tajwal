@@ -738,8 +738,9 @@ export const unresolvedBadgeListQuerySchema = z.strictObject({
 export type UnresolvedBadgeListQuery = z.infer<typeof unresolvedBadgeListQuerySchema>
 
 /**
- * `POST /identity/unresolved-badges/{id}/map {person_id, valid_from}` — creates a
- * `person_identifier` scoped to the SIGHTING's device with the validity a human chooses.
+ * `POST /identity/unresolved-badges/{id}/map {person_id, valid_from, scope}` — creates a
+ * `person_identifier` scoped to the sighting's site by default, or to its device when the
+ * operator explicitly chooses the device-only exception.
  * `valid_from` is his choice and not `first_seen_at`, because a badge handed over last
  * Tuesday should not silently claim the punches of the man who carried it before
  * (`gates/p1/identity-resolution.spec.ts`: a reassigned badge does not capture the
@@ -748,6 +749,7 @@ export type UnresolvedBadgeListQuery = z.infer<typeof unresolvedBadgeListQuerySc
 export const mapBadgeSightingSchema = z.strictObject({
   person_id: id,
   valid_from: dateString,
+  scope: z.enum(['site', 'device']).default('site'),
 })
 export type MapBadgeSightingInput = z.infer<typeof mapBadgeSightingSchema>
 

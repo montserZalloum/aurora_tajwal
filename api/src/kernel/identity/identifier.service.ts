@@ -42,9 +42,10 @@ function subtractWindow(window: ValidityWindow, other: ValidityWindow): Validity
 /**
  * `IdentifierService` — the four parallel chains (P1-T05, spec §1.2, migration 0103).
  *
- * Resolver-visible writes are checked against the resolver's device/site OR semantics
- * before the database insert. The database exclusion remains the race-safe backstop,
- * and both paths return the same named `IdentifierConflict` refusal.
+ * Resolver-visible writes are checked against the resolver's specificity order before the
+ * database insert: overlapping rows at the same tier conflict, while a device exception may
+ * coexist with a site default. Same-kind exclusions remain the database backstop, and both
+ * paths return the same named `IdentifierConflict` refusal.
  */
 export class PgIdentifierService implements IdentifierService {
   async listFor(personId: string, ctx: ScopeContext): Promise<PersonIdentifierRow[]> {

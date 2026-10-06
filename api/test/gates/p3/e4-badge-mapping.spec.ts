@@ -3,6 +3,7 @@ import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   seedContractFixture,
+  seedIdentifierFixture,
   seedOrgFixture,
   seedPersonFixture,
 } from '../../fixtures/p1/index.js'
@@ -46,6 +47,18 @@ function clientBadge(
     value,
     scope_device_serial: deviceSerial,
     scope_site_id: null,
+    valid_from: validFrom,
+    valid_to: validTo,
+    source: 'e4_manual_mapping',
+  }
+}
+
+function siteClientBadge(value: string, siteId: string, validFrom = DAY_1, validTo: string | null = null): CreateIdentifierInput {
+  return {
+    kind: 'client_badge',
+    value,
+    scope_device_serial: null,
+    scope_site_id: siteId,
     valid_from: validFrom,
     valid_to: validTo,
     source: 'e4_manual_mapping',
@@ -147,18 +160,18 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     await app?.close()
   })
 
-  it('creates a manual mapping with the resolver scope and writes its audit event', async () => {
+  it('creates a site-wide manual badge mapping and writes its audit event', async () => {
     const world = await seedWorld()
     const { agent, userAccountId } = await app.asStaff()
 
-    const response = await createMapping(agent, world.first.id, clientBadge(BADGE))
+    const response = await createMapping(agent, world.first.id, siteClientBadge(BADGE, world.org.siteId))
     expect([200, 201], response.text).toContain(response.status)
     expect(response.body).toMatchObject({
       person_id: world.first.id,
       kind: 'client_badge',
       value: BADGE,
-      scope_device_serial: DEVICE_SERIAL,
-      scope_site_id: null,
+      scope_device_serial: null,
+      scope_site_id: world.org.siteId,
       valid_from: DAY_1,
       valid_to: null,
     })
@@ -167,7 +180,7 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
       id: string
       action: string
       actor_id: string
-      after: { kind?: string; scope_device_serial?: string; valid_from?: string }
+      after: { kind?: string; scope_device_serial?: string | null; scope_site_id?: string | null; valid_from?: string }
     }>(
       `SELECT id, action, actor_id, after
          FROM audit_event
@@ -179,14 +192,14 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     expect(rows[0]).toMatchObject({
       action: 'create',
       actor_id: userAccountId,
-      after: { kind: 'client_badge', scope_device_serial: DEVICE_SERIAL, valid_from: DAY_1 },
+      after: { kind: 'client_badge', scope_device_serial: null, scope_site_id: world.org.siteId, valid_from: DAY_1 },
     })
   })
 
   it('resolves a later import directly, with no unknown-badge evidence or review item', async () => {
     const world = await seedWorld()
     const { agent } = await app.asStaff()
-    await createMapping(agent, world.first.id, clientBadge(BADGE))
+    await createMapping(agent, world.first.id, siteClientBadge(BADGE, world.org.siteId))
 
     const batchId = await upload(agent, world.device.id)
     const { rows: punches } = await ownerPool().query<{
@@ -235,7 +248,7 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     const [ticket] = await ticketsForBadge()
     if (!ticket) throw new Error('the import did not create an open T-7 item')
 
-    const mapped = await createMapping(agent, world.first.id, clientBadge(BADGE))
+    const mapped = await createMapping(agent, world.first.id, siteClientBadge(BADGE, world.org.siteId))
     expect(mapped.status, mapped.text).toBe(201)
 
     const { rows: mappedRows } = await ownerPool().query<{
@@ -345,7 +358,7 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     ])
   })
 
-  it('refuses duplicates, overlapping owners, and overlapping device/site scopes, but allows succession', async () => {
+  it('refuses same-tier collisions, allows a device override over a site default, and allows succession', async () => {
     const world = await seedWorld()
     const { agent } = await app.asStaff()
 
@@ -364,15 +377,18 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
 
     const crossScope = await createMapping(agent, world.second.id, siteBioTime('E4-CONFLICT-2', world.org.siteId))
     expect(crossScope.status).toBe(201)
-    const deviceAgainstSite = await createMapping(agent, world.first.id, clientBadge('E4-CONFLICT-2'))
-    expect(deviceAgainstSite.status).toBe(409)
-    expect(deviceAgainstSite.body.code).toBe(DOMAIN_ERROR_CODES.IdentifierConflict)
-    expect(deviceAgainstSite.body.details.reason).toBe('overlapping_resolver_scope')
+    const deviceOverride = await createMapping(agent, world.first.id, clientBadge('E4-CONFLICT-2'))
+    expect(deviceOverride.status).toBe(201)
+
+    const siteConflict = await createMapping(agent, world.first.id, siteClientBadge('E4-CONFLICT-2', world.org.siteId))
+    expect(siteConflict.status).toBe(409)
+    expect(siteConflict.body.code).toBe(DOMAIN_ERROR_CODES.IdentifierConflict)
+    expect(siteConflict.body.details.reason).toBe('overlapping_owner')
 
     const wrongClientScope = await createMapping(agent, world.first.id, {
       ...clientBadge('E4-WRONG-SCOPE'),
       scope_device_serial: null,
-      scope_site_id: world.org.siteId,
+      scope_site_id: null,
     })
     expect(wrongClientScope.status).toBe(422)
     expect(wrongClientScope.body.code).toBe(DOMAIN_ERROR_CODES.IdentifierScopeInvalid)
@@ -442,14 +458,13 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     )).rows
     if (!sighting) throw new Error('the upload did not create the E-4 sighting')
 
-    // A site-scoped BioTime row is legal by itself. It becomes a conflict only when
-    // E-4 tries to add the device-scoped client badge that the same punch would match.
+    // A site-scoped BioTime row collides with the default site-wide client badge.
     const siteMapping = await createMapping(agent, world.second.id, siteBioTime(BADGE, world.org.siteId, DAY_2))
     expect(siteMapping.status).toBe(201)
 
     const mapped = await agent
       .post(`/api/identity/unresolved-badges/${sighting.id}/map`)
-      .send({ person_id: world.first.id, valid_from: DAY_1 })
+      .send({ person_id: world.first.id, valid_from: DAY_1, scope: 'site' })
     expect(mapped.status).toBe(409)
     expect(mapped.body.code).toBe(DOMAIN_ERROR_CODES.IdentifierConflict)
 
@@ -459,5 +474,63 @@ describe('E-4 pre-import badge mapping (Part B)', () => {
     )
     expect(stillOpen[0]?.status).toBe('open')
     expect(batchId).toBeTruthy()
+  })
+
+  it('keeps a same-site cross-kind collision quarantined and visible to E-4 and T-7', async () => {
+    const world = await seedWorld()
+    const { agent } = await app.asStaff()
+    await seedIdentifierFixture({
+      n: 501,
+      personId: world.first.id,
+      kind: 'client_badge',
+      value: BADGE,
+      scopeDeviceSerial: null,
+      scopeSiteId: world.org.siteId,
+      validFrom: DAY_1,
+    })
+    await seedIdentifierFixture({
+      n: 502,
+      personId: world.second.id,
+      kind: 'biotime_id',
+      value: BADGE,
+      scopeDeviceSerial: null,
+      scopeSiteId: world.org.siteId,
+      validFrom: DAY_1,
+    })
+
+    const batchId = await upload(agent, world.device.id)
+    const { rows: punches } = await ownerPool().query<{ person_id: string | null; resolution_status: string; resolution_reason: string }>(
+      `SELECT person_id, resolution_status, resolution_reason
+         FROM punch_event WHERE import_batch_id = $1 ORDER BY punched_at`,
+      [batchId],
+    )
+    expect(punches).toEqual([
+      { person_id: null, resolution_status: 'quarantined', resolution_reason: 'ambiguous_badge' },
+      { person_id: null, resolution_status: 'quarantined', resolution_reason: 'ambiguous_badge' },
+    ])
+
+    const [sighting] = await sightingsForBadge()
+    expect(sighting).toMatchObject({ status: 'open', resolved_person_id: null })
+    const { rows: humanTickets } = await ownerPool().query<{ kind: string; status: string }>(
+      `SELECT kind, status FROM review_queue_item
+        WHERE subject_ref ->> 'raw_badge' = $1 AND subject_ref ->> 'device_serial' = $2`,
+      [BADGE, DEVICE_SERIAL],
+    )
+    expect(humanTickets).toContainEqual({ kind: 'ambiguous_badge', status: 'open' })
+
+    const list = await agent.get('/api/identity/unresolved-badges?status=open')
+    expect(list.status, list.text).toBe(200)
+    expect(list.body.rows).toEqual(expect.arrayContaining([expect.objectContaining({ id: sighting?.id, raw_badge: BADGE })]))
+
+    const attemptedGuess = await agent
+      .post(`/api/identity/unresolved-badges/${sighting?.id}/map`)
+      .send({ person_id: world.first.id, valid_from: DAY_1, scope: 'site' })
+    expect(attemptedGuess.status).toBe(409)
+    expect((await sightingsForBadge())[0]?.status).toBe('open')
+    expect((await ownerPool().query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM punch_event
+        WHERE import_batch_id = $1 AND resolution_status = 'quarantined' AND resolution_reason = 'ambiguous_badge'`,
+      [batchId],
+    )).rows[0]?.count).toBe('2')
   })
 })

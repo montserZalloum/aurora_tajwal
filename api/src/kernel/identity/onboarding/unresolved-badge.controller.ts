@@ -46,10 +46,11 @@ export class UnresolvedBadgeController {
   }
 
   /**
-   * Creates a `person_identifier` scoped to the SIGHTING's own device with the validity a
-   * human chooses — his choice and not `first_seen_at`, because a badge handed over last
-   * Tuesday must not silently claim the punches of the man who carried it before. Once it
-   * commits, the punches the badge now covers are re-resolved (`reprocess` on the answer).
+   * Creates a `person_identifier` scoped to the sighting's site by default, or to its device
+   * when the operator chooses an exception. The human chooses `valid_from` — not
+   * `first_seen_at`, because a badge handed over last Tuesday must not silently claim the
+   * punches of the man who carried it before. Once it commits, covered punches are
+   * re-resolved (`reprocess` on the answer).
    */
   @RequirePermission('identity.unresolved_badge.map')
   @Post(':id/map')

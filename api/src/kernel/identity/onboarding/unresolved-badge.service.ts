@@ -40,8 +40,9 @@ import type { IdentifierCoverage } from './unresolved-badge.repository.js'
  * Each of the three ends the sighting differently, and the differences are the design:
  *
  *   `map`          the badge is one of ours and this is the man. A `person_identifier` is
- *                  created, scoped to the sighting's own DEVICE, with the validity the
- *                  human chooses — not `first_seen_at`, because a badge handed over last
+ *                  created, scoped to the sighting's SITE by default, or to its DEVICE
+ *                  when the operator deliberately chooses the exception, with the
+ *                  validity the human chooses — not `first_seen_at`, because a badge handed over last
  *                  Tuesday must not silently claim the punches of the man who carried it
  *                  before (`gates/p1/identity-resolution.spec.ts`).
  *   `mark_foreign` another company's badge on our device. The row STAYS as
@@ -141,15 +142,24 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
         })
       }
 
-      // Scoped to the SIGHTING's own device and to nothing wider. The same digits belong
-      // to different people on different devices, and that is not a defect to be
-      // normalised away — it is how the client's hardware works (0103's own comment).
+      const deviceScope = input.scope === 'device'
+      const scopeDeviceSerial = deviceScope ? row.device_serial : null
+      const scopeSiteId = deviceScope ? null : row.site_id
+      if (!scopeSiteId && !scopeDeviceSerial) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.IdentifierScopeInvalid,
+          status: 422,
+          messageAr: 'لا يمكن ربط البطاقة بموقع غير محدد.',
+          messageEn: 'a site-wide badge mapping requires the sighting site',
+          details: { sighting_id: id, scope: input.scope },
+        })
+      }
       const identifierId = await insertIdentifier(tx, {
         personId: input.person_id,
         kind: MAPPED_IDENTIFIER_KIND,
         value: row.raw_badge,
-        scopeDeviceSerial: row.device_serial,
-        scopeSiteId: null,
+        scopeDeviceSerial,
+        scopeSiteId,
         validFrom: input.valid_from,
         validTo: null,
         source: MAPPED_IDENTIFIER_SOURCE,
@@ -161,8 +171,8 @@ export class PgUnresolvedBadgeService implements UnresolvedBadgeService {
         person_id: input.person_id,
         kind: MAPPED_IDENTIFIER_KIND,
         value: row.raw_badge,
-        scope_device_serial: row.device_serial,
-        scope_site_id: null,
+        scope_device_serial: scopeDeviceSerial,
+        scope_site_id: scopeSiteId,
         valid_from: input.valid_from,
         valid_to: null,
       }

@@ -262,14 +262,20 @@ resolve(device_serial, raw_badge, punched_at):
                   # BR-5: the day of the FIRST entry punch of the shift, in Asia/Amman.
                   # For an out-punch this is the pending in-punch's date; if no in-punch
                   # is pending, it is the punch's own local date.
-    candidate  := person_identifier WHERE kind IN (client_badge, biotime_id)
-                                      AND value = raw_badge
-                                      AND scope matches (device or site)
-                                      AND entry_date ∈ [valid_from, valid_to)
+    device_candidates := person_identifier WHERE kind IN (client_badge, biotime_id)
+                                               AND value = raw_badge
+                                               AND scope_device_serial = device_serial
+                                               AND entry_date ∈ [valid_from, valid_to)
+    candidates := device_candidates if any exist else
+                  site-scoped matches for device[device_serial].site
     exactly one -> resolved
     none        -> quarantine(unknown_badge)        # NEVER auto-create (INV-18)
-    many        -> quarantine(ambiguous_badge)      # a badge reused across periods
+    many        -> quarantine(ambiguous_badge)      # never choose among collisions
 ```
+
+`client_badge` mappings default to the site scope in E-4 and manual identifier entry (PD-686). An operator may explicitly create a device-specific exception; that live device row takes precedence over the site's default for that reader. `biotime_id` remains site-scoped. A collision means the same raw value has validity periods that overlap at the same effective specificity tier: one site-wide tier for the same site, or one device tier for the same reader, across resolver kinds (PD-687). Site and device tiers may coexist by design. Existing same-tier conflicts are quarantined as `ambiguous_badge` and shown in E-4 and T-7 until a person corrects the mapping.
+
+Mapping a badge reprocesses its quarantined punches on every reader covered by that scope (PD-688). A site mapping covers all devices registered to the site; a device exception covers only its named reader. Punch pairing continues to group by raw badge, so an IN from one reader and an OUT from another can form one shift.
 
 The two cases the v1.1 correction exists for are gate tests: a 06:00 out-punch whose badge validity expired at midnight is **paired**, not orphaned; a badge reassigned at month start does not attribute a month-crossing shift to its new holder.
 
@@ -509,7 +515,7 @@ Hooks live in `app/src/api/attendance.ts`, `devices.ts`, `authorisations.ts`, `s
 ## 6. Seeds and fixtures
 
 - **Corpus fixtures** (extracted once by Python in the venv, committed as JSON under `api/test/fixtures/corpus/`): `transaction-july.json` (every punch row of `Transaction_July_2026.xlsx` with the section-header employee id, department, device serial; plus the expected pathology counts: **798/762, 148 unpaired, 48 same-state adjacencies of which 45 are collapsible, 13 noise pairs, 263 naive / 265 oldest-plausible midnight crossings, 9 month crossings** — read them from `TRANSACTION_JULY.expected`, never from this sentence); `filo-aug.json` (the 213 FILO rows and the reconstructed night pairs from the new unit); `phosphate-july-cells.json` (the daily attendance cells of `Phosphate_Salary_7_2026.xlsx` — the export carries **37** distinct BioTime ids, of which this file maps **34** to Phosphate salary rows, from `verification-scripts/07/transaction-fingerprint/`); `tadamon-site-vs-salary.json` (C8). The extraction script lives in `verification-scripts/08-filo/` and `api/test/fixtures/corpus/extract.py`; the JSON is the test input, the xlsx never is (CI has no openpyxl).
-- **Corpus identities** for the gate: the tests create their own `person` + `person_identifier(kind = biotime_id, scope = **site**)` rows (PD-133 — both Phosphate readers are one installation at one site, and 17 of the 37 ids punch on both, so device scope quarantines 156 punches) for the **37** BioTime IDs (PD-131; `gate.md:93` — 34 of them map to Phosphate salary rows, which is a different count) and the 120 FILO badges from the fixtures (the seed population is fictional and must not be linked to real names); the Attarat device and the two Phosphate devices are created by the test with their real serials.
+- **Corpus identities** for the gate: the tests create their own `person` + `person_identifier(kind = biotime_id, scope = **site**)` rows (PD-133; PD-686 — both Phosphate readers are one installation at one site, and 17 of the 37 ids punch on both) for the **37** BioTime IDs (PD-131; `gate.md:93` — 34 of them map to Phosphate salary rows, which is a different count) and the 120 FILO badges from the fixtures (the seed population is fictional and must not be linked to real names); the Attarat device and the two Phosphate devices are created by the test with their real serials.
 - **Seed additions** (`packages/seed-data` → `api/db/seed`): `device` from `DEVICES` (ten devices with sites, models, poll minutes), `device_alert_rule` (silent 6 h → operations), `travel_time_matrix` computed from `site.geo` for the eight seed sites (Shidiya ≈ 270 min from Amman-side sites, Attarat ≈ 135), `import_batch` history from `IMPORT_BATCHES`, `queue_sla` values aligned to PRD §4.3 (48 h, department head; `blocks_close` true only for `unauthorised_overtime` and `negative_rest_gap` — the prototype's other `true`s are dropped), a generated month of punches and records for every seed contract (deterministic, `seeded()`), a few authorisations with a placeholder PDF document, ten open items per queue kind.
 - **Performance dataset**: `api/test/perf/seed-attendance.ts` generates the shutdown department at 456 contracts × 31 days (≈ 14,136 records, ≈ 30k punches) plus a three-year `punch_event` history (~2.9M rows) for the partition and import budgets; not committed.
 - **Offline fixtures**: a recorded reference slice, a seven-day outbox script (day 4 = app restart, day 5 = stale slice past the window, day 6 = a central edit that conflicts).

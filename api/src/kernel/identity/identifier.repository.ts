@@ -251,10 +251,10 @@ function identifierConflict(
 }
 
 /**
- * The resolver treats device and site scopes as one matching space (an OR), while the
- * database's exclusion constraint only sees exact `(kind, scope_device, scope_site)`
- * tuples. Keep the stronger rule here so both POST /persons/:id/identifiers and the
- * E-4 sighting-map path reject a punch that could match two people.
+ * Resolve badge collisions at the same specificity tier only. Device mappings override
+ * site mappings, so an intentional device exception may overlap a site default. At a
+ * given tier, however, any two resolver kinds with the same value and overlapping dates
+ * could identify one punch as two people and must be refused.
  */
 export async function assertIdentifierWriteAllowed(
   tx: Tx,
@@ -265,24 +265,41 @@ export async function assertIdentifierWriteAllowed(
 
   let resolverSiteId: string
   if (input.kind === 'client_badge') {
-    if (!input.scopeDeviceSerial || input.scopeSiteId !== null) {
+    const deviceScoped = input.scopeDeviceSerial !== null && input.scopeSiteId === null
+    const siteScoped = input.scopeDeviceSerial === null && input.scopeSiteId !== null
+    if (!deviceScoped && !siteScoped) {
       throw identifierScopeInvalid(
         input,
-        'client_badge_device_only',
-        'بطاقة الدخول يجب أن ترتبط بجهاز محدد، وليس بموقع عام.',
+        'client_badge_requires_one_scope',
+        'بطاقة الدخول يجب أن ترتبط بموقع واحد أو بجهاز واحد.',
       )
     }
-    const { rows } = await tx.query<{ site_id: string }>(
-      'SELECT site_id FROM device WHERE serial = $1',
-      [input.scopeDeviceSerial],
-    )
-    resolverSiteId = rows[0]?.site_id ?? ''
-    if (!resolverSiteId) {
-      throw identifierScopeInvalid(
-        input,
-        'device_not_found',
-        'الجهاز المحدد لهذه البطاقة غير مسجّل.',
+    if (deviceScoped) {
+      const { rows } = await tx.query<{ site_id: string }>(
+        'SELECT site_id FROM device WHERE serial = $1',
+        [input.scopeDeviceSerial],
       )
+      resolverSiteId = rows[0]?.site_id ?? ''
+      if (!resolverSiteId) {
+        throw identifierScopeInvalid(
+          input,
+          'device_not_found',
+          'الجهاز المحدد لهذه البطاقة غير مسجّل.',
+        )
+      }
+    } else {
+      const { rows } = await tx.query<{ id: string }>(
+        'SELECT id FROM site WHERE id = $1',
+        [input.scopeSiteId],
+      )
+      resolverSiteId = rows[0]?.id ?? ''
+      if (!resolverSiteId) {
+        throw identifierScopeInvalid(
+          input,
+          'site_not_found',
+          'الموقع المحدد لهذه البطاقة غير مسجّل.',
+        )
+      }
     }
   } else {
     if (!input.scopeSiteId || input.scopeDeviceSerial !== null) {
@@ -315,33 +332,8 @@ export async function assertIdentifierWriteAllowed(
         AND daterange(pi.valid_from, pi.valid_to, '[)') && daterange($3::date, $4::date, '[)')
         AND pi.id <> COALESCE($5::text, '')
         AND (
-          ($6::text IS NOT NULL AND (
-            pi.scope_device_serial = $6
-            OR pi.scope_site_id = $7
-            OR (
-              $7::text IS NOT NULL
-              AND pi.scope_device_serial IS NOT NULL
-              AND EXISTS (
-                SELECT 1 FROM device d
-                 WHERE d.serial = pi.scope_device_serial
-                   AND d.site_id = $7
-              )
-            )
-          ))
-          OR (
-            $6::text IS NULL
-            AND (
-              pi.scope_site_id = $7
-              OR (
-                pi.scope_device_serial IS NOT NULL
-                AND EXISTS (
-                  SELECT 1 FROM device d
-                   WHERE d.serial = pi.scope_device_serial
-                     AND d.site_id = $7
-                )
-              )
-            )
-          )
+          ($6::text IS NOT NULL AND pi.scope_device_serial = $6)
+          OR ($6::text IS NULL AND pi.scope_device_serial IS NULL AND pi.scope_site_id = $7)
         )
       LIMIT 1`,
     [

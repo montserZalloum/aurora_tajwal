@@ -387,10 +387,9 @@ export type UpdatePersonInput = z.infer<typeof updatePersonSchema>
 // ------------------------------------------------------------------ identifier
 
 /**
- * `POST /persons/{id}/identifiers`. The person is in the path. A live duplicate within the
- * same `(kind, value, scope, period)` is a 409 from `person_identifier_one_live_owner` —
- * and only within that far: the same badge digits on a DIFFERENT device may belong to
- * somebody else, which is case A1 and not a constraint gap.
+ * `POST /persons/{id}/identifiers`. The person is in the path. Client badges can be
+ * site-wide or explicitly device-specific; device mappings override site mappings.
+ * A live duplicate within the same effective scope and period is a 409.
  */
 export const createIdentifierSchema = z
   .object({

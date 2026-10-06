@@ -149,6 +149,7 @@ async function carryOverOpenCheckIns(
   batchId: string,
   legalEntityId: string,
   pairingWindowHours: number,
+  deviceSerials?: ReadonlySet<string>,
 ): Promise<number> {
   const badges = [...candidatesByStream.keys()]
   if (badges.length === 0) return 0
@@ -185,6 +186,7 @@ async function carryOverOpenCheckIns(
         AND pe.punched_at <= $3::timestamptz
         AND pe.import_batch_id IS DISTINCT FROM $4
         AND ib.legal_entity_id = $5
+        AND ($6::text[] IS NULL OR pe.device_serial = ANY($6::text[]))
         AND pe.cleaning_state <> 'collapsed_duplicate'
         AND NOT EXISTS (
               SELECT 1 FROM punch_pair pp
@@ -198,7 +200,14 @@ async function carryOverOpenCheckIns(
                  AND ap.status IN ('proposed', 'closed')
                WHERE ec.person_id = pe.person_id)
       ORDER BY pe.punched_at ASC, pe.source_row_no ASC NULLS LAST, pe.id ASC`,
-    [badges, new Date(earliestMs - windowMs).toISOString(), new Date(latestMs).toISOString(), batchId, legalEntityId],
+    [
+      badges,
+      new Date(earliestMs - windowMs).toISOString(),
+      new Date(latestMs).toISOString(),
+      batchId,
+      legalEntityId,
+      deviceSerials ? [...deviceSerials] : null,
+    ],
   )
 
   let carried = 0
@@ -266,12 +275,16 @@ export class PgPairingService implements PairingService {
       // §2.6's roster disambiguation reads. On an uncleaned batch this filter is a no-op.
       const candidatesByStream = new Map<string, StreamPunch[]>()
       for (const [badge, stream] of streams) {
-        // A scoped pass (`BatchStreamScope`) re-pairs only the named badges' streams; every
-        // other stream's pairs, items and actions are left exactly as they are.
+        // A scoped pass (`BatchStreamScope`) re-pairs only the named badges and, when given,
+        // only reader serials covered by the mapping. Other streams stay untouched.
         if (scope && !scope.rawBadges.has(badge)) continue
+        const coveredStream = scope?.deviceSerials
+          ? stream.filter((punch) => scope.deviceSerials!.has(punch.deviceSerial))
+          : stream
+        if (coveredStream.length === 0) continue
         candidatesByStream.set(
           badge,
-          stream.filter(
+          coveredStream.filter(
             (punch) => punch.cleaningState !== 'collapsed_duplicate' && !alreadyPaired.has(punch.id),
           ),
         )
@@ -282,7 +295,13 @@ export class PgPairingService implements PairingService {
       // only under `oldest_plausible` — `naive` computes and writes nothing, so a summary that
       // claimed a carry-over it never persisted would be a lie (PD-168).
       if (rule === 'oldest_plausible') {
-        await carryOverOpenCheckIns(candidatesByStream, batchId, identity.legalEntityId, params.pairingWindowHours)
+        await carryOverOpenCheckIns(
+          candidatesByStream,
+          batchId,
+          identity.legalEntityId,
+          params.pairingWindowHours,
+          scope?.deviceSerials,
+        )
       }
 
       // §2.6's roster, batch-loaded once (the machine is synchronous and pure). Only
