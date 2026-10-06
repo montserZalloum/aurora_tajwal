@@ -220,6 +220,12 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     // PD-624: the month's days are approved before the close (the fixture seeds them captured).
     await approveAttendanceDaysFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
     const closeCtx = { ...CTX, legalEntityId: month.org.legalEntityId }
+    // PD-689–691: preserve the explicit freeze-before-close workflow after proving that the
+    // approved override made the latest payment version's payable net non-negative.
+    await expect(
+      runs.freeze(rerun.run_id, { reason: 'اعتماد النسخة النهائية قبل الإقفال' }, closeCtx),
+      'the latest completed payment run is frozen before proposing close',
+    ).resolves.toMatchObject({ status: 'frozen' })
     await expect(
       createAccountingPeriodService().proposeClose(
         period.id,
@@ -366,7 +372,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       [suspendedRun.run_id, month.person.id],
     )
     expect(suspended[0]).toMatchObject({ run_status: 'completed', slip_status: 'suspended', halt_reason: 'negative_net_suspended', net: '0.0000', decision_lines: '0' })
-    await runs.freeze(suspendedRun.run_id, CTX)
+    await runs.freeze(suspendedRun.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     await expect(createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX))
       .rejects.toMatchObject({ status: 409 })
     const { rows: openItem } = await ownerPool().query<{ status: string; amount: string }>(
@@ -625,7 +631,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
       `SELECT status FROM payroll_run WHERE id = $1`, [consumedRun.run_id],
     )
     expect(status[0]?.status).toBe('completed')
-    await createPayrollRunService().freeze(consumedRun.run_id, CTX)
+    await createPayrollRunService().freeze(consumedRun.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const { rows: frozenStatus } = await ownerPool().query<{ status: string }>(
       `SELECT status FROM payroll_run WHERE id = $1`, [consumedRun.run_id],
     )
@@ -748,7 +754,7 @@ describe('p5 gate · BR-9e negative-net decisions', () => {
     expect(deductionLedger[0]?.payroll_run_id).toBe(retry.run_id)
     expect(deductionLedger[0]?.payslip_line_id).toBeTruthy()
 
-    await runs.freeze(retry.run_id, CTX)
+    await runs.freeze(retry.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const { rows: runSlip } = await ownerPool().query<{
       net: string
       deductions: string

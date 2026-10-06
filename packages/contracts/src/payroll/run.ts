@@ -141,7 +141,12 @@ export const payrollRunPayslipsResponseSchema = z.strictObject({
 })
 export type PayrollRunPayslipsResponse = z.infer<typeof payrollRunPayslipsResponseSchema>
 
-/** `POST /payroll/runs/{id}/freeze` — the payment version only (spec §2.17). */
+/** `POST /payroll/runs/{id}/freeze` — lock the final payment version before settlement. */
+export const freezePayrollRunSchema = z.strictObject({
+  reason: z.string().trim().min(3).max(1000),
+})
+export type FreezePayrollRunInput = z.infer<typeof freezePayrollRunSchema>
+
 export const freezePayrollRunResponseSchema = z.strictObject({
   run_id: id,
   frozen: z.literal(true),

@@ -159,7 +159,7 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     await overrides.apply(proposed.id, ctx)
     // Corrections happen while the payment run is open. Settlement can read it only after
     // the explicit freeze transition (PD-656).
-    await createPayrollRunService().freeze(runA.run_id, ctx)
+    await createPayrollRunService().freeze(runA.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)
     const oldSettlement = await settlements.assemble(
       { period: P5_PERIOD_MAY, person_id: month.person.id },
       ctx,
@@ -174,7 +174,7 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
     expect(postApplyNet, 'apply re-derives the slip total before the next version').toBeTruthy()
     // Run B re-prices from the snapshot and re-applies the applied line override.
     const runB = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
-    await createPayrollRunService().freeze(runB.run_id, ctx)
+    await createPayrollRunService().freeze(runB.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)
     const { rows: rerunLines } = await ownerPool().query<{
       amount: string
       is_override: boolean
@@ -237,7 +237,7 @@ describe('p5 gate · the version diff and its closed reason vocabulary', () => {
         ctx,
       )
       latestRunId = next.run_id
-      await createPayrollRunService().freeze(latestRunId, ctx)
+      await createPayrollRunService().freeze(latestRunId, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)
       const { rows: reapplied } = await ownerPool().query<{ is_override: boolean; override_id: string | null }>(
         `SELECT l.is_override, l.override_id FROM payslip_line l
            JOIN payslip p ON p.id = l.payslip_id

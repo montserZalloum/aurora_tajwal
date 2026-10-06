@@ -289,7 +289,7 @@ Tier vocabulary as §2. "QA run step" cites the stage that exercised it (`B01…
 | Approvals (close chain, two-step, client approval) | **c** | `gates/p6/close-*`, `submit-enters-the-chain`; cases/m/m1..m4 | P6 browser; run-01 **C04** |
 | Negative net (BR-9e decisions) | **c** | PD-578 `DECISIONS.md:870`; `gates/p5/negative-net-decisions`, `applied-override-inv12-final-net`; `inv-12`; run-02 **D301-D304/D403/D404** 13 decisions recorded+applied, halt cleared (`journey-log.md:611-656,679-689`) | run-01 `verification` named it; run-02 **D3/D4** exercised it live (E2E-R02-009/012) |
 | Rerun / withdraw (a run, a close) | **c** | `gates/p5/run-reentrant-new-row`, `reopen-*`; PD-547 withdraw; `gates/e2/close-withdraw`; run-02 **D411** propose→withdraw→re-propose→approve (`journey-log.md:706-719`) | run-01 **C04**; run-01 verification; run-02 **D4** |
-| Month close (propose→approve, freeze, reopen) | **c** | `gates/p5/close-two-actors`, `frozen-payment-run-immutable`, `reopen-with-reason`; `p11.spec.tsx`; run-01 verification closed July; run-02 **D411/D412** closed May, snapshot frozen (`journey-log.md:706-719`) | P5 walk; run-01 **C04** (blocked); run-01 verification (closed); run-02 **D4** (closed) |
+| Month close (P-2 freeze → P-12 → P-10 → P-11 propose/approve, reopen) | **c** | `gates/p5/close-two-actors`, `frozen-payment-run-immutable`, `reopen-with-reason`; `p11.spec.tsx`; run-01 verification closed July; run-02 **D411/D412** closed May, snapshot frozen (`journey-log.md:706-719`) | P5 walk; run-01 **C04** (blocked); run-01 verification (closed); run-02 **D4** (closed) |
 | Post-close (frozen month, guards) | **c** | `gates/e2/closed-month-controls`, `gates/p5/override-apply-blocked-after-close`; run-01 C05 (never reached); run-01 verification found E2E-013/014/015/016; run-02 **D215/D307** post-close guards | run-01 **C05 BLOCKED**; run-01 verification; run-02 **D2/D3** |
 | Billing (lines, invoice, non-labor, credit notes, quotations, profitability) | **c(+d)** | `gates/p7` (37), `money/billing` (7), cases/k (6) | P7 walk (125/127 + 24/26) |
 | Reports (designer/runner, exceptions ledger, audit) | **(e)** (RP-1/2/3); **c** for RP-4 | `surfaces/reporting` stub; RP-4 has `rp4-audit-explorer.spec.tsx` + `gates/p0` audit; rules-engine run-02 **R2-002** exercised RP-4's rule picker (fixed `1c9bdb09`) | none for RP-1/2/3 (P8 not started); rules-engine run-02 for RP-4 |
@@ -408,7 +408,7 @@ Operationally dangerous ones, by domain:
 
 | ID | Finding | Severity | Operational effect | Status |
 |---|---|---|---|---|
-| E2E-009 | Propose accepts a month with no completed payment run; a `proposed` month has no withdraw/reject, so it is stuck | High P1 | Close recovery | fixed PD-547 (`DECISIONS.md:851`); `gates/e2/close-withdraw` |
+| E2E-009 | Propose accepts a month with no completed payment run; a `proposed` month has no withdraw/reject, so it is stuck | High P1 | Close recovery | base fix PD-547; current latest-frozen + settlement + disbursement gates PD-689…691 (`pf-freeze-decisions.md`) |
 | E2E-010 | P-4, employee portal and P-12 sum **every run version's slip** and open the oldest, halted one (E01 shows 5126.8434 vs 705.1250) | High P1 | Wrong net on payslip screens | fixed (`VERIFICATION-REPORT.md:62`) |
 | E2E-011 | Legacy hourly شفتات contracts were not migrated and cannot be amended | Medium P2 | Contract amend impossible for legacy rows | open (residual of E2E-006) |
 | E2E-012 | Orphaned `midnight_ph_choice` items stay open after the split disappears; T-1/T-4 stale until payroll reclassifies | Low P3 | Queue clutter / stale view | open |
@@ -461,7 +461,7 @@ The worktree `cc909cb0` (28 Sep, on `issues/gaps-merge`) is **well after** the b
 
 3. **E2E-008 P-11 label — report open vs code fixed.**
    *Report:* `REPORT.md:113` P-11 labels an SS halt «صافي سالب».
-   *Current code:* `app/src/pages/payroll/P11Close.tsx:132` "E2E-008: a halted slip's blocker names the slip's OWN halt reason"; `:250` "approve-close refuses 409 `no_payment_run` without a completed/frozen payment run". `api/src/money/payroll/close/support.ts:71,149` and `matrix.query.ts:31` implement the corrected mapping.
+   *Current code:* `app/src/pages/payroll/P11Close.tsx` names a halted slip's own halt reason; `periods.service.ts` requires the latest frozen run, settled positive slips, and current payment files before close. `api/src/money/payroll/close/support.ts` and `matrix.query.ts` implement the halted-slip mapping.
 
 4. **E2E-001 / E2E-003 — report open vs code fixed.**
    *Report:* `REPORT.md:112,115`.
@@ -469,7 +469,7 @@ The worktree `cc909cb0` (28 Sep, on `issues/gaps-merge`) is **well after** the b
 
 5. **Close proposed over a halted run (E2E-009) — a Run-01 *verification* gap not in `REPORT.md`'s issue set, now a decision.**
    *Report:* `REPORT.md:109-115` lists only E2E-001…008; the "stuck proposed month" defect surfaced in Run-01 verification on 26 Sep.
-   *Current code/decisions:* PD-547 (`docs/phases/DECISIONS.md:851`) — `proposeClose` now refuses with 409 `no_payment_run` and adds `POST /payroll/periods/{id}/withdraw-close`; `api/src/money/payroll/index.ts:921`, `gates/e2/close-withdraw.spec.ts`.
+   *Current code/decisions:* PD-547's completed-run precondition is superseded by PD-689…691: `proposeClose` now requires the latest run frozen and P-12/P-10 readiness (`run_not_frozen` before freeze), while `POST /payroll/periods/{id}/withdraw-close` remains; `api/src/money/payroll/close/periods.service.ts`, `gates/e2/close-withdraw.spec.ts`.
 
 6. **Corpus bucket (d): QA registers say 512, committed corpus reports say 0.**
    *Registers:* `qa/QA-MASTER.md:57` "Total … (d) **512**" (measured 17 Sep, before baseline); `qa/discovery/L6-debt-and-risk.md:226-239` "512 unresolved".

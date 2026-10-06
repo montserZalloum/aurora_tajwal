@@ -14,12 +14,11 @@ import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
  * E2E-009: a month proposed while its only payment run was halted could never leave
- * `proposed` — approve needs a completed/frozen payment run (409 `no_payment_run`), P-2's
+ * `proposed` — close requires the latest payment run to be frozen (`run_not_frozen`), P-2's
  * `start()` refuses any period that is not `open`/`reopened`, and reopen needs `closed`.
  *
- *   **Propose refuses it.** `proposeClose` now applies approval's own precondition: with no
- *   completed/frozen payment run it answers 409 `no_payment_run`, even after every halted-slip
- *   blocker has been overridden.
+ *   **Propose refuses it.** `proposeClose` requires an explicitly frozen latest payment run,
+ *   even after every halted-slip blocker has been overridden.
  *
  *   **A proposed month can go back.** `POST …/withdraw-close` (the proposer withdraws, or the
  *   approver sends it back) returns it to `open` — `reopened` when it had been reopened — with
@@ -58,7 +57,7 @@ async function seedProposedMonth(agent: Agent, key: string) {
   await seedPayrollRuleLayer()
   const org = await seedOrgFixture()
   const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
-  await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+  await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'frozen' })
   const proposed = await agent
     .post(`/api/payroll/periods/${period.id}/propose-close`)
     .set('Idempotency-Key', key)
@@ -90,7 +89,7 @@ describe('P-11 · a halted month cannot be proposed, and a proposed month can be
     await app?.close()
   })
 
-  it('propose refuses 409 no_payment_run when the only payment run is halted, even with its blockers overridden', async () => {
+  it('propose refuses a not-frozen latest run even after halted-slip blockers are overridden', async () => {
     const { period, slip } = await seedHaltedMonth()
 
     const override = await approver.agent
@@ -104,7 +103,10 @@ describe('P-11 · a halted month cannot be proposed, and a proposed month can be
       .set('Idempotency-Key', 'e2e-009-propose-halted')
       .send({})
     expect(proposed.status, proposed.text).toBe(409)
-    expect((proposed.body as ErrorEnvelope).details).toMatchObject({ reason: 'no_payment_run' })
+    expect((proposed.body as ErrorEnvelope).details).toMatchObject({
+      reason: 'run_not_frozen',
+      workflow: { state: 'run_not_frozen' },
+    })
     expect((await periodRow(period.id))?.status, 'nothing was written').toBe('open')
   })
 

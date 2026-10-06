@@ -9,6 +9,7 @@ import {
 } from '@tajwal/contracts'
 import type {
   FreezePayrollRunResponse,
+  FreezePayrollRunInput,
   PayrollRunPayslipsQuery,
   PayrollRunPayslipsResponse,
   PayslipListTotals,
@@ -968,8 +969,18 @@ export function createPayrollRunService() {
       return result
     },
 
-    async freeze(runId: string, ctx: WriteContext): Promise<FreezePayrollRunResponse> {
+    async freeze(runId: string, input: FreezePayrollRunInput, ctx: WriteContext): Promise<FreezePayrollRunResponse> {
       const scope = scopeFromWrite(ctx)
+      const reason = input.reason.trim()
+      if (reason.length < 3 || reason.length > 1000) {
+        throw new DomainError({
+          code: DOMAIN_ERROR_CODES.ValidationFailed,
+          status: 422,
+          messageAr: 'سبب تجميد نسخة الدفع مطلوب وواضح',
+          messageEn: 'a freeze reason between 3 and 1000 characters is required',
+          details: { field: 'reason' },
+        })
+      }
       await withTransaction(async (tx) => {
         const runQuery = scoped(
           {
@@ -1064,6 +1075,22 @@ export function createPayrollRunService() {
             details: { run_id: run.id },
           })
         }
+        await createAuditWriter().write({
+          actorId: ctx.actorId,
+          legalEntityId: run.legal_entity_id,
+          actorRole: ctx.actorRole,
+          realm: ctx.realm,
+          entityType: 'payroll_run',
+          entityId: run.id,
+          action: 'approve',
+          before: { status: 'completed', frozen: false },
+          after: { status: 'frozen', frozen: true },
+          reason,
+          reasonCodeId: null,
+          ip: ctx.ip ?? null,
+          station: ctx.station ?? null,
+          requestId: ctx.requestId,
+        })
       })
       // PD-656 makes a frozen payment version the settlement source. Re-run the finish
       // reaction now that this version is visible to the settlement selector.

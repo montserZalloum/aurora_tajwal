@@ -143,7 +143,8 @@ L1 §6.1 lists A-1…A-11, A-13…A-16, A-18, A-20 as having no in-app inbound l
 | P-9 cycles | P-2, P-12 | `cycles/service.ts` |
 | P-12 settlement | P-10 payment instruction | `settlement.service.ts:166-229` |
 | P-13 transfers | supersedes P-12 settlements → re-assembly | `transfers/support.ts:351-377` |
-| P-11 close | freezes P-2's payment run | `periods.service.ts:203-210` |
+| P-2 payroll run | freezes the selected final payment version before settlement | `payroll-run.controller.ts`, `run/service.ts` |
+| P-11 close | snapshots the already-frozen P-2 run after P-12 settlement and P-10 file readiness | `periods.service.ts` |
 | B-1 billing lines | B-2, B-4, B-5, B-6 | `0703` |
 | B-7 accepted quotation | writes the contract price list consumed by B-2 | `quotations/service.ts:197-210` |
 | C-1/C-2 approvals | B-2 via the billing client-approval gate | `invoice-client-approval.ts:22-113` |

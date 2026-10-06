@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ClassificationCoverageResponse, ClassificationRequestRow } from '@tajwal/contracts'
+import type { ClassificationCoverageResponse, ClassificationRequestRow, PayrollRunRow } from '@tajwal/contracts'
 import P11Close from '../../src/pages/payroll/P11Close'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { TESTIDS } from '../../src/testids'
@@ -95,6 +95,7 @@ function serveBase(options: {
   requestsStatus?: number
   permissions?: string[]
   classificationBlocker?: boolean
+  workflowStatus?: PayrollRunRow['status'] | null
 } = {}) {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, {
     body: {
@@ -157,7 +158,21 @@ function serveBase(options: {
   })
   serve('GET', /^\/api\/close-policies(\?.*)?$/, { body: { rows: [], total_row_count: 0 } })
   serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
-    body: { items: [], total_row_count: 0 },
+    body: {
+      items: [],
+      workflow: {
+        latest_payment_run_id: options.workflowStatus === null ? null : '01PAYMENTRUN0000000001',
+        latest_payment_run_status: options.workflowStatus === undefined ? 'frozen' : options.workflowStatus,
+        unsettled_slip_count: 0,
+        unready_instruction_count: 0,
+        state: options.workflowStatus === null
+          ? 'missing_run'
+          : options.workflowStatus === 'frozen'
+            ? 'ready'
+            : 'run_not_frozen',
+        ready: options.workflowStatus === 'frozen' || options.workflowStatus === undefined,
+      },
+    },
   })
 }
 
@@ -522,22 +537,45 @@ describe('P-11 names the halt and the payment-run precondition (E2E-008)', () =>
     expect(grid?.getAttribute('href')).toBe('/attendance/monthly-grid')
   })
 
-  it('keeps the checklist red after every blocker is overridden while the payment run is halted', async () => {
+  it('keeps close actions disabled while settlement or disbursement readiness is pending', async () => {
     serveBase({ coverage: coverage('complete') })
+    serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+      body: {
+        items: [],
+        workflow: {
+          latest_payment_run_id: '01PAYMENTRUN0000000001',
+          latest_payment_run_status: 'frozen',
+          unsettled_slip_count: 1,
+          unready_instruction_count: 0,
+          state: 'settlement_pending',
+          ready: false,
+        },
+      },
+    })
+    mount()
+
+    const gate = await waitFor(() => screen.getByTestId(TESTIDS.p11.workflowGate))
+    expect(gate.textContent).toContain('أكمل P-12')
+    expect((screen.getByRole('button', { name: 'اقتراح الإقفال' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'اعتماد الإقفال' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('keeps the checklist red after every blocker is overridden while the payment run is halted', async () => {
+    serveBase({ coverage: coverage('complete'), workflowStatus: 'halted' })
     servePeriod('halted')
     mount()
     await waitFor(() => expect(document.body.textContent).toContain('البنود الحاجبة للإقفال — 0 بند'))
     const line = screen.getByTestId(TESTIDS.p11.paymentRunReadiness)
-    expect(line.textContent).toContain('نسخة الدفع غير مكتملة (محجوب)')
-    expect(line.textContent).toContain('التجاوز لا يُكملها')
+    expect(line.textContent).toContain('غير مجمّدة (محجوب)')
+    expect(line.textContent).toContain('جمّدها من P-2 قبل P-12')
   })
 
   it.each([
-    [null, 'لا نسخة دفع لهذه الفترة بعد'],
-    ['completed', 'نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد'],
-    ['frozen', 'نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد'],
+    [null, 'لا توجد نسخة دفع لهذه الفترة'],
+    ['completed', 'غير مجمّدة'],
+    ['frozen', 'مجمّدة'],
   ] as const)('reads payment_run_status %s as «%s»', async (status, expected) => {
-    serveBase({ coverage: coverage('complete') })
+    serveBase({ coverage: coverage('complete'), workflowStatus: status })
     servePeriod(status)
     mount()
     await waitFor(() => expect(screen.getByTestId(TESTIDS.p11.paymentRunReadiness).textContent).toContain(expected))

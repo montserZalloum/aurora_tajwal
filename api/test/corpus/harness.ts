@@ -1999,7 +1999,7 @@ export async function loadExceptions(
     const settleCtx: HarnessWriteContext = { ...HARNESS_CTX, legalEntityId: entity.id }
     let frozen = false
     try {
-      await runService.freeze(run.runId, settleCtx)
+      await runService.freeze(run.runId, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, settleCtx)
       frozen = true
     } catch (error) {
       const { rows: statusRows } = await ownerPool().query<{

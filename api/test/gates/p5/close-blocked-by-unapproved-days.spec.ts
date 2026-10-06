@@ -128,7 +128,7 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
     expect((overridden as DomainError).status).toBe(409)
 
     // (b) the payment run's freeze refuses with the same entry.
-    const frozen = await refusalOf(() => createPayrollRunService().freeze(run.id, ctx))
+    const frozen = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
     expect(unapprovedEntry(frozen)).toMatchObject({ day_count: 1 })
 
     // Approval clears it only after signing and completing the real client chain.

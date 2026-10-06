@@ -13,7 +13,6 @@ import {
   type AccountingPeriodStatus,
   type AuditAction,
   type PayrollPeriodRow,
-  type PayrollRunStatus,
   type PayslipHaltReason,
   type CloseBlockerKind,
   type UnapprovedDay,
@@ -236,9 +235,7 @@ function UnapprovedDaysList({
   )
 }
 
-/** A payment run approve-close can freeze (`latestPaymentRun`, `close/support.ts`). */
-const PAYMENT_RUN_READY: ReadonlySet<PayrollRunStatus> = new Set(['completed', 'frozen'])
-
+/** The latest payment run status shown beside the period's queue readiness. */
 function periodKey(row: PayrollPeriodRow): string {
   return `${row.department_id}::${row.year_month}`
 }
@@ -345,14 +342,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const targetDay = policy?.target_day_of_month ?? selectedRow?.target_day ?? null
   const closeBlockerItems = blockersQuery.data?.items ?? []
+  const closeWorkflow = blockersQuery.data?.workflow ?? null
+  const closePrerequisitesReady = closeWorkflow?.ready === true && closeBlockerItems.length === 0
   const approvalBlocker = closeBlockerItems.find((item) => item.kind === 'unapproved_days')
   const noChainDays = approvalBlocker?.days?.filter((day) => day.reason === 'no_chain') ?? []
   const noChainDayCount = approvalBlocker?.reason_counts?.no_chain ?? noChainDays.length
   const noChainSummaryDays = noChainDays.slice(0, 3)
-  // E2E-008: approve-close refuses 409 `no_payment_run` without a completed/frozen payment
-  // run — overrides cannot make a halted run complete, so the checklist must say so itself.
-  const paymentRunStatus = selectedRow?.payment_run_status ?? null
-  const paymentRunReady = paymentRunStatus !== null && PAYMENT_RUN_READY.has(paymentRunStatus)
+  // PD-689…691: this is a frozen run version plus completed settlement/disbursement, not
+  // a month-close side effect. The server rechecks this workflow before both close steps.
+  const paymentRunStatus = closeWorkflow?.latest_payment_run_status ?? null
+  const paymentRunReady = paymentRunStatus === 'frozen'
 
   const propose = useProposeClosePeriod()
   const approve = useApproveClosePeriod()
@@ -368,7 +367,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const overrideNoteTrimmed = overrideNote.trim()
   const overrideReady = overrideReasonCode !== '' || overrideNoteTrimmed.length >= 3
   const auditRows = auditQuery.data?.rows ?? []
-  const paymentRun = (runsQuery.data?.rows ?? []).find((run) => run.version_kind === 'payment' && run.frozen)
+  const paymentRun = closeWorkflow?.latest_payment_run_id
+    ? (runsQuery.data?.rows ?? []).find((run) => run.id === closeWorkflow.latest_payment_run_id) ?? null
+    : null
   const paymentRunPeriod = paymentRun?.year_month
     ?? (paymentRun?.period_start
       ? `${fmtDate(paymentRun.period_start)}–${paymentRun.period_end ? fmtDate(paymentRun.period_end) : 'مفتوحة'}`
@@ -717,10 +718,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <span className="flex items-center gap-1.5">
                 {paymentRunReady ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
                 {paymentRunReady
-                  ? 'نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد'
+                  ? 'أحدث نسخة دفع مجمّدة — التسوية والصرف يسبقان إقفال الشهر'
                   : paymentRunStatus === null
-                    ? 'لا نسخة دفع لهذه الفترة بعد — لا يمكن اعتماد الإقفال قبل تشغيل نسخة الدفع'
-                    : `نسخة الدفع غير مكتملة (${PAYROLL_RUN_STATUS_LABEL_AR[paymentRunStatus]}) — لا يمكن اعتماد الإقفال حتى تكتمل؛ التجاوز لا يُكملها`}
+                    ? 'لا توجد نسخة دفع لهذه الفترة — شغّلها ثم جمّد نسختها النهائية من P-2'
+                    : `أحدث نسخة دفع غير مجمّدة (${PAYROLL_RUN_STATUS_LABEL_AR[paymentRunStatus]}) — جمّدها من P-2 قبل P-12`}
               </span>
               <RefTag>§2.17</RefTag>
             </div>
@@ -919,13 +920,33 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Card>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <Button data-testid={TESTIDS.p11.propose} variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || propose.isPending || proposeDisabledByRole} onClick={submitPropose}>اقتراح الإقفال</Button>
-            <Button data-testid={TESTIDS.p11.approve} variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || approve.isPending || approveDisabledByRole} onClick={submitApprove}>اعتماد الإقفال</Button>
+            <Button data-testid={TESTIDS.p11.propose} variant="primary" icon={<Send className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || !closePrerequisitesReady || propose.isPending || proposeDisabledByRole} onClick={submitPropose}>اقتراح الإقفال</Button>
+            <Button data-testid={TESTIDS.p11.approve} variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={!periodId || status === 'closed' || !closePrerequisitesReady || approve.isPending || approveDisabledByRole} onClick={submitApprove}>اعتماد الإقفال</Button>
             {status === 'proposed' && (
               <Button data-testid={TESTIDS.p11.withdraw} variant="secondary" icon={<Undo2 className="w-3.5 h-3.5" />} disabled={!periodId || !canWithdraw} onClick={() => setWithdrawOpen(true)}>سحب الاقتراح</Button>
             )}
             <Button data-testid={TESTIDS.p11.reopen} variant="danger" icon={<LockOpen className="w-3.5 h-3.5" />} disabled={!periodId} onClick={() => setReopenOpen(true)}>إعادة الفتح</Button>
           </div>
+
+          <Callout
+            data-testid={TESTIDS.p11.workflowGate}
+            tone={closePrerequisitesReady ? 'emerald' : 'amber'}
+            className="shrink-0"
+            icon={closePrerequisitesReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+            title={closePrerequisitesReady ? 'اكتملت خطوات الصرف — يمكن إقفال الشهر' : 'الإقفال ينتظر اكتمال الصرف'}
+          >
+            {!closeWorkflow ? 'جارٍ قراءة الجاهزية أو تعذّر تحميلها؛ سيبقى الاقتراح والاعتماد معطّلين حتى تصل قراءة مؤكدة.' : closeWorkflow.state === 'missing_run' ? (
+              <>ابدأ نسخة الدفع النهائية في <Link className="font-semibold underline" to="/payroll/run">P-2</Link> ثم جمّدها بسبب موثّق.</>
+            ) : closeWorkflow.state === 'run_not_frozen' ? (
+              <>جمّد أحدث نسخة دفع بسبب موثّق في <Link className="font-semibold underline" to="/payroll/run">P-2</Link>، ثم اعتمد التسويات في <Link className="font-semibold underline" to="/payroll/settlement-assembly">P-12</Link>.</>
+            ) : closeWorkflow.state === 'settlement_pending' ? (
+              <><Num value={closeWorkflow.unsettled_slip_count} kind="int" /> قسيمة موجبة بانتظار التسوية. أكمل P-12، ثم أنشئ ملفات الصرف في <Link className="font-semibold underline" to="/payroll/disbursement">P-10</Link>.</>
+            ) : closeWorkflow.state === 'disbursement_pending' ? (
+              <><Num value={closeWorkflow.unready_instruction_count} kind="int" /> تعليمة لا يغطيها ملف صرف حالي. أكمل إنشاء الملفات في <Link className="font-semibold underline" to="/payroll/disbursement">P-10</Link> قبل إقفال الشهر.</>
+            ) : closeBlockerItems.length > 0 ? (
+              <>الصرف جاهز، لكن بقيت <Num value={closeBlockerItems.length} kind="int" /> بنود حاجبة ظاهرة أدناه؛ عالجها أو استخدم مسار التجاوز المسبَّب قبل الإقفال.</>
+            ) : 'الترتيب: P-2 تجميد النسخة النهائية ← P-12 التسوية ← P-10 ملفات الصرف ← P-11 إقفال الشهر.'}
+          </Callout>
 
           {sameActor && (
             <Callout tone="red" className="shrink-0" icon={<ShieldAlert className="w-3.5 h-3.5" />} title="مرفوض — فصل الصلاحيات (§7.3)">
@@ -936,18 +957,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Callout tone="red" className="shrink-0" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر اعتماد الإقفال">{approve.error.messageAr}</Callout>
           )}
 
-          <Card className="shrink-0" title="النسخة المجمَّدة عند الإقفال" icon={<Archive className="w-3.5 h-3.5" />} refId="§5.5.9" bodyClass="p-3">
+          <Card className="shrink-0" title="نسخة الدفع المحددة قبل الإقفال" icon={<Archive className="w-3.5 h-3.5" />} refId="PD-689 · §2.17" bodyClass="p-3">
             {paymentRun ? (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
-                <div><div className="micro">نسخة الصرف المجمَّدة</div><span className="text-xs font-bold">{paymentRunPeriod} · {PAYROLL_RUN_STATUS_LABEL_AR[paymentRun.status]}</span></div>
+                <div><div className="micro">نسخة الدفع المختارة</div><span className="text-xs font-bold">{paymentRunPeriod} · {PAYROLL_RUN_STATUS_LABEL_AR[paymentRun.status]}</span></div>
                 <div><div className="micro">نوع النسخة</div><span className="text-xs font-bold">{PAYROLL_VERSION_KIND_AR[paymentRun.version_kind]}</span></div>
                 <div><div className="micro">التسلسل</div><Num value={paymentRun.sequence} kind="int" bold className="text-sm" /></div>
                 <div><div className="micro">إصدار مجموعة القواعد</div><Num value={paymentRun.rule_set_version} kind="int" bold className="text-sm" /></div>
               </div>
             ) : (
-              <p className="text-[11px] text-slate-500">لا نسخة صرف مجمَّدة بعد — تُقرأ من GET /payroll/runs?period= بعد الإقفال.</p>
+              <p className="text-[11px] text-slate-500">{paymentRunStatus === 'frozen' ? 'النسخة مجمّدة قبل الإقفال؛ الشهر يبقى مفتوحاً حتى اكتمال P-12 وP-10.' : 'لا توجد نسخة دفع نهائية مجمّدة لهذه الفترة بعد.'}</p>
             )}
-            <p className="text-[10px] text-slate-500 mt-2">المجمَّد: نسخة الصرف، عدد الموظفين، الصافي، وحالة الطوابير — أي تعديل لاحق يمر عبر فروقات أو إعادة فتح مسبَّبة، لا تحريراً مباشراً (PD-374).</p>
+            <p className="text-[10px] text-slate-500 mt-2">التجميد يقفل نسخة الدفع المختارة قبل التسوية، ولا يقفل الشهر. التصحيح يبدأ بنسخة تشغيل جديدة مع بقاء النسخة المجمّدة كما هي؛ إقفال الشهر يأتي بعد التسوية وملفات الصرف (PD-689).</p>
           </Card>
 
           <Card className="shrink-0" title="سجل الحالة (من سجل التدقيق)" icon={<History className="w-3.5 h-3.5" />} refId="GET /audit" bodyClass="p-3" footer={(

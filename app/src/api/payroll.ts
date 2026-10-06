@@ -8,6 +8,7 @@ import {
 import type {
   AssembledPayslipResponse,
   FreezePayrollRunResponse,
+  FreezePayrollRunInput,
   PayrollPeriodsQuery as ContractPayrollPeriodsQuery,
   PayrollPeriodRow,
   PayrollRunDiffResponse,
@@ -380,12 +381,12 @@ export function useStartPayrollRun(): UseMutationResult<
 export function useFreezePayrollRun(): UseMutationResult<
   FreezePayrollRunResponse,
   ApiError,
-  string
+  { id: string; body: FreezePayrollRunInput }
 > {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (id: string) => api.post<FreezePayrollRunResponse>(`/payroll/runs/${id}/freeze`),
+      mutationFn: ({ id, body }) => api.post<FreezePayrollRunResponse>(`/payroll/runs/${id}/freeze`, body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: KEYS.all() })
       },

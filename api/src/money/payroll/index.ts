@@ -26,6 +26,7 @@ import type {
   DisburseAdvanceInput,
   EosAccrualResponse,
   EosQuery,
+  FreezePayrollRunInput,
   FreezePayrollRunResponse,
   IncomeTaxBracketRow,
   InternalTransferPreviewResponse,
@@ -215,7 +216,7 @@ export interface PayrollRunService {
     runId: string,
     query: PayrollRunPayslipsQuery,
   ): Promise<PayrollRunPayslipsResponse>
-  freeze(runId: string, ctx: WriteContext): Promise<FreezePayrollRunResponse>
+  freeze(runId: string, input: FreezePayrollRunInput, ctx: WriteContext): Promise<FreezePayrollRunResponse>
 }
 
 /** T05 — the pg-boss payload of an asynchronous payroll run (spec §2.1). */

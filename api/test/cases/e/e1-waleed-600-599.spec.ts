@@ -92,7 +92,7 @@ describe('E1 · Waleed, monthly 600 — the §4.5 golden', () => {
       { accounting_period_id: period.id, version_kind: 'payment' },
       CTX,
     )
-    await createPayrollRunService().freeze(run.run_id, CTX)
+    await createPayrollRunService().freeze(run.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
 
     const { rows: slips } = await ownerPool().query<{ id: string }>(
       `SELECT id FROM payslip WHERE payroll_run_id = $1 AND person_id = $2`,

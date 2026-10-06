@@ -13,11 +13,12 @@ import { DataTable, type Col, RowCount } from '../../ui/DataTable'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Num, Code } from '../../ui/Num'
 import { Button } from '../../ui/Button'
-import type { AssembledPayslipResponse, PayslipRow, PersonListRow, SettlementRow, SettlementStatus } from '@tajwal/contracts'
+import type { AssembledPayslipResponse, PayrollRunRow, PayslipRow, PersonListRow, SettlementRow, SettlementStatus } from '@tajwal/contracts'
 import { api, type ApiError } from '../../api/client'
 import { useAmbientClient } from '../../api/query-plumbing'
 import { useAssembleSettlement, useSettleSettlement } from '../../api/disbursement'
 import { usePayCycleHalves, usePayCycles } from '../../api/cycles'
+import { usePayrollRuns } from '../../api/payroll'
 import { currentPeriod } from '../../lib/business-date'
 import { fmtDate, fmtDateTime } from '../../lib/format'
 import type { ScreenDef } from '../../nav/screens'
@@ -139,6 +140,49 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const assembled = bootstrap.data?.assembled ?? null
   const cyclesQuery = usePayCycles(OPTION_PAGE)
   const cycles = cyclesQuery.data?.rows ?? []
+  const runReadinessQuery = usePayrollRuns(
+    cycleId
+      ? { cycle: cycleId, page: 1, limit: 100 }
+      : { period, page: 1, limit: 100 },
+  )
+  const latestPaymentByScope = new Map<string, PayrollRunRow>()
+  for (const run of runReadinessQuery.data?.rows ?? []) {
+    if (run.version_kind !== 'payment' || run.status === 'failed') continue
+    const scope = cycleId
+      ? run.accounting_period_id ?? run.pay_cycle_id ?? run.id
+      : run.accounting_period_id ?? run.id
+    const previous = latestPaymentByScope.get(scope)
+    if (!previous || previous.sequence < run.sequence) latestPaymentByScope.set(scope, run)
+  }
+  const latestPaymentRuns = [...latestPaymentByScope.values()]
+  const runById = new Map((runReadinessQuery.data?.rows ?? []).map((run) => [run.id, run] as const))
+  // The month may contain many departments. Gate this person only on the latest payment
+  // runs for the accounting periods that actually produced their current slips.
+  const personPeriodIds = new Set(
+    (assembled?.slips ?? [])
+      .map((slip) => runById.get(slip.payroll_run_id)?.accounting_period_id)
+      .filter((id): id is string => !!id),
+  )
+  const relevantLatestPaymentRuns = cycleId
+    ? latestPaymentRuns.filter((run) => run.pay_cycle_id === cycleId)
+    : latestPaymentRuns.filter((run) => !!run.accounting_period_id && personPeriodIds.has(run.accounting_period_id))
+  const runReadinessReady = runReadinessQuery.isSuccess
+    && !runReadinessQuery.truncated
+    && relevantLatestPaymentRuns.length > 0
+    && relevantLatestPaymentRuns.every((run) => run.status === 'frozen')
+  const runReadinessMessage = runReadinessQuery.isPending
+    ? 'جارٍ التحقق من نسخة الدفع للفترة.'
+    : runReadinessQuery.isError
+      ? 'تعذّر التحقق من حالة نسخة الدفع. أعد تحميل الصفحة قبل التسوية.'
+      : runReadinessQuery.truncated
+        ? 'تعذّر التحقق من جميع نسخ الدفع. راجع تشغيل الرواتب في P-2 قبل التسوية.'
+      : (assembled?.slips.length ?? 0) === 0
+          ? 'لا توجد قسائم للشخص المختار في هذه الفترة.'
+          : relevantLatestPaymentRuns.length === 0
+            ? 'لا توجد نسخة دفع حديثة لقسائم الشخص المختار. راجع P-2 قبل التسوية.'
+          : runReadinessReady
+            ? 'أحدث نسخة دفع مجمّدة. اعتمد التسويات هنا، ثم جهّز ملفات الدفع في P-10، وبعدها اقترح الإقفال في P-11.'
+            : 'أكمل أحدث تشغيل دفع في P-2 ثم جمّده قبل تجميع التسويات.'
   // The halves the chosen cycle aggregates (BR-19, §2.14) — shown on the settlement card.
   const cycleHalvesQuery = usePayCycleHalves(cycleId || null)
   const assemble = useAssembleSettlement()
@@ -225,7 +269,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           data-testid={TESTIDS.p12.assemble}
           variant="primary"
           icon={<Combine className="w-3.5 h-3.5" />}
-          disabled={!period || assemble.isPending}
+          disabled={!period || assemble.isPending || !runReadinessReady}
           onClick={submitAssemble}
         >
           تجميع قسائم الشخص
@@ -235,6 +279,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Callout className="shrink-0" tone="blue" icon={<Split className="w-4 h-4" />} title="P-12 ≠ P-7" right={<RefTag>§5.5.8</RefTag>}>
         <b>P-7 «التسويات»</b> يدير بنود التسوية الفردية (فروقات، تصحيحات، مكافآت) على مستوى القسيمة الواحدة.
         <b> P-12 «تجميع التسوية»</b> يجمّع <i>كل</i> قسائم الشخص — أنصاف دورة التواريخ الحرة والعقود المتزامنة معاً — في كيان تسوية واحد، بتعليمة صرف واحدة وقطع واحد. الشاشتان مختلفتان بالتصميم، لا بالتسمية فقط.
+      </Callout>
+      <Callout
+        data-testid={TESTIDS.p12.runReadiness}
+        className="shrink-0"
+        tone={runReadinessReady ? 'emerald' : 'amber'}
+        icon={runReadinessReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+        title={runReadinessReady ? 'جاهز للتسوية' : 'التسوية بانتظار تجميد نسخة الدفع'}
+      >
+        {runReadinessMessage}
       </Callout>
 
       {error && (
@@ -315,7 +368,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         bodyClass="p-3"
         actions={
           settlement && settlement.status !== 'settled' ? (
-            <Button data-testid={TESTIDS.p12.settle} variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={settle.isPending} onClick={submitSettle}>
+            <Button data-testid={TESTIDS.p12.settle} variant="success" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={settle.isPending || !runReadinessReady} onClick={submitSettle}>
               اعتماد تعليمة الصرف
             </Button>
           ) : undefined

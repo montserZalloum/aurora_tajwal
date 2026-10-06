@@ -26,6 +26,7 @@ import { createPayrollSettingsService as createSettingsService } from './close/s
  */
 
 export { createAccountingPeriodLock } from './close/lock.js'
+export { closeWorkflowReadiness } from './close/periods.service.js'
 
 export function createAccountingPeriodService(): AccountingPeriodService {
   return createPeriodService()

@@ -2,15 +2,15 @@
 
 ## What is this screen?
 
-two-step close per department × month (propose → approve), blocking items by kind+owner, classification readiness, the frozen payment snapshot, reopen with reason, override a blocker, and the period's audit timeline.
+two-step close per department × month (propose → approve), workflow readiness for the already-frozen payment run, settled slips and current disbursement files, blocking items by kind+owner, reopen with reason, override a blocker, and the period's audit timeline.
 
 ## Why would I open it?
 
-Freeze an approved department-month payment snapshot.
+Close a department-month after P-2 freezes the final run, P-12 settles it, and P-10 prepares the payment files.
 
 ## What must exist before I use it?
 
-Accounting period, completed payment run, no open blockers, classification coverage.
+Accounting period, frozen latest payment run, settled positive slips, current payment files, no open blockers, classification coverage.
 
 ## What do I do here?
 
@@ -18,15 +18,15 @@ Propose, withdraw, approve or reopen with required reasons/roles.
 
 ## What changes after I use it?
 
-Approved close locks the month and freezes its run.
+Approved close locks the month and snapshots its already-frozen run.
 
 ## What normally comes before?
 
-[[P-2 - Payroll run]], [[P-10 - Disbursement]], [[T-7 - Review queue]]
+[[P-2 - Payroll run]], [[P-12 - Settlement assembly]], [[P-10 - Disbursement]], [[T-7 - Review queue]]
 
 ## What normally comes after?
 
-[[P-7 - Settlements & differences]], [[B-1 - Billing lines]]
+[[B-1 - Billing lines]]
 
 ## Common confusion
 

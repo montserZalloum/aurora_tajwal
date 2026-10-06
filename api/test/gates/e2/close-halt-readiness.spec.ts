@@ -17,9 +17,9 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *   kind `negative_net` (`HALT_QUEUE_KIND`'s fallback), so P-11 read «صافي سالب». The item
  *   now carries the slip's own `halt_reason`.
  *
- *   **The payment run.** Approve-close refuses 409 `no_payment_run` without a completed or
- *   frozen payment run, and an override cannot make a halted run complete. The matrix row
- *   now serves `payment_run_status` so the checklist shows that precondition.
+ *   **The payment run.** Close requires the latest non-failed payment run to be explicitly
+ *   frozen; an override cannot make a halted run ready. The matrix shows its latest status,
+ *   while the dedicated close-readiness read provides the freeze and settlement gates.
  */
 
 async function seedHaltedMonth() {
@@ -78,14 +78,14 @@ describe('P-11 · the close names the halt and the payment-run precondition (E2E
     expect(item?.['halt_reason']).toBe('ss_pot_missing')
   })
 
-  it('the matrix row reports the halted payment run, then the completed one approve would freeze', async () => {
+  it('the matrix row reports the latest payment run status for the explicit freeze gate', async () => {
     const { org, period } = await seedHaltedMonth()
     expect((await matrixRow(org.openDepartmentId))?.['payment_run_status']).toBe('halted')
 
-    // A later halted rerun does not hide an earlier completed run: approve would freeze it.
+    // The latest run controls the gate; an earlier completed version cannot bypass it.
     await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed', sequence: 2 })
     await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'halted', sequence: 3 })
-    expect((await matrixRow(org.openDepartmentId))?.['payment_run_status']).toBe('completed')
+    expect((await matrixRow(org.openDepartmentId))?.['payment_run_status']).toBe('halted')
   })
 
   it('a period with no payment run reports null', async () => {

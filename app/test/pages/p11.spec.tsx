@@ -183,6 +183,19 @@ function serveBase() {
     },
   })
   serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, { body: { rows: [SNAPSHOT_RUN], total_row_count: 1 } })
+  serve('GET', new RegExp(`^/api/payroll/periods/${PERIOD_ID}/close-blockers$`), {
+    body: {
+      items: [],
+      workflow: {
+        latest_payment_run_id: SNAPSHOT_RUN_ID,
+        latest_payment_run_status: 'frozen',
+        unsettled_slip_count: 0,
+        unready_instruction_count: 0,
+        state: 'ready',
+        ready: true,
+      },
+    },
+  })
   serve('GET', /^\/api\/audit(\?.*)?$/, { body: { rows: AUDIT_ROWS, total_row_count: AUDIT_ROWS.length, totals: {} } })
   serve('GET', /^\/api\/roles(\?.*)?$/, { body: { rows: [{ id: 'ROLE-ENG', code: OWNER_ROLE_CODE, name_ar: OWNER_ROLE_NAME }], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/users(\?.*)?$/, { body: { rows: [{ id: 'USER-1', display_name: 'مستخدم الاقتراح' }, { id: 'USER-2', display_name: AUDIT_ACTOR_NAME }], total_row_count: 2, totals: {} } })

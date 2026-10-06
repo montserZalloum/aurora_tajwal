@@ -34,9 +34,9 @@ These are dependency paths, not a required click order. A screen shown after ano
 
 ## 6. Pay, disburse and close
 
-**Why:** convert reviewed attendance into pay, settle it and freeze the month. **Start:** open/reopened period, active system rules and complete classification by default. **End:** a completed payment run, settled net payable, payment instructions and approved close.
+**Why:** convert reviewed attendance into pay, settle it and close the month after disbursement is ready. **Start:** open/reopened period, active system rules and complete classification by default. **End:** frozen final payment run, settled net payable, current payment file(s) and approved close.
 
-**Sequence:** [[P-1 - Monthly cycle dashboard]] → [[P-2 - Payroll run]] → [[P-3 - Version comparison]] → [[P-4 - Payslip]] → [[P-7 - Settlements & differences]] → [[P-12 - Settlement assembly]] → [[P-10 - Disbursement]] → [[P-11 - Period close]]. [[Payroll Run]] → [[Payroll Override]] / [[Negative Net]] review → [[Settlement]] → [[Payment Instruction]] → [[Month Close]]. P-2 has audit → post-audit → payment versions; a guarded classification override requires separate permission and reason. P-11 proposes then a different actor approves. Closed-month differences route to later-period P-7, or a reasoned reopen at P-11; do not teach direct closed-month editing. See WF-29–30 and WF-49–52.
+**Sequence:** [[P-1 - Monthly cycle dashboard]] → [[P-2 - Payroll run]] payment version → freeze with reason → [[P-12 - Settlement assembly]] → [[P-10 - Disbursement]] → [[P-11 - Period close]]. Use P-3 and P-4 to review versions and payslips as needed. [[Payroll Run]] → [[Payroll Override]] / [[Negative Net]] review → freeze the selected version → [[Settlement]] → [[Payment Instruction]] → [[Month Close]]. P-2 has audit → post-audit → payment versions; a guarded classification override requires separate permission and reason. P-11 proposes then a different actor approves and snapshots the frozen run. Closed-month differences route to later-period P-7, or a reasoned reopen at P-11; do not teach direct closed-month editing. See WF-29–30 and WF-49–52.
 
 ## 7. Bill the client and correct invoices
 

@@ -50,11 +50,7 @@ export const payrollPeriodRowSchema = z.strictObject({
   target_day: z.int().min(1).max(28).nullable(),
   days_late: z.int().nonnegative(),
   alert: z.boolean(),
-  /**
-   * E2E-008: approve-close freezes a `completed`/`frozen` payment run and refuses 409
-   * `no_payment_run` without one. This is the status of that run when one exists, else the
-   * latest payment run's status (e.g. `halted`), else null (no payment run yet).
-   */
+  /** The latest payment run's status before the separate freeze / settlement / close workflow. */
   payment_run_status: payrollRunStatus.nullable().optional(),
 })
 export type PayrollPeriodRow = z.infer<typeof payrollPeriodRowSchema>
@@ -214,6 +210,20 @@ export const blockingItemsSchema = z.strictObject({
   ),
 })
 export type BlockingItems = z.infer<typeof blockingItemsSchema>
+
+/**
+ * P-11 readiness beyond queue blockers: the latest payment run must be frozen, every
+ * positive payable slip settled, and each resulting instruction present in a current file.
+ */
+export const closeWorkflowReadinessSchema = z.strictObject({
+  latest_payment_run_id: id.nullable(),
+  latest_payment_run_status: payrollRunStatus.nullable(),
+  unsettled_slip_count: z.int().nonnegative(),
+  unready_instruction_count: z.int().nonnegative(),
+  state: z.enum(['missing_run', 'run_not_frozen', 'settlement_pending', 'disbursement_pending', 'ready']),
+  ready: z.boolean(),
+})
+export type CloseWorkflowReadiness = z.infer<typeof closeWorkflowReadinessSchema>
 
 /** 409 detail when the approver is the proposer (§7.3 segregation). */
 export const sameActorSchema = z.strictObject({

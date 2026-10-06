@@ -24,7 +24,7 @@ import {
  * the payroll accountant *proposes* the close, finance/HR *approves* it, and **the approver
  * is never the proposer** — `accounting_period_segregation` (`0502:53-54`) is the schema half
  * (green today), `SameActor` (`errors.ts:490-500`) the service half. Approval freezes the
- * payment-version run as `snapshot_run_id` (`0502:74-76`, `spec.md:604`).
+ * already-frozen payment-version run as `snapshot_run_id` (`0502:74-76`, spec §2.17).
  *
  * ## §2.5 A — the checks this file answers
  *
@@ -61,15 +61,15 @@ describe('p5 gate · close two actors', () => {
     await app?.close()
   })
 
-  it('propose-close then approve-close by the SAME actor answers 409 SameActor (RED: route unregistered)', async () => {
+  it('propose-close then approve-close by the SAME actor answers 409 SameActor', async () => {
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
-    // E2E-009: propose refuses a month with no completed payment run.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    // A final run is explicitly frozen in P-2 before close can be proposed.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'frozen' })
     const { agent } = await app.asStaff()
 
     const proposed = await agent
@@ -87,7 +87,7 @@ describe('p5 gate · close two actors', () => {
     expect(envelope.code, 'errors.ts:490-500').toBe('SameActor')
   })
 
-  it('approve-close by a DIFFERENT actor closes the period, snapshots the payment run and freezes it (RED: route unregistered)', async () => {
+  it('approve-close by a DIFFERENT actor closes the period and snapshots the already-frozen payment run', async () => {
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({
@@ -97,7 +97,7 @@ describe('p5 gate · close two actors', () => {
     const run = await seedPayrollRunFixture({
       accountingPeriodId: period.id,
       versionKind: 'payment',
-      status: 'completed',
+      status: 'frozen',
     })
     const proposer = await app.asStaff()
     const approver = await app.asStaff()
@@ -125,7 +125,7 @@ describe('p5 gate · close two actors', () => {
       `SELECT frozen FROM payroll_run WHERE id = $1`,
       [run.id],
     )
-    expect(runs[0]?.frozen, 'approval freezes the payment run (FR-PAY-9)').toBe(true)
+    expect(runs[0]?.frozen, 'close preserves the run frozen earlier in P-2').toBe(true)
   })
 
   it('schema half — accounting_period_segregation refuses proposer = approver (green today)', async () => {

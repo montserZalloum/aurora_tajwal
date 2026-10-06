@@ -510,6 +510,8 @@ export const TESTIDS = {
     negativeNetPropose: 'p2-negative-net-propose', negativeNetRerun: 'p2-negative-net-rerun',
     overlapRefusal: 'p2-overlap-refusal',
     negativeNetDecisionStale: 'p2-negative-net-decision-stale',
+    freeze: 'p2-freeze', freezeStatus: 'p2-freeze-status', freezeDialog: 'dialog-p2-freeze',
+    freezeReason: 'p2-freeze-reason', confirmFreeze: 'p2-confirm-freeze', cancelFreeze: 'p2-cancel-freeze',
   },
   p3: {
     beforeVersion: 'p3-before-version', afterVersion: 'p3-after-version', row: 'p3-row', cell: 'p3-cell',
@@ -573,7 +575,7 @@ export const TESTIDS = {
     channelField: (field: string) => `p10-channel-${field}`, saveChannel: 'p10-save-channel', cancelChannel: 'p10-cancel-channel', error: 'p10-error',
     exportFile: 'p10-download', transmitFile: 'p10-transmit-file', recall: 'p10-recall',
     voidFile: 'p10-void-file', voidFileEditor: 'p10-void-file-editor',
-    noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file',
+    noEligible: 'p10-no-eligible', staleFile: 'p10-stale-file', workflowGate: 'p10-workflow-gate',
     voidDialog: 'dialog-p10-void-file', voidReason: 'p10-void-reason', confirmVoid: 'p10-confirm-void',
   },
   p11: {
@@ -589,10 +591,11 @@ export const TESTIDS = {
     blockerRunLink: 'p11-blocker-run-link', blockerLink: 'p11-blocker-link',
     noChainSummary: 'p11-no-chain-summary',
     unapprovedDays: 'p11-unapproved-days', unapprovedDay: 'p11-unapproved-day',
+    workflowGate: 'p11-workflow-gate',
   },
   p12: {
     person: 'p12-person', month: 'p12-month', assemble: 'p12-assemble',
-    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error',
+    settle: 'p12-settle', slipRow: 'p12-slip-row', error: 'p12-error', runReadiness: 'p12-run-readiness',
   },
   s1: {
     tabs: 's1-tabs', requestLeave: 's1-request-leave', leaveType: 's1-leave-type', leaveStart: 's1-leave-start',

@@ -187,15 +187,24 @@ export function createSettlementService(): SettlementService {
                OR p.legal_entity_id IS DISTINCT FROM $2
                OR r.id IS NULL
                OR r.version_kind IS DISTINCT FROM 'payment'
-               OR r.status IS DISTINCT FROM 'frozen'`,
+               OR r.status IS DISTINCT FROM 'frozen'
+               OR EXISTS (
+                 SELECT 1 FROM payroll_run newer
+                  WHERE newer.legal_entity_id = r.legal_entity_id
+                    AND newer.accounting_period_id IS NOT DISTINCT FROM r.accounting_period_id
+                    AND newer.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
+                    AND newer.version_kind = 'payment'
+                    AND newer.status <> 'failed'
+                    AND newer.sequence > r.sequence
+               )`,
           [current.payslip_ids, String(row['legal_entity_id'])],
         )
         if (invalidSlips.length > 0) {
           throw new DomainError({
             code: DOMAIN_ERROR_CODES.ValidationFailed,
             status: 409,
-            messageAr: 'لا يمكن الصرف إلا من قسائم نسخة دفع مجمّدة',
-            messageEn: 'settlement payslips must all belong to frozen payment-version runs',
+            messageAr: 'لا يمكن الصرف إلا من أحدث نسخة دفع مجمّدة',
+            messageEn: 'settlement payslips must belong to the latest frozen payment-version run',
             details: { settlement_id: settlementId, invalid_payslip_count: invalidSlips.length },
           })
         }
@@ -370,16 +379,17 @@ async function periodSlips(
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
-      text: `WITH target_runs AS (
-               SELECT DISTINCT ON (r.accounting_period_id) r.id
+      text: `WITH latest_runs AS (
+               SELECT DISTINCT ON (r.accounting_period_id) r.id, r.status
                  FROM payroll_run r
                  JOIN accounting_period ap ON ap.id = r.accounting_period_id
                 WHERE ap.year_month = $1
                   AND r.pay_cycle_id IS NULL
                   AND r.version_kind = 'payment'
-                  AND r.status = 'frozen'
-                ORDER BY r.accounting_period_id,
-                         r.sequence DESC
+                  AND r.status <> 'failed'
+                ORDER BY r.accounting_period_id, r.sequence DESC
+             ), target_runs AS (
+               SELECT id FROM latest_runs WHERE status = 'frozen'
              )
              SELECT p.* FROM payslip p
              JOIN target_runs t ON t.id = p.payroll_run_id
@@ -401,14 +411,15 @@ async function cycleSlips(
 ): Promise<Record<string, unknown>[]> {
   const query = scoped(
     {
-      text: `WITH target_runs AS (
-               SELECT DISTINCT ON (COALESCE(r.accounting_period_id, r.id)) r.id
+          text: `WITH latest_runs AS (
+               SELECT DISTINCT ON (COALESCE(r.accounting_period_id, r.pay_cycle_id)) r.id, r.status
                  FROM payroll_run r
                 WHERE r.pay_cycle_id = $1
                   AND r.version_kind = 'payment'
-                  AND r.status = 'frozen'
-                ORDER BY COALESCE(r.accounting_period_id, r.id),
-                         r.sequence DESC
+                  AND r.status <> 'failed'
+                ORDER BY COALESCE(r.accounting_period_id, r.pay_cycle_id), r.sequence DESC
+             ), target_runs AS (
+               SELECT id FROM latest_runs WHERE status = 'frozen'
              )
              SELECT p.* FROM payslip p
              JOIN target_runs t ON t.id = p.payroll_run_id
@@ -560,7 +571,8 @@ async function refreshIfStale(
  * E2E-R02-014 — called from `surfaces/workflow`'s subscriber on `runFinishedHooks`
  * (`money/payroll/run/run-hooks.ts`) when a run reaches `completed`/`halted`/`frozen`: every LIVE
  * settlement of the run's own month/cycle is refreshed from the CURRENT target run's slips
- * (never a closed month's — PD-374/PD-406, a frozen run's payment is final).
+ * (never a closed month's — PD-374/PD-406; a frozen run's payment is final while its
+ * accounting period may remain open for P-12 and P-10 before P-11 close, PD-689).
  */
 export async function refreshSettlementsForRun(
   tx: Tx,

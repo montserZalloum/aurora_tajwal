@@ -402,7 +402,9 @@ compute(run):
     run.status := completed (or halted if any halt); totals with row counts (INV-9)
 re-run after failure/halt:  a NEW payroll_run row, resumed_from_run_id = old.id, same inputs snapshot
                             unless inputs changed (then a new snapshot and the diff explains why)
-freeze(run):  frozen = true; the payment version is frozen at close (§2.17)
+freeze(run, reason):  frozen = true; audit the reason; the latest payment version becomes immutable
+                     while the accounting period remains open; settlement may now start in P-12
+                     → P-10 creates current payment files → P-11 proposes and approves close
 ```
 
 Idempotency: `start_run` carries `Idempotency-Key`; a replay returns the existing run. Budget: one department of 456 contracts with ~25 lines each in < 30 s; all departments (~1,100) in < 5 min as a background job (§7.1).
@@ -609,19 +611,21 @@ A cycle 13 Apr–17 May produces an April half (13–30) and a May half (1–17)
 ### 2.17 Versions, diff, close, reopen (`FR-PAY-9`, `FR-WFL-5`, runbooks 3 and 5)
 
 ```
-audit → post_audit → payment       (three payroll_run rows per period; each frozen when the next starts)
+audit → post_audit → payment       (separate payroll_run rows; the final payment version is explicitly frozen)
 diff(a, b): per person, per line_type: {before, after, delta, reason}, reason ∈ {rule_set_change (rule ids),
             override (override id), settlement_component, reopened_day (attendance ids), transfer, input_change}
 propose_close(period): actor has payroll.period.propose_close; blocking items := open review_queue_item
             with queue_sla.blocks_close for the department × month, listed BY KIND WITH OWNER (A-19);
             unauthorised_overtime and negative_rest_gap block by default (third meeting §1.2; §5.3.8);
             halted slips block; a blocking item may be overridden with a reason (sensitive, audited);
-            a completed/frozen payment run must exist, else 409 `no_payment_run` (E2E-009, PD-547)
+            the latest payment run must be frozen, its positive slips settled in P-12, and its
+            instructions covered by current P-10 files before close can be proposed (PD-689…691)
 withdraw_close(period): actor has propose_close OR approve_close; proposed → open (reopened when
             reopened_count > 0), proposer cleared; reason code or note mandatory; audit +
             approval_action(decision = withdraw) (E2E-009, PD-547)
-approve_close(period): a DIFFERENT actor with payroll.period.approve_close; freezes the payment run as
-            snapshot_run_id; period.status = closed; the target day raises an ALERT, never a lock (§5.5.9)
+approve_close(period): a DIFFERENT actor with payroll.period.approve_close; rechecks settlement,
+            current payment files and blockers, snapshots the already-frozen run as snapshot_run_id;
+            it does not freeze again; period.status = closed; target day is an ALERT (§5.5.9)
 reopen(period, reason): top permission + reason code; reopened_count += 1; audit; downstream: the
             settlement is superseded, a new run sequence starts, phase 7 gets a correction event (INV-19)
 wrong parameter after 300 payslips (runbook 3): fork the rule set → dry run → activate → new run → diff →

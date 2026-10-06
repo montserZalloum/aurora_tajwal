@@ -397,6 +397,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const totalRowCount = instructionsQuery.data?.total_row_count ?? 0
   const heldRowCount = heldQuery.data?.total_row_count ?? 0
+  const scopeInstructionCount = channelTotalsQuery.data?.total_row_count
 
   return (
     <Page
@@ -567,6 +568,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </label>
         {voidFile.error && <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر إلغاء الملف">{voidFile.error.messageAr}</Callout>}
       </Modal>
+
+      {scopeInstructionCount !== undefined && (
+        <Callout
+          data-testid={TESTIDS.p10.workflowGate}
+          tone={scopeInstructionCount === 0 ? 'amber' : 'blue'}
+          className="shrink-0"
+          icon={scopeInstructionCount === 0 ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+          title={scopeInstructionCount === 0 ? 'لا توجد تعليمات صرف في هذا الشهر' : 'ملفات الصرف تأتي بعد تسوية P-12'}
+        >
+          {scopeInstructionCount === 0
+            ? 'ارجع إلى P-12 واعتمد التسوية من نسخة دفع مجمّدة. ستظهر تعليمات الصرف هنا بعد اعتماد التسوية.'
+            : 'أكمل بيانات القناة وأنشئ ملفاً لكل قناة مستحقة في هذا النطاق. لا يصبح P-11 جاهزاً حتى تغطي الملفات الحالية كل تعليمات التسوية الموجبة.'}
+        </Callout>
+      )}
 
       <Card className="shrink-0" refId="PRD-INV-13 · FR-PAY-17(b)" title="معادلة الاستبعاد — «موقف» حساب أمانات، يُستبعد من كل ملف دفع">
         <div className="grid grid-cols-3 gap-3">

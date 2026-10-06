@@ -141,14 +141,16 @@ CLASSIFICATION (automatic)
 PAYROLL (monthly, or free-date for shutdowns)
   full-chain approval gates payment-run start, freeze and close
   «N كشف يومي لم يكتمل اعتماده»; audit/post-audit previews remain available
-  settlement only from a frozen payment-version run (PD-656)
+  final payment version is frozen with a reason in P-2 while the month stays open
+  P-12 settles that frozen version → P-10 creates current files → P-11 closes (PD-689…691)
   leave · advances · run (audit → post-audit → payment versions) · payslip (السلب)
   · social security · settlements & فروقات · internal transfers (نقل / على راتبه)
   · disbursement by channel (bank, cash, exchange house, wallet) · held (موقف)
         │
         ▼
 PERIOD CLOSE (per department × month)
-  propose → approve (a different person) → locked snapshot → reopen only with a reason
+  after settlement and current disbursement files: propose → approve (a different person)
+  → snapshot the already-frozen version → reopen only with a reason
         │
         ▼
 BILLING
@@ -181,7 +183,7 @@ BILLING
 | Capture offline (T-10) | A reference slice downloaded for the tablet's site on T-11 while online (fresh 7 days); the worker's contract has a department; sending needs «مزامنة الآن» (Q-44) |
 | Submit attendance into approval | A valid dated chain for the sheet's client; all departments for that client use its client-scoped chain. Missing chain refuses T-2 submission; there is no skip-as-approved state (PD-651) |
 | Have a client representative approve on the portal | An invited external user tied to that client, a client station in the chain, and the sheet currently at that station |
-| Start / freeze / close a payment run | Full-chain approval for every source daily sheet; audit and post-audit calculations/previews may run before completion, but settlement uses only a frozen payment-version run (PD-656) |
+| Start / freeze / close a payment run | Full-chain approval for every source daily sheet; audit and post-audit calculations/previews may run before completion. Freeze the final payment version in P-2; settle it in P-12 while open, prepare current P-10 files, then close through P-11 (PD-689…691). |
 | Preview / issue a billing invoice | Full-chain approval for every billable attendance source; no approval override (PD-657). Billing screens in this checkout are demonstration-only (Q-64) |
 | Compute payroll for a department-month | Classified hours and an open accounting period; any payment action also meets the approval gate above |
 | Resolve a review item (T-7) | The item open / deferred / escalated; the queue permission (مدير النظام / مدير المشروع / مدير الموقع / مشرف الموقع / رئيس القسم); the data fixed first on its own screen (T-6, T-1/T-2/T-8, E-4, A-17) — the resolution itself changes nothing else (Q-62); a resolved item cannot be reopened |

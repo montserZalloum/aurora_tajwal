@@ -855,7 +855,7 @@ export async function collectBlockers(
   return items
 }
 
-/** The latest `payment` run of the period that may be frozen — completed or already frozen. */
+/** The latest non-failed `payment` run for the accounting period. */
 export async function latestPaymentRun(
   tx: Tx,
   accountingPeriodId: string,
@@ -863,7 +863,7 @@ export async function latestPaymentRun(
   const { rows } = await tx.query<{ id: string; status: string }>(
     `SELECT id, status FROM payroll_run
       WHERE accounting_period_id = $1 AND version_kind = 'payment'
-        AND status IN ('completed', 'frozen')
+        AND status <> 'failed'
       ORDER BY sequence DESC LIMIT 1`,
     [accountingPeriodId],
   )

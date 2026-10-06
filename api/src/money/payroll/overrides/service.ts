@@ -44,9 +44,8 @@ import { createSsAssessmentService } from '../ss/assessment.service.js'
  *
  * The apply flag (PD-356) is set by one transaction-local helper immediately before the
  * shared line writer, for both an initial apply and a run replay. The schema trigger `P5001` refuses
- * `is_override = true` anywhere else. Under a frozen run the schema's `P5004` surfaces as
- * the same 409 `PeriodClosed` a closed period does (a frozen payment run IS the closed
- * period, PD-374).
+ * `is_override = true` anywhere else. Under a frozen run the schema's `P5004` is surfaced as
+ * 409 `PeriodClosed`; the run version is immutable even while its accounting period stays open.
  */
 
 type ActorCtx = WriteContext & { legalEntityId?: string }
@@ -313,8 +312,8 @@ async function resolvePeriod(tx: Tx, override: OverrideRow, ctx: ActorCtx): Prom
  * the subjects that name a payslip — a line (`payslip_line`) or a new line on a slip
  * (`payslip_line_new`). Without it a frozen close snapshot collects two users' work on an
  * override only `apply` would refuse; after close the path is فروقات in a later period.
- * A frozen payment run IS the closed period (PD-374), so either one refuses. Subjects that
- * name no slip are left to `apply`'s own check: their period is not derivable here.
+ * A frozen payment version and a closed accounting period independently refuse. Subjects
+ * that name no slip are left to `apply`'s own check: their period is not derivable here.
  */
 async function assertSlipSubjectOpen(tx: Tx, subject: Record<string, unknown>): Promise<void> {
   const lineRef = subject['payslip_line']
@@ -338,7 +337,8 @@ async function assertSlipSubjectOpen(tx: Tx, subject: Record<string, unknown>): 
   )
   const row = rows[0]
   if (row && (row.frozen || row.status === 'closed')) {
-    // A frozen run reads as its closed period, exactly as `apply` maps the schema's P5004.
+    // Keep the historical PeriodClosed refusal code, while preserving that the accounting
+    // period itself may still be open after a version freeze.
     throw new PeriodClosed({ periodId: row.id ?? row.run_id, yearMonth: row.year_month ?? '', status: 'closed' })
   }
 }
@@ -1273,8 +1273,8 @@ export function createPayrollOverrideService(): PayrollOverrideService {
 
     /**
      * `POST /overrides/{id}/apply` — the ONLY writer of `payslip_line.is_override` (PD-356).
-     * 409 `PeriodClosed` after the period's close; under a frozen run the schema's P5004 is
-     * surfaced as the same 409 (a frozen payment run IS the closed period, PD-374).
+     * 409 `PeriodClosed` after the period's close or when the addressed run version is frozen;
+     * the latter can happen while the accounting period remains open (PD-689).
      */
     async apply(id: string, ctx: WriteContext): Promise<{ id: string }> {
       const writeCtx = ctx as ActorCtx

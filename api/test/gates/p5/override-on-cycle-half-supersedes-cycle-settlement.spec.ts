@@ -179,7 +179,7 @@ async function seedSettledCycle(): Promise<{
     realm: 'staff',
     request_id: CTX.requestId,
   })
-  await createPayrollRunService().freeze(started.run_id, CTX)
+  await createPayrollRunService().freeze(started.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
 
   const { rows: slipRows } = await ownerPool().query<{ id: string; period_ref: string }>(
     `SELECT id, period_ref::text AS period_ref FROM payslip

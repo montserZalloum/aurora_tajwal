@@ -84,8 +84,9 @@ requires, in order:
    per-subject HALT (`negative_net`, `continuity`, `no_rule`, `ambiguous_rule`, `tax_brackets_empty`,
    `roster_exceeds_nominal`, `ss_reservation_pending`, `denominator_inversion`, `ss_pot_missing`,
    `override_unmatched`, `negative_net_suspended` — `P02PayrollRun.tsx:96-160`, `api/src/money/payroll/run/service.ts:931-977`).
-5. Optionally, for the **payment** version and for close: a completed payment run; for the run itself
-   each version kind freezes the preceding one (`PRECEDING_VERSION_KIND`, `run/service.ts:55-59,574-584`).
+5. For settlement and close, explicitly freeze the latest completed **payment** version in P-2
+   with a reason. It remains the immutable settlement source while the month is open; complete
+   P-12 settlement and P-10 files before P-11 close.
 
 The run is synchronous (rule snapshot + input snapshot + compute inline; progress is polled from
 `GET /payroll/runs/{id}`, PD-292 — `app/src/api/payroll.ts:232-257`). Re-entrancy: a re-run after a
@@ -94,14 +95,16 @@ row is never mutated (PD-374, `run/service.ts:46-52,567-572`).
 
 **Q2 — What locks after close?**
 
-A month is `closed` when `approveClose` runs (`api/src/money/payroll/close/periods.service.ts:150-231`):
-it freezes the latest completed `payment` run (`snapshot_run_id`, `periods.service.ts:194-210`) and
-sets `accounting_period.status='closed'`. After that:
+A month is `closed` when `approveClose` runs (`api/src/money/payroll/close/periods.service.ts`):
+it snapshots the latest already-frozen `payment` run (`snapshot_run_id`) and sets
+`accounting_period.status='closed'`. The separate P-2 freeze happens before settlement and does not
+close the month. After close:
 
 - **New payroll runs** are refused: P-2 disables «احتساب الرواتب» with a Callout (`P02PayrollRun.tsx:572-573,581-593`),
   and the server refuses `start()` (`run/service.ts:143-148`).
 - **Payslip line edits** are impossible except through overrides, and overrides are refused at
-  proposal time: a frozen run reads as its closed period (`overrides/service.ts:309-342`); only
+  proposal time when the target run is frozen (`overrides/service.ts:309-342`). Freeze makes
+  that run version immutable; the accounting period remains open until P-11 approval. Only
   `apply` used to refuse, E2E-016 moved it up to propose/approve.
 - **Attendance inputs**: T-1/T-4 read `locked_days` = every day of a closed month
   (`api/test/gates/e2/closed-month-controls.spec.ts:162-181`; `api/src/operations/attendance/grid/closed-month-days.ts:1-10`).
@@ -146,9 +149,10 @@ sets `accounting_period.status='closed'`. After that:
 - **P-13 internal transfers** apply is refused under a frozen run (`transfers/service.ts:127-150,523-524,582-583`),
   so after close a transfer is not the path.
 
-**Withdraw/close lifecycle (PD-547).** A `proposed` month that has no completed payment run cannot
-close: `proposeClose` refuses with 409 `no_payment_run` (`periods.service.ts:116-121,376-393`), and
-`approveClose` needs a completed/frozen payment run to freeze (`periods.service.ts:194-199`).
+**Withdraw/close lifecycle (PD-547, superseded by PD-689…691).** A `proposed` month can be withdrawn
+with a reason, but P-11 close now also requires the latest payment run frozen in P-2, all positive
+slips settled in P-12, and current P-10 files for positive instructions. `approveClose` snapshots
+the already-frozen run and does not freeze it (`periods.service.ts`).
 `POST /payroll/periods/{id}/withdraw-close` (E2E-009) returns a `proposed` month to
 `open`/`reopened` with a mandatory reason (`periods.service.ts:233-294`; route
 `api/src/money/payroll/payroll-period.controller.ts:133-144`, permission `payroll.period.propose_close`
@@ -210,10 +214,9 @@ payroll/disbursement/billing controller.
   `GET /payroll/runs/{id}/payslips?halted=` (`P02PayrollRun.tsx:292-298`), `GET /pay-cycles`,
   `GET /pay-cycles/{id}/halves` (`P02PayrollRun.tsx:277,295`), `GET /reason-codes?domain=payroll`,
   `GET /persons`, `GET /sites`, `GET /departments`.
-- Creates/modifies: `POST /payroll/runs` (`useStartPayrollRun`, `P02PayrollRun.tsx:313-320`);
-  overrides via the negative-net dialog (`POST /overrides`, `P02PayrollRun.tsx:825-834`); freeze is
-  exposed through the API hook `useFreezePayrollRun` (`app/src/api/payroll.ts:380-395`) but P-2 does
-  not render a freeze button (freeze is done by approve-close, see P-11).
+- Creates/modifies: `POST /payroll/runs` (`useStartPayrollRun`); overrides via the negative-net
+  dialog; P-2 freezes the latest completed payment run through a reasoned confirmation dialog
+  (`useFreezePayrollRun`).
 - Prerequisites: a period/month + complete classification (else the red callout «تعذّر بدء التشغيل» /
   «لا يمكن احتساب الرواتب: تصنيف أيام الدوام غير مكتمل» with up to 200 gap rows, `P02PayrollRun.tsx:644-687`).
   Override modal «احتساب رغم نقص التصنيف» requires a reason code or a ≥3-char note
@@ -501,15 +504,15 @@ payroll/disbursement/billing controller.
   `GET /roles`, `GET /auth/me`, `GET /classification/coverage`, `GET /classification/requests`
   (`P11Close.tsx:185-228`).
 - Creates/modifies: `POST …/propose-close`, `POST …/approve-close`, `POST …/withdraw-close`,
-  `POST …/reopen`, `POST …/override-blocker` (`P11Close.tsx:255-258,290-319`). Approve freezes the
-  payment run via `createPayrollRunService().freeze()` and sets `snapshot_run_id`
-  (`periods.service.ts:203-210`). Reopen supersedes the month's `settlement` rows and writes a
+  `POST …/reopen`, `POST …/override-blocker`. Approve snapshots the already-frozen payment run
+  only after P-12 settlements and P-10 files are ready; it never freezes the run again. Reopen supersedes the month's `settlement` rows and writes a
   `phase_7_correction_event` (`periods.service.ts:333-357`). Every decision writes an `audit_event`
   and an `approval_action(subject_kind='accounting_period')`, and notifies the department's stations
   (`api/src/surfaces/workflow/subscriptions/close.ts:139-237`).
-- Prerequisites: an `accounting_period` row (a month never run can't be proposed); no resolved
-  `blocks_close` blockers; a completed/frozen payment run (else 409 `no_payment_run`); classification
-  coverage live (`P11Close.tsx:594-666`); partial-blocker list is the same `collectBlockers`
+- Prerequisites: an `accounting_period` row; no unresolved `blocks_close` blockers; the latest payment
+  run frozen; all positive slips settled and all positive instructions covered by current P-10 files;
+  classification coverage live. The API returns a state and counts, and refuses either close step
+  until every prerequisite is ready.
   (`api/src/money/payroll/close/support.ts:194-375`). The close-policy role gate is a `before_propose`/
   `before_approve` hook — a department with no configured policy falls back to the matrix split
   (`close.ts:112-132`; `P11Close.tsx:238-246`).
@@ -522,9 +525,9 @@ payroll/disbursement/billing controller.
   (`P11Close.tsx:553-593`).
 - States: `open`/`proposed`/`closed`/`reopened` (`P11Close.tsx:84-96`); a closed month shows the slate
   bar «مقفل. لا تعديل مباشر — أي تصحيح يمر عبر فروقات أو إعادة فتح مسبَّبة.» (`P11Close.tsx:529-535`).
-- Doc-vs-code (PD-547): `docs/phases/DECISIONS.md:851` records E2E-009 — propose now refuses without a
-  completed payment run, and withdraw-close was added; five close specs now seed the completed payment
-  run they propose over. Code matches (`periods.service.ts:116-121,233-294`).
+- Doc-vs-code (PD-547, superseded by PD-689…691): the earlier completed-payment-run requirement is
+  stricter now: the latest payment run must be frozen and fully settled/disbursement-ready. Successful
+  close specs seed a frozen run; the dedicated lane test covers the full flow.
 - Open: P-11 renders two blocker panels (the matrix's by-kind list and the dedicated `close-blockers`
   read) plus a `BlockingItems` 409 panel — three overlapping renderings of the same data
   (`P11Close.tsx:669-753`).
@@ -1009,15 +1012,15 @@ a `close_policy` row is optional (shipped default falls back to the matrix split
   fail/halt (new row); negative net decision (carry / employer-bears / documented suspension).
 - Verify success: P-2 run status `completed`; P-11 status badge; P-10 instruction status; P-4 slip status.
 
-### WF-2 Month close (incl. withdraw) — PD-547 / E2E-009
-- Trigger: payment run complete; operator proposes close.
-- Prerequisites: no resolved `blocks_close` blockers; a completed/frozen payment run; close-policy role.
-- Screens: **P-11** propose → (optionally «سحب الاقتراح») → approve.
-- Key actions: `propose-close`, `approve-close` (freezes the payment run, sets `snapshot_run_id`),
+### WF-2 Month close (incl. withdraw) — PD-547 / E2E-009, superseded by PD-689…691
+- Trigger: latest payment run frozen, settlements settled, and current P-10 files ready.
+- Prerequisites: no unresolved `blocks_close` blockers; disbursement-ready workflow; close-policy role.
+- Screens: **P-2** freeze → **P-12** settle → **P-10** generate files → **P-11** propose → optionally withdraw → approve.
+- Key actions: `propose-close`, `approve-close` (snapshots the already-frozen payment run),
   `withdraw-close`, `reopen`.
 - SoD: approver ≠ proposer and not a delegate of the proposer (`periods.service.ts:188-193`); route
   permissions + close-policy role check.
-- Output: `status='closed'`, frozen snapshot, `approval_action` row, `close_state_change` notification.
+- Output: `status='closed'`, the same frozen run as `snapshot_run_id`, `approval_action` row, `close_state_change` notification.
 - Downstream: all post-close locks (§1.4 Q2); billing may proceed.
 - Exceptional branch: a proposed month with a halted run is un-closeable — withdraw it, fix, rerun.
 - Verify: P-11 status badge; P-11 «النسخة المجمَّدة عند الإقفال» card; P-11 audit timeline.
@@ -1079,8 +1082,8 @@ a `close_policy` row is optional (shipped default falls back to the matrix split
 - `P-9 --declares cycles consumed by--> P-2, P-12`.
 - `P-12 --creates data consumed by--> P-10` (payment instruction).
 - `P-13 --supersedes--> P-12` (settlements), `P-13 --alternative/exception of--> P-7` (explicit move vs a typed settlement component).
-- `P-11 --freezes--> P-2's payment run`; `P-11 --navigates to--> T-7 | P-2` from blocker rows
-  (`P11Close.tsx:340,728-736`).
+- `P-2 --freezes--> latest payment run`; P-12 creates payment instructions for P-10; P-10 readiness
+  gates P-11; P-11 snapshots the already-frozen run. P-11 blocker rows navigate to T-7 or P-2.
 - `B-1 --creates data consumed by--> B-2, B-4, B-5, B-6` (lines).
 - `B-2 --navigates to--> B-6` (`B02InvoiceBuilder.tsx:361`); `B-6 --navigates to--> B-2` (`B06CreditNotes.tsx:347`).
 - `B-6 --alternative/exception of--> B-2` (post-issue correction vs direct edit).
@@ -1147,7 +1150,7 @@ a `close_policy` row is optional (shipped default falls back to the matrix split
 | 17 | RP-4 IP | shows IP address | `AuditEventRow` omits `ip` although the server returns it | `docs/screens-ar.md:164` vs `app/src/api/audit.ts:23-36`, `api/src/kernel/audit/index.ts:383` |
 | 18 | P-13 amount form | "hours or amount" | UI sends hours only; amount branch unreachable | `docs/screens.md:141`, `docs/PRD.md:2201` vs `P13Transfers.tsx:127-136,391-398` |
 | 19 | P-12 preview | settlement "preview" endpoint | no preview endpoint; assembles directly | `docs/phases/phase-5-payroll/spec.md:710` vs `P12SettlementAssembly.tsx:53-73` |
-| 20 | PD-547 close | (fix) propose needs a completed payment run + withdraw route | matches code | `docs/phases/DECISIONS.md:851` vs `api/src/money/payroll/close/periods.service.ts:116-121,233-294` |
+| 20 | PD-547 close | (fix) propose needs a completed payment run + withdraw route | base fix retained; current precondition is superseded by PD-689…691 | `docs/phases/DECISIONS.md:851`, `docs/handoffs/pf-freeze-decisions.md` |
 
 ---
 
