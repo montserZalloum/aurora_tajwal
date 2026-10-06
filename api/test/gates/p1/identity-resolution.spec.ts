@@ -347,18 +347,13 @@ describe('§3.5 (c) · two live owners in one scope quarantine as ambiguous_badg
     expect(identifierIds.toSorted()).toEqual([clientBadgeId, biotimeId].toSorted())
   })
 
-  it('ambiguates against a SITE-scoped chain too, not only a device-scoped one', async () => {
-    // §2.1: a candidate is a row "whose scope matches (device or site)". A BioTime export
-    // carries no site identity at all, so its ids are registered against the site the device
-    // was registered under (A1: BioTime 12 at Maintenance). A resolver that compared only
-    // `scope_device_serial` would find one candidate here and attribute the punch — the
-    // failure mode this clause exists to prevent, arrived at from the other direction.
+  it('prefers a device override and falls back to the site-wide badge on other readers', async () => {
     const other = await seedPersonFixture({ n: 3, nameAr: 'صاحب رقم البصمة بالموقع' })
     const siteScopedId = (
       await seedIdentifierFixture({
         n: 3,
         personId: other.id,
-        kind: 'biotime_id',
+        kind: 'client_badge',
         value: A1_BIOTIME_ID,
         scopeDeviceSerial: null,
         scopeSiteId: org.siteId,
@@ -369,11 +364,10 @@ describe('§3.5 (c) · two live owners in one scope quarantine as ambiguous_badg
     const pending = pendingInPunch(undefined)
     const resolver = createIdentityResolver({ pendingInPunch: pending.lookup })
     const result = await resolver.resolve(DEVICE, org.siteId, A1_BIOTIME_ID, IN_PUNCH)
+    const otherReaderResult = await resolver.resolve('P1-OTHER-READER', org.siteId, A1_BIOTIME_ID, IN_PUNCH)
 
-    expect(result.status).toBe('ambiguous_badge')
-    const identifierIds =
-      result.status === 'ambiguous_badge' ? [...result.identifier_ids] : []
-    expect(identifierIds.toSorted()).toEqual([clientBadgeId, siteScopedId].toSorted())
+    expect(result).toEqual({ status: 'resolved', person_id: badgeHolderId, identifier_id: clientBadgeId })
+    expect(otherReaderResult).toEqual({ status: 'resolved', person_id: other.id, identifier_id: siteScopedId })
   })
 
   it('cannot be reached within ONE kind — 0103 excludes that at the schema', async () => {

@@ -826,11 +826,12 @@ const PUNCH_PERIOD_SQL =
  * E-4's evidence (Q-18, PD-504). One `unresolved_badge_sighting` per `(raw_badge,
  * device_serial)` — 0104's UNIQUE — so a badge's second batch, or a rerun, updates the row it
  * already has and never adds one. Only an OPEN sighting moves: a mapped, foreign or dismissed
- * one is a human decision this pass does not undo (the T-7 ticket is what still surfaces a
- * later unknown punch on it). Dates and count are read from EVERY live `unknown_badge`
- * quarantine on the pair, never incremented — a rerun over the same punches changes nothing —
- * and `LEAST`/`GREATEST` keep whatever the row already knew. `site_id` is the device's: E-4's
- * mapping is scoped to the device, so the device's site is the sighting's.
+ * one is a human decision this pass does not undo. Unknown and ambiguous quarantines both
+ * enter E-4 so a person can review collisions without the resolver guessing. Dates and
+ * count are read from EVERY live unknown or ambiguous quarantine on the pair, never
+ * incremented — a rerun over the same punches changes nothing — and `LEAST`/`GREATEST` keep
+ * whatever the row already knew. `site_id` is the device's registered site; E-4 uses it
+ * for the default site-wide mapping and retains the device serial for explicit exceptions.
  */
 async function upsertUnknownBadgeSightings(tx: Tx, batchId: string, legalEntityId: string): Promise<void> {
   const { rows } = await tx.query<{
@@ -847,11 +848,11 @@ async function upsertUnknownBadgeSightings(tx: Tx, batchId: string, legalEntityI
        FROM punch_event pe
        LEFT JOIN device d ON d.serial = pe.device_serial
       WHERE pe.legal_entity_id = $2
-        AND pe.resolution_status = 'quarantined' AND pe.resolution_reason = 'unknown_badge'
+        AND pe.resolution_status = 'quarantined' AND pe.resolution_reason IN ('unknown_badge', 'ambiguous_badge')
         AND (pe.raw_badge, pe.device_serial) IN (
               SELECT raw_badge, device_serial FROM punch_event
                WHERE import_batch_id = $1
-                 AND resolution_status = 'quarantined' AND resolution_reason = 'unknown_badge')
+                 AND resolution_status = 'quarantined' AND resolution_reason IN ('unknown_badge', 'ambiguous_badge'))
       GROUP BY pe.raw_badge, pe.device_serial, d.site_id`,
     [batchId, legalEntityId],
   )
@@ -880,14 +881,14 @@ async function upsertUnknownBadgeSightings(tx: Tx, batchId: string, legalEntityI
 }
 
 /**
- * INV-18's other half (PD-504): an open `unknown_badge` ticket is closed once NO punch of its
- * subject — `(raw_badge, device_serial, period)`, in any batch — is still quarantined as
- * `unknown_badge`, AND an identifier now claims one of them. The resolution is
+ * INV-18's other half (PD-504): an open unknown/ambiguous badge ticket is closed once NO
+ * punch of its subject — `(raw_badge, device_serial, period)`, in any batch — remains
+ * quarantined with that reason, AND an identifier now claims one of them. The resolution is
  * `mapped_identifier` naming that `person_identifier` (RESOLUTION_REF_FIELD), resolved by whoever
  * ran the pass and audited the way a T-7 action is. A subject with even one punch still
  * quarantined — a mapping whose `valid_from` does not reach it — keeps its ticket.
  */
-async function closeResolvedUnknownBadgeItems(
+async function closeResolvedBadgeMappingItems(
   tx: Tx,
   batchId: string,
   legalEntityId: string,
@@ -904,7 +905,21 @@ async function closeResolvedUnknownBadgeItems(
              ON pi.kind IN ('client_badge', 'biotime_id')
             AND pi.person_id = pe.person_id
             AND pi.value = pe.raw_badge
-            AND (pi.scope_device_serial = pe.device_serial OR pi.scope_site_id = d.site_id)
+            AND (
+              pi.scope_device_serial = pe.device_serial
+              OR (
+                pi.scope_device_serial IS NULL
+                AND pi.scope_site_id = d.site_id
+                AND NOT EXISTS (
+                  SELECT 1 FROM person_identifier device_pi
+                   WHERE device_pi.kind IN ('client_badge', 'biotime_id')
+                     AND device_pi.value = pe.raw_badge
+                     AND device_pi.scope_device_serial = pe.device_serial
+                     AND device_pi.valid_from <= coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date)
+                     AND (device_pi.valid_to IS NULL OR coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date) < device_pi.valid_to)
+                )
+              )
+            )
             AND pi.valid_from <= coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date)
             AND (
               pi.valid_to IS NULL
@@ -915,11 +930,11 @@ async function closeResolvedUnknownBadgeItems(
             AND pe.device_serial = q.subject_ref ->> 'device_serial'
             AND ${PUNCH_PERIOD_SQL} = q.subject_ref ->> 'period'
             AND pe.resolution_status = 'resolved'
-          ORDER BY pe.punched_at DESC, pi.valid_from DESC
+          ORDER BY (pi.scope_device_serial = pe.device_serial) DESC, pe.punched_at DESC, pi.valid_from DESC
           LIMIT 1
        ) claim
       WHERE q.legal_entity_id = $2
-        AND q.kind = 'unknown_badge'
+        AND q.kind IN ('unknown_badge', 'ambiguous_badge')
         AND q.status <> 'resolved'
         AND (q.subject_ref ->> 'raw_badge', q.subject_ref ->> 'device_serial') IN (
               SELECT raw_badge, device_serial FROM punch_event WHERE import_batch_id = $1)
@@ -930,7 +945,7 @@ async function closeResolvedUnknownBadgeItems(
                  AND pe.device_serial = q.subject_ref ->> 'device_serial'
                  AND ${PUNCH_PERIOD_SQL} = q.subject_ref ->> 'period'
                  AND pe.resolution_status = 'quarantined'
-                 AND pe.resolution_reason = 'unknown_badge')
+                 AND pe.resolution_reason = q.kind)
       FOR UPDATE OF q`,
     [batchId, legalEntityId],
   )
@@ -1075,7 +1090,17 @@ async function resolveBatch(
     loadPunchEventsForBatch(batchId, legalEntityId),
   ])
   const streams = scope
-    ? new Map([...allStreams].filter(([badge]) => scope.rawBadges.has(badge)))
+    ? new Map(
+        [...allStreams]
+          .filter(([badge]) => scope.rawBadges.has(badge))
+          .map(([badge, stream]) => [
+            badge,
+            scope.deviceSerials
+              ? stream.filter((punch) => scope.deviceSerials!.has(punch.deviceSerial))
+              : stream,
+          ] as const)
+          .filter(([, stream]) => stream.length > 0),
+      )
     : allStreams
   const eventById = new Map(events.map((event) => [event.id, event]))
   const resolutionService = createResolutionService()
@@ -1254,7 +1279,7 @@ async function resolveBatch(
   await inTransaction(async (tx) => {
     if (items.length > 0) await raiseQueueItems(tx, items, slaFor)
     await upsertUnknownBadgeSightings(tx, batchId, legalEntityId)
-    await closeResolvedUnknownBadgeItems(tx, batchId, legalEntityId, writeCtx)
+    await closeResolvedBadgeMappingItems(tx, batchId, legalEntityId, writeCtx)
     if (scope) {
       await tx.query(
         `UPDATE import_batch
@@ -1373,7 +1398,8 @@ async function attributeAndPay(
   legalEntityId: string,
   scope?: BatchStreamScope,
 ): Promise<string[]> {
-  // A scoped pass (`reprocessBadge`) attributes only the pairs of the named badges' streams.
+  // A scoped pass (`reprocessBadge`) attributes only pairs of the named badge streams inside
+  // the readers that mapping covers; a pair crossing outside that reader set is left alone.
   const { rows: pairRows } = await appPool().query<{ id: string; person_id: string }>(
     `SELECT pp.id, pp.person_id FROM punch_pair pp
       WHERE pp.import_batch_id = $1 AND pp.legal_entity_id = $2
@@ -1383,8 +1409,13 @@ async function attributeAndPay(
                WHERE pe.import_batch_id = $1
                  AND pe.id IN (pp.in_event_id, pp.out_event_id)
                  AND pe.raw_badge = ANY($3::text[])))
+        AND ($4::text[] IS NULL OR NOT EXISTS (
+              SELECT 1 FROM punch_event pe
+               WHERE pe.import_batch_id = $1
+                 AND pe.id IN (pp.in_event_id, pp.out_event_id)
+                 AND NOT (pe.device_serial = ANY($4::text[]))))
       ORDER BY pp.in_at`,
-    [batchId, legalEntityId, scope ? [...scope.rawBadges] : null],
+    [batchId, legalEntityId, scope ? [...scope.rawBadges] : null, scope?.deviceSerials ? [...scope.deviceSerials] : null],
   )
   const attribution = createAttributionService()
   const pairsByPerson = new Map<string, string[]>()
@@ -2779,14 +2810,16 @@ const BADGE_REPROCESSABLE_STATUSES: readonly ImportBatchRow['status'][] = ['comp
  * sent to T-5 to re-run a whole batch.
  *
  * WHICH PUNCHES. Every `quarantined`/`foreign_candidate` punch whose `raw_badge` is the
- * identifier's value, on its scope device or at its scope site — the resolver's own OR
- * (`closeResolvedUnknownBadgeItems`' join) — within a day of its validity. The day of slack is
- * the night shift: a punch's entry date can be the day before its local date (BR-5), and the
- * resolver itself decides validity on the entry date, so a punch over-selected here simply
- * resolves as it would on a re-run.
+ * identifier's value, initially selected by its device or site scope and then limited to the
+ * effective reader set (device only for an exception; every registered reader for a site
+ * mapping), within a day of its validity. The day of slack is the night shift: a punch's entry
+ * date can be the day before its local date (BR-5), and the resolver decides validity on the
+ * entry date, so an over-selected punch simply resolves as it would on a re-run.
  *
  * WHAT RUNS, per batch holding one: PD-318's stations 3–5 (`resolveBatch` → `pair` →
- * `attributeAndPay`) narrowed to that badge's stream (`BatchStreamScope`). Station B
+ * `attributeAndPay`) narrowed to that badge's stream and the devices covered by its mapping.
+ * Site scope includes every registered reader at that site, preserving cross-reader pairing;
+ * device scope includes only the named reader. Station B
  * (`clean()`) is skipped: it never reads `person_id` (PD-167), so its verdicts on the stream
  * cannot change. Pairs the stream already holds — formed while its punches were quarantined,
  * with no person — take the person through `pair()`'s `ON CONFLICT (in_event_id) DO UPDATE`,
@@ -2820,7 +2853,16 @@ export async function reprocessBadge(
   const outcome: BadgeReprocessOutcome = { punches_resolved: 0, batches_reprocessed: [], batches_pending: [] }
   if (candidates.length === 0) return outcome
 
-  const scope: BatchStreamScope = { rawBadges: new Set([identifier.value]) }
+  const coveredSerials = identifier.scope_device_serial !== null
+    ? [identifier.scope_device_serial]
+    : (await pool.query<{ serial: string }>(
+        'SELECT serial FROM device WHERE site_id = $1 ORDER BY serial',
+        [identifier.scope_site_id],
+      )).rows.map((row) => row.serial)
+  const scope: BatchStreamScope = {
+    rawBadges: new Set([identifier.value]),
+    deviceSerials: new Set(coveredSerials),
+  }
   const batchIds = [...new Set(candidates.map((row) => row.import_batch_id))].sort()
   for (const batchId of batchIds) {
     const claimed = await inTransaction(async (tx) => {

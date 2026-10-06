@@ -223,6 +223,10 @@ export const TESTIDS = {
     addAllowanceAmount: 'e3-add-allowance-amount', addAllowanceNote: 'e3-add-allowance-note',
     addAllowanceReason: 'e3-add-allowance-reason',
   },
+  e4: {
+    mapScopeSite: 'e4-map-scope-site', mapScopeDevice: 'e4-map-scope-device',
+    manualScopeSite: 'e4-manual-scope-site', manualScopeDevice: 'e4-manual-scope-device',
+  },
   e7: {
     candidates: 'e7-candidates', candidateRow: 'e7-candidate-row', continueNewPerson: 'e7-continue-new-person',
     row: 'e7-row', search: 'e7-search', draftName: 'e7-draft-name', jobTitle: 'e7-job-title',

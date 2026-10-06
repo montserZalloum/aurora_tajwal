@@ -127,8 +127,9 @@ export async function listSightingRows(
 /**
  * Finds open E-4 sightings that a newly-created resolver identifier fully covers.
  *
- * Scope deliberately mirrors `resolve.ts`'s `(device OR site)` predicate, narrowed by
- * the two resolver kinds' write contracts. The two local-date checks use the sighting's
+ * Scope deliberately mirrors `resolve.ts`: a device client-badge mapping covers its
+ * reader, while a site client-badge mapping covers every reader there; BioTime remains
+ * site-wide. The two local-date checks use the sighting's
  * recorded first/last stamps, and the punch check is stricter: when live unknown-badge
  * evidence has an `entry_date_provisional`, that resolver date (with the same Asia/Amman
  * fallback) must also lie inside the identifier's half-open validity range.
@@ -148,7 +149,10 @@ export async function listCoveredOpenSightingRows(
         AND ($7::text IS NULL OR ub.id <> $7)
         AND ub.raw_badge = $1
         AND (
-          ($2::text = 'client_badge' AND ub.device_serial = $3)
+          ($2::text = 'client_badge' AND (
+            ($3::text IS NOT NULL AND ub.device_serial = $3)
+            OR ($3::text IS NULL AND d.site_id = $4)
+          ))
           OR ($2::text = 'biotime_id' AND d.site_id = $4)
         )
         AND $5::date <= (ub.first_seen_at AT TIME ZONE 'Asia/Amman')::date
@@ -159,7 +163,7 @@ export async function listCoveredOpenSightingRows(
            WHERE pe.raw_badge = ub.raw_badge
              AND pe.device_serial = ub.device_serial
              AND pe.resolution_status = 'quarantined'
-             AND pe.resolution_reason = 'unknown_badge'
+             AND pe.resolution_reason IN ('unknown_badge', 'ambiguous_badge')
              AND (
                coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date) < $5::date
                OR (

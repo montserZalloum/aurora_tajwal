@@ -37,7 +37,15 @@ const BADGE_C = '970003'
  *  `attributeAndPay` would give it a contract. */
 const BADGE_D = '970004'
 const DEVICE_SERIAL = 'BMR-DEV-01'
+const SECOND_DEVICE_SERIAL = 'BMR-DEV-02'
 const E4_CODES = ['identity.unresolved_badge.read', 'identity.unresolved_badge.map']
+type UploadRow = {
+  biotime_id: string
+  date: string
+  time: string
+  punch_state: 'Check In' | 'Check Out'
+  serial: string
+}
 
 type PunchState = { raw_badge: string; person_id: string | null; resolution_status: string }
 
@@ -51,10 +59,19 @@ async function punches(batchId: string): Promise<PunchState[]> {
 }
 
 async function pairsOf(batchId: string, badge: string) {
-  const { rows } = await ownerPool().query<{ id: string; person_id: string | null; employment_contract_id: string | null }>(
-    `SELECT pp.id, pp.person_id, pp.employment_contract_id FROM punch_pair pp
-       JOIN punch_event pe ON pe.id = pp.in_event_id
-      WHERE pp.import_batch_id = $1 AND pe.raw_badge = $2 ORDER BY pp.in_at`,
+  const { rows } = await ownerPool().query<{
+    id: string
+    person_id: string | null
+    employment_contract_id: string | null
+    in_device_serial: string
+    out_device_serial: string
+  }>(
+    `SELECT pp.id, pp.person_id, pp.employment_contract_id,
+            in_event.device_serial AS in_device_serial, out_event.device_serial AS out_device_serial
+       FROM punch_pair pp
+       JOIN punch_event in_event ON in_event.id = pp.in_event_id
+       JOIN punch_event out_event ON out_event.id = pp.out_event_id
+      WHERE pp.import_batch_id = $1 AND in_event.raw_badge = $2 ORDER BY pp.in_at`,
     [batchId, badge],
   )
   return rows
@@ -112,6 +129,26 @@ async function upload(agent: Agent, deviceId: string, day: string, badges: reado
   const batchId = (response.body as { batch?: { id?: string } }).batch?.id
   if (!batchId) throw new Error('upload named no batch')
   return batchId
+}
+
+async function uploadRows(agent: Agent, deviceId: string, rows: readonly UploadRow[]): Promise<string> {
+  const file = buildCsvUploadFixture(rows)
+  const response = await agent
+    .post('/api/imports')
+    .field('source_kind', 'csv_upload')
+    .field('device_id', deviceId)
+    .attach('file', file.buffer, file.filename)
+  expect(response.status, response.text).toBe(201)
+  const batchId = (response.body as { batch?: { id?: string } }).batch?.id
+  if (!batchId) throw new Error('multi-reader upload named no batch')
+  return batchId
+}
+
+async function uploadCrossReaderShift(agent: Agent, deviceId: string, badge: string, secondReader: string): Promise<string> {
+  return uploadRows(agent, deviceId, [
+    { biotime_id: badge, date: DAY_1, time: '07:02', punch_state: 'Check In', serial: DEVICE_SERIAL },
+    { biotime_id: badge, date: DAY_1, time: '15:05', punch_state: 'Check Out', serial: secondReader },
+  ])
 }
 
 /** Two contracted, roster-covered workers at the site; neither has a badge identifier yet. */
@@ -254,6 +291,110 @@ describe('mapping a badge re-resolves only its own quarantined punches, at once'
       'quarantined',
     ])
     expect(await batchStatus(second)).toMatchObject({ status: 'failed', error: 'test' })
+  })
+
+  it('a site mapping reprocesses both reader streams and pairs IN on A with OUT on B', async () => {
+    const world = await seedWorld()
+    const secondReader = await ensureDeviceFixture(SECOND_DEVICE_SERIAL, { siteId: world.org.siteId })
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const crossReaderBadge = '970005'
+    const batchId = await uploadCrossReaderShift(importer, world.device.id, crossReaderBadge, secondReader.serial)
+
+    const { rows: openSightings } = await ownerPool().query<{ id: string; device_serial: string; status: string }>(
+      `SELECT id, device_serial, status FROM unresolved_badge_sighting
+        WHERE raw_badge = $1 ORDER BY device_serial`,
+      [crossReaderBadge],
+    )
+    expect(openSightings).toEqual([
+      { id: expect.any(String), device_serial: DEVICE_SERIAL, status: 'open' },
+      { id: expect.any(String), device_serial: SECOND_DEVICE_SERIAL, status: 'open' },
+    ])
+
+    const mapped = await mapper
+      .post(`/api/identity/unresolved-badges/${openSightings[0]!.id}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_1, scope: 'site' })
+    expect(mapped.status, mapped.text).toBe(201)
+    expect((mapped.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [batchId],
+      batches_pending: [],
+    })
+    expect(await punches(batchId)).toEqual([
+      { raw_badge: crossReaderBadge, person_id: world.a.id, resolution_status: 'resolved' },
+      { raw_badge: crossReaderBadge, person_id: world.a.id, resolution_status: 'resolved' },
+    ])
+    expect(await pairsOf(batchId, crossReaderBadge)).toMatchObject([
+      {
+        person_id: world.a.id,
+        employment_contract_id: world.contractA.id,
+        in_device_serial: DEVICE_SERIAL,
+        out_device_serial: SECOND_DEVICE_SERIAL,
+      },
+    ])
+    const { rows: sightings } = await ownerPool().query<{ status: string; resolved_person_id: string | null }>(
+      `SELECT status, resolved_person_id FROM unresolved_badge_sighting WHERE raw_badge = $1 ORDER BY device_serial`,
+      [crossReaderBadge],
+    )
+    expect(sightings).toEqual([
+      { status: 'mapped', resolved_person_id: world.a.id },
+      { status: 'mapped', resolved_person_id: world.a.id },
+    ])
+  })
+
+  it('a device exception reprocesses only its reader even when a site default covers another reader', async () => {
+    const world = await seedWorld()
+    const secondReader = await ensureDeviceFixture(SECOND_DEVICE_SERIAL, { siteId: world.org.siteId })
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const badge = '970006'
+    const batchId = await uploadRows(importer, world.device.id, [
+      { biotime_id: badge, date: DAY_1, time: '07:02', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: badge, date: DAY_1, time: '12:00', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+      { biotime_id: badge, date: DAY_1, time: '13:00', punch_state: 'Check In', serial: secondReader.serial },
+      { biotime_id: badge, date: DAY_1, time: '15:05', punch_state: 'Check Out', serial: secondReader.serial },
+    ])
+    const { rows: sightingRows } = await ownerPool().query<{ id: string; device_serial: string }>(
+      `SELECT id, device_serial FROM unresolved_badge_sighting WHERE raw_badge = $1 ORDER BY device_serial`,
+      [badge],
+    )
+    const deviceSighting = sightingRows.find((row) => row.device_serial === DEVICE_SERIAL)
+    expect(deviceSighting).toBeDefined()
+    // The site fallback is already recorded, but this action is specifically a reader
+    // exception. Its reprocess must not pull the other reader into the named scope.
+    await seedIdentifierFixture({
+      n: 97,
+      personId: world.b.id,
+      value: badge,
+      scopeDeviceSerial: null,
+      scopeSiteId: world.org.siteId,
+      validFrom: DAY_1,
+    })
+
+    const mapped = await mapper
+      .post(`/api/identity/unresolved-badges/${deviceSighting!.id}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_1, scope: 'device' })
+    expect(mapped.status, mapped.text).toBe(201)
+    expect((mapped.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [batchId],
+      batches_pending: [],
+    })
+    const { rows: state } = await ownerPool().query<{
+      device_serial: string
+      person_id: string | null
+      resolution_status: string
+    }>(
+      `SELECT device_serial, person_id, resolution_status FROM punch_event
+        WHERE import_batch_id = $1 ORDER BY device_serial, punched_at`,
+      [batchId],
+    )
+    expect(state).toEqual([
+      { device_serial: DEVICE_SERIAL, person_id: world.a.id, resolution_status: 'resolved' },
+      { device_serial: DEVICE_SERIAL, person_id: world.a.id, resolution_status: 'resolved' },
+      { device_serial: SECOND_DEVICE_SERIAL, person_id: null, resolution_status: 'quarantined' },
+      { device_serial: SECOND_DEVICE_SERIAL, person_id: null, resolution_status: 'quarantined' },
+    ])
   })
 
   it('badge reprocess keeps a proposed-month pair unpaid and exposes the distinct import warning', async () => {

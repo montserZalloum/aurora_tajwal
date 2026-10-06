@@ -196,7 +196,7 @@ describe('unknown badge → E-4 sighting → map → rerun → ticket closed (PD
       [world.worker.id, BADGE],
     )
     expect(identifiers).toHaveLength(1)
-    expect(identifiers[0]).toMatchObject({ scope_device_serial: DEVICE_SERIAL, scope_site_id: null, valid_from: DAY_1 })
+    expect(identifiers[0]).toMatchObject({ scope_device_serial: null, scope_site_id: world.org.siteId, valid_from: DAY_1 })
     const identifierId = identifiers[0]?.id
 
     const { rows: sightingAudits } = await ownerPool().query<{ n: string }>(

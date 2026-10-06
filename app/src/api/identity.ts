@@ -1111,7 +1111,7 @@ function invalidateBadgeQueues(client: QueryClient, personId: string | undefined
 }
 
 /**
- * `POST /identity/unresolved-badges/{id}/map {person_id, valid_from}` — the badge is
+ * `POST /identity/unresolved-badges/{id}/map {person_id, valid_from, scope}` — the badge is
  * identified by the SIGHTING and never by its digits, and `valid_from` is the HUMAN's
  * choice and not `first_seen_at`: back-dating a reassigned card to its first sighting
  * is a one-line convenience that pays 41 punches to the wrong man. The answer carries what
@@ -1122,7 +1122,7 @@ export function useMapBadgeSighting(
 ): UseMutationResult<
   MapBadgeSightingResult,
   ApiError,
-  { sightingId: string; person_id: string; valid_from: string }
+  { sightingId: string; person_id: string; valid_from: string; scope: 'site' | 'device' }
 > {
   const { client } = useAmbientClient()
   return useMutation(
@@ -1131,10 +1131,12 @@ export function useMapBadgeSighting(
         sightingId,
         person_id,
         valid_from,
-      }: { sightingId: string; person_id: string; valid_from: string }) =>
+        scope,
+      }: { sightingId: string; person_id: string; valid_from: string; scope: 'site' | 'device' }) =>
         api.post<MapBadgeSightingResult>(`/identity/unresolved-badges/${sightingId}/map`, {
           person_id,
           valid_from,
+          scope,
         }),
       onSuccess: () => invalidateBadgeQueues(client, personId),
     },

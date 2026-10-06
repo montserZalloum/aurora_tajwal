@@ -114,12 +114,10 @@ function tableMover(spec: MoverSpec): Mover {
  * The identifier chains, and the one conflict a merge cannot simply repoint.
  *
  * Two live rows carrying the same `(kind, value)` over overlapping periods are two claims
- * on one badge. After the merge they are one man's, and `resolve()` matches on
- * `(device OR site)`: a pair whose scopes differ — one row scoped to the reader, the other
- * to the site it stands in — becomes an `ambiguous_badge` quarantine for a man whose badge
- * worked yesterday. That pair is REPORTED rather than closed, because only phase 3's
- * `device` table can say whether the two scopes ever meet, and closing a badge that
- * belongs to another client's reader would stop a punch that is perfectly good.
+ * on one badge. After the merge they are one man's. The resolver now prefers a device row
+ * over a site default, so different scope tuples alone no longer make a punch ambiguous.
+ * This merge preview still reports different-scope pairs conservatively and leaves them
+ * open; it does not check whether the scopes overlap or apply the resolver's precedence.
  *
  * A pair on the SAME scope is the one §2.3 names: the merged man's row is CLOSED at the
  * merge date, never dropped, because a dropped identifier is a punch that stops resolving.

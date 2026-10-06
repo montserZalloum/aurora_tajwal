@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import E04IdMapping from '../../src/pages/employee/E04IdMapping'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * E-4 «ربط معرّفات البصمة» against the real API (spec §5, §4).
@@ -781,6 +782,8 @@ function openAction(badge: string, name: RegExp, hint: string): HTMLElement {
 
 /** «الجهاز» is a registry select (PD-527): wait for `GET /devices` to fill it, then pick. */
 async function pickDevice(modal: HTMLElement, serial: string) {
+  const deviceScope = within(modal).queryByTestId(TESTIDS.e4.manualScopeDevice)
+  if (deviceScope && !(deviceScope as HTMLInputElement).checked) fireEvent.click(deviceScope)
   const select = within(modal).getByLabelText('جهاز البطاقة') as HTMLSelectElement
   await waitFor(() => expect(Array.from(select.options).some((option) => option.value === serial)).toBe(true))
   fireEvent.change(select, { target: { value: serial } })
@@ -1265,7 +1268,7 @@ describe('mapping an unresolved badge to a person', () => {
     expect(JSON.stringify(body)).not.toContain(SAMI_B.name_ar)
   })
 
-  it('posts {person_id, valid_from} to the sighting\'s own endpoint with an Idempotency-Key', async () => {
+  it('defaults to a site-wide mapping and posts the scope with an Idempotency-Key', async () => {
     serveSeededState()
     serve('POST', new RegExp(`^/api/identity/unresolved-badges/${S_7741.id}/map$`), {
       body: { ...S_7741, status: 'mapped', resolved_person_id: HUSSAM.id },
@@ -1274,6 +1277,7 @@ describe('mapping an unresolved badge to a person', () => {
     await waitFor(() => queueRow('7741'))
 
     openAction('7741', MAP_ACTION, OPEN_MAP_HINT)
+    expect((within(dialog()).getByTestId(TESTIDS.e4.mapScopeSite) as HTMLInputElement).checked).toBe(true)
     searchPicker(HUSSAM.master_job_number)
     await waitFor(() => within(dialog()).getAllByText(HUSSAM.master_job_number))
     chooseCandidate(HUSSAM)
@@ -1293,7 +1297,31 @@ describe('mapping an unresolved badge to a person', () => {
     // device — which is exactly the live-duplicate the 0103 exclusion constraint would
     // then refuse, leaving a 409 the operator cannot explain.
     expect(headerOf(posted?.init ?? {}, 'Idempotency-Key')).toBeTruthy()
-    expect(Object.keys(bodyOf(posted?.init ?? {})).sort()).toEqual(['person_id', 'valid_from'])
+    expect(Object.keys(bodyOf(posted?.init ?? {})).sort()).toEqual(['person_id', 'scope', 'valid_from'])
+    expect(bodyOf(posted?.init ?? {}).scope).toBe('site')
+  })
+
+  it('lets the operator deliberately choose the device-only exception', async () => {
+    serveSeededState()
+    serve('POST', new RegExp(`^/api/identity/unresolved-badges/${S_7741.id}/map$`), {
+      body: { ...S_7741, status: 'mapped', resolved_person_id: HUSSAM.id },
+    })
+    mount()
+    await waitFor(() => queueRow('7741'))
+    openAction('7741', MAP_ACTION, OPEN_MAP_HINT)
+    fireEvent.click(within(dialog()).getByTestId(TESTIDS.e4.mapScopeDevice))
+    searchPicker(HUSSAM.master_job_number)
+    await waitFor(() => within(dialog()).getAllByText(HUSSAM.master_job_number))
+    chooseCandidate(HUSSAM)
+    setValidFrom('2026-09-03')
+    confirmDialog()
+
+    const [posted] = await waitFor(() => {
+      const requests = callsTo('POST', /\/map$/)
+      if (requests.length === 0) throw new Error('confirming the map sent nothing')
+      return requests
+    })
+    expect(bodyOf(posted?.init ?? {}).scope).toBe('device')
   })
 
   it('carries the validity the human chose, never the badge\'s first sighting', async () => {
@@ -1335,8 +1363,8 @@ describe('mapping an unresolved badge to a person', () => {
       person_id: HUSSAM.id,
       kind: 'client_badge',
       value: '7741',
-      scope_device_serial: 'JPMC-DEV-02',
-      scope_site_id: null,
+      scope_device_serial: null,
+      scope_site_id: JPMC.id,
       valid_from: '2026-09-03',
       valid_to: null,
       source: 'unresolved_badge_map',
@@ -1372,8 +1400,8 @@ describe('mapping an unresolved badge to a person', () => {
         'the mapped badge is still in the open queue',
       ).toThrow(),
     )
-    const chain = await waitFor(() => chainRow('7741', 'JPMC-DEV-02'))
-    // Scoped to the SIGHTING's own device (`PgUnresolvedBadgeService.map`), from the
+    const chain = await waitFor(() => chainRow('7741', JPMC.name_ar))
+    // Scoped to the SIGHTING's site by default, from the
     // date that was chosen, and it says so on the row.
     expect(chain.textContent).toContain('03/09/2026')
     expect(within(chain).getByText('مستمر')).toBeTruthy()
@@ -1456,7 +1484,44 @@ describe('mapping an unresolved badge to a person', () => {
 // ── pre-import mapping (Part B) ────────────────────────────────────────────
 
 describe('adding a mapping before an import', () => {
-  it('posts the selected employee, badge kind, device scope and validity to the existing identifier route', async () => {
+  it('defaults to site-wide and posts the selected site with the badge mapping', async () => {
+    serveSeededState()
+    serve('POST', IDENTIFIERS(HUSSAM.id), () => ({
+      body: {
+        ...CHAIN_BADGE_ATTARAT,
+        scope_device_serial: null,
+        scope_site_id: CEM.id,
+        value: 'PRE-IMPORT-SITE-7741',
+        valid_from: '2026-09-23',
+        reprocess: { punches_resolved: 0, batches_reprocessed: [], batches_pending: [] },
+      },
+    }))
+    await showChainsOf()
+
+    const modal = openManualMapping()
+    fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'PRE-IMPORT-SITE-7741' } })
+    expect((within(modal).getByTestId(TESTIDS.e4.manualScopeSite) as HTMLInputElement).checked).toBe(true)
+    fireEvent.change(within(modal).getByLabelText('موقع بطاقة العميل'), { target: { value: CEM.id } })
+    fireEvent.change(within(modal).getByLabelText('سريان من للربط الجديد'), { target: { value: '2026-09-23' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
+
+    const [posted] = await waitFor(() => {
+      const requests = callsTo('POST', IDENTIFIERS(HUSSAM.id))
+      if (requests.length === 0) throw new Error('the site-wide pre-import mapping sent no POST')
+      return requests
+    })
+    expect(bodyOf(posted?.init ?? {})).toEqual({
+      kind: 'client_badge',
+      value: 'PRE-IMPORT-SITE-7741',
+      scope_device_serial: null,
+      scope_site_id: CEM.id,
+      valid_from: '2026-09-23',
+      valid_to: null,
+      source: 'e4_manual_mapping',
+    })
+  })
+
+  it('posts an explicitly chosen device-only exception to the existing identifier route', async () => {
     serveSeededState()
     serve('POST', IDENTIFIERS(HUSSAM.id), () => ({
       body: {
@@ -1476,7 +1541,7 @@ describe('adding a mapping before an import', () => {
 
     const kind = within(modal).getByLabelText('نوع المعرّف') as HTMLSelectElement
     const labels = Array.from(kind.options).map((option) => option.textContent ?? '')
-    expect(labels).toEqual(['بطاقة دخول على جهاز محدد', 'معرّف ساعة البصمة على مستوى موقع'])
+    expect(labels).toEqual(['بطاقة دخول — افتراضيًا على مستوى الموقع', 'معرّف ساعة البصمة على مستوى موقع'])
     expect(labels.join(' ')).not.toMatch(/الرقم الوظيفي الموحد|internal_reference/)
 
     fireEvent.click(within(modal).getByRole('button', { name: 'حفظ الربط' }))
@@ -1603,6 +1668,7 @@ describe('the pre-import dialog picks the device from the registry (PD-527)', ()
     fireEvent.keyDown(employeeSearch, { key: 'Enter', code: 'Enter' })
     await waitFor(() => within(dialog()).getByText(SAMI_B.master_job_number))
     chooseCandidate(SAMI_B)
+    fireEvent.click(within(dialog()).getByTestId(TESTIDS.e4.manualScopeDevice))
     return modal
   }
 
@@ -1659,6 +1725,7 @@ describe('the pre-import dialog picks the device from the registry (PD-527)', ()
     serve('GET', DEVICE_LIST, { status: 403, body: { code: 'Forbidden', message_ar: 'غير مسموح', message_en: 'forbidden' } })
     await showChainsOf()
     const modal = openManualMapping()
+    fireEvent.click(within(modal).getByTestId(TESTIDS.e4.manualScopeDevice))
     await waitFor(() => expect(within(modal).getByLabelText('جهاز البطاقة').tagName).toBe('INPUT'))
     expect(pageText()).toContain('تعذّر تحميل قائمة الأجهزة')
     fireEvent.change(within(modal).getByLabelText('جهاز البطاقة'), { target: { value: ATTARAT_DEVICE } })
@@ -1674,6 +1741,7 @@ describe('the pre-import dialog picks the device from the registry (PD-527)', ()
     serve('GET', IDENTIFIERS(SAMI_A.id), { body: chainsList([]) })
     await showChainsOf()
     const modal = openManualMapping()
+    fireEvent.click(within(modal).getByTestId(TESTIDS.e4.manualScopeDevice))
     await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
     fireEvent.change(deviceSelect(), { target: { value: ATTARAT_DEVICE } })
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: ' HELD-77 ' } })
@@ -1697,6 +1765,7 @@ describe('the pre-import dialog picks the device from the registry (PD-527)', ()
     serve('GET', DEVICE_BADGES, { body: listOf([holder(HUSSAM, 'TB121', '2026-05-01')], 1, { live: 1, ended: 0, by_device_serial: {} }) })
     await showChainsOf()
     const modal = openManualMapping()
+    fireEvent.click(within(modal).getByTestId(TESTIDS.e4.manualScopeDevice))
     await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
     fireEvent.change(deviceSelect(), { target: { value: ATTARAT_DEVICE } })
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'TB121' } })
@@ -1711,6 +1780,7 @@ describe('the pre-import dialog picks the device from the registry (PD-527)', ()
     serve('GET', DEVICE_BADGES, { body: listOf([holder(SAMI_A, 'HANDED-1', '2026-06-01', '2026-09-23')], 1, { live: 0, ended: 1, by_device_serial: {} }) })
     await showChainsOf()
     const modal = openManualMapping()
+    fireEvent.click(within(modal).getByTestId(TESTIDS.e4.manualScopeDevice))
     await waitFor(() => expect(deviceSelect().options.length).toBeGreaterThan(1))
     fireEvent.change(deviceSelect(), { target: { value: ATTARAT_DEVICE } })
     fireEvent.change(within(modal).getByLabelText('قيمة البطاقة أو معرّف البصمة'), { target: { value: 'HANDED-1' } })
