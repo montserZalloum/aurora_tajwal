@@ -251,17 +251,18 @@ export type ContractWriteResult = {
   warnings: readonly ContractWarning[]
 }
 
-/**
- * Case A8, both rows, from ONE transaction. `closed` carries
- * `effective_to = successor.effective_from`, so `[from, to)` leaves the two rows zero
- * overlapping days: memo 2026-04-29 ⇒ `effective_from = 2026-04-30`, 04-29 resolves the
- * old rate and 04-30 the new (DD-9's shipped default pays the memo day at the OLD rate).
- * Returning both is what lets E-3 render the timeline without a second read, and what lets
- * the gate assert "0 overlapping days" on the values it was actually handed.
- */
+/** Case A8's ordinary close-plus-successor result. */
 export type ContractAmendResult = {
   closed: EmploymentContractRow
   successor: EmploymentContractRow
+  warnings: readonly ContractWarning[]
+}
+
+/** N-6's explicit first-day correction result: the original row remains the same row. */
+export type ContractRateCorrectionResult = {
+  kind: 'correction'
+  before: EmploymentContractRow
+  corrected: EmploymentContractRow
   warnings: readonly ContractWarning[]
 }
 
@@ -288,11 +289,11 @@ export type ContractListQuery = {
 }
 
 /**
- * There is deliberately NO `update()`. A title, grade or rate change is `amend` — dated,
- * close plus successor — and a one-off deviation from the contract's rate is an `override`
- * in kernel/audit, with a computed value, an applied value, a reason code and an approver
- * (A9: نورالدين's 40/day paid at 20). An in-place `PUT` of `pay_rate` would be the
- * spreadsheet again, and this interface has no verb for it.
+ * There is deliberately NO general `update()`. A title, grade or ordinary rate change is
+ * `amend` — dated, close plus successor — with N-6's narrow audited correction from the
+ * row's original first day while its period is open. A one-off deviation from the
+ * contract's rate is an `override` in kernel/audit, with a computed value, an applied value,
+ * a reason code and an approver (A9: نورالدين's 40/day paid at 20).
  */
 export interface ContractService {
   /**
@@ -334,17 +335,19 @@ export interface ContractService {
     ctx: ScopeContext,
   ): Promise<ContractWriteResult>
   /**
-   * Close + successor in ONE transaction (FR-EMP-6, A8). `input.effective_from` is REQUIRED
-   * and is the FIRST DAY AT THE NEW RATE — 422 without it, never a silent split at today's
-   * date. `input.reason` is mandatory: §7 lists a contract amendment among the sensitive
-   * operations. An `effective_from` before the row's own `effective_from` is refused here;
-   * the closed-accounting-period floor arrives with phase 5.
+   * Ordinary amendment: close + successor in ONE transaction (FR-EMP-6, A8).
    */
   amend(
     contractId: string,
-    input: AmendContractInput,
+    input: Omit<AmendContractInput, 'correction_from_start'>,
     ctx: ScopeContext,
   ): Promise<ContractAmendResult>
+  /** N-6's explicit, audited pay-rate-only correction from the row's original first day. */
+  correctRateFromStart(
+    contractId: string,
+    input: AmendContractInput & { correction_from_start: true },
+    ctx: ScopeContext,
+  ): Promise<ContractRateCorrectionResult>
   /**
    * `effective_to` is the first day the contract is NOT live, the same half-open `[from,
    * to)` as everywhere. The reason is a `reason_code` row and not free text, so offboarding

@@ -25,6 +25,7 @@ import { project, type ScopeContext } from '../iam/index.js'
 import type {
   ContractAllowanceAmendResult,
   ContractAmendResult,
+  ContractRateCorrectionResult,
   ContractListQuery,
   ContractService,
   ContractWarning,
@@ -53,12 +54,14 @@ import {
   listContractsForPersonPage,
   mapContractAllowanceRow,
   mapContractRow,
+  lockContractRow,
   markPrimary,
   readContractAllowanceOrThrow,
   readContractRowOrThrow,
   readPersonStatus,
   readScopedContractRowOrThrow,
   setPersonPrimaryContract,
+  updateContractPayRate,
   type ContractDbRow,
 } from './contract.repository.js'
 
@@ -66,8 +69,9 @@ import {
  * `ContractService` — employment contracts (P1-T06, spec §1.2 and §2.2, FR-EMP-2,
  * FR-EMP-6, FR-EMP-8, cases A2, A3, A4, A7, A8, A9).
  *
- * There is deliberately NO `update()`, and that absence is the refusal (A9). A title,
- * grade or rate change is `amend` — dated, close plus successor, in one transaction — and
+ * There is deliberately NO general `update()`, and that absence is the refusal (A9). A title,
+ * grade or rate change is `amend` — dated, close plus successor, in one transaction — with
+ * N-6's narrow, audited first-day correction for an erroneous pay rate while its period is open; and
  * a one-off deviation from the contract's rate is an `override` in kernel/audit with a
  * computed value, an applied value, a reason code and an approver. نورالدين's contract
  * says forty; the hand-written sheet paid twenty; an in-place `PUT` would have made the
@@ -462,6 +466,42 @@ function projected(row: ContractDbRow, ctx: ScopeContext): EmploymentContractRow
   return project('employment_contract', mapContractRow(row), ctx) as EmploymentContractRow
 }
 
+/** The same classification invalidation used after a successor amendment. */
+async function refreshContractDays(
+  tx: Tx,
+  ctx: ScopeContext,
+  contractIds: readonly string[],
+  fromDate: string,
+  reason: string,
+): Promise<void> {
+  const { rows } = await tx.query<{ employment_contract_id: string; last_date: string }>(
+    `SELECT employment_contract_id, MAX(entry_date)::text AS last_date
+       FROM attendance_record
+      WHERE employment_contract_id = ANY($1::text[])
+        AND entry_date >= $2::date
+      GROUP BY employment_contract_id
+      ORDER BY MAX(entry_date) DESC, employment_contract_id`,
+    [contractIds, fromDate],
+  )
+  if (rows.length === 0) return
+  const writeContext: WriteContext = {
+    actorId: ctx.principal.userAccountId,
+    actorRole: ctx.principal.roles[0] ?? '',
+    realm: ctx.principal.realm,
+    requestId: ulid(),
+    reason,
+    legalEntityId: ctx.principal.legalEntityId,
+  }
+  await contractChangeHooks.run({
+    tx,
+    ctx: writeContext,
+    legalEntityId: ctx.principal.legalEntityId,
+    contractIds: rows.map((row) => row.employment_contract_id),
+    fromDate,
+    toDate: rows[0]!.last_date,
+  })
+}
+
 /**
  * The successor's own field values: the predecessor's, overridden by exactly the keys the
  * amendment named. `contractChangesSchema` is a `strictObject().partial()`, so an
@@ -647,6 +687,90 @@ export class PgContractService implements ContractService {
     })
   }
 
+  /** N-6's only in-place contract write: the audited correction of a mistaken first-day rate. */
+  async correctRateFromStart(
+    contractId: string,
+    input: AmendContractInput & { correction_from_start: true },
+    ctx: ScopeContext,
+  ): Promise<ContractRateCorrectionResult> {
+    if (!input.effective_from) {
+      throw validationFailed(
+        [field('effective_from', 'required', 'تاريخ التصحيح مطلوب', 'a first-day correction requires its contract start date')],
+        'a first-day correction requires effective_from',
+      )
+    }
+    if (!input.reason || input.reason.trim() === '') {
+      throw new DomainError({
+        code: DOMAIN_ERROR_CODES.ReasonRequired,
+        status: 422,
+        messageAr: 'سبب التصحيح مطلوب',
+        messageEn: 'a first-day pay-rate correction requires a reason',
+        details: { permission: 'identity.contract.amend' },
+      })
+    }
+
+    return inTransaction(async (tx) => {
+      // Check the caller's tenant scope before taking a row lock, then re-read under lock
+      // so audit before/after and the correction target use one stable source value.
+      await readScopedContractRowOrThrow(tx, contractId, input.effective_from, ctx)
+      await lockContractRow(tx, contractId)
+      const before = await readScopedContractRowOrThrow(tx, contractId, input.effective_from, ctx)
+      if (input.effective_from !== before.effective_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_from',
+              'not_contract_start',
+              'تاريخ التصحيح يجب أن يطابق بداية العقد الأصلية',
+              `a first-day correction must start on ${before.effective_from}`,
+            ),
+          ],
+          'a first-day correction must use the contract row original start date',
+        )
+      }
+      const changedKeys = Object.keys(input.changes).filter(
+        (key) => input.changes[key as keyof AmendContractInput['changes']] !== undefined,
+      )
+      if (changedKeys.some((key) => key !== 'pay_rate') || input.changes.pay_rate === undefined) {
+        throw validationFailed(
+          [field('changes', 'rate_only_correction', 'تصحيح بداية العقد يغيّر الأجر فقط', 'a first-day correction may change only pay_rate')],
+          'a first-day correction may change only the contract pay rate',
+        )
+      }
+
+      await assertNoClosedPeriodOver(
+        tx,
+        [before.department_id],
+        before.effective_from,
+        before.effective_to,
+      )
+      const correctionReason = `تصحيح الأجر من بداية العقد: ${input.reason.trim()}`
+      const changed = await updateContractPayRate(tx, contractId, input.changes.pay_rate)
+      if (!changed) {
+        throw validationFailed(
+          [field('changes.pay_rate', 'unchanged_rate', 'الأجر الجديد يساوي الأجر المسجّل حالياً', 'the corrected pay rate must differ from the stored rate')],
+          'a first-day correction must change the stored pay rate',
+        )
+      }
+      const corrected = await readContractRowOrThrow(tx, contractId, before.effective_from)
+      await auditContractWrite(ctx, {
+        contractId,
+        action: 'update',
+        before: mapContractRow(before),
+        after: mapContractRow(corrected),
+        reason: correctionReason,
+      })
+      await refreshContractDays(tx, ctx, [contractId], before.effective_from, correctionReason)
+
+      return {
+        kind: 'correction',
+        before: projected(before, ctx),
+        corrected: projected(corrected, ctx),
+        warnings: await warningsFor(tx, corrected),
+      }
+    })
+  }
+
   /**
    * Case A8, both rows, from ONE transaction. `effective_from` is the FIRST DAY AT THE NEW
    * value (DD-9's shipped default pays the memo day at the OLD rate): memo 2026-04-29 ⇒
@@ -661,7 +785,7 @@ export class PgContractService implements ContractService {
    */
   async amend(
     contractId: string,
-    input: AmendContractInput,
+    input: Omit<AmendContractInput, 'correction_from_start'>,
     ctx: ScopeContext,
   ): Promise<ContractAmendResult> {
     // A8's undated memo: never a silent split at today's date. The schema refuses it at
@@ -695,7 +819,20 @@ export class PgContractService implements ContractService {
     return inTransaction(async (tx) => {
       const predecessor = await readContractRowOrThrow(tx, contractId, input.effective_from)
 
-      if (input.effective_from <= predecessor.effective_from) {
+      if (input.effective_from === predecessor.effective_from) {
+        throw validationFailed(
+          [
+            field(
+              'effective_from',
+              'first_day_correction_required',
+              'لتصحيح الأجر من اليوم الأول اختر تصحيح الأجر من بداية العقد',
+              'use the explicit first-day correction option to change the rate from this date',
+            ),
+          ],
+          'changing the contract rate from its original first day requires the explicit correction option',
+        )
+      }
+      if (input.effective_from < predecessor.effective_from) {
         throw validationFailed(
           [
             field(
@@ -832,39 +969,15 @@ export class PgContractService implements ContractService {
       })
 
       // Only contracts that still own attendance at or after the amendment boundary are
-      // affected. The successor normally owns every such row after moveDaysToSuccessor();
-      // retaining this lookup also covers legacy/orphaned predecessor rows without widening
-      // the classification scope beyond this person's changed days.
-      const { rows: attendanceScope } = await tx.query<{
-        employment_contract_id: string
-        last_date: string
-      }>(
-        `SELECT employment_contract_id, MAX(entry_date)::text AS last_date
-           FROM attendance_record
-          WHERE employment_contract_id = ANY($1::text[])
-            AND entry_date >= $2::date
-          GROUP BY employment_contract_id
-          ORDER BY MAX(entry_date) DESC, employment_contract_id`,
-        [[contractId, successorId], input.effective_from],
+      // affected. The successor normally owns those rows after moveDaysToSuccessor(); the
+      // same helper is used by N-6's in-place correction on the original contract.
+      await refreshContractDays(
+        tx,
+        ctx,
+        [contractId, successorId],
+        input.effective_from,
+        input.reason,
       )
-      if (attendanceScope.length > 0) {
-        const writeContext: WriteContext = {
-          actorId: ctx.principal.userAccountId,
-          actorRole: ctx.principal.roles[0] ?? '',
-          realm: ctx.principal.realm,
-          requestId: ulid(),
-          reason: input.reason,
-          legalEntityId: ctx.principal.legalEntityId,
-        }
-        await contractChangeHooks.run({
-          tx,
-          ctx: writeContext,
-          legalEntityId: ctx.principal.legalEntityId,
-          contractIds: attendanceScope.map((row) => row.employment_contract_id),
-          fromDate: input.effective_from,
-          toDate: attendanceScope[0]!.last_date,
-        })
-      }
 
       return {
         closed: projected(closed, ctx),

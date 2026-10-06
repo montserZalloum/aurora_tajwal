@@ -684,6 +684,23 @@ FROM person WHERE id='${C1.id}'`
       if (!contract) throw new Error(`E-3 contract id missing: ${JSON.stringify(created.json)}`)
       const primary = readonlyQuery(`SELECT is_primary FROM employment_contract WHERE id='${contract}'`, { name: 'smoke-e3-created-primary-contract', config }).result.trim()
       if (primary !== 't') throw new Error('E-3 create action did not persist the requested primary-contract flag')
+      const corrected = await e3.amendContract(hrPage, {
+        person,
+        personId,
+        contract,
+        newRate: '326',
+        effectiveFrom: '2026-09-01',
+        correctionFromStart: true,
+        reason: 'فحص تصحيح الأجر من بداية العقد',
+        asOf: '2026-09-10',
+      }, { config })
+      const correctionBody = corrected.json as { kind?: string; corrected?: { id?: string; effective_from?: string } }
+      if (corrected.status < 200 || corrected.status >= 300 || correctionBody.kind !== 'correction'
+        || correctionBody.corrected?.id !== contract || correctionBody.corrected.effective_from !== '2026-09-01') {
+        throw new Error(`E-3 first-day correction action failed: ${JSON.stringify(corrected.json)}`)
+      }
+      const correctedRate = readonlyQuery(`SELECT pay_rate::text FROM employment_contract WHERE id='${contract}'`, { name: 'smoke-e3-first-day-rate', config }).result.trim()
+      if (correctedRate !== '326.0000') throw new Error(`E-3 first-day correction stored ${correctedRate}, expected 326.0000`)
       const gradeBefore = readonlyQuery(`SELECT grade_id FROM employment_contract WHERE id='${contract}'`, { name: 'smoke-e3-created-grade', config }).result.trim()
       const allowance = await e3.addAllowance(hrPage, { person, personId, contract, scope: 'personal', amount: '10', validFrom: '2026-09-01', reason: 'فحص المكتبة' }, { config })
       const allowanceId = (allowance.json as { id?: string; allowance?: { id?: string } }).allowance?.id ?? (allowance.json as { id?: string }).id

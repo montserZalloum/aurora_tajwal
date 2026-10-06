@@ -33,7 +33,12 @@ import { today } from '../../platform/time.js'
 import { zodBody } from '../../platform/http/validation.pipe.js'
 import { listExemptConflicts } from './exempt-conflicts.js'
 import { listContractWorkPackageOptions } from './work-package-options.js'
-import { createContractService, type ContractAmendResult, type ContractWriteResult } from './index.js'
+import {
+  createContractService,
+  type ContractAmendResult,
+  type ContractRateCorrectionResult,
+  type ContractWriteResult,
+} from './index.js'
 
 /**
  * The employment-contract routes of spec §4, in three controllers because the resource
@@ -50,9 +55,10 @@ import { createContractService, type ContractAmendResult, type ContractWriteResu
  * landing concurrently, and an unfinished one resolved at bootstrap would take the whole
  * router down.
  *
- * There is deliberately NO `PUT /contracts/{id}` and no `PATCH`. A deviation from a
- * contract's rate is an `override` with a reason and an approver, and a rate CHANGE is
- * `amend` — dated, close plus successor. The absence of the verb is the refusal (A9, س59).
+ * There is deliberately NO general `PUT /contracts/{id}` and no `PATCH`. A deviation from
+ * a contract's rate is an `override` with a reason and an approver; ordinary changes use
+ * `amend` — dated, close plus successor — and N-6's explicit flag enables only a first-day
+ * pay-rate correction on the same row while the period remains open.
  */
 
 function notFound(error: unknown): never {
@@ -137,10 +143,9 @@ export class ContractController {
   }
 
   /**
-   * `POST /contracts/{id}/amend` — close plus successor in ONE transaction (A8, FR-EMP-6).
-   * `effective_from` is the FIRST DAY AT THE NEW value, so an undated amendment is a 422
-   * naming the field rather than a silent split at today's date, and `reason` is mandatory
-   * (§7, `identity.contract.amend` is sensitive).
+   * `POST /contracts/{id}/amend` — ordinary amendments close plus successor (A8, FR-EMP-6).
+   * The explicit N-6 option corrects only the pay rate from the original first day. A date
+   * and reason are mandatory in both modes (§7, `identity.contract.amend` is sensitive).
    */
   @RequirePermission('identity.contract.amend')
   @Post(':id/amend')
@@ -148,9 +153,13 @@ export class ContractController {
     @Param('id') contractId: string,
     @Body(zodBody(amendContractSchema)) body: AmendContractInput,
     @Req() request: HttpRequest,
-  ): Promise<ContractAmendResult> {
+  ): Promise<ContractAmendResult | ContractRateCorrectionResult> {
     try {
-      return await createContractService().amend(contractId, body, requestScope(request))
+      const service = createContractService()
+      if (body.correction_from_start) {
+        return await service.correctRateFromStart(contractId, body as AmendContractInput & { correction_from_start: true }, requestScope(request))
+      }
+      return await service.amend(contractId, body, requestScope(request))
     } catch (error) {
       notFound(error)
     }

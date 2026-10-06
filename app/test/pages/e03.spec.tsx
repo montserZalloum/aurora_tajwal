@@ -1539,6 +1539,59 @@ describe('amending a rate', () => {
     expect(String(body.reason).trim().length).toBeGreaterThan(0)
   })
 
+  it('offers an explicit first-day pay-rate correction with a required reason', async () => {
+    serveSeededState()
+    const corrected = contractRow({ ...suction, pay_rate: AMENDED_DAILY_RATE })
+    serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {
+      body: { kind: 'correction', before: suction, corrected, warnings: [] },
+    })
+
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAmend(C_DAILY)
+    const dialog = within(screen.getByTestId(TESTIDS.e3.amendDialog))
+    const correction = dialog.queryByTestId(TESTIDS.e3.correctRateFromStart)
+    expect(correction, 'E-3 must expose the explicit first-day correction choice').not.toBeNull()
+    fireEvent.click(correction!)
+
+    const effectiveFrom = dialog.getByTestId(TESTIDS.e3.amendEffectiveFrom) as HTMLInputElement
+    await waitFor(() => expect(effectiveFrom.value).toBe(suction.effective_from))
+    expect(effectiveFrom.disabled || effectiveFrom.readOnly).toBe(true)
+    expect(dialog.queryByTestId(TESTIDS.e3.amendMemoDate)).toBeNull()
+
+    fireEvent.change(dialog.getByTestId(TESTIDS.e3.amendPayRate), { target: { value: AMENDED_DAILY_RATE } })
+    fireEvent.change(dialog.getByTestId(TESTIDS.e3.amendReason), {
+      target: { value: 'تصحيح أجر يوميات أُدخل بقيمة الراتب الشهري' },
+    })
+    fireEvent.click(dialog.getByTestId(TESTIDS.e3.submitAmend))
+
+    const [post] = await waitFor(() => {
+      const posts = callsTo('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`))
+      if (!posts.length) throw new Error('the first-day correction sent nothing')
+      return posts
+    })
+    const body = bodyOf(post)
+    expect(body.effective_from).toBe(suction.effective_from)
+    expect(body.correction_from_start).toBe(true)
+    expect(body.changes).toEqual({ pay_rate: AMENDED_DAILY_RATE })
+    expect(String(body.reason).trim()).toContain('تصحيح أجر يوميات')
+    expect(screen.getByText('اعتُمد تصحيح الأجر من بداية العقد')).toBeTruthy()
+  })
+
+  it('does not send a first-day correction without a reason', async () => {
+    serveSeededState()
+    mount(`?person=${ZAID}`)
+    await seededRows()
+    openAmend(C_DAILY)
+    const dialog = within(screen.getByTestId(TESTIDS.e3.amendDialog))
+    fireEvent.click(dialog.getByTestId(TESTIDS.e3.correctRateFromStart))
+    fireEvent.change(dialog.getByTestId(TESTIDS.e3.amendPayRate), { target: { value: AMENDED_DAILY_RATE } })
+    fireEvent.click(dialog.getByTestId(TESTIDS.e3.submitAmend))
+
+    await waitFor(() => expect(dialog.getByTestId(TESTIDS.e3.amendReason).getAttribute('aria-invalid')).toBe('true'))
+    expect(callsTo('POST', /\/amend$/)).toHaveLength(0)
+  })
+
   it('leaves work_package_id unnamed so the successor inherits the current package', async () => {
     serveSeededState()
     serve('POST', new RegExp(`^/api/contracts/${C_DAILY}/amend$`), {

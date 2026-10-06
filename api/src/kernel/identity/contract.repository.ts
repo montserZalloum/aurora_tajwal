@@ -203,6 +203,27 @@ export async function readContractRowOrThrow(
   return row
 }
 
+/** Lock the source row before an in-place first-day correction reads its old value. */
+export async function lockContractRow(tx: Tx, id: string): Promise<void> {
+  await tx.query('SELECT id FROM employment_contract WHERE id = $1 FOR UPDATE', [id])
+}
+
+/** N-6's deliberately narrow write: replace only the pay rate on the existing row. */
+export async function updateContractPayRate(
+  tx: Tx,
+  id: string,
+  payRate: string,
+): Promise<boolean> {
+  const { rows } = await tx.query<{ id: string }>(
+    `UPDATE employment_contract
+        SET pay_rate = $2::numeric
+      WHERE id = $1 AND pay_rate IS DISTINCT FROM $2::numeric
+      RETURNING id`,
+    [id, payRate],
+  )
+  return rows.length > 0
+}
+
 /** By id, THROUGH `scoped()`: a row outside the caller's legal entity is no row at all. */
 export async function readScopedContractRowOrThrow(
   queryable: Queryable,

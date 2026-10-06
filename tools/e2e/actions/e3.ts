@@ -136,14 +136,25 @@ export async function createContract(page: ActionPage, input: PersonKey & { site
     return clickAndWaitForApi(form.getByTestId('e3-submit-add'), { page, method: 'POST', urlPattern: '/api/persons/' })
   })
 }
-export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null }, opts: ActionOptions = {}) {
+export async function amendContract(page: ActionPage, input: PersonKey & { contract: string; newRate: string; effectiveFrom: string; reason: string; memoDate?: string; asOf?: string; workPackage?: string | null; grade?: string | null; correctionFromStart?: boolean }, opts: ActionOptions = {}) {
   return action(page, 'amendContract', opts, async () => {
     await enter(page, input, opts)
     if (input.asOf) await page.getByTestId('e3-as-of').fill(input.asOf)
     await page.getByTestId('e3-amend').and(page.locator(`[data-row-key="${input.contract}"]`)).click()
     const form = page.getByTestId('dialog-amend-contract')
-    if (input.memoDate) await form.getByTestId('e3-amend-memo-date').fill(input.memoDate)
-    await form.getByTestId('e3-amend-effective-from').fill(input.effectiveFrom)
+    if (input.correctionFromStart) {
+      await form.getByTestId('e3-correct-rate-from-start').setChecked(true)
+      const effectiveFrom = await form.getByTestId('e3-amend-effective-from').inputValue()
+      if (effectiveFrom !== input.effectiveFrom) {
+        throw new HarnessError(
+          'AUTOMATION',
+          `E-3 correction starts ${effectiveFrom}; expected the contract's original first day ${input.effectiveFrom}.`,
+        )
+      }
+    } else {
+      if (input.memoDate) await form.getByTestId('e3-amend-memo-date').fill(input.memoDate)
+      await form.getByTestId('e3-amend-effective-from').fill(input.effectiveFrom)
+    }
     await form.getByTestId('e3-amend-pay-rate').fill(input.newRate)
     if (input.workPackage !== undefined) {
       if (!input.workPackage) await form.getByTestId('e3-amend-work-package').selectOption('')
