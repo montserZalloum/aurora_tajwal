@@ -158,6 +158,18 @@ describe('toAmendChanges', () => {
   it('carries the pay rate that was typed, trimmed', () => {
     expect(toAmendChanges({ pay_rate: ' 2.2500 ', contract: dailyContract })).toEqual({ pay_rate: '2.2500' })
   })
+  it('limits a first-day correction to the typed pay rate, including for legacy contract shapes', () => {
+    expect(toAmendChanges({
+      correction_from_start: true,
+      pay_rate: ' 25.0000 ',
+      work_package_id: 'WP-OTHER',
+      work_package_changed: true,
+      grade_id: 'GRADE-B',
+      grade_changed: true,
+      contract: legacyShifts,
+    })).toEqual({ pay_rate: '25.0000' })
+    expect(toAmendChanges({ correction_from_start: true, pay_rate: '', contract: legacyShifts })).toEqual({})
+  })
   it('leaves an untouched grade unnamed, sends a changed grade, and allows an explicit clear', () => {
     expect(toAmendChanges({ pay_rate: '', grade_id: 'GRADE-A', grade_changed: false, contract: dailyContract }))
       .not.toHaveProperty('grade_id')

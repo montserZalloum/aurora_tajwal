@@ -200,6 +200,7 @@ export const TESTIDS = {
     payRate: 'e3-pay-rate', payRateKind: 'e3-pay-rate-kind', overtimeEligible: 'e3-overtime-eligible',
     effectiveFrom: 'e3-effective-from', effectiveTo: 'e3-effective-to', isPrimary: 'e3-is-primary',
     amendMemoDate: 'e3-amend-memo-date', amendEffectiveFrom: 'e3-amend-effective-from', amendPayRate: 'e3-amend-pay-rate', amendReason: 'e3-amend-reason',
+    correctRateFromStart: 'e3-correct-rate-from-start', amendPayRateError: 'e3-amend-pay-rate-error',
     closeDate: 'e3-close-date', closeReason: 'e3-close-reason', closeNote: 'e3-close-note',
     submitAdd: 'e3-submit-add', submitAmend: 'e3-submit-amend', confirmClose: 'e3-confirm-close',
     addDialog: 'dialog-add-contract', amendDialog: 'dialog-amend-contract', closeDialog: 'dialog-close-contract',

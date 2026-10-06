@@ -20,9 +20,11 @@
  *
  *   **An undated amendment.** A8's one undated memo was never split, so a man was paid
  *   the wrong rate for a month. `amendContractSchema` requires `effective_from`: a 422,
- *   never a silent in-place edit and never a silent split at today's date. `effective_from`
- *   is the FIRST DAY AT THE NEW RATE (DD-9: the memo day is paid at the old rate), so the
- *   API takes an unambiguous date and the E-3 form derives it from the memo date.
+ *   never a silent split at today's date. Ordinary amendments use a successor; N-6's
+ *   explicit, reason-required option permits only an audited pay-rate correction from the
+ *   row's original first day while its period remains financially open. `effective_from`
+ *   is the FIRST DAY AT THE NEW RATE for ordinary amendments (DD-9: the memo day is paid
+ *   at the old rate), so the API takes an unambiguous date and E-3 derives memo + 1.
  *
  *   **A name used as evidence.** `matched_on` admits only MERGE_MATCH_SIGNALS, and a name
  *   is not among them (INV-8, case A5: سامي العموش appears twice with the identical name
@@ -570,7 +572,9 @@ export type ContractChanges = z.infer<typeof contractChangesSchema>
  * `effective_from` is REQUIRED, and that is the whole point of the schema. A8's undated
  * memo («فني سقايل» with no date) was never split in the source system, so a rate change
  * silently applied to the whole month. Here an amendment without a date is a 422 — never a
- * silent split at today's date, never an in-place edit of `pay_rate`.
+ * silent split at today's date. The narrow N-6 correction is explicitly flagged and may
+ * name only `pay_rate` at the contract's own original `effective_from`, while that affected
+ * period remains financially open.
  *
  * The date is the FIRST DAY AT THE NEW RATE (DD-9's shipped default pays the memo day at
  * the OLD rate), so memo 2026-04-29 ⇒ `effective_from = 2026-04-30`: the predecessor closes
@@ -580,6 +584,8 @@ export const amendContractSchema = z
   .object({
     effective_from: dateString,
     changes: contractChangesSchema,
+    /** Explicit N-6 path: correct only the pay rate from this row's original first day. */
+    correction_from_start: z.literal(true).optional(),
     /**
      * REQUIRED. Spec §7 lists «contract amendment» among the sensitive operations whose
      * reason is mandatory, and `identity.contract.amend` is in `SENSITIVE_PERMISSIONS`,
@@ -598,6 +604,25 @@ export const amendContractSchema = z
         message: 'an amendment must change something; name at least one field',
         path: ['changes'],
       })
+    }
+    if (amendment.correction_from_start) {
+      const changedKeys = Object.keys(amendment.changes).filter(
+        (key) => amendment.changes[key as keyof ContractChanges] !== undefined,
+      )
+      if (changedKeys.some((key) => key !== 'pay_rate')) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a first-day correction may change only the contract pay rate',
+          path: ['changes'],
+        })
+      }
+      if (amendment.changes.pay_rate === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'a first-day correction requires a new pay rate',
+          path: ['changes', 'pay_rate'],
+        })
+      }
     }
   })
 export type AmendContractInput = z.infer<typeof amendContractSchema>

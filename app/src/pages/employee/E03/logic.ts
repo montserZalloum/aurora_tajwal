@@ -283,12 +283,16 @@ export function shapeCorrectionsFor(contract: {
  */
 export function toAmendChanges(form: {
   pay_rate: string
+  correction_from_start?: boolean
   work_package_id?: string | null
   work_package_changed?: boolean
   grade_id?: string | null
   grade_changed?: boolean
   contract: { attendance_type: string; pay_rate_kind: PayRateKind; overtime_eligible: boolean }
 }): Record<string, unknown> {
+  if (form.correction_from_start) {
+    return form.pay_rate.trim() ? { pay_rate: form.pay_rate.trim() } : {}
+  }
   const changes: Record<string, unknown> = { ...shapeCorrectionsFor(form.contract) }
   if (form.pay_rate.trim()) changes.pay_rate = form.pay_rate.trim()
   if (form.work_package_changed) changes.work_package_id = form.work_package_id ?? null

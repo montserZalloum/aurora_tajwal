@@ -123,12 +123,19 @@ export type ContractWarning = {
 
 export type ContractWriteResult = { contract: EmploymentContractRow; warnings: ContractWarning[] }
 
-/** `POST /contracts/{id}/amend` — close PLUS successor, out of one transaction (A8). */
-export type ContractAmendResult = {
-  closed: EmploymentContractRow
-  successor: EmploymentContractRow
-  warnings: ContractWarning[]
-}
+/** `POST /contracts/{id}/amend`: ordinary A8 successor or N-6 first-day correction. */
+export type ContractAmendResult =
+  | {
+      kind: 'correction'
+      before: EmploymentContractRow
+      corrected: EmploymentContractRow
+      warnings: ContractWarning[]
+    }
+  | {
+      closed: EmploymentContractRow
+      successor: EmploymentContractRow
+      warnings: ContractWarning[]
+    }
 
 /** `POST /persons/merge` — `MergeResult`. `moved` is the JSONB the transaction wrote. */
 export type MergeResult = {
@@ -745,14 +752,13 @@ export type AmendContractVars = {
   effective_from: string
   changes: Record<string, unknown>
   reason: string
+  correction_from_start?: true
 }
 
 /**
- * `POST /contracts/{id}/amend` — close PLUS successor in ONE transaction (A8,
- * FR-EMP-6). `effective_from` is the FIRST DAY AT THE NEW VALUE, and an undated
- * amendment is a 422 naming the field rather than a silent split at today's date.
- * There is deliberately no `PUT /contracts/{id}`: the absence of the verb is the
- * refusal (A9, س59).
+ * `POST /contracts/{id}/amend` — ordinary amendments create an A8 successor. N-6's
+ * explicitly flagged correction may update only `pay_rate` from the original first day.
+ * `effective_from` and a reason are required in both modes.
  */
 export function useAmendContract(
   personId: string | undefined,
