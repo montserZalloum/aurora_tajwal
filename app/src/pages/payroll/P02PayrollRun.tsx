@@ -1,6 +1,6 @@
 import {
   Play, Loader2, ShieldAlert, Users, Wallet, Ban, ArrowLeft, CheckCircle2,
-  CalendarClock, Clock3, AlertTriangle,
+  CalendarClock, Clock3, AlertTriangle, Lock,
 } from 'lucide-react'
 import { TESTIDS } from '../../testids'
 import { useState } from 'react'
@@ -33,6 +33,7 @@ import {
   usePayrollRun,
   usePayrollRunPayslips,
   usePayrollRuns,
+  useFreezePayrollRun,
   useStartPayrollRun,
   PAYROLL_VERSION_KIND_AR,
   monthsBetween,
@@ -266,6 +267,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const [versionKind, setVersionKind] = useState<PayrollVersionKind>('audit')
   const [runId, setRunId] = useState<string | null>(null)
   const [runCycleId, setRunCycleId] = useState<string | null>(null)
+  const [freezeOpen, setFreezeOpen] = useState(false)
+  const [freezeReason, setFreezeReason] = useState('')
   const [startAttempt, setStartAttempt] = useState<PayrollRunStartAttempt | null>(null)
   const [classificationOverrideOpen, setClassificationOverrideOpen] = useState(false)
   const [classificationOverrideReasonCode, setClassificationOverrideReasonCode] = useState('')
@@ -275,6 +278,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const payslipsPage = usePage('payslips')
 
   const start = useStartPayrollRun()
+  const freeze = useFreezePayrollRun()
   const meQuery = useMe()
   const reasonCodesQuery = useReasonCodes('payroll')
   const reasonCodes = reasonCodesQuery.data?.rows ?? []
@@ -325,6 +329,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // PD-421: a cycle run's two monthly halves are shown beside its progress.
   const cycleHalvesQuery = usePayCycleHalves(runCycleId)
   const run = runQuery.data?.run
+  const freezeScopeQuery = usePayrollRuns(
+    run?.pay_cycle_id
+      ? { cycle: run.pay_cycle_id, page: 1, limit: 100 }
+      : { period: run?.year_month ?? selectedMonth, page: 1, limit: 100 },
+    { enabled: !!run && run.version_kind === 'payment' },
+  )
+  const latestPaymentRun = (freezeScopeQuery.data?.rows ?? [])
+    .filter((candidate) =>
+      candidate.version_kind === 'payment'
+      && candidate.accounting_period_id === run?.accounting_period_id
+      && candidate.pay_cycle_id === run?.pay_cycle_id
+      && candidate.status !== 'failed',
+    )
+    .toSorted((left, right) => right.sequence - left.sequence)[0]
+  const canFreezeRun = (meQuery.data?.permissions ?? []).includes('payroll.run.freeze')
+  const selectedRunIsLatest = !freezeScopeQuery.truncated && latestPaymentRun?.id === run?.id
   const terminal = run !== undefined && ['completed', 'failed', 'halted', 'frozen'].includes(run.status)
   const payslipsQuery = usePayrollRunPayslips(terminal ? runId : null, false, { page: payslipsPage.page, limit: payslipsPage.limit })
 
@@ -347,6 +367,15 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     start.mutate(
       classificationOverride ? { ...attempt.body, classification_override: classificationOverride } : attempt.body,
       { onSuccess: (reply) => { setRunId(reply.run_id); setRunCycleId(attempt.cycleId); setClassificationOverrideOpen(false) } },
+    )
+  }
+
+  const submitFreeze = () => {
+    const reason = freezeReason.trim()
+    if (!run || reason.length < 3 || !canFreezeRun || !selectedRunIsLatest) return
+    freeze.mutate(
+      { id: run.id, body: { reason } },
+      { onSuccess: () => { setFreezeOpen(false); setFreezeReason('') } },
     )
   }
 
@@ -703,6 +732,37 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
       </Modal>
 
+      <Modal
+        data-testid={TESTIDS.p2.freezeDialog}
+        open={freezeOpen}
+        onClose={() => { setFreezeOpen(false); setFreezeReason('') }}
+        title="تجميد نسخة الدفع النهائية"
+        icon={<Lock className="w-3.5 h-3.5" />}
+        refId="PD-689 · §2.17"
+        footer={(
+          <>
+            <Button data-testid={TESTIDS.p2.cancelFreeze} variant="secondary" onClick={() => { setFreezeOpen(false); setFreezeReason('') }}>إلغاء</Button>
+            <Button data-testid={TESTIDS.p2.confirmFreeze} variant="primary" disabled={freezeReason.trim().length < 3 || freeze.isPending} onClick={submitFreeze}>
+              تأكيد التجميد
+            </Button>
+          </>
+        )}
+      >
+        <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="سيُقفل هذا الإصدار للقراءة فقط">
+          التجميد يختار نسخة الرواتب التي ستُسوّى. لا يُقفل الشهر؛ بعده تُعتمد التسويات في P-12، ثم تُجهّز ملفات الدفع في P-10، ثم يُقفل الشهر في P-11.
+        </Callout>
+        <Field label="سبب التجميد" hint="اكتب سبباً واضحاً، ثلاثة أحرف على الأقل.">
+          <Textarea
+            data-testid={TESTIDS.p2.freezeReason}
+            aria-label="سبب تجميد نسخة الدفع"
+            value={freezeReason}
+            onChange={(event) => setFreezeReason(event.target.value)}
+            placeholder="مثال: اعتماد النسخة النهائية بعد مراجعة الفروقات"
+          />
+        </Field>
+        {freeze.isError && <Callout tone="red" title="تعذّر تجميد نسخة الدفع">{freeze.error.messageAr || freeze.error.messageEn}</Callout>}
+      </Modal>
+
       {start.isError && !classificationOverrideOpen && (classificationRefusal ? (
         <Callout tone="red" title="تعذّر بدء التشغيل" icon={<Ban className="w-3.5 h-3.5" />}>
           <div data-testid={TESTIDS.p2.classificationRefusal} className="space-y-2">
@@ -811,6 +871,26 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </span>
             </>
           )}
+        </Callout>
+      )}
+
+      {run?.version_kind === 'payment' && (
+        <Callout
+          data-testid={TESTIDS.p2.freezeStatus}
+          tone={run.status === 'frozen' ? 'emerald' : run.status === 'completed' ? 'blue' : 'amber'}
+          icon={run.status === 'frozen' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+          title={run.status === 'frozen' ? 'نسخة الدفع مجمّدة' : `حالة نسخة الدفع: ${PAYROLL_RUN_STATUS_LABEL_AR[run.status]}`}
+        >
+          {run.status === 'frozen'
+            ? 'هذه النسخة ثابتة للتسوية. لتصحيحها، شغّل نسخة دفع جديدة؛ النسخة المجمّدة لا تتغير.'
+            : run.status === 'completed' && canFreezeRun && selectedRunIsLatest
+              ? <Button data-testid={TESTIDS.p2.freeze} variant="success" icon={<Lock className="w-3.5 h-3.5" />} disabled={freeze.isPending} onClick={() => { setFreezeReason(''); freeze.reset(); setFreezeOpen(true) }}>تجميد نسخة الدفع</Button>
+              : run.status === 'completed' && canFreezeRun && !selectedRunIsLatest
+                ? 'يمكن تجميد أحدث نسخة دفع فقط. اختر أحدث تشغيل للفترة.'
+                : run.status === 'completed' && !canFreezeRun
+                  ? 'تجميد نسخة الدفع يحتاج صلاحية محاسب الرواتب.'
+                  : 'تظهر خطوة التجميد بعد اكتمال نسخة الدفع.'}
+          {freeze.isError && !freezeOpen && <div className="mt-1 text-red-700">{freeze.error.messageAr || freeze.error.messageEn}</div>}
         </Callout>
       )}
 

@@ -101,6 +101,9 @@ export async function readReadiness(page: ActionPage, input: Period, opts: Actio
       approvalBlockers: withStates,
       noChainSummaryText,
       paymentRun: (await page.getByTestId('p11-payment-run-readiness').innerText().catch(() => '')).trim(),
+      workflow: (await page.getByTestId('p11-workflow-gate').innerText().catch(() => '')).trim(),
+      proposeEnabled: await page.getByTestId('p11-propose').isEnabled(),
+      approveEnabled: await page.getByTestId('p11-approve').isEnabled(),
     }
   })
 }

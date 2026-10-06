@@ -10,12 +10,14 @@ import {
 } from '@nestjs/common'
 import {
   assembledPayslipQuerySchema,
+  freezePayrollRunSchema,
   payrollRunPayslipsQuerySchema,
   payrollRunsQuerySchema,
   startPayrollRunSchema,
   type AssembledPayslipQuery,
   type AssembledPayslipResponse,
   type FreezePayrollRunResponse,
+  type FreezePayrollRunInput,
   type PayrollRunDiffResponse,
   type PayrollRunPayslipsQuery,
   type PayrollRunPayslipsResponse,
@@ -40,7 +42,7 @@ import { createPayrollSlipReadService } from './run/reads.js'
 
 /**
  * P5-T05 — the payroll run HTTP surface (spec §4). Seven run routes and three slip reads;
- * the permission guard uses `payroll.run.compute` for the start/freeze, `payroll.run.read`
+ * the permission guard uses `payroll.run.compute` for start, `payroll.run.freeze` for freeze, `payroll.run.read`
  * for the run reads and `payroll.payslip.read` for the slip reads.
  *
  * A `PeriodClosed` is a `DomainError` carried to the envelope filter as a 409; a row in
@@ -95,13 +97,14 @@ export class PayrollRunController {
     return notFound(() => createPayrollDiffService().diff(requestScope(request), runA, runB))
   }
 
-  @RequirePermission('payroll.run.compute')
+  @RequirePermission('payroll.run.freeze')
   @Post('payroll/runs/:runId/freeze')
   async freeze(
     @Param('runId') runId: string,
+    @Body(zodBody(freezePayrollRunSchema)) body: FreezePayrollRunInput,
     @Req() request: HttpRequest,
   ): Promise<FreezePayrollRunResponse> {
-    return notFound(() => createPayrollRunService().freeze(runId, writeContextFor(request)))
+    return notFound(() => createPayrollRunService().freeze(runId, body, writeContextFor(request)))
   }
 
   @RequirePermission('payroll.payslip.read')

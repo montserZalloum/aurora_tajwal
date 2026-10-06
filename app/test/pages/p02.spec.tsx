@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAYROLL_VERSION_KINDS, PAYSLIP_HALT_REASONS } from '@tajwal/contracts'
@@ -209,6 +209,7 @@ type Route = { method: string; path: RegExp; reply: Reply | ((call: number) => R
 let routes: Route[] = []
 let calls: Array<{ method: string; url: string; init: RequestInit }> = []
 let runPolls = 0
+let paymentRunFrozen = false
 
 function serve(method: string, path: RegExp, reply: Route['reply']) {
   routes.unshift({ method, path, reply })
@@ -220,6 +221,7 @@ beforeEach(() => {
   routes = []
   calls = []
   runPolls = 0
+  paymentRunFrozen = false
   fetchMock = vi.fn((input: unknown, init: RequestInit = {}) => {
     const url = String(input)
     const method = (init.method ?? 'GET').toUpperCase()
@@ -295,6 +297,39 @@ function serveP2(
   })
 }
 
+function serveP2PaymentFreeze() {
+  serveP2()
+  const paymentRow = (): PayrollRunRow => ({
+    ...runRow('completed', 3),
+    version_kind: 'payment',
+    status: paymentRunFrozen ? 'frozen' : 'completed',
+    frozen: paymentRunFrozen,
+    year_month: '2026-05',
+  })
+  const paymentResponse = (): PayrollRunResponse => {
+    const base = runResponse('completed', 3)
+    return {
+      ...base,
+      run: paymentRow(),
+    }
+  }
+  serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, () => ({
+    body: { rows: [paymentRow()], total_row_count: 1 },
+  }))
+  serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}$`), () => ({ body: paymentResponse() }))
+  serve('GET', new RegExp(`^/api/payroll/runs/${RUN_ID}/payslips(\\?.*)?$`), { body: PAYSLIPS })
+  serve('GET', /^\/api\/auth\/me$/, {
+    body: {
+      user: { id: 'USER-P02', login: 'payroll', display_name: 'محاسب الرواتب' },
+      realm: 'staff', roles: ['payroll_accountant'], permissions: ['payroll.run.freeze'], scopes: [], field_visibility: {},
+    },
+  })
+  serve('POST', new RegExp(`^/api/payroll/runs/${RUN_ID}/freeze$`), () => {
+    paymentRunFrozen = true
+    return { status: 201, body: { run_id: RUN_ID, frozen: true, status: 'frozen' } }
+  })
+}
+
 function callsTo(method: string, pattern: RegExp) {
   return calls.filter((call) => call.method === method && pattern.test(call.url))
 }
@@ -317,7 +352,7 @@ function mount() {
  * Best-effort: on today's page there is no version-kind select and the start action only
  * sets local state, so each `it()` below fails on ITS OWN assertion.
  */
-async function startRun() {
+async function startRun(stage: 'audit' | 'payment' = 'audit') {
   try {
     const select = await waitFor(() => {
       const found = [...document.querySelectorAll('select')].find((candidate) =>
@@ -328,7 +363,7 @@ async function startRun() {
       if (!found) throw new Error('no version-kind select yet')
       return found as HTMLSelectElement
     }, { timeout: 1200 })
-    fireEvent.change(select, { target: { value: 'audit' } })
+    fireEvent.change(select, { target: { value: stage } })
 
     // PD-400: the start needs a picked department × month from the served matrix; wait
     // for the picker to offer the served row before pressing the action.
@@ -427,6 +462,33 @@ describe('P-2 starts a run and polls its progress', () => {
         ).toBeGreaterThan(0),
       { timeout: 5000 },
     )
+  })
+})
+
+describe('P-2 freezes the final payment run with a reason', () => {
+  it('shows the final-version state and requires a reason in the confirmation dialog', async () => {
+    serveP2PaymentFreeze()
+    mount()
+    await startRun('payment')
+
+    const freeze = await screen.findByTestId(TESTIDS.p2.freeze, {}, { timeout: 5000 })
+    expect(screen.getByTestId(TESTIDS.p2.freezeStatus).textContent).toContain('نسخة الدفع')
+    fireEvent.click(freeze)
+
+    const dialog = screen.getByTestId(TESTIDS.p2.freezeDialog)
+    expect(dialog.textContent).toContain('لا يُقفل الشهر')
+    const confirm = within(dialog).getByTestId(TESTIDS.p2.confirmFreeze) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.p2.freezeReason), {
+      target: { value: 'اعتماد النسخة النهائية قبل التسوية' },
+    })
+    expect(confirm.disabled).toBe(false)
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(callsTo('POST', new RegExp(`/api/payroll/runs/${RUN_ID}/freeze$`))).toHaveLength(1))
+    const body = JSON.parse(String(callsTo('POST', new RegExp(`/api/payroll/runs/${RUN_ID}/freeze$`))[0]?.init.body ?? '{}')) as Record<string, unknown>
+    expect(body).toEqual({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p2.freezeStatus).textContent).toContain('نسخة الدفع مجمّدة'))
   })
 })
 

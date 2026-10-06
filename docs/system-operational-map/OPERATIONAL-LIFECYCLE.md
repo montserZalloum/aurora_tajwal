@@ -96,10 +96,10 @@ Commit `cc909cb0`, 28 Sep 2026. Lifecycle and dependencies **only** — what hap
 
 ## Phase 9 — Closing
 
-- **What happens:** the month is proposed for close and approved by a different actor; approval freezes the latest completed payment run as a snapshot (`snapshot_run_id`) and sets `accounting_period.status='closed'`. A proposed month can be withdrawn before approval.
+- **What happens:** P-2 freezes the final payment version while the month remains open; P-12 settles it; P-10 prepares current payment files; then P-11 proposes and approves with different actors, snapshots the same frozen run (`snapshot_run_id`), and sets `accounting_period.status='closed'`. P-11 does not freeze a second time. A proposed month can be withdrawn before approval.
 - **Screens:** **P-11** («اقتراح الإقفال» → optional «سحب الاقتراح» → «اعتماد الإقفال»).
 - **Entities produced:** `accounting_period.status='closed'`, `snapshot_run_id`, `approval_action(subject_kind='accounting_period')`, audit events, `close_state_change` notifications.
-- **Depends on:** no resolved `blocks_close` blockers; a completed/frozen payment run (`no_payment_run` otherwise); the close-policy role (or the matrix fallback); complete classification coverage.
+- **Depends on:** no close blockers; the latest payment run frozen; every positive slip settled; current payment files for positive instructions; the close-policy role (or matrix fallback); complete classification coverage.
 - **What depends on it:** the entire post-close lock surface (Phase 10): payroll runs, attendance grid edits, queue resolves, contract amend/close into the month, import reruns, OT authorisation, settlement-component writes, holiday blocks on paid months, filed disbursement instructions (L4 §1.4 Q2).
 - **Recurrence:** per month.
 

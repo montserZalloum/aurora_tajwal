@@ -50,13 +50,13 @@ A run is `POST /payroll/runs` (`payroll-run.controller.ts:51-58`, permission `pa
 2. **An active system rule set** effective at the month's last day; else `NoRuleResolves` (`run/service.ts:174-194`).
 3. **Complete live classification coverage** for the run's contract/period population — `classifyAndReadPayrollCoverage` runs the classification runner, then reads coverage (`run/service.ts:222-299`). Any `missing + stale > 0` throws `ClassificationIncomplete` (409) and audits a `reject` (`:609-638,475-500`). The ONLY way through is `input.classification_override` **plus** the separate permission `payroll.run.override_classification` (super_admin/project_manager only; accountant denied, `matrix.ts:1872-1877`) **plus** a mandatory reason (`run/service.ts:639-692,336-380`). There is no silent skip.
 4. **An active person/contract/attendance/roster/rule population** for the month's contracts, read by `readPayrollInputs` (`run/inputs.ts:19-32`). A missing/ambiguous rule per subject is a per-subject HALT (`negative_net`, `continuity`, `no_rule`, `ambiguous_rule`, `tax_brackets_empty`, `roster_exceeds_nominal`, `ss_reservation_pending`, `denominator_inversion`, `ss_pot_missing`, `override_unmatched`, `negative_net_suspended` — `P02PayrollRun.tsx:96-160`; `run/service.ts:931-977`).
-5. Optionally, for the payment version and for close: a completed payment run; each version kind freezes the preceding one (`PRECEDING_VERSION_KIND`, `run/service.ts:55-59,574-584`).
+5. To settle or close, explicitly freeze the latest non-failed payment version in P-2 with a reason; it must be completed to freeze. Settlement and disbursement then complete while the accounting period remains open; P-11 snapshots that frozen version only after P-12/P-10 readiness. The other version kinds keep their existing predecessor-freeze behavior (`PRECEDING_VERSION_KIND`, `run/service.ts`).
 
 ### Q6. What must exist before a payroll run can be **closed**?
 
 - An `accounting_period` row (a month never run cannot be proposed) (`periods.service.ts:116-121`).
 - **No unresolved `blocks_close` blockers** — open non-classification `review_queue_item`s of the department × month, halted slips, and classification gaps are collected by `collectBlockers` (`close/support.ts:182-375`).
-- **A completed/frozen payment run** — `proposeClose` refuses with 409 `no_payment_run` (`periods.service.ts:376-393`), and `approveClose` needs one to freeze (`:194-199`). This is the E2E-009/PD-547 correction.
+- **A disbursement-ready latest frozen payment run** — P-11 propose and approve require the latest non-failed run frozen, positive slips settled, current P-10 files for positive instructions, and no close blockers (PD-689…691). Approve snapshots the run without freezing it.
 - The close-policy role gate (`before_propose`/`before_approve` hook); a department with no configured policy falls back to the matrix split (`close.ts:112-132`).
 - Complete live classification coverage: a gap in the live 0408 department-month coverage read is itself a close blocker (PD-542; `close/support.ts:27,182-185,237-240`).
 
@@ -321,7 +321,7 @@ Each row: the screen, the entities that must already exist for it to be usable, 
 | P-8 SS assessment | a period; SS wage bounds for the bounds panel | default period; A-13 (bounds) |
 | P-9 Free-date cycle | persons; work packages | E-7/E-8; A-3 |
 | P-10 Disbursement | settled settlements create instructions; channel data | P-12; E-2 (disbursement profile) |
-| P-11 Close | an `accounting_period`; no open blockers; a completed/frozen payment run; close policy | P-2/P-12; A-9/A-19 |
+| P-11 Close | an `accounting_period`; no open blockers; latest run frozen; positive slips settled; current P-10 files; close policy | P-2 → P-12 → P-10; A-9/A-19 |
 | P-12 Settlement assembly | computed/approved slips in the period/cycle | P-2/P-4 |
 | P-13 Transfers | both source and target slips already exist | P-2 |
 

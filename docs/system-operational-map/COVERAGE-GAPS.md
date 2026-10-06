@@ -306,7 +306,7 @@ The QA registers are explicit: «Nothing here is resolved» (`qa/OPEN-QUESTIONS.
 
 | ID | Finding | Severity | Status |
 |---|---|---|---|
-| E2E-009 | Propose accepts a month with no completed payment run; no withdraw → stuck | High P1 | fixed PD-547 (`gates/e2/close-withdraw`) |
+| E2E-009 | Propose accepts a month with no completed payment run; no withdraw → stuck | High P1 | base fix PD-547; current close prerequisite superseded by PD-689…691 (`docs/handoffs/pf-freeze-decisions.md`) |
 | E2E-010 | P-4/portal/P-12 sum every run version's slip and open the oldest, halted one | High P1 | fixed |
 | E2E-011 | Legacy hourly شفتات contracts not migrated and cannot be amended | Medium P2 | **open** |
 | E2E-012 | Orphaned `midnight_ph_choice` items stay open; T-1/T-4 stale until payroll reclassifies | Low P3 | **open** |

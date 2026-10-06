@@ -229,7 +229,7 @@ describe('J1 · a free-date cycle 13 Apr–17 May assembles its two monthly halv
       realm: 'staff',
       request_id: CTX.requestId,
     })
-    await createPayrollRunService().freeze(started.run_id, CTX)
+    await createPayrollRunService().freeze(started.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
 
     // The runs's two slips per participant: 100 h / 80 h / 60 h across the halves.
     //   A: 80 h × 40 ÷ 12 = 266.666666… ⇒ line 266.6666; 20 h × 40 ÷ 12 = 66.666666… ⇒

@@ -321,7 +321,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
 
       // Completion alone cannot feed settlement. The freeze transition re-fires the
       // workflow finish hook after this payment version enters the selector.
-      await createPayrollRunService().freeze(run2.id, CTX)
+      await createPayrollRunService().freeze(run2.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
 
       const { rows } = await ownerPool().query<{ net_payable: string }>(
         `SELECT net_payable::text AS net_payable FROM settlement WHERE id = $1`,

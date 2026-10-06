@@ -143,7 +143,7 @@ async function startAndCompute(cycleId: string): Promise<void> {
     request_id: CTX.requestId,
   })
   // PD-656: settlement may assemble slips only from a frozen payment-version run.
-  await createPayrollRunService().freeze(started.run_id, CTX)
+  await createPayrollRunService().freeze(started.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
 }
 
 describe('PD-629 · payment start and settle refuse a proposed/closed settlement-booking month', () => {

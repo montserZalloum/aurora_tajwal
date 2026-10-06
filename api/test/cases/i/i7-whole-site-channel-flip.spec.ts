@@ -99,7 +99,7 @@ describe('I7 · whole-site channel flip — May cash → July bank, read as of t
       { accounting_period_id: mayPeriod.id, version_kind: 'payment' },
       CTX,
     )
-    await createPayrollRunService().freeze(mayRun.run_id, CTX)
+    await createPayrollRunService().freeze(mayRun.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const maySettlement = await createSettlementService().assemble(
       { period: P5_PERIOD_MAY, person_id: person.id },
       CTX,
@@ -117,7 +117,7 @@ describe('I7 · whole-site channel flip — May cash → July bank, read as of t
       { accounting_period_id: julyPeriod.id, version_kind: 'payment' },
       CTX,
     )
-    await createPayrollRunService().freeze(julyRun.run_id, CTX)
+    await createPayrollRunService().freeze(julyRun.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const julySettlement = await createSettlementService().assemble(
       { period: P5_PERIOD_JULY, person_id: person.id },
       CTX,

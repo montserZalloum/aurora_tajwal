@@ -565,7 +565,7 @@ async function loadDepartmentRuns(): Promise<void> {
     // each sheet, freeze the completed payment run before settlement fixtures consume it.
     if (runId && runStatus === 'completed') {
       try {
-        await createPayrollRunService().freeze(runId, WALK_CTX)
+        await createPayrollRunService().freeze(runId, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, WALK_CTX)
       } catch (error) {
         // Runs made before 1124, or runs whose approvals were rebuilt after P6's reset,
         // have no matching start basis. They remain immutable evidence; a new run captures
@@ -574,7 +574,9 @@ async function loadDepartmentRuns(): Promise<void> {
         const replacement = await startFreshPaymentRun(periodId)
         runId = replacement.runId
         runStatus = replacement.status
-        if (runId && runStatus === 'completed') await createPayrollRunService().freeze(runId, WALK_CTX)
+        if (runId && runStatus === 'completed') {
+          await createPayrollRunService().freeze(runId, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, WALK_CTX)
+        }
       }
     }
   }

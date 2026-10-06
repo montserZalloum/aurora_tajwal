@@ -2,6 +2,7 @@ import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
 import { businessRow, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
+import type { Locator } from 'playwright-core'
 
 export interface PayrollScope { month: string; scope: string }
 export async function selectPeriod(page: ActionPage, input: PayrollScope, opts: ActionOptions = {}) {
@@ -35,6 +36,48 @@ export async function runPayroll(page: ActionPage, input: PayrollScope & { stage
     const id = String(response.json.run_id ?? response.json.id ?? '')
     await page.waitForFunction(() => /مكتمل|محجوب|فشل|مجمَّد/.test(document.querySelector('[data-testid="p2-run-status"]')?.textContent ?? ''), undefined, { timeout: 300_000 })
     return { id, sequence: response.json.sequence, status: await page.getByTestId('p2-run-status').innerText(), halts: await readBlockers(page, {}, { ...opts, evidence: 'none' }), response: response.json }
+  })
+}
+
+async function runRowBySequence(page: ActionPage, sequence: number): Promise<Locator> {
+  const rows = page.getByTestId('p2-row')
+  const matches: Locator[] = []
+  for (let index = 0; index < await rows.count(); index += 1) {
+    const row = rows.nth(index)
+    const sequenceCell = row.locator('[data-col-key="sequence"]')
+    if (await sequenceCell.count() && (await sequenceCell.innerText()).trim() === String(sequence)) matches.push(row)
+  }
+  if (matches.length !== 1) {
+    throw new HarnessError(
+      matches.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND',
+      `Could not identify one P-2 payment run with sequence ${sequence}.`,
+    )
+  }
+  return matches[0]!
+}
+
+/** Freeze the selected latest payment run through P-2, using its visible sequence as the business key. */
+export async function freezeRun(page: ActionPage, input: { runId?: string; sequence: number; reason: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-2', 'freezeRun', opts, async () => {
+    if (!Number.isSafeInteger(input.sequence) || input.sequence < 1) {
+      throw new HarnessError('CONFIGURATION', 'A positive payment-run sequence is required.')
+    }
+    const row = input.runId
+      ? await businessRow(page, 'p2-row', input.runId)
+      : await runRowBySequence(page, input.sequence)
+    await row.click()
+    const button = page.getByTestId('p2-freeze')
+    await button.waitFor({ state: 'visible' })
+    await button.click()
+    const dialog = page.getByTestId('dialog-p2-freeze')
+    await dialog.getByTestId('p2-freeze-reason').fill(input.reason)
+    const response = await clickAndWaitForApi<Record<string, unknown>>(
+      dialog.getByTestId('p2-confirm-freeze'),
+      { page, method: 'POST', urlPattern: /\/api\/payroll\/runs\/[^/]+\/freeze$/ },
+    )
+    await page.getByTestId('p2-freeze-status').waitFor({ state: 'visible' })
+    await page.waitForFunction(() => document.querySelector('[data-testid="p2-freeze-status"]')?.textContent?.includes('نسخة الدفع مجمّدة') ?? false)
+    return { runId: input.runId, reason: input.reason, status: 'frozen', response: response.json }
   })
 }
 

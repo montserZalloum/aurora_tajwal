@@ -2,9 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AssembledPayslipResponse, PayCycleHalf, PayCycleRow, PayslipRow, SettlementRow } from '@tajwal/contracts'
+import type { AssembledPayslipResponse, PayCycleHalf, PayCycleRow, PayrollRunRow, PayslipRow, SettlementRow } from '@tajwal/contracts'
 import P12SettlementAssembly from '../../src/pages/payroll/P12SettlementAssembly'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * P-12 «تجميع التسوية» against the real API (phase-5 spec §6.5 «P-12»; gate.md §3 item 8,
@@ -51,6 +52,9 @@ const AP_PAYSLIP = '01PAYSLIP00000000000APR01'
 const MAY_PAYSLIP = '01PAYSLIP00000000000MAY01'
 const SETTLEMENT_ID = '01SETTLE00000000000000001'
 const INSTRUCTION_ID = '01PAYINSTR000000000000001'
+const APR_RUN_ID = '01RUN00000000000000000APR'
+const MAY_RUN_ID = '01RUN00000000000000000MAY'
+const CYCLE_RUN_ID = '01RUN00000000000000000CYC'
 
 /** 12.5000 + 12.5130 = 25.0130 before the ONE truncation. */
 const NET_APR = '12.5000'
@@ -87,7 +91,7 @@ function slip(id: string, period_ref: string, net: string): PayslipRow {
   return {
     id,
     legal_entity_id: 'TAJWAL',
-    payroll_run_id: '01RUN0000000000000000001',
+    payroll_run_id: period_ref === '2026-04' ? APR_RUN_ID : MAY_RUN_ID,
     person_id: PERSON_ID,
     employment_contract_id: '01CONTRACT0000000000SHD1',
     is_person_primary: id === AP_PAYSLIP,
@@ -197,13 +201,55 @@ function bodyOf(call: { init: RequestInit } | undefined): Record<string, unknown
   return JSON.parse(String(call?.init.body ?? '{}')) as Record<string, unknown>
 }
 
-function serveBase() {
+function paymentRun(
+  id: string,
+  status: PayrollRunRow['status'],
+  scope: { periodId?: string; yearMonth?: string; cycleId?: string },
+): PayrollRunRow {
+  return {
+    id,
+    legal_entity_id: 'TAJWAL',
+    accounting_period_id: scope.periodId ?? null,
+    pay_cycle_id: scope.cycleId ?? null,
+    version_kind: 'payment',
+    sequence: 1,
+    status,
+    halt_reasons: [],
+    progress_done: 1,
+    progress_total: 1,
+    resumed_from_run_id: null,
+    job_id: `JOB-${id}`,
+    rule_snapshot_id: '01RULESNAPSHOT000000P12',
+    rule_set_version: 1,
+    input_snapshot_id: null,
+    frozen: status === 'frozen',
+    computed_at: '2026-08-01T06:00:00Z',
+    computed_by: '01USER000000000000000P12',
+    started_at: '2026-08-01T06:00:00Z',
+    finished_at: '2026-08-01T06:00:00Z',
+    year_month: scope.yearMonth ?? null,
+    period_start: scope.yearMonth ? `${scope.yearMonth}-01` : null,
+    period_end: scope.yearMonth ? `${scope.yearMonth}-30` : null,
+  }
+}
+
+function serveBase(options: { paymentRunStatus?: PayrollRunRow['status'] } = {}) {
   serve('GET', /^\/api\/persons\/[^/]+\/payslip(\?.*)?$/, { body: ASSEMBLED_PAYSLIP })
   serve('GET', /^\/api\/persons(\?.*)?$/, {
     body: {
       rows: [{ id: PERSON_ID, master_job_number: '80017', name_ar: PERSON_NAME, status: 'active', sites: ['SHD'], attendance_types: ['يوميات'], tags: [], merged: false }],
       total_row_count: 1,
       totals: {},
+    },
+  })
+  serve('GET', /^\/api\/payroll\/runs(\?.*)?$/, {
+    body: {
+      rows: [
+        paymentRun(APR_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[0]!.accounting_period_id ?? undefined, yearMonth: '2026-04' }),
+        paymentRun(MAY_RUN_ID, options.paymentRunStatus ?? 'frozen', { periodId: CYCLE_HALVES[1]!.accounting_period_id ?? undefined, yearMonth: '2026-05' }),
+        paymentRun(CYCLE_RUN_ID, options.paymentRunStatus ?? 'frozen', { cycleId: CYCLE_ID }),
+      ],
+      total_row_count: 3,
     },
   })
   serve('GET', /^\/api\/reason-codes(\?.*)?$/, { body: { rows: [], total_row_count: 0, totals: {} } })
@@ -237,6 +283,16 @@ function clickIf(regex: RegExp, root: ParentNode = document): boolean {
 }
 
 describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12; PD-398)', () => {
+  it('keeps assemble and settle gated until the latest payment version is frozen', async () => {
+    serveBase({ paymentRunStatus: 'completed' })
+    mount()
+    await settle()
+
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('جمّده'))
+    expect((screen.getByTestId(TESTIDS.p12.assemble) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByTestId(TESTIDS.p12.settle)).toBeNull()
+  })
+
   it('reads the person\'s assembled slips, then POSTs /settlements with the person and period', async () => {
     expect(P12.permission, 'P-12 registry permission drifted').toBe('payroll.settlement.read')
     serveBase()
@@ -251,6 +307,7 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     }
     // The served sibling slips render.
     await waitFor(() => expect(document.body.textContent ?? '', 'the April half net is absent').toContain(NET_APR))
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
 
     if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
     await waitFor(() => {
@@ -271,6 +328,7 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     serve('POST', /^\/api\/settlements$/, { body: { settlement: ASSEMBLED } })
     mount()
     await settle()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
     if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/settlements$/).length === 0) throw new Error('no assembly to preview')
@@ -289,6 +347,7 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     serve('POST', /^\/api\/settlements\/[^/]+\/settle$/, { body: { settlement: SETTLED, payment_instruction_id: INSTRUCTION_ID } })
     mount()
     await settle()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
     if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/settlements$/).length === 0) throw new Error('no settlement to settle')
@@ -312,6 +371,7 @@ describe('P-12 assembles the person\'s slips, then settles once (spec §6.5 P-12
     serve('POST', /^\/api\/settlements$/, { body: { settlement: ASSEMBLED } })
     mount()
     await settle()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
     if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/settlements$/).length === 0) throw new Error('no assembly to show the cut for')
@@ -345,6 +405,7 @@ describe('P-12 assembles by a free-date cycle when one is chosen (PD-421)', () =
       return found as HTMLSelectElement
     }, { timeout: 1200 })
     fireEvent.change(select, { target: { value: CYCLE_ID } })
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
 
     if (!clickIf(/تجميع|تسوية/)) throw new Error('P-12 offers no assemble control')
     await waitFor(() => {
@@ -382,6 +443,7 @@ describe('P-12 shows the server\'s PD-629 refusal when the booking month is lock
     })
     mount()
     await settle()
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p12.runReadiness).textContent).toContain('أحدث نسخة دفع مجمّدة'))
     if (!clickIf(/تجميع|تسوية|اعتماد تعليمة الصرف/)) throw new Error('P-12 offers no assemble control')
     await waitFor(() => {
       if (callsTo('POST', /^\/api\/settlements$/).length === 0) throw new Error('no settlement to settle')

@@ -33,8 +33,8 @@ import { ME_QUERY_KEY, type MeResponse } from './auth'
  * `app/test/render.test.tsx`'s bare mount (no `<QueryClientProvider>`, and
  * `enabled: hasProvider` keeps a bare mount from firing any fetch).
  *
- * `CloseBlockersResponse` is `blockingItemsSchema` under this module's own name
- * (`close-policy.ts`'s own header, PD-458) — one shape, reused, not a new one.
+ * `CloseBlockersResponse` extends the shared blocking-items envelope with P-2/P-12/P-10
+ * workflow readiness (PD-689…691); P-11 uses that same read to explain and gate close.
  * `POST …/override-blocker`'s body/response are NOT in `@tajwal/contracts`
  * (`payroll-period.controller.ts`'s own comment: the schema is local to the
  * controller, packages/** being out of P6-T11's scope) — declared locally here from

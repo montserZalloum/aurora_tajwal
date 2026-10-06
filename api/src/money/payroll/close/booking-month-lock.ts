@@ -11,8 +11,8 @@ import type { Tx } from '../../../platform/db/tx.js'
  * May is `proposed`/`closed` for one of the departments involved (PD-400: a period is
  * (department, month)); April's state is irrelevant. `reopened` and `open` are NOT locked.
  *
- * The close's own steps never reach this: `approveClose` only FREEZES the payment run
- * (`PayrollRunService.freeze`), which neither starts a run nor settles.
+ * The close's own steps never reach this: `approveClose` snapshots the already-frozen
+ * payment run, which neither starts a run nor settles.
  */
 
 /** The statuses that lock a booking month. `reopened` is deliberately absent. */

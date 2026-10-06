@@ -205,7 +205,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       )
       expect(unapprovedEntry(startRefusal)).toMatchObject({ reason_counts: { [testCase.reason]: 1 } })
 
-      const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, ctx))
+      const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
       expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { [testCase.reason]: 1 } })
     }
   })
@@ -423,7 +423,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const ctx = payrollContext(payrollUser.userAccountId, month.org.legalEntityId)
     expect((await closeBlockers(period.id, ctx)).items.find((item) => item.kind === 'unapproved_days')).toBeUndefined()
     const started = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
-    await expect(createPayrollRunService().freeze(started.run_id, ctx)).resolves.toMatchObject({ frozen: true })
+    await expect(createPayrollRunService().freeze(started.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)).resolves.toMatchObject({ frozen: true })
   })
 
   it('checks approval after the run reclassifies its priced sheets', async () => {
@@ -576,7 +576,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       })],
     })
 
-    const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(completedRunA.id, ctx))
+    const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(completedRunA.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
     expect(unapprovedEntry(freezeRefusal)).toMatchObject({
       reason_counts: { unsigned: 1 },
       days: [expect.objectContaining({ daily_sheet_id: otherSheet.id, department_id: otherDepartmentId })],
@@ -615,7 +615,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     expect(unapprovedEntry(await refusalOf(() =>
       createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx),
     ))).toMatchObject({ reason_counts: { no_department: 1 } })
-    expect(unapprovedEntry(await refusalOf(() => createPayrollRunService().freeze(run.id, ctx))))
+    expect(unapprovedEntry(await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))))
       .toMatchObject({ reason_counts: { no_department: 1 } })
   })
 
@@ -703,7 +703,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     // an in-product edit (the case above). Close/proposeClose read the stale fingerprint without
     // re-classifying, so they name `changed_after_approval`. Either way the money is blocked.
     expect(unapprovedEntry(startRefusal)).toMatchObject({ reason_counts: { returned: 1 } })
-    const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, ctx))
+    const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
     expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
   })
 
@@ -751,7 +751,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       departmentId: month.department.id,
     }))[0]).toMatchObject({ reason: 'approved', approved: true })
 
-    const refusal = await refusalOf(() => createPayrollRunService().freeze(started.run_id, ctx))
+    const refusal = await refusalOf(() => createPayrollRunService().freeze(started.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
     expect(unapprovedEntry(refusal)).toMatchObject({
       reason_counts: { changed_since_run_start: 1 },
     })
@@ -759,7 +759,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       'تغيّر الكشف بعد احتساب الدفعة — أعِد احتساب دفعة جديدة',
     )
     const fresh = await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
-    await expect(createPayrollRunService().freeze(fresh.run_id, ctx)).resolves.toMatchObject({ frozen: true })
+    await expect(createPayrollRunService().freeze(fresh.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)).resolves.toMatchObject({ frozen: true })
   })
 
   it('freezes only the latest completed payment sequence', async () => {
@@ -779,8 +779,8 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const runs = createPayrollRunService()
     const first = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
     const latest = await runs.start({ accounting_period_id: period.id, version_kind: 'payment' }, ctx)
-    await expect(runs.freeze(first.run_id, ctx)).rejects.toMatchObject({ status: 409 })
-    await expect(runs.freeze(latest.run_id, ctx)).resolves.toMatchObject({ frozen: true })
+    await expect(runs.freeze(first.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)).rejects.toMatchObject({ status: 409 })
+    await expect(runs.freeze(latest.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)).resolves.toMatchObject({ frozen: true })
 
     const halted = await seedPayrollRunFixture({
       accountingPeriodId: period.id,
@@ -788,7 +788,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       sequence: 3,
       status: 'halted',
     })
-    await expect(runs.freeze(halted.id, ctx)).rejects.toMatchObject({ status: 409 })
+    await expect(runs.freeze(halted.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx)).rejects.toMatchObject({ status: 409 })
   })
 
   it('settles only a frozen payment run for both period and cycle sources', async () => {

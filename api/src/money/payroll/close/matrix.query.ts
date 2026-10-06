@@ -28,9 +28,8 @@ import { queueItemSubject } from '../../../operations/attendance/queues/subject-
  * count and the kind's resolved `escalates_to_role` (A-19), through the same
  * `resolveQueueSla()` PD-122 keeps as the one place the fallback is applied.
  *
- * `payment_run_status` (E2E-008) is approve-close's own precondition, read the way
- * `latestPaymentRun` reads it: the latest `completed`/`frozen` payment run when there is
- * one, else the latest payment run of any status — so a `halted` run shows as not ready.
+ * `payment_run_status` reports the latest non-failed payment run. Close readiness adds
+ * settlement and disbursement state in the dedicated close-blockers read.
  */
 
 const DEFAULT_TARGET_DAY = 5
@@ -168,8 +167,9 @@ export function createPeriodMatrixQuery(): PeriodMatrixQuery {
       }>(
         `SELECT DISTINCT ON (accounting_period_id) accounting_period_id, status
            FROM payroll_run
-          WHERE accounting_period_id = ANY($1::text[]) AND version_kind = 'payment'
-          ORDER BY accounting_period_id, (status IN ('completed', 'frozen')) DESC, sequence DESC`,
+          WHERE accounting_period_id = ANY($1::text[])
+            AND version_kind = 'payment' AND status <> 'failed'
+          ORDER BY accounting_period_id, sequence DESC`,
         [periodIds],
       )
       const paymentRunStatus = new Map(

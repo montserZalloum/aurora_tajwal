@@ -2,7 +2,7 @@
 
 ## What does this mean in Tajwal?
 
-Two-actor proposal and approval that freezes a completed payment run as the department-month snapshot.
+Two-actor proposal and approval that closes a month after its latest payment run was frozen in P-2, settled in P-12, and prepared for disbursement in P-10. P-11 snapshots the existing frozen run; it does not freeze it.
 
 ## Why does it exist?
 

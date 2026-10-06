@@ -80,7 +80,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -480,6 +480,33 @@ const cases: Record<string, () => Promise<void>> = {
     }
     const run = await p2.runPayroll(page, { month: '2026-08', scope: department, stage: 'audit' }, { config })
     if (!run.id || !run.status) throw new Error('P-2 audit run lacks identity/status')
+  },
+  'p2-freeze': async () => {
+    const candidateRaw = readonlyQuery(
+      `SELECT json_build_object('run_id', r.id, 'sequence', r.sequence)::text FROM payroll_run r
+        WHERE r.version_kind='payment' AND r.status='completed' AND r.frozen=false
+          AND NOT EXISTS (
+            SELECT 1 FROM payroll_run newer
+             WHERE newer.accounting_period_id=r.accounting_period_id
+               AND newer.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
+               AND newer.legal_entity_id=r.legal_entity_id
+               AND newer.version_kind='payment' AND newer.status<>'failed'
+               AND newer.sequence>r.sequence
+          )
+        ORDER BY r.started_at DESC, r.sequence DESC LIMIT 1`,
+      { name: 'smoke-p2-freeze-candidate', config },
+    ).result.trim()
+    if (!candidateRaw) {
+      process.stdout.write('SKIP p2.freezeRun reason=no-latest-completed-unfrozen-payment-run\n')
+      return
+    }
+    const candidate = JSON.parse(candidateRaw) as { run_id: string; sequence: number }
+    const result = await p2.freezeRun(page, {
+      runId: candidate.run_id,
+      sequence: candidate.sequence,
+      reason: 'فحص إجراء التجميد من شاشة تشغيل الرواتب',
+    }, { config, evidence: 'shot', evidenceKey: 'smoke-p2-freeze' })
+    if (result.status !== 'frozen') throw new Error('P-2 freeze action did not read back frozen status')
   },
   p3: async () => {
     let comparison: Awaited<ReturnType<typeof p3.readComparison>>

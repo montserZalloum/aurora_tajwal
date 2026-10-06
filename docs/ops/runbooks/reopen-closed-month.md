@@ -23,10 +23,11 @@
    **409 `BlockingItems`** قائمةً بالنوع والمالك (A-19)
    ([periods.service.ts:50-86](../../../api/src/money/payroll/close/periods.service.ts)،
    [close/support.ts:154-218](../../../api/src/money/payroll/close/support.ts)).
-2. **الاعتماد**: `POST …/approve-close` بصلاحية `payroll.period.approve_close`، **بفاعل
-   مختلف** (وإلا **409 `SameActor`**)، ويشترط وجود **نسخة دفع مكتملة** ليجمّدها
-   (`no_payment_run` بدونه)، ثم يضبط `status = 'closed'`, `approved_by`, `approved_at`,
-   `closed_at`, `snapshot_run_id` ([periods.service.ts:88-144](../../../api/src/money/payroll/close/periods.service.ts)).
+2. **الاعتماد**: بعد تجميد النسخة النهائية في P-2، تسوية القسائم في P-12 وتجهيز ملفات P-10،
+   يوافق فاعل **مختلف** عن المقترح (وإلا **409 `SameActor`**). يعيد P-11 التحقق من الجاهزية،
+   ثم يضبط `status = 'closed'`, `approved_by`, `approved_at`, `closed_at`, `snapshot_run_id`
+   إلى النسخة المجمّدة نفسها؛ لا يجمّد النسخة عند الإقفال
+   ([periods.service.ts](../../../api/src/money/payroll/close/periods.service.ts)).
 3. **إعادة الفتح**: `POST /api/payroll/periods/{periodId}/reopen` بصلاحية
    `payroll.period.reopen` (أعلى صلاحية) بجسم `{reason_code_id, note?}` — رمز السبب
    **إلزامي** (`reopenPeriodSchema` يرفض غيابه 422؛ والخدمة تعيد التحقق defensively)

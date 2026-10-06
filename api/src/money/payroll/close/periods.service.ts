@@ -11,6 +11,7 @@ import {
 import type {
   ApproveClosePeriodInput,
   ClosePeriodResponse,
+  CloseWorkflowReadiness,
   PayrollPeriodsQuery,
   PayrollPeriodsResponse,
   ProposeClosePeriodInput,
@@ -22,12 +23,10 @@ import { effectiveIdentities, scoped } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { withTransaction } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
-import { createPayrollRunService } from '../run/service.js'
 import type { AccountingPeriodService, PeriodMatrixQuery } from '../index.js'
 import { createPeriodMatrixQuery } from './matrix.query.js'
 import {
   collectBlockers,
-  latestPaymentRun,
   loadPeriodScoped,
   lockPeriodScoped,
   scopeFromWrite,
@@ -61,15 +60,15 @@ async function runCloseHooks(event: CloseHookEvent): Promise<void> {
 }
 
 /**
- * P5-T15 — `AccountingPeriodService` (spec §1.1, §2.17; BR-19, FR-WFL-5; PD-374, PD-191).
+ * P5-T15 — `AccountingPeriodService` (spec §1.1, §2.17; BR-19, FR-WFL-5; PD-689…691, PD-191).
  *
  * The two-step close. `proposeClose` refuses while a resolved-`blocks_close` queue item is
  * open — listed BY KIND WITH OWNER (A-19) — or while the period's latest run halts slips;
- * `proposeClose` also refuses a month with no completed payment run (E2E-009), and
- * `withdrawClose` returns a `proposed` month to `open`/`reopened` with a reason.
- * `approveClose` requires a DIFFERENT actor (`accounting_period_segregation`, 0502's CHECK),
- * freezes the payment run as `snapshot_run_id` through T05's `freeze()` (never an UPDATE of
- * `frozen` here), and closes the period. `reopen` names a reason code, supersedes the month's
+ * the latest payment run must already be frozen, positive slips settled, and the resulting
+ * instructions present in current P-10 files. `withdrawClose` returns a `proposed` month
+ * to `open`/`reopened` with a reason. `approveClose` requires a DIFFERENT actor
+ * (`accounting_period_segregation`, 0502's CHECK), snapshots the already-frozen run, and
+ * closes the period. `reopen` names a reason code, supersedes the month's
  * settlements, and leaves the next run sequence to T05's `start()`.
  *
  * The target day is an ALERT, never a lock (§5.5.9): nothing in this service reads it.
@@ -114,12 +113,8 @@ export function createAccountingPeriodService(
         if (blockers.length > 0) {
           throw new BlockingItems({ items: blockers })
         }
-        // E2E-009: approval freezes a completed/frozen payment run and a `proposed` month
-        // cannot start a new run, so a month proposed without one could never close. Propose
-        // refuses it with approval's own reason code.
-        if (!(await latestPaymentRun(tx, period.id))) {
-          throw noPaymentRun(period, 'propose')
-        }
+        const workflow = await closeWorkflowReadiness(tx, period)
+        assertCloseWorkflowReady(period, workflow, 'propose')
         await tx.query(
           `UPDATE accounting_period
               SET status = 'proposed', proposed_by = $2, proposed_at = now()
@@ -193,24 +188,16 @@ export function createAccountingPeriodService(
             throw new SameActor({ periodId: period.id, actorId: actorCtx.actorId })
           }
         }
-        const run = await latestPaymentRun(tx, period.id)
-        if (!run) {
-          // The close snapshot IS the payment run (spec §1.1 PLAN, §2.17). With no payment
-          // version there is nothing to freeze and nothing to point `snapshot_run_id` at.
-          throw noPaymentRun(period, 'approve')
-        }
-        // T05's freeze, never an UPDATE of `frozen` here: the payment version is frozen at
-        // close (§2.17, PD-374). Freeze first, so a failed period update leaves a retryable
-        // state rather than a closed period with an unfrozen snapshot.
-        if (run.status !== 'frozen') {
-          await createPayrollRunService().freeze(run.id, actorCtx)
-        }
+        const workflow = await closeWorkflowReadiness(tx, period)
+        assertCloseWorkflowReady(period, workflow, 'approve')
+        const snapshotRunId = workflow.latest_payment_run_id
+        if (!snapshotRunId) throw new Error(`period ${period.year_month} readiness has no payment run id`)
         await tx.query(
           `UPDATE accounting_period
               SET status = 'closed', approved_by = $2, approved_at = now(),
                   closed_at = now(), snapshot_run_id = $3
             WHERE id = $1`,
-          [period.id, actorCtx.actorId, run.id],
+          [period.id, actorCtx.actorId, snapshotRunId],
         )
         await writePeriodAudit({
           ctx: actorCtx,
@@ -218,7 +205,7 @@ export function createAccountingPeriodService(
           legalEntityId: period.legal_entity_id,
           action: 'approve',
           before: { status: period.status },
-          after: { status: 'closed', snapshot_run_id: run.id },
+          after: { status: 'closed', snapshot_run_id: snapshotRunId },
           reasonCodeId: _input.reason_code_id ?? null,
         })
         // P6-T11b: the accounting_period's own approval_action row and the
@@ -418,25 +405,6 @@ export function createAccountingPeriodService(
   }
 }
 
-/**
- * 409 `no_payment_run`: the month has no `completed`/`frozen` payment run. Approval has
- * nothing to freeze; propose (E2E-009) refuses too, because a `proposed` month cannot
- * start the run it would need.
- */
-function noPaymentRun(period: PeriodRow, step: 'propose' | 'approve'): DomainError {
-  return new DomainError({
-    code: DOMAIN_ERROR_CODES.ValidationFailed,
-    status: 409,
-    messageAr: step === 'propose'
-      ? 'لا توجد نسخة دفع مكتملة لهذه الفترة — شغّل الرواتب في P-2 حتى تكتمل نسخة الدفع قبل اقتراح الإقفال'
-      : 'لا توجد نسخة دفع مكتملة لهذه الفترة — لا يمكن الإقفال',
-    messageEn: step === 'propose'
-      ? `period ${period.year_month} has no completed payment run; complete one before proposing the close (reason: no_payment_run)`
-      : `period ${period.year_month} has no completed payment run to freeze (reason: no_payment_run)`,
-    details: { period_id: period.id, reason: 'no_payment_run' },
-  })
-}
-
 /* ─────────────────────────────────────────── P6-T11 · the override-blocker route */
 
 export type OverrideBlockerInput = {
@@ -596,7 +564,7 @@ export async function overrideBlocker(
 
 /* ─────────────────────────────────────────── P6-T11b · the close-blockers route */
 
-export type CloseBlockersListResponse = { items: BlockingItem[] }
+export type CloseBlockersListResponse = { items: BlockingItem[]; workflow: CloseWorkflowReadiness }
 
 /**
  * `GET /payroll/periods/{id}/close-blockers` (P6-T11b, spec §2.6, §4; PD-458). The SAME
@@ -630,15 +598,156 @@ export async function closeBlockers(
     const { rows } = await appPool().query<{ id: string; legal_entity_id: string }>(departmentQuery.text, departmentQuery.values)
     const department = rows[0]
     if (!department) throw new Error(`department ${departmentId} does not exist`)
-    const items = await withTransaction((tx) => collectBlockers(tx, {
+    const period = {
       id: null,
       legal_entity_id: department.legal_entity_id,
       department_id: department.id,
       year_month: periodId,
+    }
+    return withTransaction(async (tx) => ({
+      items: await collectBlockers(tx, period),
+      workflow: await closeWorkflowReadiness(tx, period),
     }))
-    return { items }
   }
   const period = await loadPeriodScoped(scope, periodId)
-  const items = await withTransaction((tx) => collectBlockers(tx, period))
-  return { items }
+  return withTransaction(async (tx) => ({
+    items: await collectBlockers(tx, period),
+    workflow: await closeWorkflowReadiness(tx, period),
+  }))
+}
+
+type CloseWorkflowPeriod = Omit<Pick<PeriodRow, 'id' | 'legal_entity_id' | 'department_id' | 'year_month'>, 'id'> & {
+  id: string | null
+}
+
+/**
+ * The close snapshot is selected before P-12 and P-10. A completed successor run makes
+ * an older frozen run ineligible; every positive slip from the latest frozen run must be
+ * settled and its instruction must be inside a current generated or transmitted file.
+ */
+export async function closeWorkflowReadiness(
+  tx: Parameters<typeof collectBlockers>[0],
+  period: CloseWorkflowPeriod,
+): Promise<CloseWorkflowReadiness> {
+  if (!period.id) {
+    return {
+      latest_payment_run_id: null,
+      latest_payment_run_status: null,
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: 'missing_run',
+      ready: false,
+    }
+  }
+  const { rows: runs } = await tx.query<{ id: string; status: string }>(
+    `SELECT r.id, r.status
+       FROM payroll_run r
+      WHERE r.accounting_period_id = $1
+        AND r.legal_entity_id = $2
+        AND r.version_kind = 'payment'
+        AND r.status <> 'failed'
+      ORDER BY r.sequence DESC
+      LIMIT 1`,
+    [period.id, period.legal_entity_id],
+  )
+  const latest = runs[0]
+  if (!latest || latest.status !== 'frozen') {
+    return {
+      latest_payment_run_id: latest?.id ?? null,
+      latest_payment_run_status: (latest?.status as CloseWorkflowReadiness['latest_payment_run_status']) ?? null,
+      unsettled_slip_count: 0,
+      unready_instruction_count: 0,
+      state: latest ? 'run_not_frozen' : 'missing_run',
+      ready: false,
+    }
+  }
+  const { rows: counts } = await tx.query<{
+    unsettled_slip_count: number | string
+    unready_instruction_count: number | string
+  }>(
+    `WITH target_slips AS (
+       SELECT p.id, p.person_id, p.status
+         FROM payslip p
+        WHERE p.payroll_run_id = $1
+          AND p.legal_entity_id = $2
+          AND p.status IN ('computed', 'approved', 'settled')
+          AND p.net > 0
+     ), target_settlements AS (
+       SELECT s.*
+         FROM settlement s
+        WHERE s.legal_entity_id = $2
+          AND s.period_ref = $3
+          AND s.pay_cycle_id IS NULL
+          AND s.status = 'settled'
+          AND s.payslip_ids && ARRAY(SELECT id FROM target_slips)
+     ), instruction_rows AS (
+       SELECT s.id AS settlement_id, s.net_payable,
+              pi.id AS instruction_id, pi.status AS instruction_status,
+              pi.amount, pf.status AS file_status
+         FROM target_settlements s
+         LEFT JOIN payment_instruction pi ON pi.settlement_id = s.id
+         LEFT JOIN payment_file pf ON pf.id = pi.payment_file_id
+     )
+     SELECT
+       (SELECT count(*)::int FROM target_slips p
+         WHERE p.status <> 'settled'
+            OR NOT EXISTS (
+              SELECT 1 FROM target_settlements s
+               JOIN payment_instruction pi ON pi.settlement_id = s.id
+              WHERE s.payslip_ids @> ARRAY[p.id]
+            )) AS unsettled_slip_count,
+       (SELECT count(*)::int FROM instruction_rows i
+         WHERE COALESCE(i.net_payable, 0) > 0
+           AND (i.instruction_id IS NULL
+             OR i.instruction_status IS DISTINCT FROM 'normal'
+             OR i.file_status IS NULL
+             OR i.file_status NOT IN ('generated', 'transmitted')
+             OR i.amount::numeric IS DISTINCT FROM i.net_payable::numeric)) AS unready_instruction_count`,
+    [latest.id, period.legal_entity_id, period.year_month],
+  )
+  const unsettledSlipCount = Number(counts[0]?.unsettled_slip_count ?? 0)
+  const unreadyInstructionCount = Number(counts[0]?.unready_instruction_count ?? 0)
+  const state = unsettledSlipCount > 0
+    ? 'settlement_pending'
+    : unreadyInstructionCount > 0
+      ? 'disbursement_pending'
+      : 'ready'
+  return {
+    latest_payment_run_id: latest.id,
+    latest_payment_run_status: 'frozen',
+    unsettled_slip_count: unsettledSlipCount,
+    unready_instruction_count: unreadyInstructionCount,
+    state,
+    ready: state === 'ready',
+  }
+}
+
+function assertCloseWorkflowReady(
+  period: PeriodRow,
+  readiness: CloseWorkflowReadiness,
+  step: 'propose' | 'approve',
+): void {
+  if (readiness.ready) return
+  const stepLabel = step === 'propose' ? 'proposing' : 'approving'
+  const messageAr = readiness.state === 'missing_run'
+    ? 'لا توجد نسخة دفع للفترة — شغّل الرواتب ثم جمّد النسخة النهائية من شاشة تشغيل الرواتب'
+    : readiness.state === 'run_not_frozen'
+      ? 'جمّد أحدث نسخة دفع قبل التسوية أو اقتراح الإقفال'
+      : readiness.state === 'settlement_pending'
+        ? `بقيت ${readiness.unsettled_slip_count} قسيمة موجبة بلا تسوية معتمدة في P-12`
+        : `بقيت ${readiness.unready_instruction_count} تعليمة صرف بلا ملف دفع جاهز في P-10`
+  const messageEn = readiness.state === 'missing_run'
+    ? `period ${period.year_month} has no payment run; compute and freeze the final run before ${stepLabel} close`
+    : readiness.state === 'run_not_frozen'
+      ? `the latest payment run for ${period.year_month} must be frozen before ${stepLabel} close`
+      : readiness.state === 'settlement_pending'
+        ? `${readiness.unsettled_slip_count} positive payslip(s) remain unsettled in P-12 before ${stepLabel} close`
+        : `${readiness.unready_instruction_count} payment instruction(s) lack a current payment file in P-10 before ${stepLabel} close`
+  throw new DomainError({
+    code: DOMAIN_ERROR_CODES.ValidationFailed,
+    status: 409,
+    messageAr,
+    messageEn,
+    details: { reason: readiness.state, workflow: readiness },
+  })
 }

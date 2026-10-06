@@ -7,7 +7,7 @@ import {
   type QueueSlasResponse,
   type StationKind,
 } from '@tajwal/contracts'
-import { collectBlockers, QueueSlaResolver, type PeriodRow } from '../../money/payroll/index.js'
+import { closeWorkflowReadiness, collectBlockers, QueueSlaResolver, type PeriodRow } from '../../money/payroll/index.js'
 import {
   escalateOverdueQueueItemsReturning,
   queueItemSubject,
@@ -463,7 +463,8 @@ export function createPgEscalationJob(): EscalationJob {
       const run = async (t: Tx): Promise<CloseBlockersResponse> => {
         const period = await loadPeriodUnscoped(t, periodId)
         const items = await collectBlockers(t, period)
-        return { items }
+        const workflow = await closeWorkflowReadiness(t, period)
+        return { items, workflow }
       }
       return tx ? run(tx) : withTransaction(run)
     },

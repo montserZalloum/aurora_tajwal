@@ -14,6 +14,7 @@ import {
 import P10Disbursement from '../../src/pages/payroll/P10Disbursement'
 import { SCREENS, type ScreenDef } from '../../src/nav/screens'
 import { currentPeriod, shiftPeriod } from '../../src/lib/business-date'
+import { TESTIDS } from '../../src/testids'
 
 /**
  * P-10 «الصرف وتعليمات الدفع» against the real API (phase-5 spec §6.5 «P-10»;
@@ -302,6 +303,19 @@ describe('P-10 channel tabs come from the served instructions (spec §6.5 P-10)'
     const labels = Array.from(document.querySelectorAll('button, [role="tab"]')).map((el) => el.textContent ?? '')
     expect(labels.some((l) => l.includes(PAYMENT_CHANNEL_LABEL_AR.wallet)), 'the served wallet channel has no tab').toBe(true)
     expect(PAYMENT_CHANNELS, 'PAYMENT_CHANNELS moved').toContain('wallet')
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('لا يصبح P-11 جاهزاً حتى تغطي الملفات الحالية كل تعليمات التسوية الموجبة'))
+  })
+
+  it('points the clerk back to P-12 when the month has no settlement instructions yet', async () => {
+    serveBase()
+    serve('GET', /^\/api\/payments(\?.*)?$/, {
+      body: { rows: [], total_row_count: 0, totals: { eligible_count: 0 } },
+    })
+    mount()
+    await settle()
+
+    await waitFor(() => expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('ارجع إلى P-12 واعتمد التسوية من نسخة دفع مجمّدة'))
+    expect(screen.getByTestId(TESTIDS.p10.workflowGate).textContent).toContain('ستظهر تعليمات الصرف هنا بعد اعتماد التسوية')
   })
 
   it('offers server periods and sends the selected May 2026 scope to both instruction reads', async () => {

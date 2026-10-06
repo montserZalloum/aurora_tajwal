@@ -531,14 +531,14 @@ Index:
 ## WF-30 — Month close (incl. withdraw) — PD-547 / E2E-009
 
 - **Trigger:** payment run complete; operator proposes close.
-- **Prerequisites:** no resolved `blocks_close` blockers; a completed/frozen payment run; a close-policy role.
+- **Prerequisites:** latest payment run frozen in P-2; all positive slips settled in P-12; current P-10 file(s) for positive instructions; no close blockers; a close-policy role (PD-689…691).
 - **Screens:** **P-11** propose → (optionally «سحب الاقتراح») → approve.
-- **Key actions:** `propose-close`, `approve-close` (freezes the payment run, sets `snapshot_run_id`), `withdraw-close`, `reopen`, `override-blocker`.
+- **Key actions:** freeze the final payment run in P-2 with a reason → settle in P-12 → generate current P-10 files → `propose-close`, `approve-close` (snapshots the already-frozen run), `withdraw-close`, `reopen`, `override-blocker`.
 - **Output:** `status='closed'`, a frozen snapshot, an `approval_action` row, a `close_state_change` notification.
 - **Approvals / SoD:** approver ≠ proposer and not a delegate of the proposer (`periods.service.ts:188-193`); row-level `accounting_period_segregation` CHECK (`0502:53`); `payroll.period.propose_close` vs `.approve_close` matrix-split (`matrix.ts:2633-2639`). The Row-01 verification confirmed the proposer's approve button is enabled but the server refuses with 403 (`VERIFICATION-REPORT.md:69`) — a UI-affordance gap, not a security hole.
 - **Downstream effects:** all post-close locks (DEPENDENCIES; L4 §1.4 Q2); billing may proceed.
-- **Exceptional branches:** a proposed month with a halted run is un-closeable — withdraw it, fix, rerun (`no_payment_run`); E2E-013/014/015/016 post-close gaps remain open in the QA registers.
-- **Verify success:** P-11 status badge; P-11 «النسخة المجمَّدة عند الإقفال» card; P-11 audit timeline; run-02 closed May (`journey-log.md:719`).
+- **Exceptional branches:** a halted or completed-but-unfrozen latest run cannot be proposed for close — finish P-2 freeze and its P-12/P-10 dependants first (`run_not_frozen`); withdraw an existing proposal before corrections. E2E-013/014/015/016 post-close gaps remain open in the QA registers.
+- **Verify success:** P-2 frozen status; P-12 settled result; P-10 current file; P-11 status badge, frozen-run snapshot, and audit timeline.
 - **Evidence tier:** c (L5 §3 "Month close", "Rerun / withdraw").
 
 ---
@@ -861,7 +861,7 @@ Index:
 - **Screens:** **P-2** (version-kind control «تدقيق» audit / «ما بعد التدقيق» post_audit / «الصرف» payment, `app/src/api/payroll.ts:96-100`), **P-3** (diff), **P-12**/**P-10**.
 - **Key actions:** `POST /payroll/runs` with a version kind; **each version kind freezes the preceding one** (`PRECEDING_VERSION_KIND`, `run/service.ts:55-59,574-584`); a re-run after a `failed`/`halted` run **INSERTs a new row** with `resumed_from_run_id` and the next sequence; the failed row is never mutated (PD-374, `run/service.ts:46-52,567-572`); the run is synchronous and progress is polled from `GET /payroll/runs/{id}` (PD-292, `app/src/api/payroll.ts:232-257`).
 - **Output:** a new `payroll_run` row; the version chain; P-3 diff reasons `تغيير مجموعة قواعد` / `تجاوز مسبَّب` / `بند مخالصة` / `إعادة فتح يوم` / `نقل داخلي` / `تغيّر مدخل` (`P03:32-39`).
-- **Approvals / SoD:** `payroll.run.compute` (`payroll-run.controller.ts:51`); freeze is done by approve-close (`periods.service.ts:203-210`); no maker/checker between versions.
+- **Approvals / SoD:** start uses `payroll.run.compute`; freeze uses `payroll.run.freeze` with a reason and audit (`payroll-run.controller.ts`). P-2 freezes before settlement; P-11 only snapshots the already-frozen latest run.
 - **Downstream effects:** a P-13 apply supersedes settlements → re-assembly; negative-net decisions are pre-close; overrides must persist across versions.
 - **Exceptional branches:** rerun drops applied pre-close overrides (E2E-R02-013 — fixed `e1bb5106`); E2E-010 (P-4/portal/P-12 sum every version's slip and open the oldest, halted one — fixed); a halted slip's blocker names its own halt reason (E2E-008 — fixed, `P11Close.tsx:132`); P-2's sidebar gate is a **write** code so read-only roles cannot see the run screen (see WF-29); E2E-R02-008/PD-576 (P-1/P-2 cannot navigate beyond the rolling 3-month window — fixed `65dc1aee`); QA-79 (decision-record lag).
 - **Verify success:** P-2 run status; P-3 diff; P-11 snapshot.

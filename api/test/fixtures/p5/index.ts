@@ -770,7 +770,7 @@ export type SeedPayrollRunOptions = {
 
 /**
  * `seedPayrollRunFixture` — the SUBJECT for slip / settlement / instruction / override / close
- * specs ONLY (the run an override addresses, the payment run a close freezes — lane L5): a
+ * specs ONLY (the run an override addresses, the payment run frozen before close — lane L5): a
  * run row with no slips.
  *
  * **T05's run-lifecycle specs must NOT use it** — there the run is the OUTCOME of

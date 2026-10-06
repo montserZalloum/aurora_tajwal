@@ -196,5 +196,5 @@ SELECT id, payroll_run_id, content_hash, taken_at, storage_key, row_counts
 | قائمة الحجب | `GET /api/payroll/runs/{id}/payslips?halted=true` | `payroll.run.read` |
 | قائمة التشغيلات | `GET /api/payroll/runs?period=&cycle=` | `payroll.run.read` |
 | عنصر الطابور | T-7 `/attendance/queues?item=` | `attendance.queue.manage` |
-| تجميد نسخة الصرف | `POST /api/payroll/runs/{id}/freeze` (payment فقط) | `payroll.run.compute` |
+| تجميد نسخة الصرف | `POST /api/payroll/runs/{id}/freeze` (payment فقط; reasoned, audited, before P-12) | `payroll.run.freeze` |
 | مقارنة إصدارين | P-3 · `GET /api/payroll/runs/{a}/diff/{b}` | `payroll.run.read` |

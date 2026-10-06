@@ -1,17 +1,16 @@
 import { z } from 'zod'
 import { dateString, id } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
-import { blockingItemsSchema } from '../payroll/periods.js'
+import { blockingItemsSchema, closeWorkflowReadinessSchema } from '../payroll/periods.js'
 
 /**
  * Close policy — owner and timing are configured, never hard-coded (spec §1.3,
  * FR-WFL-5, PD-455). `close_policy` (0605) column for column, plus the department read
  * and the segregated update P-1/P-11 post to.
  *
- * `closeBlockersResponseSchema` is `payroll/periods.ts`'s `blockingItemsSchema` under
- * this module's own name, not a new shape: PD-458 — `workflow.closeBlockers()` IS
- * phase 5's `collectBlockers()`, and spec §4's `CloseBlocked` IS `BlockingItems`. One
- * code, one shape, per refusal (CONVENTIONS §4).
+ * The `items` member is the same `blockingItemsSchema` returned by phase 5's
+ * `collectBlockers()` (PD-458). `workflow` adds P-11's payment/settlement/file readiness,
+ * which is not a review-queue item and cannot be overridden as one.
  */
 
 /** `close_policy` (0605), column for column. */
@@ -73,7 +72,8 @@ export const updateClosePolicySchema = z
   })
 export type UpdateClosePolicyInput = z.infer<typeof updateClosePolicySchema>
 
-/** `GET /payroll/periods/{id}/close-blockers` (spec §2.6, §4). Reused unchanged from
- *  phase 5 (PD-458) — see the file header. */
-export const closeBlockersResponseSchema = blockingItemsSchema
+/** `GET /payroll/periods/{id}/close-blockers` (spec §2.6, §4). */
+export const closeBlockersResponseSchema = blockingItemsSchema.extend({
+  workflow: closeWorkflowReadinessSchema,
+})
 export type CloseBlockersResponse = z.infer<typeof closeBlockersResponseSchema>

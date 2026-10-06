@@ -104,6 +104,18 @@ const ME_HR = meFor('hr', ['payroll.period.approve_close'])
 const ME_PAYROLL_WITH_OVERRIDE = meFor('payroll_accountant', ['payroll.period.propose_close', 'payroll.period.override_blocker'])
 
 const CLOSE_BLOCKERS_RESPONSE = {
+  items: [],
+  workflow: {
+    latest_payment_run_id: SNAPSHOT_RUN_ID,
+    latest_payment_run_status: 'frozen',
+    unsettled_slip_count: 0,
+    unready_instruction_count: 0,
+    state: 'ready',
+    ready: true,
+  },
+}
+
+const CLOSE_BLOCKER_RESPONSE = {
   items: [{
     kind: 'unauthorised_overtime',
     owner_role: OWNER_ROLE_CODE,
@@ -111,6 +123,14 @@ const CLOSE_BLOCKERS_RESPONSE = {
     queue_item_id: BLOCKER_QUEUE_ITEM_ID,
     subject: 'عمل إضافي غير مفوَّض — اختبار بند P11',
   }],
+  workflow: {
+    latest_payment_run_id: SNAPSHOT_RUN_ID,
+    latest_payment_run_status: 'frozen',
+    unsettled_slip_count: 0,
+    unready_instruction_count: 0,
+    state: 'ready',
+    ready: false,
+  },
 }
 
 const SNAPSHOT_RUN: PayrollRunRow = {
@@ -204,11 +224,13 @@ function serveLanded() {
 }
 
 /** The phase-6 additions this file pins. */
-function serveP6(me: unknown) {
+function serveP6(me: unknown, withBlocker = false) {
   serve('GET', /^\/api\/close-policies(\?.*)?$/, { body: { rows: [CLOSE_POLICY], total_row_count: 1 } })
   serve('GET', /^\/api\/roles(\?.*)?$/, { body: ROLES })
   serve('GET', /^\/api\/auth\/me$/, { body: me })
-  serve('GET', /^\/api\/payroll\/periods\/[^/]+\/close-blockers$/, { body: CLOSE_BLOCKERS_RESPONSE })
+  serve('GET', /^\/api\/payroll\/periods\/[^/]+\/close-blockers$/, {
+    body: withBlocker ? CLOSE_BLOCKER_RESPONSE : CLOSE_BLOCKERS_RESPONSE,
+  })
 }
 
 function mount() {
@@ -295,7 +317,7 @@ describe('P-11 propose/approve are enabled by the SESSION\'s role against the se
 describe('P-11 reads GET /api/payroll/periods/{id}/close-blockers (phase 6\'s addition, alongside the landed 409 path)', () => {
   it('calls the dedicated read and names the blocker by kind + owner_role without needing a 409', async () => {
     serveLanded()
-    serveP6(ME_PAYROLL)
+    serveP6(ME_PAYROLL, true)
     mount()
     await settle()
 
@@ -316,7 +338,7 @@ describe('P-11 reads GET /api/payroll/periods/{id}/close-blockers (phase 6\'s ad
 describe('P-11 an «override» control per blocker posts POST .../override-blocker, DS-59 disabled without the permission', () => {
   it('is DS-59 disabled (+ «مقفل») for a session without payroll.period.override_blocker', async () => {
     serveLanded()
-    serveP6(ME_PAYROLL)
+    serveP6(ME_PAYROLL, true)
     mount()
     await settle()
     await waitFor(() =>
@@ -334,7 +356,7 @@ describe('P-11 an «override» control per blocker posts POST .../override-block
 
   it('posts {queue_item_id, reason_code_id, note} for a session that holds the permission', async () => {
     serveLanded()
-    serveP6(ME_PAYROLL_WITH_OVERRIDE)
+    serveP6(ME_PAYROLL_WITH_OVERRIDE, true)
     serve('POST', /^\/api\/payroll\/periods\/[^/]+\/override-blocker$/, { body: { queue_item_id: BLOCKER_QUEUE_ITEM_ID, overridden: true } })
     mount()
     await settle()
@@ -369,7 +391,7 @@ describe('P-11 an «override» control per blocker posts POST .../override-block
 
   it('keeps the override confirm disabled until it has a code or a three-character note', async () => {
     serveLanded()
-    serveP6(ME_PAYROLL_WITH_OVERRIDE)
+    serveP6(ME_PAYROLL_WITH_OVERRIDE, true)
     mount()
     await settle()
 

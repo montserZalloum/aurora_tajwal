@@ -1,6 +1,7 @@
 import type { ErrorEnvelope } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createQueueService } from '../../../src/operations/attendance/index.js'
+import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -86,8 +87,8 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
-    // E2E-009: propose refuses a month with no completed payment run.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    // The run must be explicitly frozen before the close workflow can proceed.
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const blocking = await seedReviewQueueItemFixture({
       kind: 'unauthorised_overtime',
       subjectRef: { employment_contract_id: contract.id, entry_date: '2026-05-14' },
@@ -124,6 +125,7 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
       { resolution_kind: 'accepted_unauthorised', resolution_ref: null },
       CTX,
     )
+    await createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const clean = await agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
       .set('Idempotency-Key', 'p5-close-blocked-2')

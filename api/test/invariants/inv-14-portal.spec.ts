@@ -138,16 +138,15 @@ describe('INV-14-portal (authored) — segregation of duties survives delegation
       status: 'proposed',
       proposedBy: P.userAccountId,
     })
-    // approveClose() checks proposed_by !== actorCtx.actorId BEFORE it checks for a
-    // completed payment run (periods.service.ts:106-116) — without one, D's call
-    // would 409 on `no_payment_run` regardless of the delegation, which would prove
-    // nothing about THIS gap. A completed run is the PRECONDITION that isolates the
+    // approveClose() checks proposed_by !== actorCtx.actorId before workflow readiness —
+    // without a frozen run, D's call would 409 on `run_not_frozen` regardless of the
+    // delegation, which would prove nothing about THIS gap. A frozen run isolates the
     // segregation check as the only remaining difference.
     await seedPayrollRuleLayer()
     await seedPayrollRunFixture({
       accountingPeriodId: period.id,
       versionKind: 'payment',
-      status: 'completed',
+      status: 'frozen',
     })
     await seedDelegationFixture({
       from: P.userAccountId,

@@ -15,7 +15,7 @@
 | Month-end review | Not started | — | Department-month readiness |
 | Payroll computation and review | Not started | — | Versioned runs, halts, overrides |
 | Settlement and disbursement | Not started | — | Settled net to payment instruction |
-| Month close and corrections | Not started | — | Propose, approve, freeze, later correction |
+| Month close and corrections | Not started | — | Freeze in P-2, settle in P-12, prepare files in P-10, propose and approve close in P-11, later correction |
 | Billing and client approval | Not started | — | Billing line → invoice and approval branch |
 | Profitability and invoice correction | Not started | — | Issued revenue and credit note |
 
