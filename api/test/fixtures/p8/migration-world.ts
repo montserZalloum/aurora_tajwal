@@ -12,6 +12,7 @@ import { EMPLOYEES } from '@tajwal/seed-data'
 import type { OpeningBalancePlanCreate, SupplyControlTotalsRequest } from '@tajwal/contracts'
 import { seedRuleTemplates } from '../../../db/seed/templates.js'
 import { seedSystemRuleSet } from '../../../db/seed/system-rule-set.js'
+import { reasonCodeId } from '../../../db/seed/p1/keys.js'
 import {
   seedContractFixture,
   seedLookupsFixture,
@@ -383,7 +384,7 @@ async function seedOverrideMigrationRuleSet(): Promise<void> {
 }
 
 /** Seeds synthetic people, reference rows, and the rule set the migration gate forks (R-16). */
-export async function seedMigrationWorld(): Promise<MigrationWorld> {
+export async function seedMigrationWorld(options: { omitOpeningPostReasonCode?: boolean } = {}): Promise<MigrationWorld> {
   const org = await seedOrgFixture({ n: 821 })
   await seedReportingCatalog()
   const lookups = await seedLookupsFixture({ n: 821, commercialContractId: org.commercialContractId })
@@ -399,7 +400,12 @@ export async function seedMigrationWorld(): Promise<MigrationWorld> {
     'MIG-OPENING-POST',
   ]
   const reasonCodeIds = Object.fromEntries(await Promise.all(
-    codes.map(async (code) => [code, await seedReasonCode({ domain: 'migration', code })] as const),
+    codes.map(async (code) => [
+      code,
+      options.omitOpeningPostReasonCode && code === 'MIG-OPENING-POST'
+        ? reasonCodeId(code)
+        : await seedReasonCode({ domain: 'migration', code }),
+    ] as const),
   )) as Record<string, string>
 
   await seedOverrideMigrationRuleSet()

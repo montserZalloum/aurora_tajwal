@@ -40,25 +40,30 @@ export type EnteredMigrationBatch = {
   plans: OpeningBalancePlanRow[]
 }
 
-export type SeptemberPayrollSubject = {
+export type PayrollSubject = {
   accountingPeriodId: string
   payrollRunId: string
   payslipId: string
   basicLineId: string
 }
 
-/** A real synthetic September payslip used as the advance deduction calculation subject. */
-export async function seedSeptemberPayrollSubject(subject: MigrationWorld['subjects'][number]): Promise<SeptemberPayrollSubject> {
+export type SeptemberPayrollSubject = PayrollSubject
+
+/** A real synthetic payroll payslip used as an advance deduction calculation subject. */
+export async function seedPayrollSubject(
+  subject: MigrationWorld['subjects'][number],
+  yearMonth: string,
+): Promise<PayrollSubject> {
   const departmentId = subject.contract.departmentId
-  if (!departmentId) throw new Error('synthetic September payroll subject requires a department')
+  if (!departmentId) throw new Error('synthetic payroll subject requires a department')
   await seedPayrollRuleLayer()
-  const period = await seedAccountingPeriodFixture({ departmentId, yearMonth: '2026-09' })
+  const period = await seedAccountingPeriodFixture({ departmentId, yearMonth })
   const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id })
   const payslip = await seedPayslipFixture({
     payrollRunId: run.id,
     personId: subject.person.id,
     contractId: subject.contract.id,
-    periodRef: '2026-09',
+    periodRef: yearMonth,
     gross: '480.0000',
     deductions: '0.0000',
     net: '480.0000',
@@ -72,8 +77,13 @@ export async function seedSeptemberPayrollSubject(subject: MigrationWorld['subje
     }],
   })
   const basicLineId = payslip.lineIds[0]
-  if (!basicLineId) throw new Error('synthetic September payslip did not create its basic line')
+  if (!basicLineId) throw new Error('synthetic payroll payslip did not create its basic line')
   return { accountingPeriodId: period.id, payrollRunId: run.id, payslipId: payslip.id, basicLineId }
+}
+
+/** A real synthetic September payslip used by the existing September recovery gate. */
+export async function seedSeptemberPayrollSubject(subject: MigrationWorld['subjects'][number]): Promise<SeptemberPayrollSubject> {
+  return seedPayrollSubject(subject, '2026-09')
 }
 
 export const SYNTHETIC_BATCH_REQUEST: CreateOpeningBalanceBatchRequest = {
