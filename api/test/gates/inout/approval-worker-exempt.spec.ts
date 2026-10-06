@@ -5,7 +5,7 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { seedAttendanceRuleLayer } from '../../fixtures/inout/index.js'
 import { seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
-import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
+import { prepareAttendanceForApprovalFixture, seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
 /**
@@ -97,6 +97,12 @@ async function seedExemptWorld(app: TestApp): Promise<World> {
   if (record.outOfRoster) {
     throw new Error('seedExemptWorld: the exempt row came back out of roster — the cover did not apply (PD-137)')
   }
+
+  await prepareAttendanceForApprovalFixture({
+    contractIds: [world.contract.id, exemptContract.id],
+    periods: [PERIOD],
+    legalEntityId: world.org.legalEntityId,
+  })
 
   // Signed AFTER both records exist: the fingerprint is taken at signing time, and the inbox
   // re-reads the same rows on every request.

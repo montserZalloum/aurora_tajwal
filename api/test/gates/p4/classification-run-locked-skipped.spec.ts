@@ -134,11 +134,12 @@ describe('P4-FIX-05 · classification_run.locked_skipped column', () => {
       queue_items_opened: number
       queue_items_closed: number
       locked_skipped: number
+      client_final_skipped: number
     }>(
       `SELECT id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by,
               started_at, finished_at, status, rule_set_id, record_count, changed_count,
               unchanged_count, halted_count, halts, queue_items_opened, queue_items_closed,
-              locked_skipped
+              locked_skipped, client_final_skipped
          FROM classification_run WHERE id = 'CRUN-P4-FIX05-READ'`,
     )
     const row = rows[0]!
@@ -164,7 +165,9 @@ describe('P4-FIX-05 · classification_run.locked_skipped column', () => {
       queue_items_opened: row.queue_items_opened,
       queue_items_closed: row.queue_items_closed,
       locked_skipped: row.locked_skipped,
+      client_final_skipped: row.client_final_skipped,
     })
     expect(parsed.locked_skipped, 'the stored counter survives the read contract').toBe(7)
+    expect(parsed.client_final_skipped).toBe(0)
   })
 })

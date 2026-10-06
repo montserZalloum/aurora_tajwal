@@ -19,6 +19,7 @@ import { createAuditWriter } from '../../kernel/audit/index.js'
 import { createAuthService, type ScopeContext } from '../../kernel/iam/index.js'
 import { fixedPayExemptVerdicts } from '../../operations/attendance/facts/fixed-pay-exempt.js'
 import { assertDailySheetReady } from '../../operations/attendance/index.js'
+import { drainClassificationRequestsForDailySheet } from '../../operations/classification/index.js'
 import { loadEffectiveSegments, segmentKey } from '../../operations/attendance/segments/effective-segments.js'
 import { rosterDays } from '../../operations/rostering/index.js'
 import { appPool } from '../../platform/db/pool.js'
@@ -714,6 +715,24 @@ export class PgDailySheetService implements DailySheetService {
   }
 
   async sign(id: string, input: SignSheetInput, ctx: WriteContext, scope: ScopeContext): Promise<DailySheetRow> {
+    // Import, rule activation and contract-rate changes enqueue month work. Drain the matching
+    // department-day before opening the approval transaction so a normal correction followed
+    // by sign cannot be blocked by classification that is merely waiting for its async worker.
+    const target = scopedByLegalEntity(
+      { text: 'SELECT department_id, sheet_date::text AS sheet_date FROM daily_sheet ds WHERE ds.id = $1', values: [id] },
+      scope,
+      'ds.legal_entity_id',
+    )
+    const { rows: targetRows } = await appPool().query<{ department_id: string; sheet_date: string }>(
+      target.text,
+      target.values,
+    )
+    const targetSheet = targetRows[0]
+    if (targetSheet) await drainClassificationRequestsForDailySheet({
+      legalEntityId: scope.principal.legalEntityId,
+      departmentId: targetSheet.department_id,
+      date: targetSheet.sheet_date,
+    })
     return inTransaction(async (tx) => {
       // `scopedByLegalEntity` (the `data_scope` grants, fail-closed) rather than a bare
       // `legal_entity_id = $2` — the SAME predicate every other read in this file uses.

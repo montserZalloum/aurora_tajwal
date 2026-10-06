@@ -1,22 +1,47 @@
-import type { ActInput, SignSheetInput } from '@tajwal/contracts'
+import type { ActInput, CreateAuthorizationRequest, SignSheetInput } from '@tajwal/contracts'
 import { today } from '../../../src/platform/time.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
 import { createDailySheetService } from '../../../src/surfaces/sync/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
+import type { ManualEntryWriteContext } from '../../../src/operations/attendance/grid/manual-entry.service.js'
 import type { ActorContext } from '../../../src/surfaces/workflow/index.js'
 import { createApprovalService } from '../../../src/surfaces/workflow/index.js'
+import {
+  createGridService,
+  createOvertimeAuthorizationService,
+  suggestedSegmentsForDate,
+} from '../../../src/operations/attendance/index.js'
+import {
+  createClassificationRunnerPort,
+  createClassificationTriggerDispatcher,
+  drainClassificationRequests,
+} from '../../../src/operations/classification/index.js'
+import { drainClassificationRefresh } from '../../../src/operations/classification/roster-refresh-drain.js'
+import { drainRefreshQueue } from '../../../src/operations/rostering/index.js'
 import { registerSignSubscriptions } from '../../../src/surfaces/workflow/subscriptions/sign.js'
 import { registerAttendanceApprovalSubscriptions } from '../../../src/surfaces/workflow/subscriptions/invoice-client-approval.js'
-import { registerAttendanceDayApprovalReader } from '../../../src/kernel/approval/index.js'
+import {
+  clientFinalAttendanceRecordIds,
+  isClientFinalAttendanceDay,
+  registerAttendanceDayApprovalReader,
+} from '../../../src/kernel/approval/index.js'
 import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
+import { computeDailySheetReadiness } from '../../../src/operations/attendance/daily-sheet-readiness.js'
 import { allowedPermissions, type RoleCode } from '../../authz/matrix.js'
 import { ownerPool } from '../../setup.js'
-import { seedUser } from '../p0/index.js'
-import { seedDailySheetFixture } from '../p3/index.js'
+import { fixtureId, seedReasonCode, seedUser } from '../p0/index.js'
+import { seedAttendanceRuleLayer, seedDailySheetFixture } from '../p3/index.js'
 import { seedExternalRepFixture } from '../p1/index.js'
 import { seedChainFixture } from '../p6/chains.js'
 import { recheckSheets } from '../../../src/surfaces/workflow/sheet-recheck.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
+
+const COMPLETE_SHEETS_CLASSIFICATION_CONTEXT = {
+  actorId: 'complete-sheets-readiness-fixture',
+  actorRole: 'system',
+  realm: 'staff',
+  requestId: 'complete-sheets-readiness-fixture',
+} as const
 
 type SheetDay = {
   legal_entity_id: string
@@ -273,10 +298,16 @@ export async function completeDepartmentDaysFixture(options: {
   stopAtStationKind?: Station['station_kind']
   /** Materialise these dates as open sheets without signing or creating an approval instance. */
   unsignedDates?: readonly string[]
+  /**
+   * Record missing rostered worker-days through T-2 suggestions. Default true means the fixture
+   * explicitly asserts those synthetic worker-days were worked; corpus grids pass false because
+   * their declared attendance is the source of truth and an empty cell is an absence decision.
+   */
+  materializeMissingAttendance?: boolean
 }): Promise<number> {
   registerApprovalFixtureHooks()
   const actorCache = new Map<string, EngineActor>()
-  const { rows } = await ownerPool().query<SheetDay>(
+  const initialDays = await ownerPool().query<SheetDay>(
     `SELECT DISTINCT ar.legal_entity_id, ar.department_id, d.site_id, site.client_id,
             ar.entry_date::text AS sheet_date
        FROM attendance_record ar
@@ -287,7 +318,485 @@ export async function completeDepartmentDaysFixture(options: {
     [options.departmentId, options.yearMonth],
   )
 
+  let rows = initialDays.rows
+  if (rows.length > 0) {
+    const day = rows[0]!
+    const { rows: unacceptedRows } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM attendance_record
+        WHERE legal_entity_id = $1 AND department_id = $2
+          AND to_char(entry_date, 'YYYY-MM') = $3
+          AND out_of_roster AND out_of_roster_accepted_by IS NULL
+          AND NOT voided_by_reattribution
+        ORDER BY entry_date, id`,
+      [day.legal_entity_id, options.departmentId, options.yearMonth],
+    )
+    if (unacceptedRows.length > 0) {
+      const finalIds = await withTransaction((tx) =>
+        clientFinalAttendanceRecordIds(tx, unacceptedRows.map(({ id }) => id)),
+      )
+      const mutableRows = unacceptedRows.filter(({ id }) => !finalIds.has(id))
+      if (mutableRows.length !== unacceptedRows.length) {
+        throw new Error('completeDepartmentDaysFixture: refusing to accept out-of-roster work on a client-final day')
+      }
+      const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'FIXTURE_OUT_OF_ROSTER_ACCEPT' })
+      const actor = await seedUser({
+        id: fixtureId('CSOUTRO', generatedStaffActors += 1),
+        realm: 'staff',
+        login: `cs-out-roster-${generatedStaffActors}`,
+        roles: [{ code: 'site_supervisor', permissions: [...allowedPermissions('site_supervisor')] }],
+        scopes: [
+          { kind: 'legal_entity', ref: day.legal_entity_id },
+          { kind: 'client', ref: day.client_id },
+          { kind: 'site', ref: day.site_id },
+          { kind: 'department', ref: day.department_id },
+        ],
+      })
+      const acceptanceScope: ScopeContext = {
+        principal: {
+          userAccountId: actor.id,
+          realm: 'staff',
+          roles: ['site_supervisor'],
+          permissions: ['attendance.attendance_record.manage'],
+          legalEntityId: day.legal_entity_id,
+        },
+        scopes: [
+          { kind: 'legal_entity', ref: day.legal_entity_id },
+          { kind: 'client', ref: day.client_id },
+          { kind: 'site', ref: day.site_id },
+          { kind: 'department', ref: day.department_id },
+        ],
+        asOf: today(),
+      }
+      const acceptanceContext = {
+        actorId: actor.id,
+        actorRole: 'site_supervisor',
+        realm: 'staff' as const,
+        requestId: `complete-sheets-out-of-roster-${actor.id}`,
+        legalEntityId: day.legal_entity_id,
+        scope: acceptanceScope,
+      }
+      for (const row of mutableRows) {
+        await createGridService().acceptOutOfRoster(row.id, {
+          reason_code_id: reasonCodeId,
+          note: 'قرار قبول نطاق العمل ضمن تجهيزة اعتماد كشف الدوام',
+        }, acceptanceContext)
+      }
+    }
+
+    // Accepting incidental out-of-roster work is a business action. It and any rostering
+    // refresh it emits must settle before classification is checked or repaired.
+    await withTransaction(async (tx) => {
+      await drainRefreshQueue(tx)
+      // Static payroll fixtures can call this helper without booting ClassificationModule,
+      // so the classification consumer hook may not be registered on drainRefreshQueue.
+      await drainClassificationRefresh(tx)
+    })
+    await drainClassificationRequests()
+
+    // A department sheet also covers rostered workers who do not yet have a record on that
+    // date. Make those fixture facts through the ordinary T-2 manual-entry service, accepting
+    // only the server's fresh roster suggestion. This is the fixture's explicit assertion that
+    // these synthetic worker-days were worked; it never invents clock times when rostering
+    // cannot safely suggest them. A completed client approval remains final, including legacy
+    // rows whose unresolved state is intentionally preserved for a downstream defence test.
+    const missingByDate = new Map<string, Map<string, { person_id: string; contract_id: string }>>()
+    if (options.materializeMissingAttendance !== false) {
+      for (const sheetDay of rows) {
+        const isFinal = await withTransaction((tx) => isClientFinalAttendanceDay(tx, {
+          legalEntityId: sheetDay.legal_entity_id,
+          departmentId: sheetDay.department_id,
+          date: sheetDay.sheet_date,
+        }))
+        if (isFinal) continue
+        const readiness = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+          departmentId: sheetDay.department_id,
+          siteId: sheetDay.site_id,
+          date: sheetDay.sheet_date,
+          legalEntityId: sheetDay.legal_entity_id,
+        }))
+        for (const blocker of readiness.blockers) {
+          if (blocker.kind === 'manual_attendance_missing') {
+            const byContract = missingByDate.get(sheetDay.sheet_date) ?? new Map()
+            byContract.set(blocker.employee.employment_contract_id, {
+              person_id: blocker.employee.id,
+              contract_id: blocker.employee.employment_contract_id,
+            })
+            missingByDate.set(sheetDay.sheet_date, byContract)
+          }
+        }
+      }
+    }
+    if (missingByDate.size > 0) {
+      const actor = await seedUser({
+        id: fixtureId('CSMANUAL', generatedStaffActors += 1),
+        realm: 'staff',
+        login: `cs-manual-${generatedStaffActors}`,
+        roles: [{ code: 'department_head', permissions: [...allowedPermissions('department_head')] }],
+        scopes: [
+          { kind: 'legal_entity', ref: day.legal_entity_id },
+          { kind: 'client', ref: day.client_id },
+          { kind: 'site', ref: day.site_id },
+          { kind: 'department', ref: day.department_id },
+        ],
+      })
+      const manualScope: ScopeContext = {
+        principal: {
+          userAccountId: actor.id,
+          realm: 'staff',
+          roles: ['department_head'],
+          permissions: ['attendance.attendance_record.manage'],
+          legalEntityId: day.legal_entity_id,
+        },
+        scopes: [
+          { kind: 'legal_entity', ref: day.legal_entity_id },
+          { kind: 'client', ref: day.client_id },
+          { kind: 'site', ref: day.site_id },
+          { kind: 'department', ref: day.department_id },
+        ],
+        asOf: today(),
+      }
+      for (const [sheetDate, contracts] of missingByDate) {
+        const suggestions = await suggestedSegmentsForDate(
+          [...contracts.values()].map(({ person_id, contract_id }) => ({
+            person_id,
+            employment_contract_id: contract_id,
+          })),
+          sheetDate,
+        )
+        for (const { contract_id } of contracts.values()) {
+          const suggestion = suggestions.get(contract_id)
+          if (!suggestion?.segments) {
+            throw new Error(
+              `completeDepartmentDaysFixture: cannot assert synthetic attendance for ${contract_id}/${sheetDate}: ${suggestion?.reason ?? 'no roster suggestion'}`,
+            )
+          }
+          const manualWriteContext: ManualEntryWriteContext = {
+            actorId: actor.id,
+            actorRole: 'department_head',
+            realm: 'staff',
+            requestId: `complete-sheets-manual-${contract_id}-${sheetDate}`,
+            legalEntityId: day.legal_entity_id,
+            scope: manualScope,
+          }
+          await createGridService().manualEntry({
+            contract_id,
+            entry_date: sheetDate,
+            segments: suggestion.segments.map(({ in_at, out_at }) => {
+              const inDate = in_at.slice(0, 10)
+              const outDate = out_at.slice(0, 10)
+              const inClock = in_at.slice(11, 16)
+              const outClock = out_at.slice(11, 16)
+              return {
+                in_at: inClock,
+                out_at: outClock,
+                ...(inDate > sheetDate ? { starts_next_day: true } : {}),
+                ...(outDate > inDate && inClock === outClock
+                  ? { ends_next_day: true }
+                  : {}),
+              }
+            }),
+            accepted_suggestion: true,
+            suggested_seconds: null,
+            reason_code_id: null,
+            note: null,
+          }, manualWriteContext)
+        }
+      }
+      await withTransaction(async (tx) => {
+        await drainRefreshQueue(tx)
+        await drainClassificationRefresh(tx)
+      })
+      await drainClassificationRequests()
+      const materializedDays = await ownerPool().query<SheetDay>(
+        `SELECT DISTINCT ar.legal_entity_id, ar.department_id, d.site_id, site.client_id,
+                ar.entry_date::text AS sheet_date
+           FROM attendance_record ar
+           JOIN department d ON d.id = ar.department_id AND d.legal_entity_id = ar.legal_entity_id
+           JOIN site ON site.id = d.site_id AND site.legal_entity_id = d.legal_entity_id
+          WHERE ar.department_id = $1 AND to_char(ar.entry_date, 'YYYY-MM') = $2
+          ORDER BY ar.entry_date::text`,
+        [options.departmentId, options.yearMonth],
+      )
+      rows = materializedDays.rows
+    }
+
+    // Repair only missing/stale classification reported by coverage or T-2 readiness. Running
+    // a whole-department classifier here overwrote hand-seeded classifications and required a
+    // rule set even when every submitted row was already current.
+    const { rows: coverageGaps } = await ownerPool().query<{
+      attendance_record_id: string
+      employment_contract_id: string
+      sheet_date: string
+    }>(
+      `SELECT gap.attendance_record_id, gap.employment_contract_id,
+              to_char(gap.entry_date, 'YYYY-MM-DD') AS sheet_date
+         FROM classification_coverage_gaps(
+           ARRAY(
+             SELECT DISTINCT ar.employment_contract_id
+               FROM attendance_record ar
+              WHERE ar.legal_entity_id = $1 AND ar.department_id = $2
+                AND to_char(ar.entry_date, 'YYYY-MM') = $3
+           ),
+           to_date($3 || '-01', 'YYYY-MM-DD'),
+           (to_date($3 || '-01', 'YYYY-MM-DD') + interval '1 month - 1 day')::date
+         ) gap
+         JOIN attendance_record ar ON ar.id = gap.attendance_record_id
+        WHERE ar.legal_entity_id = $1 AND ar.department_id = $2
+          AND to_char(ar.entry_date, 'YYYY-MM') = $3
+        ORDER BY gap.entry_date, gap.employment_contract_id, gap.attendance_record_id`,
+      [day.legal_entity_id, options.departmentId, options.yearMonth],
+    )
+    const repairByRecordId = new Map(coverageGaps
+      .filter((gap) => !options.unsignedDates?.includes(gap.sheet_date))
+      .map((gap) => [gap.attendance_record_id, gap]))
+    const { rows: monthRecords } = await ownerPool().query<{
+      attendance_record_id: string
+      employment_contract_id: string
+      sheet_date: string
+    }>(
+      `SELECT id AS attendance_record_id, employment_contract_id,
+              to_char(entry_date, 'YYYY-MM-DD') AS sheet_date
+         FROM attendance_record
+        WHERE legal_entity_id = $1 AND department_id = $2
+          AND to_char(entry_date, 'YYYY-MM') = $3
+          AND NOT voided_by_reattribution`,
+      [day.legal_entity_id, options.departmentId, options.yearMonth],
+    )
+    const recordByContractAndDate = new Map(
+      monthRecords.map((record) => [`${record.employment_contract_id}:${record.sheet_date}`, record]),
+    )
+    // T-2 readiness is authoritative for the day that will be submitted.
+    for (const sheetDay of rows) {
+      if (options.unsignedDates?.includes(sheetDay.sheet_date)) continue
+      const readiness = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+        departmentId: sheetDay.department_id,
+        siteId: sheetDay.site_id,
+        date: sheetDay.sheet_date,
+        legalEntityId: sheetDay.legal_entity_id,
+      }))
+      for (const blocker of readiness.blockers) {
+        if (blocker.kind !== 'classification_missing' && blocker.kind !== 'classification_stale') continue
+        const record = recordByContractAndDate.get(
+          `${blocker.employee.employment_contract_id}:${blocker.day}`,
+        )
+        if (record) repairByRecordId.set(record.attendance_record_id, record)
+      }
+    }
+    const gaps = [...repairByRecordId.values()]
+    let finalIds = await withTransaction((tx) =>
+      clientFinalAttendanceRecordIds(tx, gaps.map(({ attendance_record_id }) => attendance_record_id)),
+    )
+    let mutableGaps = gaps.filter(({ attendance_record_id }) => !finalIds.has(attendance_record_id))
+    if (mutableGaps.length > 0) {
+      const { rows: governingRules } = await ownerPool().query<{ entry_date: string }>(
+        `SELECT gap.entry_date::text AS entry_date
+           FROM classification_coverage_gaps(
+             ARRAY(
+               SELECT DISTINCT ar.employment_contract_id
+                 FROM attendance_record ar
+                WHERE ar.legal_entity_id = $1 AND ar.department_id = $2
+                  AND to_char(ar.entry_date, 'YYYY-MM') = $3
+             ),
+             to_date($3 || '-01', 'YYYY-MM-DD'),
+             (to_date($3 || '-01', 'YYYY-MM-DD') + interval '1 month - 1 day')::date
+           ) gap
+           JOIN rule_set rs ON rs.legal_entity_id = $1 AND rs.kind = 'system'
+            AND rs.status = 'active' AND rs.effective_from <= gap.entry_date
+            AND (rs.effective_to IS NULL OR rs.effective_to > gap.entry_date)
+          WHERE gap.attendance_record_id = ANY($4::text[])
+          LIMIT 1`,
+        [
+          day.legal_entity_id,
+          options.departmentId,
+          options.yearMonth,
+          mutableGaps.map(({ attendance_record_id }) => attendance_record_id),
+        ],
+      )
+      if (governingRules.length === 0) {
+        const { rows: activeRules } = await ownerPool().query<{ exists: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1 FROM rule_set
+              WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'
+           ) AS exists`,
+          [day.legal_entity_id],
+        )
+        if (activeRules[0]?.exists) {
+          throw new Error(`completeDepartmentDaysFixture: no active system rule governs ${options.yearMonth} for ${day.legal_entity_id}`)
+        }
+        // Some downstream worlds seed attendance records without any rule fixture. Give the
+        // production classifier its ordinary activated rule layer before repairing the gap.
+        await seedAttendanceRuleLayer()
+        // Rule activation can enqueue roster and classification refresh work for other rows
+        // in this department-month, including hand-seeded rows that were current beforehand.
+        await withTransaction(async (tx) => {
+          await drainRefreshQueue(tx)
+          await drainClassificationRefresh(tx)
+        })
+        await drainClassificationRequests()
+        const refreshed = await withTransaction(async (tx) => {
+          const repaired: Array<{ attendance_record_id: string }> = []
+          for (const sheetDay of rows) {
+            if (options.unsignedDates?.includes(sheetDay.sheet_date)) continue
+            const readiness = await computeDailySheetReadiness(tx, {
+              departmentId: sheetDay.department_id,
+              siteId: sheetDay.site_id,
+              date: sheetDay.sheet_date,
+              legalEntityId: sheetDay.legal_entity_id,
+            })
+            for (const blocker of readiness.blockers) {
+              if (blocker.kind !== 'classification_missing' && blocker.kind !== 'classification_stale') continue
+              const record = recordByContractAndDate.get(
+                `${blocker.employee.employment_contract_id}:${blocker.day}`,
+              )
+              if (record) repaired.push({ attendance_record_id: record.attendance_record_id })
+            }
+          }
+          return repaired
+        })
+        const recordById = new Map(monthRecords.map((record) => [record.attendance_record_id, record]))
+        for (const record of refreshed) {
+          const monthRecord = recordById.get(record.attendance_record_id)
+          if (monthRecord) repairByRecordId.set(record.attendance_record_id, monthRecord)
+        }
+        const refreshedGaps = [...repairByRecordId.values()]
+        finalIds = await withTransaction((tx) =>
+          clientFinalAttendanceRecordIds(tx, refreshedGaps.map(({ attendance_record_id }) => attendance_record_id)),
+        )
+        mutableGaps = refreshedGaps.filter(({ attendance_record_id }) => !finalIds.has(attendance_record_id))
+      }
+    }
+    const classifier = createClassificationRunnerPort()
+    for (const gap of mutableGaps) {
+      await classifier.runWithTrigger(
+        'manual',
+        {
+          scopeKind: 'record',
+          scopeRef: gap.attendance_record_id,
+          period: options.yearMonth,
+        },
+        { ...COMPLETE_SHEETS_CLASSIFICATION_CONTEXT, legalEntityId: day.legal_entity_id },
+      )
+    }
+    await drainClassificationRequests()
+
+    // Some pre-gate fixture worlds encode worked overtime in their classification rows but
+    // never created the required authorization instrument. After attendance/classification is
+    // settled, authorize those ordinary synthetic days through T-8 and let the normal
+    // authorisation_change trigger reclassify/reconcile them. Client-final legacy days were
+    // excluded above and remain untouched for downstream-refusal coverage.
+    const overtimeByDate = new Map<string, Map<string, { person_id: string; contract_id: string }>>()
+    for (const sheetDay of rows) {
+      const isFinal = await withTransaction((tx) => isClientFinalAttendanceDay(tx, {
+        legalEntityId: sheetDay.legal_entity_id,
+        departmentId: sheetDay.department_id,
+        date: sheetDay.sheet_date,
+      }))
+      if (isFinal || options.unsignedDates?.includes(sheetDay.sheet_date)) continue
+      const readiness = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+        departmentId: sheetDay.department_id,
+        siteId: sheetDay.site_id,
+        date: sheetDay.sheet_date,
+        legalEntityId: sheetDay.legal_entity_id,
+      }))
+      for (const blocker of readiness.blockers) {
+        if (blocker.kind !== 'unauthorised_overtime') continue
+        const byContract = overtimeByDate.get(sheetDay.sheet_date) ?? new Map()
+        byContract.set(blocker.employee.employment_contract_id, {
+          person_id: blocker.employee.id,
+          contract_id: blocker.employee.employment_contract_id,
+        })
+        overtimeByDate.set(sheetDay.sheet_date, byContract)
+      }
+    }
+    if (overtimeByDate.size > 0) {
+      const reasonCodeId = await seedReasonCode({
+        domain: 'overtime_authorization',
+        code: 'FIXTURE_T2_OVERTIME',
+      })
+      const requester = await seedUser({
+        id: fixtureId('CSOTREQ', generatedStaffActors += 1),
+        realm: 'staff',
+        login: `cs-ot-requester-${generatedStaffActors}`,
+        roles: [{ code: 'site_supervisor', permissions: [...allowedPermissions('site_supervisor')] }],
+        scopes: [
+          { kind: 'legal_entity', ref: day.legal_entity_id },
+          { kind: 'client', ref: day.client_id },
+          { kind: 'site', ref: day.site_id },
+          { kind: 'department', ref: day.department_id },
+        ],
+      })
+      const authorizer = await seedUser({
+        id: fixtureId('CSOTAUTH', generatedStaffActors += 1),
+        realm: 'staff',
+        login: `cs-ot-authorizer-${generatedStaffActors}`,
+        roles: [{ code: 'site_manager', permissions: [...allowedPermissions('site_manager')] }],
+        scopes: [
+          { kind: 'legal_entity', ref: day.legal_entity_id },
+          { kind: 'client', ref: day.client_id },
+          { kind: 'site', ref: day.site_id },
+          { kind: 'department', ref: day.department_id },
+        ],
+      })
+      const dispatcher = createClassificationTriggerDispatcher()
+      for (const [sheetDate, contracts] of overtimeByDate) {
+        for (const { person_id, contract_id } of contracts.values()) {
+          const documentBytes = Buffer.from('%PDF-1.4 fixture approval')
+          const request: CreateAuthorizationRequest & {
+            document: CreateAuthorizationRequest['document'] & { bytes: Uint8Array }
+          } = {
+            body: {
+              scope_kind: 'person_day',
+              scope_ref: person_id,
+              department_id: day.department_id,
+              from_date: sheetDate,
+              to_date: sheetDate,
+              reason_code_id: reasonCodeId,
+              requested_by: requester.id,
+              note: 'تفويض عمل إضافي لبيانات تجهيزة اعتماد كشف الدوام',
+            },
+            document: {
+              filename: 'fixture-overtime-authorization.pdf',
+              content_type: 'application/pdf',
+              byte_size: documentBytes.byteLength,
+              bytes: documentBytes,
+            },
+            authorised_by: authorizer.id,
+            idempotency_key: `complete-sheets-overtime-${contract_id}-${sheetDate}`,
+          }
+          const authorization = await createOvertimeAuthorizationService().create(request, {
+            actorId: authorizer.id,
+            actorRole: 'site_manager',
+            realm: 'staff',
+            requestId: `complete-sheets-overtime-${contract_id}-${sheetDate}`,
+            legalEntityId: day.legal_entity_id,
+          })
+          await dispatcher.dispatch({
+            kind: 'authorisation_change',
+            authorisationId: authorization.id,
+            scope: { kind: 'person_day', ref: person_id },
+            fromDate: sheetDate,
+            toDate: sheetDate,
+          }, {
+            actorId: authorizer.id,
+            actorRole: 'site_manager',
+            realm: 'staff',
+            requestId: `complete-sheets-overtime-${contract_id}-${sheetDate}`,
+            legalEntityId: day.legal_entity_id,
+          })
+        }
+      }
+      await drainClassificationRequests()
+    }
+  }
+
   for (const day of rows) {
+    const isFinal = await withTransaction((tx) => isClientFinalAttendanceDay(tx, {
+      legalEntityId: day.legal_entity_id,
+      departmentId: day.department_id,
+      date: day.sheet_date,
+    }))
+    // Once client approved, this fixture does not recheck, sign, or route the day again.
+    if (isFinal) continue
     await seedDailySheetFixture({ departmentId: day.department_id, siteId: day.site_id, sheetDate: day.sheet_date })
     const { rows: sheetRows } = await ownerPool().query<{ id: string; status: string }>(
       `SELECT id, status FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date`,

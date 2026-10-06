@@ -94,7 +94,9 @@ async function mayMonth(workedDays: readonly number[]) {
 
 describe('gate p5 · allowance-proration: 150 over 26 pattern days × 25 worked = 144.23 (DD-14)', () => {
   it('the shipped pair (pattern_days, worked_days) yields 150 × 25/26 = 144.2307', async () => {
-    const month = await mayMonth(Array.from({ length: 25 }, (_, index) => index + 1))
+    // 25 scheduled work dates. Excluding Fridays keeps the intended numerator at 25
+    // basic days; Friday attendance belongs to the rest-day bucket and is excluded below.
+    const month = await mayMonth([2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27, 28, 30])
 
     // RED HERE: `AllowanceCalculator is not implemented yet — P5-T09 owes it`.
     const lines = await createAllowanceCalculator().compute(

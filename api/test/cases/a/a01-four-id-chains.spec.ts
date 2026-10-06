@@ -61,8 +61,8 @@ import { ownerPool } from '../../setup.js'
  *   **Red until P1-T07.** `IdentityResolver.resolve`. Four assertions the corpus paid
  *   for: the two chains land on the same man; a badge on hardware it was never issued
  *   for is quarantined rather than guessed at; two devices carrying the same digits
- *   resolve to their own men; and the same digits under two KINDS in one scope is an
- *   `ambiguous_badge` naming both candidates, never a preference for one kind.
+ *   resolve to their own men; and a device-specific client badge overrides a site-wide
+ *   BioTime id (PD-686/687). Same-tier collisions remain ambiguous in the P1 gate.
  *
  * `gates/p1/identity-resolution.spec.ts` owns the general resolution rules (entry-date
  * validity, badge reassignment, the never-create law). This file owns only what A1
@@ -127,19 +127,6 @@ function resolvedTo(result: ResolveResult): { person_id: string; identifier_id: 
     )
   }
   return result
-}
-
-/**
- * The ambiguous half. Reports the person a guessing implementation picked, because
- * "expected ambiguous_badge" alone would not tell anyone WHICH kind it silently
- * preferred — and the preference, not the failure, is the defect.
- */
-function ambiguousIds(result: ResolveResult): readonly string[] {
-  if (result.status !== 'ambiguous_badge') {
-    const chose = result.status === 'resolved' ? ` and chose person ${result.person_id}` : ''
-    throw new Error(`expected ambiguous_badge, got ${result.status}${chose}`)
-  }
-  return result.identifier_ids
 }
 
 async function countPersons(): Promise<number> {
@@ -437,16 +424,11 @@ describe('A1 · four parallel ID chains, one man', () => {
     ).resolves.toMatchObject({ personId: successor.id })
   })
 
-  it('quarantines the same digits under two kinds in one scope, naming both', async () => {
-    // RED until P1-T07, and the reason clause 4 is worth having. BioTime 12 is حسام at
-    // Maintenance; nothing stops the client's own reader there issuing a card numbered 12
-    // to somebody else, because the two numbering spaces were never coordinated. The two
-    // rows are both legal (probe 3 above) and both match the same punch — one by site,
-    // one by device — so the resolver must hand a human the conflict rather than prefer a
-    // kind. `gates/p1/identity-resolution.spec.ts` owns the general rule; this is A1's own
-    // collision, in A1's own scope.
+  it('prefers the device-specific client badge over the site-wide BioTime id', async () => {
+    // PD-686/687: the client's explicit device exception wins on this reader; the
+    // site-wide BioTime row remains available on other readers.
     const impostor = await seedPersonFixture({ n: 14, nameAr: 'بطاقة العميل رقم ١٢' })
-    const clash = await seedIdentifierFixture({
+    await seedIdentifierFixture({
       id: fixtureId('CHANA1', 6),
       personId: impostor.id,
       kind: 'client_badge',
@@ -463,11 +445,7 @@ describe('A1 · four parallel ID chains, one man', () => {
       PUNCHED_AT,
     )
 
-    // EVERY candidate, not the first two and not the lowest id: the human deciding needs
-    // the whole conflict in front of them or they will decide it twice.
-    expect(ambiguousIds(result).toSorted()).toEqual(
-      [zoghby.identifierIds.biotimeId, clash.id].toSorted(),
-    )
-    expect(await countPersons(), 'a quarantine never creates a person').toBe(personsBefore)
+    expect(resolvedTo(result).person_id).toBe(impostor.id)
+    expect(await countPersons(), 'resolution never creates a person').toBe(personsBefore)
   })
 })

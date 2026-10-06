@@ -204,6 +204,7 @@ export class ClassificationModule {
       // (below) reads the recomputed payable seconds — same order the import pipeline
       // already uses (`attributeAndPay`: pay, then classify).
       let recordsRepaid = 0
+      let clientFinalDaysSkipped = 0
       let recordsReclassified = 0
       const openPeriodsTouched = new Set<string>()
       const closedPeriodsSkipped = new Set<string>()
@@ -216,6 +217,7 @@ export class ClassificationModule {
         const fromDate = periodStartAtOrAfter(period, event.effectiveFrom)
         const repay = await repayOpenRecords(event.tx, event.legalEntityId, fromDate, period)
         recordsRepaid += repay.recordsRepaid
+        clientFinalDaysSkipped += repay.clientFinalDaysSkipped
         for (const key of repay.openPeriods) openPeriodsTouched.add(key)
         for (const key of repay.closedPeriods) closedPeriodsSkipped.add(key)
         for (const key of repay.proposedPeriods) proposedPeriodsSkipped.add(key)
@@ -244,6 +246,7 @@ export class ClassificationModule {
         runIds,
         reprocessing: {
           recordsRepaid,
+          clientFinalDaysSkipped,
           recordsReclassified,
           openPeriodsAffected: openPeriodsTouched.size,
           closedPeriodsSkipped: closedPeriodsSkipped.size,
@@ -363,6 +366,7 @@ function periodStartAtOrAfter(period: string, effectiveFrom: string): string {
 /** One consumer-local period's re-pay result — see `repayOpenRecords`. */
 type RepayResult = {
   recordsRepaid: number
+  clientFinalDaysSkipped: number
   /** `${department_id}|${year_month}` keys this call actually recomputed (open). */
   openPeriods: ReadonlySet<string>
   /** `${department_id}|${year_month}` keys this call refused to touch (frozen). */
@@ -418,6 +422,7 @@ async function repayOpenRecords(
   const closedPeriods = new Set<string>()
   const proposedPeriods = new Set<string>()
   let recordsRepaid = 0
+  let clientFinalDaysSkipped = 0
   for (const row of rows) {
     const periodKey = `${row.department_id ?? 'none'}|${row.year_month}`
     if (row.period_status === 'closed') {
@@ -429,8 +434,12 @@ async function repayOpenRecords(
       continue
     }
     openPeriods.add(periodKey)
-    await payable.payable(row.id)
+    const trace = await payable.payable(row.id)
+    if (trace.client_final_skipped) {
+      clientFinalDaysSkipped++
+      continue
+    }
     recordsRepaid++
   }
-  return { recordsRepaid, openPeriods, closedPeriods, proposedPeriods }
+  return { recordsRepaid, clientFinalDaysSkipped, openPeriods, closedPeriods, proposedPeriods }
 }

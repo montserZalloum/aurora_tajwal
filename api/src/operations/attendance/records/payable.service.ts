@@ -17,6 +17,7 @@ import {
 } from '@tajwal/contracts'
 import type { PayableService } from '../index.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { isClientFinalAttendanceDay } from '../../../kernel/approval/index.js'
 import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
 import { inTransaction, type Tx } from '../../../platform/db/tx.js'
 import { recordSubject } from '../../../kernel/identity/index.js'
@@ -254,11 +255,53 @@ function setPayableRecomputeSql(on: boolean): string {
   return `SELECT set_config('tajwal.payable_recompute', '${on ? 'on' : 'off'}', true)`
 }
 
+/** A machine refresh can be asked to repay an entire month after the client signed it.
+ * Return the approved payable untouched and mark the trace as skipped; do not resolve
+ * current rules or write grace, payable, audit, or sheet-change rows for that day. */
+function clientFinalSkippedTrace(record: RecordRow): PayableTrace {
+  const device = { seconds: record.deviceSeconds }
+  return {
+    attendance_record_id: record.id,
+    person_id: record.personId,
+    employment_contract_id: record.employmentContractId,
+    entry_date: record.entryDate,
+    device_seconds: device,
+    rounding: {
+      rule_id: null,
+      rule_set_version_id: null,
+      granularity: 'exact_minutes',
+      applied_at: 'per_day',
+      applied: false,
+      from: device,
+      to: device,
+      delta: { seconds: 0 },
+    },
+    adjustments: [],
+    out_of_roster_gate: {
+      out_of_roster: record.outOfRoster,
+      accepted_by: record.outOfRosterAcceptedBy,
+      accepted_at: record.outOfRosterAcceptedAt,
+      withheld_seconds: { seconds: 0 },
+    },
+    payable_seconds: { seconds: record.payableSeconds },
+    rule_set_version_id: null,
+    provisional: false,
+    client_final_skipped: true,
+    computed_at: new Date().toISOString(),
+    trace_id: ulid(),
+  }
+}
+
 export function createPayableService(): PayableService {
   return {
     async payable(recordId: string): Promise<PayableTrace> {
       return inTransaction(async (tx) => {
         const record = await loadRecord(tx, recordId)
+        if (record.departmentId !== null && await isClientFinalAttendanceDay(tx, {
+          legalEntityId: record.legalEntityId,
+          departmentId: record.departmentId,
+          date: record.entryDate,
+        })) return clientFinalSkippedTrace(record)
         // ONE subject, passed to BOTH resolutions below — the shared runtime builder
         // (`kernel/identity`'s `recordSubject`): the record's own placement and entry date,
         // with client, commercial contract and the tags live on that day, exactly the vector

@@ -5,6 +5,7 @@ import {
   type PutRecordSegmentsInput,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { assertAttendanceDayNotClientFinal } from '../../../kernel/approval/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { assertNoFrozenPeriod } from '../../../platform/periods/frozen-periods.js'
@@ -111,6 +112,11 @@ export async function putRecordSegments(
         )
         const before = rows[0]
         if (!before) throw new Error(`attendance_record ${recordId} does not exist`)
+        if (before.department_id !== null) await assertAttendanceDayNotClientFinal(tx, {
+          legalEntityId,
+          departmentId: before.department_id,
+          date: before.entry_date,
+        })
 
         // PD-654, asked BEFORE anything is written and refused with main's own 403. See `scope`.
         const grant = await authorizeWorkflowEdit({

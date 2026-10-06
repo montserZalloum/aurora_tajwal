@@ -103,7 +103,7 @@ const RUN_COLUMNS = `
   id, classification_request_id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by,
   started_at::text AS started_at, finished_at::text AS finished_at, status, rule_set_id, error,
   record_count, changed_count, unchanged_count, halted_count, halts,
-  queue_items_opened, queue_items_closed, locked_skipped
+  queue_items_opened, queue_items_closed, locked_skipped, client_final_skipped
 `
 
 type RunRow = {
@@ -128,6 +128,7 @@ type RunRow = {
   queue_items_opened: number
   queue_items_closed: number
   locked_skipped: number
+  client_final_skipped: number
 }
 
 export function buildClassificationSummaryService(): ClassificationSummaryServiceShape {
@@ -292,6 +293,7 @@ export function buildClassificationRunsQueryService(): ClassificationRunsQuerySe
           queue_items_opened: row.queue_items_opened,
           queue_items_closed: row.queue_items_closed,
           locked_skipped: row.locked_skipped,
+          client_final_skipped: row.client_final_skipped,
         })
       })
     },

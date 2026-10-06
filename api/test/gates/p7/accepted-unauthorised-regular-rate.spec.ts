@@ -3,13 +3,16 @@ import { ulid } from 'ulid'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { allowedPermissions } from '../../authz/matrix.js'
 import { seedDraftRuleSet, seedUser } from '../../fixtures/p0/index.js'
-import { seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
+import { seedDailySheetFixture, seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
 import {
   seedAttendanceDays,
   seedDayClassificationRows,
   seedEngineSubject,
 } from '../../fixtures/p7/engine-world.js'
+import { seedLegacyCompletedApproval } from '../../fixtures/approval/legacy-approved.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { seedChainFixture } from '../../fixtures/p6/chains.js'
+import { writeClassificationsViaWriter, writeContext } from '../../fixtures/p7/documents-world.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 
@@ -26,6 +29,7 @@ const BILLING_PERMISSIONS = [
 type SeededUnauthorisedDay = {
   subject: Awaited<ReturnType<typeof seedEngineSubject>>
   record: { id: string; entryDate: string }
+  sheetId: string
   queueItemId: string
 }
 
@@ -75,9 +79,29 @@ async function seedUnauthorisedDay(options: {
     ruleSetId: rules.id,
     ruleSetVersion: 1,
   }])
-  await completeDepartmentDaysFixture({
+  await writeClassificationsViaWriter([record.id], writeContext(`pd679-classification-${options.n}`))
+  const sheet = await seedDailySheetFixture({
     departmentId: subject.org.openDepartmentId,
-    yearMonth: PERIOD,
+    siteId: subject.org.siteId,
+    sheetDate: record.entryDate,
+  })
+  // Chain validity is data-backed: create the preparer role's manage permission before
+  // the client-scoped chain is read by billing's approval predicate.
+  await seedUser({
+    login: `pd679-chain-preparer-${ulid()}`,
+    roles: [{ code: 'site_supervisor', permissions: allowedPermissions('site_supervisor') }],
+    scopes: [{ kind: 'legal_entity', ref: subject.org.legalEntityId }],
+  })
+  await seedChainFixture({
+    n: options.n,
+    scopeKind: 'client',
+    scopeRef: subject.org.clientId,
+    clientApprovalEnabled: true,
+    validFrom: '2020-01-01',
+    stations: [
+      { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+      { sequence: 2, stationKind: 'client_rep', roleCode: 'external_client_rep' },
+    ],
   })
   const queueItem = await seedReviewQueueItemFixture({
     kind: 'unauthorised_overtime',
@@ -91,7 +115,7 @@ async function seedUnauthorisedDay(options: {
     personId: subject.person.id,
     blocksClose: true,
   })
-  return { subject, record, queueItemId: queueItem.id }
+  return { subject, record, sheetId: sheet.id, queueItemId: queueItem.id }
 }
 
 async function runBilling(agent: ReturnType<TestApp['anonymous']>, subject: SeededUnauthorisedDay, key: string): Promise<string> {
@@ -143,6 +167,31 @@ async function projectManagerAgent(app: TestApp) {
   return app.as(id)
 }
 
+async function acceptBeforeFinalApproval(app: TestApp, seeded: SeededUnauthorisedDay) {
+  const agent = await projectManagerAgent(app)
+  const resolved = await agent
+    .post(`/api/review-queue/${seeded.queueItemId}/resolve`)
+    .send({ resolution_kind: 'accepted_unauthorised' })
+  expect(resolved.status, `T-7 resolution returned ${resolved.status}: ${resolved.text}`).toBe(201)
+  expect(resolved.body.item).toMatchObject({
+    id: seeded.queueItemId,
+    status: 'resolved',
+    resolution_kind: 'accepted_unauthorised',
+  })
+
+  // Resolve the exception while the day is still mutable, then pass it through the normal
+  // readiness/sign flow. The final fingerprint is recorded only after T-7 has settled.
+  await completeDepartmentDaysFixture({
+    departmentId: seeded.subject.org.openDepartmentId,
+    yearMonth: PERIOD,
+  })
+  await writeClassificationsViaWriter(
+    [seeded.record.id],
+    writeContext(`pd679-final-classification-${seeded.record.id}`),
+  )
+  return agent
+}
+
 describe('PD-679 · accepted unauthorised overtime uses the regular billing rate', () => {
   let app: TestApp
 
@@ -151,6 +200,9 @@ describe('PD-679 · accepted unauthorised overtime uses the regular billing rate
 
   it('keeps an unresolved two-hour item held and blocks invoice issue', async () => {
     const seeded = await seedUnauthorisedDay({ n: 67901, unauthorisedSeconds: 2 * HOUR })
+    // Readiness now refuses this approved-but-unresolved combination. Model it as
+    // pre-gate legacy approval so the billing and invoice defenses stay covered.
+    await seedLegacyCompletedApproval(seeded.sheetId)
     const { agent } = await app.asStaffWith(BILLING_PERMISSIONS)
     await runBilling(agent, seeded, 'pd679-open-run')
 
@@ -180,32 +232,8 @@ describe('PD-679 · accepted unauthorised overtime uses the regular billing rate
 
   it('resolves through T-7, reprices the accepted hours at regular rate, and issues the invoice', async () => {
     const seeded = await seedUnauthorisedDay({ n: 67902, unauthorisedSeconds: 2 * HOUR })
-    const agent = await projectManagerAgent(app)
-    const firstRunId = await runBilling(agent, seeded, 'pd679-accepted-first-run')
-    const firstLines = await liveLines(seeded.record.id)
-    expect(firstLines).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        run_id: firstRunId,
-        hour_class: 'overtime',
-        hold_reason: 'unauthorised_overtime',
-        quantity_seconds: 2 * HOUR,
-        status: 'held',
-        billable: false,
-      }),
-    ]))
-
-    const resolved = await agent
-      .post(`/api/review-queue/${seeded.queueItemId}/resolve`)
-      .send({ resolution_kind: 'accepted_unauthorised' })
-    expect(resolved.status, `T-7 resolution returned ${resolved.status}: ${resolved.text}`).toBe(201)
-    expect(resolved.body.item).toMatchObject({
-      id: seeded.queueItemId,
-      status: 'resolved',
-      resolution_kind: 'accepted_unauthorised',
-    })
-
-    const secondRunId = await runBilling(agent, seeded, 'pd679-accepted-second-run')
-    expect(secondRunId).not.toBe(firstRunId)
+    const agent = await acceptBeforeFinalApproval(app, seeded)
+    const secondRunId = await runBilling(agent, seeded, 'pd679-accepted-final-run')
     const lines = await liveLines(seeded.record.id)
     expect(lines).toHaveLength(1)
     const regular = lines[0]!
@@ -253,36 +281,8 @@ describe('PD-679 · accepted unauthorised overtime uses the regular billing rate
       authorisedSeconds: HOUR,
       unauthorisedSeconds: 2 * HOUR,
     })
-    const { agent } = await app.asStaffWith(BILLING_PERMISSIONS)
-    const firstRunId = await runBilling(agent, seeded, 'pd679-partial-first-run')
-    expect(await liveLines(seeded.record.id)).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        run_id: firstRunId,
-        hour_class: 'overtime',
-        quantity_seconds: HOUR,
-        hold_reason: null,
-        status: 'draft',
-        billable: true,
-      }),
-      expect.objectContaining({
-        hour_class: 'overtime',
-        quantity_seconds: 2 * HOUR,
-        hold_reason: 'unauthorised_overtime',
-        status: 'held',
-        billable: false,
-      }),
-    ]))
-    const initialPremium = (await liveLines(seeded.record.id)).find(
-      (line) => line.run_id === firstRunId && line.hour_class === 'overtime' && line.hold_reason === null,
-    )
-    expect(new Dec(initialPremium?.unit_rate ?? '0').eq('3.7500')).toBe(true)
-
-    const resolved = await agent
-      .post(`/api/review-queue/${seeded.queueItemId}/resolve`)
-      .send({ resolution_kind: 'accepted_unauthorised' })
-    expect(resolved.status).toBe(201)
-    const secondRunId = await runBilling(agent, seeded, 'pd679-partial-second-run')
-    expect(secondRunId).not.toBe(firstRunId)
+    const agent = await acceptBeforeFinalApproval(app, seeded)
+    const secondRunId = await runBilling(agent, seeded, 'pd679-partial-final-run')
     const lines = await liveLines(seeded.record.id)
     expect(lines).toHaveLength(2)
     expect(lines).toEqual(expect.arrayContaining([
@@ -316,14 +316,8 @@ describe('PD-679 · accepted unauthorised overtime uses the regular billing rate
       unauthorisedSeconds: 2 * HOUR,
       billingReady: false,
     })
-    const { agent } = await app.asStaffWith(BILLING_PERMISSIONS)
-    const firstRunId = await runBilling(agent, seeded, 'pd679-no-rate-first-run')
-    const resolved = await agent
-      .post(`/api/review-queue/${seeded.queueItemId}/resolve`)
-      .send({ resolution_kind: 'accepted_unauthorised' })
-    expect(resolved.status).toBe(201)
-    const secondRunId = await runBilling(agent, seeded, 'pd679-no-rate-second-run')
-    expect(secondRunId).not.toBe(firstRunId)
+    const agent = await acceptBeforeFinalApproval(app, seeded)
+    const secondRunId = await runBilling(agent, seeded, 'pd679-no-rate-final-run')
 
     const lines = await liveLines(seeded.record.id)
     expect(lines).toHaveLength(1)
@@ -341,18 +335,14 @@ describe('PD-679 · accepted unauthorised overtime uses the regular billing rate
 
   it('restores the held twin when a later re-open is followed by a B-1 rerun', async () => {
     const seeded = await seedUnauthorisedDay({ n: 67904, unauthorisedSeconds: 2 * HOUR })
-    const { agent } = await app.asStaffWith(BILLING_PERMISSIONS)
-    const firstRunId = await runBilling(agent, seeded, 'pd679-reopen-first-run')
-    const resolved = await agent
-      .post(`/api/review-queue/${seeded.queueItemId}/resolve`)
-      .send({ resolution_kind: 'accepted_unauthorised' })
-    expect(resolved.status).toBe(201)
+    const agent = await acceptBeforeFinalApproval(app, seeded)
     const acceptedRunId = await runBilling(agent, seeded, 'pd679-reopen-accepted-run')
-    expect(acceptedRunId).not.toBe(firstRunId)
     expect(await liveLines(seeded.record.id)).toEqual([
       expect.objectContaining({ run_id: acceptedRunId, hour_class: 'regular', quantity_seconds: 10 * HOUR }),
     ])
 
+    // Re-open only the review item as a downstream legacy replay witness. The
+    // client-final attendance and its classification remain frozen in place.
     await ownerPool().query(
       `UPDATE review_queue_item
           SET status = 'open', resolution_kind = NULL, resolution_ref = NULL,

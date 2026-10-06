@@ -41,6 +41,7 @@ import { attendanceRecordWriteHooks } from '../records/write-hooks.js'
 import { manualWriteRefusalError } from './manual-write-rules.js'
 import type { ManualEntryWriteContext } from './manual-entry.service.js'
 import { putRecordSegments } from '../segments/segment-write.service.js'
+import { clientFinalAttendanceDates, dailySheetImmutableError } from '../../../kernel/approval/index.js'
 import {
   postAdjustment,
   rederiveSourceFlag,
@@ -434,7 +435,7 @@ function classifyCell(
  *  committed after it (`apply`'s D4 re-verification, PD-273). */
 type Runner = Pick<Tx, 'query'>
 
-type SheetWriteState = { status: DailySheetStatus; returnedInternal: boolean }
+type SheetWriteState = { status: DailySheetStatus; returnedInternal: boolean; clientFinal: boolean }
 
 async function readRecordsAndSheets(
   runner: Runner,
@@ -514,9 +515,14 @@ async function readRecordsAndSheets(
   ])
 
   const recordByKey = new Map(recordRows.map((row) => [`${row.employment_contract_id}|${row.entry_date}`, row]))
+  const clientFinalDates = await clientFinalAttendanceDates(runner, {
+    legalEntityId: scope.principal.legalEntityId,
+    departmentId,
+  }, dates)
   const sheetByDate = new Map(sheetRows.map((row) => [row.date, {
     status: row.status,
     returnedInternal: row.returned_internal,
+    clientFinal: clientFinalDates.has(row.date),
   }]))
   return { recordByKey, sheetByDate }
 }
@@ -594,7 +600,15 @@ async function preview(input: PasteInput, rawCtx: WriteContext, scope: ScopeCont
       let status = classified.status
       let note = classified.note
       let refusalCodes: string[] = []
-      if (status === 'change') {
+      if (state?.clientFinal && cell.raw.trim() !== '') {
+        status = 'invalid'
+        note = dailySheetImmutableError({
+          legalEntityId: scope.principal.legalEntityId,
+          departmentId: input.department,
+          date: cell.date,
+        }).messageAr
+        refusalCodes = [DOMAIN_ERROR_CODES.DailySheetImmutable]
+      } else if (status === 'change') {
         const verdicts = await checkManualWrite(tx, scope, {
           contract_id: cell.contract.employment_contract_id,
           entry_date: cell.date,
@@ -880,6 +894,8 @@ async function apply(
       if (verdicts[0]?.code === 'OutOfScope') {
         throw new Error(`employment contract ${row.employmentContractId} does not exist`)
       }
+      const immutableRefusal = verdicts.find((verdict) => verdict.code === DOMAIN_ERROR_CODES.DailySheetImmutable)
+      if (immutableRefusal && row.raw.trim() !== '') throw manualWriteRefusalError(immutableRefusal)
       const proposedRefusal = verdicts.find((verdict) => verdict.code === DOMAIN_ERROR_CODES.PeriodProposed)
       if (proposedRefusal) throw manualWriteRefusalError(proposedRefusal)
     }
@@ -903,6 +919,13 @@ async function apply(
       const beforeSeconds = record?.payable_seconds ?? null
       const deviceSeconds = record?.segment_seconds ?? null
       const state = sheetByDate.get(row.date)
+      if (state?.clientFinal && row.raw.trim() !== '') {
+        throw dailySheetImmutableError({
+          legalEntityId: scope.principal.legalEntityId,
+          departmentId: diff.departmentId,
+          date: row.date,
+        })
+      }
       const locked = isSheetCellLockedForEdit(state?.status, state?.returnedInternal ?? false)
       const classified = classifyCell(
         row.raw,

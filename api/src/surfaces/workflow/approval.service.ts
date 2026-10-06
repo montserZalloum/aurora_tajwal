@@ -28,6 +28,7 @@ import {
 } from '@tajwal/contracts'
 import { resolveActiveDelegations } from '../../kernel/iam/index.js'
 import { appPool } from '../../platform/db/pool.js'
+import { drainClassificationRequestsForDailySheet } from '../../operations/classification/index.js'
 import {
   loadEffectiveSegmentsForLegalEntity,
   segmentKey,
@@ -1624,6 +1625,19 @@ export function createPgApprovalService(): ApprovalService {
       by: WriteContext,
       tx?: Tx,
     ): Promise<void> {
+      if (!tx) {
+        const { rows } = await appPool().query<{ department_id: string; sheet_date: string }>(
+          `SELECT department_id, sheet_date::text AS sheet_date
+             FROM daily_sheet WHERE id = $1 AND legal_entity_id = $2`,
+          [dailySheetId, legalEntityId],
+        )
+        const target = rows[0]
+        if (target) await drainClassificationRequestsForDailySheet({
+          legalEntityId,
+          departmentId: target.department_id,
+          date: target.sheet_date,
+        })
+      }
       const run = async (t: Tx): Promise<void> => {
         const sheet = await loadDailySheetForUpdate(t, dailySheetId, legalEntityId)
         if (!sheet) throw dailySheetNotFound(dailySheetId)
@@ -1741,6 +1755,17 @@ export function createPgApprovalService(): ApprovalService {
       if ((input as { subject_kind: string }).subject_kind !== 'daily_sheet') {
         throw stationSubjectKindInvalid((input as { subject_kind: string }).subject_kind, input.subject_ref)
       }
+      const { rows: targetRows } = await appPool().query<{ department_id: string; sheet_date: string }>(
+        `SELECT department_id, sheet_date::text AS sheet_date
+           FROM daily_sheet WHERE id = $1 AND legal_entity_id = $2`,
+        [input.subject_ref, actor.legalEntityId],
+      )
+      const target = targetRows[0]
+      if (target) await drainClassificationRequestsForDailySheet({
+        legalEntityId: actor.legalEntityId,
+        departmentId: target.department_id,
+        date: target.sheet_date,
+      })
       return withTransaction(async (tx) => {
         const station = await loadStationById(tx, stationId, actor.legalEntityId)
         if (!station) throw new Error(`approval_station ${stationId} does not exist`)

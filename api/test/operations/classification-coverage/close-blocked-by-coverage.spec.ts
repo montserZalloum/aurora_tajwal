@@ -25,6 +25,8 @@ import {
 } from '../../fixtures/p5/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { loadDailySheetSnapshot } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
 
 /**
  * PD-542 — close reads live 0408 coverage even if reconciliation was missed. The stable
@@ -58,6 +60,29 @@ async function seedGap(
   // PD-624: the day is approved through payroll intake, so this file's close sees only the
   // classification gap it is about, not an `unapproved_days` blocker beside it.
   await approveAttendanceDaysFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
+
+  // Model a pre-gate approved-but-unclassified day. The live workflow can no longer create
+  // this state because readiness blocks signing; seed the historical gap through ownerPool.
+  const { rows: sheets } = await ownerPool().query<{ id: string }>(
+    `SELECT id FROM daily_sheet
+      WHERE legal_entity_id = $1 AND department_id = $2 AND sheet_date = $3::date`,
+    [org.legalEntityId, org.openDepartmentId, `${PERIOD}-05`],
+  )
+  const sheetId = sheets[0]?.id
+  if (!sheetId) throw new Error(`seedGap: no daily sheet for legacy state ${PERIOD}-05`)
+  await ownerPool().query('DELETE FROM day_classification WHERE attendance_record_id = $1', [record.id])
+  const legacySnapshot = await withTransaction((tx) => loadDailySheetSnapshot(tx, sheetId))
+  const approvalFingerprint = await ownerPool().query(
+    `UPDATE approval_instance
+        SET approved_fingerprint = $2
+      WHERE daily_sheet_id = $1 AND state = 'completed'
+        AND cycle = (SELECT max(latest.cycle) FROM approval_instance latest
+                      WHERE latest.daily_sheet_id = $1 AND latest.state = 'completed')`,
+    [sheetId, legacySnapshot.fingerprint],
+  )
+  if (approvalFingerprint.rowCount !== 1) {
+    throw new Error(`seedGap: no completed approval to attach legacy fingerprint for ${sheetId}`)
+  }
   return record
 }
 
@@ -175,6 +200,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     await seedGap(org, 54301)
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
+    // E2E-009: propose requires a completed payment run before it checks blockers.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
 
     let refusal: unknown
     try {
@@ -205,6 +232,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     await ageGapRecord(record.id)
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
+    // E2E-009: propose requires a completed payment run before it checks blockers.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     await reconcileClassificationCoverage(
       { legalEntityId: org.legalEntityId, departmentId: org.openDepartmentId, period: PERIOD },
       actorContext(staff.userAccountId, org.legalEntityId),
@@ -241,6 +270,8 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
     const ctx = actorContext(staff.userAccountId, org.legalEntityId)
+    // E2E-009: propose requires a completed payment run before it checks blockers.
+    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const oldItem = await seedReviewQueueItemFixture({
       kind: 'classification_missing',
       subjectRef: { department_id: org.openDepartmentId, period: PERIOD },
@@ -316,12 +347,13 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
       blocksClose: false,
     })
 
+    const approver = await app.asStaff()
     let refusal: unknown
     try {
       await createAccountingPeriodService().approveClose(
         period.id,
         { reason_code_id: null, note: null },
-        ctx,
+        actorContext(approver.userAccountId, org.legalEntityId),
       )
     } catch (error) {
       refusal = error

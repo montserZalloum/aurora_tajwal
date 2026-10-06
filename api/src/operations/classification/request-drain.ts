@@ -6,6 +6,7 @@ import { appPool } from '../../platform/db/pool.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { createPayableService } from '../attendance/index.js'
 import type { ScopeContext } from '../../kernel/iam/index.js'
+import { clientFinalAttendanceRecordIds } from '../../kernel/approval/index.js'
 import {
   capturePayrollClassificationRefreshPairs,
   createClassificationRunsQueryService,
@@ -541,6 +542,41 @@ export function drainClassificationRequests(): Promise<void> {
   return productionDrainer.drainClassificationRequests()
 }
 
+/** Refresh queued work that can change one department-day before readiness is evaluated. */
+export async function drainClassificationRequestsForDailySheet(input: {
+  legalEntityId: string
+  departmentId: string
+  date: string
+}): Promise<void> {
+  const { rows } = await appPool().query<{ pending: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM classification_request cr
+        WHERE cr.legal_entity_id = $1
+          AND cr.period = to_char($3::date, 'YYYY-MM')
+          AND cr.status = 'pending'
+          AND EXISTS (
+            SELECT 1
+              FROM attendance_record ar
+              JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+             WHERE ar.legal_entity_id = cr.legal_entity_id
+               AND ar.department_id = $2
+               AND ar.entry_date = $3::date
+               AND NOT ar.voided_by_reattribution
+               AND (
+                 (cr.scope_kind = 'legal_entity' AND cr.scope_ref = cr.legal_entity_id)
+                 OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
+                 OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)
+                 OR (cr.scope_kind = 'person' AND cr.scope_ref = ar.person_id)
+                 OR (cr.scope_kind = 'contract' AND cr.scope_ref = ar.employment_contract_id)
+                 OR (cr.scope_kind = 'record' AND cr.scope_ref = ar.id)
+               )
+          )
+     ) AS pending`,
+    [input.legalEntityId, input.departmentId, input.date],
+  )
+  if (rows[0]?.pending) await productionDrainer.drainClassificationRequests()
+}
+
 function autoDrainDisabled(): boolean {
   return process.env.CLASSIFICATION_REQUEST_AUTO_DRAIN_DISABLED === '1'
 }
@@ -811,6 +847,10 @@ async function repayActivationScope(tx: Tx, row: ClassificationRequestRow): Prom
       ORDER BY ar.entry_date, ar.id`,
     [row.legal_entity_id, row.period, row.scope_kind, row.scope_ref],
   )
+  const clientFinal = await clientFinalAttendanceRecordIds(tx, rows.map(({ id }) => id))
   const payable = createPayableService()
-  for (const record of rows) await payable.payable(record.id)
+  for (const record of rows) {
+    if (clientFinal.has(record.id)) continue
+    await payable.payable(record.id)
+  }
 }

@@ -860,7 +860,11 @@ function departmentStringMismatch(kindIndex: number, i: number): ItemPlan {
 function syncConflict(kindIndex: number, i: number): ItemPlan {
   const employee = employeeAt(kindIndex * 53 + i * 61 + 23)
   const contract = primaryContract(employee)
-  const entryDate = amDate(2 + ((kindIndex + i * 3) % 27))
+  // Keep this synthetic, unresolved queue witness outside P7's August signing window.
+  // It has a placeholder idempotency key rather than a replayable receipt, so there is no
+  // domain action that could resolve it before approval. Model it as a prior-period review
+  // item instead of making a current August daily sheet unready at seed time.
+  const entryDate = '2026-07-31'
   const idempotencyKey = seedId('sync_outbox_receipt', `${employmentContractId(contract.id)}@${entryDate}#seed-${i}`)
   return {
     ...OPEN_BASE,

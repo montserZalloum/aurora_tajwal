@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedAll, seedThrough } from '../../../db/seed/index.js'
 import { seedId } from '../../../db/seed/ids.js'
 import { WITNESS_KEYS, witnessContractId, witnessPersonId } from '../../../db/seed/p1/witnesses.js'
 import { ownerPool, seedOnceForFile, truncateAll } from '../../setup.js'
@@ -330,7 +330,9 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
 
   describe('the historical fixtures remain idempotent', () => {
     beforeEach(async () => {
-      await seedAll()
+      // The historical source witnesses are owned by phase 3. The full dev seed is exercised
+      // by the read-only witness setup above; this idempotency check should stop at its owner.
+      await seedThrough('p3')
     }, 300_000)
 
     it('re-seeding leaves the historical witness ids, counts and content stable', async () => {
@@ -344,7 +346,7 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
       expect(before.atwil.contracts, 'عتويل holds no two May contracts to fingerprint').toBe(2)
       expect(before.atwil.may.count, 'عتويل has no May attendance to fingerprint').toBeGreaterThan(0)
 
-      await seedAll()
+      await seedThrough('p3')
       const after = await witnessFingerprint()
 
       expect(
@@ -420,7 +422,9 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
 
   describe('the window normalization audit remains idempotent', () => {
     beforeEach(async () => {
-      await seedAll()
+      // The normalization and its audit live in the reference prefix; the large phase-5/7
+      // runtime walks are unrelated to this audit witness.
+      await seedThrough('p0')
     }, 300_000)
 
     it('the window normalisation is audited exactly once, continuous with the activation', async () => {
@@ -470,7 +474,7 @@ describe('P4 · the dev seed carries the historical May/July gate witnesses', ()
       ).toBe(activations[0]?.after_effective_from)
 
       // The early-return path a second seed takes must not re-audit a write it did not perform.
-      await seedAll()
+      await seedThrough('p0')
       expect(
         await normalisations(),
         'a second seed re-audited a normalisation it did not perform — the no-op is not audited',

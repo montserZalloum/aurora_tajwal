@@ -73,6 +73,10 @@ describe('PD-436 · the payroll run reads employment_contract.effective_to as [f
       contractFrom: '2026-01-01',
       contractTo: '2026-05-16',
       workedDays: Array.from({ length: 16 }, (_, i) => i + 1),
+      // May 16 is outside the contract's effective [from, to) window. It remains in this
+      // legacy pricing witness to prove payroll excludes it; the live acceptance path
+      // correctly refuses work outside an effective contract, so seed its old acceptance.
+      acceptOutOfRosterDays: [16],
       ssEnrolled: true,
       ssRegisteredWage: '600.0000',
       primary: true,

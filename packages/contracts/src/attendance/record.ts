@@ -890,6 +890,8 @@ export type PayableTrace = {
   rule_set_version_id: string | null
   /** True while a pair is still open or a station has not signed — the number can still move. */
   provisional: boolean
+  /** System recomputation was skipped because a client-final sheet owns these approved values. */
+  client_final_skipped?: boolean
   computed_at: string
   trace_id: string
 }

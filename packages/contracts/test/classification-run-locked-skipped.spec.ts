@@ -36,6 +36,7 @@ const RUN = {
   queue_items_opened: 0,
   queue_items_closed: 0,
   locked_skipped: 0,
+  client_final_skipped: 0,
 }
 
 describe('classification · classification_run row (0404)', () => {
@@ -56,6 +57,11 @@ describe('classification · classification_run row (0404)', () => {
       classificationRunRowSchema.safeParse({ ...RUN, locked_skipped: -1 }).success,
       'a negative skip count is the same defect 0404 refuses on write',
     ).toBe(false)
+  })
+
+  it('requires a non-negative client-final preserve count', () => {
+    expect(classificationRunRowSchema.safeParse({ ...RUN, client_final_skipped: 2 }).success).toBe(true)
+    expect(classificationRunRowSchema.safeParse({ ...RUN, client_final_skipped: -1 }).success).toBe(false)
   })
 })
 

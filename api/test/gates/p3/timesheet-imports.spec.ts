@@ -5,9 +5,11 @@ import { seedContractFixture, seedLookupsFixture, seedOrgFixture, seedPersonFixt
 import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
 import { seedAccountingPeriodFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type TestApp } from '../../support/app.js'
+import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 
 const DATE = '2026-08-20'
 const HOUR = 3_600
@@ -154,6 +156,75 @@ describe('bulk manual timesheet import (MA-5)', () => {
       [importId],
     )
     expect(storedRows.rows.map((row) => row.result_outcome)).toEqual(['created', 'created', 'created'])
+  })
+
+  it('reports a client-final day as immutable when a manual timesheet import tries to change it', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true, n: 81 })
+    const sheet = world.sheets[0]!
+    const person = await seedPersonFixture({ n: 82, nameAr: 'عامل كشف نهائي' })
+    const contract = await seedContractFixture({
+      n: 82,
+      personId: person.id,
+      siteId: world.org.siteId,
+      departmentId: world.org.openDepartmentId,
+    })
+    await seedRosterCoverFixture({ contractIds: [contract.id], period: '2026-09', hours: 8, restWeekdays: [] })
+    const manualRecord = await seedAttendanceRecordFixture({
+      employmentContractId: contract.id,
+      departmentId: world.org.openDepartmentId,
+      entryDate: sheet.entryDate,
+      sourceFlag: 'يدوي',
+      deviceSeconds: 8 * HOUR,
+      payableSeconds: 8 * HOUR,
+      segments: [{
+        inAt: `${sheet.entryDate}T08:00:00+03:00`,
+        outAt: `${sheet.entryDate}T16:00:00+03:00`,
+        origin: 'supervisor_typed',
+      }],
+    })
+    await completeDepartmentDaysFixture({ departmentId: world.org.openDepartmentId, yearMonth: '2026-09' })
+
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'MA5_FINAL_IMMUTABLE' })
+    const { agent } = await app.asStaff()
+    const csv = [
+      'رقم الموظف,التاريخ,دخول,خروج',
+      `${person.masterJobNumber},${sheet.entryDate},09:00,16:00`,
+    ].join('\n')
+    const uploaded = await agent.post('/api/attendance/timesheet-imports')
+      .field('default_reason_code_id', reasonCodeId)
+      .attach('file', Buffer.from(csv), { filename: 'كشف-نهائي.csv', contentType: 'text/csv' })
+    expect(uploaded.status, uploaded.text).toBe(201)
+    const importId = (uploaded.body as { id: string }).id
+    const preview = await agent.put(`/api/attendance/timesheet-imports/${importId}/preview`).send({
+      mapping: { 'رقم الموظف': 'employee_number', التاريخ: 'date', دخول: 'in', خروج: 'out' },
+    })
+    expect(preview.status, preview.text).toBe(200)
+    expect(preview.body.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        row_no: 2,
+        verdict: 'reject',
+        error_codes: expect.arrayContaining(['daily_sheet_immutable']),
+        error_message_ar: 'اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد.',
+      }),
+    ]))
+
+    const { rows: beforeRows } = await ownerPool().query<{ version: number; payable_seconds: number }>(
+      'SELECT version, payable_seconds FROM attendance_record WHERE id = $1', [manualRecord.id],
+    )
+    const confirmed = await agent.post(`/api/attendance/timesheet-imports/${importId}/confirm`).send({})
+    expect(confirmed.status, confirmed.text).toBe(200)
+    expect(confirmed.body.counts).toMatchObject({ updated: 0, rejected: 1, failed: 0 })
+    expect(confirmed.body.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        row_no: 2,
+        outcome: 'rejected',
+        code: 'daily_sheet_immutable',
+      }),
+    ]))
+    const { rows: afterRows } = await ownerPool().query<{ version: number; payable_seconds: number }>(
+      'SELECT version, payable_seconds FROM attendance_record WHERE id = $1', [manualRecord.id],
+    )
+    expect(afterRows).toEqual(beforeRows)
   })
 
   it('reports a proposed-month row distinctly, writes nothing, and accepts the same row after withdrawal', async () => {

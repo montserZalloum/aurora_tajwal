@@ -321,22 +321,33 @@ describe('§3.5 (c) · two live owners in one scope quarantine as ambiguous_badg
     ).id
   })
 
-  it('names BOTH candidates when a client badge and a BioTime id collide on one device', async () => {
+  it('names BOTH candidates when site-wide client badge and BioTime identifiers collide', async () => {
+    const badge = 'SITE-12'
+    const siteBadge = await seedIdentifierFixture({
+      n: 4,
+      personId: badgeHolderId,
+      kind: 'client_badge',
+      value: badge,
+      scopeDeviceSerial: null,
+      scopeSiteId: org.siteId,
+      validFrom: BADGE_VALID_FROM,
+    })
     const other = await seedPersonFixture({ n: 2, nameAr: 'صاحب رقم البصمة' })
     const biotimeId = (
       await seedIdentifierFixture({
         n: 2,
         personId: other.id,
         kind: 'biotime_id',
-        value: A1_BIOTIME_ID,
-        scopeDeviceSerial: DEVICE,
+        value: badge,
+        scopeDeviceSerial: null,
+        scopeSiteId: org.siteId,
         validFrom: BADGE_VALID_FROM,
       })
     ).id
 
     const pending = pendingInPunch(undefined)
     const resolver = createIdentityResolver({ pendingInPunch: pending.lookup })
-    const result = await resolver.resolve(DEVICE, org.siteId, A1_BIOTIME_ID, IN_PUNCH)
+    const result = await resolver.resolve(DEVICE, org.siteId, badge, IN_PUNCH)
 
     expect(result.status).toBe('ambiguous_badge')
     // EVERY candidate, so the human deciding sees the whole conflict rather than the half
@@ -344,7 +355,7 @@ describe('§3.5 (c) · two live owners in one scope quarantine as ambiguous_badg
     // equals is named first is meaningless — so the assertion is on the pair.
     const identifierIds =
       result.status === 'ambiguous_badge' ? [...result.identifier_ids] : []
-    expect(identifierIds.toSorted()).toEqual([clientBadgeId, biotimeId].toSorted())
+    expect(identifierIds.toSorted()).toEqual([siteBadge.id, biotimeId].toSorted())
   })
 
   it('prefers a device override and falls back to the site-wide badge on other readers', async () => {

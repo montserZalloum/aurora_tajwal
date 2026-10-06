@@ -320,7 +320,10 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
     }
     const res = await agent.post('/api/sync/outbox').send({ device_client_id: device.id, commands: [manual, sign] } satisfies SyncOutboxInput)
     expect(res.status, res.text).toBe(201)
-    expect(res.body.rows.map((row: { result: string }) => row.result)).toEqual(['applied', 'applied'])
+    expect(
+      res.body.rows.map((row: { result: string }) => row.result),
+      JSON.stringify(res.body.rows),
+    ).toEqual(['applied', 'applied'])
     const instance = await ownerPool().query<{ state: string; current_station_id: string }>(
       `SELECT ai.state, ai.current_station_id
          FROM approval_instance ai JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id
@@ -384,7 +387,7 @@ describe('RE-012/PD-565 — offline replay (manual entry) refuses a closed month
     } satisfies SyncOutboxInput)
     expect(res.status, res.text).toBe(201)
     expect(res.body.rows.map((row: { result: string }) => row.result)).toEqual(['applied', 'rejected', 'applied'])
-    expect(res.body.rows[1].rejection_reason).toContain('InvalidNextStation')
+    expect(res.body.rows[1].rejection_reason, JSON.stringify(res.body.rows[1])).toContain('InvalidNextStation')
     const rows = await ownerPool().query<{ sheet_date: string; status: string }>(
       `SELECT sheet_date::text AS sheet_date, status FROM daily_sheet
         WHERE department_id = $1 AND sheet_date IN ($2::date, $3::date) ORDER BY sheet_date`,

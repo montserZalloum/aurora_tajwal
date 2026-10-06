@@ -400,6 +400,7 @@ export type DryRunKindOutcome = {
 /** PD-563's own shape, reused here: what a REAL activation would reprocess right now. */
 export type DryRunReprocessingSummary = {
   recordsRepaid: number
+  clientFinalDaysSkipped: number
   recordsReclassified: number
   openPeriodsAffected: number
   closedPeriodsSkipped: number

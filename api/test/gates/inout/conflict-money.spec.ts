@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import {
   P5_PERIOD_MAY,
-  approveAttendanceDaysFixture,
   payslipLines,
   seedAccountingPeriodFixture,
   seedPayrollMonthFixture,
@@ -16,12 +15,15 @@ import {
   queueItemsForPerson,
 } from '../../fixtures/inout/index.js'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
-import { createClassificationRunner } from '../../../src/operations/classification/index.js'
 import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import { collectBlockers } from '../../../src/money/payroll/close/support.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { prepareAttendanceForApprovalFixture } from '../../workflow/approval-routing/fixtures.js'
+import { seedLegacyCompletedApproval } from '../../fixtures/approval/legacy-approved.js'
+import { seedChainFixture } from '../../fixtures/p6/chains.js'
 
 /**
  * `gates/inout/conflict-money.spec.ts` — PD-673 §15.4 end to end: a real `segment_conflict`
@@ -38,12 +40,11 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  * loaders together; this file now proves the consequence — the run starts.
  *
  * ## The order of events is the product, not a convenience
- *  1. The company approved the day.
- *  2. The device contradicted it (a typed segment, then an overlapping pair).
- *  3. Payroll runs: ONE person's slip halts, everyone else's pays. §15.4 in one assertion pair.
- *  4. The close is blocked until a human decides the contested day.
- *  5. The human decides (C4a's `resolveSegmentConflict`, `keep_approved` with a reason).
- *  6. Payroll reruns, and the day is paid.
+ *  1. The typed segment and overlapping device pair create a real conflict on an open day.
+ *  2. The ready neighboring sheets complete through the approval engine.
+ *  3. OwnerPool seeds that conflicted day as a pre-gate legacy approval for downstream defence.
+ *  4. Payroll runs: ONE person's slip halts, everyone else's pays. §15.4 in one assertion pair.
+ *  5. T-7 refuses a post-final change; the conflict continues to hold money and the close.
  *
  * ## Why the cohort is a control, not a detail
  * The rule is PER PERSON, deliberately against PD-661's run-wide gate. A witness that only
@@ -80,18 +81,6 @@ afterAll(async () => {
 async function testApp(): Promise<TestApp> {
   app ??= await createTestApp()
   return app
-}
-
-/** Classify, then approve. Two passes: the first re-checks the sheet and approves it, but the
- *  snapshot it reads predates the conflict's ids landing on the sheet, so the captured
- *  fingerprint is one generation short; the second captures them. */
-async function settle(departmentId: string, personId: string): Promise<void> {
-  await createClassificationRunner().run(
-    { scope: 'person', ref: personId, period: PERIOD },
-    { actorId: 'wsc3-fixture', actorRole: 'system', realm: 'staff', requestId: 'wsc3-settle' },
-  )
-  await approveAttendanceDaysFixture({ departmentId, yearMonth: PERIOD })
-  await approveAttendanceDaysFixture({ departmentId, yearMonth: PERIOD })
 }
 
 async function raiseRealConflict(person: {
@@ -149,17 +138,19 @@ async function slipsOf(runId: string): Promise<Array<{ id: string; person_id: st
   return rows
 }
 
-describe('PD-673 §15.4 · a conflict halts ONE slip, blocks the close, and releases on resolution + rerun', () => {
-  it('runs END TO END: payment run completes, one slip halts, close is blocked, and a rerun after resolution pays', async () => {
+describe('PD-673 §15.4 · a legacy approved conflict halts ONE slip and blocks the close', () => {
+  it('keeps the downstream hold and refuses post-final conflict resolution', async () => {
     await seedPayrollRuleLayer()
 
     const conflicted = await seedPayrollMonthFixture({
       period: PERIOD, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
       workedDays: [...WORKED_DAYS],
+      approvalState: 'unsigned',
     })
     const control = await seedPayrollMonthFixture({
       period: PERIOD, attendanceType: 'شهري', payRateKind: 'monthly', payRate: '600.0000',
       workedDays: [...WORKED_DAYS],
+      approvalState: 'unsigned',
       org: conflicted.org,
       departmentId: conflicted.department.id,
     })
@@ -170,8 +161,39 @@ describe('PD-673 §15.4 · a conflict halts ONE slip, blocks the close, and rele
       siteId: conflicted.org.siteId,
       departmentId: conflicted.department.id,
     })
-
-    await settle(conflicted.department.id, conflicted.person.id)
+    await prepareAttendanceForApprovalFixture({
+      contractIds: [conflicted.contract.id],
+      periods: [PERIOD],
+      legalEntityId: conflicted.org.legalEntityId,
+    })
+    await seedChainFixture({
+      n: 991_154,
+      scopeKind: 'client',
+      scopeRef: conflicted.org.clientId,
+      clientApprovalEnabled: true,
+      validFrom: '2026-01-01',
+      stations: [
+        { sequence: 1, stationKind: 'preparer', roleCode: 'site_supervisor' },
+        { sequence: 2, stationKind: 'client_rep', roleCode: 'external_client_rep' },
+      ],
+    })
+    // Sign ready neighboring days through the engine. The conflict day cannot pass today's
+    // readiness gate, so model only its pre-gate approval with the owner-pool legacy helper.
+    await completeDepartmentDaysFixture({
+      departmentId: conflicted.department.id,
+      yearMonth: PERIOD,
+      unsignedDates: [ENTRY_DATE],
+      materializeMissingAttendance: false,
+    })
+    const { rows: legacySheets } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+      [conflicted.department.id, ENTRY_DATE],
+    )
+    const legacySheetId = legacySheets[0]?.id
+    if (!legacySheetId) throw new Error(`legacy conflict witness has no daily sheet for ${ENTRY_DATE}`)
+    // The route below must see a real punch_pair; owner-seeding a fake pair id would return 404
+    // before it could prove the client-final immutability guard.
+    await seedLegacyCompletedApproval(legacySheetId)
 
     const period = await seedAccountingPeriodFixture({
       departmentId: conflicted.department.id,
@@ -229,45 +251,29 @@ describe('PD-673 §15.4 · a conflict halts ONE slip, blocks the close, and rele
       '§15.4 — an open segment_conflict blocks the department-month close',
     ).toContain(conflictId)
 
-    // RESOLVE through C4a's real route — `POST /api/punches/conflicts/{id}/resolve`,
-    // `keep_approved` with a reason. Not a hand-written UPDATE: the release must go through the
-    // path a supervisor actually uses, including whatever admissibility and stamps it enforces.
+    // Client-final attendance is immutable. The live T-7 path must refuse a legacy conflict
+    // resolution after approval; the unresolved item continues to hold money and the close.
     const { agent } = await (await testApp()).asStaff()
     const resolved = await agent.post(`/api/punches/conflicts/${conflictId}/resolve`).send({
       resolution: 'keep_approved',
-      reason_code_id: reasonCodeId,
+      reason_code_id: await seedReasonCode({ domain: 'attendance_correction', code: 'WSC3E2E' }),
       note: 'الاعتماد كما هو — التعارض من انطباع خاطئ',
     })
     expect(
       resolved.status,
-      `C4a must resolve the conflict — got ${resolved.status} (${resolved.text})`,
-    ).toBe(200)
+      `T-7 must refuse a post-final change — got ${resolved.status} (${resolved.text})`,
+    ).toBe(409)
+    expect(resolved.body).toMatchObject({ code: 'DailySheetImmutable' })
 
-    // The resolution changed the day's content (the conflict ids leave the fingerprint), so the
-    // approval is stale AGAIN and the rerun needs the day's re-approval. A release that needed no
-    // re-approval would mean the run had never really been gated.
-    await settle(conflicted.department.id, conflicted.person.id)
-
-    // RUN 2 — the rerun is the release. Nothing writes to run 1; the next run simply stops seeing
-    // an open item, which is why releasing is a rerun and not a repair.
+    // RUN 2 — a fresh run remains held because neither the conflict nor the final approval moved.
     const second = await createPayrollRunService().start(
       { accounting_period_id: period.id, version_kind: 'payment' },
       CTX,
     )
     const secondSlips = await slipsOf(second.run_id)
-    const releasedSlip = secondSlips.find((s) => s.person_id === conflicted.person.id)
-    expect(releasedSlip?.status, 'RELEASE — after resolution the rerun must pay the person').toBe('computed')
-    expect(releasedSlip?.halt_reason, 'a computed slip carries no halt reason').toBeNull()
-
-    const { rows: releasedLines } = await ownerPool().query<{ line_type: string }>(
-      `SELECT line_type FROM payslip_line WHERE payslip_id = $1`,
-      [releasedSlip!.id],
-    )
-    expect(
-      releasedLines.some((line) => line.line_type === 'basic'),
-      'RELEASE — the rerun must actually PRICE the day, not merely stop halting it. «No halt ' +
-        'reason» is not «paid».',
-    ).toBe(true)
+    const stillHeld = secondSlips.find((s) => s.person_id === conflicted.person.id)
+    expect(stillHeld?.status, 'the legacy conflict remains held after T-7 refuses').toBe('halted')
+    expect(stillHeld?.halt_reason).toBe('segment_conflict')
 
     // The run-1 slip is NOT retroactively un-halted: releasing is a rerun, not a rewrite.
     const runOne = await slipsOf(first.run_id)
@@ -276,8 +282,7 @@ describe('PD-673 §15.4 · a conflict halts ONE slip, blocks the close, and rele
       'the ORIGINAL run stays halted — nothing rewrites history',
     ).toBe('halted')
 
-    // And the close is no longer blocked BY THE CONFLICT. Other preconditions of a real close are
-    // this fixture's business, not this lane's, so the claim is scoped to the blocker moving.
+    // The close remains blocked BY THE CONFLICT. Other close preconditions are outside this case.
     const client2 = await ownerPool().connect()
     let blockersAfter: string[]
     try {
@@ -287,8 +292,8 @@ describe('PD-673 §15.4 · a conflict halts ONE slip, blocks the close, and rele
     }
     expect(
       blockersAfter,
-      'RELEASE — the segment_conflict must be gone from the blocker list once it is resolved',
-    ).not.toContain(conflictId)
+      'T-7 refusal leaves the legacy segment_conflict blocking the close',
+    ).toContain(conflictId)
   })
 
   it('an override for a segment_conflict is REFUSED at the route, and an approved one still does not unblock the close', async () => {

@@ -570,12 +570,13 @@ async function simulate(
   const reprocessing = previewHookResults.reduce<DryRunReprocessingSummary>(
     (sum, result) => ({
       recordsRepaid: sum.recordsRepaid + result.reprocessing.recordsRepaid,
+      clientFinalDaysSkipped: sum.clientFinalDaysSkipped + result.reprocessing.clientFinalDaysSkipped,
       recordsReclassified: sum.recordsReclassified + result.reprocessing.recordsReclassified,
       openPeriodsAffected: sum.openPeriodsAffected + result.reprocessing.openPeriodsAffected,
       closedPeriodsSkipped: sum.closedPeriodsSkipped + result.reprocessing.closedPeriodsSkipped,
       proposedPeriodsSkipped: sum.proposedPeriodsSkipped + result.reprocessing.proposedPeriodsSkipped,
     }),
-    { recordsRepaid: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0, proposedPeriodsSkipped: 0 },
+    { recordsRepaid: 0, clientFinalDaysSkipped: 0, recordsReclassified: 0, openPeriodsAffected: 0, closedPeriodsSkipped: 0, proposedPeriodsSkipped: 0 },
   )
 
   // -------------------------------------------------------------- (c) AFTER

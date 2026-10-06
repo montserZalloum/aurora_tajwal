@@ -46,6 +46,8 @@ export type RuleActivationQueueSummary = {
 export type RuleActivationPreviewSummary = {
   /** Attendance records whose `payable_seconds` this activation recomputed (rounding/grace). */
   recordsRepaid: number
+  /** Completed client-final attendance records preserved during the hypothetical refresh. */
+  clientFinalDaysSkipped: number
   /** Attendance records whose `day_classification` this activation actually changed. */
   recordsReclassified: number
   /** Distinct (department, month) accounting periods this activation touched, open. */

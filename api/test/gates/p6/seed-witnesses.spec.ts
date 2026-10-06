@@ -18,8 +18,8 @@ import { ownerPool, seedOnceForFile, truncateAll } from '../../setup.js'
  * no additional coverage.
  */
 
-async function runSeed(): Promise<void> {
-  await seedThrough('p6')
+async function runSeed(options: { walk?: boolean } = {}): Promise<void> {
+  await seedThrough('p6', options)
 }
 
 describe('P6 · seed witnesses (gate.md §3)', () => {
@@ -249,7 +249,9 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
 
   describe('the seed remains rerunnable', () => {
     beforeEach(async () => {
-      await runSeed()
+      // This assertion owns phase 6's approval reset. Runtime walks are covered separately and
+      // are intentionally omitted so this seed witness stays scoped to the reset contract.
+      await runSeed({ walk: false })
     }, 300_000)
 
     it('re-running the seed preserves the empty attendance approval reset state', async () => {
@@ -277,7 +279,7 @@ describe('P6 · seed witnesses (gate.md §3)', () => {
 
       const before = await resetCounts()
       expect(Object.values(before ?? {}).every((count) => count === 0)).toBe(true)
-      await runSeed()
+      await runSeed({ walk: false })
       expect(await resetCounts(), 'a second seed must not restore any attendance approval state').toEqual(before)
     }, 300_000)
 

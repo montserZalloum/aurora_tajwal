@@ -11,6 +11,7 @@ import {
   type UnauthorisedOvertimeListResponse,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { clientFinalAttendanceRecordIds, dailySheetImmutableError } from '../../../kernel/approval/index.js'
 import type { ObjectStore } from '../../../kernel/identity/onboarding/index.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
@@ -51,6 +52,42 @@ function appendClause(query: SqlQuery, clause: string, value: unknown): SqlQuery
     text: `${query.text} AND ${clause.replace('$$', `$${query.values.length + 1}`)}`,
     values: [...query.values, value],
   }
+}
+
+async function assertAuthorizationScopeHasNoClientFinalDays(
+  tx: import('../../../platform/db/tx.js').Tx,
+  input: { legalEntityId: string; scopeKind: string; scopeRef: string; fromDate: string; toDate: string },
+): Promise<void> {
+  const { rows } = await tx.query<{ id: string; department_id: string; entry_date: string }>(
+    `SELECT ar.id, ar.department_id, ar.entry_date::text AS entry_date
+       FROM attendance_record ar
+       JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+      WHERE ar.legal_entity_id = $1
+        AND ar.entry_date BETWEEN $2::date AND $3::date
+        AND ar.department_id IS NOT NULL
+        AND (
+          ($4 = ANY(ARRAY['person_day', 'person_period']::text[]) AND ar.person_id = $5)
+          OR ($4 = 'contract_period' AND ar.employment_contract_id = $5)
+          OR ($4 = 'department_period' AND ar.department_id = $5)
+          OR ($4 = 'work_package' AND ec.work_package_id = $5)
+        )
+      ORDER BY ar.entry_date, ar.id`,
+    [input.legalEntityId, input.fromDate, input.toDate, input.scopeKind, input.scopeRef],
+  )
+  const finalIds = await clientFinalAttendanceRecordIds(tx, rows.map(({ id }) => id))
+  const finalRecord = rows.find((row) => finalIds.has(row.id))
+  if (!finalRecord) return
+  const { rows: sheetRows } = await tx.query<{ id: string }>(
+    `SELECT id FROM daily_sheet
+      WHERE legal_entity_id = $1 AND department_id = $2 AND sheet_date = $3::date
+      ORDER BY id LIMIT 1`,
+    [input.legalEntityId, finalRecord.department_id, finalRecord.entry_date],
+  )
+  throw dailySheetImmutableError({
+    legalEntityId: input.legalEntityId,
+    departmentId: finalRecord.department_id,
+    date: finalRecord.entry_date,
+  }, sheetRows[0]?.id)
 }
 
 function overtimeGrantOverlap(standingId: string | null): DomainError {
@@ -99,6 +136,13 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         // that would silently never take effect (the classification runner's own
         // periodLock skips it three layers downstream); named here instead.
         await assertAuthorisationPeriodOpen(tx, body.department_id, body.from_date, body.to_date)
+        await assertAuthorizationScopeHasNoClientFinalDays(tx, {
+          legalEntityId,
+          scopeKind: body.scope_kind,
+          scopeRef: body.scope_ref,
+          fromDate: body.from_date,
+          toDate: body.to_date,
+        })
 
         // PD-619: answer the ordinary conflict before storing its document. The exclusion
         // constraint is the race-safe second line for another writer inserting concurrently.
@@ -260,6 +304,13 @@ export function buildOvertimeAuthorizationService(deps: { objects: ObjectStore }
         // same class of mutation as creating one; the ROW's own window, since a revoke body
         // carries no dates of its own.
         await assertAuthorisationPeriodOpen(tx, before.department_id, before.from_date, before.to_date)
+        await assertAuthorizationScopeHasNoClientFinalDays(tx, {
+          legalEntityId,
+          scopeKind: before.scope_kind,
+          scopeRef: before.scope_ref,
+          fromDate: before.from_date,
+          toDate: before.to_date,
+        })
 
         // PD-344: the reason code must resolve in the CALLER's legal entity before anything
         // moves — the schema cannot see tenancy and 0303's FK does not enforce it.

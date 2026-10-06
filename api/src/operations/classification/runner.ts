@@ -33,6 +33,7 @@ import {
 import { ulid } from 'ulid'
 import type { ExplainableResolution, ExplainableResolver, TraceInsert } from '../../kernel/rules/index.js'
 import { recordSubject, recordSubjects } from '../../kernel/identity/index.js'
+import { assertAttendanceDayNotClientFinal, clientFinalAttendanceRecordIds } from '../../kernel/approval/index.js'
 import { publishAttendanceSheetChange } from '../attendance/index.js'
 import { createTraceStore } from '../../kernel/rules/index.js'
 import type { WriteContext } from '../../platform/db/repository.js'
@@ -335,6 +336,7 @@ type RunCounters = {
   unchangedCount: number
   haltedCount: number
   lockedSkipped: number
+  clientFinalSkipped: number
   queueOpened: number
   queueClosed: number
 }
@@ -517,7 +519,9 @@ export function buildClassificationRunner(
     if (currentTx() !== undefined) {
       return inTransaction(async (tx) => {
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
-        const records = await loadScopeRecords(tx, legalEntityId, selection)
+        const selected = await loadScopeRecords(tx, legalEntityId, selection)
+        const clientFinal = await clientFinalAttendanceRecordIds(tx, selected.map((record) => record.id))
+        const records = selected.filter((record) => !clientFinal.has(record.id))
         const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
         const classifierVersion = await readClassifierVersion(tx)
         const runId = execution?.runId ?? ulid()
@@ -542,6 +546,7 @@ export function buildClassificationRunner(
           createSerializedResolver(createCachedLiveResolver()),
           classifierVersion,
         )
+        counters.clientFinalSkipped = clientFinal.size
         await finishRun(tx, runId, counters, halts)
         return { run_id: runId }
       })
@@ -549,7 +554,9 @@ export function buildClassificationRunner(
 
     const prep = await withTransaction(async (tx) => {
       const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
-      const records = await loadScopeRecords(tx, legalEntityId, selection)
+      const selected = await loadScopeRecords(tx, legalEntityId, selection)
+      const clientFinal = await clientFinalAttendanceRecordIds(tx, selected.map((record) => record.id))
+      const records = selected.filter((record) => !clientFinal.has(record.id))
       const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, ruleSetDate(selection))
       const classifierVersion = await readClassifierVersion(tx)
       const runId = execution?.runId ?? ulid()
@@ -565,7 +572,7 @@ export function buildClassificationRunner(
         classificationRequestId: execution?.classificationRequestId ?? null,
       })
       execution?.onRunInserted?.({ runId, ruleSetId: ruleSet.id, startedAt: inserted.startedAt })
-      return { legalEntityId, records, runId, classifierVersion }
+      return { legalEntityId, records, runId, classifierVersion, clientFinalSkipped: clientFinal.size }
     })
 
     try {
@@ -580,6 +587,7 @@ export function buildClassificationRunner(
           prep.classifierVersion,
         ),
       )
+      counters.clientFinalSkipped = prep.clientFinalSkipped
       await withTransaction((tx) => finishRun(tx, prep.runId, counters, halts))
       return { run_id: prep.runId }
     } catch (error) {
@@ -634,7 +642,9 @@ export function buildClassificationRunner(
         scopeRef: query.ref,
         period: query.period,
       }
-      const records = await loadScopeRecords(tx, legalEntityId, selection)
+      const selected = await loadScopeRecords(tx, legalEntityId, selection)
+      const clientFinal = await clientFinalAttendanceRecordIds(tx, selected.map((record) => record.id))
+      const records = selected.filter((record) => !clientFinal.has(record.id))
       const classifierVersion = await readClassifierVersion(tx)
       const runId = ulid()
       await insertRun(tx, {
@@ -658,6 +668,7 @@ export function buildClassificationRunner(
         createSerializedResolver(createCachedLiveResolver()),
         classifierVersion,
       )
+      counters.clientFinalSkipped = clientFinal.size
       await finishRun(tx, runId, counters, halts)
       return { run_id: runId }
     })
@@ -672,6 +683,11 @@ export function buildClassificationRunner(
       return inTransaction(async (tx) => {
         const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
         const record = await loadOneRecord(tx, legalEntityId, attendanceRecordId)
+        if (record.department_id) await assertAttendanceDayNotClientFinal(tx, {
+          legalEntityId,
+          departmentId: record.department_id,
+          date: record.entry_date,
+        })
         const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, record.entry_date)
         const classifierVersion = await readClassifierVersion(tx)
         const runId = ulid()
@@ -711,6 +727,7 @@ export function buildClassificationRunner(
                 unchangedCount: 0,
                 haltedCount: 1,
                 lockedSkipped: 0,
+                clientFinalSkipped: 0,
                 queueOpened: 0,
                 queueClosed: 0,
               },
@@ -728,6 +745,11 @@ export function buildClassificationRunner(
     const prep = await withTransaction(async (tx) => {
       const legalEntityId = await resolveCallerLegalEntity(tx, ctx)
       const record = await loadOneRecord(tx, legalEntityId, attendanceRecordId)
+      if (record.department_id) await assertAttendanceDayNotClientFinal(tx, {
+        legalEntityId,
+        departmentId: record.department_id,
+        date: record.entry_date,
+      })
       const ruleSet = await resolveActiveRuleSet(tx, legalEntityId, record.entry_date)
       const classifierVersion = await readClassifierVersion(tx)
       const runId = ulid()
@@ -763,7 +785,7 @@ export function buildClassificationRunner(
           finishRun(
             tx,
             prep.runId,
-            { recordCount: 1, changedCount: 0, unchangedCount: 0, haltedCount: 1, lockedSkipped: 0, queueOpened: 0, queueClosed: 0 },
+            { recordCount: 1, changedCount: 0, unchangedCount: 0, haltedCount: 1, lockedSkipped: 0, clientFinalSkipped: 0, queueOpened: 0, queueClosed: 0 },
             [haltOf(prep.record.person_id, error)],
           ),
         ).catch(() => {})
@@ -838,6 +860,7 @@ export function buildClassificationRunner(
       unchangedCount: 0,
       haltedCount: 0,
       lockedSkipped: 0,
+      clientFinalSkipped: 0,
       queueOpened: 0,
       queueClosed: 0,
     }
@@ -1744,6 +1767,7 @@ function lockedCounters(): RunCounters {
     unchangedCount: 0,
     haltedCount: 0,
     lockedSkipped: 1,
+    clientFinalSkipped: 0,
     queueOpened: 0,
     queueClosed: 0,
   }
@@ -1782,6 +1806,7 @@ function countersOf(outcome: ClassifyOutcome): RunCounters {
     unchangedCount: outcome.unchanged ? 1 : 0,
     haltedCount: 0,
     lockedSkipped: 0,
+    clientFinalSkipped: 0,
     queueOpened: outcome.opened,
     queueClosed: outcome.closed,
   }
@@ -2122,7 +2147,8 @@ async function finishRun(
     `UPDATE classification_run
         SET status = 'complete', finished_at = now(), record_count = $2, changed_count = $3,
             unchanged_count = $4, halted_count = $5, halts = $6::jsonb,
-            queue_items_opened = $7, queue_items_closed = $8, locked_skipped = $9
+            queue_items_opened = $7, queue_items_closed = $8, locked_skipped = $9,
+            client_final_skipped = $10
       WHERE id = $1`,
     [
       runId,
@@ -2134,6 +2160,7 @@ async function finishRun(
       counters.queueOpened,
       counters.queueClosed,
       counters.lockedSkipped,
+      counters.clientFinalSkipped,
     ],
   )
   const { rows: runRows } = await tx.query<{

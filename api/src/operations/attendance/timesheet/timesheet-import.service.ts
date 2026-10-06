@@ -246,6 +246,7 @@ function rowMessage(code: TimesheetRowCode): string {
     duplicate_row: 'يتكرر الموظف في التاريخ نفسه داخل الملف',
     reason_invalid: 'رمز السبب غير متاح أو يحتاج إلى ملاحظة',
     device_attendance_exists: 'يوجد سجل مرتبط بالبصمة؛ صحّحه من شاشة مراجعة البصمة',
+    daily_sheet_immutable: 'اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد.',
     adjust_permission: 'لا تملك صلاحية تعديل سجل دوام موجود',
   }
   return labels[code] ?? code
@@ -253,6 +254,7 @@ function rowMessage(code: TimesheetRowCode): string {
 
 function refusalCode(refusal: ManualWriteRefusal): TimesheetRowCode {
   switch (refusal.code) {
+    case DOMAIN_ERROR_CODES.DailySheetImmutable: return 'daily_sheet_immutable'
     case 'OutOfScope': return 'out_of_scope'
     case DOMAIN_ERROR_CODES.ContractNotEffective: return 'no_effective_contract'
     case DOMAIN_ERROR_CODES.PeriodClosed: return 'period_closed'
@@ -1153,6 +1155,7 @@ async function applySegmentSet(
 function mapDomainError(error: DomainError): TimesheetRowCode {
   const code: string = error.code
   switch (code) {
+    case DOMAIN_ERROR_CODES.DailySheetImmutable: return 'daily_sheet_immutable'
     case 'OutOfScope': return 'out_of_scope'
     case DOMAIN_ERROR_CODES.ContractNotEffective: return 'no_effective_contract'
     case DOMAIN_ERROR_CODES.PeriodClosed: return 'period_closed'

@@ -381,6 +381,7 @@ export async function computeDailySheetReadiness(
       gap: 'missing' | 'stale'
       halt: Record<string, unknown> | null
       latest_run_status: 'running' | 'complete' | 'failed' | null
+      latest_request_status: 'pending' | 'running' | 'complete' | 'failed' | null
     }> }
     : await tx.query<{
         attendance_record_id: string
@@ -388,9 +389,10 @@ export async function computeDailySheetReadiness(
         gap: 'missing' | 'stale'
         halt: Record<string, unknown> | null
         latest_run_status: 'running' | 'complete' | 'failed' | null
+        latest_request_status: 'pending' | 'running' | 'complete' | 'failed' | null
       }>(
         `SELECT gap.attendance_record_id, gap.employment_contract_id, gap.gap, gap.halt,
-                latest_run.status AS latest_run_status
+                latest_run.status AS latest_run_status, latest_request.status AS latest_request_status
            FROM classification_coverage_gaps($1::text[], $2::date, $2::date) gap
            JOIN attendance_record ar
              ON ar.id = gap.attendance_record_id
@@ -415,6 +417,22 @@ export async function computeDailySheetReadiness(
               ORDER BY cr.started_at DESC, cr.id DESC
               LIMIT 1
            ) latest_run ON true
+           LEFT JOIN LATERAL (
+             SELECT cr.status
+               FROM classification_request cr
+              WHERE cr.legal_entity_id = ar.legal_entity_id
+                AND cr.period = to_char(ar.entry_date, 'YYYY-MM')
+                AND (
+                  (cr.scope_kind = 'legal_entity' AND cr.scope_ref = ar.legal_entity_id)
+                  OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
+                  OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)
+                  OR (cr.scope_kind = 'person' AND cr.scope_ref = ar.person_id)
+                  OR (cr.scope_kind = 'contract' AND cr.scope_ref = ar.employment_contract_id)
+                  OR (cr.scope_kind = 'record' AND cr.scope_ref = ar.id)
+                )
+              ORDER BY cr.requested_at DESC, cr.id DESC
+              LIMIT 1
+           ) latest_request ON true
           ORDER BY gap.employment_contract_id, gap.attendance_record_id`,
         [contractIds, sheet.date, sheet.legalEntityId, sheet.departmentId],
       )
@@ -429,6 +447,8 @@ export async function computeDailySheetReadiness(
       date: sheet.date,
       description: failed
         ? 'تعذّر تصنيف سجل الحضور لهذا اليوم.'
+        : row.latest_request_status === 'pending' || row.latest_request_status === 'running' || row.latest_run_status === 'running'
+          ? 'يجري تحديث تصنيف الحضور لهذا اليوم؛ أعد التحقق بعد اكتمال المعالجة.'
         : row.gap === 'stale'
           ? 'تصنيف الحضور أقدم من السجل الحالي ويجب تحديثه.'
           : 'لم يُنشأ تصنيف لسجل الحضور في هذا اليوم.',

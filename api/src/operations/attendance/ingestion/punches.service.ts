@@ -17,6 +17,7 @@ import {
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { dailySheetImmutableError, isClientFinalAttendanceDay } from '../../../kernel/approval/index.js'
 import type { WriteContext } from '../../../platform/db/repository.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { BUSINESS_TIMEZONE, toBusinessDate } from '../../../platform/time.js'
@@ -489,6 +490,25 @@ async function assertContractMonthOpen(tx: Tx, contract: RepairContract, entryDa
   })
 }
 
+async function assertRepairDayNotClientFinal(tx: Tx, contract: RepairContract, entryDate: string): Promise<void> {
+  if (!contract.department_id || !await isClientFinalAttendanceDay(tx, {
+    legalEntityId: contract.legal_entity_id,
+    departmentId: contract.department_id,
+    date: entryDate,
+  })) return
+  const { rows } = await tx.query<{ id: string }>(
+    `SELECT id FROM daily_sheet
+      WHERE legal_entity_id = $1 AND department_id = $2 AND sheet_date = $3::date
+      ORDER BY id LIMIT 1`,
+    [contract.legal_entity_id, contract.department_id, entryDate],
+  )
+  throw dailySheetImmutableError({
+    legalEntityId: contract.legal_entity_id,
+    departmentId: contract.department_id,
+    date: entryDate,
+  }, rows[0]?.id)
+}
+
 /** The ambiguous attribution queue lists this entry-date contract set as possible owners.
  * `repairContractCandidate` already applied the same roster-window predicate used by
  * attribution; when it cannot pick one owner, preflight every effective, non-suspended
@@ -688,6 +708,7 @@ export async function manualPair(
     if (candidate) {
       await assertManualRepairAdmission(tx, scopeCtx, candidate.id, input.reason_code_id, input.note)
       await assertContractMonthOpen(tx, candidate, entryDate)
+      await assertRepairDayNotClientFinal(tx, candidate, entryDate)
     } else {
       const possibleContracts = await possibleRepairContracts(tx, anchor.person_id, anchor.legal_entity_id, entryDate)
       if (possibleContracts.length === 0) {
@@ -714,7 +735,10 @@ export async function manualPair(
       }
       if (lastOutOfScope) throw lastOutOfScope
 
-      for (const contract of possibleContracts) await assertContractMonthOpen(tx, contract, entryDate)
+      for (const contract of possibleContracts) {
+        await assertContractMonthOpen(tx, contract, entryDate)
+        await assertRepairDayNotClientFinal(tx, contract, entryDate)
+      }
     }
     const { rows: beforeRows } = candidate
       ? await tx.query<{ device_seconds: number; payable_seconds: number; source_flag: string }>(

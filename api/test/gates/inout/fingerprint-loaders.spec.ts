@@ -5,7 +5,7 @@ import {
   seedPayrollMonthFixture,
   seedPayrollRuleLayer,
 } from '../../fixtures/p5/index.js'
-import { ensureDeviceFixture } from '../../fixtures/p3/index.js'
+import { ensureDeviceFixture, seedDailySheetFixture } from '../../fixtures/p3/index.js'
 import { seedIdentifierFixture } from '../../fixtures/p1/index.js'
 import {
   dayOf,
@@ -68,7 +68,7 @@ async function sheetIdFor(date: string): Promise<string> {
 }
 
 describe('PD-673 WS-C3 Delta 1 · the two sheet-snapshot loaders are one fact', () => {
-  it('agree on a day carrying an open segment_conflict, and on a clean one', async () => {
+  it('agree on a mutable day carrying an open segment_conflict', async () => {
     await seedPayrollRuleLayer()
     const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'D1LOADR' })
     const app: TestApp = await createTestApp()
@@ -117,12 +117,18 @@ describe('PD-673 WS-C3 Delta 1 · the two sheet-snapshot loaders are one fact', 
       )
       expect(conflicts, 'the arrival path must have raised a conflict for this case to mean anything').toHaveLength(1)
 
+      // A live conflict on an otherwise mutable date still needs its department-day sheet
+      // materialized before the snapshot loaders can be compared.
+      await seedDailySheetFixture({
+        departmentId: conflicted.department.id,
+        siteId: conflicted.org.siteId,
+        sheetDate: ENTRY_DATE,
+      })
+
       await createClassificationRunner().run(
         { scope: 'person', ref: conflicted.person.id, period: PERIOD },
         { actorId: 'd1', actorRole: 'system', realm: 'staff', requestId: 'd1-loaders' },
       )
-      await approveDays(conflicted.department.id)
-
       const sheetId = await sheetIdFor(ENTRY_DATE)
       const client = await ownerPool().connect()
       const singular = await loadDailySheetSnapshot(client, sheetId)
@@ -150,18 +156,9 @@ describe('PD-673 WS-C3 Delta 1 · the two sheet-snapshot loaders are one fact', 
         'the plural snapshot must carry them too, or the two agree only by both ignoring them',
       ).toEqual([conflicts[0]!.id])
 
-      // The predicate, asked the question it will be asked at run start.
-      const approvals = await readAttendanceDayApprovals(ownerPool(), {
-        legalEntityId: '00000000000000000000000000',
-        employmentContractIds: [conflicted.contract.id],
-        fromDate: ENTRY_DATE,
-        toDate: ENTRY_DATE,
-      })
-      expect(
-        approvals.find((row) => row.attendance_record_id === singular.rows[0]?.attendance_record_id)?.reason,
-        'the conflicted day must read as APPROVED, not changed_after_approval. §15.4 halts the ' +
-          'person; it does not freeze the month.',
-      ).toBe('approved')
+      // Readiness prevents this unresolved conflict from being signed. The test only pins the
+      // two snapshot loaders; downstream approved-conflict behaviour is seeded explicitly as
+      // a legacy state in the payroll/billing defence specs.
     } finally {
       await app.close()
     }

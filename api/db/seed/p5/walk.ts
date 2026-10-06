@@ -16,7 +16,10 @@ import { ownerPool } from '../owner-pool.js'
 import { payrollQueueSlaFor } from '../../../src/money/payroll/queue-sla.js'
 import { employmentContractId, personId, workPackageId } from '../p1/keys.js'
 import { loadChains } from '../p6/chains.js'
-import { approveDepartmentMonthForPayroll } from '../p7/walk.js'
+import {
+  approveDepartmentMonthForPayroll,
+  restoreLegacyP5OvertimeWitnessApproval,
+} from '../p7/walk.js'
 import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
 import { leaveTypeId, payrollReasonCodeId } from './keys.js'
 import {
@@ -544,8 +547,9 @@ async function loadDepartmentRuns(): Promise<void> {
   for (const department of RUN_DEPARTMENTS) {
     const departmentId = await departmentIdByCode(department.site, department.code)
     const periodId = walkAccountingPeriodId(department.code, PERIOD)
-    await ensureClassification(departmentId, PERIOD)
     await reopenClosedPeriodForApprovalRebuild(departmentId, periodId, PERIOD)
+    // approveDepartmentMonthForPayroll classifies after seeding any explicit legacy
+    // close witness, so this is the first month-wide classifier pass for the department.
     await approveDepartmentMonthForPayroll(departmentId, PERIOD)
     const existing = await one<{ id: string; status: string }>(
       `SELECT id, status FROM payroll_run
@@ -828,6 +832,9 @@ async function loadOvertimeQueueItem(): Promise<void> {
   // literal null rule id.
   const { rows: entity } = await ownerPool().query<{ id: string }>(`SELECT id FROM legal_entity ORDER BY id LIMIT 1`)
   const sla = await payrollQueueSlaFor(ownerPool(), entity[0]?.id ?? '', 'unauthorised_overtime', true)
+  // This row is a pre-gate close-defense witness, not a newly detected queue item.
+  // Preserve the historical blocking value even when today's active SLA resolves false.
+  const legacyBlocksClose = true
   await ownerPool().query(
     `INSERT INTO review_queue_item
        (id, kind, severity, subject_ref, evidence, site_id, department_id, person_id, period,
@@ -839,7 +846,35 @@ async function loadOvertimeQueueItem(): Promise<void> {
             CASE WHEN $8::int IS NULL THEN NULL ELSE '2026-08-20T09:00:00${AMMAN}'::timestamptz + make_interval(hours => $8::int) END,
             $9, $10
        FROM site s WHERE s.code = 'GAS'
-     ON CONFLICT (id) DO NOTHING`,
+     ON CONFLICT (id) DO UPDATE
+       SET legal_entity_id = EXCLUDED.legal_entity_id,
+           kind = EXCLUDED.kind,
+           severity = EXCLUDED.severity,
+           subject_ref = EXCLUDED.subject_ref,
+           evidence = EXCLUDED.evidence,
+           site_id = EXCLUDED.site_id,
+           department_id = EXCLUDED.department_id,
+           person_id = EXCLUDED.person_id,
+           period = EXCLUDED.period,
+           detected_at = EXCLUDED.detected_at,
+           aged_since = EXCLUDED.aged_since,
+           blocks_close = EXCLUDED.blocks_close,
+           status = 'open',
+           due_at = EXCLUDED.due_at,
+           escalates_to_role_id = EXCLUDED.escalates_to_role_id,
+           escalated_at = NULL,
+           queue_sla_rule_id = EXCLUDED.queue_sla_rule_id,
+           assigned_to = NULL,
+           assigned_at = NULL,
+           deferred_until = NULL,
+           defer_reason_code_id = NULL,
+           resolution_kind = NULL,
+           resolution_ref = NULL,
+           resolution_note = NULL,
+           resolved_by = NULL,
+           resolved_at = NULL,
+           reason_code_id = NULL,
+           updated_at = now()`,
     [
       walkId('queue_item', 'unauthorised_overtime'),
       JSON.stringify({ employment_contract_id: employmentContractId('CNT-80228-2'), entry_date: '2026-08-18' }),
@@ -847,7 +882,7 @@ async function loadOvertimeQueueItem(): Promise<void> {
       departmentId,
       personId('80228'),
       PERIOD,
-      sla.blocksClose,
+      legacyBlocksClose,
       sla.dueAfterHours,
       sla.escalatesToRoleId,
       sla.queueSlaRuleId,
@@ -908,4 +943,10 @@ export async function loadWalk(): Promise<void> {
   await ensureHeldInstruction()
   await loadOvertimeQueueItem()
   await loadEosSubject()
+}
+
+/** The full seed calls this after P7's normal workflow, creating the legacy close witness. */
+export async function restoreLegacyOvertimeCloseWitness(): Promise<void> {
+  await loadOvertimeQueueItem()
+  await restoreLegacyP5OvertimeWitnessApproval()
 }

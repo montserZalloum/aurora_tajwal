@@ -118,6 +118,9 @@ async function drainMidTransactionPeriodRefusal(kind: 'domain' | 'pg') {
     workedDays: [4],
     restWeekdays: [],
     classify: false,
+    // This spec isolates request-drain rollback behavior; it does not exercise the
+    // attendance approval gate, so keep the seeded day outside an approval cycle.
+    approvalState: 'unsigned',
   })
   const accountingPeriod = await seedAccountingPeriodFixture({
     departmentId: month.department.id,

@@ -12,6 +12,7 @@ import {
 } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { prepareAttendanceForApprovalFixture } from '../../workflow/approval-routing/fixtures.js'
 
 /**
  * Re-pinned by PD-650/PD-653. M5 keeps the portal authorization invariants and now
@@ -41,6 +42,17 @@ async function seedDeptRecord(org: OrgFixture, n: number, entryDate: string): Pr
 
 async function submitClientSheet(org: OrgFixture, chain: ChainFixture, date: string, app: TestApp): Promise<void> {
   const sheet = await seedDailySheetFixture({ departmentId: org.openDepartmentId, siteId: org.siteId, sheetDate: date })
+  const { rows: contracts } = await ownerPool().query<{ employment_contract_id: string }>(
+    `SELECT DISTINCT employment_contract_id FROM attendance_record
+      WHERE department_id = $1 AND entry_date = $2::date
+      ORDER BY employment_contract_id`,
+    [org.openDepartmentId, date],
+  )
+  await prepareAttendanceForApprovalFixture({
+    contractIds: contracts.map(({ employment_contract_id }) => employment_contract_id),
+    periods: [date.slice(0, 7)],
+    legalEntityId: org.legalEntityId,
+  })
   const preparer = await seedStationActor(app, {
     roleCode: 'site_supervisor',
     scopes: [

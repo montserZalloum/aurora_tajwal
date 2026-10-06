@@ -394,6 +394,9 @@ describe('P7 · PD-657 full-chain billing approval gate', () => {
     const invoices = createInvoiceService()
     const draft = await invoices.createDraft(request, billingCtx)
 
+    // Legacy pre-gate approved snapshot: owner-pool writes model a downstream billing
+    // defence case where old stored attendance changed after approval. Current writers and
+    // refresh jobs must refuse/skip that state; the billing guard remains for historical data.
     await setPayableSeconds(record.id, 6 * HOUR)
     await ownerPool().query(
       `UPDATE day_classification

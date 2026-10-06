@@ -16,6 +16,38 @@ WITH eligible AS (
      AND ap.department_id = ar.department_id
      AND ap.year_month = to_char(ar.entry_date, 'YYYY-MM')
    WHERE COALESCE(ap.status, 'open') IN ('open', 'reopened')
+     -- A completed client-final approval owns its payable and classification values. Open
+     -- and in-progress approvals remain eligible and follow changed-after-submit handling.
+     AND NOT EXISTS (
+       SELECT 1
+         FROM daily_sheet ds
+         JOIN approval_instance ai
+           ON ai.daily_sheet_id = ds.id
+          AND ai.legal_entity_id = ds.legal_entity_id
+          AND ai.state = 'completed'
+         JOIN approval_chain ac
+           ON ac.id = ai.chain_id
+          AND ac.legal_entity_id = ai.legal_entity_id
+          AND ac.scope_kind = 'client'
+        WHERE ds.legal_entity_id = ar.legal_entity_id
+          AND ds.department_id = ar.department_id
+          AND ds.sheet_date = ar.entry_date
+          AND EXISTS (
+            SELECT 1 FROM approval_station final_station
+             WHERE final_station.chain_id = ac.id
+               AND final_station.station_kind = 'client_rep'
+               AND final_station.sequence = (SELECT max(last_station.sequence)
+                                               FROM approval_station last_station
+                                              WHERE last_station.chain_id = ac.id)
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM approval_instance newer
+             WHERE newer.daily_sheet_id = ds.id
+               AND newer.legal_entity_id = ds.legal_entity_id
+               AND newer.cycle > ai.cycle
+               AND newer.state <> 'superseded'
+          )
+     )
 ), scopes AS (
   SELECT legal_entity_id,
          CASE WHEN department_id IS NULL THEN 'contract' ELSE 'department' END AS scope_kind,

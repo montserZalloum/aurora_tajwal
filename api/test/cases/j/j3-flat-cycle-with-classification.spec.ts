@@ -160,6 +160,9 @@ describe('J3 · flat_cycle pays hours × rate ÷ 12, grants no premium, and clas
       payRate: '40.0000',
       hoursPerDay: STANDARD_DAY,
       workedDays: [],
+      // These 24 reduced days are the payroll witness. Keep them in-roster so the shared
+      // readiness fixture does not accept four incidental rest-day records as payable work.
+      restWeekdays: [],
       zeroSecondDays: zeroDays,
     })
 

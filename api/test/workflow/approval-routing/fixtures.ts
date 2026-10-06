@@ -5,7 +5,8 @@ import { seedAttendanceRecordFixture, seedAttendanceRuleLayer, seedDailySheetFix
 import { seedClientRepActor, seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { seedChainFixture, type SeedChainStationOption } from '../../fixtures/p6/chains.js'
-import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import { createClassificationRunner, drainClassificationRequests } from '../../../src/operations/classification/index.js'
+import { drainClassificationRefresh } from '../../../src/operations/classification/roster-refresh-drain.js'
 import { drainRefreshQueue } from '../../../src/operations/rostering/index.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 
@@ -15,6 +16,43 @@ const ROUTING_CLASSIFICATION_CONTEXT = {
   realm: 'staff',
   requestId: 'approval-routing-readiness-fixture',
 } as const
+
+/** Classify seeded attendance through the production runner before a test drives a sign. */
+export async function prepareAttendanceForApprovalFixture(input: {
+  contractIds: readonly string[]
+  periods: readonly string[]
+  legalEntityId: string
+}): Promise<void> {
+  const contractIds = [...new Set(input.contractIds)]
+  if (contractIds.length === 0) return
+
+  for (const period of [...new Set(input.periods)]) {
+    const activeRule = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM rule_set
+        WHERE legal_entity_id = $1 AND kind = 'system' AND status = 'active'
+          AND effective_from <= ($2 || '-01')::date
+          AND (effective_to IS NULL OR ($2 || '-01')::date < effective_to)
+        LIMIT 1`,
+      [input.legalEntityId, period],
+    )
+    if (!activeRule.rows[0]) await seedAttendanceRuleLayer()
+
+    // Roster generation is upstream of classification. Drain it first, then consume any
+    // classification refresh and explicit request work before the caller signs a sheet.
+    await withTransaction(async (tx) => {
+      await drainRefreshQueue(tx)
+      await drainClassificationRefresh(tx)
+    })
+    const classifier = createClassificationRunner()
+    for (const contractId of contractIds) {
+      await classifier.run(
+        { scope: 'contract', ref: contractId, period },
+        { ...ROUTING_CLASSIFICATION_CONTEXT, legalEntityId: input.legalEntityId },
+      )
+    }
+    await drainClassificationRequests()
+  }
+}
 
 export async function seedRoutingWorld(
   app: TestApp,
@@ -72,14 +110,13 @@ export async function seedRoutingWorld(
     sheets.push({ id: sheet.id, entryDate })
   }
 
-  const classifier = createClassificationRunner()
-  for (const period of [...new Set(dates.map((date) => date.slice(0, 7)))]) {
-    await classifier.run({ scope: 'person', ref: person.id, period }, ROUTING_CLASSIFICATION_CONTEXT)
-  }
-  // The manual classification pass above resolves the fixture's records. Consume the roster
-  // generation too, so 1102 does not correctly report those rows as stale immediately after
-  // classification. This mirrors the production roster writer's awaited refresh drain.
-  await withTransaction((tx) => drainRefreshQueue(tx))
+  await prepareAttendanceForApprovalFixture({
+    contractIds: [contract.id],
+    // This world always seeds September roster cover, even when a test requests no attendance
+    // rows (for example, an offline sync command). Consume that roster refresh too.
+    periods: [...new Set(['2026-09', ...dates.map((date) => date.slice(0, 7))])],
+    legalEntityId: org.legalEntityId,
+  })
 
   const chain = await seedChainFixture({
     n,

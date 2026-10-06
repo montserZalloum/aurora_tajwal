@@ -1,7 +1,7 @@
 import { QUEUE_KINDS_BLOCKING_CLOSE, queueSlaParameters, resolveQueueSla } from '@tajwal/contracts'
 import { EMPLOYEES } from '@tajwal/seed-data'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { seedAll } from '../../../db/seed/index.js'
+import { seedThrough } from '../../../db/seed/index.js'
 import { employmentContractId } from '../../../db/seed/p1/keys.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 
@@ -198,7 +198,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
    * emptied the table», and sends the reader to the wrong file.
    */
   beforeEach(async () => {
-    await seedAll({ walk: false })
+    await seedThrough('p3')
     firstCounts = await rowCounts()
     firstKeys = await keyFingerprint()
     firstInstants = await instantFingerprint()
@@ -210,7 +210,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
 
   it('re-seeding an already-seeded database changes no count and no id', async () => {
     expectPopulated(firstCounts, firstInstants)
-    await seedAll({ walk: false })
+    await seedThrough('p3')
     expect(await rowCounts()).toEqual(firstCounts)
     expect(await keyFingerprint()).toEqual(firstKeys)
   }, 300_000)
@@ -219,7 +219,7 @@ describe('P3 · the phase-3 seed is idempotent and derived, not generated', () =
     // The case (1) cannot make: a `ulid()` inserted ON CONFLICT DO NOTHING survives a re-seed
     // untouched, and a `now()` in a seeded window is invisible until the demo is a day older.
     await truncateAll()
-    await seedAll({ walk: false })
+    await seedThrough('p3')
     const keys = await keyFingerprint()
     const instants = await instantFingerprint()
 

@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import { assertAttendanceDayNotClientFinal } from '../../../kernel/approval/index.js'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -555,6 +556,12 @@ export async function resolveSegmentConflict(
         const personId = held.person_id
         const contractId = held.employment_contract_id
         const entryDate = held.entry_date
+        const finalDepartmentId = await departmentOf(tx, contractId)
+        if (finalDepartmentId !== null) await assertAttendanceDayNotClientFinal(tx, {
+          legalEntityId,
+          departmentId: finalDepartmentId,
+          date: entryDate,
+        })
         await lockPersonSegments(tx, personId)
         const approved = input.resolution === 'keep_approved'
           ? []
@@ -981,6 +988,11 @@ export async function replacePunchPair(
         const entryDate = pair.entry_date
         await lockPersonSegments(tx, personId)
         const departmentId = await departmentOf(tx, contractId)
+        if (departmentId !== null) await assertAttendanceDayNotClientFinal(tx, {
+          legalEntityId,
+          departmentId,
+          date: entryDate,
+        })
         if (departmentId !== null) {
           await assertNoFrozenPeriod(tx, { departmentIds: [departmentId], from: entryDate, to: entryDate })
         }
@@ -1278,6 +1290,11 @@ export async function postAdjustment(
 
         const departmentId = await departmentOf(tx, before.employment_contract_id)
         if (departmentId !== null) {
+          await assertAttendanceDayNotClientFinal(tx, {
+            legalEntityId,
+            departmentId,
+            date: before.entry_date,
+          })
           await assertNoFrozenPeriod(tx, { departmentIds: [departmentId], from: before.entry_date, to: before.entry_date })
         }
         if (before.version !== input.expected_version) {

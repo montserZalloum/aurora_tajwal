@@ -5,6 +5,7 @@ import {
   type ManualEntryInput,
 } from '@tajwal/contracts'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
+import { isClientFinalAttendanceDay } from '../../../kernel/approval/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { composeFromTo } from '../offline/offline-capture.js'
@@ -194,6 +195,23 @@ export async function checkManualWrite(
   )
   const contract = contractRows[0]
   if (!contract) return [scopedNotFound(input.contract_id)]
+
+  // PD-701: a completed client-final sheet owns the accepted attendance values. Refuse at
+  // the shared admissibility check so cell, paste, manual, adjustment and acceptance paths
+  // stop before writing a segment, record, adjustment or audit event.
+  if (contract.department_id && await isClientFinalAttendanceDay(tx, {
+    legalEntityId,
+    departmentId: contract.department_id,
+    date: input.entry_date,
+  })) {
+    return [{
+      code: DOMAIN_ERROR_CODES.DailySheetImmutable,
+      status: 409,
+      message_ar: 'اعتمد العميل هذا الكشف نهائياً، ولا يمكن تعديل بيانات الحضور بعد الاعتماد.',
+      message_en: 'attendance is immutable after final client approval',
+      details: { department_id: contract.department_id, date: input.entry_date },
+    }]
+  }
 
   const refusals: ManualWriteRefusal[] = []
   const effective =

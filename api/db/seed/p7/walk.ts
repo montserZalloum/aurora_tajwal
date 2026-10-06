@@ -1,22 +1,39 @@
 import { hash } from 'argon2'
 import { CLIENTS, SEED_PERIOD, SITES } from '@tajwal/seed-data'
+import type { CreateAuthorizationRequest } from '@tajwal/contracts'
 import type { ActorContext } from '../../../src/surfaces/workflow/index.js'
 import { createApprovalService } from '../../../src/surfaces/workflow/index.js'
 import { registerSignSubscriptions } from '../../../src/surfaces/workflow/subscriptions/sign.js'
 import { createDailySheetService } from '../../../src/surfaces/sync/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
-import { createClassificationRunner } from '../../../src/operations/classification/index.js'
+import {
+  createClassificationRunner,
+  createClassificationTriggerDispatcher,
+  drainClassificationRequests,
+} from '../../../src/operations/classification/index.js'
+import {
+  createGridService,
+  computeDailySheetReadiness,
+  createOvertimeAuthorizationService,
+  createQueueService,
+} from '../../../src/operations/attendance/index.js'
 import { createBillingClassificationWriter } from '../../../src/money/billing/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ROLE_ID } from '../access-control.js'
 import { seedId } from '../ids.js'
 import { ownerPool } from '../owner-pool.js'
-import { clientId, siteId as siteIdFromSeedCode, userAccountId } from '../p1/keys.js'
+import { clientId, reasonCodeId, siteId as siteIdFromSeedCode, userAccountId } from '../p1/keys.js'
 import { today } from '../../../src/platform/time.js'
 import type { SignSheetInput } from '@tajwal/contracts'
 import { ulid } from 'ulid'
 import { registerAttendanceDayApprovalReader } from '../../../src/kernel/approval/index.js'
+import { isClientFinalAttendanceDay } from '../../../src/kernel/approval/index.js'
 import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+import { loadDailySheetSnapshot } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
+import { drainRefreshQueue } from '../../../src/operations/rostering/index.js'
+import { drainClassificationRefresh } from '../../../src/operations/classification/roster-refresh-drain.js'
+import { walkId } from '../p5/keys.js'
 
 const PERIOD = `${SEED_PERIOD.year}-${String(SEED_PERIOD.month).padStart(2, '0')}`
 const PERIOD_START = `${PERIOD}-01`
@@ -59,6 +76,61 @@ async function defaultEntityId(): Promise<string> {
   const id = rows[0]?.id
   if (!id) throw new Error('p7 walk: default legal entity is missing')
   return id
+}
+
+const LEGACY_UNAUTHORISED_OVERTIME_ITEM_ID = walkId('queue_item', 'unauthorised_overtime')
+
+/** Identify P5's intentional downstream close witness by its stable seed identity. */
+async function hasLegacyUnauthorisedOvertimeWitness(sheet: SheetTarget): Promise<boolean> {
+  const { rows } = await ownerPool().query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM review_queue_item
+        WHERE id = $1 AND legal_entity_id = $2 AND department_id = $3
+          AND kind = 'unauthorised_overtime' AND status = 'open' AND blocks_close
+          AND subject_ref ->> 'entry_date' = $4
+     ) AS exists`,
+    [LEGACY_UNAUTHORISED_OVERTIME_ITEM_ID, sheet.legal_entity_id, sheet.department_id, sheet.sheet_date],
+  )
+  return rows[0]?.exists === true
+}
+
+/**
+ * P5 item 9 deliberately represents pre-readiness-gate approved attendance with an open
+ * unauthorized-overtime review item. The live readiness/sign path cannot create it now, so
+ * the seed writes only its historical completed approval through ownerPool, with the current
+ * sheet fingerprint, and leaves the downstream close defense intact.
+ */
+async function seedLegacyUnauthorisedOvertimeApproval(sheet: SheetTarget): Promise<void> {
+  const chainId = await chainIdForSheet(sheet)
+  const snapshot = await withTransaction((tx) => loadDailySheetSnapshot(tx, sheet.id))
+  const { rows: completed } = await ownerPool().query<{ id: string; chain_id: string }>(
+    `SELECT id, chain_id FROM approval_instance
+      WHERE daily_sheet_id = $1 AND legal_entity_id = $2 AND state = 'completed'
+      ORDER BY cycle DESC LIMIT 1`,
+    [sheet.id, sheet.legal_entity_id],
+  )
+  if (completed[0]?.chain_id === chainId) {
+    await ownerPool().query(
+      'UPDATE approval_instance SET approved_fingerprint = $2 WHERE id = $1 AND state = \'completed\'',
+      [completed[0].id, snapshot.fingerprint],
+    )
+    return
+  }
+  await ownerPool().query(
+    `INSERT INTO approval_instance
+       (id, legal_entity_id, daily_sheet_id, chain_id, cycle, state, submitted_fingerprint,
+        approved_fingerprint, started_by, completed_at)
+     SELECT $1, $2, $3, $4, COALESCE(max(cycle), 0) + 1, 'completed', $5, $5, $6, now()
+       FROM approval_instance WHERE daily_sheet_id = $3`,
+    [
+      seedId('approval_instance', `p5-legacy-unauthorised-overtime:${sheet.department_id}:${sheet.sheet_date}`),
+      sheet.legal_entity_id,
+      sheet.id,
+      chainId,
+      snapshot.fingerprint,
+      PAYROLL_ACTOR,
+    ],
+  )
 }
 
 async function ensureClientApprover(clientCode: string): Promise<void> {
@@ -303,6 +375,370 @@ async function routeForActor(
   return route
 }
 
+type T8Role = 'site_supervisor' | 'site_manager'
+
+/** Create a deterministic, department-scoped T-8 actor for the dev seed's real approval action. */
+async function ensureT8Actor(sheet: SheetTarget, roleCode: T8Role): Promise<string> {
+  const actorId = seedId('user_account', `p7-t8:${sheet.department_id}:${roleCode}`)
+  const password = process.env.SEED_DEFAULT_PASSWORD
+  if (!password) throw new Error('SEED_DEFAULT_PASSWORD is not set — copy .env.example to .env and set it')
+  const { rows: existing } = await ownerPool().query<{ realm: string }>(
+    'SELECT realm FROM user_account WHERE id = $1',
+    [actorId],
+  )
+  if (existing[0] && existing[0].realm !== 'staff') {
+    throw new Error(`p7 walk: T-8 actor ${actorId} has the wrong realm`)
+  }
+  if (!existing[0]) {
+    await ownerPool().query(
+      `INSERT INTO user_account
+         (id, legal_entity_id, realm, login, display_name, status, password_hash, created_by)
+       VALUES ($1, $2, 'staff', $3, $4, 'active', $5, 'seed')
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        actorId,
+        sheet.legal_entity_id,
+        `p7-t8-${sheet.department_id}-${roleCode}`,
+        roleCode === 'site_supervisor' ? 'طالب تفويض إضافي تجريبي' : 'معتمد تفويض إضافي تجريبي',
+        await hash(password),
+      ],
+    )
+  }
+  await ownerPool().query(
+    `INSERT INTO user_role (id, user_account_id, role_id, granted_by, valid_from)
+     VALUES ($1, $2, $3, 'seed', DATE '2020-01-01') ON CONFLICT (id) DO NOTHING`,
+    [seedId('user_role', `p7-t8:${sheet.department_id}:${roleCode}`), actorId, ROLE_ID(roleCode)],
+  )
+  for (const [kind, ref] of [
+    ['legal_entity', sheet.legal_entity_id],
+    ['client', sheet.client_id],
+    ['site', sheet.site_id],
+    ['department', sheet.department_id],
+  ] as const) {
+    await ownerPool().query(
+      `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from)
+       VALUES ($1, $2, $3, $4, 'seed', DATE '2020-01-01') ON CONFLICT (id) DO NOTHING`,
+      [seedId('data_scope', `p7-t8:${sheet.department_id}:${roleCode}:${kind}`), actorId, kind, ref],
+    )
+  }
+  return actorId
+}
+
+/** Accept a seeded out-of-roster record using the same T-2 action required of a preparer. */
+async function acceptSeededOutOfRoster(sheet: SheetTarget): Promise<void> {
+  if (await withTransaction((tx) => isClientFinalAttendanceDay(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    date: sheet.sheet_date,
+  }))) return
+  const readiness = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+  }))
+  const blockers = readiness.blockers.filter((blocker) => blocker.kind === 'out_of_roster_not_accepted')
+  if (blockers.length === 0) return
+
+  const actorId = await ensureT8Actor(sheet, 'site_supervisor')
+  const scope: ScopeContext = {
+    principal: {
+      userAccountId: actorId,
+      realm: 'staff',
+      roles: ['site_supervisor'],
+      permissions: ['attendance.attendance_record.manage'],
+      legalEntityId: sheet.legal_entity_id,
+    },
+    scopes: [
+      { kind: 'legal_entity', ref: sheet.legal_entity_id },
+      { kind: 'client', ref: sheet.client_id },
+      { kind: 'site', ref: sheet.site_id },
+      { kind: 'department', ref: sheet.department_id },
+    ],
+    asOf: today(),
+  }
+  for (const blocker of blockers) {
+    const { rows: records } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM attendance_record
+        WHERE legal_entity_id = $1 AND department_id = $2 AND person_id = $3
+          AND employment_contract_id = $4 AND entry_date = $5::date
+          AND out_of_roster AND out_of_roster_accepted_by IS NULL
+          AND NOT voided_by_reattribution
+        ORDER BY id LIMIT 1`,
+      [sheet.legal_entity_id, sheet.department_id, blocker.employee.id,
+        blocker.employee.employment_contract_id, blocker.day],
+    )
+    const recordId = records[0]?.id
+    if (!recordId) throw new Error(`p7 walk: no unaccepted attendance record for ${blocker.employee.employee_number}/${blocker.day}`)
+    const requestId = `p7-seed-t2-accept-${blocker.employee.employment_contract_id}-${blocker.day}`
+    const context = {
+      actorId,
+      actorRole: 'site_supervisor',
+      realm: 'staff' as const,
+      requestId,
+      legalEntityId: sheet.legal_entity_id,
+      scope,
+    }
+    await createGridService().acceptOutOfRoster(recordId, {
+      reason_code_id: reasonCodeId('RC-01'),
+      note: 'قبول العمل خارج الجدول ضمن تجهيز بيانات الاعتماد التجريبية',
+    }, context)
+  }
+  await withTransaction(async (tx) => {
+    await drainRefreshQueue(tx)
+    await drainClassificationRefresh(tx)
+  })
+  await drainClassificationRequests()
+  // Standalone database seeding does not boot ClassificationModule, so the acceptance write
+  // hook has no consumer. Re-run the real classifier for each affected contract, as the shared
+  // approval fixture does after its T-2 business action.
+  const classifier = createClassificationRunner()
+  const contractIds = new Set(blockers
+    .map((blocker) => blocker.employee.employment_contract_id)
+    .filter((id): id is string => id !== null))
+  for (const contractId of contractIds) {
+    await classifier.run({
+      scope: 'contract',
+      ref: contractId,
+      period: sheet.sheet_date.slice(0, 7),
+    }, {
+      actorId: PAYROLL_ACTOR,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: `p7-seed-t2-classification-${contractId}-${sheet.sheet_date}`,
+      legalEntityId: sheet.legal_entity_id,
+    })
+  }
+  await drainClassificationRequests()
+}
+
+/** Resolve only P3 witness tickets whose current attendance facts support the T-7 decision. */
+async function resolveSeededQueueWitnesses(sheet: SheetTarget): Promise<void> {
+  if (await withTransaction((tx) => isClientFinalAttendanceDay(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    date: sheet.sheet_date,
+  }))) return
+
+  const readiness = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+  }))
+  const reconcilableKinds = new Set([
+    'unpaired_punch', 'orphan_out', 'punch_state_breach', 'geographic_implausibility',
+    'stale_reference_disagreement', 'over_24h_person_day',
+  ])
+  const blockers = readiness.blockers.filter((blocker) =>
+    reconcilableKinds.has(blocker.kind) && blocker.review_queue_item_id !== null)
+  if (blockers.length === 0) return
+
+  const actorId = await ensureT8Actor(sheet, 'site_supervisor')
+  const queue = createQueueService()
+  for (const blocker of blockers) {
+    let resolutionKind: 'paired' | 'acknowledged' = 'acknowledged'
+    let resolutionRef: { punch_pair_id: string } | null = null
+    if (blocker.kind === 'unpaired_punch' || blocker.kind === 'orphan_out' ||
+      blocker.kind === 'punch_state_breach' || blocker.kind === 'geographic_implausibility') {
+      const { rows } = await ownerPool().query<{ kind: string; pair_id: string | null }>(
+        `SELECT q.kind, pp.id AS pair_id
+           FROM review_queue_item q
+           JOIN punch_event pe ON pe.id = q.subject_ref ->> 'punch_event_id'
+           LEFT JOIN LATERAL (
+             SELECT id FROM punch_pair
+              WHERE legal_entity_id = pe.legal_entity_id
+                AND superseded_by_pair_id IS NULL
+                AND (in_event_id = pe.id OR out_event_id = pe.id)
+              ORDER BY created_at DESC, id LIMIT 1
+           ) pp ON true
+          WHERE q.id = $1 AND q.status <> 'resolved'`,
+        [blocker.review_queue_item_id],
+      )
+      const pairId = rows[0]?.pair_id
+      if (!pairId) continue
+      if (blocker.kind === 'unpaired_punch' || blocker.kind === 'orphan_out') {
+        resolutionKind = 'paired'
+        resolutionRef = { punch_pair_id: pairId }
+      }
+    } else if (blocker.kind === 'over_24h_person_day') {
+      const { rows } = await ownerPool().query<{ seconds: number }>(
+        `SELECT COALESCE(sum(ar.device_seconds), 0)::int AS seconds
+           FROM attendance_record ar
+          WHERE ar.legal_entity_id = $1 AND ar.department_id = $2
+            AND ar.person_id = $3 AND ar.entry_date = $4::date
+            AND NOT ar.voided_by_reattribution`,
+        [sheet.legal_entity_id, sheet.department_id, blocker.employee.id, blocker.day],
+      )
+      if (Number(rows[0]?.seconds ?? 0) > 24 * 60 * 60) continue
+    } else {
+      const { rows } = await ownerPool().query<{ exists: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1 FROM attendance_record ar
+            WHERE ar.id = q.subject_ref ->> 'attendance_record_id'
+              AND ar.legal_entity_id = $1 AND ar.department_id = $2
+              AND ar.entry_date = $3::date AND NOT ar.voided_by_reattribution
+         ) AS exists
+           FROM review_queue_item q
+          WHERE q.id = $4 AND q.status <> 'resolved'`,
+        [sheet.legal_entity_id, sheet.department_id, blocker.day, blocker.review_queue_item_id],
+      )
+      if (!rows[0]?.exists) continue
+    }
+    await queue.resolve(blocker.review_queue_item_id!, {
+      resolution_kind: resolutionKind,
+      resolution_ref: resolutionRef,
+      note: resolutionKind === 'paired'
+        ? 'تحققنا من أن البصمة مرتبطة بزوج حضور قائم؛ إغلاق بند المراجعة التجريبي القديم.'
+        : 'راجعنا سجل الحضور الحالي ولم يظهر تعارض قائم؛ توثيق نتيجة المراجعة وإغلاق البند.',
+    }, {
+      actorId,
+      actorRole: 'site_supervisor',
+      realm: 'staff',
+      requestId: `p7-seed-stale-punch-${blocker.review_queue_item_id}`,
+      legalEntityId: sheet.legal_entity_id,
+    })
+  }
+}
+
+/** Authorise real seeded overtime through T-8 before the live readiness gate signs a sheet. */
+async function authoriseSeededOvertime(sheet: SheetTarget): Promise<void> {
+  if (await withTransaction((tx) => isClientFinalAttendanceDay(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    date: sheet.sheet_date,
+  }))) return
+
+  const readiness = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+  }))
+  const blockers = [...new Map(readiness.blockers
+    .filter((blocker) => blocker.kind === 'unauthorised_overtime')
+    .map((blocker) => [`${blocker.employee.id}:${blocker.day}`, blocker])).values()]
+  if (blockers.length === 0) return
+
+  const requesterId = await ensureT8Actor(sheet, 'site_supervisor')
+  const authorizerId = await ensureT8Actor(sheet, 'site_manager')
+  const dispatcher = createClassificationTriggerDispatcher()
+  for (const blocker of blockers) {
+    const requestId = `p7-seed-t8-${blocker.employee.employment_contract_id}-${blocker.day}`
+    const existing = await ownerPool().query<{
+      id: string
+      scope_kind: CreateAuthorizationRequest['body']['scope_kind']
+    }>(
+      `SELECT id, scope_kind FROM overtime_authorization
+        WHERE legal_entity_id = $1 AND status = 'authorised'
+          AND (CASE WHEN scope_kind IN ('person_day', 'person_period') THEN 'person' ELSE scope_kind END) = 'person'
+          AND scope_ref = $2
+          AND daterange(from_date, to_date, '[]') @> $3::date
+        ORDER BY id LIMIT 1`,
+      [sheet.legal_entity_id, blocker.employee.id, blocker.day],
+    )
+    if (existing.rows[0]) {
+      // P6 can reset approval state and replay this walk. Reuse the valid T-8 grant,
+      // then dispatch its ordinary classification refresh instead of creating an overlap.
+      await dispatcher.dispatch({
+        kind: 'authorisation_change',
+        authorisationId: existing.rows[0].id,
+        scope: { kind: existing.rows[0].scope_kind, ref: blocker.employee.id },
+        fromDate: blocker.day,
+        toDate: blocker.day,
+      }, {
+        actorId: authorizerId,
+        actorRole: 'site_manager',
+        realm: 'staff',
+        requestId,
+        legalEntityId: sheet.legal_entity_id,
+      })
+      continue
+    }
+    const bytes = Buffer.from('%PDF-1.4 seeded T-8 authorization')
+    const request: CreateAuthorizationRequest & {
+      document: CreateAuthorizationRequest['document'] & { bytes: Uint8Array }
+    } = {
+      body: {
+        scope_kind: 'person_day',
+        scope_ref: blocker.employee.id,
+        department_id: sheet.department_id,
+        from_date: blocker.day,
+        to_date: blocker.day,
+        reason_code_id: reasonCodeId('RC-03'),
+        requested_by: requesterId,
+        note: 'تفويض الساعات الإضافية المسجلة في يوم العمل ضمن البيانات التجريبية',
+      },
+      document: {
+        filename: `p7-t8-${blocker.employee.employment_contract_id}-${blocker.day}.pdf`,
+        content_type: 'application/pdf',
+        byte_size: bytes.byteLength,
+        bytes,
+      },
+      authorised_by: authorizerId,
+      idempotency_key: requestId,
+    }
+    const authorization = await createOvertimeAuthorizationService().create(request, {
+      actorId: authorizerId,
+      actorRole: 'site_manager',
+      realm: 'staff',
+      requestId,
+      legalEntityId: sheet.legal_entity_id,
+    })
+    // The database seed has no running ClassificationModule to register the hook consumer;
+    // dispatch the same business trigger the live T-8 controller emits after the service write.
+    await dispatcher.dispatch({
+      kind: 'authorisation_change',
+      authorisationId: authorization.id,
+      scope: { kind: 'person_day', ref: blocker.employee.id },
+      fromDate: blocker.day,
+      toDate: blocker.day,
+    }, {
+      actorId: authorizerId,
+      actorRole: 'site_manager',
+      realm: 'staff',
+      requestId,
+      legalEntityId: sheet.legal_entity_id,
+    })
+  }
+
+  // A standing T-8 grant can already cover its ceiling and leave a real remainder
+  // classified as unauthorized. After the ordinary classification drain, settle that
+  // remainder through T-7's accepted-unauthorized decision so the signed seed day is
+  // ready without fabricating another overlapping authorization.
+  await drainClassificationRequests()
+  const refreshed = await withTransaction((tx) => computeDailySheetReadiness(tx, {
+    legalEntityId: sheet.legal_entity_id,
+    departmentId: sheet.department_id,
+    siteId: sheet.site_id,
+    date: sheet.sheet_date,
+  }))
+  // P5 item 9 is a standalone downstream-close witness, not the detector's own queue row.
+  // Preserve this whole day as legacy approved when that stable witness is present.
+  if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) return
+  const remaining = refreshed.blockers.filter((blocker) => blocker.kind === 'unauthorised_overtime')
+  if (remaining.length === 0) return
+
+  const actorId = await ensureT8Actor(sheet, 'site_supervisor')
+  const queue = createQueueService()
+  for (const blocker of remaining) {
+    if (!blocker.review_queue_item_id) {
+      throw new Error(`p7 walk: unauthorized overtime on ${blocker.day} has no T-7 review item`)
+    }
+    await queue.resolve(blocker.review_queue_item_id, {
+      resolution_kind: 'accepted_unauthorised',
+      resolution_ref: null,
+      note: 'قُبلت الساعات غير المفوضة المتبقية بعد استنفاد سقف التفويض القائم ضمن تجهيز البيانات التجريبية.',
+    }, {
+      actorId,
+      actorRole: 'site_supervisor',
+      realm: 'staff',
+      requestId: `p7-seed-t7-accept-${blocker.employee.employment_contract_id}-${blocker.day}`,
+      legalEntityId: sheet.legal_entity_id,
+    })
+  }
+}
+
 function actorContext(actor: SeedActor, legalEntityId: string): ActorContext {
   return { actorId: actor.id, actingForUserId: null, delegationId: null, realm: actor.realm, legalEntityId }
 }
@@ -449,7 +885,51 @@ export async function approveDepartmentMonthForPayroll(departmentId: string, per
       ORDER BY ds.sheet_date::text, ds.id`,
     [departmentId, start, next],
   )
+
+  // P5 item 9 is a deliberate downstream-close witness. Make its approved state
+  // legacy before any department-month classifier can re-derive the day.
   for (const sheet of sheets) {
+    if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
+      await seedLegacyUnauthorisedOvertimeApproval(sheet)
+    }
+  }
+
+  // A seed approval follows the same readiness contract as a preparer: materialize the
+  // current domain classification first, then let classification requests settle before
+  // signing. This also covers P6's approval-state restore, which intentionally does not run
+  // the P5 payroll classifier beforehand. Client-final records are skipped by the system
+  // classifier and retain their approved values.
+  const { rows: contracts } = await ownerPool().query<{
+    employment_contract_id: string
+    legal_entity_id: string
+  }>(
+    `SELECT DISTINCT ar.employment_contract_id, ar.legal_entity_id
+       FROM attendance_record ar
+      WHERE ar.department_id = $1 AND ar.entry_date >= $2::date AND ar.entry_date < $3::date
+        AND NOT ar.voided_by_reattribution
+      ORDER BY ar.employment_contract_id`,
+    [departmentId, start, next],
+  )
+  const classifier = createClassificationRunner()
+  for (const contract of contracts) {
+    await classifier.run(
+      { scope: 'contract', ref: contract.employment_contract_id, period },
+      {
+        actorId: PAYROLL_ACTOR,
+        actorRole: 'payroll_accountant',
+        realm: 'staff',
+        requestId: `p7-seed-approval-classification-${contract.employment_contract_id}-${period}`,
+        legalEntityId: contract.legal_entity_id,
+      },
+    )
+  }
+  await drainClassificationRequests()
+
+  for (const sheet of sheets) {
+    if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
+      await seedLegacyUnauthorisedOvertimeApproval(sheet)
+      continue
+    }
     const chainId = await chainIdForSheet(sheet)
     const stations = await stationsForChain(chainId)
     if (stations.some((station) => station.station_kind === 'client_rep')) {
@@ -457,7 +937,26 @@ export async function approveDepartmentMonthForPayroll(departmentId: string, per
       if (!client) throw new Error(`p7 walk: no seeded client metadata for ${sheet.client_id}`)
       await ensureClientApprover(client.id)
     }
-    await approveSheet(sheet)
+    await resolveSeededQueueWitnesses(sheet)
+    await acceptSeededOutOfRoster(sheet)
+    await authoriseSeededOvertime(sheet)
+    await drainClassificationRequests()
+    if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
+      await seedLegacyUnauthorisedOvertimeApproval(sheet)
+      continue
+    }
+    try {
+      await approveSheet(sheet)
+    } catch (error) {
+      const details = typeof error === 'object' && error !== null && 'details' in error
+        ? JSON.stringify((error as { details: unknown }).details)
+        : null
+      if (!details) throw error
+      throw new Error(
+        `p7 walk: department-day ${sheet.department_id}/${sheet.sheet_date} is not ready: ${details}`,
+        { cause: error },
+      )
+    }
   }
 }
 
@@ -554,14 +1053,75 @@ async function hasNonSeedStationGrant(
 }
 
 async function approveContractWalk(target: TargetContract): Promise<void> {
+  // A daily sheet covers every employee in its department/day, not just this
+  // billing target's contract. Materialize the whole department-month through the
+  // classifier before signing, matching approveDepartmentMonthForPayroll's gate prep.
   const sheets = await sheetsForContract(target)
+  // Preserve the intentional P5 downstream-close witness as legacy before this
+  // department-wide classifier gets a chance to refresh the same day.
+  for (const sheet of sheets) {
+    if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
+      await seedLegacyUnauthorisedOvertimeApproval(sheet)
+    }
+  }
+  const { rows: departmentContracts } = await ownerPool().query<{
+    employment_contract_id: string
+    legal_entity_id: string
+  }>(
+    `SELECT DISTINCT ar.employment_contract_id, ar.legal_entity_id
+       FROM attendance_record ar
+      WHERE ar.department_id = $1 AND ar.entry_date >= $2::date AND ar.entry_date < $3::date
+        AND NOT ar.voided_by_reattribution
+      ORDER BY ar.employment_contract_id`,
+    [target.department_id, PERIOD_START, NEXT_MONTH],
+  )
+  const classifier = createClassificationRunner()
+  for (const contract of departmentContracts) {
+    await classifier.run(
+      { scope: 'contract', ref: contract.employment_contract_id, period: PERIOD },
+      {
+        actorId: PAYROLL_ACTOR,
+        actorRole: 'payroll_accountant',
+        realm: 'staff',
+        requestId: `p7-seed-billing-approval-classification-${contract.employment_contract_id}-${PERIOD}`,
+        legalEntityId: contract.legal_entity_id,
+      },
+    )
+  }
+  await drainClassificationRequests()
+
+  let currentSheet: SheetTarget | null = null
   try {
     for (const sheet of sheets) {
+      currentSheet = sheet
+      if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
+        await seedLegacyUnauthorisedOvertimeApproval(sheet)
+        continue
+      }
+      await resolveSeededQueueWitnesses(sheet)
+      await acceptSeededOutOfRoster(sheet)
+      await authoriseSeededOvertime(sheet)
+      await drainClassificationRequests()
+      if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
+        await seedLegacyUnauthorisedOvertimeApproval(sheet)
+        continue
+      }
       await approveSheet(sheet)
     }
   } catch (error) {
     const ownerMaintainedGrantDrift = await hasNonSeedStationGrant(error, target, await defaultEntityId())
-    if (!ownerMaintainedGrantDrift) throw error
+    if (!ownerMaintainedGrantDrift) {
+      const details = typeof error === 'object' && error !== null && 'details' in error
+        ? JSON.stringify((error as { details: unknown }).details)
+        : null
+      if (details && currentSheet) {
+        throw new Error(
+          `p7 walk: contract day ${currentSheet.department_id}/${currentSheet.sheet_date} is not ready: ${details}`,
+          { cause: error },
+        )
+      }
+      throw error
+    }
     // P8-T18 found owner-maintained grants can stop covering a historical billing target.
     // Do not widen live access just to finish this fixture walk; leave it at its real station.
     console.warn(`p7 walk: skipped approvals for contract ${target.id}; the assigned seed actor is out of scope`)
@@ -589,4 +1149,22 @@ export async function loadBillingWalk(): Promise<void> {
   const daily = await selectTargetContract(siteIdFromSeedCode(dailySite.id), 'يوميات')
   await approveContractWalk(monthly)
   await approveContractWalk(daily)
+}
+
+/** Restore P5 item 9 as a legacy approved-but-unresolved state after all live seed walks. */
+export async function restoreLegacyP5OvertimeWitnessApproval(): Promise<void> {
+  const { rows } = await ownerPool().query<SheetTarget>(
+    `SELECT ds.id, ds.sheet_date::text AS sheet_date, ds.legal_entity_id,
+            ds.site_id, ds.department_id, s.client_id
+       FROM daily_sheet ds
+       JOIN department d ON d.id = ds.department_id AND d.legal_entity_id = ds.legal_entity_id
+       JOIN site s ON s.id = ds.site_id AND s.legal_entity_id = ds.legal_entity_id
+      WHERE d.code = 'GAS-D02' AND s.code = 'GAS'
+        AND ds.sheet_date = '2026-08-18'::date
+        AND ds.legal_entity_id = default_legal_entity_id()
+      ORDER BY ds.id LIMIT 1`,
+  )
+  const sheet = rows[0]
+  if (!sheet) throw new Error('p7 walk: P5 legacy overtime witness has no August 18 attendance sheet')
+  await seedLegacyUnauthorisedOvertimeApproval(sheet)
 }

@@ -45,6 +45,7 @@ export const TIMESHEET_ROW_CODES = [
   'duplicate_row',
   'reason_invalid',
   'device_attendance_exists',
+  'daily_sheet_immutable',
   'adjust_permission',
 ] as const
 export const TIMESHEET_ROW_OUTCOMES = ['created', 'updated', 'unchanged', 'rejected', 'failed'] as const

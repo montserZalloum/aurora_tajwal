@@ -1393,6 +1393,31 @@ async function recordFrozenPeriodSkip(
   )
 }
 
+/** A late device punch on a client-final day remains import evidence without changing pay. */
+async function recordClientFinalSkip(
+  personId: string,
+  entryDate: string,
+  departmentId: string,
+  dailySheetId: string,
+  batchId: string,
+  legalEntityId: string,
+): Promise<void> {
+  const warning: ImportWarning = {
+    code: 'client_final_attendance_held',
+    message_ar: `قيد متأخر بتاريخ ${entryDate} يعود إلى كشف اعتمده العميل نهائياً — حُفظ للمراجعة ولم يُغيّر الحضور المعتمد أو مستحقات الرواتب`,
+    message_en: `a late punch for ${entryDate} belongs to a client-final attendance sheet — retained for review without changing approved attendance or payroll values`,
+    source_row_no: null,
+    detail: { person_id: personId, entry_date: entryDate, department_id: departmentId, daily_sheet_id: dailySheetId },
+  }
+  await appPool().query(
+    `UPDATE import_batch
+        SET warnings = warnings || $2::jsonb,
+            status = CASE WHEN status = 'completed' THEN 'completed_with_warnings' ELSE status END
+      WHERE id = $1 AND legal_entity_id = $3`,
+    [batchId, JSON.stringify([warning]), legalEntityId],
+  )
+}
+
 async function attributeAndPay(
   batchId: string,
   legalEntityId: string,
@@ -1448,6 +1473,15 @@ async function attributeAndPay(
             outcome.entry_date,
             outcome.year_month,
             outcome.outcome === 'period_proposed' ? 'proposed' : 'closed',
+            batchId,
+            legalEntityId,
+          )
+        } else if (outcome.outcome === 'client_final') {
+          await recordClientFinalSkip(
+            personId,
+            outcome.entry_date,
+            outcome.department_id,
+            outcome.daily_sheet_id,
             batchId,
             legalEntityId,
           )

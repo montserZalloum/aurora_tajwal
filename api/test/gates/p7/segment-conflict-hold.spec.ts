@@ -9,6 +9,7 @@ import {
   writeCtx,
 } from '../../fixtures/p7/engine-world.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { alignLegacyApprovalFingerprint } from '../../fixtures/approval/legacy-approved.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -67,6 +68,16 @@ async function linesFor(recordId: string): Promise<Array<{ hour_class: string; s
   return rows
 }
 
+async function alignConflictSheetAsLegacyApproval(departmentId: string): Promise<void> {
+  const { rows } = await ownerPool().query<{ id: string }>(
+    'SELECT id FROM daily_sheet WHERE department_id = $1 AND sheet_date = $2::date',
+    [departmentId, DAY],
+  )
+  const sheetId = rows[0]?.id
+  if (!sheetId) throw new Error(`legacy segment-conflict witness has no sheet for ${DAY}`)
+  await alignLegacyApprovalFingerprint(sheetId)
+}
+
 /** One billable 8 h day, priced and approvable — the world every case below starts from. */
 async function seedBillableDay() {
   const subject = await seedEngineSubject({ n: 91, nameAr: 'عامل تعارض الفترات' })
@@ -108,23 +119,19 @@ async function seedBillableDay() {
 describe('PD-673 WS-C3 · an open segment_conflict holds the billing lines, and a rerun releases them', () => {
   it('holds the contested record’s lines with reason segment_conflict, and prices them again after the item is resolved', async () => {
     const { subject, record } = await seedBillableDay()
-    // Open the conflict, THEN approve. The order matters and it is the product's own: the open
-    // item is part of fingerprint v2, so a day that collected a conflict after its approval is
-    // `changed_after_approval` and PD-656 leaves it unpriced — the run emits NO lines at all and
-    // the hold is never exercised. The supervisor therefore reviews and approves the contested day
-    // AS IT IS, conflict and all; that approval captures the conflict ids, the day becomes
-    // current, and billing prices the lines and HOLDS them. Approving first would test nothing:
-    // the run would simply refuse.
+    // The live readiness gate blocks signing while a conflict is open. Build a normal completed
+    // day first, then owner-seed the historical pre-gate approved-but-conflicted snapshot that
+    // downstream billing must still hold. Aligning through ownerPool is deliberately test-only;
+    // there is no post-client-final edit or return path.
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     const conflictId = await openConflictFor(
       subject.org.legalEntityId,
       subject.person.id,
       subject.org.openDepartmentId,
       subject.org.siteId,
     )
-    // Two passes, as everywhere else: the first re-checks and approves, the second captures the
-    // conflict ids the first pass's snapshot predates.
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await alignConflictSheetAsLegacyApproval(subject.org.openDepartmentId)
 
     // RUN 1 — the conflict is open.
     await createBillingRunService().start(
@@ -174,12 +181,10 @@ describe('PD-673 WS-C3 · an open segment_conflict holds the billing lines, and 
       [conflictId, resolverRows[0]!.id],
     )
 
-    // RESOLVING CHANGED THE DAY AGAIN — the conflict ids leave the fingerprint, so the approval
-    // is stale once more and the rerun needs the day's re-approval, exactly as it needed one when
-    // the conflict opened. A release that needed no re-approval would mean the run had never
-    // really been gated.
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    // Replay the historical outcome in which resolution preceded completed approval. The live
+    // T-7 route refuses a post-final change; this owner-seeded fingerprint keeps the downstream
+    // billing release assertion without reopening an active approval.
+    await alignConflictSheetAsLegacyApproval(subject.org.openDepartmentId)
 
     // RUN 2 — the release. There is no release service: the run's SNAPSHOT re-reads the open
     // items, the resolved one drops out, and the lines price. That is the whole story, and it is
@@ -224,14 +229,15 @@ describe('PD-673 WS-C3 · an open segment_conflict holds the billing lines, and 
     // nothing in the payroll tables» — would stop holding.
     const before = await payrollRowHash()
     const { subject } = await seedBillableDay()
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
     await openConflictFor(
       subject.org.legalEntityId,
       subject.person.id,
       subject.org.openDepartmentId,
       subject.org.siteId,
     )
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
-    await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    await alignConflictSheetAsLegacyApproval(subject.org.openDepartmentId)
     await createBillingRunService().start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
       writeCtx(),

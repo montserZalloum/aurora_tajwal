@@ -259,6 +259,8 @@ export const classificationRunRowSchema = z.strictObject({
    * `NOT NULL DEFAULT 0` non-negative column.
    */
   locked_skipped: z.int().nonnegative(),
+  /** Rows whose completed client-final attendance was preserved by this system run. */
+  client_final_skipped: z.int().nonnegative(),
 })
 export type ClassificationRunRow = z.infer<typeof classificationRunRowSchema>
 

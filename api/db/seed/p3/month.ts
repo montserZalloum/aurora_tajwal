@@ -212,6 +212,7 @@ type ContractRow = {
   siteId: string
   departmentId: string | null
   attendanceType: string
+  overtimeEligible: boolean
   effectiveFrom: string
   effectiveTo: string | null
   fingerprintExempt: boolean
@@ -236,12 +237,14 @@ async function loadContracts(): Promise<ContractRow[]> {
     site_id: string
     department_id: string | null
     attendance_type: string
+    overtime_eligible: boolean
     effective_from: string
     effective_to: string | null
     fingerprint_exempt: boolean
     is_primary: boolean
   }>(
     `SELECT ec.id, ec.person_id, ec.site_id, ec.department_id, ec.attendance_type,
+            ec.overtime_eligible,
             ec.effective_from::text, ec.effective_to::text, p.fingerprint_exempt, ec.is_primary
        FROM employment_contract ec
        JOIN person p ON p.id = ec.person_id
@@ -261,6 +264,7 @@ async function loadContracts(): Promise<ContractRow[]> {
     siteId: r.site_id,
     departmentId: r.department_id,
     attendanceType: r.attendance_type,
+    overtimeEligible: r.overtime_eligible,
     effectiveFrom: r.effective_from,
     effectiveTo: r.effective_to,
     fingerprintExempt: r.fingerprint_exempt,
@@ -844,7 +848,13 @@ export async function loadAttendanceMonth(): Promise<void> {
   ): void {
     const startHour = night ? 18 : 7
     const startMinute = Math.round((rnd() - 0.5) * 2 * DAY_START_JITTER_MIN)
-    const durationSeconds = Math.max(1800, baseSeconds + Math.round((rnd() - 0.5) * 1200))
+    const jitterSeconds = Math.round((rnd() - 0.5) * 1200)
+    // A non-eligible contract cannot receive an overtime premium. Keep generated regular
+    // shifts at or below their roster instead of inventing a few seconds of unauthorised OT.
+    const durationSeconds = Math.max(
+      1800,
+      baseSeconds + (contract.overtimeEligible ? jitterSeconds : Math.min(jitterSeconds, 0)),
+    )
     const inAt = ammanInstant(date, startHour, startMinute)
     const outAt = addSeconds(inAt, durationSeconds)
 
@@ -918,7 +928,11 @@ export async function loadAttendanceMonth(): Promise<void> {
    *  nothing was imported, so nothing backs it. */
   function pushManual(contract: ContractRow, date: string, rosterSeconds: number | null, rnd: () => number): void {
     const baseSeconds = rosterSeconds ?? DEFAULT_SHIFT_SECONDS[contract.attendanceType] ?? 8 * 3600
-    const durationSeconds = Math.max(1800, baseSeconds + Math.round((rnd() - 0.5) * 900))
+    const jitterSeconds = Math.round((rnd() - 0.5) * 900)
+    const durationSeconds = Math.max(
+      1800,
+      baseSeconds + (contract.overtimeEligible ? jitterSeconds : Math.min(jitterSeconds, 0)),
+    )
     const startMinute = Math.round((rnd() - 0.5) * 30)
     const manualInAt = ammanInstant(date, 7, startMinute)
     const manualOutAt = addSeconds(manualInAt, durationSeconds)
@@ -1017,6 +1031,7 @@ export async function loadAttendanceMonth(): Promise<void> {
         // neither of those two can produce one.
         badge &&
         !contract.fingerprintExempt &&
+        contract.overtimeEligible &&
         !pastDarkCutoff(badge, date) &&
         rnd() < P_WORKED_ON_REST_DAY
       ) {

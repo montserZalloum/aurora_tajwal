@@ -10,6 +10,7 @@ import {
   type SubjectFlag,
 } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
+import { drainClassificationRequestsForDailySheet } from '../../operations/classification/index.js'
 import { withTransaction, type Tx } from '../../platform/db/tx.js'
 import { approveDailySheetBatchMember, assertStationAuthorization } from './approval.service.js'
 import { loadDepartmentSubjectContext, loadStationById } from './chain.service.js'
@@ -217,6 +218,21 @@ async function batchDailySheets(
   input: BatchInput,
   actor: ActorContext,
 ): Promise<BatchResponse> {
+  const pendingTargets = await appPool().query<{ department_id: string; sheet_date: string }>(
+    `SELECT DISTINCT ds.department_id, ds.sheet_date::text AS sheet_date
+       FROM approval_instance ai
+       JOIN daily_sheet ds ON ds.id = ai.daily_sheet_id AND ds.legal_entity_id = ai.legal_entity_id
+      WHERE ai.legal_entity_id = $1 AND ai.current_station_id = $2
+        AND ai.state IN ('at_station', 'returned') AND ds.department_id = $3
+        AND ds.sheet_date >= $4::date AND ds.sheet_date <= $5::date
+      ORDER BY ds.sheet_date::text`,
+    [actor.legalEntityId, stationId, input.scope.department_id, input.scope.date_from, input.scope.date_to],
+  )
+  for (const target of pendingTargets.rows) await drainClassificationRequestsForDailySheet({
+    legalEntityId: actor.legalEntityId,
+    departmentId: target.department_id,
+    date: target.sheet_date,
+  })
   return withTransaction(async (tx) => {
     const { rows: candidateRows } = await tx.query<DailySheetBatchRow>(
       `SELECT ds.id AS daily_sheet_id, ar.id AS attendance_record_id, ar.person_id,

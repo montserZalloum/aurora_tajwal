@@ -39,6 +39,7 @@ import {
   type QueueItemWrite,
   type SuggestedSegmentsForDay,
 } from '../../operations/attendance/index.js'
+import { drainClassificationRequestsForDailySheet } from '../../operations/classification/index.js'
 import { rosterDays, suggestedSeconds } from '../../operations/rostering/index.js'
 // PD-673 R9: the offline slice's own exempt signal. The SAME batched predicate T-9's print
 // reads (`daily-sheet.service.ts:597-610`) and the grid reads (`grid.service.ts:209`), reached
@@ -1051,6 +1052,25 @@ async function processSheetSign(
   device: DeviceInfo,
   ctx: WriteContext,
 ): Promise<SyncOutboxResult> {
+  // Match the online signer: pending classification must be materialized before readiness
+  // evaluates this day. Validate the device slice and department first so an invalid offline
+  // command cannot drain work for a target it was not issued to address.
+  await inTransaction(async (tx) => {
+    await selectIssuedSlice(tx, command.reference_slice_id, device.id, device.legalEntityId)
+    const { rows: departmentRows } = await tx.query<{ id: string }>(
+      'SELECT id FROM department WHERE id = $1 AND legal_entity_id = $2',
+      [command.department_id, device.legalEntityId],
+    )
+    if (!departmentRows[0]) {
+      throw new SyncCommandRejected(`department ${command.department_id} does not exist`)
+    }
+  })
+  await drainClassificationRequestsForDailySheet({
+    legalEntityId: device.legalEntityId,
+    departmentId: command.department_id,
+    date: command.sheet_date,
+  })
+
   return inTransaction(async (tx) => {
     // The slice is a CLAIM the server checks the SAME way for every command kind
     // (`processManualEntry`/`processAdjustment`'s own `selectIssuedSlice`): an unknown

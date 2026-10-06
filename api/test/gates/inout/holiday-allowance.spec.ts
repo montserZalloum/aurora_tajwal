@@ -105,9 +105,11 @@ describe('PD-673 · the unworked-holiday allowance needs no attendance record (o
     // spec caused (the same two steps `p7/run-classification-gate.spec.ts` uses).
     await ownerPool().query(
       `INSERT INTO rostering_refresh_consumption (employment_contract_id, period, consumer, consumed_generation)
-       SELECT employment_contract_id, period, 'classification', generation
+        SELECT employment_contract_id, period, 'classification', generation
          FROM rostering_projection_refresh_queue
-        WHERE employment_contract_id = $1 AND period = $2`,
+        WHERE employment_contract_id = $1 AND period = $2
+       ON CONFLICT (employment_contract_id, period, consumer) DO UPDATE
+         SET consumed_generation = EXCLUDED.consumed_generation`,
       [month.contract.id, PERIOD],
     )
 

@@ -9,6 +9,7 @@ import { createEscalationJob } from '../../../src/surfaces/workflow/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
 import type { RoleCode } from '../../authz/matrix.js'
+import { prepareAttendanceForApprovalFixture } from '../../workflow/approval-routing/fixtures.js'
 
 /**
  * Re-pinned by PD-652: attendance SLA state belongs to the daily-sheet instance and
@@ -67,6 +68,11 @@ async function seedInstanceAtFirstStation(
     departmentId: org.openDepartmentId,
     siteId: org.siteId,
     sheetDate: '2026-05-05',
+  })
+  await prepareAttendanceForApprovalFixture({
+    contractIds: [contract.id],
+    periods: ['2026-05'],
+    legalEntityId: org.legalEntityId,
   })
 
   const preparer = await seedStationActor(app, {

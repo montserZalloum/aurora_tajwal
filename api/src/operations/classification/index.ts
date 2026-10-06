@@ -826,6 +826,7 @@ export {
   handleClassificationRunJob,
   registerClassificationRunJob,
 } from './run.job.js'
+export { drainClassificationRequests, drainClassificationRequestsForDailySheet } from './request-drain.js'
 export type { ClassificationRunJobData } from './run.job.js'
 
 /**

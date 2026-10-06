@@ -10,6 +10,7 @@ import {
 } from '../../fixtures/p7/engine-world.js'
 import { ownerPool } from '../../setup.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { seedLegacyApprovedMissingClassification } from '../../fixtures/approval/legacy-approved.js'
 
 /**
  * PD-543 — a billing run's classification readiness gate.
@@ -34,8 +35,9 @@ async function world(n: number, days: readonly Day[], completeApproval = true) {
     contract: subject.contract,
     days: days.map((day) => ({ date: day.date, payableSeconds: 8 * HOUR })),
   })
-  const classified = records.filter((_, index) => days[index]!.classified)
-  await seedDayClassificationRows(classified.map((record) => ({
+  // First create a ready day and complete its real approval. Cases marked unclassified below
+  // are then restored as explicitly legacy approved gaps through ownerPool.
+  await seedDayClassificationRows(records.map((record) => ({
     id: `DC-PD543-${n}-${record.entryDate}`,
     attendanceRecordId: record.id,
     employmentContractId: subject.contract.id,
@@ -55,6 +57,8 @@ async function world(n: number, days: readonly Day[], completeApproval = true) {
   })))
   if (completeApproval) {
     await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    const legacyMissing = records.filter((_, index) => !days[index]!.classified)
+    await seedLegacyApprovedMissingClassification(legacyMissing.map(({ id }) => id))
   }
   const run = () => createBillingRunService().start(
     { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },

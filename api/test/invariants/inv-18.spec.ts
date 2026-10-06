@@ -349,7 +349,7 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
       expect(stillThere, 'the punch is quarantined, never deleted (INV-10)').toHaveLength(1)
     })
 
-    it('an ambiguous badge (two live identifiers, two different people) would quarantine rather than pick one, and would mint no third person', async () => {
+    it('a device badge takes precedence over a site-wide BioTime id, and mints no third person', async () => {
       const badge = '1808041'
       const { biotimePersonId, clientBadgePersonId } = await seedAmbiguousIdentifiers(
         world.siteId,
@@ -371,12 +371,13 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
       const service = createResolutionService()
       const resolution = await service.resolve(punchRow, '2026-08-10')
 
-      expect(resolution.resolution_status).toBe('quarantined')
-      expect(resolution.resolution_reason).toBe('ambiguous_badge')
+      // PD-686/687: the BioTime row is site-wide, while the client badge is an explicit
+      // device exception. The selected device tier wins; this is not a same-tier ambiguity.
+      expect(resolution.resolution_status).toBe('resolved')
       expect(
         resolution.person_id,
-        'many candidates resolve to nobody — never a tiebreak onto either one',
-      ).toBeNull()
+        'the device-specific client badge overrides the site-wide BioTime row',
+      ).toBe(clientBadgePersonId)
 
       expect(await countPersons(), 'an ambiguous badge must not mint a third person either').toBe(
         personsBefore,
@@ -387,8 +388,7 @@ describe('INV-18 · an unknown or ambiguous badge is quarantined, and never beco
       )
       expect(stillThere, 'the punch is quarantined, never deleted (INV-10)').toHaveLength(1)
 
-      // Named once, for the record: neither of the two candidates was picked either.
-      expect([biotimePersonId, clientBadgePersonId]).not.toContain(resolution.person_id)
+      expect(resolution.person_id).not.toBe(biotimePersonId)
     })
   })
 

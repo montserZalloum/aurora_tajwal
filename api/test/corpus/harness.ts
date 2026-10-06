@@ -39,6 +39,7 @@ import { ownerPool } from '../setup.js'
 import { legalCoverHoursFor } from './cover-hours.js'
 import { columnLineTypes, columnMeasure, corpusProfileFor, leaveColumnKindOf } from './profiles.js'
 import { completeDepartmentDaysFixture } from '../fixtures/approval/complete-sheets.js'
+import { seedLegacyCompletedApproval } from '../fixtures/approval/legacy-approved.js'
 
 type DecValue = InstanceType<typeof Dec>
 
@@ -1607,7 +1608,30 @@ export async function runUnit(unit: CorpusUnit, context: LoadedInputs): Promise<
   const classifier = createClassificationRunner()
   for (const period of approvalPeriods) {
     await classifier.run({ scope: 'department', ref: context.departmentId, period }, ctx)
-    await completeDepartmentDaysFixture({ departmentId: context.departmentId, yearMonth: period })
+    // 05/shutdown's May 10 record set intentionally carries an over-24-hour person-day
+    // review. The live readiness gate must not sign it; preserve the corpus's downstream
+    // payroll/shutdown witness as explicit legacy approved data through ownerPool.
+    const legacyShutdownDate = unit.ref === '05/shutdown' && period === '2026-05'
+      ? '2026-05-10'
+      : null
+    await completeDepartmentDaysFixture({
+      departmentId: context.departmentId,
+      yearMonth: period,
+      // Corpus attendance comes from its declared day grid; do not infer a worked day
+      // from roster coverage when a source cell is blank.
+      materializeMissingAttendance: false,
+      ...(legacyShutdownDate ? { unsignedDates: [legacyShutdownDate] } : {}),
+    })
+    if (legacyShutdownDate) {
+      const { rows: sheets } = await ownerPool().query<{ id: string }>(
+        `SELECT id FROM daily_sheet
+          WHERE department_id = $1 AND sheet_date = $2::date`,
+        [context.departmentId, legacyShutdownDate],
+      )
+      const dailySheetId = sheets[0]?.id
+      if (!dailySheetId) throw new Error(`05/shutdown legacy witness has no daily sheet for ${legacyShutdownDate}`)
+      await seedLegacyCompletedApproval(dailySheetId)
+    }
   }
   let started: { run_id: string }
   try {

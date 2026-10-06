@@ -22,6 +22,7 @@ import { createDailySheetService } from './index.js'
 import { writeContextFrom } from './sync-support.js'
 import { readUnsignedSheetDays } from './unsigned-sheet-days.service.js'
 import { readDailySheetReadiness } from '../../operations/attendance/index.js'
+import { drainClassificationRequestsForDailySheet } from '../../operations/classification/index.js'
 
 /**
  * `GET /api/daily-sheets`, `GET /api/daily-sheets/{id}/print`, `POST /api/daily-sheets/{id}/sign`
@@ -43,7 +44,16 @@ export class DailySheetsController {
     @Query(zodBody(dailySheetReadinessQuerySchema)) query: DailySheetReadinessQuery,
     @Req() req: HttpRequest,
   ): Promise<DailySheetReadinessResponse> {
-    return readDailySheetReadiness(requestScope(req), query)
+    const scope = requestScope(req)
+    // Validate the caller's department scope before the readiness endpoint causes
+    // classification work to run. The second read returns the refreshed result.
+    await readDailySheetReadiness(scope, query)
+    await drainClassificationRequestsForDailySheet({
+      legalEntityId: scope.principal.legalEntityId,
+      departmentId: query.department_id,
+      date: query.date,
+    })
+    return readDailySheetReadiness(scope, query)
   }
 
   @RequirePermission('attendance.attendance_record.manage')

@@ -4,6 +4,7 @@ import { findFrozenPeriods } from '../../../platform/periods/frozen-periods.js'
 import { raiseQueueItems } from '../cleaning/review-queue-writer.js'
 import { resolveSettledAttributionAmbiguousItems } from '../queues/attribution-queue-reconciliation.js'
 import { upsertAttributedRecord } from './record-upsert.js'
+import { isClientFinalAttendanceDay } from '../../../kernel/approval/index.js'
 import { createPayableService } from './payable.service.js'
 import { withAttendanceSheetChangeBatch } from './sheet-change-hooks.js'
 import { legalEntityCodeById, openQueueItemId, queueItemSlaFor } from './records-support.js'
@@ -30,6 +31,7 @@ type PairRow = {
   entryDate: string
   workCode: string | null
   legalEntityId: string
+  employmentContractId: string | null
 }
 
 async function loadPair(tx: Tx, pairId: string): Promise<PairRow> {
@@ -40,9 +42,10 @@ async function loadPair(tx: Tx, pairId: string): Promise<PairRow> {
     entry_date: string
     work_code: string | null
     legal_entity_id: string
+    employment_contract_id: string | null
   }>(
     `SELECT pp.id, pp.person_id, pp.in_at::text AS in_at, pp.entry_date::text AS entry_date,
-            pe.work_code, pp.legal_entity_id
+            pe.work_code, pp.legal_entity_id, pp.employment_contract_id
        FROM punch_pair pp
        LEFT JOIN punch_event pe
          ON pe.id = pp.in_event_id AND pe.punched_at = pp.in_event_punched_at
@@ -58,6 +61,7 @@ async function loadPair(tx: Tx, pairId: string): Promise<PairRow> {
     entryDate: row.entry_date,
     workCode: row.work_code,
     legalEntityId: row.legal_entity_id,
+    employmentContractId: row.employment_contract_id,
   }
 }
 
@@ -264,6 +268,36 @@ async function attribute(
   contract: ContractRow,
   step: 'work_code' | 'roster_window' | 'sole_active_contract',
 ): Promise<AttributionOutcome> {
+  // Badge reprocessing and repeat imports can try to move a pair away from its prior
+  // contract. Preserve a final source day too; guarding only the new target would still
+  // rewrite the old signed attendance row during reattribution.
+  if (pair.employmentContractId !== null) {
+    const { rows: oldContractRows } = await tx.query<{ department_id: string | null }>(
+      `SELECT department_id FROM employment_contract
+        WHERE id = $1 AND legal_entity_id = $2`,
+      [pair.employmentContractId, pair.legalEntityId],
+    )
+    const oldDepartmentId = oldContractRows[0]?.department_id ?? null
+    if (oldDepartmentId && await isClientFinalAttendanceDay(tx, {
+      legalEntityId: pair.legalEntityId,
+      departmentId: oldDepartmentId,
+      date: pair.entryDate,
+    })) {
+      const { rows: sheetRows } = await tx.query<{ id: string }>(
+        `SELECT id FROM daily_sheet
+          WHERE legal_entity_id = $1 AND department_id = $2 AND sheet_date = $3::date
+          ORDER BY id LIMIT 1`,
+        [pair.legalEntityId, oldDepartmentId, pair.entryDate],
+      )
+      return {
+        outcome: 'client_final',
+        employment_contract_id: pair.employmentContractId,
+        entry_date: pair.entryDate,
+        department_id: oldDepartmentId,
+        daily_sheet_id: sheetRows[0]?.id ?? '',
+      }
+    }
+  }
   // RE-012 + classification freshness (30 Sep 2026): refuse the WRITE, not the resolution —
   // the chain above already answered whose day this is; a frozen month means the answer is
   // never persisted. `pairId`'s punch stays exactly as `resolveBatch` left
@@ -277,6 +311,25 @@ async function attribute(
       entry_date: pair.entryDate,
       department_id: frozen.departmentId,
       year_month: frozen.yearMonth,
+    }
+  }
+  if (contract.departmentId !== null && await isClientFinalAttendanceDay(tx, {
+    legalEntityId: contract.legalEntityId,
+    departmentId: contract.departmentId,
+    date: pair.entryDate,
+  })) {
+    const { rows: sheetRows } = await tx.query<{ id: string }>(
+      `SELECT id FROM daily_sheet
+        WHERE legal_entity_id = $1 AND department_id = $2 AND sheet_date = $3::date
+        ORDER BY id LIMIT 1`,
+      [contract.legalEntityId, contract.departmentId, pair.entryDate],
+    )
+    return {
+      outcome: 'client_final',
+      employment_contract_id: contract.id,
+      entry_date: pair.entryDate,
+      department_id: contract.departmentId,
+      daily_sheet_id: sheetRows[0]?.id ?? '',
     }
   }
   const { recordId, previousRecordId } = await upsertAttributedRecord(tx, pairId, {

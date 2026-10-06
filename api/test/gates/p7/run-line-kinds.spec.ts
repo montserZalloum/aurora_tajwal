@@ -21,6 +21,7 @@ import {
 import { insertRow, seedDocumentsWorld, writeContext } from '../../fixtures/p7/documents-world.js'
 import { ownerPool } from '../../setup.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { seedLegacyApprovedMissingClassification } from '../../fixtures/approval/legacy-approved.js'
 
 /**
  * `api/test/gates/p7/run-line-kinds.spec.ts` — gate.md rows 15, 18 and 19;
@@ -191,7 +192,7 @@ async function insertRestEntitlement(payslipId: string, seconds: number): Promis
 
 describe('P7-T09 · billing run line kinds and re-run safety', () => {
   it('selects approved records only, and refuses a run over an approved record with no classification (PD-543)', async () => {
-    const { subject, record } = await seededDay({ n: 101, withClassification: false, completeApproval: false })
+    const { subject, record } = await seededDay({ n: 101, withClassification: true, completeApproval: false })
     const service = createBillingRunService()
     const first = await service.start(
       { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },
@@ -203,6 +204,9 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     expect(incomplete.approval_incomplete_by_reason).toMatchObject({ no_chain: 1 })
 
     await completeDepartmentDaysFixture({ departmentId: subject.org.openDepartmentId, yearMonth: PERIOD })
+    // Simulate a pre-gate approved-but-unclassified record through ownerPool. A live sign now
+    // requires this classification to exist before the client can approve the sheet.
+    await seedLegacyApprovedMissingClassification([record.id])
     await expect(
       service.start(
         { scope: { commercial_contract_id: subject.org.commercialContractId }, period: PERIOD },

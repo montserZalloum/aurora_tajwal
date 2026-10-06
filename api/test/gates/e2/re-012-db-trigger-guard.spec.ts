@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { defaultLegalEntityId, seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
+import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture as seedAttendanceRecordFixtureRaw } from '../../fixtures/p3/index.js'
 import { P5_PERIOD_MAY, seedAccountingPeriodFixture } from '../../fixtures/p5/index.js'
 import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-sheets.js'
+import { prepareAttendanceForApprovalFixture } from '../../workflow/approval-routing/fixtures.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -218,13 +220,34 @@ describe('attendance_record_closed_period_guard (RE-012/PD-565, migration 0724)'
   })
 
   it('completes a proposed-period workflow on its instance without changing attendance source version', async () => {
-    const proposed = await seedWorld(111, 'proposed')
+    // The attendance row is a normal rostered day, so this case exercises approval during a
+    // proposed period without asking the T-2 service to accept out-of-roster work after the
+    // period has entered close proposal.
+    const proposed = await seedWorld(111, 'open')
+    await seedRosterCoverFixture({
+      contractIds: [proposed.contract.id],
+      period: P5_PERIOD_MAY,
+      hours: 8,
+      restWeekdays: [],
+    })
     const proposedRecord = await seedAttendanceRecordFixture({
       employmentContractId: proposed.contract.id,
       departmentId: proposed.contract.departmentId!,
       entryDate: CLOSED_ENTRY_DATE,
       deviceSeconds: 28800,
       payableSeconds: 0,
+    })
+    // Classification is a derived attendance fact. Prepare it while the period is open;
+    // migration 0724 correctly refuses a new classification write after proposal.
+    await prepareAttendanceForApprovalFixture({
+      contractIds: [proposed.contract.id],
+      periods: [P5_PERIOD_MAY],
+      legalEntityId: proposed.org.legalEntityId,
+    })
+    await seedAccountingPeriodFixture({
+      departmentId: proposed.org.openDepartmentId,
+      yearMonth: P5_PERIOD_MAY,
+      status: 'proposed',
     })
     const { rows: before } = await ownerPool().query<{ version: number }>(
       'SELECT version FROM attendance_record WHERE id = $1', [proposedRecord.id],

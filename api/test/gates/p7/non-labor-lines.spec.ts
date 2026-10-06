@@ -129,7 +129,9 @@ describe('non-labor-lines — one usage, one line, its own invoice row (gate.md:
 
   it('a kind added to the lookup needs no code (the lookup, not an enum)', async () => {
     const world = await seedDocumentsWorld()
-    const newKindId = nextDocId('NKND')
+    // `seedLookupsFixture` already owns NKND1/NKND2; use an independent fixture namespace
+    // so this lookup extension remains isolated and deterministic.
+    const newKindId = nextDocId('NKNEW')
     await insertRow('non_labor_kind', {
       id: newKindId,
       code: 'SCAFFOLD',

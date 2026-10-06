@@ -1,4 +1,5 @@
 import { ulid } from 'ulid'
+import { assertAttendanceDayNotClientFinal } from '../../../kernel/approval/index.js'
 import {
   DOMAIN_ERROR_CODES,
   DomainError,
@@ -321,6 +322,11 @@ export async function applyOfflineManualEntry(
     const contract = await selectContract(tx, input.contract_id, offline.legalEntityId)
     // RE-012/PD-565: refused up front, before any write.
     await assertPeriodOpenForDepartmentDay(tx, contract.departmentId, input.entry_date)
+    if (contract.departmentId) await assertAttendanceDayNotClientFinal(tx, {
+      legalEntityId: offline.legalEntityId,
+      departmentId: contract.departmentId,
+      date: input.entry_date,
+    })
 
     let punchPairId: string | null = null
     let deviceSeconds: number
@@ -770,6 +776,15 @@ export async function applyOfflineAdjustment(
     if (!before) throw new Error(`applyOfflineAdjustment: attendance_record ${recordId} does not exist`)
     // RE-012/PD-565: refused up front, before any write.
     await assertPeriodOpenForContractDay(tx, before.employment_contract_id, before.entry_date)
+    const { rows: departmentRows } = await tx.query<{ department_id: string | null }>(
+      'SELECT department_id FROM employment_contract WHERE id = $1 AND legal_entity_id = $2',
+      [before.employment_contract_id, offline.legalEntityId],
+    )
+    if (departmentRows[0]?.department_id) await assertAttendanceDayNotClientFinal(tx, {
+      legalEntityId: offline.legalEntityId,
+      departmentId: departmentRows[0].department_id!,
+      date: before.entry_date,
+    })
 
     const composed = composeFromTo(before.entry_date, input.in_at, input.out_at)
     const reuseExistingPair = before.punch_pair_id !== null && before.in_event_id === null

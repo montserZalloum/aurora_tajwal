@@ -25,6 +25,7 @@ import {
   type ReviewQueueListTotals,
 } from '@tajwal/contracts'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
+import { assertAttendanceDayNotClientFinal } from '../../../kernel/approval/index.js'
 import { liveCrossContractOverlap } from '../cross-contract-overlap-live.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
@@ -258,6 +259,12 @@ export class PgQueueService implements QueueService {
       // whoever clicked last — never raised by Postgres, so it can only be caught here.
       assertQueueItemStatusAdmits('resolve', before)
       await assertQueueItemPeriodOpen(tx, before)
+      const protectedDate = stringField(before.subject_ref, 'entry_date') ?? stringField(before.evidence, 'entry_date')
+      if (before.department_id && protectedDate) await assertAttendanceDayNotClientFinal(tx, {
+        legalEntityId: before.legal_entity_id,
+        departmentId: before.department_id,
+        date: protectedDate,
+      })
 
       if (before.kind === 'cross_contract_overlap') {
         const personId = before.subject_ref['person_id']

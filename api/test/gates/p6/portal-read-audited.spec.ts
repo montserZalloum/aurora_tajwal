@@ -5,7 +5,7 @@ import { seedRosterCoverFixture } from '../../fixtures/p2/index.js'
 import { seedAttendanceRecordFixture } from '../../fixtures/p3/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
-import { seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
+import { prepareAttendanceForApprovalFixture, seedRoutingWorld } from '../../workflow/approval-routing/fixtures.js'
 
 /** Re-pinned by PD-650/PD-653: portal reads enumerate sheet instances and worker rows. */
 
@@ -34,6 +34,7 @@ describe('gates/p6 · client portal reads the daily-sheet path without writing r
   it('daily and monthly reads return submitted sheets plus worker rows and write no read audit', async () => {
     const world = await seedRoutingWorld(app, DATES, { clientFinal: true })
     const recordIds = new Map(world.records.map((record) => [record.entryDate, [record.id]]))
+    const addedContractIds: string[] = []
 
     for (let personNumber = 2; personNumber <= 12; personNumber += 1) {
       const person = await seedPersonFixture({ n: 98_000 + personNumber, nameAr: `موظف البوابة ${personNumber}` })
@@ -43,6 +44,7 @@ describe('gates/p6 · client portal reads the daily-sheet path without writing r
         siteId: world.org.siteId,
         departmentId: world.org.openDepartmentId,
       })
+      addedContractIds.push(contract.id)
       await seedRosterCoverFixture({ contractIds: [contract.id], period: PERIOD, hours: 8, restWeekdays: [] })
       for (const entryDate of DATES) {
         const record = await seedAttendanceRecordFixture({
@@ -55,6 +57,12 @@ describe('gates/p6 · client portal reads the daily-sheet path without writing r
         recordIds.get(entryDate)!.push(record.id)
       }
     }
+
+    await prepareAttendanceForApprovalFixture({
+      contractIds: [world.contract.id, ...addedContractIds],
+      periods: [PERIOD],
+      legalEntityId: world.org.legalEntityId,
+    })
 
     for (const sheet of world.sheets) {
       const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({

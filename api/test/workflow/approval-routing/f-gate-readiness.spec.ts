@@ -5,7 +5,7 @@ import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
-import { seedDailySheetFixture } from '../../fixtures/p3/index.js'
+import { seedDailySheetFixture, seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
 import { seedRoutingWorld } from './fixtures.js'
 
 const CLASSIFICATION_CONTEXT = {
@@ -59,6 +59,58 @@ describe('F · daily-sheet readiness gate', () => {
     const ready = await world.preparer.agent.get(readinessUrl)
     expect(ready.status, ready.text).toBe(200)
     expect(ready.body).toMatchObject({ ready: true, blockers: [] })
+
+    const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(signed.status, signed.text).toBe(200)
+  })
+
+  it('reclassifies a corrected T-2 cell synchronously before the preparer signs', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { n: 83 })
+    const sheet = world.sheets[0]!
+    const record = world.records[0]!
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'GATE_SYNC_CLASSIFY' })
+    const editor = await seedStationActor(app, {
+      roleCode: 'data_entry',
+      scopes: [
+        { kind: 'legal_entity', ref: world.org.legalEntityId },
+        { kind: 'department', ref: world.org.openDepartmentId },
+      ],
+      permissions: ['attendance.adjustment.create', 'attendance.attendance_record.manage'],
+    })
+    const { rows: versions } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM attendance_record WHERE id = $1', [record.id],
+    )
+
+    const edited = await editor.agent.put(`/api/attendance/${record.id}/segments`).send({
+      segments: [{ in_at: '09:00', out_at: '17:00' }],
+      reason_code_id: reasonCodeId,
+      note: null,
+      expected_version: versions[0]!.version,
+    })
+    expect(edited.status, edited.text).toBe(200)
+
+    const readiness = await world.preparer.agent.get('/api/daily-sheets/readiness').query({
+      department_id: world.org.openDepartmentId,
+      date: sheet.entryDate,
+    })
+    expect(readiness.status, readiness.text).toBe(200)
+    expect(readiness.body).toMatchObject({ ready: true, blockers: [] })
+    const { rows: pending } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM classification_request
+        WHERE legal_entity_id = $1 AND scope_ref IN ($2, $3) AND period = '2026-09'
+          AND status = 'pending'`,
+      [world.org.legalEntityId, world.org.openDepartmentId, record.id],
+    )
+    expect(pending).toEqual([{ count: 0 }])
+    const { rows: completedRuns } = await ownerPool().query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM classification_run
+        WHERE legal_entity_id = $1 AND trigger_kind = 'attendance_change'
+          AND scope_kind = 'record' AND scope_ref = $2 AND status = 'complete'`,
+      [world.org.legalEntityId, record.id],
+    )
+    expect(completedRuns[0]?.count).toBeGreaterThan(0)
 
     const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
       signed_by: null, note: null, route: [world.final.id],
@@ -130,9 +182,83 @@ describe('F · daily-sheet readiness gate', () => {
 
   })
 
+  it('drains a pending day classification before readiness and sign', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01'])
+    const sheet = world.sheets[0]!
+    const requestId = ulid()
+    await ownerPool().query(
+      `INSERT INTO classification_request
+         (id, legal_entity_id, scope_kind, scope_ref, period, source_kind, source_kinds,
+          source_ref, source_refs)
+       VALUES ($1, $2, 'department', $3, '2026-09', 'manual', ARRAY['manual']::text[], $4, ARRAY[$4]::text[])`,
+      [requestId, world.org.legalEntityId, world.org.openDepartmentId, `readiness-${requestId}`],
+    )
+
+    const readiness = await world.preparer.agent.get('/api/daily-sheets/readiness').query({
+      department_id: world.org.openDepartmentId,
+      date: sheet.entryDate,
+    })
+    expect(readiness.status, readiness.text).toBe(200)
+    expect(readiness.body).toMatchObject({ ready: true, blockers: [] })
+    const { rows: requests } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM classification_request WHERE id = $1', [requestId],
+    )
+    expect(requests).toEqual([{ status: 'complete' }])
+
+    const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(signed.status, signed.text).toBe(200)
+  })
+
+  it('drains a pending day classification in the sign request itself', async () => {
+    const world = await seedRoutingWorld(app, ['2026-09-01'], { n: 84 })
+    const sheet = world.sheets[0]!
+    const requestId = ulid()
+    await ownerPool().query(
+      `INSERT INTO classification_request
+         (id, legal_entity_id, scope_kind, scope_ref, period, source_kind, source_kinds,
+          source_ref, source_refs)
+       VALUES ($1, $2, 'department', $3, '2026-09', 'manual', ARRAY['manual']::text[], $4, ARRAY[$4]::text[])`,
+      [requestId, world.org.legalEntityId, world.org.openDepartmentId, `sign-readiness-${requestId}`],
+    )
+
+    const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
+      signed_by: null, note: null, route: [world.final.id],
+    })
+    expect(signed.status, signed.text).toBe(200)
+    const { rows: requests } = await ownerPool().query<{ status: string }>(
+      'SELECT status FROM classification_request WHERE id = $1', [requestId],
+    )
+    expect(requests).toEqual([{ status: 'complete' }])
+  })
+
   it('allows a ready client approval and keeps final attendance immutable', async () => {
     const world = await seedRoutingWorld(app, ['2026-09-01'], { clientFinal: true })
     const sheet = world.sheets[0]!
+    const editor = await seedStationActor(app, {
+      roleCode: 'data_entry',
+      scopes: [
+        { kind: 'legal_entity', ref: world.org.legalEntityId },
+        { kind: 'department', ref: world.org.openDepartmentId },
+      ],
+      permissions: ['attendance.adjustment.create', 'attendance.attendance_record.manage'],
+    })
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'GATE_AFTER_CLIENT' })
+    const pasteBeforeApproval = await editor.agent.post('/api/attendance/paste').send({
+      department: world.org.openDepartmentId,
+      period: '2026-09',
+      anchor: { employment_contract_id: world.contract.id, day: Number(sheet.entryDate.slice(-2)) },
+      block: [['09:00-17:00']],
+      exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(pasteBeforeApproval.status, pasteBeforeApproval.text).toBe(200)
+    expect(pasteBeforeApproval.body.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ date: sheet.entryDate, status: 'change' }),
+    ]))
+
     const signed = await world.preparer.agent.post(`/api/daily-sheets/${sheet.id}/sign`).send({
       signed_by: null, note: null, route: [world.final.id],
     })
@@ -152,12 +278,14 @@ describe('F · daily-sheet readiness gate', () => {
     expect(finalState[0]?.state).toBe('completed')
     expect(finalState[0]?.status).toBe('supervisor_signed')
 
-    const editor = await seedStationActor(app, {
-      roleCode: 'data_entry',
-      scopes: [{ kind: 'department', ref: world.org.openDepartmentId }],
-      permissions: ['attendance.adjustment.create'],
+    const applyAfterApproval = await editor.agent.post(`/api/attendance/paste/${pasteBeforeApproval.body.diff_id}/apply`).send({
+      reason_code_id: reasonCodeId,
+      note: null,
+      expected_change_count: 1,
     })
-    const reasonCodeId = await seedReasonCode({ domain: 'attendance_correction', code: 'GATE_AFTER_CLIENT' })
+    expect(applyAfterApproval.status).toBe(409)
+    expect(applyAfterApproval.body.code).toBe('DailySheetImmutable')
+
     const { rows: versionRows } = await ownerPool().query<{ version: number }>(
       'SELECT version FROM attendance_record WHERE id = $1', [world.records[0]!.id],
     )
@@ -169,6 +297,68 @@ describe('F · daily-sheet readiness gate', () => {
     })
     expect(mutation.status, mutation.text).toBe(409)
     expect(mutation.body.code).toBe('DailySheetImmutable')
+
+    const manualEntry = await editor.agent.post('/api/attendance/manual').send({
+      contract_id: world.contract.id,
+      entry_date: sheet.entryDate,
+      segments: [{ in_at: '08:00', out_at: '17:00' }],
+      reason_code_id: reasonCodeId,
+    })
+    expect(manualEntry.status).toBe(409)
+    expect(manualEntry.body.code).toBe('DailySheetImmutable')
+
+    const acceptance = await editor.agent.post(`/api/attendance/${world.records[0]!.id}/accept-out-of-roster`).send({
+      reason_code_id: null,
+      note: null,
+    })
+    expect(acceptance.status).toBe(409)
+    expect(acceptance.body.code).toBe('DailySheetImmutable')
+
+    const paste = await editor.agent.post('/api/attendance/paste').send({
+      department: world.org.openDepartmentId,
+      period: '2026-09',
+      anchor: { employment_contract_id: world.contract.id, day: Number(sheet.entryDate.slice(-2)) },
+      block: [['09:00-17:00']],
+      exceptions_only: false,
+      reason_code_id: reasonCodeId,
+      note: null,
+    })
+    expect(paste.status, paste.text).toBe(200)
+    expect(paste.body.rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        date: sheet.entryDate,
+        status: 'invalid',
+        refusal_codes: expect.arrayContaining(['DailySheetImmutable']),
+      }),
+    ]))
+
+    const adjustment = await editor.agent.post(`/api/attendance/${world.records[0]!.id}/adjustments`).send({
+      kind: 'discretion',
+      to_seconds: { seconds: finalState[0]!.payable_seconds + 60 },
+      reason_code_id: reasonCodeId,
+      note: 'محاولة تعديل بعد الاعتماد النهائي',
+      override_id: null,
+      expected_version: versionRows[0]!.version,
+    })
+    expect(adjustment.status).toBe(409)
+    expect(adjustment.body.code).toBe('DailySheetImmutable')
+
+    // Model an unresolved pre-gate item on a completed day through the fixture's owner pool.
+    const queueItem = await seedReviewQueueItemFixture({
+      kind: 'unauthorised_overtime',
+      subjectRef: { employment_contract_id: world.contract.id, entry_date: sheet.entryDate },
+      period: '2026-09',
+      departmentId: world.org.openDepartmentId,
+      siteId: world.org.siteId,
+      personId: world.person.id,
+      blocksClose: true,
+    })
+    const queueActor = await app.asStaffWith(['attendance.queue.manage'])
+    const queueResolution = await queueActor.agent.post(`/api/review-queue/${queueItem.id}/resolve`).send({
+      resolution_kind: 'accepted_unauthorised',
+    })
+    expect(queueResolution.status).toBe(409)
+    expect(queueResolution.body.code).toBe('DailySheetImmutable')
     const { rows: afterMutation } = await ownerPool().query<{ version: number; payable_seconds: number }>(
       'SELECT version, payable_seconds FROM attendance_record WHERE id = $1', [world.records[0]!.id],
     )
