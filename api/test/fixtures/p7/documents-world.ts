@@ -444,7 +444,9 @@ export async function addPhase4Day(
     throw new Error('documents-world: the buckets do not sum to actual_seconds (INV-1)')
   }
 
-  // A rule set + run the row can name (`NOT NULL`, 0400). One draft set for the file.
+  // The fixture materializes a classified day without running the classifier. Its synthetic
+  // provenance must be complete: readiness treats a real `running` run as an active blocker.
+  // One draft rule set for the file.
   const ruleSetId = fixtureId('RSDOCS', 1)
   const runId = fixtureId('CRUNDOCS', 1)
   await ownerPool().query(
@@ -455,8 +457,10 @@ export async function addPhase4Day(
   )
   await ownerPool().query(
     `INSERT INTO classification_run
-       (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status, rule_set_id)
-     VALUES ($1, default_legal_entity_id(), 'person', $2, $3, 'manual', 'running', $4)
+       (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, status, rule_set_id,
+        record_count, finished_at)
+     VALUES ($1, default_legal_entity_id(), 'person', $2, $3, 'manual', 'complete', $4,
+             1, now())
      ON CONFLICT (id) DO NOTHING`,
     [runId, person.id, period, ruleSetId],
   )
