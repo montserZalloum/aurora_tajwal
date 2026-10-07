@@ -39,6 +39,7 @@ type QueryRow = Record<string, unknown> & { kind?: string; status?: string }
 function fakeTx(input: {
   outOfRoster?: QueryRow[]
   queues?: QueryRow[]
+  runningRequests?: QueryRow[]
   classifications?: QueryRow[]
 }) {
   return {
@@ -56,6 +57,9 @@ function fakeTx(input: {
           rows: (input.queues ?? [])
             .filter((row) => allowed.includes(String(row.kind)) && row.status !== 'resolved') as T[],
         }
+      }
+      if (text.includes('FROM classification_request cr') && text.includes("cr.status = 'running'")) {
+        return { rows: (input.runningRequests ?? []) as T[] }
       }
       if (text.includes('classification_coverage_gaps')) {
         return { rows: (input.classifications ?? []) as T[] }
@@ -93,6 +97,7 @@ describe('daily-sheet readiness semantics', () => {
     const result = await computeDailySheetReadiness(fakeTx({
       outOfRoster: [{ employment_contract_id: CONTRACT_ID, person_id: PERSON_ID, display_name: 'عامل الاختبار', employee_number: '90001' }],
       queues: queueRows,
+      runningRequests: [{ employment_contract_id: CONTRACT_ID }],
       classifications: [
         { employment_contract_id: CONTRACT_ID, gap: 'missing', halt: null },
         { employment_contract_id: CONTRACT_ID, gap: 'stale', halt: null },
@@ -102,7 +107,10 @@ describe('daily-sheet readiness semantics', () => {
     }) as never, sheet())
 
     const actualKinds = new Set(result.blockers.map((blocker) => blocker.kind))
-    expect(actualKinds).toEqual(new Set(dailySheetReadinessBlockerKind.options))
+    expect(actualKinds).toEqual(new Set([
+      ...dailySheetReadinessBlockerKind.options,
+      'classification_in_progress',
+    ]))
     expect(result.ready).toBe(false)
     expect(result.blockers.every((blocker) => blocker.employee.display_name === 'عامل الاختبار')).toBe(true)
     expect(result.blockers.every((blocker) => blocker.day === DATE && blocker.description.length > 0)).toBe(true)
@@ -122,6 +130,27 @@ describe('daily-sheet readiness semantics', () => {
     }) as never, sheet())
 
     expect(result).toMatchObject({ ready: true, blockers: [] })
+  })
+
+  it('blocks a relevant running request even when the coverage snapshot has no gap', async () => {
+    const result = await computeDailySheetReadiness(fakeTx({
+      runningRequests: [{ employment_contract_id: CONTRACT_ID }],
+    }) as never, sheet())
+
+    expect(result.ready).toBe(false)
+    expect(result.blockers).toContainEqual(expect.objectContaining({
+      kind: 'classification_in_progress',
+      description: expect.stringMatching(/[\u0600-\u06FF]/),
+    }))
+  })
+
+  it('maps a running request or run to the in-progress blocker', () => {
+    expect(classificationReadinessKind({
+      gap: 'stale', halt: null, latest_request_status: 'running',
+    })).toBe('classification_in_progress')
+    expect(classificationReadinessKind({
+      gap: 'missing', halt: null, latest_run_status: 'running',
+    })).toBe('classification_in_progress')
   })
 
   it.each([

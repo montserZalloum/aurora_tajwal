@@ -1,3 +1,4 @@
+import type { DailySheetReadinessResponse } from '@tajwal/contracts'
 import type { WriteContext } from '../../platform/db/repository.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { createHookRegistry } from '../../platform/hooks.js'
@@ -21,6 +22,8 @@ export type DailySheetSignedEvent = {
   actor: WriteContext
   /** The signer's own transaction — the hook joins it, never opens one. */
   tx: Tx
+  /** Readiness proved after the sign drain, in the same transaction as this hook. */
+  readiness: DailySheetReadinessResponse
 }
 
 export const dailySheetSignedHooks = createHookRegistry<DailySheetSignedEvent, void>('daily_sheet_signed')

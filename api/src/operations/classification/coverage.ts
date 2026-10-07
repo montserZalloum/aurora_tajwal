@@ -113,13 +113,12 @@ export async function readClassificationCoverage(input: {
   }
 
   const db = queryable()
-  const [{ rows }, { rows: metadataRows }] = await Promise.all([
-    db.query<CoverageRow>(
-      `SELECT employment_contract_id, records, classified, missing, stale, halted
-         FROM classification_coverage($1::text[], $2::date, $3::date)`,
-      [contractIds, input.from, input.to],
-    ),
-    db.query<CoverageMetadataRow>(
+  const { rows } = await db.query<CoverageRow>(
+    `SELECT employment_contract_id, records, classified, missing, stale, halted
+       FROM classification_coverage($1::text[], $2::date, $3::date)`,
+    [contractIds, input.from, input.to],
+  )
+  const { rows: metadataRows } = await db.query<CoverageMetadataRow>(
       `WITH requested_contracts AS (
              SELECT ec.id AS employment_contract_id, ec.legal_entity_id, ec.department_id
                FROM employment_contract ec
@@ -253,8 +252,7 @@ export async function readClassificationCoverage(input: {
              LEFT JOIN period_state ps USING (employment_contract_id)
             ORDER BY rc.employment_contract_id`,
       [contractIds, input.from, input.to],
-    ),
-  ])
+  )
   const metadataByContract = new Map(metadataRows.map((row) => [row.employment_contract_id, row]))
   const rowByContract = new Map(rows.map((row) => [row.employment_contract_id, row]))
   const contracts: ClassificationCoverageContract[] = contractIds.map((contractId) => {
@@ -383,9 +381,7 @@ export async function readClassificationCoverageForScope(
     contractSet.values,
   )
   const contractIds = rows.map((row) => row.id)
-  const [coverage, gaps] = await Promise.all([
-    readClassificationCoverage({ contractIds, from, to }),
-    readClassificationCoverageGaps({ contractIds, from, to }),
-  ])
+  const coverage = await readClassificationCoverage({ contractIds, from, to })
+  const gaps = await readClassificationCoverageGaps({ contractIds, from, to })
   return { coverage: coverage.coverage, contracts: coverage.contracts, gaps }
 }

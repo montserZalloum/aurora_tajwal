@@ -29,6 +29,7 @@ import type {
   RejectResponse,
   SubjectFlag,
   DailySheetApprovalResponse,
+  DailySheetReadinessResponse,
   ApprovalDayPathQuery,
   ApprovalDayPathResponse,
   ApprovalInboxQuery,
@@ -138,7 +139,14 @@ export interface ChainService {
  */
 export interface ApprovalService {
   /** PD-650…PD-657: daily-sheet sign is the origin submit, in the sign transaction. */
-  startDailySheet(dailySheetId: string, route: string[], legalEntityId: string, by: WriteContext, tx?: Tx): Promise<void>
+  startDailySheet(
+    dailySheetId: string,
+    route: string[],
+    legalEntityId: string,
+    by: WriteContext,
+    tx?: Tx,
+    readiness?: DailySheetReadinessResponse,
+  ): Promise<void>
 
   /** Sheet approval read model used by T-2, C-1/C-2 and the approval inbox. */
   dailySheetApproval(dailySheetId: string, actor: ActorContext): Promise<DailySheetApprovalResponse>

@@ -100,6 +100,7 @@ export function createSnapshotResolver(ruleSetId: string): ExplainableResolver {
     throw new Error('snapshot-resolver: a nonempty rule_set_id is required')
   }
   const compiler = createTargetingCompiler()
+  const candidatesByKind = new Map<RuleKind, Promise<Candidate[]>>()
 
   return {
     async resolve(
@@ -107,7 +108,15 @@ export function createSnapshotResolver(ruleSetId: string): ExplainableResolver {
       subject: TargetingSubject,
       _date: string,
     ): Promise<ExplainableResolution> {
-      const candidates = (await loadSnapshotCandidates(ruleSetId, kind)).filter((rule) =>
+      let candidatesPromise = candidatesByKind.get(kind)
+      if (candidatesPromise === undefined) {
+        candidatesPromise = loadSnapshotCandidates(ruleSetId, kind)
+        candidatesByKind.set(kind, candidatesPromise)
+        void candidatesPromise.catch(() => {
+          if (candidatesByKind.get(kind) === candidatesPromise) candidatesByKind.delete(kind)
+        })
+      }
+      const candidates = (await candidatesPromise).filter((rule) =>
         compiler.matches(rule.targeting, subject),
       )
       return resolveFromCandidates(candidates, kind, subject)

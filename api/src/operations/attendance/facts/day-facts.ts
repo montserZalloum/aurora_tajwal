@@ -15,10 +15,11 @@ import type pg from 'pg'
 import { contractSubjects, type ContractSubjectKey } from '../../../kernel/identity/index.js'
 import { leaveDayIsPaid } from '../../../kernel/leave/tier-pct.js'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
-import { createResolver, type Resolution } from '../../../kernel/rules/index.js'
+import { type Resolution } from '../../../kernel/rules/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
 import { today } from '../../../platform/time.js'
+import { createCachedLiveResolver } from '../../classification/live-resolver.js'
 import { rosterDays, type RosterDay } from '../../rostering/index.js'
 import { scopedByLegalEntity } from '../grid/grid-support.js'
 import { shiftStartsFor, type ShiftStart } from '../records/shift-window.js'
@@ -98,6 +99,13 @@ export type AttendanceDayFactsQuery = {
   from: string
   /** Inclusive, `yyyy-MM-dd`. */
   to: string
+}
+
+type AttendanceDayFactsOptions = {
+  /** Gate reader only needs unattended work days that could be an unassessed gap. */
+  unassessedDayGapsOnly?: boolean
+  /** The gate already loaded these exact dated verdicts before calling this reader. */
+  exemptVerdicts?: ReadonlyMap<string, { exempt: boolean }>
 }
 
 type ContractRow = {
@@ -364,7 +372,11 @@ type ResolvedPolicy = { resolution: Resolution; enabled: boolean }
  * all — is a defect in the rule set and propagates, never silently guessed around.
  */
 function policyResolver(): (kind: RuleKind, subject: TargetingSubject) => Promise<ResolvedPolicy | null> {
-  const resolver = createResolver()
+  // `attendanceDayFacts` resolves policies at day grain. Candidate rules are shared by
+  // every day in a governing rule set, so keep one live resolver for this facts read rather
+  // than issuing the same candidate query once per contract-day. Winner matching, tie
+  // handling, and the NoRuleResolves fallback remain the shared resolver's behavior.
+  const resolver = createCachedLiveResolver()
   const memo = new Map<string, Promise<ResolvedPolicy | null>>()
   return (kind, subject) => {
     const memoKey = `${kind}|${JSON.stringify(subject)}`
@@ -474,21 +486,73 @@ export async function attendanceDayFacts(
   ctx: ScopeContext,
   query: AttendanceDayFactsQuery,
 ): Promise<AttendanceDayFact[]> {
+  return readAttendanceDayFacts(ctx, query)
+}
+
+/**
+ * The payroll/billing gate's narrow fact read. Recorded positive-attendance days cannot be
+ * unassessed gaps; skipping their lateness and policy resolution preserves the gate result
+ * while avoiding work the gate discards immediately afterwards. Zero-pay records still run
+ * through the full unattended policy path, and the caller uses its same record set to exclude
+ * them from the gap list.
+ */
+export async function attendanceDayFactsForUnassessedDayGaps(
+  ctx: ScopeContext,
+  query: AttendanceDayFactsQuery,
+  exemptVerdicts: ReadonlyMap<string, { exempt: boolean }>,
+): Promise<AttendanceDayFact[]> {
+  return readAttendanceDayFacts(ctx, query, {
+    unassessedDayGapsOnly: true,
+    exemptVerdicts,
+  })
+}
+
+async function readAttendanceDayFacts(
+  ctx: ScopeContext,
+  query: AttendanceDayFactsQuery,
+  options: AttendanceDayFactsOptions = {},
+): Promise<AttendanceDayFact[]> {
   if (query.employmentContractIds.length === 0) return []
   const contracts = await loadContracts(ctx, query.employmentContractIds)
   if (contracts.length === 0) return []
   const contractIds = contracts.map((contract) => contract.id).toSorted()
   const { from, to } = query
+  const personIds = [...new Set(contracts.map((contract) => contract.person_id))]
+  const readShifts = () =>
+    options.unassessedDayGapsOnly
+      ? Promise.resolve(new Map<string, ShiftStart>())
+      : shiftStartsFor(queryable(), contractIds, from, to)
+  const readExemptVerdicts = () =>
+    options.exemptVerdicts
+      ? Promise.resolve(options.exemptVerdicts)
+      : fixedPayExemptVerdicts(contractIds, from, to)
 
-  const [roster, records, leave, holding, shifts, exempt] = await Promise.all([
-    rosterDays(contractIds, from, to, 'payroll', currentTx()),
-    loadRecordDays(contractIds, from, to),
-    loadLeaveDays(contractIds, from, to),
-    loadHoldingItems([...new Set(contracts.map((contract) => contract.person_id))], from, to),
-    shiftStartsFor(queryable(), contractIds, from, to),
-    // R9: the exempt verdict is the one dated, per-contract predicate, not the person flag.
-    fixedPayExemptVerdicts(contractIds, from, to),
-  ])
+  let roster: RosterDay[]
+  let records: Map<string, RecordDay>
+  let leave: Map<string, { paid: boolean }>
+  let holding: Map<string, QueueKind[]>
+  let shifts: Map<string, ShiftStart>
+  let exempt: ReadonlyMap<string, { exempt: boolean }>
+  if (currentTx()) {
+    // A pg transaction client accepts one query at a time. Keep the same read order without
+    // Promise.all queuing six statements on that one client.
+    roster = await rosterDays(contractIds, from, to, 'payroll', currentTx())
+    records = await loadRecordDays(contractIds, from, to)
+    leave = await loadLeaveDays(contractIds, from, to)
+    holding = await loadHoldingItems(personIds, from, to)
+    shifts = await readShifts()
+    exempt = await readExemptVerdicts()
+  } else {
+    ;[roster, records, leave, holding, shifts, exempt] = await Promise.all([
+      rosterDays(contractIds, from, to, 'payroll'),
+      loadRecordDays(contractIds, from, to),
+      loadLeaveDays(contractIds, from, to),
+      loadHoldingItems(personIds, from, to),
+      readShifts(),
+      // R9: the exempt verdict is the one dated, per-contract predicate, not the person flag.
+      readExemptVerdicts(),
+    ])
+  }
   const rosterByKey = new Map(roster.map((day) => [key(day.employment_contract_id, day.date), day]))
   const businessToday = today()
   const dates = eachDate(from, to)
@@ -516,7 +580,14 @@ export async function attendanceDayFacts(
   }
 
   // One subject per work day, in one statement: the record's placement where there is one.
-  const workDays = days.filter((day) => day.status === 'work')
+  const evaluatedDays = options.unassessedDayGapsOnly
+    ? days.filter(
+        (day) =>
+          day.status === 'work' &&
+          (records.get(key(day.contract.id, day.date))?.payable_seconds ?? 0) <= 0,
+      )
+    : days
+  const workDays = evaluatedDays.filter((day) => day.status === 'work')
   const subjectKeys: ContractSubjectKey[] = workDays.map((day) => {
     const record = records.get(key(day.contract.id, day.date))
     return {
@@ -536,7 +607,7 @@ export async function attendanceDayFacts(
 
   const policyFor = policyResolver()
   const facts: AttendanceDayFact[] = []
-  for (const day of days) {
+  for (const day of evaluatedDays) {
     const k = key(day.contract.id, day.date)
     const base: AttendanceDayFact = {
       employment_contract_id: day.contract.id,

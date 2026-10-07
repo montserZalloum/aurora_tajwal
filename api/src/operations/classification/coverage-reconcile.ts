@@ -148,9 +148,8 @@ export async function reconcileClassificationCoverage(
       [input.legalEntityId, departmentId, contractId, to, from],
     )
     const contractIds = contractRows.map((row) => row.id)
-    const [{ coverage }, { rows: requestRows }] = await Promise.all([
-      readClassificationCoverage({ contractIds, from, to }),
-      tx.query<{
+    const { coverage } = await readClassificationCoverage({ contractIds, from, to })
+    const { rows: requestRows } = await tx.query<{
         scope_kind: 'department' | 'contract'
         scope_ref: string
         status: 'pending' | 'running' | 'complete' | 'failed'
@@ -177,8 +176,7 @@ export async function reconcileClassificationCoverage(
           WHERE scope_rank = 1
           ORDER BY requested_at DESC, id DESC`,
         [input.legalEntityId, input.period, departmentId, contractIds],
-      ),
-    ])
+      )
     const subjectRef: SubjectRefByQueueKind['classification_missing'] = departmentId === null
       ? { contract_id: contractId!, period: input.period }
       : { department_id: departmentId, period: input.period }
@@ -471,6 +469,8 @@ export async function sweepClassificationCoverageGaps(): Promise<number> {
                WHERE cr.legal_entity_id = $1
                  AND cr.period = $4
                  AND cr.status = 'complete'
+                 AND (cr.selection_contract_ids IS NULL
+                   OR ar.employment_contract_id = ANY(cr.selection_contract_ids))
                  AND (
                   (cr.scope_kind = 'legal_entity' AND cr.scope_ref = $1)
                   OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)

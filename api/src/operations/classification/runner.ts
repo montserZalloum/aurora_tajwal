@@ -158,6 +158,7 @@ export type ClassificationRunnerPort = ClassificationRunnerShape & {
     query: RunClassificationQuery,
     ruleSnapshotId: string,
     ctx: WriteContext,
+    options?: { deferCoverageReconcile?: boolean; contractIds?: readonly string[] },
   ): Promise<RunClassificationResponse>
 }
 
@@ -535,6 +536,7 @@ export function buildClassificationRunner(
           ruleSetId: ruleSet.id,
           actorId: ctx.actorId,
           classificationRequestId: execution?.classificationRequestId ?? null,
+          selectionContractIds: selection.contractIds,
         })
         execution?.onRunInserted?.({ runId, ruleSetId: ruleSet.id, startedAt: inserted.startedAt })
         const { counters, halts } = await processRecords(
@@ -570,6 +572,7 @@ export function buildClassificationRunner(
         ruleSetId: ruleSet.id,
         actorId: ctx.actorId,
         classificationRequestId: execution?.classificationRequestId ?? null,
+        selectionContractIds: selection.contractIds,
       })
       execution?.onRunInserted?.({ runId, ruleSetId: ruleSet.id, startedAt: inserted.startedAt })
       return { legalEntityId, records, runId, classifierVersion, clientFinalSkipped: clientFinal.size }
@@ -626,6 +629,7 @@ export function buildClassificationRunner(
     query: RunClassificationQuery,
     ruleSnapshotId: string,
     ctx: WriteContext,
+    options: { deferCoverageReconcile?: boolean; contractIds?: readonly string[] } = {},
   ): Promise<RunClassificationResponse> {
     if (currentTx() === undefined) {
       throw new Error(
@@ -641,6 +645,7 @@ export function buildClassificationRunner(
         scopeKind: query.scope,
         scopeRef: query.ref,
         period: query.period,
+        ...(options.contractIds === undefined ? {} : { contractIds: options.contractIds }),
       }
       const selected = await loadScopeRecords(tx, legalEntityId, selection)
       const clientFinal = await clientFinalAttendanceRecordIds(tx, selected.map((record) => record.id))
@@ -656,6 +661,7 @@ export function buildClassificationRunner(
         period: query.period,
         ruleSetId: snapshot.id,
         actorId: ctx.actorId,
+        selectionContractIds: options.contractIds,
       })
       // PD-562: per-record, per-date as-of resolution (PD-351), not the snapshot resolver.
       // `snapshot.id` above is validated and stamped on the run row for provenance only.
@@ -667,9 +673,12 @@ export function buildClassificationRunner(
         ctx,
         createSerializedResolver(createCachedLiveResolver()),
         classifierVersion,
+        options.contractIds === undefined ? undefined : { haltByContract: true },
       )
       counters.clientFinalSkipped = clientFinal.size
-      await finishRun(tx, runId, counters, halts)
+      await finishRun(tx, runId, counters, halts, {
+        reconcileCoverage: !options.deferCoverageReconcile,
+      })
       return { run_id: runId }
     })
   }
@@ -853,6 +862,7 @@ export function buildClassificationRunner(
     ctx: WriteContext,
     resolver: ExplainableResolver,
     classifierVersion: number,
+    options: { haltByContract?: boolean } = {},
   ): Promise<{ counters: RunCounters; halts: unknown[] }> {
     const counters: RunCounters = {
       recordCount: 0,
@@ -866,6 +876,8 @@ export function buildClassificationRunner(
     }
     const halts: unknown[] = []
     const haltedSubjects = new Set<string>()
+    const haltKeyOf = (record: AttendanceRow) =>
+      options.haltByContract ? record.employment_contract_id : record.person_id
     const touched = new Set<string>()
     const prepared = new Map<string, PreparedRecord>()
     const locked = new Set<string>()
@@ -912,12 +924,19 @@ export function buildClassificationRunner(
         prepared.set(record.id, await prepareRecord(tx, resolver, record, preload))
       } catch (error) {
         if (isSubjectHalt(error)) {
-          // A subject halts ONCE per run, however many of its records carried the tie:
-          // `halted_count` counts subjects, not records (spec §2.9).
-          if (!haltedSubjects.has(record.person_id)) {
-            haltedSubjects.add(record.person_id)
+          // Ordinary department runs halt the person across its records (spec §2.9).
+          // A payroll participant-subset batch emulates the former per-contract runs, so a
+          // contract-specific rule tie must not discard a sibling contract for that person.
+          // `halted_count` counts the selected halt subject, not the number of records.
+          const haltKey = haltKeyOf(record)
+          if (!haltedSubjects.has(haltKey)) {
+            haltedSubjects.add(haltKey)
             counters.haltedCount += 1
-            halts.push(haltOf(record.person_id, error))
+            halts.push(haltOf(
+              record.person_id,
+              error,
+              options.haltByContract ? record.employment_contract_id : undefined,
+            ))
           }
           continue
         }
@@ -932,7 +951,7 @@ export function buildClassificationRunner(
     // `lockDayRow` would have returned. The lock is taken for every row the run will
     // touch, in the same transaction, before any write.
     const persistable = ordered.filter(
-      (record) => !locked.has(record.id) && !haltedSubjects.has(record.person_id),
+      (record) => !locked.has(record.id) && !haltedSubjects.has(haltKeyOf(record)),
     )
     const existingByRecord = await lockDayRows(
       tx,
@@ -948,7 +967,7 @@ export function buildClassificationRunner(
     // measurement; P4-T13's set-oriented read precedent).
     const plans: PlannedRecord[] = []
     for (const record of ordered) {
-      if (locked.has(record.id) || haltedSubjects.has(record.person_id)) continue
+      if (locked.has(record.id) || haltedSubjects.has(haltKeyOf(record))) continue
       const recordToPersist = prepared.get(record.id)
       if (recordToPersist === undefined) continue
       const plan = await planPrepared(
@@ -1749,14 +1768,23 @@ export function isSubjectHalt(error: unknown): boolean {
     error instanceof UnregisteredClassificationSourceError
   )
 }
-function haltOf(personId: string, error: unknown): Record<string, unknown> {
+function haltOf(
+  personId: string,
+  error: unknown,
+  employmentContractId?: string,
+): Record<string, unknown> {
   const name = error instanceof Error ? error.name : 'Error'
   const details =
     error instanceof AmbiguousRuleResolution || error instanceof NoRuleResolves
       ? (error.details as Record<string, unknown>)
       : {}
   const rules = Array.isArray(details.rules) ? details.rules : []
-  return { subject: personId, code: name, rules }
+  return {
+    subject: personId,
+    ...(employmentContractId === undefined ? {} : { employment_contract_id: employmentContractId }),
+    code: name,
+    rules,
+  }
 }
 
 /** The run counters for a synchronous reclassify the period lock declined (spec §2.9). */
@@ -2106,14 +2134,16 @@ type InsertRunInput = {
   ruleSetId: string
   actorId: string
   classificationRequestId?: string | null
+  /** Exact contracts included by a subset batch; null means the full declared scope. */
+  selectionContractIds?: readonly string[]
 }
 
 async function insertRun(tx: Tx, input: InsertRunInput): Promise<{ startedAt: string }> {
   const { rows } = await tx.query<{ started_at: string }>(
     `INSERT INTO classification_run
        (id, legal_entity_id, scope_kind, scope_ref, period, trigger_kind, triggered_by, status,
-        rule_set_id, classification_request_id)
-     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), 'running', $8, $9)
+        rule_set_id, classification_request_id, selection_contract_ids)
+     VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), 'running', $8, $9, $10)
      RETURNING started_at::text AS started_at`,
     [
       input.runId,
@@ -2130,6 +2160,7 @@ async function insertRun(tx: Tx, input: InsertRunInput): Promise<{ startedAt: st
       input.actorId,
       input.ruleSetId,
       input.classificationRequestId ?? null,
+      input.selectionContractIds === undefined ? null : [...input.selectionContractIds],
     ],
   )
   const row = rows[0]
@@ -2142,6 +2173,7 @@ async function finishRun(
   runId: string,
   counters: RunCounters,
   halts: unknown[],
+  options: { reconcileCoverage?: boolean } = {},
 ): Promise<void> {
   await tx.query(
     `UPDATE classification_run
@@ -2163,6 +2195,8 @@ async function finishRun(
       counters.clientFinalSkipped,
     ],
   )
+  if (options.reconcileCoverage === false) return
+
   const { rows: runRows } = await tx.query<{
     legal_entity_id: string
     scope_kind: ClassificationRunScopeKind

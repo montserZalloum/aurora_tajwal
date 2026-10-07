@@ -2,7 +2,8 @@ import { NoRuleResolves, type TargetingSubject } from '@tajwal/contracts'
 import type pg from 'pg'
 import { contractSubjects, type ContractSubjectKey } from '../../../kernel/identity/index.js'
 import { scoped, type ScopeContext } from '../../../kernel/iam/index.js'
-import { createResolver } from '../../../kernel/rules/index.js'
+import { createResolver, type ExplainableResolver } from '../../../kernel/rules/index.js'
+import { createCachedLiveResolver } from '../../classification/live-resolver.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { currentTx } from '../../../platform/db/tx.js'
 
@@ -157,11 +158,12 @@ async function exemptPolicyOnDate(
   subject: TargetingSubject,
   date: string,
   memo: Map<string, Promise<'fixed' | 'not_fixed' | 'missing'>>,
+  resolver: ExplainableResolver,
 ): Promise<'fixed' | 'not_fixed' | 'missing'> {
   const memoKey = `${subject.person_id ?? ''}|${date}`
   let pending = memo.get(memoKey)
   if (pending === undefined) {
-    pending = createResolver()
+    pending = resolver
       .resolve('fingerprint_exempt_policy', subject, date)
       .then((resolution): 'fixed' | 'not_fixed' | 'missing' => {
         const parameters = resolution.parameters
@@ -175,6 +177,19 @@ async function exemptPolicyOnDate(
     memo.set(memoKey, pending)
   }
   return pending
+}
+
+/** Keep a batch's cached live resolver on one transaction query at a time. */
+function createSerializedExemptPolicyResolver(): ExplainableResolver {
+  const inner = createCachedLiveResolver()
+  let tail: Promise<unknown> = Promise.resolve()
+  return {
+    resolve(kind, subject, date) {
+      const result = tail.then(() => inner.resolve(kind, subject, date))
+      tail = result.then(() => undefined, () => undefined)
+      return result
+    },
+  }
 }
 
 function judge(contract: ContractRow, policy: 'fixed' | 'not_fixed' | 'missing'): FixedPayExemptVerdict {
@@ -208,7 +223,7 @@ export async function fixedPayExemptVerdict(
   if (!contract) return { exempt: false, reason: 'not_flagged', flagged: false, payRateKind: 'monthly' }
   const [subject] = await contractSubjects(queryable(), [{ employmentContractId: contractId, date }])
   if (!subject) return { ...judge(contract, 'missing'), reason: 'policy_missing_on_date' }
-  const policy = await exemptPolicyOnDate(subject, date, new Map())
+  const policy = await exemptPolicyOnDate(subject, date, new Map(), createResolver())
   return judge(contract, policy)
 }
 
@@ -250,6 +265,7 @@ export async function fixedPayExemptVerdicts(
   }
   const subjects = await contractSubjects(queryable(), subjectKeys)
   const memo = new Map<string, Promise<'fixed' | 'not_fixed' | 'missing'>>()
+  const resolver = createSerializedExemptPolicyResolver()
 
   const byIndex = new Map<number, TargetingSubject>()
   subjects.forEach((subject, index) => {
@@ -263,7 +279,7 @@ export async function fixedPayExemptVerdicts(
       awaited.push(Promise.resolve('missing' as const))
       return
     }
-    awaited.push(exemptPolicyOnDate(subject, subjectKey.date, memo))
+    awaited.push(exemptPolicyOnDate(subject, subjectKey.date, memo, resolver))
   })
   const policies = await Promise.all(awaited)
 
@@ -358,10 +374,11 @@ export async function fullyExemptPeople(
   const subjects = subjectKeys.length === 0 ? [] : await contractSubjects(queryable(), subjectKeys)
   const policyByIdDate = new Map<string, 'fixed' | 'not_fixed' | 'missing'>()
   const memo = new Map<string, Promise<'fixed' | 'not_fixed' | 'missing'>>()
+  const resolver = createSerializedExemptPolicyResolver()
   for (const [index, subjectKey] of subjectKeys.entries()) {
     const subject = subjects[index]
     const verdict = subject
-      ? await exemptPolicyOnDate(subject, subjectKey.date, memo)
+      ? await exemptPolicyOnDate(subject, subjectKey.date, memo, resolver)
       : ('missing' as const)
     policyByIdDate.set(`${subjectKey.employmentContractId}|${subjectKey.date}`, verdict)
   }

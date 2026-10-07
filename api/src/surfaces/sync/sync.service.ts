@@ -1114,7 +1114,14 @@ async function processSheetSign(
     }
 
     try {
-      const after = await signDailySheetRow(tx, sheet, command.payload, command.captured_at, device.legalEntityId, ctx)
+      const { row: after, readiness } = await signDailySheetRow(
+        tx,
+        sheet,
+        command.payload,
+        command.captured_at,
+        device.legalEntityId,
+        ctx,
+      )
       const { rows: recordRows } = await tx.query<{ id: string }>(
         `SELECT id FROM attendance_record
           WHERE legal_entity_id = $1 AND department_id = $2 AND entry_date = $3::date`,
@@ -1129,6 +1136,7 @@ async function processSheetSign(
         route: command.payload.route ?? [],
         actor: ctx,
         tx,
+        readiness,
       })
       const receipt = await insertReceipt(tx, {
         idempotencyKey: command.idempotency_key,

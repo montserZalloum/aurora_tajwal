@@ -1,7 +1,7 @@
 import type { Pool } from 'pg'
 import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { today } from '../../../platform/time.js'
-import { attendanceDayFacts } from './day-facts.js'
+import { attendanceDayFactsForUnassessedDayGaps } from './day-facts.js'
 import { fixedPayExemptVerdicts } from './fixed-pay-exempt.js'
 
 /**
@@ -130,11 +130,15 @@ export async function readUnassessedDayGaps(
   )
   if (attendanceBased.length === 0) return []
 
-  const facts = await attendanceDayFacts(ctx, {
-    employmentContractIds: attendanceBased,
-    from: input.from,
-    to,
-  })
+  const facts = await attendanceDayFactsForUnassessedDayGaps(
+    ctx,
+    {
+      employmentContractIds: attendanceBased,
+      from: input.from,
+      to,
+    },
+    verdicts,
+  )
 
   // «HAS A RECORD» IS NOT A GAP — THE RULE IS STRICTLY «NO RECORD» (PD-673 R10, reduced days).
   //

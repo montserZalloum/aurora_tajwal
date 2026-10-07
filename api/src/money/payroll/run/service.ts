@@ -30,7 +30,7 @@ import { PeriodClosed } from '../index.js'
 import { releaseAdvanceRepaymentPostingsForRun } from '../advances/service.js'
 import {
   capturePayrollClassificationRefreshPairs,
-  createClassificationRunner,
+  createClassificationRunnerPort,
   markPayrollClassificationRefreshPairsConsumed,
   reconcileClassificationCoverage,
   readClassificationCoverage,
@@ -265,8 +265,48 @@ async function classifyAndReadPayrollCoverage(
   const payrollScope = await readPayrollClassificationScope(runId)
   const { window, contractIds, departmentMismatchContractIds } = payrollScope
   const periods = calendarMonths(window.periodStart, window.periodEnd)
+  let departmentIds: string[]
+  const contractIdsByDepartment = new Map<string, string[]>()
+  let contractScopedIds: string[] = []
+  if (window.departmentId !== null) {
+    departmentIds = [window.departmentId]
+  } else {
+    const db = currentTx() ?? appPool()
+    const { rows } = await db.query<{ id: string; department_id: string | null }>(
+      `SELECT id, department_id FROM employment_contract
+        WHERE legal_entity_id = $1 AND id = ANY($2::text[])
+        ORDER BY department_id NULLS LAST, id`,
+      [window.legalEntityId, contractIds],
+    )
+    const { rows: attendanceDepartments } = await db.query<{ department_id: string }>(
+      `SELECT DISTINCT ar.department_id
+         FROM attendance_record ar
+         JOIN employment_contract ec
+           ON ec.id = ar.employment_contract_id AND ec.legal_entity_id = ar.legal_entity_id
+        WHERE ar.legal_entity_id = $1
+          AND ar.employment_contract_id = ANY($2::text[])
+          AND ar.entry_date BETWEEN $3::date AND $4::date
+          AND ar.department_id IS NOT NULL
+        ORDER BY ar.department_id`,
+      [window.legalEntityId, contractIds, window.periodStart, window.periodEnd],
+    )
+    const mismatched = new Set(departmentMismatchContractIds)
+    departmentIds = [...new Set([
+      ...rows.flatMap((row) => row.department_id ? [row.department_id] : []),
+      ...attendanceDepartments.map((row) => row.department_id),
+    ])].sort()
+    for (const row of rows) {
+      if (row.department_id === null || mismatched.has(row.id)) {
+        contractScopedIds.push(row.id)
+        continue
+      }
+      const departmentContractIds = contractIdsByDepartment.get(row.department_id) ?? []
+      departmentContractIds.push(row.id)
+      contractIdsByDepartment.set(row.department_id, departmentContractIds)
+    }
+  }
   const refreshPairs = await capturePayrollClassificationRefreshPairs(contractIds, periods)
-  const runner = createClassificationRunner()
+  const runner = createClassificationRunnerPort()
 
   if (contractIds.length > 0 && window.departmentId !== null) {
     for (const period of periods) {
@@ -287,14 +327,30 @@ async function classifyAndReadPayrollCoverage(
       }
     }
   } else if (contractIds.length > 0) {
-    // A pay-cycle (or departmentless period) has no single safe department scope. One
-    // contract run per participant and month matches its pricing population exactly.
+    // A pay-cycle has no single department. Batch each department's exact participant subset
+    // into one set-based run. Contracts with no department attribution or records attributed
+    // to another department retain contract scope so the pricing population stays complete.
     for (const period of periods) {
-      for (const contractId of contractIds) {
+      for (const [departmentId, departmentContractIds] of contractIdsByDepartment) {
+        await runner.runInTransaction(
+          { scope: 'department', ref: departmentId, period },
+          ruleSetId,
+          ctx,
+          { deferCoverageReconcile: true, contractIds: departmentContractIds },
+        )
+      }
+      for (const contractId of contractScopedIds) {
         await runner.runInTransaction(
           { scope: 'contract', ref: contractId, period },
           ruleSetId,
           ctx,
+          { deferCoverageReconcile: true },
+        )
+      }
+      for (const departmentId of departmentIds) {
+        await reconcileClassificationCoverage(
+          { legalEntityId: window.legalEntityId, departmentId, period },
+          { ...ctx, legalEntityId: window.legalEntityId },
         )
       }
     }
@@ -308,19 +364,6 @@ async function classifyAndReadPayrollCoverage(
   const { coverage } = await readClassificationCoverage(input)
   const gaps = await readClassificationCoverageGaps({ ...input, limit: 200 })
   const periodsForReconcile = calendarMonths(window.periodStart, window.periodEnd)
-  let departmentIds: string[]
-  if (window.departmentId !== null) {
-    departmentIds = [window.departmentId]
-  } else {
-    const db = currentTx() ?? appPool()
-    const { rows } = await db.query<{ department_id: string }>(
-      `SELECT DISTINCT department_id FROM employment_contract
-        WHERE legal_entity_id = $1 AND id = ANY($2::text[]) AND department_id IS NOT NULL
-        ORDER BY department_id`,
-      [window.legalEntityId, contractIds],
-    )
-    departmentIds = rows.map((row) => row.department_id)
-  }
   const reconcileTargets = departmentIds.flatMap((departmentId) =>
     periodsForReconcile.map((period) => ({
       legalEntityId: window.legalEntityId,
