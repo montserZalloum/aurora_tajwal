@@ -36,6 +36,10 @@ const BADGE_C = '970003'
 /** A pair already carrying its person but not yet attributed — only an UNSCOPED
  *  `attributeAndPay` would give it a contract. */
 const BADGE_D = '970004'
+const BADGE_LONG = '970006'
+const BADGE_LONG_RESOLVED = '970007'
+const BADGE_UNPAIRED = '970008'
+const BADGE_ORPHAN_OUT = '970009'
 const DEVICE_SERIAL = 'BMR-DEV-01'
 const SECOND_DEVICE_SERIAL = 'BMR-DEV-02'
 const E4_CODES = ['identity.unresolved_badge.read', 'identity.unresolved_badge.map']
@@ -101,6 +105,33 @@ async function ticketStatuses(badge: string): Promise<string[]> {
     [badge],
   )
   return rows.map((row) => row.status)
+}
+
+async function over20ItemsForPair(pairId: string): Promise<Array<{
+  id: string
+  status: string
+  person_id: string | null
+  site_id: string | null
+  department_id: string | null
+  subject_ref: { punch_pair_id: string }
+  evidence: Record<string, unknown>
+}>> {
+  const { rows } = await ownerPool().query<{
+    id: string
+    status: string
+    person_id: string | null
+    site_id: string | null
+    department_id: string | null
+    subject_ref: { punch_pair_id: string }
+    evidence: Record<string, unknown>
+  }>(
+    `SELECT id, status, person_id, site_id, department_id, subject_ref, evidence
+       FROM review_queue_item
+      WHERE kind = 'over_20h_span' AND subject_ref ->> 'punch_pair_id' = $1
+      ORDER BY detected_at, id`,
+    [pairId],
+  )
+  return rows
 }
 
 async function sightingId(badge: string): Promise<string> {
@@ -265,6 +296,153 @@ describe('mapping a badge re-resolves only its own quarantined punches, at once'
     expect((rerun.body as ImportRerunResult).batch.quarantined_count).toBe(0)
     expect((await pairsOf(batchId, BADGE_A)).map((p) => p.id)).toEqual(pairsBefore.map((p) => p.id))
     expect(await recordsOf(world.a.id)).toEqual([{ entry_date: DAY_1, device_seconds: 8 * 3600 + 3 * 60 }])
+  })
+
+  it('E-4 badge reprocessing adds the person and work date to the existing open long-span item', async () => {
+    const world = await seedWorld()
+    const longPerson = await seedPersonFixture({ n: 9, nameAr: 'عامل الامتداد' })
+    await seedContractFixture({
+      n: 9,
+      personId: longPerson.id,
+      siteId: world.org.siteId,
+      departmentId: world.org.openDepartmentId,
+    })
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const batchId = await uploadRows(importer, world.device.id, [
+      { biotime_id: BADGE_LONG, date: DAY_1, time: '00:05', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE_LONG, date: DAY_1, time: '23:05', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+
+    const beforePair = (await pairsOf(batchId, BADGE_LONG))[0]
+    expect(beforePair, 'the unknown badge still produces its exact machine pair').toBeDefined()
+    expect(beforePair?.person_id).toBeNull()
+    const before = await over20ItemsForPair(beforePair!.id)
+    expect(before).toHaveLength(1)
+    expect(before[0]).toMatchObject({
+      status: 'open',
+      person_id: null,
+      subject_ref: { punch_pair_id: beforePair!.id },
+    })
+
+    const mapped = await mapper
+      .post(`/api/identity/unresolved-badges/${await sightingId(BADGE_LONG)}/map`)
+      .send({ person_id: longPerson.id, valid_from: DAY_1 })
+    expect([200, 201], mapped.text).toContain(mapped.status)
+    expect((mapped.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [batchId],
+      batches_pending: [],
+    })
+
+    const afterPair = (await pairsOf(batchId, BADGE_LONG))[0]
+    expect(afterPair?.id, 'reprocessing reconciles the same pair').toBe(beforePair?.id)
+    expect(afterPair?.person_id).toBe(longPerson.id)
+    const after = await over20ItemsForPair(beforePair!.id)
+    expect(after).toHaveLength(1)
+    expect(after[0]).toMatchObject({
+      id: before[0]?.id,
+      status: 'open',
+      person_id: longPerson.id,
+      site_id: world.org.siteId,
+      evidence: { entry_date: DAY_1 },
+      subject_ref: { punch_pair_id: beforePair!.id },
+    })
+  })
+
+  it('E-4 reprocessing does not reopen or rewrite a resolved long-span item', async () => {
+    const world = await seedWorld()
+    const longPerson = await seedPersonFixture({ n: 9, nameAr: 'عامل الامتداد' })
+    await seedContractFixture({
+      n: 9,
+      personId: longPerson.id,
+      siteId: world.org.siteId,
+      departmentId: world.org.openDepartmentId,
+    })
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const batchId = await uploadRows(importer, world.device.id, [
+      { biotime_id: BADGE_LONG_RESOLVED, date: DAY_1, time: '00:05', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE_LONG_RESOLVED, date: DAY_1, time: '23:05', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+    const pair = (await pairsOf(batchId, BADGE_LONG_RESOLVED))[0]
+    expect(pair).toBeDefined()
+    const [item] = await over20ItemsForPair(pair!.id)
+    expect(item?.status).toBe('open')
+    const beforeResolution = item?.evidence
+    await ownerPool().query(
+      `UPDATE review_queue_item
+          SET status = 'resolved', resolution_kind = 'acknowledged',
+              resolution_note = 'already reviewed', resolved_by = 'test-reviewer', resolved_at = now()
+        WHERE id = $1`,
+      [item!.id],
+    )
+
+    const mapped = await mapper
+      .post(`/api/identity/unresolved-badges/${await sightingId(BADGE_LONG_RESOLVED)}/map`)
+      .send({ person_id: longPerson.id, valid_from: DAY_1 })
+    expect([200, 201], mapped.text).toContain(mapped.status)
+
+    const after = await over20ItemsForPair(pair!.id)
+    expect(after).toHaveLength(1)
+    expect(after[0]).toMatchObject({
+      id: item?.id,
+      status: 'resolved',
+      person_id: null,
+      evidence: beforeResolution,
+    })
+  })
+
+  it('E-4 reprocessing refreshes the person on still-open unpaired and orphan punch items', async () => {
+    const world = await seedWorld()
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const batchId = await uploadRows(importer, world.device.id, [
+      { biotime_id: BADGE_UNPAIRED, date: DAY_1, time: '08:00', punch_state: 'Check In', serial: DEVICE_SERIAL },
+      { biotime_id: BADGE_ORPHAN_OUT, date: DAY_1, time: '09:00', punch_state: 'Check Out', serial: DEVICE_SERIAL },
+    ])
+
+    async function residue(kind: 'unpaired_punch' | 'orphan_out', badge: string) {
+      const { rows } = await ownerPool().query<{
+        id: string
+        status: string
+        person_id: string | null
+        site_id: string | null
+      }>(
+        `SELECT q.id, q.status, q.person_id, q.site_id
+           FROM review_queue_item q
+           JOIN punch_event pe ON pe.id = q.subject_ref ->> 'punch_event_id'
+          WHERE q.legal_entity_id = $1 AND q.kind = $2
+            AND pe.import_batch_id = $3 AND pe.raw_badge = $4`,
+        [world.org.legalEntityId, kind, batchId, badge],
+      )
+      return rows[0]
+    }
+
+    const unpairedBefore = await residue('unpaired_punch', BADGE_UNPAIRED)
+    const orphanBefore = await residue('orphan_out', BADGE_ORPHAN_OUT)
+    expect(unpairedBefore).toMatchObject({ status: 'open', person_id: null })
+    expect(orphanBefore).toMatchObject({ status: 'open', person_id: null })
+
+    for (const badge of [BADGE_UNPAIRED, BADGE_ORPHAN_OUT]) {
+      const mapped = await mapper
+        .post(`/api/identity/unresolved-badges/${await sightingId(badge)}/map`)
+        .send({ person_id: world.a.id, valid_from: DAY_1 })
+      expect([200, 201], mapped.text).toContain(mapped.status)
+    }
+
+    expect(await residue('unpaired_punch', BADGE_UNPAIRED)).toMatchObject({
+      id: unpairedBefore?.id,
+      status: 'open',
+      person_id: world.a.id,
+      site_id: world.org.siteId,
+    })
+    expect(await residue('orphan_out', BADGE_ORPHAN_OUT)).toMatchObject({
+      id: orphanBefore?.id,
+      status: 'open',
+      person_id: world.a.id,
+      site_id: world.org.siteId,
+    })
   })
 
   it('every batch holding the badge is reprocessed; a failed batch is left for T-5 and named pending', async () => {

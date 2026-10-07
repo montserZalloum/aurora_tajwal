@@ -439,7 +439,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     },
     { key: 'site', header: 'الموقع', render: (i) => i.site_name_ar ?? '—' },
     { key: 'dept', header: 'القسم', render: (i) => <span className="block truncate max-w-[130px]">{i.department_name_ar ?? '—'}</span> },
-    { key: 'date', header: 'الرصد', render: (i) => <Code>{fmtDate(i.detected_at)}</Code> },
+    { key: 'date', header: 'التاريخ', render: (i) => <Code>{i.entry_date_label ?? fmtDate(i.detected_at)}</Code> },
     { key: 'severity', header: 'الخطورة', render: (i) => <Badge tone={SEVERITY_TONE[i.severity]}>{SEVERITY_LABEL[i.severity]}</Badge> },
     {
       key: 'due', header: 'الاستحقاق', render: (i) => {
@@ -656,7 +656,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <Stat label="الاسم" value={detail.person_name_ar ?? '—'} />
                       <Stat label="الموقع" value={detail.site_name_ar ?? '—'} />
                       <Stat label="القسم" value={detail.department_name_ar ?? '—'} />
-                      <Stat label="التاريخ" value={<Code>{fmtDate(detail.detected_at)}</Code>} />
+                      <Stat label="التاريخ" value={<Code>{detail.entry_date_label ?? fmtDate(detail.detected_at)}</Code>} />
                       <Stat label="العمر" value={<span className="num">{Hours.fromSeconds(detail.age.seconds).toDecimalHours().toDecimalPlaces(1).toString()}</span>} />
                       <Stat label="موعد الاستحقاق" value={detail.due_at ? <Code>{fmtDateTime(detail.due_at)}</Code> : '—'} />
                     </div>

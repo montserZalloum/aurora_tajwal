@@ -163,6 +163,24 @@ describe('GET /api/review-queue and /{id} — P3-T26 (PD-179; queue.ts:703-745)'
   })
 
   describe('the list (INV-9, the rail, the filters)', () => {
+    it('labels an over_20h_span item with its attendance day rather than only the period month', async () => {
+      const item = await seedReviewQueueItemFixture({
+        kind: 'over_20h_span',
+        subjectRef: { punch_pair_id: 'PAIR-T26-OVER20-DATE' },
+        evidence: { entry_date: '2026-08-05', duration_seconds: 23 * 3600, max_span_hours: 20 },
+        period: '2026-08',
+      })
+      const { agent } = await app.asStaff()
+
+      const response = await agent.get('/api/review-queue?kind=over_20h_span')
+      assertSanity(response, [200])
+      const body = response.body as ReviewQueueListResponse
+      const row = body.rows.find((candidate) => candidate.id === item.id)
+
+      expect(row?.subject).toContain('05/08/2026')
+      expect(row?.subject).not.toBe('2026-08')
+    })
+
     it('answers 200 with rows newest-first, total_row_count and totals over the FULL set, and a twenty-entry rail — the first scoped request, which the unfixed ORDER BY trap answers with a 500', async () => {
       await seedAttendanceRuleLayer()
       // `dueAt` is EXPLICIT and in the future: omitted, the fixture derives

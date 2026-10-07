@@ -474,6 +474,7 @@ async function runManualAlerts(
         evidence: {
           duration_seconds: record.duration_seconds,
           max_span_hours: effectiveMaxSpanHours,
+          entry_date: record.entry_date,
         },
         personId: record.person_id,
         siteId: record.site_id,
