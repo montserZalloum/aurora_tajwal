@@ -32,6 +32,7 @@ import * as a5 from './a5.js'
 import * as a6 from './a6.js'
 import * as a12 from './a12.js'
 import * as a13 from './a13.js'
+import * as a18 from './a18.js'
 import * as a15 from './a15.js'
 import * as a21 from './a21.js'
 import * as t7 from './t7.js'
@@ -69,7 +70,7 @@ if (!config.expectedDb?.startsWith('tajwal_qa_')) throw new HarnessError('CONFIG
 const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
-const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed'])
+const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed'])
 if (only === 'b2-cancel-draft') {
   const { runB2CancelDraftSmoke } = await import('./smoke-b2-cancel.js')
   await runB2CancelDraftSmoke()
@@ -77,7 +78,7 @@ if (only === 'b2-cancel-draft') {
 }
 if (only && fixRetestActionTokens.has(only)) {
   const { runFixRetestActionSmoke } = await import('./smoke-fix-retest.js')
-  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed')
+  await runFixRetestActionSmoke(only as 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed')
   process.exit(0)
 }
 if (only && approvalRoutingTokens.has(only)) {
@@ -86,7 +87,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -433,6 +434,32 @@ const cases: Record<string, () => Promise<void>> = {
       process.stdout.write('PASS a13 invitation lifecycle and active role/scope read-back\n')
     }
     finally { await closeContext(admin) }
+  },
+  'a18-invite': async () => {
+    const login = process.env.TAJWAL_E2E_A18_LOGIN?.trim()
+    if (!login || !/^[A-Za-z0-9_-]+$/.test(login)) throw new HarnessError('CONFIGURATION', 'Set TAJWAL_E2E_A18_LOGIN to an unused QA alias for the A-18 invitation smoke.')
+    const passwordFile = process.env.TAJWAL_QA_INVITED_PASSWORD_FILE
+    const password = process.env.TAJWAL_QA_INVITED_PASSWORD ?? (passwordFile ? readFileSync(passwordFile, 'utf8').trim() : '')
+    if (password.length < 12) throw new HarnessError('CONFIGURATION', 'A private QA invitation password is required for the A-18 invitation smoke.')
+    const existing = readonlyQuery(`SELECT count(*) FROM user_account WHERE login='${login}'`, { name: 'smoke-a18-existing-login', config }).result.trim()
+    if (existing !== '0') throw new HarnessError('CONFIGURATION', 'A-18 invitation smoke requires a fresh login alias.')
+    const client = JSON.parse(readonlyQuery("SELECT json_build_object('id',id,'nameAr',name_ar) FROM client WHERE code='PHOSPHATE' AND status='active' LIMIT 1", { name: 'smoke-a18-phosphate-client', config }).result.trim()) as { id: string; nameAr: string }
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const invited = await a18.inviteClientRepresentative(adminPage, {
+        client: client.nameAr,
+        displayName: `QA ${login}`,
+        email: `${login}@qa.invalid`,
+        includeInvitationToken: true,
+      }, { config })
+      if (invited.status !== 201 || invited.accountStatus !== 'invited' || !invited.userId || !invited.invitationToken) throw new Error('A-18 did not issue the client-linked invitation as invited.')
+      const accepted = await a13.acceptInvitation(adminPage, { userId: invited.userId, token: invited.invitationToken, password }, { config })
+      if (accepted.status < 200 || accepted.status >= 300) throw new Error('A-18 external-representative activation failed.')
+      const state = JSON.parse(readonlyQuery(`SELECT json_build_object('active',ua.status='active','external',ua.realm='external','linkedClient',el.client_id='${client.id}','clientScope',EXISTS(SELECT 1 FROM data_scope ds WHERE ds.user_account_id=ua.id AND ds.scope_kind='client' AND ds.scope_ref='${client.id}' AND ds.withdrawn_at IS NULL),'role',EXISTS(SELECT 1 FROM user_role ur JOIN role r ON r.id=ur.role_id WHERE ur.user_account_id=ua.id AND r.code='external_client_rep' AND ur.withdrawn_at IS NULL)) FROM user_account ua LEFT JOIN external_user_link el ON el.user_account_id=ua.id WHERE ua.login='${login}'`, { name: 'smoke-a18-active-link-scope-role', config }).result.trim()) as Record<string, boolean>
+      if (!state.active || !state.external || !state.linkedClient || !state.clientScope || !state.role) throw new Error('A-18 invite did not read back as an active, linked client representative with client scope.')
+      process.stdout.write('PASS a18 client-representative invite, activation, link and scope\n')
+    } finally { await closeContext(admin) }
   },
   a15: async () => {
     const admin = await createContext(browser, { config, userId: 'U-152' })

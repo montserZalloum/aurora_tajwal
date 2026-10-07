@@ -58,6 +58,10 @@ export async function readDailySheetGridCell(page: ActionPage, input: DailySheet
           hours: typeof cell.hours === 'string' ? cell.hours : null,
           locked: typeof cell.locked === 'boolean' ? cell.locked : null,
           segmentCount: Array.isArray(cell.segments) ? cell.segments.length : 0,
+          segments: Array.isArray(cell.segments) ? cell.segments.map((segment) => {
+            const value = segment as { in_at?: unknown; out_at?: unknown; crosses_midnight?: unknown }
+            return { in_at: typeof value.in_at === 'string' ? value.in_at : null, out_at: typeof value.out_at === 'string' ? value.out_at : null, crosses_midnight: value.crosses_midnight === true }
+          }) : [],
         },
       }
     }, { departmentId, period: input.date.slice(0, 7), date: input.date, worker: input.worker })
@@ -124,6 +128,36 @@ export async function assertDailySheetImmutable(page: ActionPage, input: DailySh
       throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 direct write returned HTTP ${result.status} ${result.code}; expected 409 DailySheetImmutable.`, { status: result.status, payload: result })
     }
     return { date: input.date, locked: true, status: result.status, code: result.code, segmentCount: segments.length }
+  })
+}
+
+/** Send a valid manual-attendance create through the authenticated T-2 session and require the final-sheet guard. */
+export async function assertManualAttendanceImmutable(page: ActionPage, input: DailySheetScope & { worker: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'assertManualAttendanceImmutable', opts, async () => {
+    await selectDailySheet(page, input)
+    const row = page.getByTestId('t2-row').filter({ hasText: input.worker })
+    if (await row.count() !== 1) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify one T-2 worker row for ${input.worker}.`)
+    const rowKey = await row.getAttribute('data-row-key')
+    const contractId = rowKey?.split(':').at(-1) ?? ''
+    if (!contractId) throw new HarnessError('SELECTOR_NOT_FOUND', 'T-2 worker row has no contract key for the manual-write probe.')
+    const result = await page.evaluate(async ({ contractId, date }) => {
+      const reasonsResponse = await fetch('/api/attendance/correction-reasons', { credentials: 'include' })
+      if (!reasonsResponse.ok) return { status: reasonsResponse.status, code: '' }
+      const reasons = await reasonsResponse.json() as { rows?: Array<{ id: string; requires_note: boolean }> }
+      const reason = (reasons.rows ?? []).find(item => !item.requires_note)
+      if (!reason) return { status: 200, code: '' }
+      const response = await fetch('/api/attendance/manual', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contract_id: contractId, entry_date: date, in_at: '08:00', out_at: '09:00', accepted_suggestion: false, suggested_seconds: null, reason_code_id: reason.id, note: null }),
+      })
+      let payload: { code?: string } = {}
+      try { payload = await response.json() as { code?: string } } catch { /* status remains useful */ }
+      return { status: response.status, code: payload.code ?? '' }
+    }, { contractId, date: input.date })
+    if (result.status !== 409 || result.code !== 'DailySheetImmutable') {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 manual-attendance write returned HTTP ${result.status} ${result.code}; expected 409 DailySheetImmutable.`, { status: result.status, payload: result })
+    }
+    return { date: input.date, status: result.status, code: result.code }
   })
 }
 

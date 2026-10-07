@@ -14,16 +14,16 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed'
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr_')) {
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr')) {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
-  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
   const context = await createContext(browser, { config, userId })
   try {
     const page = await loginAs(context, userId, config)
@@ -61,7 +61,7 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       const scope = { site: 'الفوسفات — الشيدية', department: 'الفوسفات' }
       let verified: Awaited<ReturnType<typeof t2.assertDailySheetImmutable>> | null = null
       let selected: { alias: string; date: string } | null = null
-      for (const date of ['2026-07-16', '2026-07-31']) {
+      for (const date of ['2026-07-02', '2026-07-16', '2026-07-31']) {
         for (const alias of ['E18', 'E40', 'E04', 'E05', 'E12', 'E16', 'E20', 'E25', 'E27', 'E37', 'E39']) {
           try {
             verified = await t2.assertDailySheetImmutable(page, { ...scope, date, worker: names[alias]! }, { config })
@@ -75,6 +75,12 @@ export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promi
       }
       if (!verified || !selected) throw new HarnessError('CONFIGURATION', 'No locked July client-final attendance cell was available for the T-2 immutability smoke.')
       result = { ...selected, status: verified.status, code: verified.code, locked: verified.locked }
+    } else if (token === 't2-manual-immutable') {
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
+      const name = execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];x=c['employees'].find{|v|v['alias']=='E18'};y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};puts y['name']", cohort, inventory], { encoding: 'utf8' }).trim()
+      const verified = await t2.assertManualAttendanceImmutable(page, { date: '2026-07-02', site: 'الفوسفات — الشيدية', department: 'الفوسفات', worker: name }, { config })
+      result = { alias: 'E18', date: verified.date, status: verified.status, code: verified.code }
     } else if (token === 't16-inbox-read') {
       const inbox = await t16.readInbox(page, { from: '2026-07-01', to: '2026-07-31' }, { config })
       if (inbox.returnedCount !== 0 || inbox.pendingCount !== 0) throw new HarnessError('CONFIGURATION', 'The DB A July T-16 read smoke expected no routed sheet rows.')
