@@ -73,6 +73,18 @@ export const TESTIDS = {
     row: 'a4-row', activate: 'a4-activate', activationDialog: 'dialog-a4-activation',
     confirmActivation: 'a4-confirm-activation', grade: 'a4-grade',
   },
+  a7: {
+    create: 'a7-create', createDialog: 'dialog-a7-create', code: 'a7-code', name: 'a7-name',
+    annualEntitlement: 'a7-annual-entitlement', accrualRule: 'a7-accrual-rule', createWindowKind: 'a7-create-window-kind',
+    balanceCap: 'a7-balance-cap', carriesOver: 'a7-carries-over', expiresWithContractYear: 'a7-expires-with-contract-year',
+    requiresDocument: 'a7-requires-document', countsTowardRest: 'a7-counts-toward-rest', directGrant: 'a7-direct-grant',
+    saveType: 'a7-save-type', saveTiers: 'a7-save-tiers', addTier: 'a7-add-tier', tierFrom: 'a7-tier-from',
+    tierTo: 'a7-tier-to', tierPercentage: 'a7-tier-percentage', tierCondition: 'a7-tier-condition',
+    tierEvidence: 'a7-tier-evidence', tierRemove: 'a7-tier-remove', createAddTier: 'a7-create-add-tier',
+    createTierFrom: 'a7-create-tier-from', createTierTo: 'a7-create-tier-to', createTierPercentage: 'a7-create-tier-percentage',
+    createTierCondition: 'a7-create-tier-condition', createTierEvidence: 'a7-create-tier-evidence',
+    createTierRemove: 'a7-create-tier-remove', createTierErrors: 'a7-create-tier-errors',
+  },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',
     row: 'a8-row', holidayRow: 'a8-row', publicHolidayDay: (date: string) => `a8-public-holiday-day-${date}`,

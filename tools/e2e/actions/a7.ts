@@ -119,6 +119,40 @@ async function saveTiers(page: ActionPage, id: string, tiers: LeaveTierDraft[], 
   })
 }
 
+async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeoutMs = 30_000): Promise<void> {
+  const table = dialog.locator('table').filter({ has: dialog.getByRole('columnheader', { name: 'من يوم', exact: true }) }).first()
+  const rows = table.locator('tbody tr')
+  while (await rows.count() < tiers.length) {
+    const before = await rows.count()
+    await dialog.getByTestId('a7-create-add-tier').or(dialog.getByRole('button', { name: 'إضافة شريحة', exact: true })).first().click()
+    await dialog.page().waitForFunction((count) => {
+      const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
+      return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) > count
+    }, before, { timeout: timeoutMs })
+  }
+  while (await rows.count() > tiers.length) {
+    const last = rows.last()
+    const before = await rows.count()
+    await last.getByTestId('a7-create-tier-remove').or(last.getByRole('button').last()).first().click()
+    await dialog.page().waitForFunction((count) => {
+      const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
+      return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) < count
+    }, before, { timeout: timeoutMs })
+  }
+  for (let index = 0; index < tiers.length; index += 1) {
+    const row = rows.nth(index)
+    const tier = tiers[index]!
+    const control = (id: string, column: number, selector: string) => row.getByTestId(id).or(row.locator('td').nth(column).locator(selector)).first()
+    await control('a7-create-tier-from', 1, 'input').fill(String(tier.fromDay))
+    await control('a7-create-tier-to', 2, 'input').fill(tier.toDay === null ? '' : String(tier.toDay))
+    await control('a7-create-tier-percentage', 3, 'input').fill(tier.percentage)
+    await control('a7-create-tier-condition', 4, 'select').selectOption(tier.conditionKind ?? 'none')
+    if (tier.evidenceRequired !== undefined) {
+      await control('a7-create-tier-evidence', 5, 'input[type="checkbox"]').setChecked(tier.evidenceRequired)
+    }
+  }
+}
+
 export async function readTypes(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'A-7', 'readTypes', opts, async () => {
     await page.getByTestId('a7-create').or(page.getByRole('button', { name: 'نوع إجازة جديد', exact: true })).first().waitFor({ state: 'visible' })
@@ -146,6 +180,8 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
     await setBoolean(dialog, 'a7-requires-document', input.requiresDocument)
     await setBoolean(dialog, 'a7-counts-toward-rest', input.countsTowardRest)
     await setBoolean(dialog, 'a7-direct-grant', input.directGrant)
+    const tiers = input.tiers?.length ? input.tiers : [{ fromDay: 1, toDay: null, percentage: '100.00' }]
+    await fillCreateTiers(dialog, tiers, opts.config?.timeoutMs)
     const saveButton = dialog.getByTestId('a7-save-type')
       .or(dialog.getByRole('button', { name: 'حفظ', exact: true }))
       .first()
@@ -154,12 +190,7 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
     })
     const json = created.json as LeaveTypeResponse
     const id = json.leave_type?.id ?? json.id
-    if (input.tiers?.length) {
-      if (!id) throw new HarnessError('AUTOMATION', 'A-7 create response did not include the leave type needed to save its tier schedule.')
-      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
-      await saveTiers(page, id, input.tiers, false, opts.config?.timeoutMs)
-    }
-    return { status: created.status, typeCode: input.code.toUpperCase(), typeId: id ?? null, tierCount: input.tiers?.length ?? 0 }
+    return { status: created.status, typeCode: input.code.toUpperCase(), typeId: id ?? null, tierCount: tiers.length }
   })
 }
 

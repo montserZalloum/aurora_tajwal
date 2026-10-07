@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarOff, Plus, Save, FileText, Search, X, CheckCircle2, Info, AlertTriangle } from 'lucide-react'
+import { CalendarOff, Plus, Save, FileText, Search, CheckCircle2, Info, AlertTriangle } from 'lucide-react'
 import { Page, Control, EmptyState } from '../../ui/Page'
 import { Card, Callout } from '../../ui/Card'
 import { DataTable, RowCount, type Col } from '../../ui/DataTable'
 import { Pager } from '../../ui/Pager'
 import { Num, Code } from '../../ui/Num'
 import { Badge, RefTag } from '../../ui/Badge'
-import { Button, IconButton } from '../../ui/Button'
+import { Button } from '../../ui/Button'
 import { Field, Input, Select, Checkbox, Stat } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { useCreateLeaveType, useLeaveType, useLeaveTypes, useUpdateLeaveType } from '../../api/leave'
@@ -19,20 +19,16 @@ import type {
   LeaveTypeResponse,
   LeaveTypeRow,
 } from '../../api/leave'
+import { initialTier, KNOWN_CONDITIONS, LeaveTierEditor, type TierDraft } from './LeaveTierEditor'
+import { TESTIDS } from '../../testids'
 import { usePage } from '../../api/query-plumbing'
 import type { ScreenDef } from '../../nav/screens'
 
 // ── condition_kind is <extensible> on the wire; this is the editor's affordance,
 //    and an unrecognised served value is rendered with an explicit label. ──
 
-const KNOWN_CONDITIONS: { value: string; label: string }[] = [
-  { value: 'none', label: 'بلا شرط' },
-  { value: 'hospitalised', label: 'دخول مستشفى' },
-  { value: 'medical_committee', label: 'قرار لجنة طبية' },
-]
-
 const CONDITION_LABEL: Record<string, string> = Object.fromEntries(
-  KNOWN_CONDITIONS.map((c) => [c.value, c.label]),
+  KNOWN_CONDITIONS.map((condition) => [condition.value, condition.label]),
 )
 
 const ACCRUAL_LABEL: Record<LeaveAccrualRule, string> = {
@@ -53,16 +49,6 @@ const WINDOW_LABEL: Record<LeaveAccrualWindow, string> = {
   lifetime: 'مدى الخدمة',
 }
 
-/** The editor's working row — `pay_percentage` stays the STRING the wire uses (INV-5). */
-type TierDraft = {
-  sequence: number
-  fromDay: number
-  toDay: number | null
-  pct: string
-  conditionKind: string
-  evidenceRequired: boolean
-}
-
 function toDraft(tier: LeaveTierRow): TierDraft {
   return {
     sequence: tier.sequence,
@@ -72,6 +58,10 @@ function toDraft(tier: LeaveTierRow): TierDraft {
     conditionKind: tier.condition_kind,
     evidenceRequired: tier.condition_evidence_required,
   }
+}
+
+function tierPercentage(value: string): string {
+  return /^\d+(?:\.\d{1,2})?$/.test(value.trim()) ? Number(value).toFixed(2) : value
 }
 
 /**
@@ -163,6 +153,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const create = useCreateLeaveType()
 
   const [tiers, setTiers] = useState<TierDraft[]>([])
+  const [createTiers, setCreateTiers] = useState<TierDraft[]>([initialTier()])
   const [windowKind, setWindowKind] = useState<LeaveAccrualWindow>('per_contract_year')
   const [modalOpen, setModalOpen] = useState(false)
   const [draft, setDraft] = useState<CreateDraft>(EMPTY_DRAFT)
@@ -179,32 +170,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const error = update.error ?? undefined
   const findings = inlineFindings(error, update.data)
   const saved = update.isSuccess && update.data?.leave_type.id === currentId
-
-  function updateTierField(sequence: number, patch: Partial<TierDraft>) {
-    setTiers((prev) => prev.map((r) => (r.sequence === sequence ? { ...r, ...patch } : r)))
-  }
-
-  function addTierRow() {
-    setTiers((prev) => {
-      const last = prev[prev.length - 1]
-      const nextFrom = last?.toDay ? last.toDay + 1 : 1
-      return [
-        ...prev,
-        {
-          sequence: (last?.sequence ?? 0) + 1,
-          fromDay: nextFrom,
-          toDay: nextFrom + 13,
-          pct: '100.00',
-          conditionKind: 'none',
-          evidenceRequired: true,
-        },
-      ]
-    })
-  }
-
-  function removeTierRow(sequence: number) {
-    setTiers((prev) => prev.filter((r) => r.sequence !== sequence))
-  }
 
   /** PUT carries the full ladder and the accrual window (`updateLeaveTypeSchema`). */
   function saveTiers() {
@@ -235,7 +200,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   }
 
   function submitNewType() {
-    if (!draft.name.trim() || !draft.code.trim()) return
+    if (!draft.name.trim() || !draft.code.trim() || createTiers.length === 0) return
     create.mutate(
       {
         code: draft.code.trim().toUpperCase(),
@@ -249,16 +214,31 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         direct_grant: draft.directGrant,
         counts_toward_rest_week: draft.countsTowardRest,
         window_kind: draft.windowKind,
-        tiers: [],
+        tiers: createTiers.map((r) => ({
+          sequence: r.sequence,
+          from_day: r.fromDay,
+          to_day: r.toDay,
+          pay_percentage: tierPercentage(r.pct),
+          condition_kind: r.conditionKind,
+          condition_evidence_required: r.evidenceRequired,
+        })),
       },
       {
         onSuccess: (response) => {
           setSelectedId(response.leave_type.id)
           setModalOpen(false)
           setDraft(EMPTY_DRAFT)
+          setCreateTiers([initialTier()])
         },
       },
     )
+  }
+
+  function openCreateModal() {
+    setCreateTiers([initialTier()])
+    create.reset()
+    setDraft(EMPTY_DRAFT)
+    setModalOpen(true)
   }
 
   const cols: Col<LeaveTypeRow>[] = [
@@ -294,7 +274,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <CheckCircle2 className="w-4 h-4" />تم حفظ الجدول — اكتمل التحقق من leave_policy
             </span>
           )}
-          <Button variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setModalOpen(true)}>
+          <Button data-testid={TESTIDS.a7.create} variant="primary" icon={<Plus className="w-3.5 h-3.5" />} onClick={openCreateModal}>
             نوع إجازة جديد
           </Button>
         </>
@@ -422,14 +402,9 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 icon={<FileText className="w-3.5 h-3.5" />}
                 refId="leave_policy"
                 actions={
-                  <>
-                    <Button variant="ghost" icon={<Plus className="w-3.5 h-3.5" />} onClick={addTierRow}>
-                      إضافة شريحة
-                    </Button>
-                    <Button variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={saveTiers} disabled={update.isPending}>
-                      حفظ الجدول
-                    </Button>
-                  </>
+                  <Button data-testid={TESTIDS.a7.saveTiers} variant="primary" icon={<Save className="w-3.5 h-3.5" />} onClick={saveTiers} disabled={update.isPending}>
+                    حفظ الجدول
+                  </Button>
                 }
               >
                 <div className="mb-2 flex flex-wrap items-end gap-2">
@@ -443,104 +418,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                   {update.isPending && <span className="text-[11px] text-slate-500">جارٍ الحفظ…</span>}
                 </div>
 
-                {tiers.length === 0 ? (
-                  <div className="text-center py-8 text-slate-400">
-                    <FileText className="w-6 h-6 mx-auto mb-2" />
-                    <div className="text-xs font-bold text-slate-500">بلا جدول شرائح</div>
-                    <div className="text-[11px] mt-1">
-                      هذا النوع يُصرف بنسبة موحدة <Num value={100} kind="int" suffix="%" /> دون تدرّج بالأيام أو شروط.
-                    </div>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50 text-[10px] text-slate-600 border-b border-slate-200">
-                          <th className="p-2 text-right font-semibold">تسلسل</th>
-                          <th className="p-2 text-right font-semibold">من يوم</th>
-                          <th className="p-2 text-right font-semibold">إلى يوم</th>
-                          <th className="p-2 text-right font-semibold">النسبة</th>
-                          <th className="p-2 text-right font-semibold">الشرط</th>
-                          <th className="p-2 text-right font-semibold">المستند المساند</th>
-                          <th className="p-2 w-8" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tiers.map((r) => {
-                          const conditions = KNOWN_CONDITIONS.some((c) => c.value === r.conditionKind)
-                            ? KNOWN_CONDITIONS
-                            : [{ value: r.conditionKind, label: r.conditionKind }, ...KNOWN_CONDITIONS]
-                          return (
-                            <tr key={r.sequence} className="border-b border-slate-100 hover:bg-slate-50/60">
-                              <td className="p-2 num font-bold text-slate-500">{r.sequence}</td>
-                              <td className="p-2">
-                                <Input
-                                  numeric
-                                  type="number"
-                                  value={r.fromDay}
-                                  onChange={(e) => updateTierField(r.sequence, { fromDay: Number(e.target.value) })}
-                                  className="w-16"
-                                />
-                              </td>
-                              <td className="p-2">
-                                <Input
-                                  numeric
-                                  type="number"
-                                  value={r.toDay ?? ''}
-                                  placeholder="مفتوح"
-                                  onChange={(e) =>
-                                    updateTierField(r.sequence, { toDay: e.target.value ? Number(e.target.value) : null })
-                                  }
-                                  className="w-16"
-                                />
-                              </td>
-                              <td className="p-2">
-                                <div className="flex items-center gap-1">
-                                  <Input
-                                    numeric
-                                    type="number"
-                                    value={r.pct}
-                                    onChange={(e) => updateTierField(r.sequence, { pct: e.target.value })}
-                                    className="w-20"
-                                  />
-                                  <span className="text-[10px] text-slate-400">%</span>
-                                </div>
-                              </td>
-                              <td className="p-2">
-                                <Select
-                                  value={r.conditionKind}
-                                  onChange={(e) => updateTierField(r.sequence, { conditionKind: e.target.value })}
-                                  className="text-[11px] w-36"
-                                >
-                                  {conditions.map((c) => (
-                                    <option key={c.value} value={c.value}>
-                                      {c.label}
-                                    </option>
-                                  ))}
-                                </Select>
-                                {r.conditionKind !== 'none' && (
-                                  <Badge tone="purple" className="mt-1">
-                                    {CONDITION_LABEL[r.conditionKind] ?? '—'}
-                                  </Badge>
-                                )}
-                              </td>
-                              <td className="p-2">
-                                <Checkbox
-                                  checked={r.evidenceRequired}
-                                  onChange={(e) => updateTierField(r.sequence, { evidenceRequired: e.target.checked })}
-                                  label="مستند مطلوب"
-                                />
-                              </td>
-                              <td className="p-2">
-                                <IconButton icon={<X className="w-3.5 h-3.5" />} onClick={() => removeTierRow(r.sequence)} />
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <LeaveTierEditor tiers={tiers} setTiers={setTiers} scope="edit" />
 
                 {findings.length > 0 && (
                   <div className="mt-3 space-y-1">
@@ -592,6 +470,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title="نوع إجازة جديد"
         icon={<Plus className="w-4 h-4" />}
         refId="FR-PAY-15"
+        data-testid={TESTIDS.a7.createDialog}
         footer={
           <>
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
@@ -600,7 +479,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
             <Button
               variant="primary"
               icon={<Save className="w-3.5 h-3.5" />}
-              disabled={!draft.name.trim() || !draft.code.trim() || create.isPending}
+              data-testid={TESTIDS.a7.saveType}
+              disabled={!draft.name.trim() || !draft.code.trim() || createTiers.length === 0 || create.isPending}
               onClick={submitNewType}
             >
               حفظ
@@ -611,6 +491,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="الكود" required>
             <Input
+              data-testid={TESTIDS.a7.code}
               value={draft.code}
               onChange={(e) => setDraft((d) => ({ ...d, code: e.target.value }))}
               placeholder="SPORT"
@@ -619,6 +500,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="اسم النوع" required>
             <Input
+              data-testid={TESTIDS.a7.name}
               value={draft.name}
               onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
               placeholder="مثال: إجازة تفرغ رياضي"
@@ -626,6 +508,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="الاستحقاق السنوي (يوم)">
             <Input
+              data-testid={TESTIDS.a7.annualEntitlement}
               numeric
               value={draft.annualEntitlement}
               onChange={(e) => setDraft((d) => ({ ...d, annualEntitlement: e.target.value }))}
@@ -633,6 +516,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="طريقة التراكم">
             <Select
+              data-testid={TESTIDS.a7.accrualRule}
               value={draft.accrualRule}
               onChange={(e) => setDraft((d) => ({ ...d, accrualRule: e.target.value as LeaveAccrualRule }))}
             >
@@ -643,6 +527,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="نافذة الاستحقاق">
             <Select
+              data-testid={TESTIDS.a7.createWindowKind}
               value={draft.windowKind}
               onChange={(e) => setDraft((d) => ({ ...d, windowKind: e.target.value as LeaveAccrualWindow }))}
             >
@@ -653,6 +538,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
           <Field label="سقف الرصيد (يوم)" hint="اتركه فارغاً = بلا سقف">
             <Input
+              data-testid={TESTIDS.a7.balanceCap}
               numeric
               value={draft.balanceCap}
               onChange={(e) => setDraft((d) => ({ ...d, balanceCap: e.target.value }))}
@@ -662,31 +548,46 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
         <div className="flex flex-wrap gap-4 pt-1">
           <Checkbox
+            data-testid={TESTIDS.a7.carriesOver}
             label="يُرحَّل الرصيد غير المستخدم"
             checked={draft.carriesOver}
             onChange={(e) => setDraft((d) => ({ ...d, carriesOver: e.target.checked }))}
           />
           <Checkbox
+            data-testid={TESTIDS.a7.expiresWithContractYear}
             label="ينتهي مع سنة العقد"
             checked={draft.expiresWithContractYear}
             onChange={(e) => setDraft((d) => ({ ...d, expiresWithContractYear: e.target.checked }))}
           />
           <Checkbox
+            data-testid={TESTIDS.a7.requiresDocument}
             label="يتطلب مستند مساند"
             checked={draft.requiresDocument}
             onChange={(e) => setDraft((d) => ({ ...d, requiresDocument: e.target.checked }))}
           />
           <Checkbox
+            data-testid={TESTIDS.a7.countsTowardRest}
             label="يُحتسب ضمن أيام الراحة"
             checked={draft.countsTowardRest}
             onChange={(e) => setDraft((d) => ({ ...d, countsTowardRest: e.target.checked }))}
           />
           <Checkbox
+            data-testid={TESTIDS.a7.directGrant}
             label="منح مباشر"
             checked={draft.directGrant}
             onChange={(e) => setDraft((d) => ({ ...d, directGrant: e.target.checked }))}
           />
         </div>
+        <LeaveTierEditor tiers={createTiers} setTiers={setCreateTiers} scope="create" />
+        {inlineFindings(create.error ?? undefined, undefined).length > 0 && (
+          <div className="space-y-1" data-testid={TESTIDS.a7.createTierErrors}>
+            {inlineFindings(create.error ?? undefined, undefined).map((finding, index) => (
+              <div key={`${finding.condition_kind}-${index}`} className="text-[11px] text-red-700 bg-red-50 border border-red-300 rounded p-2">
+                {finding.message_ar} · {CONDITION_LABEL[finding.condition_kind] ?? '—'} · {finding.gap_from_day ?? '—'}–{finding.gap_to_day ?? '—'}
+              </div>
+            ))}
+          </div>
+        )}
         {create.isError && (
           <Callout tone="red" className="mt-2" title="تعذّر إنشاء النوع">
             {create.error.messageAr || create.error.messageEn}

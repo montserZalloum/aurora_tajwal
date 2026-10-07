@@ -99,6 +99,36 @@ describe('gate p5 · leave-tiers-conditional: sick day 20 is conditional, never 
     }))
   })
 
+  it('creates an intentionally unpaid leave type with a single 0.00% tier and returns that saved tier', async () => {
+    const code = `UNPAID-${Date.now().toString().slice(-8)}`
+    const created = await createLeaveTypeService().create({
+      code,
+      name_ar: 'إجازة بلا أجر اختبارية',
+      annual_entitlement_days: '0.00',
+      accrual_rule: 'none',
+      carries_over: false,
+      expires_with_contract_year: false,
+      balance_cap_days: null,
+      requires_document: false,
+      direct_grant: false,
+      counts_toward_rest_week: false,
+      window_kind: 'per_contract_year',
+      tiers: [{
+        sequence: 1,
+        from_day: 1,
+        to_day: null,
+        pay_percentage: '0.00',
+        condition_kind: 'none',
+        condition_evidence_required: false,
+      }],
+    }, CTX)
+
+    expect(created.leave_type.code).toBe(code)
+    expect(created.tiers).toEqual([
+      expect.objectContaining({ sequence: 1, from_day: 1, to_day: null, pay_percentage: '0.00', condition_kind: 'none' }),
+    ])
+  })
+
   it('P-5 refuses an old leave type with no live tiers before it writes an approval', async () => {
     const leaveTypes = await seedLeaveTypesFixture()
     const annual = leaveTypes.ANNUAL
