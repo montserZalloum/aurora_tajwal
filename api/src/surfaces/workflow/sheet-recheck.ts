@@ -2,7 +2,14 @@ import { ulid } from 'ulid'
 import { DOMAIN_ERROR_CODES, DomainError } from '@tajwal/contracts'
 import type { Tx } from '../../platform/db/tx.js'
 import { findFrozenPeriods } from '../../platform/periods/frozen-periods.js'
-import { loadDailySheetSnapshots, buildSheetFingerprint, type SheetSnapshotRow } from './sheet-fingerprint.js'
+import {
+  buildSheetFingerprint,
+  loadDailySheetSnapshots,
+  normalizePersistedSheetSnapshotRows,
+  sheetFingerprintsMatch,
+  type PersistedSheetSnapshotRow,
+  type SheetSnapshotRow,
+} from './sheet-fingerprint.js'
 import { createChainService } from './chain.factories.js'
 import { loadStationsForChain } from './chain.service.js'
 import { createNotificationRouter } from './notifications.factories.js'
@@ -65,7 +72,7 @@ type ApprovalInstanceRow = {
   started_by: string
 }
 
-type LatestSnapshot = { action_id: string; fingerprint: string; rows: SheetSnapshotRow[] }
+type LatestSnapshot = { action_id: string; fingerprint: string; rows: PersistedSheetSnapshotRow[] }
 type ChangedWorker = {
   attendance_record_id: string
   person_id: string
@@ -75,10 +82,10 @@ type ChangedWorker = {
 }
 type CurrentStation = { id: string; role_id: string; station_kind: string; is_external: boolean }
 
-function parseStoredRows(value: SheetSnapshotRow[] | string): SheetSnapshotRow[] {
+function parseStoredRows(value: PersistedSheetSnapshotRow[] | string): PersistedSheetSnapshotRow[] {
   const parsed = typeof value === 'string' ? JSON.parse(value) as unknown : value
   if (!Array.isArray(parsed)) throw new Error('approval_sheet_snapshot.rows is not an array')
-  return parsed as SheetSnapshotRow[]
+  return parsed as PersistedSheetSnapshotRow[]
 }
 
 async function latestSnapshot(
@@ -86,7 +93,7 @@ async function latestSnapshot(
   instanceId: string,
   preferredActionId?: string | null,
 ): Promise<LatestSnapshot | null> {
-  const { rows } = await tx.query<{ action_id: string; fingerprint: string; rows: SheetSnapshotRow[] | string }>(
+  const { rows } = await tx.query<{ action_id: string; fingerprint: string; rows: PersistedSheetSnapshotRow[] | string }>(
     'SELECT action_id, fingerprint, rows FROM approval_sheet_snapshot WHERE instance_id = $1 ' +
       'ORDER BY ($2::text IS NOT NULL AND action_id = $2) DESC, captured_at DESC, action_id DESC LIMIT 1',
     [instanceId, preferredActionId ?? null],
@@ -233,7 +240,10 @@ async function restartCompleted(
   const validChain = resolution !== null && preparer?.station_kind === 'preparer' &&
     preparer.required && final?.required === true
 
-  const changed = changedWorkers(snapshot?.rows ?? [], current.rows)
+  const changed = changedWorkers(
+    normalizePersistedSheetSnapshotRows(snapshot?.rows ?? []),
+    current.rows,
+  )
   const totalSeconds = current.rows.reduce((sum, row) => sum + row.payable_seconds, 0)
   const details = {
     previous_instance_id: instance.id,
@@ -368,6 +378,9 @@ async function recheckInstance(
     currentPathActionId = rows[0]?.entered_by_action_id ?? null
   }
   const snapshot = await latestSnapshot(tx, instance.id, currentPathActionId)
+  if (instance.state === 'completed' && snapshot && sheetFingerprintsMatch(baseline, current.rows, snapshot)) {
+    return false
+  }
   if (instance.state === 'completed') {
     const stations = await loadStationsForChain(tx, instance.chain_id)
     if (stations.at(-1)?.station_kind === 'client_rep') {
@@ -384,7 +397,10 @@ async function recheckInstance(
   }
 
   const eventType = instance.state === 'returned' ? 'returned_holder_edit' : 'changed_after_submit'
-  const changed = changedWorkers(snapshot?.rows ?? [], current.rows)
+  const changed = changedWorkers(
+    normalizePersistedSheetSnapshotRows(snapshot?.rows ?? []),
+    current.rows,
+  )
   // A fingerprint mismatch without any per-worker diff is not a meaningful event. This can
   // occur if a historical snapshot is missing a field now excluded from the row shape.
   if (changed.length === 0) return false

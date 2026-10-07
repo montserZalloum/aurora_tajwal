@@ -342,6 +342,65 @@ describe('mapping a badge re-resolves only its own quarantined punches, at once'
     ])
   })
 
+  it('reconciles a site-mapped cross-reader pair when IN and OUT came from separate import batches', async () => {
+    const world = await seedWorld()
+    const secondReader = await ensureDeviceFixture(SECOND_DEVICE_SERIAL, { siteId: world.org.siteId })
+    const { agent: importer } = await app.asStaff()
+    const { agent: mapper } = await app.asStaffWith(E4_CODES)
+    const badge = '970015'
+
+    const inBatch = await uploadRows(importer, world.device.id, [
+      { biotime_id: badge, date: DAY_1, time: '07:02', punch_state: 'Check In', serial: DEVICE_SERIAL },
+    ])
+    const outBatch = await uploadRows(importer, secondReader.id, [
+      { biotime_id: badge, date: DAY_1, time: '15:05', punch_state: 'Check Out', serial: SECOND_DEVICE_SERIAL },
+    ])
+    const pairBefore = await pairsOf(outBatch, badge)
+    expect(pairBefore, 'the later file carried the earlier check-in into its pair').toHaveLength(1)
+    expect(pairBefore[0]?.person_id).toBeNull()
+
+    const { rows: sightings } = await ownerPool().query<{ id: string; device_serial: string }>(
+      `SELECT id, device_serial FROM unresolved_badge_sighting
+        WHERE raw_badge = $1 ORDER BY device_serial`,
+      [badge],
+    )
+    expect(sightings.map((row) => row.device_serial)).toEqual([DEVICE_SERIAL, SECOND_DEVICE_SERIAL])
+    const mapped = await mapper
+      .post(`/api/identity/unresolved-badges/${sightings[0]!.id}/map`)
+      .send({ person_id: world.a.id, valid_from: DAY_1, scope: 'site' })
+    expect(mapped.status, mapped.text).toBe(201)
+    expect((mapped.body as MapBadgeSightingResult).reprocess).toEqual({
+      punches_resolved: 2,
+      batches_reprocessed: [inBatch, outBatch],
+      batches_pending: [],
+    })
+
+    expect(await pairsOf(outBatch, badge)).toMatchObject([
+      {
+        id: pairBefore[0]?.id,
+        person_id: world.a.id,
+        employment_contract_id: world.contractA.id,
+        in_device_serial: DEVICE_SERIAL,
+        out_device_serial: SECOND_DEVICE_SERIAL,
+      },
+    ])
+    expect(await recordsOf(world.a.id)).toEqual([{ entry_date: DAY_1, device_seconds: 8 * 3600 + 3 * 60 }])
+
+    const { rows: eventIds } = await ownerPool().query<{ id: string }>(
+      'SELECT id FROM punch_event WHERE raw_badge = $1 ORDER BY punched_at',
+      [badge],
+    )
+    const { rows: queueItems } = await ownerPool().query<{ kind: string; status: string; resolution_kind: string | null }>(
+      `SELECT kind, status, resolution_kind FROM review_queue_item
+        WHERE subject_ref->>'punch_event_id' = ANY($1::text[])
+          AND kind IN ('unpaired_punch', 'orphan_out')
+        ORDER BY kind, status`,
+      [eventIds.map((row) => row.id)],
+    )
+    expect(queueItems.filter((item) => item.status === 'open'), 'paired events leave no open pairing residue').toEqual([])
+    expect(queueItems.filter((item) => item.resolution_kind !== 'paired')).toEqual([])
+  })
+
   it('a device exception reprocesses only its reader even when a site default covers another reader', async () => {
     const world = await seedWorld()
     const secondReader = await ensureDeviceFixture(SECOND_DEVICE_SERIAL, { siteId: world.org.siteId })

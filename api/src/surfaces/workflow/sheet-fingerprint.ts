@@ -24,6 +24,13 @@ import { effectiveSegmentPredicateForDay } from '../../operations/attendance/seg
  * arrival of v2 does not re-open every approved sheet in the client. Stored approvals compare
  * in their stored version; new approvals write v2.
  *
+ * Migration 1157 changed where the manual-time inputs come from while retaining fingerprint
+ * version 2. A completed approval whose saved snapshot has the pre-1157 scalar keys is therefore
+ * compared through `matchesRetiredManualClockSnapshot`: its saved rows must reproduce the exact
+ * approved hash, and every remaining fingerprint field (including payable and classification)
+ * must still match. The old scalar endpoints are ignored only when they were redundant with the
+ * effective first/last segment times; a changed or unverifiable snapshot still reads as changed.
+ *
  * **v2 adds the open `segment_conflict` item ids of each record's day.** §15.4 requires an open
  * conflict to re-open an approved sheet, and a held segment changes NOTHING the v1 material can
  * see — the record's seconds, origin, first IN, classification and payable are all deliberately
@@ -68,6 +75,23 @@ export type SheetSnapshotRow = {
   source_flag: string
   /** v2 ONLY. Open `segment_conflict` items naming a segment of this record's day. */
   open_segment_conflict_ids?: readonly string[]
+}
+
+/** The approval snapshot shape written before migration 1157 retired scalar manual clocks. */
+export type LegacySheetSnapshotRow = Omit<
+  SheetSnapshotRow,
+  'v1_manual_in_at' | 'v1_manual_out_at' | 'v1_times_unknown'
+> & {
+  manual_in_at: string | Date | null
+  manual_out_at: string | Date | null
+  times_unknown: boolean
+}
+
+export type PersistedSheetSnapshotRow = SheetSnapshotRow | LegacySheetSnapshotRow
+
+export type ApprovedSheetFingerprintSnapshot = {
+  fingerprint: string
+  rows: readonly PersistedSheetSnapshotRow[]
 }
 
 function instant(value: string | Date | null): string | null {
@@ -172,6 +196,77 @@ export function sheetFingerprintVersion(stored: string): number {
   return match?.[1] ? Number(match[1].slice(1)) : 1
 }
 
+function isLegacySnapshotRow(row: PersistedSheetSnapshotRow): row is LegacySheetSnapshotRow {
+  return Object.prototype.hasOwnProperty.call(row, 'manual_in_at') &&
+    Object.prototype.hasOwnProperty.call(row, 'manual_out_at') &&
+    Object.prototype.hasOwnProperty.call(row, 'times_unknown') &&
+    !Object.prototype.hasOwnProperty.call(row, 'v1_manual_in_at')
+}
+
+/** Convert a persisted approval row to the current in-memory shape without changing its values. */
+export function normalizePersistedSheetSnapshotRows(
+  rows: readonly PersistedSheetSnapshotRow[],
+): SheetSnapshotRow[] {
+  return rows.map((row) => {
+    if (!isLegacySnapshotRow(row)) return row
+    const { manual_in_at, manual_out_at, times_unknown, ...currentFields } = row
+    return {
+      ...currentFields,
+      v1_manual_in_at: manual_in_at,
+      v1_manual_out_at: manual_out_at,
+      v1_times_unknown: times_unknown,
+    }
+  })
+}
+
+function redundantManualClocks(row: SheetSnapshotRow): boolean {
+  return (row.v1_manual_in_at === null || instant(row.v1_manual_in_at) === instant(row.first_in_at)) &&
+    (row.v1_manual_out_at === null || instant(row.v1_manual_out_at) === instant(row.last_out_at))
+}
+
+function legacySemanticMaterial(rows: readonly SheetSnapshotRow[], version: number): string {
+  return JSON.stringify(orderedRows(rows).map((row) => {
+    const canonical = version === 1 ? canonicalRow(row) : canonicalRowV2(row)
+    const withoutRetiredManualClocks = canonical.filter((_value, index) => index !== 4 && index !== 5)
+    return version === 1
+      ? withoutRetiredManualClocks
+      : [...withoutRetiredManualClocks, [...(row.open_segment_conflict_ids ?? [])]]
+  }))
+}
+
+/**
+ * A v1/v2 approval can predate 1157's change from scalar manual clocks to effective segments.
+ * Only the committed snapshot tied to the exact approved fingerprint can authorize this
+ * compatibility path. Its historical hash is recomputed, then all non-representational sheet
+ * content is compared; the retired manual values must have been redundant with effective clocks.
+ */
+function matchesRetiredManualClockSnapshot(
+  stored: string,
+  currentRows: readonly SheetSnapshotRow[],
+  approvalSnapshot: ApprovedSheetFingerprintSnapshot,
+): boolean {
+  if (approvalSnapshot.fingerprint !== stored || approvalSnapshot.rows.length === 0) return false
+  if (!approvalSnapshot.rows.every(isLegacySnapshotRow)) return false
+
+  const version = sheetFingerprintVersion(stored)
+  if (version !== 1 && version !== 2) return false
+  if (approvalSnapshot.rows.some((row) => row.times_unknown)) return false
+  if (currentRows.some((row) => row.v1_times_unknown)) return false
+
+  const savedRows = normalizePersistedSheetSnapshotRows(approvalSnapshot.rows)
+  if (version === 1 && [...savedRows, ...currentRows].some((row) => (row.open_segment_conflict_ids ?? []).length > 0)) {
+    return false
+  }
+  if (![...savedRows, ...currentRows].every(redundantManualClocks)) return false
+
+  const recomputedSavedFingerprint = version === 1
+    ? buildSheetFingerprintV1(savedRows)
+    : buildSheetFingerprint(savedRows)
+  if (recomputedSavedFingerprint !== stored) return false
+
+  return legacySemanticMaterial(savedRows, version) === legacySemanticMaterial(currentRows, version)
+}
+
 /**
  * The one stored-vs-current comparison, and the only place the version matters.
  *
@@ -189,6 +284,7 @@ export function sheetFingerprintVersion(stored: string): number {
 export function sheetFingerprintsMatch(
   stored: string | null | undefined,
   rows: readonly SheetSnapshotRow[],
+  approvalSnapshot?: ApprovedSheetFingerprintSnapshot | null,
 ): boolean {
   if (!stored) return false
   const match = VERSIONED_FINGERPRINT.exec(stored)
@@ -196,11 +292,16 @@ export function sheetFingerprintsMatch(
   const digest = match?.[2]
   if (version !== undefined && digest !== undefined) {
     if (Number(version.slice(1)) !== SHEET_FINGERPRINT_VERSION) return false
-    return digest === buildSheetFingerprint(rows).slice(stored.indexOf(':') + 1)
+    if (digest === buildSheetFingerprint(rows).slice(stored.indexOf(':') + 1)) return true
+    return approvalSnapshot !== undefined && approvalSnapshot !== null
+      ? matchesRetiredManualClockSnapshot(stored, rows, approvalSnapshot)
+      : false
   }
   const hasOpenConflict = orderedRows(rows).some((row) => (row.open_segment_conflict_ids ?? []).length > 0)
-  if (hasOpenConflict) return false
-  return buildSheetFingerprintV1(rows) === stored
+  if (!hasOpenConflict && buildSheetFingerprintV1(rows) === stored) return true
+  return approvalSnapshot !== undefined && approvalSnapshot !== null
+    ? matchesRetiredManualClockSnapshot(stored, rows, approvalSnapshot)
+    : false
 }
 
 export async function loadDailySheetSnapshot(
@@ -366,6 +467,51 @@ export async function loadDailySheetSnapshots(
     result.set(dailySheetId, {
       rows: snapshotRows,
       fingerprint: buildSheetFingerprint(snapshotRows),
+    })
+  }
+  return result
+}
+
+/**
+ * Load only the persisted approval snapshots whose recorded fingerprint is the instance's
+ * approved value. The snapshot is the integrity witness for the narrowly scoped 1157 legacy
+ * comparison; a newer or unrelated snapshot cannot authorize a completed approval.
+ */
+export async function loadApprovedSheetFingerprintSnapshots(
+  tx: Pick<Tx, 'query'>,
+  approvals: readonly { instanceId: string; fingerprint: string | null }[],
+): Promise<Map<string, ApprovedSheetFingerprintSnapshot>> {
+  const result = new Map<string, ApprovedSheetFingerprintSnapshot>()
+  const distinct = new Map<string, string>()
+  for (const approval of approvals) {
+    if (approval.fingerprint !== null) distinct.set(approval.instanceId, approval.fingerprint)
+  }
+  if (distinct.size === 0) return result
+
+  const { rows } = await tx.query<{
+    instance_id: string
+    fingerprint: string
+    rows: PersistedSheetSnapshotRow[] | string
+  }>(
+    `WITH approved(instance_id, fingerprint) AS (
+       SELECT * FROM unnest($1::text[], $2::text[])
+     )
+     SELECT DISTINCT ON (snapshot.instance_id)
+            snapshot.instance_id, snapshot.fingerprint, snapshot.rows
+       FROM approved
+       JOIN approval_sheet_snapshot snapshot
+         ON snapshot.instance_id = approved.instance_id
+        AND snapshot.fingerprint = approved.fingerprint
+      ORDER BY snapshot.instance_id, snapshot.captured_at DESC, snapshot.action_id DESC`,
+    [[...distinct.keys()], [...distinct.values()]],
+  )
+
+  for (const row of rows) {
+    const parsed = typeof row.rows === 'string' ? JSON.parse(row.rows) as unknown : row.rows
+    if (!Array.isArray(parsed)) continue
+    result.set(row.instance_id, {
+      fingerprint: row.fingerprint,
+      rows: parsed as PersistedSheetSnapshotRow[],
     })
   }
   return result

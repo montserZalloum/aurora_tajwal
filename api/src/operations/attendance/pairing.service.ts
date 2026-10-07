@@ -133,9 +133,9 @@ function byStreamOrder(a: StreamPunch, b: StreamPunch): number {
  *   nothing is ever removed to make a run tidy.
  * - **No `orphan_out` for the late check-out.** It is a candidate like any other, so the
  *   machine pairs it instead of reporting it as residue.
- * - **Re-importing file N alone cannot undo the pair.** The carried check-in is now claimed,
- *   so the query below stops returning it; file N's own `unpaired_punch` item is already
- *   resolved and the machine never sees the punch again.
+ * - **Re-importing file N alone cannot undo the pair.** The carried check-in remains claimed
+ *   for the same identity. A newly resolved identity may re-form only that exact machine pair
+ *   when its paired check-out is in the current batch; unrelated claims stay excluded.
  *
  * ## Scope
  * The same `raw_badge` stream and inside the same `pairing_window_hours` the machine itself
@@ -190,7 +190,24 @@ async function carryOverOpenCheckIns(
         AND pe.cleaning_state <> 'collapsed_duplicate'
         AND NOT EXISTS (
               SELECT 1 FROM punch_pair pp
-               WHERE pp.in_event_id = pe.id OR pp.out_event_id = pe.id)
+               WHERE (pp.in_event_id = pe.id OR pp.out_event_id = pe.id)
+                 AND NOT (
+                   pp.in_event_id = pe.id
+                   AND pp.pairing_method IN ('state_machine', 'roster_window')
+                   AND pp.person_id IS DISTINCT FROM pe.person_id
+                   AND pe.resolution_status = 'resolved'
+                   AND EXISTS (
+                     SELECT 1 FROM punch_event paired_out
+                      WHERE paired_out.id = pp.out_event_id
+                        AND paired_out.import_batch_id = $4
+                        AND paired_out.punch_state = 'check_out'
+                        AND paired_out.raw_badge = pe.raw_badge
+                        AND paired_out.person_id = pe.person_id
+                        AND paired_out.resolution_status = 'resolved'
+                        AND paired_out.cleaning_state <> 'collapsed_duplicate'
+                        AND ($6::text[] IS NULL OR paired_out.device_serial = ANY($6::text[]))
+                   )
+                 ))
         AND NOT EXISTS (
               SELECT 1
                 FROM employment_contract ec

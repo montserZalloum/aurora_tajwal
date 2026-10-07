@@ -4,6 +4,8 @@ import {
   buildSheetFingerprintV1,
   sheetFingerprintVersion,
   sheetFingerprintsMatch,
+  type ApprovedSheetFingerprintSnapshot,
+  type LegacySheetSnapshotRow,
   type SheetSnapshotRow,
 } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
 
@@ -65,6 +67,22 @@ function row(overrides: Partial<SheetSnapshotRow> = {}): SheetSnapshotRow {
 
 const QUIET = [row()]
 const CONFLICTED = [row({ open_segment_conflict_ids: ['01Q0000000000000000000000001'] })]
+
+function legacySnapshotRow(
+  overrides: Partial<LegacySheetSnapshotRow> = {},
+): LegacySheetSnapshotRow {
+  const fields = Object.fromEntries(Object.entries(row()).filter(([name]) => !name.startsWith('v1_'))) as Omit<
+    LegacySheetSnapshotRow,
+    'manual_in_at' | 'manual_out_at' | 'times_unknown'
+  >
+  return {
+    ...fields,
+    manual_in_at: null,
+    manual_out_at: null,
+    times_unknown: false,
+    ...overrides,
+  }
+}
 
 describe('PD-673 WS-C · fingerprint v2 — an open segment_conflict re-opens, and nothing else does', () => {
   it('v1 stays computable and unversioned: a stored v1 approval is a bare hex digest', () => {
@@ -131,6 +149,40 @@ describe('PD-673 WS-C · fingerprint v2 — an open segment_conflict re-opens, a
       'resolving the item returns the sheet to the approved fingerprint, so re-approval is a ' +
         'single approval and not a second full cycle',
     ).toBe(true)
+  })
+
+  it('keeps a signed legacy v2 approval when 1157 only re-expresses redundant manual clocks as segments', () => {
+    const savedRow = legacySnapshotRow()
+    const approvedRows = [row({
+      v1_manual_in_at: savedRow.manual_in_at,
+      v1_manual_out_at: savedRow.manual_out_at,
+      v1_times_unknown: savedRow.times_unknown,
+    })]
+    const stored = buildSheetFingerprint(approvedRows)
+    const afterCutover = row({
+      v1_manual_in_at: '2026-07-08T05:00:00.000Z',
+      v1_manual_out_at: '2026-07-08T09:00:00.000Z',
+    })
+    const approvedSnapshot: ApprovedSheetFingerprintSnapshot = { fingerprint: stored, rows: [savedRow] }
+
+    expect(sheetFingerprintsMatch(stored, [afterCutover], approvedSnapshot)).toBe(true)
+    expect(sheetFingerprintsMatch(stored, [{ ...afterCutover, payable_seconds: afterCutover.payable_seconds + 60 }], approvedSnapshot)).toBe(false)
+    expect(sheetFingerprintsMatch(stored, [{ ...afterCutover, basic_seconds: afterCutover.basic_seconds! + 60 }], approvedSnapshot)).toBe(false)
+    expect(sheetFingerprintsMatch(stored, [{ ...afterCutover, open_segment_conflict_ids: ['q-1'] }], approvedSnapshot)).toBe(false)
+    expect(sheetFingerprintsMatch(stored, [afterCutover], { ...approvedSnapshot, fingerprint: 'v2:' + '0'.repeat(64) })).toBe(false)
+    expect(sheetFingerprintsMatch(stored, [afterCutover], {
+      fingerprint: stored,
+      rows: [{ ...savedRow, manual_in_at: '2026-07-08T06:00:00.000Z' }],
+    })).toBe(false)
+
+    const nonredundantSavedRow = legacySnapshotRow({ manual_in_at: '2026-07-08T06:00:00.000Z' })
+    const nonredundantApproved = row({ v1_manual_in_at: nonredundantSavedRow.manual_in_at })
+    const nonredundantStored = buildSheetFingerprint([nonredundantApproved])
+    const currentEquivalent = row({ v1_manual_in_at: '2026-07-08T05:00:00.000Z' })
+    expect(sheetFingerprintsMatch(nonredundantStored, [currentEquivalent], {
+      fingerprint: nonredundantStored,
+      rows: [nonredundantSavedRow],
+    })).toBe(false)
   })
 
   it('is order-independent and conflict-count-sensitive, like every other fingerprint property', () => {

@@ -6,7 +6,11 @@ import {
 } from '../../kernel/approval/index.js'
 import type { Tx } from '../../platform/db/tx.js'
 import { isAttendanceChainValid } from './chain.service.js'
-import { loadDailySheetSnapshots, sheetFingerprintsMatch } from './sheet-fingerprint.js'
+import {
+  loadApprovedSheetFingerprintSnapshots,
+  loadDailySheetSnapshots,
+  sheetFingerprintsMatch,
+} from './sheet-fingerprint.js'
 
 export type { AttendanceApprovalReason, AttendanceApprovalScope, AttendanceDayApproval }
 
@@ -135,6 +139,12 @@ export async function readAttendanceDayApprovals(
 
   const sheetIds = [...new Set(rows.flatMap((row) => row.daily_sheet_id ? [row.daily_sheet_id] : []))]
   const snapshots = await loadDailySheetSnapshots(tx, sheetIds)
+  const approvedSnapshots = await loadApprovedSheetFingerprintSnapshots(
+    tx,
+    rows.flatMap((row) => row.instance_state === 'completed' && row.approval_instance_id
+      ? [{ instanceId: row.approval_instance_id, fingerprint: row.approved_fingerprint }]
+      : []),
+  )
 
   return rows.map((row) => {
     let reason: AttendanceApprovalReason
@@ -158,7 +168,11 @@ export async function readAttendanceDayApprovals(
       // `segment_conflict` (PD-673 §15.4). `currentFingerprint` stays as the
       // presence test it was — a sheet with no snapshot cannot be approved.
       reason = currentFingerprint !== null &&
-        sheetFingerprintsMatch(row.approved_fingerprint, snapshots.get(row.daily_sheet_id)?.rows ?? [])
+        sheetFingerprintsMatch(
+          row.approved_fingerprint,
+          snapshots.get(row.daily_sheet_id)?.rows ?? [],
+          row.approval_instance_id ? approvedSnapshots.get(row.approval_instance_id) : undefined,
+        )
         ? 'approved'
         : 'changed_after_approval'
     } else {

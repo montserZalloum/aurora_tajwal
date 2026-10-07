@@ -9,10 +9,10 @@ export type PairedPunchClaim = {
 }
 
 /**
- * A committed pair is the system fact that closes an open `unpaired_punch` item for one of
- * its events. Callers pass their transaction so the pair, queue resolution and audit event
- * commit or roll back together. Resolved items are immutable human decisions; deferred or
- * escalated items also remain untouched, so only an item still `open` is system-resolved.
+ * A committed pair is the system fact that closes open `unpaired_punch` and `orphan_out`
+ * items for its events. Callers pass their transaction so the pair, queue resolution and audit
+ * event commit or roll back together. Resolved items are immutable human decisions; deferred
+ * or escalated items also remain untouched, so only an item still `open` is system-resolved.
  */
 export async function resolvePairedUnpairedPunchItems(
   tx: Queryable,
@@ -37,7 +37,7 @@ export async function resolvePairedUnpairedPunchItems(
        JOIN review_queue_item q
          ON q.subject_ref->>'punch_event_id' = claim.punch_event_id
       WHERE q.legal_entity_id = $3
-        AND q.kind = 'unpaired_punch'
+        AND q.kind IN ('unpaired_punch', 'orphan_out')
         AND q.status = 'open'
       ORDER BY q.detected_at, q.id
       FOR UPDATE OF q`,
