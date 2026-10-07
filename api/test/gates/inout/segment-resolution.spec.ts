@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ApprovalInboxResponse, GridResponse, ListDailySheetsResponse } from '@tajwal/contracts'
 import { seedReasonCode } from '../../fixtures/p0/index.js'
 import { seedLookupsFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
-import { seedPunchPairFixture } from '../../fixtures/p3/index.js'
+import { seedOvertimeAuthorizationFixture, seedPunchPairFixture } from '../../fixtures/p3/index.js'
 import { seedStationActor } from '../../fixtures/p6/index.js'
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
 import { ammanInstant } from '../../fixtures/corpus/index.js'
@@ -1206,6 +1206,151 @@ describe('PD-673 WS-C4a · conflict resolution, the T-6 replace, and R8 adjustme
       reason_code_id: reasonCodeId, note: 'محاولة متأخرة', expected_version: versionRows[0]!.version,
     })
     expect(stale.status, '§2.15 — a stale expected_version is refused, not applied').toBe(409)
+  })
+
+  it('T-6 over-20 replacement clears readiness and lists only the active pair', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD })
+    // The repaired 10-hour span contains 2 hours beyond the ordinary 8-hour day. Give this
+    // person-day its real supporting authorization so the witness isolates the superseded
+    // over-20 alert instead of leaving a separate, valid overtime blocker behind.
+    await seedOvertimeAuthorizationFixture({
+      scopeKind: 'person_day',
+      scopeRef: world.personId,
+      departmentId: world.departmentId,
+      fromDate: ENTRY_DATE,
+      toDate: ENTRY_DATE,
+      hoursCeiling: '2',
+    })
+
+    // Build the same domain state as the QA report through device import: a machine pair spans
+    // more than 20 hours, so pairing opens its normal over_20h_span review item.
+    const imported = await postDeviceImport(agent, world, [
+      { date: ENTRY_DATE, time: '06:00', state: 'Check In' },
+      { date: dayOf(PERIOD, 9), time: '04:00', state: 'Check Out' },
+    ])
+    expect(imported.status, `the device import must be accepted — got ${imported.status} (${imported.text})`).toBe(201)
+
+    const automaticPair = (await readSegments(ownerPool(), world.personId, world.contractId, ENTRY_DATE))[0]
+    expect(automaticPair, 'the real import must create the automatic pair before T-6 can repair it').toBeDefined()
+    expect(automaticPair!.duration_seconds).toBeGreaterThan(20 * HOUR)
+    const openAlert = (await queueItemsForPerson(ownerPool(), world.personId))
+      .find((item) => item.kind === 'over_20h_span' && item.status !== 'resolved')
+    expect(openAlert, 'the over-20 automatic pair must have its review item').toBeDefined()
+
+    const beforeReadiness = await agent.get(
+      `/api/daily-sheets/readiness?department_id=${world.departmentId}&date=${ENTRY_DATE}`,
+    )
+    expect(beforeReadiness.status, `readiness must be readable — got ${beforeReadiness.status} (${beforeReadiness.text})`).toBe(200)
+    expect(
+      (beforeReadiness.body as { blockers: Array<{ kind: string }> }).blockers.some((item) => item.kind === 'over_20h_span'),
+      'the over-20 item blocks the day before its pair is repaired',
+    ).toBe(true)
+
+    const { rows: versionRows } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM punch_pair WHERE id = $1',
+      [automaticPair!.id],
+    )
+    const replacement = await agent.post(`/api/punches/pairs/${automaticPair!.id}/replace`).send({
+      segments: [{ in_at: '06:00', out_at: '16:00' }],
+      reason_code_id: reasonCodeId,
+      note: 'تصحيح بصمة خروج طويلة',
+      expected_version: versionRows[0]!.version,
+    })
+    expect(replacement.status, `T-6 must accept the shorter pair — got ${replacement.status} (${replacement.text})`).toBe(200)
+    const replacementId = (replacement.body as { replacement: { punch_pair_id: string } }).replacement.punch_pair_id
+
+    // Readiness runs the ordinary T-2 gate after the repair. The T-6 API answer is the same
+    // projection consumed by the screen, so this guards against offering an already-superseded
+    // pair that would make a second click fail with 409.
+    const [afterReadiness, t6Read, record, queueRows, queueAudit] = await Promise.all([
+      agent.get(`/api/daily-sheets/readiness?department_id=${world.departmentId}&date=${ENTRY_DATE}`),
+      agent.get(`/api/punches?person=${world.personId}&date=${ENTRY_DATE}&include_cleaned=true`),
+      readRecord(ownerPool(), world.contractId, ENTRY_DATE),
+      queueItemsForPerson(ownerPool(), world.personId),
+      ownerPool().query<{ action: string; after: Record<string, unknown> }>(
+        `SELECT action, after FROM audit_event
+          WHERE entity_type = 'review_queue_item' AND entity_id = $1
+          ORDER BY at DESC, id DESC LIMIT 1`,
+        [openAlert!.id],
+      ),
+    ])
+    const readinessBody = afterReadiness.body as { ready: boolean; blockers: Array<{ kind: string }> }
+    const punchBody = t6Read.body as { pairs: Array<{ id: string; duration_seconds: number | null }> }
+    expect(afterReadiness.status).toBe(200)
+    expect(t6Read.status).toBe(200)
+    expect(record?.device_seconds, 'replacement must re-derive the device total').toBe(10 * HOUR)
+    expect(record?.payable_seconds, 'replacement must re-derive the payable total').toBe(10 * HOUR)
+    expect(queueAudit.rows[0], 'T-6 must audit its corrected queue item').toMatchObject({
+      action: 'update',
+      after: { status: 'resolved', resolution_kind: 'corrected' },
+    })
+    expect({
+      ready: readinessBody.ready,
+      blockerKinds: readinessBody.blockers.map((item) => item.kind),
+      over20Blockers: readinessBody.blockers.filter((item) => item.kind === 'over_20h_span').length,
+      visiblePairs: punchBody.pairs.map((pair) => ({ id: pair.id, seconds: pair.duration_seconds })),
+      over20QueueStatus: queueRows.find((item) => item.id === openAlert!.id)?.status,
+    }).toEqual({
+      ready: true,
+      blockerKinds: [],
+      over20Blockers: 0,
+      visiblePairs: [{ id: replacementId, seconds: 10 * HOUR }],
+      over20QueueStatus: 'resolved',
+    })
+
+    // Preserve a second witness for the already-persisted 856c5c9a state: T-6's replacement
+    // exists, but the old over-20 alert was left unresolved. This owner-pool update is setup
+    // for that legacy state only; it does not call or weaken the readiness gate.
+    await ownerPool().query(
+      `UPDATE review_queue_item
+          SET status = 'open', person_id = NULL, department_id = NULL,
+              resolution_kind = NULL, resolution_ref = NULL,
+              resolution_note = NULL, resolved_by = NULL, resolved_at = NULL, reason_code_id = NULL
+        WHERE id = $1`,
+      [openAlert!.id],
+    )
+    const legacyReadiness = await agent.get(
+      `/api/daily-sheets/readiness?department_id=${world.departmentId}&date=${ENTRY_DATE}`,
+    )
+    const legacyBody = legacyReadiness.body as { ready: boolean; blockers: Array<{ kind: string }> }
+    expect(legacyBody.ready, 'an already-safe active replacement must release a legacy stale alert').toBe(true)
+    expect(legacyBody.blockers.some((item) => item.kind === 'over_20h_span')).toBe(false)
+  })
+
+  it('T-6 keeps the over-20 blocker when its replacement is still over the alert limit', async () => {
+    const { agent } = await app.asStaff()
+    const world = await seedInoutWorld({ period: PERIOD })
+    const imported = await postDeviceImport(agent, world, [
+      { date: ENTRY_DATE, time: '06:00', state: 'Check In' },
+      { date: dayOf(PERIOD, 9), time: '04:00', state: 'Check Out' },
+    ])
+    expect(imported.status, `the device import must be accepted — got ${imported.status} (${imported.text})`).toBe(201)
+    const automaticPair = (await readSegments(ownerPool(), world.personId, world.contractId, ENTRY_DATE))[0]!
+    const { rows: versionRows } = await ownerPool().query<{ version: number }>(
+      'SELECT version FROM punch_pair WHERE id = $1',
+      [automaticPair.id],
+    )
+
+    // An earlier out-clock is the schema's ordinary next-day spelling: 06:00→03:00 is 21 h.
+    const replacement = await agent.post(`/api/punches/pairs/${automaticPair.id}/replace`).send({
+      segments: [{ in_at: '06:00', out_at: '03:00' }],
+      reason_code_id: reasonCodeId,
+      note: 'تصحيح الامتداد مع بقاء المدة طويلة',
+      expected_version: versionRows[0]!.version,
+    })
+    expect(replacement.status, `T-6 must accept the shorter but still-long span — got ${replacement.status} (${replacement.text})`).toBe(200)
+    expect((replacement.body as { record: { device_seconds: number } }).record.device_seconds).toBe(21 * HOUR)
+
+    const readiness = await agent.get(
+      `/api/daily-sheets/readiness?department_id=${world.departmentId}&date=${ENTRY_DATE}`,
+    )
+    const body = readiness.body as { blockers: Array<{ kind: string }> }
+    expect(readiness.status).toBe(200)
+    expect(
+      body.blockers.some((item) => item.kind === 'over_20h_span'),
+      'a superseded alert stays actionable while its active replacement is still above the limit',
+    ).toBe(true)
   })
 
   it('replace that keeps NO real punch is supervisor_typed and needs a written reason', async () => {

@@ -922,6 +922,93 @@ export type ReplacePunchPairResult = {
 }
 
 /**
+ * T-6 is also the correction path for an automatic `over_20h_span` item. Close open items
+ * attached anywhere in the superseded ancestry only when this replacement is within the
+ * threshold recorded on each item (legacy items without that evidence use the kind's
+ * 20-hour default). If the replacement is still over its applicable limit, the item remains
+ * open for a further repair or an explicit review decision.
+ */
+async function resolveCorrectedOver20hItems(
+  tx: Tx,
+  input: {
+    sourcePairId: string
+    replacementPairId: string
+    replacementSeconds: number
+    legalEntityId: string
+    actor: WriteContext
+    reasonCodeId: string | null
+  },
+): Promise<number> {
+  const { rows } = await tx.query<{
+    id: string
+    status: string
+    subject_ref: Record<string, unknown>
+    evidence: Record<string, unknown>
+  }>(
+    `WITH RECURSIVE pair_ancestry AS (
+       SELECT pp.id::text AS id, pp.superseded_by_pair_id::text AS superseded_by_pair_id,
+              ARRAY[pp.id::text] AS visited
+         FROM punch_pair pp
+        WHERE pp.id = $1 AND pp.legal_entity_id = $2
+       UNION ALL
+       SELECT parent.id::text, parent.superseded_by_pair_id::text,
+              ancestry.visited || parent.id::text
+         FROM punch_pair parent
+         JOIN pair_ancestry ancestry ON parent.superseded_by_pair_id::text = ancestry.id
+        WHERE parent.legal_entity_id = $2
+          AND NOT parent.id::text = ANY(ancestry.visited)
+     )
+     SELECT q.id, q.status, q.subject_ref, q.evidence
+       FROM pair_ancestry ancestry
+       JOIN review_queue_item q ON q.subject_ref ->> 'punch_pair_id' = ancestry.id
+      WHERE q.legal_entity_id = $2
+        AND q.kind = 'over_20h_span'
+        AND q.status <> 'resolved'
+        AND $3::integer <=
+            COALESCE(NULLIF(q.evidence ->> 'max_span_hours', '')::integer, 20) * 3600
+      FOR UPDATE OF q`,
+    [input.sourcePairId, input.legalEntityId, input.replacementSeconds],
+  )
+
+  let resolved = 0
+  for (const item of rows) {
+    const resolutionRef = {
+      punch_pair_id: input.replacementPairId,
+      superseded_pair_id: item.subject_ref['punch_pair_id'],
+      duration_seconds: input.replacementSeconds,
+    }
+    const resolutionNote = 'تم تصحيح امتداد البصمة باستبدال الزوج.'
+    const update = await tx.query(
+      `UPDATE review_queue_item
+          SET status = 'resolved', resolution_kind = 'corrected', resolution_ref = $2::jsonb,
+              resolution_note = $3, resolved_by = $4, resolved_at = now(), reason_code_id = $5
+        WHERE id = $1 AND status <> 'resolved'`,
+      [item.id, JSON.stringify(resolutionRef), resolutionNote, input.actor.actorId, input.reasonCodeId],
+    )
+    if (!update.rowCount) continue
+
+    await createAuditWriter().write({
+      actorId: input.actor.actorId,
+      actorRole: input.actor.actorRole,
+      realm: input.actor.realm,
+      legalEntityId: input.legalEntityId,
+      entityType: 'review_queue_item',
+      entityId: item.id,
+      action: 'update',
+      before: { status: item.status, subject_ref: item.subject_ref, evidence: item.evidence },
+      after: { status: 'resolved', resolution_kind: 'corrected', resolution_ref: resolutionRef },
+      reason: input.actor.reason ?? 'تم إغلاق البند بعد تصحيح الزوج في مراجعة البصمات.',
+      reasonCodeId: input.reasonCodeId,
+      ip: input.actor.ip ?? null,
+      station: input.actor.station ?? null,
+      requestId: input.actor.requestId,
+    })
+    resolved += 1
+  }
+  return resolved
+}
+
+/**
  * `POST /punches/pairs/{id}/replace` (§14 rev 5) — the ONE act that supersedes a wrong
  * AUTOMATIC pair, which T-1's from-to no longer may do (R7 amended PD-256/618/619:
  * «superseding device evidence is a T-6 act only»). The wrong pair is SUPERSEDED and its
@@ -1130,6 +1217,15 @@ export async function replacePunchPair(
           legalEntityId,
           attendanceRecordIds: [recordId],
           ctx: writeCtx,
+          reasonCodeId: input.reason_code_id,
+        })
+
+        await resolveCorrectedOver20hItems(tx, {
+          sourcePairId: pair.id,
+          replacementPairId: replacementId,
+          replacementSeconds: composed.seconds,
+          legalEntityId,
+          actor: writeCtx,
           reasonCodeId: input.reason_code_id,
         })
 

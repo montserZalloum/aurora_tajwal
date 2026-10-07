@@ -212,7 +212,8 @@ export async function listPunches(query: ListPunchesQuery, ctx: ScopeContext): P
                FROM punch_pair pp
                LEFT JOIN reason_code rc ON rc.id = pp.reason_code_id
                LEFT JOIN user_account ua ON ua.id = pp.created_by
-              WHERE pp.person_id = $1 AND pp.entry_date = $2::date`,
+              WHERE pp.person_id = $1 AND pp.entry_date = $2::date
+                AND pp.superseded_by_pair_id IS NULL`,
       values: [query.person, query.date],
     }
     pairsQuery = scopedByLegalEntity(pairsQuery, ctx, 'pp.legal_entity_id')

@@ -341,6 +341,38 @@ export async function computeDailySheetReadiness(
             AND (q.department_id = $4 OR
                  COALESCE(q.person_id, ar.person_id, pe.person_id, pp.person_id,
                           NULLIF(q.subject_ref ->> 'person_id', ''), ec.person_id) = ANY($5::text[]))
+            -- A T-6 replacement may pre-date the queue-resolution fix. Keep its old alert
+            -- from blocking the sheet only when the active end of that replacement chain is
+            -- within the alert's own threshold (legacy rows default to 20 hours). A still-long
+            -- replacement, a missing successor, or a broken chain remains a real blocker.
+            AND NOT (
+              q.kind = 'over_20h_span'
+              AND pp.superseded_by_pair_id IS NOT NULL
+              AND EXISTS (
+                WITH RECURSIVE replacement_chain AS (
+                  SELECT next_pair.id::text AS id,
+                         next_pair.superseded_by_pair_id::text AS superseded_by_pair_id,
+                         next_pair.duration_seconds,
+                         ARRAY[next_pair.id::text] AS visited
+                    FROM punch_pair next_pair
+                   WHERE next_pair.id = pp.superseded_by_pair_id
+                     AND next_pair.legal_entity_id = q.legal_entity_id
+                  UNION ALL
+                  SELECT next_pair.id::text, next_pair.superseded_by_pair_id::text,
+                         next_pair.duration_seconds, chain.visited || next_pair.id::text
+                    FROM punch_pair next_pair
+                    JOIN replacement_chain chain
+                      ON next_pair.id::text = chain.superseded_by_pair_id
+                   WHERE next_pair.legal_entity_id = q.legal_entity_id
+                     AND NOT next_pair.id::text = ANY(chain.visited)
+                )
+                SELECT 1
+                  FROM replacement_chain terminal
+                 WHERE terminal.superseded_by_pair_id IS NULL
+                   AND terminal.duration_seconds <=
+                       COALESCE(NULLIF(q.evidence ->> 'max_span_hours', '')::integer, 20) * 3600
+              )
+            )
           ORDER BY q.kind, q.id`,
         [sheet.legalEntityId, [...DAILY_SHEET_READINESS_QUEUE_KINDS], sheet.date, sheet.departmentId, personIds],
       )
