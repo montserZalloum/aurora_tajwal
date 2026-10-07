@@ -3,7 +3,7 @@ import { Money, truncate } from '@tajwal/contracts'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
-import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
+import { capturePaymentRunApprovalBasisForTest, freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import {
   HOUR,
   P5_PERIOD_MAY,
@@ -149,6 +149,8 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
       net: SIBLING_NET,
       lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 5 * HOUR, exactAmount: SIBLING_NET }],
     })
+    await capturePaymentRunApprovalBasisForTest(aprilRun.id)
+    await capturePaymentRunApprovalBasisForTest(mayRun.id)
     await freezePaymentRunForTest(aprilRun.id, CTX)
     await freezePaymentRunForTest(mayRun.id, CTX)
 

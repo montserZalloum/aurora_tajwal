@@ -115,6 +115,7 @@ describe('gates/p6 · close-hooks — before_propose refusal and GET close-block
   })
 
   it('a before_propose subscriber that throws stops the propose — no accounting_period write, and the DomainError reaches HTTP as itself (not a 500)', async () => {
+    await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,

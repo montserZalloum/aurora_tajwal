@@ -9,7 +9,7 @@ import { createSettlementService } from '../../../src/money/disbursement/index.j
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { defaultLegalEntityId, seedOrgFixture } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
-import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
+import { capturePaymentRunApprovalBasisForTest, freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import {
   HOUR,
   P5_PERIOD_MAY,
@@ -136,6 +136,8 @@ describe('H1 · Abu Qdairi — two payouts, two channels, one month, one person'
       lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 5 * HOUR, exactAmount: '70.0000' }],
     })
 
+    await capturePaymentRunApprovalBasisForTest(gasRun.id)
+    await capturePaymentRunApprovalBasisForTest(shutdownRun.id)
     await freezePaymentRunForTest(gasRun.id, CTX)
     await freezePaymentRunForTest(shutdownRun.id, CTX)
 
