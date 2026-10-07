@@ -1,0 +1,126 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { closeContext, createContext, launchBrowser } from '../browser.js'
+import { loginAs } from '../auth.js'
+import { loadConfig } from '../config.js'
+import { HarnessError } from '../errors.js'
+import * as e4 from './e4.js'
+import * as a7 from './a7.js'
+import * as e9 from './e9.js'
+import * as p5 from './p5.js'
+import * as p12 from './p12.js'
+import * as t2 from './t2.js'
+import * as t16 from './t16.js'
+import * as t7 from './t7.js'
+
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed'
+
+export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
+  const config = loadConfig()
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr_')) {
+    throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
+  }
+  const browser = await launchBrowser(config)
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const context = await createContext(browser, { config, userId })
+  try {
+    const page = await loginAs(context, userId, config)
+    let result: Record<string, unknown>
+    if (token === 'e4-map-scope') {
+      result = await e4.inspectMappingScope(page, {}, { config })
+      if (!result.deviceScopeExplicit) throw new HarnessError('CONFIGURATION', 'E-4 device-specific scope is not explicitly labelled.')
+    } else if (token === 'a7-read') {
+      const read = await a7.readTypes(page, {}, { config })
+      result = { typeRows: read.types.length }
+    } else if (token === 'e9-read') {
+      const read = await e9.readWorkbench(page, {}, { config })
+      result = { hasBatchPicker: read.hasBatchPicker, planRows: read.planRows, canOpenBatch: read.canOpenBatch }
+    } else if (token === 'p5-read') {
+      const summary = await p5.readSummary(page, {}, { config })
+      const requests = await p5.readRequests(page, {}, { config })
+      result = { ...summary, requestStatuses: requests.map((request) => request.status) }
+    } else if (token === 't2-grid-cell') {
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
+      const name = execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];x=c['employees'].find{|v|v['alias']=='E18'};y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};puts y['name']", cohort, inventory], { encoding: 'utf8' }).trim()
+      const cell = await t2.readDailySheetGridCell(page, { date: '2026-07-02', site: 'الفوسفات — الشيدية', department: 'الفوسفات', worker: name }, { config })
+      result = { alias: 'E18', date: cell.date, recordPresent: cell.recordPresent, hours: cell.hours, locked: cell.locked, segmentCount: cell.segmentCount }
+    } else if (token === 'p12-readiness') {
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
+      const name = execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];x=c['employees'].find{|v|v['alias']=='E18'};y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};puts y['name']", cohort, inventory], { encoding: 'utf8' }).trim()
+      const read = await p12.readRunReadiness(page, { person: name, month: '2026-07' }, { config })
+      if (!read.readinessVisible || read.assembleEnabled || read.settleEnabled || !read.readinessText.includes('تجميد')) throw new HarnessError('CONFIGURATION', 'The seeded P-12 pre-freeze gate should be visible with both settlement controls unavailable.')
+      result = { alias: 'E18', month: '2026-07', readinessVisible: read.readinessVisible, assembleControlPresent: read.assembleControlPresent, settleControlPresent: read.settleControlPresent, assembleEnabled: read.assembleEnabled, settleEnabled: read.settleEnabled }
+    } else if (token === 't2-immutable') {
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
+      const names = JSON.parse(execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];puts JSON.generate(c['employees'].to_h{|x|y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};[x['alias'],y['name']]})", cohort, inventory], { encoding: 'utf8' })) as Record<string, string>
+      const scope = { site: 'الفوسفات — الشيدية', department: 'الفوسفات' }
+      let verified: Awaited<ReturnType<typeof t2.assertDailySheetImmutable>> | null = null
+      let selected: { alias: string; date: string } | null = null
+      for (const date of ['2026-07-16', '2026-07-31']) {
+        for (const alias of ['E18', 'E40', 'E04', 'E05', 'E12', 'E16', 'E20', 'E25', 'E27', 'E37', 'E39']) {
+          try {
+            verified = await t2.assertDailySheetImmutable(page, { ...scope, date, worker: names[alias]! }, { config })
+            selected = { alias, date }
+            break
+          } catch (error) {
+            if (!(error instanceof HarnessError) || error.kind !== 'SELECTOR_NOT_FOUND') throw error
+          }
+        }
+        if (verified) break
+      }
+      if (!verified || !selected) throw new HarnessError('CONFIGURATION', 'No locked July client-final attendance cell was available for the T-2 immutability smoke.')
+      result = { ...selected, status: verified.status, code: verified.code, locked: verified.locked }
+    } else if (token === 't16-inbox-read') {
+      const inbox = await t16.readInbox(page, { from: '2026-07-01', to: '2026-07-31' }, { config })
+      if (inbox.returnedCount !== 0 || inbox.pendingCount !== 0) throw new HarnessError('CONFIGURATION', 'The DB A July T-16 read smoke expected no routed sheet rows.')
+      result = { returnedCount: inbox.returnedCount, pendingCount: inbox.pendingCount, emptyStatesExcluded: true }
+    } else if (token === 't7-paired-fails-closed') {
+      const cohort = '/Users/montaser/projects/corex-customers/tajwal/qa/phosphate-coverage-runs/2026-10-04-run-01/calc/ui-cohort.json'
+      const inventory = '/Users/montaser/projects/corex-customers/tajwal/docs/self-learning/cohorts/phosphate-2026-07/inventory.yaml'
+      const names = JSON.parse(execFileSync('ruby', ['-e', "require 'json';require 'yaml';c=JSON.parse(File.read(ARGV[0]));e=YAML.load_file(ARGV[1])['employees'];puts JSON.generate(c['employees'].to_h{|x|y=e.find{|r|r['row']==x['salary_row']||r['dowam_sheet_row']==x['salary_row']};[x['alias'],y['name']]})", cohort, inventory], { encoding: 'utf8' })) as Record<string, string>
+      const queue = await t7.listQueueByKind(page, { kind: 'unpaired_punch' }, { config })
+      const row = queue.rows.find(item => item.status === 'open' && item.person_name_ar === names.E18)
+      if (!row) throw new HarnessError('CONFIGURATION', 'An open E18 unpaired-punch queue item is required for the fail-closed smoke.')
+      const before = await t7.openItem(page, { id: row.id }, { config })
+      const offered = await t7.readResolutionControls(page, {}, { config })
+      let errorCode = ''
+      try {
+        await t7.resolveItem(page, { resolution: 'paired', reference: 'T6-owned-pairing' }, { config })
+      } catch (error) {
+        if (!(error instanceof HarnessError) || error.kind !== 'SELECTOR_NOT_FOUND') throw error
+        errorCode = error.kind
+      }
+      const after = await t7.openItem(page, { id: row.id }, { config })
+      const unchanged = before.status === after.status && before.resolution_kind === after.resolution_kind
+      if (!errorCode || !unchanged) throw new HarnessError('CONFIGURATION', 'Unsupported paired resolution did not fail closed without changing the queue item.')
+      result = { alias: 'E18', kind: 'unpaired_punch', statusBefore: before.status, statusAfter: after.status, resolutionBefore: before.resolution_kind ?? null, resolutionAfter: after.resolution_kind ?? null, offeredResolutionCount: offered.length, errorCode, unchanged }
+    } else {
+      const scope = { site: 'الفوسفات — الشيدية', department: 'الفوسفات' }
+      let linked = null as Awaited<ReturnType<typeof t2.probeReadinessResolutionLinks>> | null
+      for (const day of ['2026-07-02', '2026-07-12', '2026-07-29', '2026-07-30', '2026-07-31']) {
+        const readiness = await t2.readDailySheetReadiness(page, { ...scope, date: day }, { config })
+        if (readiness.blockers.length) {
+          linked = await t2.probeReadinessResolutionLinks(page, { ...scope, date: day }, { config })
+          break
+        }
+      }
+      if (!linked || linked.opened.length !== linked.uniqueResolverCount) {
+        throw new HarnessError('CONFIGURATION', 'T-2 readiness-link smoke needs one seeded July blocker with a working resolver.')
+      }
+      result = linked
+    }
+    const buildCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: config.worktree, encoding: 'utf8' }).trim()
+    const evidence = { buildCommit, database: config.expectedDb, actorRole, token, status: 'PASS', result }
+    mkdirSync(path.join(config.runDir, 'data'), { recursive: true, mode: 0o700 })
+    writeFileSync(path.join(config.runDir, 'data', `action-smoke-${token}.json`), `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 })
+    process.stdout.write(`${JSON.stringify(evidence)}\n`)
+  } finally {
+    await closeContext(context)
+    await browser.close()
+  }
+}

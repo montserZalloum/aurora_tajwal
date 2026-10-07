@@ -84,11 +84,31 @@ export async function openItem(page: ActionPage, input: { id: string }, opts: Ac
     const fallback = page.locator(`[data-row-key="${input.id}"]`)
     const target = await row.count() ? row.first() : fallback.first()
     if (!await target.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 row ${input.id} absent`)
-    const p = apiResponse(page, `/review-queue/${input.id}`)
-    await target.click(); const r = await p
-    if (r.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 detail HTTP ${r.status()}`)
-    return await r.json() as QueueItem
+    const selected = await target.getAttribute('class') ?? ''
+    if (!selected.includes('bg-blue-50')) await target.click()
+    try {
+      await page.waitForFunction(id => [...document.querySelectorAll('[data-testid="t7-row"]')]
+        .some(element => (element as HTMLElement).dataset.rowKey === id && (element as HTMLElement).className.includes('bg-blue-50')),
+      input.id, { timeout: opts.config?.timeoutMs ?? 15_000 })
+    } catch (cause) {
+      throw new HarnessError('TIMEOUT', `T-7 item ${input.id} did not become selected in the list.`, { cause })
+    }
+    const result = await page.evaluate(async id => {
+      const response = await fetch(`/api/review-queue/${encodeURIComponent(id)}`, { credentials: 'include' })
+      let json: unknown = null
+      try { json = await response.json() } catch { /* status carries a non-JSON response */ }
+      return { status: response.status, json }
+    }, input.id)
+    if (result.status !== 200) throw new ProductError('API_NON_2XX', `T-7 detail HTTP ${result.status}`, { status: result.status, payload: result.json })
+    return result.json as QueueItem
   })
+}
+
+/** Read the resolution controls currently rendered for the selected queue item. */
+export async function readResolutionControls(page: ActionPage, _input: Record<string, never> = {}, opts: ActionOptions = {}): Promise<string[]> {
+  return evidence(page, opts, 'T-7 resolution controls', async () =>
+    (await page.getByTestId('t7-resolve').allTextContents()).map((label) => label.replace(/\s+/g, ' ').trim()),
+  )
 }
 
 export async function decideMidnightPh(page: ActionPage, input: { source: 'overtime_first' | 'basic_first'; reasonCode: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {
@@ -106,17 +126,27 @@ export async function decideMidnightPh(page: ActionPage, input: { source: 'overt
 
 export async function resolveItem(page: ActionPage, input: { resolution: string; reference?: string }, opts: ActionOptions = {}): Promise<{ status: number; json: unknown }> {
   return evidence(page, opts, `T-7 resolve ${input.resolution}`, async () => {
-    const label: Record<string,string> = { discarded:'استبعاد', acknowledged:'إقرار', corrected:'تصحيح', authorisation_attached:'إرفاق تفويض', accepted_unauthorised:'قبول غير مفوَّض', candidate_chosen:'اختيار الاحتساب', paired:'اقتران' }
-    const named = page.getByTestId('t7-resolve').filter({ hasText: label[input.resolution] ?? input.resolution })
-    const button = await named.count() ? named : (await page.getByTestId('t7-resolve').count() === 1 ? page.getByTestId('t7-resolve') : named)
-    if (!await button.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `Resolution ${input.resolution} absent`)
+    const label: Record<string, string> = { discarded: 'استبعاد', acknowledged: 'إقرار', corrected: 'تصحيح', authorisation_attached: 'إرفاق تفويض', accepted_unauthorised: 'قبول غير مفوَّض', candidate_chosen: 'اختيار الاحتساب', paired: 'اقتران' }
+    const controls = page.getByTestId('t7-resolve')
+    const named = controls.filter({ hasText: label[input.resolution] ?? input.resolution })
+    const namedCount = await named.count()
+    const genericAcknowledgement = controls.filter({ hasText: /^\s*حل\s*$/ })
+    const genericCount = input.resolution === 'acknowledged' ? await genericAcknowledgement.count() : 0
+    const visibleResolutionCount = await controls.count()
+    const useGenericAcknowledgement = input.resolution === 'acknowledged' && namedCount === 0 && genericCount === 1 && visibleResolutionCount === 1
+    if (!namedCount && !useGenericAcknowledgement) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 does not offer ${input.resolution} for this item; follow the owning-screen route shown in the queue detail.`)
+    }
+    const button = namedCount ? named.first() : genericAcknowledgement.first()
     if (input.reference) {
       await button.click()
-      await page.getByTestId('t7-resolution-ref').fill(input.reference)
-      const result = await clickAndWaitForApi(page.getByTestId('t7-confirm-resolution'), { page, method:'POST', urlPattern:/\/review-queue\/[^/]+\/resolve$/ })
+      const reference = page.getByTestId('t7-resolution-ref')
+      await reference.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+      await reference.fill(input.reference)
+      const result = await clickAndWaitForApi(page.getByTestId('t7-confirm-resolution'), { page, method: 'POST', urlPattern: /\/review-queue\/[^/]+\/resolve$/ })
       return { status: result.status, json: result.json }
     }
-    const result = await clickAndWaitForApi(button, { page, method:'POST', urlPattern:/\/review-queue\/[^/]+\/resolve$/ })
+    const result = await clickAndWaitForApi(button, { page, method: 'POST', urlPattern: /\/review-queue\/[^/]+\/resolve$/ })
     return { status: result.status, json: result.json }
   })
 }

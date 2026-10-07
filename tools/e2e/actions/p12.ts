@@ -5,6 +5,29 @@ import type { ActionOptions, ActionPage } from './types.js'
 
 export interface SettlementInstruction { person: string; settlement: unknown; instruction: unknown }
 
+/** Read P-12's current freeze gate for one person/month without mutating settlement state. */
+export async function readRunReadiness(page: ActionPage, input: { person: string; month: string }, opts: ActionOptions = {}) {
+  return withEvidence(page, opts, { name: 'readRunReadiness', screen: 'P-12', expected: 'visible freeze gate and settlement control state' }, async () => {
+    await gotoScreen(page, 'P-12', {}, { config: opts.config })
+    await choosePerson(page, input.person, 'p12-person-input', 'p12-person-option')
+    await chooseMonth(await monthPicker(page, 'p12-month'), input.month)
+    const readiness = page.getByTestId('p12-run-readiness')
+    await readiness.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    const assemble = page.getByTestId('p12-assemble')
+    const settle = page.getByTestId('p12-settle')
+    const assembleControlPresent = (await assemble.count()) > 0
+    const settleControlPresent = (await settle.count()) > 0
+    return {
+      readinessVisible: true,
+      readinessText: (await readiness.innerText()).replace(/\s+/g, ' ').trim(),
+      assembleControlPresent,
+      settleControlPresent,
+      assembleEnabled: assembleControlPresent && await assemble.isEnabled(),
+      settleEnabled: settleControlPresent && await settle.isEnabled(),
+    }
+  })
+}
+
 async function peopleForAll(page: ActionPage, opts: ActionOptions): Promise<string[]> {
   await gotoScreen(page, 'E-1', {}, { config: opts.config })
   const keys: string[] = []

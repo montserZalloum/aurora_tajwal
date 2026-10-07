@@ -41,8 +41,15 @@ async function applyFilters(page: ActionPage, filters: InboxFilters): Promise<vo
 export async function readInbox(page: ActionPage, filters: InboxFilters = {}, opts: ActionOptions = {}) {
   return onScreen(page, 'T-16', 'readInbox', opts, async () => {
     await applyFilters(page, filters)
-    const returned = await readTable(page.getByTestId('t16-returned'))
-    const pending = await readTable(page.getByTestId('t16-waiting'))
+    const readInboxTable = async (testId: string) => {
+      const table = page.getByTestId(testId)
+      // DataTable renders its empty-state message as a tbody row. Only rows with the
+      // stable T-16 business-row test id represent approval inbox entries.
+      if (await table.getByTestId('t16-row').count() === 0) return []
+      return readTable(table)
+    }
+    const returned = await readInboxTable('t16-returned')
+    const pending = await readInboxTable('t16-waiting')
     return { returned, pending, returnedCount: returned.length, pendingCount: pending.length }
   })
 }

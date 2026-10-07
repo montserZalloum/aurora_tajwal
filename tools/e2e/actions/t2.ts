@@ -1,5 +1,6 @@
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
+import { gotoScreen } from '../nav.js'
 import { chooseApprovalRoute, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
 import { acceptOutOfRosterViaDailySheet } from './t1.js'
@@ -36,6 +37,96 @@ export async function readDailySheet(page: ActionPage, input: DailySheetScope, o
   })
 }
 
+/** Read one employee/day cell from the same T-2 grid the station renders, without exposing row identity. */
+export async function readDailySheetGridCell(page: ActionPage, input: DailySheetScope & { worker: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'readDailySheetGridCell', opts, async () => {
+    await selectDailySheet(page, input)
+    const departmentId = await page.getByTestId('t2-department').inputValue()
+    const probe = await page.evaluate(async ({ departmentId, period, date, worker }) => {
+      const response = await fetch(`/api/attendance/grid?${new URLSearchParams({ department: departmentId, period })}`, { credentials: 'include' })
+      if (!response.ok) return { status: response.status, cell: null }
+      const body = await response.json() as {
+        groups?: Array<{ name_ar?: string; rows?: Array<{ cells?: Array<Record<string, unknown>> }> }>
+      }
+      const group = (body.groups ?? []).find((item) => item.name_ar === worker)
+      const cell = (group?.rows ?? []).flatMap((row) => row.cells ?? []).find((item) => item.date === date)
+      if (!cell) return { status: response.status, cell: null }
+      return {
+        status: response.status,
+        cell: {
+          recordPresent: Boolean(cell.record_id),
+          hours: typeof cell.hours === 'string' ? cell.hours : null,
+          locked: typeof cell.locked === 'boolean' ? cell.locked : null,
+          segmentCount: Array.isArray(cell.segments) ? cell.segments.length : 0,
+        },
+      }
+    }, { departmentId, period: input.date.slice(0, 7), date: input.date, worker: input.worker })
+    if (probe.status !== 200) throw new ProductError('API_NON_2XX', `T-2 grid read returned HTTP ${probe.status}.`, { status: probe.status })
+    if (!probe.cell) throw new HarnessError('SELECTOR_NOT_FOUND', `No T-2 grid cell was available for the selected employee on ${input.date}.`)
+    return { date: input.date, ...probe.cell }
+  })
+}
+
+/** Send the T-2 segment write against a current, locked cell and require the server's final-sheet guard. */
+export async function assertDailySheetImmutable(page: ActionPage, input: DailySheetScope & { worker: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'assertDailySheetImmutable', opts, async () => {
+    await selectDailySheet(page, input)
+    const departmentId = await page.getByTestId('t2-department').inputValue()
+    const probe = await page.evaluate(async ({ departmentId, period, date, worker }) => {
+      const gridResponse = await fetch(`/api/attendance/grid?${new URLSearchParams({ department: departmentId, period })}`, { credentials: 'include' })
+      if (!gridResponse.ok) return { status: gridResponse.status, cell: null, reasonCodeId: null, requiresNote: false }
+      const grid = await gridResponse.json() as {
+        groups?: Array<{ name_ar?: string; rows?: Array<{ cells?: Array<{ date?: string; locked?: boolean; record_id?: string | null; version?: number | null; segments?: Array<{ in_at: string; out_at: string; crosses_midnight?: boolean }> }> }> }>
+      }
+      const matches = (grid.groups ?? []).filter((group) => group.name_ar === worker)
+      const cells = matches.flatMap((group) => (group.rows ?? []).flatMap((row) => row.cells ?? [])).filter((cell) => cell.date === date)
+      const cell = cells.find((candidate) => candidate.locked && candidate.record_id && candidate.version && candidate.segments?.length)
+      const reasonsResponse = await fetch('/api/attendance/correction-reasons', { credentials: 'include' })
+      if (!reasonsResponse.ok) return { status: reasonsResponse.status, cell: cell ?? null, reasonCodeId: null, requiresNote: false }
+      const reasons = await reasonsResponse.json() as { rows?: Array<{ id: string; requires_note: boolean }> }
+      const reason = (reasons.rows ?? []).find((item) => !item.requires_note) ?? reasons.rows?.[0]
+      return { status: gridResponse.status, cell: cell ?? null, reasonCodeId: reason?.id ?? null, requiresNote: reason?.requires_note ?? false }
+    }, { departmentId, period: input.date.slice(0, 7), date: input.date, worker: input.worker })
+    if (probe.status !== 200) throw new ProductError('API_NON_2XX', `T-2 immutable-write setup read returned HTTP ${probe.status}.`, { status: probe.status })
+    if (!probe.cell?.locked || !probe.cell.record_id || !probe.cell.version || !probe.cell.segments?.length) {
+      throw new HarnessError('SELECTOR_NOT_FOUND', `No recorded locked T-2 cell was available for the requested worker on ${input.date}.`)
+    }
+    if (!probe.reasonCodeId) throw new HarnessError('SELECTOR_NOT_FOUND', 'T-2 has no active attendance correction reason for the immutable-write probe.')
+
+    const segments = probe.cell.segments.map((segment, index, all) => {
+      const localParts = (instant: string) => {
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(instant))
+        const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+        return { date: `${values.year}-${values.month}-${values.day}`, clock: `${values.hour}:${values.minute}` }
+      }
+      const start = localParts(segment.in_at)
+      const end = localParts(segment.out_at)
+      const previousStartDate = index > 0 ? localParts(all[index - 1]!.in_at).date : input.date
+      const startsNextDay = start.date > previousStartDate
+      const endsNextDay = segment.crosses_midnight === true && start.clock === end.clock
+      return {
+        in_at: start.clock,
+        out_at: end.clock,
+        ...(startsNextDay ? { starts_next_day: true } : {}),
+        ...(endsNextDay ? { ends_next_day: true } : {}),
+      }
+    })
+    const result = await page.evaluate(async ({ recordId, expectedVersion, reasonCodeId, requiresNote, segments }) => {
+      const response = await fetch(`/api/attendance/${encodeURIComponent(recordId)}/segments`, {
+        method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ segments, reason_code_id: reasonCodeId, note: requiresNote ? 'اختبار قفل الكشف المعتمد' : null, expected_version: expectedVersion }),
+      })
+      let body: { code?: string } = {}
+      try { body = await response.json() as { code?: string } } catch { /* HTTP status is still evidence */ }
+      return { status: response.status, code: body.code ?? '' }
+    }, { recordId: probe.cell.record_id, expectedVersion: probe.cell.version, reasonCodeId: probe.reasonCodeId, requiresNote: probe.requiresNote, segments })
+    if (result.status !== 409 || result.code !== 'DailySheetImmutable') {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 direct write returned HTTP ${result.status} ${result.code}; expected 409 DailySheetImmutable.`, { status: result.status, payload: result })
+    }
+    return { date: input.date, locked: true, status: result.status, code: result.code, segmentCount: segments.length }
+  })
+}
+
 type ReadinessBlocker = {
   kind: string
   employee: { display_name: string; employee_number: string | null }
@@ -50,7 +141,11 @@ type ReadinessResult = {
   blockers: ReadinessBlocker[]
   signDisabled: boolean
   signReason: string
-  panelText: string
+  panelBlockerCount: number
+}
+
+function normalizeBlockerText(value: string): string {
+  return value.normalize('NFC').replace(/[\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
 }
 
 /** Read the authoritative API result and the T-2 panel for the selected department/day. */
@@ -78,19 +173,60 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
 
     const panel = page.getByTestId('t2-readiness')
     await panel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
-    await page.waitForFunction(() => {
-      const text = document.querySelector('[data-testid="t2-readiness"]')?.textContent ?? ''
-      return text.includes('كشف الدوام جاهز للإرسال') || text.includes('كشف الدوام غير جاهز للإرسال')
-    }, undefined, { timeout: opts.config?.timeoutMs ?? 30_000 })
-    const panelText = (await panel.innerText()).trim()
+    const expectedRows = response.body.blockers.map((blocker) => ({
+      employee: blocker.employee.display_name,
+      day: blocker.day.split('-').reverse().join('/'),
+      problem: blocker.description,
+      href: blocker.resolution?.href ?? null,
+    }))
+    try {
+      await page.waitForFunction(({ ready, expected }) => {
+        const panelElement = document.querySelector('[data-testid="t2-readiness"]') as HTMLElement | null
+        if (!panelElement) return false
+        const text = panelElement.innerText
+        const headingReady = ready
+          ? text.includes('كشف الدوام جاهز للإرسال') && !text.includes('كشف الدوام غير جاهز للإرسال')
+          : text.includes('كشف الدوام غير جاهز للإرسال')
+        if (!headingReady) return false
+        for (const blocker of expected) {
+          const employee = blocker.employee.normalize('NFC').replace(/[\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+          const day = blocker.day.normalize('NFC').replace(/[\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+          const problem = blocker.problem.normalize('NFC').replace(/[\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+          let found = false
+          for (const item of panelElement.querySelectorAll('[data-testid="t2-readiness-blocker"]')) {
+            const rowText = (item as HTMLElement).innerText.normalize('NFC').replace(/[\u200e-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()
+            if (!rowText.includes(employee) || !rowText.includes(day) || !rowText.includes(problem)) continue
+            if (blocker.href !== null) {
+              let hrefFound = false
+              for (const link of item.querySelectorAll('a[href]')) if (link.getAttribute('href') === blocker.href) hrefFound = true
+              if (!hrefFound) continue
+            }
+            found = true
+            break
+          }
+          if (!found) return false
+        }
+        return true
+      }, { ready: response.body.ready, expected: expectedRows }, { timeout: opts.config?.timeoutMs ?? 30_000 })
+    } catch {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', 'T-2 readiness panel did not render the current readiness state and every expected employee/day/problem/link row.')
+    }
+    const panelRows = await panel.getByTestId('t2-readiness-blocker').evaluateAll((items) => items.map((item) => ({
+      text: (item as HTMLElement).innerText.trim(),
+      hrefs: [...item.querySelectorAll('a[href]')].map((link) => link.getAttribute('href') ?? ''),
+    })))
     const sign = page.getByTestId('t2-sign-off')
     const signDisabled = await sign.isDisabled()
     const signReason = (await sign.getAttribute('title')) ?? ''
     for (const blocker of response.body.blockers) {
-      if (!panelText.includes(blocker.employee.display_name) || !panelText.includes(blocker.description)) {
-        throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted ${blocker.kind} for ${blocker.employee.display_name}.`)
+      const displayedDay = blocker.day.split('-').reverse().join('/')
+      const matchingRow = panelRows.find((row) => normalizeBlockerText(row.text).includes(normalizeBlockerText(blocker.employee.display_name))
+        && normalizeBlockerText(row.text).includes(normalizeBlockerText(blocker.description))
+        && normalizeBlockerText(row.text).includes(normalizeBlockerText(displayedDay)))
+      if (!matchingRow) {
+        throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted employee, day or problem for blocker ${blocker.kind}.`)
       }
-      if (blocker.resolution && !(await panel.locator(`a[href="${blocker.resolution.href.replaceAll('"', '\\"')}"]`).count())) {
+      if (blocker.resolution && !matchingRow.hrefs.includes(blocker.resolution.href)) {
         throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 readiness panel omitted the resolution link for ${blocker.kind}.`)
       }
     }
@@ -109,8 +245,46 @@ export async function readDailySheetReadiness(page: ActionPage, input: DailyShee
       })),
       signDisabled,
       signReason,
-      panelText,
+      panelBlockerCount: panelRows.length,
     }
+  })
+}
+
+/** Open each distinct linked resolver from T-2 and confirm that its route renders. */
+export async function probeReadinessResolutionLinks(page: ActionPage, input: DailySheetScope, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'probeReadinessResolutionLinks', opts, async () => {
+    const readOpts = { ...opts, evidence: 'none' as const }
+    let readiness = await readDailySheetReadiness(page, input, readOpts)
+    const blockersWithLinks = readiness.blockers.filter((blocker) => blocker.resolution)
+    if (blockersWithLinks.length !== readiness.blockers.length) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 has ${readiness.blockers.length - blockersWithLinks.length} readiness blocker(s) without a resolver link.`)
+    }
+    const expectedLinkCount = blockersWithLinks.length
+    const visibleLinkCount = await page.getByTestId('t2-readiness-link').count()
+    if (visibleLinkCount !== expectedLinkCount) {
+      throw new ProductError('UI_FEEDBACK_MISMATCH', `T-2 rendered ${visibleLinkCount} resolver links for ${expectedLinkCount} linked blockers.`)
+    }
+
+    const uniqueHrefs = [...new Set(blockersWithLinks.map((blocker) => blocker.resolution!.href))]
+    const opened: Array<{ routePath: string; rendered: boolean }> = []
+    for (const href of uniqueHrefs) {
+      const linkIndex = await page.getByTestId('t2-readiness-link').evaluateAll((links, target) =>
+        links.findIndex((link) => link.getAttribute('href') === target), href)
+      if (linkIndex < 0) throw new HarnessError('SELECTOR_NOT_FOUND', 'A T-2 readiness resolver link disappeared before it could be opened.')
+      const target = new URL(href, page.url())
+      const reached = page.waitForURL((url) => url.pathname === target.pathname && url.search === target.search, {
+        timeout: opts.config?.timeoutMs ?? 30_000,
+      })
+      await page.getByTestId('t2-readiness-link').nth(linkIndex).click()
+      await reached
+      await page.locator('main').waitFor({ state: 'visible' })
+      const current = new URL(page.url())
+      const routePath = current.pathname.replace(/[0-9A-HJKMNP-TV-Z]{26}/g, ':key').replace(/\b\d{6,}\b/g, ':key')
+      opened.push({ routePath, rendered: await page.locator('main').isVisible() })
+      await gotoScreen(page, 'T-2', {}, { config: opts.config })
+      readiness = await readDailySheetReadiness(page, input, readOpts)
+    }
+    return { blockerCount: readiness.blockers.length, linkedBlockerCount: expectedLinkCount, uniqueResolverCount: uniqueHrefs.length, opened }
   })
 }
 
