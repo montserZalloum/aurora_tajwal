@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { ulid } from 'ulid'
 import {
   Dec,
@@ -32,7 +33,6 @@ import {
   openingBalancePlanCreateSchema,
 } from '@tajwal/contracts'
 import { subjectRefKeysFor } from '@tajwal/contracts'
-import { reasonCodeId } from '../../../db/seed/p1/keys.js'
 import { createAuditWriter } from '../../kernel/audit/index.js'
 import { requireReason, scoped, type ScopeContext } from '../../kernel/iam/index.js'
 import { createPersonService, personInScopeClause, personScopeColumns } from '../../kernel/identity/index.js'
@@ -334,6 +334,11 @@ async function listControls(
   return rows.map(mapControl)
 }
 
+/** The seed's deterministic reason-code id (`db/seed/ids.ts` seedId('reason_code', key)); src may not import db/seed. */
+function seededReasonCodeId(key: string): string {
+  return createHash('sha256').update(`tajwal-seed:reason_code:${key}`).digest('hex').slice(0, 26)
+}
+
 async function postedReasonCodeId(tx: Pick<Tx, 'query'>, entityId: string): Promise<string> {
   const code = 'MIG-OPENING-POST'
   const { rows: entityRows } = await tx.query<{ is_default: boolean }>(
@@ -354,7 +359,7 @@ async function postedReasonCodeId(tx: Pick<Tx, 'query'>, entityId: string): Prom
   // Match P6's entity-aware seed convention: preserve the existing default id, and
   // qualify IDs for non-default entities with the entity id. This runs inside the
   // post transaction, so a later posting failure rolls the system row back with it.
-  const id = reasonCodeId(entity.is_default ? code : `${entityId}:${code}`)
+  const id = seededReasonCodeId(entity.is_default ? code : `${entityId}:${code}`)
   await tx.query(
     `INSERT INTO reason_code
        (id, legal_entity_id, domain, code, name_ar, requires_note, requires_approval)
