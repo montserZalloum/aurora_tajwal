@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -232,7 +232,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function serveA7(put: Reply = { body: typeResponse() }) {
+function serveA7(put: Reply = { body: typeResponse() }, post: Reply = {
+  body: { leave_type: { ...ANNUAL, id: '01LEAVETYPE0000000NEW0001', code: 'UNPAID-T' }, tiers: [], window_kind: 'per_contract_year', contiguity_errors: [] },
+}) {
   // The fetch harness routes on pathname; the assertions below check the complete URL so
   // a screen that forgets the shared page contract cannot pass by matching the path only.
   serve('GET', /^\/api\/leave-types(?:\?.*)?$/, { body: TYPES_RESPONSE })
@@ -242,6 +244,13 @@ function serveA7(put: Reply = { body: typeResponse() }) {
   })
   serve('PUT', new RegExp(`^/api/leave-types/${SICK_ID}$`), put)
   serve('PUT', new RegExp(`^/api/leave-types/${ANNUAL_ID}$`), put)
+  serve('POST', /^\/api\/leave-types(?:\?.*)?$/, post)
+}
+
+function openCreateModal() {
+  const button = screen.getByRole('button', { name: 'نوع إجازة جديد' })
+  fireEvent.click(button)
+  return document.querySelector('.fixed.inset-0.z-50 > div') as HTMLElement
 }
 
 function mount() {
@@ -350,6 +359,58 @@ describe('A-7 renders the served leave types, not the prototype catalogue', () =
         `«${prototypeOnly}» is still on screen — the seed fallback was not deleted`,
       ).toHaveLength(0)
     }
+  })
+})
+
+describe('A-7 creates a complete leave type with its tier schedule', () => {
+  it('POSTs a single explicit 0% tier as part of the create request', async () => {
+    serveA7()
+    mount()
+    await awaitTypes()
+    openCreateModal()
+
+    fireEvent.change(screen.getByPlaceholderText('SPORT'), { target: { value: 'UNPAID-T' } })
+    fireEvent.change(screen.getByPlaceholderText('مثال: إجازة تفرغ رياضي'), { target: { value: 'إجازة بلا أجر' } })
+    fireEvent.change(screen.getByTestId('a7-create-tier-percentage'), { target: { value: '0' } })
+    const save = screen.getAllByRole('button', { name: 'حفظ' }).at(-1)!
+    fireEvent.click(save)
+
+    await waitFor(() => expect(callsTo('POST', /^\/api\/leave-types(?:\?.*)?$/)).toHaveLength(1))
+    const body = bodyOf(callsTo('POST', /^\/api\/leave-types(?:\?.*)?$/)[0])
+    expect(body.tiers).toEqual([
+      expect.objectContaining({ sequence: 1, from_day: 1, to_day: null, pay_percentage: '0.00', condition_kind: 'none' }),
+    ])
+  })
+
+  it('keeps Save disabled after all create tier rows are removed', async () => {
+    serveA7()
+    mount()
+    await awaitTypes()
+    const dialog = openCreateModal()
+    fireEvent.change(screen.getByPlaceholderText('SPORT'), { target: { value: 'EMPTY-T' } })
+    fireEvent.change(screen.getByPlaceholderText('مثال: إجازة تفرغ رياضي'), { target: { value: 'إجازة بدون شرائح' } })
+    const save = within(dialog).getByRole('button', { name: 'حفظ' })
+
+    const row = dialog.querySelector('tbody tr')
+    expect(row, 'the create modal starts with its first tier row').not.toBeNull()
+    fireEvent.click(row!.querySelector('button')!)
+
+    expect((save as HTMLButtonElement).disabled).toBe(true)
+    expect(callsTo('POST', /^\/api\/leave-types(?:\?.*)?$/)).toHaveLength(0)
+  })
+
+  it('shows create contiguity errors inside the modal and keeps it open', async () => {
+    serveA7(undefined, { status: 422, body: CONTIGUITY_422 })
+    mount()
+    await awaitTypes()
+    const dialog = openCreateModal()
+    fireEvent.change(screen.getByPlaceholderText('SPORT'), { target: { value: 'GAPPED-T' } })
+    fireEvent.change(screen.getByPlaceholderText('مثال: إجازة تفرغ رياضي'), { target: { value: 'إجازة بشرائح متقطعة' } })
+    fireEvent.change(screen.getByTestId('a7-create-tier-to'), { target: { value: '2' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'حفظ' }))
+
+    expect(await within(dialog).findByText(CONTIGUITY_422.message_ar as string)).toBeTruthy()
+    expect(dialog.isConnected).toBe(true)
   })
 })
 
