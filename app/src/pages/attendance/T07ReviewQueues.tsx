@@ -609,7 +609,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </section>
 
         {/* ── right: item detail ────────────────────────────────────────── */}
-        <section className={cn('lg:w-[420px] shrink-0 min-h-0 flex flex-col gap-2 overflow-y-auto', selectedItemId ? 'flex' : 'hidden lg:flex')}>
+        <section
+          data-testid={selectedItemId ? TESTIDS.t7.detail : undefined}
+          data-item-id={selectedItemId ?? undefined}
+          className={cn('lg:w-[420px] shrink-0 min-h-0 flex flex-col gap-2 overflow-y-auto', selectedItemId ? 'flex' : 'hidden lg:flex')}
+        >
           {!selectedItemId ? (
             <Card className="flex-1 min-h-0">
               <EmptyState icon={<ListChecks className="w-5 h-5" />} title="اختر بنداً من القائمة" hint="التفاصيل والاحتسابات المُسعّرة حين وجود اختيار تظهر هنا" />

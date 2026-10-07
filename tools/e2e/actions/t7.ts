@@ -16,6 +16,46 @@ function apiResponse(page: ActionPage, suffix: string, predicate: (url: URL) => 
   return page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(suffix) && predicate(new URL(r.url())), { timeout: 30000 })
 }
 
+type QueueListResponse = { rows?: QueueItem[]; kinds?: unknown[]; total_row_count?: number }
+const itemResponses = new WeakMap<ActionPage, Map<string, QueueItem>>()
+
+function rememberItemResponse(page: ActionPage, id: string, response: QueueItem): void {
+  let cache = itemResponses.get(page)
+  if (!cache) { cache = new Map(); itemResponses.set(page, cache) }
+  cache.set(id, response)
+}
+
+function hasLegacySelectedClass(className: string): boolean {
+  return className.split(/\s+/).includes('bg-blue-50')
+}
+
+async function collectQueuePages(
+  page: ActionPage,
+  response: Awaited<ReturnType<typeof apiResponse>>,
+  first: QueueListResponse,
+  site: string | null,
+): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
+  const rows = [...(first.rows ?? [])]
+  const kinds = first.kinds ?? []
+  const total = Number(first.total_row_count ?? rows.length)
+  let currentPage = Number(new URL(response.url()).searchParams.get('page') ?? '1')
+  while (rows.length < total) {
+    const next = page.getByTestId('t7-pager-next')
+    if (!await next.count() || await next.isDisabled()) {
+      throw new HarnessError('TIMEOUT', `T-7 pager stopped at ${rows.length} of ${total} ${rows.length === 1 ? 'item' : 'items'}.`)
+    }
+    const nextPage = currentPage + 1
+    const nextResponse = apiResponse(page, '/review-queue', url => Number(url.searchParams.get('page') ?? '1') === nextPage)
+    await next.click()
+    const result = await nextResponse
+    if (result.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 list HTTP ${result.status()}`)
+    const data = await result.json() as QueueListResponse
+    rows.push(...(data.rows ?? []))
+    currentPage = nextPage
+  }
+  return { rows, kinds, site }
+}
+
 export async function listQueueByKind(page: ActionPage, input: { kind: string; siteCode?: string; siteName?: string }, opts: ActionOptions = {}): Promise<{ rows: QueueItem[]; kinds: unknown[]; site: string | null }> {
   return evidence(page, opts, `T-7 list ${input.kind}`, async () => {
     await gotoScreen(page, 'T-7', {}, { config: opts.config })
@@ -55,7 +95,8 @@ export async function listQueueByKind(page: ActionPage, input: { kind: string; s
       const p = apiResponse(page, '/review-queue', u => u.searchParams.get('kind') === input.kind)
       await candidate.first().click(); const r = await p
       if (r.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 list HTTP ${r.status()}`)
-      const data = await r.json(); return { rows: data.rows ?? [], kinds: data.kinds ?? [], site }
+      const data = await r.json() as QueueListResponse
+      return collectQueuePages(page, r, data, site)
     }
     if ((await button.getAttribute('class') ?? '').includes('bg-blue-600')) {
       const kinds = page.getByTestId('t7-kind')
@@ -74,7 +115,8 @@ export async function listQueueByKind(page: ActionPage, input: { kind: string; s
     const p = apiResponse(page, '/review-queue', u => u.searchParams.get('kind') === input.kind)
     await button.click(); const r = await p
     if (r.status() !== 200) throw new ProductError('API_NON_2XX', `T-7 list HTTP ${r.status()}`)
-    const data = await r.json(); return { rows: data.rows ?? [], kinds: data.kinds ?? [], site }
+    const data = await r.json() as QueueListResponse
+    return collectQueuePages(page, r, data, site)
   })
 }
 
@@ -83,25 +125,74 @@ export async function openItem(page: ActionPage, input: { id: string }, opts: Ac
     const row = page.getByTestId('t7-row').filter({ has: page.locator(`[data-row-key="${input.id}"]`) })
     const fallback = page.locator(`[data-row-key="${input.id}"]`)
     const target = await row.count() ? row.first() : fallback.first()
-    if (!await target.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `T-7 row ${input.id} absent`)
-    const selected = await target.getAttribute('class') ?? ''
-    if (!selected.includes('bg-blue-50')) await target.click()
+    if (!await target.count()) return openDeepLinkedItemOnPage(page, input.id, opts)
+    const selectedAttribute = await target.getAttribute('aria-selected')
+    const selected = selectedAttribute === 'true' || (selectedAttribute === null && hasLegacySelectedClass(await target.getAttribute('class') ?? ''))
+    const panel = page.locator(`[data-testid="t7-detail"][data-item-id="${input.id}"]`)
+    const alreadyOpen = await panel.count() > 0
+    if (selected && alreadyOpen && !itemResponses.get(page)?.has(input.id)) {
+      return openDeepLinkedItemOnPage(page, input.id, opts)
+    }
+    const responsePromise = selected && alreadyOpen
+      ? null
+      : apiResponse(page, `/review-queue/${encodeURIComponent(input.id)}`)
+    if (!selected) await target.click()
     try {
       await page.waitForFunction(id => [...document.querySelectorAll('[data-testid="t7-row"]')]
-        .some(element => (element as HTMLElement).dataset.rowKey === id && (element as HTMLElement).className.includes('bg-blue-50')),
+        .some(element => {
+          const row = element as HTMLElement
+          return row.dataset.rowKey === id && (row.getAttribute('aria-selected') === 'true' || (row.getAttribute('aria-selected') === null && row.className.split(/\s+/).includes('bg-blue-50')))
+        }),
       input.id, { timeout: opts.config?.timeoutMs ?? 15_000 })
     } catch (cause) {
       throw new HarnessError('TIMEOUT', `T-7 item ${input.id} did not become selected in the list.`, { cause })
     }
-    const result = await page.evaluate(async id => {
-      const response = await fetch(`/api/review-queue/${encodeURIComponent(id)}`, { credentials: 'include' })
-      let json: unknown = null
-      try { json = await response.json() } catch { /* status carries a non-JSON response */ }
-      return { status: response.status, json }
-    }, input.id)
-    if (result.status !== 200) throw new ProductError('API_NON_2XX', `T-7 detail HTTP ${result.status}`, { status: result.status, payload: result.json })
-    return result.json as QueueItem
+    let result = itemResponses.get(page)?.get(input.id)
+    if (responsePromise) {
+      const response = await responsePromise
+      if (response.status() !== 200) {
+        let payload: unknown = null
+        try { payload = await response.json() } catch { /* status carries a non-JSON response */ }
+        throw new ProductError('API_NON_2XX', `T-7 detail HTTP ${response.status()}`, { status: response.status(), payload })
+      }
+      result = await response.json() as QueueItem
+      rememberItemResponse(page, input.id, result)
+    }
+    if (!result) throw new HarnessError('TIMEOUT', `T-7 detail response for ${input.id} was not captured from the page.`)
+    const detailPanel = page.locator(`[data-testid="t7-detail"][data-item-id="${input.id}"]`)
+    let renderedText = ''
+    if (await detailPanel.count()) {
+      await detailPanel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+      renderedText = await detailPanel.innerText()
+    }
+    return { ...result, renderedText }
   })
+}
+
+async function openDeepLinkedItemOnPage(page: ActionPage, id: string, opts: ActionOptions): Promise<QueueItem> {
+  const responsePromise = apiResponse(page, `/review-queue/${encodeURIComponent(id)}`)
+  await gotoScreen(page, 'T-7', { item: id }, { config: opts.config })
+  const panel = page.locator(`[data-testid="t7-detail"][data-item-id="${id}"]`)
+  try {
+    await panel.waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.getByTestId('t7-resolve').first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+  } catch (cause) {
+    throw new HarnessError('TIMEOUT', `T-7 deep-linked item ${id} detail and resolution controls did not load.`, { cause })
+  }
+  const response = await responsePromise
+  if (response.status() !== 200) {
+    let payload: unknown = null
+    try { payload = await response.json() } catch { /* status carries a non-JSON response */ }
+    throw new ProductError('API_NON_2XX', `T-7 detail HTTP ${response.status()}`, { status: response.status(), payload })
+  }
+  const result = await response.json() as QueueItem
+  rememberItemResponse(page, id, result)
+  return { ...result, renderedText: await panel.innerText() }
+}
+
+/** Open a T-7 item directly through its supported `?item=` deep link. */
+export async function openDeepLinkedItem(page: ActionPage, input: { id: string }, opts: ActionOptions = {}): Promise<QueueItem> {
+  return evidence(page, opts, `T-7 deep-linked item ${input.id}`, () => openDeepLinkedItemOnPage(page, input.id, opts))
 }
 
 /** Read the resolution controls currently rendered for the selected queue item. */

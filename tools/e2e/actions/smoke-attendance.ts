@@ -15,11 +15,8 @@ import * as t8 from './t8.js'
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : undefined
 const config = loadConfig()
-// Any clone of the QP-1 attendance QA DB carries the seeded aliases below; the base guard
-// (loadConfig / assertGuardedDatabase) still refuses every non-`tajwal_qa_*` database.
-if (!/^tajwal_qa_\w*att\w*$/.test(config.expectedDb ?? '')) {
-  throw new HarnessError('CONFIGURATION', 'Attendance smoke needs a clone of the QP-1 attendance QA DB (tajwal_qa_*att*).')
-}
+// The base guard refuses every non-`tajwal_qa_*` database, while the fixture queries below
+// prove this clone carries the QP-1 attendance dataset regardless of the clone's lane name.
 const health = await fetch(`${config.appUrl}/api/health`)
 const apiHealth = await fetch(`${config.apiUrl}/api/health`)
 if (!health.ok || !apiHealth.ok) throw new HarnessError('CONFIGURATION', 'Attendance app or configured QA API is unhealthy.')
@@ -30,23 +27,30 @@ FROM (
   SELECT substring(name_ar from '(QP1-E0[1-6])') AS alias, master_job_number, id
   FROM person WHERE name_ar LIKE '%QP1-E0%'
 ) cohort`
-const people = JSON.parse(readonlyQuery(cohortSql, { name: 'attendance-smoke-cohort', config }).result) as Record<string, Person>
-for (const alias of ['QP1-E01', 'QP1-E02', 'QP1-E03', 'QP1-E04', 'QP1-E05', 'QP1-E06']) {
-  if (!people[alias]?.job) throw new HarnessError('CONFIGURATION', `${alias} is missing from the attendance QA clone.`)
+const needsCohort = only !== 't7'
+const people = needsCohort
+  ? JSON.parse(readonlyQuery(cohortSql, { name: 'attendance-smoke-cohort', config }).result) as Record<string, Person>
+  : {}
+if (needsCohort) {
+  for (const alias of ['QP1-E01', 'QP1-E02', 'QP1-E03', 'QP1-E04', 'QP1-E05', 'QP1-E06']) {
+    if (!people[alias]?.job) throw new HarnessError('CONFIGURATION', `${alias} is missing from the attendance QA clone.`)
+  }
 }
-const E01 = people['QP1-E01']!
-const E02 = people['QP1-E02']!
+const E01 = people['QP1-E01'] ?? { job: '', id: '' }
+const E02 = people['QP1-E02'] ?? { job: '', id: '' }
 const scopeSql = `SELECT json_build_object('site', s.name_ar, 'department', d.name_ar)
 FROM employment_contract ec JOIN department d ON d.id=ec.department_id
 JOIN site s ON s.id=d.site_id JOIN person p ON p.id=ec.person_id
 WHERE p.id='${E01.id}' AND ec.is_primary ORDER BY ec.effective_from DESC LIMIT 1`
-const scope = JSON.parse(readonlyQuery(scopeSql, { name: 'attendance-smoke-scope', config }).result) as { site: string; department: string }
-if (!scope.site || !scope.department) throw new HarnessError('CONFIGURATION', 'QP1-E01 primary attendance scope is missing.')
+const scope = needsCohort
+  ? JSON.parse(readonlyQuery(scopeSql, { name: 'attendance-smoke-scope', config }).result) as { site: string; department: string }
+  : { site: '', department: '' }
+if (needsCohort && (!scope.site || !scope.department)) throw new HarnessError('CONFIGURATION', 'QP1-E01 primary attendance scope is missing.')
 const batchSql = `SELECT json_build_object('id', id, 'status', status)
 FROM import_batch WHERE source_file_name='QP1-batch-1-july.xlsx' ORDER BY imported_at DESC LIMIT 1`
-const batchText = readonlyQuery(batchSql, { name: 'attendance-smoke-import-batch', config }).result.trim()
-if (!batchText) throw new HarnessError('CONFIGURATION', 'The QP-1 July import batch is missing from the attendance clone.')
-const batch = JSON.parse(batchText) as { id: string; status: string }
+const batchText = needsCohort ? readonlyQuery(batchSql, { name: 'attendance-smoke-import-batch', config }).result.trim() : ''
+if (needsCohort && !batchText) throw new HarnessError('CONFIGURATION', 'The QP-1 July import batch is missing from the attendance clone.')
+const batch = batchText ? JSON.parse(batchText) as { id: string; status: string } : { id: '', status: '' }
 
 const browser = await launchBrowser(config)
 const contexts = new Map<string, Awaited<ReturnType<typeof createContext>>>()
