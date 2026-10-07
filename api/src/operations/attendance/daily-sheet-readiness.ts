@@ -56,7 +56,11 @@ export function classificationReadinessKind(input: {
   gap: 'missing' | 'stale'
   halt: Record<string, unknown> | null
   latest_run_status?: 'running' | 'complete' | 'failed' | null
+  latest_request_status?: 'pending' | 'running' | 'complete' | 'failed' | null
 }): DailySheetReadinessBlocker['kind'] {
+  if (input.latest_request_status === 'running' || input.latest_run_status === 'running') {
+    return 'classification_in_progress'
+  }
   if (input.halt !== null || input.latest_run_status === 'failed') return 'classification_failed'
   return input.gap === 'stale' ? 'classification_stale' : 'classification_missing'
 }
@@ -407,6 +411,60 @@ export async function computeDailySheetReadiness(
     }))
   }
 
+  // Do not rely only on coverage gaps here: a running classification can change
+  // decision-bearing queue items even when this record's coverage hash is still fresh.
+  const inProgressRows = contractIds.length === 0
+    ? { rows: [] as Array<{ employment_contract_id: string }> }
+    : await tx.query<{ employment_contract_id: string }>(
+        `SELECT DISTINCT ON (ec.id) ec.id AS employment_contract_id
+           FROM classification_request cr
+           JOIN employment_contract ec
+             ON ec.legal_entity_id = cr.legal_entity_id
+            AND ec.id = ANY($2::text[])
+            AND ec.effective_from <= $4::date
+            AND (ec.effective_to IS NULL OR ec.effective_to > $4::date)
+          WHERE cr.legal_entity_id = $1
+            AND cr.period = to_char($4::date, 'YYYY-MM')
+            AND cr.status = 'running'
+            AND (
+              (cr.scope_kind = 'contract' AND cr.scope_ref = ec.id)
+              OR EXISTS (
+                SELECT 1
+                  FROM attendance_record ar
+                 WHERE ar.legal_entity_id = cr.legal_entity_id
+                   AND ar.employment_contract_id = ec.id
+                   AND ar.entry_date = $4::date
+                   AND NOT ar.voided_by_reattribution
+                   AND (ar.department_id = $3 OR ec.department_id = $3)
+                   AND (
+                     (cr.scope_kind = 'legal_entity' AND cr.scope_ref = cr.legal_entity_id)
+                     OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
+                     OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)
+                     OR (cr.scope_kind = 'person' AND cr.scope_ref = ar.person_id)
+                     OR (cr.scope_kind = 'contract' AND cr.scope_ref = ar.employment_contract_id)
+                     OR (cr.scope_kind = 'record' AND cr.scope_ref = ar.id)
+                   )
+              )
+            )
+          ORDER BY ec.id, cr.requested_at DESC, cr.id DESC`,
+        [sheet.legalEntityId, contractIds, sheet.departmentId, sheet.date],
+      )
+  const inProgressContractIds = new Set<string>()
+  for (const row of inProgressRows.rows) {
+    const employee = employeeByContract.get(row.employment_contract_id)
+    if (!employee) continue
+    inProgressContractIds.add(row.employment_contract_id)
+    blockers.push(makeBlocker({
+      kind: 'classification_in_progress',
+      employee,
+      date: sheet.date,
+      description: 'يجري تصنيف الحضور لهذا العامل؛ لا يمكن إرسال كشف الدوام قبل اكتمال المعالجة.',
+      label: 'فتح سجل العامل لهذا الشهر',
+      path: '/attendance/employee-month',
+      params: { person: employee.person_id, period: sheet.date.slice(0, 7) },
+    }))
+  }
+
   const { rows: classificationRows } = contractIds.length === 0
     ? { rows: [] as Array<{
       employment_contract_id: string
@@ -438,6 +496,8 @@ export async function computeDailySheetReadiness(
                FROM classification_run cr
               WHERE cr.legal_entity_id = ar.legal_entity_id
                 AND cr.period = to_char(ar.entry_date, 'YYYY-MM')
+                AND (cr.selection_contract_ids IS NULL
+                  OR ar.employment_contract_id = ANY(cr.selection_contract_ids))
                 AND (
                   (cr.scope_kind = 'legal_entity' AND cr.scope_ref = ar.legal_entity_id)
                   OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
@@ -472,12 +532,17 @@ export async function computeDailySheetReadiness(
     const employee = employeeByContract.get(row.employment_contract_id)
     if (!employee) continue
     const kind = classificationReadinessKind(row)
+    if (kind === 'classification_in_progress' && inProgressContractIds.has(row.employment_contract_id)) continue
+    if (kind === 'classification_in_progress') inProgressContractIds.add(row.employment_contract_id)
     const failed = kind === 'classification_failed'
+    const inProgress = kind === 'classification_in_progress'
     blockers.push(makeBlocker({
       kind,
       employee,
       date: sheet.date,
-      description: failed
+      description: inProgress
+        ? 'يجري تصنيف الحضور لهذا العامل؛ لا يمكن إرسال كشف الدوام قبل اكتمال المعالجة.'
+        : failed
         ? 'تعذّر تصنيف سجل الحضور لهذا اليوم.'
         : row.latest_request_status === 'pending' || row.latest_request_status === 'running' || row.latest_run_status === 'running'
           ? 'يجري تحديث تصنيف الحضور لهذا اليوم؛ أعد التحقق بعد اكتمال المعالجة.'

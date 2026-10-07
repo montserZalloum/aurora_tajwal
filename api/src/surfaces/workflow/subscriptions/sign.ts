@@ -13,6 +13,7 @@ async function onDailySheetSigned(event: DailySheetSignedEvent): Promise<void> {
     event.legalEntityId,
     event.actor,
     event.tx,
+    event.readiness,
   )
 }
 

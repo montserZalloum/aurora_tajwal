@@ -57,6 +57,12 @@ type RequestSources = {
   source_refs: string[]
 }
 
+type DailySheetClassificationTarget = {
+  legalEntityId: string
+  departmentId: string
+  date: string
+}
+
 type FailedRunAttempt = {
   runId: string
   classificationRequestId: string
@@ -267,34 +273,152 @@ export function createClassificationRequestDrainer(
   dependencies: ClassificationRequestDrainerDependencies = {},
 ): {
   drainClassificationRequests(): Promise<void>
+  drainClassificationRequestsForDailySheet(target: DailySheetClassificationTarget): Promise<void>
   whenClassificationDrainIdle(): Promise<void>
 } {
   let activeDrain: Promise<void> | null = null
   let requestedWhileDraining = false
+  const activeTargetedDrains = new Set<Promise<void>>()
+  const activeRequestRuns = new Map<string, Promise<void>>()
   const runnerFactory = dependencies.runnerFactory ?? createClassificationRunnerPort
   const repayScope = dependencies.repayScope ?? repayActivationScope
   const retryDelayMs = dependencies.retryDelayMs ?? ((attempt: number) => Math.min(30_000, 1000 * 2 ** (attempt - 1)))
 
-  async function claim(): Promise<ClassificationRequestRow | null> {
+  function targetFilter(target?: DailySheetClassificationTarget): string {
+    return target
+      ? `AND cr.legal_entity_id = $1
+         AND cr.period = to_char($3::date, 'YYYY-MM')
+         AND (
+           EXISTS (
+             SELECT 1
+               FROM attendance_record ar
+              WHERE ar.legal_entity_id = cr.legal_entity_id
+                AND ar.department_id = $2
+                AND ar.entry_date = $3::date
+                AND NOT ar.voided_by_reattribution
+                AND (
+                  (cr.scope_kind = 'legal_entity' AND cr.scope_ref = cr.legal_entity_id)
+                  OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
+                  OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)
+                  OR (cr.scope_kind = 'person' AND cr.scope_ref = ar.person_id)
+                  OR (cr.scope_kind = 'contract' AND cr.scope_ref = ar.employment_contract_id)
+                  OR (cr.scope_kind = 'record' AND cr.scope_ref = ar.id)
+                )
+           )
+           OR (
+             cr.scope_kind = 'contract'
+             AND EXISTS (
+               SELECT 1
+                 FROM employment_contract ec
+                WHERE ec.id = cr.scope_ref
+                  AND ec.legal_entity_id = cr.legal_entity_id
+                  AND ec.department_id = $2
+                  AND ec.effective_from <= $3::date
+                  AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)
+             )
+           )
+           OR (
+             cr.scope_kind = 'department'
+             AND EXISTS (
+               SELECT 1
+                 FROM attendance_record ar
+                 JOIN employment_contract ec
+                   ON ec.id = ar.employment_contract_id
+                  AND ec.legal_entity_id = ar.legal_entity_id
+                WHERE ar.legal_entity_id = cr.legal_entity_id
+                  AND ar.department_id = cr.scope_ref
+                  AND ar.entry_date = $3::date
+                  AND NOT ar.voided_by_reattribution
+                  AND ec.department_id = $2
+                  AND ec.effective_from <= $3::date
+                  AND (ec.effective_to IS NULL OR ec.effective_to > $3::date)
+             )
+           )
+         )`
+      : ''
+  }
+
+  async function claim(target?: DailySheetClassificationTarget): Promise<ClassificationRequestRow | null> {
     const { rows } = await appPool().query<DbClassificationRequestRow>(
-      `UPDATE classification_request
+      `UPDATE classification_request AS target
           SET status = 'running', started_at = now(), finished_at = NULL,
               attempts = attempts + 1, not_before = NULL
-        WHERE id = (
-          SELECT id
-            FROM classification_request
-           WHERE status = 'pending'
-             AND (not_before IS NULL OR not_before <= now())
+        WHERE target.id = (
+          SELECT cr.id
+            FROM classification_request cr
+           WHERE cr.status = 'pending'
+             AND (cr.not_before IS NULL OR cr.not_before <= now())
+             ${targetFilter(target)}
            -- Work someone is waiting for (an import, a manual retry, an activation) before the
            -- sweep's background repairs, so a large self-healing backlog never delays it.
-           ORDER BY CASE WHEN source_kinds <@ ARRAY['sweep']::text[] THEN 1 ELSE 0 END,
-                    requested_at, id
+           ORDER BY CASE WHEN cr.source_kinds <@ ARRAY['sweep']::text[] THEN 1 ELSE 0 END,
+                    cr.requested_at, cr.id
            FOR UPDATE SKIP LOCKED
            LIMIT 1
         )
       RETURNING ${REQUEST_COLUMNS}`,
+      target ? [target.legalEntityId, target.departmentId, target.date] : [],
     )
     return rows[0] ? requestRowFromDb(rows[0]) : null
+  }
+
+  async function relevantRunningRequestIds(
+    target: DailySheetClassificationTarget,
+  ): Promise<Array<{ id: string; stale: boolean }>> {
+    const staleMinutes = positiveEnvNumber('CLASSIFICATION_REQUEST_STALE_MINUTES', 30)
+    const { rows } = await appPool().query<{ id: string; stale: boolean }>(
+      `SELECT cr.id,
+              cr.started_at < now() - ($4::double precision * interval '1 minute') AS stale
+         FROM classification_request cr
+        WHERE cr.status = 'running'
+          ${targetFilter(target)}`,
+      [target.legalEntityId, target.departmentId, target.date, staleMinutes],
+    )
+    return rows
+  }
+
+  async function runTracked(row: ClassificationRequestRow): Promise<void> {
+    let resolveCompletion!: () => void
+    const completion = new Promise<void>((resolve) => { resolveCompletion = resolve })
+    activeRequestRuns.set(row.id, completion)
+    try {
+      await runOne(row)
+    } finally {
+      activeRequestRuns.delete(row.id)
+      resolveCompletion()
+    }
+  }
+
+  async function waitForRelevantRunningRequests(
+    target: DailySheetClassificationTarget,
+    deadline: number,
+  ): Promise<'none' | 'again' | 'stop'> {
+    const rows = await relevantRunningRequestIds(target)
+    if (rows.length === 0) return 'none'
+    // The sweep uses the same age threshold to recover abandoned workers. Do not pin a
+    // sign, station act, batch, or replay behind a row that is already eligible for it.
+    if (rows.some((row) => row.stale)) return 'stop'
+
+    const remainingMs = deadline - Date.now()
+    if (remainingMs <= 0) return 'stop'
+
+    const locallyRunning = rows
+      .map(({ id }) => activeRequestRuns.get(id))
+      .filter((completion): completion is Promise<void> => completion !== undefined)
+    const pollMs = Math.min(25, remainingMs)
+    let pollTimer: ReturnType<typeof setTimeout> | undefined
+    const poll = new Promise<void>((resolve) => { pollTimer = setTimeout(resolve, pollMs) })
+    // A local run may never resolve after an uncertain commit lookup. Race its promise
+    // against the same short deadline used for an external worker's durable status.
+    try {
+      await Promise.race([
+        ...(locallyRunning.length > 0 ? [Promise.all(locallyRunning).then(() => undefined)] : []),
+        poll,
+      ])
+    } finally {
+      if (pollTimer) clearTimeout(pollTimer)
+    }
+    return 'again'
   }
 
   async function finishSuccess(row: ClassificationRequestRow, runId: string | null): Promise<void> {
@@ -514,7 +638,7 @@ export function createClassificationRequestDrainer(
         while (true) {
           const row = await claim()
           if (!row) break
-          await runOne(row)
+          await runTracked(row)
         }
       } while (requestedWhileDraining)
     })().finally(() => {
@@ -524,11 +648,50 @@ export function createClassificationRequestDrainer(
     return thisDrain
   }
 
-  async function whenClassificationDrainIdle(): Promise<void> {
-    while (activeDrain) await activeDrain
+  async function drainClassificationRequestsForDailySheet(
+    target: DailySheetClassificationTarget,
+  ): Promise<void> {
+    const deadline = Date.now() + targetedRunningWaitMs()
+    let thisDrain: Promise<void>
+    thisDrain = (async () => {
+      while (true) {
+        const running = await waitForRelevantRunningRequests(target, deadline)
+        if (running === 'stop') return
+        if (running === 'again') continue
+        const row = await claim(target)
+        if (row) {
+          await runTracked(row)
+          continue
+        }
+        // A background worker may have claimed a matching request between the first
+        // running-row check and our claim. Recheck before considering the day drained.
+        const claimedElsewhere = await waitForRelevantRunningRequests(target, deadline)
+        if (claimedElsewhere === 'stop') return
+        if (claimedElsewhere === 'again') continue
+        return
+      }
+    })()
+    activeTargetedDrains.add(thisDrain)
+    try {
+      await thisDrain
+    } finally {
+      activeTargetedDrains.delete(thisDrain)
+    }
   }
 
-  return { drainClassificationRequests, whenClassificationDrainIdle }
+  async function whenClassificationDrainIdle(): Promise<void> {
+    while (activeDrain || activeTargetedDrains.size > 0) {
+      const pending = [...activeTargetedDrains]
+      if (activeDrain) pending.push(activeDrain)
+      await Promise.all(pending)
+    }
+  }
+
+  return {
+    drainClassificationRequests,
+    drainClassificationRequestsForDailySheet,
+    whenClassificationDrainIdle,
+  }
 }
 
 const productionDrainer = createClassificationRequestDrainer()
@@ -548,33 +711,7 @@ export async function drainClassificationRequestsForDailySheet(input: {
   departmentId: string
   date: string
 }): Promise<void> {
-  const { rows } = await appPool().query<{ pending: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1 FROM classification_request cr
-        WHERE cr.legal_entity_id = $1
-          AND cr.period = to_char($3::date, 'YYYY-MM')
-          AND cr.status = 'pending'
-          AND EXISTS (
-            SELECT 1
-              FROM attendance_record ar
-              JOIN employment_contract ec ON ec.id = ar.employment_contract_id
-             WHERE ar.legal_entity_id = cr.legal_entity_id
-               AND ar.department_id = $2
-               AND ar.entry_date = $3::date
-               AND NOT ar.voided_by_reattribution
-               AND (
-                 (cr.scope_kind = 'legal_entity' AND cr.scope_ref = cr.legal_entity_id)
-                 OR (cr.scope_kind = 'department' AND cr.scope_ref = ar.department_id)
-                 OR (cr.scope_kind = 'site' AND cr.scope_ref = ar.site_id)
-                 OR (cr.scope_kind = 'person' AND cr.scope_ref = ar.person_id)
-                 OR (cr.scope_kind = 'contract' AND cr.scope_ref = ar.employment_contract_id)
-                 OR (cr.scope_kind = 'record' AND cr.scope_ref = ar.id)
-               )
-          )
-     ) AS pending`,
-    [input.legalEntityId, input.departmentId, input.date],
-  )
-  if (rows[0]?.pending) await productionDrainer.drainClassificationRequests()
+  await productionDrainer.drainClassificationRequestsForDailySheet(input)
 }
 
 function autoDrainDisabled(): boolean {
@@ -751,6 +888,11 @@ export async function whenClassificationDrainIdle(): Promise<void> {
 function envNumber(name: string, fallback: number): number {
   const value = Number(process.env[name])
   return Number.isFinite(value) ? value : fallback
+}
+
+function targetedRunningWaitMs(): number {
+  const configuredMs = Math.trunc(envNumber('CLASSIFICATION_REQUEST_TARGETED_WAIT_MS', 5_000))
+  return Math.min(10_000, Math.max(0, configuredMs))
 }
 
 function positiveEnvNumber(name: string, fallback: number): number {

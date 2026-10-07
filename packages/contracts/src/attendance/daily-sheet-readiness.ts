@@ -26,6 +26,7 @@ export const dailySheetReadinessBlockerKind = z.enum([
   'classification_missing',
   'classification_stale',
   'classification_failed',
+  'classification_in_progress',
 ])
 
 export const dailySheetReadinessBlockerSchema = z.strictObject({

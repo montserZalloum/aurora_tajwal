@@ -146,6 +146,10 @@ export async function readAttendanceDayApprovals(
       : []),
   )
 
+  // Every attendance record on a sheet shares its current snapshot and current approval
+  // instance. A cycle gate can contain hundreds of records per sheet, so compute the
+  // expensive versioned fingerprint comparison once per sheet and reuse the verdict.
+  const approvedBySheet = new Map<string, boolean>()
   return rows.map((row) => {
     let reason: AttendanceApprovalReason
     const currentFingerprint = row.daily_sheet_id
@@ -167,14 +171,17 @@ export async function readAttendanceDayApprovals(
       // approved sheet, while a v2 approval also has to notice an open
       // `segment_conflict` (PD-673 §15.4). `currentFingerprint` stays as the
       // presence test it was — a sheet with no snapshot cannot be approved.
-      reason = currentFingerprint !== null &&
-        sheetFingerprintsMatch(
-          row.approved_fingerprint,
-          snapshots.get(row.daily_sheet_id)?.rows ?? [],
-          row.approval_instance_id ? approvedSnapshots.get(row.approval_instance_id) : undefined,
-        )
-        ? 'approved'
-        : 'changed_after_approval'
+      let approved = approvedBySheet.get(row.daily_sheet_id!)
+      if (approved === undefined) {
+        approved = currentFingerprint !== null &&
+          sheetFingerprintsMatch(
+            row.approved_fingerprint,
+            snapshots.get(row.daily_sheet_id!)?.rows ?? [],
+            row.approval_instance_id ? approvedSnapshots.get(row.approval_instance_id) : undefined,
+          )
+        approvedBySheet.set(row.daily_sheet_id!, approved)
+      }
+      reason = approved ? 'approved' : 'changed_after_approval'
     } else {
       reason = 'unsigned'
     }

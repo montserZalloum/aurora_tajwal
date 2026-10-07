@@ -19,6 +19,7 @@ import {
   type RejectInput,
   type RejectResponse,
   type DailySheetApprovalResponse,
+  type DailySheetReadinessResponse,
   type ApprovalDayPathQuery,
   type ApprovalDayPathResponse,
   type DailySheetChangeEvent,
@@ -1624,6 +1625,7 @@ export function createPgApprovalService(): ApprovalService {
       legalEntityId: string,
       by: WriteContext,
       tx?: Tx,
+      readiness?: DailySheetReadinessResponse,
     ): Promise<void> {
       if (!tx) {
         const { rows } = await appPool().query<{ department_id: string; sheet_date: string }>(
@@ -1641,12 +1643,19 @@ export function createPgApprovalService(): ApprovalService {
       const run = async (t: Tx): Promise<void> => {
         const sheet = await loadDailySheetForUpdate(t, dailySheetId, legalEntityId)
         if (!sheet) throw dailySheetNotFound(dailySheetId)
-        await assertDailySheetReady(t, {
-          departmentId: sheet.department_id,
-          siteId: sheet.site_id,
-          date: sheet.sheet_date,
-          legalEntityId: sheet.legal_entity_id,
-        })
+        // The sign transaction already computed readiness after draining matching queued
+        // classification work. Reuse that result for this hook in the same transaction;
+        // standalone starts still perform their own server-side readiness check.
+        const readinessMatchesSheet = readiness?.ready === true &&
+          readiness.department_id === sheet.department_id && readiness.date === sheet.sheet_date
+        if (!readinessMatchesSheet) {
+          await assertDailySheetReady(t, {
+            departmentId: sheet.department_id,
+            siteId: sheet.site_id,
+            date: sheet.sheet_date,
+            legalEntityId: sheet.legal_entity_id,
+          })
+        }
 
         let resolved: { chain: { id: string }; stations: ApprovalStationRow[] }
         try {

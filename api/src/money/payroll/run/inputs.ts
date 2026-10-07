@@ -539,8 +539,9 @@ async function resolveRules(
   ruleSnapshotId: string,
   ruleSetVersion: number,
   subject: TargetingSubject,
+  resolverFor: (ruleSetId: string) => ExplainableResolver,
 ): Promise<{ resolved: Partial<Record<RuleKind, ResolvedRule>>; halt: PayrollInputs['halt'] }> {
-  const resolver = createSnapshotResolver(ruleSnapshotId)
+  const resolver = resolverFor(ruleSnapshotId)
   const resolved: Partial<Record<RuleKind, ResolvedRule>> = {}
   for (const kind of RULE_KINDS_TO_RESOLVE) {
     try {
@@ -693,6 +694,7 @@ async function unrecordedHolidayRuleSets(
 async function resolvePremiumWindowKinds(
   ruleSetId: string,
   subject: TargetingSubject,
+  resolverFor: (ruleSetId: string) => ExplainableResolver,
 ): Promise<{
   otRuleParameters: Record<string, unknown> | null
   restDayMultiplier: string | null
@@ -701,7 +703,7 @@ async function resolvePremiumWindowKinds(
   ruleSetVersion: number
   halt: PayrollInputs['halt']
 }> {
-  const resolver = createSnapshotResolver(ruleSetId)
+  const resolver = resolverFor(ruleSetId)
   let otRuleParameters: Record<string, unknown> | null = null
   let restDayMultiplier: string | null = null
   let phMultiplier: string | null = null
@@ -838,6 +840,7 @@ async function priceWindowRollups(
   subject: TargetingSubject,
   exactRollup: PayrollRollup,
   exactPremiums: Map<string, PremiumSecondsSubtotal>,
+  resolverFor: (ruleSetId: string) => ExplainableResolver,
 ): Promise<{
   rollup: PayrollRollup
   premiums: Map<string, PremiumSecondsSubtotal>
@@ -862,7 +865,7 @@ async function priceWindowRollups(
     let ruleSetVersion: number | undefined
     if (ruleSetId !== null) {
       try {
-        const resolution = await createSnapshotResolver(ruleSetId).resolve(
+        const resolution = await resolverFor(ruleSetId).resolve(
           'rounding', { ...subject, date: window.firstDate }, window.firstDate,
         )
         const parsed = roundingParameters.parse(resolution.parameters)
@@ -1192,6 +1195,7 @@ async function resolveCyclePayModel(
   run: RunRow,
   cycle: CycleRow,
   subject: TargetingSubject,
+  resolverFor: (ruleSetId: string) => ExplainableResolver,
 ): Promise<ResolvedRule> {
   const { rows } = await queryable().query<{
     id: string
@@ -1217,7 +1221,7 @@ async function resolveCyclePayModel(
   let parameters: Record<string, unknown> = rule.parameters ?? {}
   if (rule.code === 'flat_cycle') {
     const standardDay =
-      cycle.declared_standard_day_hours ?? (await classificationSourceStandardDay(run, subject))
+      cycle.declared_standard_day_hours ?? (await classificationSourceStandardDay(run, subject, resolverFor))
     if (standardDay !== null) parameters = { ...parameters, standard_day_hours: standardDay }
   }
   return {
@@ -1235,9 +1239,10 @@ async function resolveCyclePayModel(
 async function classificationSourceStandardDay(
   run: RunRow,
   subject: TargetingSubject,
+  resolverFor: (ruleSetId: string) => ExplainableResolver,
 ): Promise<number | null> {
   try {
-    const resolution = await createSnapshotResolver(run.rule_snapshot_id).resolve(
+    const resolution = await resolverFor(run.rule_snapshot_id).resolve(
       'classification_source',
       subject,
       subject.date,
@@ -1307,19 +1312,26 @@ async function readSegmentConflictHalt(
 }
 
 /** One contract-period, fully read. */
-async function readContractInputs(  run: RunRow,
+async function readContractInputs(
+  run: RunRow,
   window: PeriodWindow,
   contract: ContractRow,
-  cycle: CycleRow | null = null,
+  cycle: CycleRow | null,
+  resolverFor: (ruleSetId: string) => ExplainableResolver,
 ): Promise<PayrollInputs> {
   const person = await loadPerson(contract.person_id)
   const subject = await subjectFor(contract, window)
-  const { resolved, halt } = await resolveRules(run.rule_snapshot_id, run.rule_set_version, subject)
+  const { resolved, halt } = await resolveRules(
+    run.rule_snapshot_id,
+    run.rule_set_version,
+    subject,
+    resolverFor,
+  )
   // P5-T17: a cycle's OWN pay model (spec §1.1 PLAN) is the resolved model, with its
   // parameters; `flat_cycle` reads the cycle's `declared_standard_day_hours` at run time
   // and falls back to the cohort's `classification_source.standard_day_hours` (BR-20).
   if (cycle?.pay_model_rule_id && !halt) {
-    resolved.pay_model = await resolveCyclePayModel(run, cycle, subject)
+    resolved.pay_model = await resolveCyclePayModel(run, cycle, subject, resolverFor)
   }
   // The pattern and the period's dates are read FIRST because the per-date rule-set
   // resolution below needs to know which dates are unrecorded public holidays — both are
@@ -1328,7 +1340,13 @@ async function readContractInputs(  run: RunRow,
   const dates = periodDates(window)
   const { rollup: exactRollup, days, premiumSecondsByRuleSet: exactPremiums, windowRollups } =
     await readRollup(contract, window)
-  const monthly = await priceWindowRollups(windowRollups, subject, exactRollup, exactPremiums)
+  const monthly = await priceWindowRollups(
+    windowRollups,
+    subject,
+    exactRollup,
+    exactPremiums,
+    resolverFor,
+  )
   const { rollup, premiums: premiumSecondsByRuleSet } = monthly
   const classifiedByDate = new Map(days.map((day) => [day.date, day]))
 
@@ -1370,7 +1388,7 @@ async function readContractInputs(  run: RunRow,
       // A set whose only days are unrecorded holidays has no premium seconds of its own; it
       // still needs a window, priced by its own rules, or its PH days price under nothing.
       const seconds = premiumSecondsByRuleSet.get(ruleSetId) ?? NO_PREMIUM_SECONDS
-      const resolvedWindow = await resolvePremiumWindowKinds(ruleSetId, subject)
+      const resolvedWindow = await resolvePremiumWindowKinds(ruleSetId, subject, resolverFor)
       if (resolvedWindow.halt) {
         premiumWindowHalt = resolvedWindow.halt
         break
@@ -1548,14 +1566,13 @@ export async function readPayrollClassificationScope(runId: string): Promise<{
   const contractIds = contracts.map((contract) => contract.id)
   let departmentMismatchContractIds: string[] = []
 
-  if (contractWindow.departmentId !== null && contractIds.length > 0) {
+  if (contractIds.length > 0) {
     const { rows } = await queryable().query<{ employment_contract_id: string }>(
       `SELECT DISTINCT ar.employment_contract_id
          FROM attendance_record ar
          JOIN employment_contract ec ON ec.id = ar.employment_contract_id
         WHERE ar.employment_contract_id = ANY($1::text[])
           AND ar.entry_date BETWEEN $2::date AND $3::date
-          AND NOT ar.voided_by_reattribution
           AND ar.department_id IS DISTINCT FROM ec.department_id
         ORDER BY ar.employment_contract_id`,
       [contractIds, contractWindow.periodStart, contractWindow.periodEnd],
@@ -1584,12 +1601,21 @@ export async function readPayrollInputs(
     : baseWindow
   const contracts = await loadContracts(contractWindow.legalEntityId, contractWindow, run)
   const windows = cycle ? cycleWindows(cycle) : [baseWindow]
+  const snapshotResolvers = new Map<string, ExplainableResolver>()
+  const resolverFor = (ruleSetId: string): ExplainableResolver => {
+    let resolver = snapshotResolvers.get(ruleSetId)
+    if (resolver === undefined) {
+      resolver = createSnapshotResolver(ruleSetId)
+      snapshotResolvers.set(ruleSetId, resolver)
+    }
+    return resolver
+  }
   const inputs: PayrollInputs[] = []
   for (const window of windows) {
     for (const contract of contracts) {
       if (contract.effective_from > window.periodEnd) continue
       if (contract.effective_to !== null && contract.effective_to <= window.periodStart) continue
-      inputs.push(await readContractInputs(run, window, contract, cycle))
+      inputs.push(await readContractInputs(run, window, contract, cycle, resolverFor))
     }
   }
   const appliedOverrides = await readAppliedOverrides(

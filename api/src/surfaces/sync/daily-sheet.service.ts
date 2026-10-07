@@ -7,6 +7,7 @@ import {
   type DailySheetPrintRow,
   type DailySheetPrintSegment,
   type DailySheetPrintView,
+  type DailySheetReadinessResponse,
   type DailySheetRow,
   type DailySheetStatus,
   type ListDailySheetsQuery,
@@ -127,7 +128,7 @@ export async function signDailySheetRow(
   signedAt: string,
   entityId: string,
   audit: WriteContext,
-): Promise<DailySheetDbRow> {
+): Promise<{ row: DailySheetDbRow; readiness: DailySheetReadinessResponse }> {
   if (sheet.status !== 'open') {
     throw new DailySheetAlreadySignedRefusal({
       daily_sheet_id: sheet.id,
@@ -148,7 +149,7 @@ export async function signDailySheetRow(
     if (rows.length === 0) throw new UnknownSignerRefusal(signedBy)
   }
 
-  await assertDailySheetReady(tx, {
+  const readiness = await assertDailySheetReady(tx, {
     departmentId: sheet.department_id,
     siteId: sheet.site_id,
     date: sheet.sheet_date,
@@ -188,7 +189,7 @@ export async function signDailySheetRow(
     requestId: audit.requestId,
   })
 
-  return after
+  return { row: after, readiness }
 }
 
 /* ---------------------------------------------------------------------------------- list */
@@ -749,7 +750,7 @@ export class PgDailySheetService implements DailySheetService {
       if (!sheet) throw new NotFoundException(`daily_sheet ${id} does not exist`)
 
       try {
-        const after = await signDailySheetRow(
+        const { row: after, readiness } = await signDailySheetRow(
           tx,
           sheet,
           input,
@@ -780,6 +781,7 @@ export class PgDailySheetService implements DailySheetService {
           route: input.route ?? [],
           actor: ctx,
           tx,
+          readiness,
         })
 
         return mapDailySheetRow(after)
