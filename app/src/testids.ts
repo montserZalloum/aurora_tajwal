@@ -493,7 +493,7 @@ export const TESTIDS = {
     candidate: (key: string) => `t7-midnight-ph-candidate-${key}`, weightedDelta: 't7-midnight-ph-weighted-delta',
     defaultMarker: 't7-midnight-ph-default', payloadReason: 't7-midnight-ph-reason', decide: 't7-midnight-ph-decide',
     blocksKind: 't7-blocks-kind', kind: 't7-kind', siteFilter: 't7-site-filter', assigneeFilter: 't7-assignee-filter',
-    overdueOnly: 't7-overdue-only', pager: 't7-pager', backToList: 't7-back-to-list', candidateChoice: 't7-candidate-choice',
+    overdueOnly: 't7-overdue-only', pager: 't7-pager', detail: 't7-detail', backToList: 't7-back-to-list', candidateChoice: 't7-candidate-choice',
     identifierMappingLink: 't7-identifier-mapping-link', importBatchLink: 't7-import-batch-link', error: 't7-error',
     contractCandidate: 't7-contract-candidate', assignedContractConfirm: 't7-assigned-contract-confirm', repairRoute: 't7-repair-route',
     negativeNetPayslipLink: 't7-negative-net-payslip-link', overlapRepair: 't7-overlap-repair',

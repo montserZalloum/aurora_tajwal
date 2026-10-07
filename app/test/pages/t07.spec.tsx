@@ -607,6 +607,27 @@ function rowAt(index: number): HTMLElement {
   return row as HTMLElement
 }
 
+describe('the selected queue item is exposed semantically for automation and assistive technology', () => {
+  it('marks the selected row and identifies the rendered detail panel', async () => {
+    mount()
+    await awaitList()
+
+    const row = rowAt(0)
+    const id = row.getAttribute('data-row-key')
+    expect(id).toBeTruthy()
+    const otherRow = rowAt(1)
+
+    fireEvent.click(row)
+
+    await waitFor(() => {
+      expect(row.getAttribute('aria-selected')).toBe('true')
+      expect(otherRow.getAttribute('aria-selected')).toBe('false')
+      const detail = screen.getByTestId(TESTIDS.t7.detail)
+      expect(detail.getAttribute('data-item-id')).toBe(id)
+    })
+  })
+})
+
 /**
  * ASYNC — mirrors `t06.spec.tsx:331-342`. `Field` gives its `<label>` no `htmlFor`
  * (`Field.tsx:17-20`), so `getByLabelText` cannot find the `<select>` beside it; and

@@ -14,21 +14,31 @@ import * as t2 from './t2.js'
 import * as t16 from './t16.js'
 import * as t7 from './t7.js'
 
-export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed'
+export type FixRetestSmokeToken = 'a7-read' | 'e9-read' | 'p5-read' | 'p12-readiness' | 't2-readiness-links' | 't2-grid-cell' | 't2-immutable' | 't2-manual-immutable' | 't16-inbox-read' | 'e4-map-scope' | 't7-paired-fails-closed' | 't7-deep-link'
 
 export async function runFixRetestActionSmoke(token: FixRetestSmokeToken): Promise<void> {
   const config = loadConfig()
-  if (!config.expectedDb?.startsWith('tajwal_qa_pfr')) {
+  if (!config.expectedDb?.startsWith('tajwal_qa_pfr') && token !== 't7-paired-fails-closed' && token !== 't7-deep-link') {
     throw new HarnessError('CONFIGURATION', 'Phosphate fix-retest action smoke requires one guarded pfr clone.')
   }
   const browser = await launchBrowser(config)
-  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
-  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
+  const userId = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'U-121' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'U-140' : token === 'p12-readiness' ? 'U-104' : 'U-133'
+  const actorRole = token === 't2-readiness-links' || token === 't2-grid-cell' ? 'preparer' : token === 't2-immutable' || token === 't2-manual-immutable' || token === 't16-inbox-read' || token === 't7-paired-fails-closed' || token === 't7-deep-link' ? 'project_manager' : token === 'p12-readiness' ? 'payroll_accountant' : 'HR'
   const context = await createContext(browser, { config, userId })
   try {
     const page = await loginAs(context, userId, config)
     let result: Record<string, unknown>
-    if (token === 'e4-map-scope') {
+    if (token === 't7-deep-link') {
+      const queue = await t7.listQueueByKind(page, { kind: 'unpaired_punch' }, { config })
+      const row = queue.rows[0]
+      if (!row?.id) throw new HarnessError('CONFIGURATION', 'T-7 deep-link smoke needs an unresolved unpaired-punch queue item.')
+      const detail = await t7.openDeepLinkedItem(page, { id: row.id }, { config })
+      const controls = await t7.readResolutionControls(page, {}, { config })
+      if (detail.id !== row.id || !detail.renderedText || controls.length === 0) {
+        throw new HarnessError('CONFIGURATION', 'T-7 deep link did not render the selected detail and its resolution controls.')
+      }
+      result = { kind: row.kind, status: detail.status, resolutionControls: controls.length, rendered: true }
+    } else if (token === 'e4-map-scope') {
       result = await e4.inspectMappingScope(page, {}, { config })
       if (!result.deviceScopeExplicit) throw new HarnessError('CONFIGURATION', 'E-4 device-specific scope is not explicitly labelled.')
     } else if (token === 'a7-read') {

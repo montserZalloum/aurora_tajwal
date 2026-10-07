@@ -124,6 +124,7 @@ export function DataTable<T>({
                 key={rowKey(row, i)}
                 data-testid={testIdForRow}
                 data-row-key={stableKey}
+                aria-selected={selectedKey !== undefined ? selected : undefined}
                 onClick={onRowClick ? () => onRowClick(row, i) : undefined}
                 className={cn(
                   'border-b border-slate-100 transition',
