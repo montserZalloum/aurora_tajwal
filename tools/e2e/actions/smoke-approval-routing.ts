@@ -421,16 +421,27 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const returned = await t16.openSheet(prep, key, { config })
       const worker = returned.workers[0]
       if (!worker) throw new Error('T-16 returned sheet has no worker to adjust')
-      const hoursText = worker.cells.hours ?? ''
-      const currentHours = Number(hoursText.replaceAll(',', ''))
-      if (!Number.isFinite(currentHours)) throw new HarnessError('SELECTOR_NOT_FOUND', 'T-16 worker hours were not readable for the return adjustment smoke.')
+      const workerName = worker.cells.person ?? worker.text
+      const current = await t16.readReturnedSegments(prep, { ...key, worker: workerName }, { config })
+      const segments = current.segments.map((segment) => ({ ...segment }))
+      const targetIndex = segments.findIndex((segment) => {
+        if (segment.starts_next_day || segment.ends_next_day || segment.out_at <= segment.in_at) return false
+        const [hour, minute] = segment.in_at.split(':').map(Number)
+        const next = hour! * 60 + minute! + 1
+        const [endHour, endMinute] = segment.out_at.split(':').map(Number)
+        return next < endHour! * 60 + endMinute!
+      })
+      if (targetIndex < 0) throw new HarnessError('SELECTOR_NOT_FOUND', 'T-16 returned worker had no daytime segment with a one-minute adjustment window.')
+      const [hour, minute] = segments[targetIndex]!.in_at.split(':').map(Number)
+      const next = hour! * 60 + minute! + 1
+      segments[targetIndex]!.in_at = `${String(Math.floor(next / 60)).padStart(2, '0')}:${String(next % 60).padStart(2, '0')}`
       const correctionReason = oneValue("SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY code LIMIT 1", 'attendance correction reason label')
-      await t16.editOnReturn(prep, {
+      await t16.editReturnedSegments(prep, {
         ...key,
-        worker: worker.cells.person ?? worker.text,
-        hours: String(currentHours + 0.5),
+        worker: workerName,
+        segments,
         reason: correctionReason,
-        note: 'تصحيح ساعات الكشف المعاد بعد مراجعة التسجيلات',
+        note: 'تصحيح أوقات الحضور المعادة بعد مراجعة التسجيلات',
       }, { config })
       const resubmitted = await t16.resubmit(prep, { ...key, route: [managerRole] }, { config })
       if (resubmitted.status < 200) throw new Error('T-16 resubmission failed')

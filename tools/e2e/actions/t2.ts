@@ -1,14 +1,91 @@
 import { clickAndWaitForApi } from '../act.js'
 import { HarnessError, ProductError } from '../errors.js'
 import { gotoScreen } from '../nav.js'
-import { chooseApprovalRoute, onScreen, readTable } from './_ui.js'
+import { choose, chooseApprovalRoute, onScreen, readTable } from './_ui.js'
 import type { ActionOptions, ActionPage } from './types.js'
-import { acceptOutOfRosterViaDailySheet } from './t1.js'
+import type { Locator } from 'playwright-core'
+import type { SegmentInput } from '@tajwal/contracts'
+import { acceptOutOfRosterViaDailySheet, matchingT2WorkerRows, type T2WorkerReference } from './t1.js'
 
 /** Positive T-2 out-of-roster acceptance remains implemented by the existing shared action. */
 export { acceptOutOfRosterViaDailySheet }
 
 export type DailySheetScope = { date: string; site: string; department: string }
+
+/** Edit the complete segment set of a T-2 cell that an internal returned station may edit. */
+export async function editReturnedCellSegments(page: ActionPage, input: DailySheetScope & T2WorkerReference & {
+  segments: SegmentInput[]
+  reason: string
+  note?: string
+  contractId?: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'T-2', 'editReturnedCellSegments', opts, async () => {
+    if (!input.segments.length) throw new HarnessError('CONFIGURATION', 'T-2 segment edit needs at least one complete segment.')
+    await selectDailySheet(page, input)
+    const matchingRows = await matchingT2WorkerRows(page, input)
+    const eligible: Array<{ row: Locator; edit: Locator }> = []
+    let editControlCount = 0
+    for (const row of matchingRows) {
+      const rowKey = await row.getAttribute('data-row-key') ?? ''
+      const contractId = rowKey.split(':').at(-1) ?? ''
+      if (input.contractId && contractId !== input.contractId) continue
+      const edit = row.getByTestId('t2-segment-edit')
+      if (!await edit.count()) continue
+      editControlCount += 1
+      if (!await edit.isDisabled()) eligible.push({ row, edit })
+    }
+    if (eligible.length !== 1) {
+      const kind = eligible.length ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND'
+      throw new HarnessError(kind, `Expected one enabled T-2 segment editor for the requested worker; rows=${matchingRows.length}; editControls=${editControlCount}; enabled=${eligible.length}.`)
+    }
+
+    const row = eligible[0]!.row
+    const reason = page.getByTestId('t2-manual-reason')
+    await choose(reason, input.reason)
+    const note = page.getByTestId('t2-manual-note')
+    if (input.note && await note.count()) await note.fill(input.note)
+    if (await note.count() && !input.note) {
+      throw new HarnessError('CONFIGURATION', 'The selected T-2 segment-edit reason requires a note.')
+    }
+
+    await row.scrollIntoViewIfNeeded()
+    await eligible[0]!.edit.scrollIntoViewIfNeeded()
+    await eligible[0]!.edit.click()
+    const dialog = page.getByTestId('dialog-t2-segments')
+    await dialog.waitFor({ state: 'visible' })
+    let rows = dialog.getByTestId('t2-segment-row')
+    let count = await rows.count()
+    while (count < input.segments.length) {
+      await dialog.getByTestId('t2-segment-add').click()
+      count += 1
+    }
+    while (count > input.segments.length) {
+      await rows.nth(count - 1).getByTestId('t2-segment-remove').click()
+      count -= 1
+    }
+
+    for (let index = 0; index < input.segments.length; index += 1) {
+      const segment = input.segments[index]!
+      const segmentRow = rows.nth(index)
+      await segmentRow.getByTestId('t2-segment-in').fill(segment.in_at)
+      await segmentRow.getByTestId('t2-segment-out').fill(segment.out_at)
+      const endsNextDay = segmentRow.getByTestId('t2-segment-ends-next-day')
+      if (await endsNextDay.isChecked() !== (segment.ends_next_day === true)) await endsNextDay.click()
+      const startsNextDay = segmentRow.getByTestId('t2-segment-starts-next-day')
+      if (await startsNextDay.count()) {
+        if (await startsNextDay.isChecked() !== (segment.starts_next_day === true)) await startsNextDay.click()
+      } else if (segment.starts_next_day === true) {
+        throw new HarnessError('CONFIGURATION', 'T-2 did not offer the requested starts-next-day segment flag.')
+      }
+    }
+
+    return clickAndWaitForApi(dialog.getByTestId('dialog-confirm'), {
+      page,
+      method: 'PUT',
+      urlPattern: /\/api\/attendance\/[^/?]+\/segments(?:\?|$)/,
+    })
+  })
+}
 
 async function selectDailySheet(page: ActionPage, input: DailySheetScope): Promise<void> {
   await page.getByTestId('t2-date').fill(input.date)

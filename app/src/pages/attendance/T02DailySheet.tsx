@@ -931,6 +931,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                     <tr
                       key={contractId}
                       data-testid={TESTIDS.t2.row}
+                      data-person-id={group.person_id}
                       data-row-key={`${group.job_no ?? group.person_id}:${contractId}`}
                       className={cn(
                         'border-b border-slate-100 transition',

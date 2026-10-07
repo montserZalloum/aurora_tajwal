@@ -1,5 +1,41 @@
 import {clickAndWaitForApi,pressAndWaitForApi,gotoScreen,HarnessError,loadConfig,ProductError,step} from '../index.js'
+import type { Locator } from 'playwright-core'
 import type {ActionOptions,ActionPage} from './types.js'
+
+export type T2WorkerReference =
+  | { worker: string; personId?: never; alias?: never }
+  | { personId: string; worker?: never; alias?: never }
+  | { alias: string; worker?: never; personId?: never }
+
+/** Normalize the Arabic name/job number text that T-2 renders before matching a business key. */
+export function normalizeT2WorkerText(value: string): string {
+  return value.normalize('NFKC')
+    .replace(/[\u061c\u200e-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLocaleLowerCase()
+}
+
+/** Resolve T-2's stable row test id by person id or the displayed name/job number. */
+export async function matchingT2WorkerRows(page: ActionPage, reference: T2WorkerReference): Promise<Locator[]> {
+  const rows = page.getByTestId('t2-row')
+  const count = await rows.count()
+  const matches: Locator[] = []
+  const personId = reference.personId
+  const workerText = reference.worker ?? reference.alias
+  if (!personId && !workerText) throw new HarnessError('CONFIGURATION', 'T-2 worker lookup needs a name/job number or person id.')
+  for (let index = 0; index < count; index += 1) {
+    const row = rows.nth(index)
+    if (personId) {
+      const rowPersonId = normalizeT2WorkerText(await row.getAttribute('data-person-id') ?? '')
+      if (rowPersonId === normalizeT2WorkerText(personId)) matches.push(row)
+      continue
+    }
+    const text = normalizeT2WorkerText(await row.innerText())
+    if (workerText && text.includes(normalizeT2WorkerText(workerText))) matches.push(row)
+  }
+  return matches
+}
 
 export async function openPersonDay(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;contractId?:string},opts:ActionOptions={}):Promise<{contractId:string;cellText:string;recordId:string|null;gridCell:unknown}> {
   await gotoScreen(page,'T-1',{}, {config:opts.config})
@@ -168,7 +204,7 @@ export async function correctManualEntry(page:ActionPage,input:ManualDayInput,op
 }
 
 /** T-2 is the only shipped positive out-of-roster control; exposed here for T-1/T-4 day workflows in QP-1. */
-export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alias:string;date:string;siteName:string;departmentName:string;contractId?:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;acceptedVisible:boolean;contractId:string}> {
+export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:T2WorkerReference & {date:string;siteName:string;departmentName:string;contractId?:string},opts:ActionOptions={}):Promise<{status:number;json:unknown;acceptedVisible:boolean;contractId:string}> {
   const run=async()=>{
     await gotoScreen(page,'T-2',{}, {config:opts.config})
     await page.getByTestId('t2-date').fill(input.date)
@@ -180,31 +216,56 @@ export async function acceptOutOfRosterViaDailySheet(page:ActionPage,input:{alia
       await select.selectOption(value)
     }
     // T-2 refreshes its worker grid asynchronously after the scope filters change.
-    // Wait for the rendered rows before counting alias matches so callers do not
-    // mistake the loading gap for a missing worker.
+    // Wait for the rendered rows before matching a name, job number or person id.
     await page.getByTestId('t2-row').first().waitFor({state:'visible',timeout:10000})
-    const matches=page.locator('main table tbody tr').filter({hasText:input.alias})
-    const matchCount=await matches.count()
-    if(!matchCount)throw new HarnessError('SELECTOR_NOT_FOUND',`T-2 worker row absent for ${input.alias} ${input.date}`)
-    const eligible:Array<{row:typeof matches;contractId:string;button:ReturnType<typeof matches.getByTestId>}>=[]
-    const candidates=[]
-    for(let index=0;index<matchCount;index++){
-      const candidate=matches.nth(index)
+    const matches=await matchingT2WorkerRows(page,input)
+    if(!matches.length)throw new HarnessError('SELECTOR_NOT_FOUND','T-2 does not show a row matching the requested worker and date.')
+    const eligible:Array<{row:Locator;contractId:string;button:Locator}>=[]
+    let matchingActionCount=0
+    for(const candidate of matches){
       const rowKey=await candidate.getAttribute('data-row-key')??''
       const contractId=rowKey.split(':').at(-1)??''
       if(input.contractId&&contractId!==input.contractId)continue
       const control=candidate.getByTestId('t2-accept-out-of-roster')
       if(!await control.count())continue
+      matchingActionCount+=1
       const disabled=await control.isDisabled()
-      candidates.push({rowKey,disabled,title:await control.getAttribute('title')})
       if(!disabled)eligible.push({row:candidate,contractId,button:control})
     }
     if(eligible.length!==1){
       const kind=eligible.length?'SELECTOR_AMBIGUOUS':'SELECTOR_NOT_FOUND'
-      throw new HarnessError(kind,`Expected one enabled T-2 out-of-roster action for ${input.alias} ${input.date}; enabled=${eligible.length}; candidates=${JSON.stringify(candidates)}`)
+      throw new HarnessError(kind,`Expected one enabled T-2 out-of-roster action for the requested worker and date; matchingActions=${matchingActionCount}; enabled=${eligible.length}.`)
     }
     const {row,contractId,button}=eligible[0]!
-    const result=await clickAndWaitForApi(button,{page,method:'POST',urlPattern:/\/api\/attendance\/[^/]+\/accept-out-of-roster$/})
+    // scrollIntoViewIfNeeded scrolls the nearest overflow container (the T-2 grid body).
+    await row.scrollIntoViewIfNeeded()
+    await button.scrollIntoViewIfNeeded()
+    const urlPattern=/\/api\/attendance\/[^/]+\/accept-out-of-roster$/
+    let result: {status:number;json:unknown}
+    try {
+      result=await clickAndWaitForApi(button,{page,method:'POST',urlPattern})
+    } catch (cause) {
+      // If the zero-height grid lets the Card header/body/footer intercept a pointer, preserve
+      // normal browser interaction: keyboard activation is still a real button click. The
+      // collapsed grid is recorded separately as a product UX issue; never force-click or
+      // dispatch a synthetic DOM event to hide it from the run.
+      if (!(cause instanceof HarnessError) || cause.kind!=='TIMEOUT' || !cause.message.includes('Could not click')) throw cause
+      const responsePromise=page.waitForResponse(response=>response.request().method().toUpperCase()==='POST'&&urlPattern.test(response.url()),{timeout:opts.config?.timeoutMs??30000})
+      void responsePromise.catch(()=>undefined)
+      try {
+        await button.focus({timeout:opts.config?.timeoutMs??15000})
+        await button.press('Enter',{timeout:opts.config?.timeoutMs??15000})
+      } catch (keyboardCause) {
+        throw new HarnessError('SELECTOR_NOT_FOUND','The T-2 action remained unreachable by pointer and keyboard.',{cause:keyboardCause})
+      }
+      let response
+      try { response=await responsePromise }
+      catch (responseCause) { throw new HarnessError('TIMEOUT','Keyboard activation received no out-of-roster API response.',{cause:responseCause}) }
+      let json: unknown=null
+      try { json=await response.json() } catch { /* status is still available */ }
+      if(response.status()<200||response.status()>=300)throw new ProductError('API_NON_2XX',`The POST request returned HTTP ${response.status()}.`,{status:response.status(),payload:json})
+      result={status:response.status(),json}
+    }
     const acceptedBadge=row.getByText('مقبول',{exact:true})
     await acceptedBadge.waitFor({state:'visible',timeout:8000}).catch(()=>undefined)
     return{status:result.status,json:result.json,acceptedVisible:await acceptedBadge.isVisible().catch(()=>false),contractId}
