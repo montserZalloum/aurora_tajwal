@@ -71,6 +71,12 @@ const health = await fetch(`${config.appUrl}/api/health`)
 if (!health.ok || health.headers.get('x-qa-upstream-port') !== String(config.apiPort)) throw new HarnessError('CONFIGURATION', 'QA app proxy is not connected to the configured API.')
 const approvalRoutingTokens = new Set(['a1', 'a2', 'a13', 'a14', 'n1', 't2', 't2-manual', 't2-u4-refusal', 't2-route-probe', 't16', 'c1', 'p11', 'p2', 'b1', 'b2', 't8'])
 const fixRetestActionTokens = new Set(['a7-read', 'e9-read', 'p5-read', 'p12-readiness', 't2-readiness-links', 't2-grid-cell', 't2-immutable', 't2-manual-immutable', 't16-inbox-read', 'e4-map-scope', 't7-paired-fails-closed', 't7-deep-link'])
+const ocS2ActionTokens = new Set(['t2-out-of-roster', 't16-returned-segment-edit'])
+if (only && ocS2ActionTokens.has(only)) {
+  const { runOcS2ActionSmoke } = await import('./smoke-oc-s2.js')
+  await runOcS2ActionSmoke(only as 't2-out-of-roster' | 't16-returned-segment-edit')
+  process.exit(0)
+}
 if (only === 'b2-cancel-draft') {
   const { runB2CancelDraftSmoke } = await import('./smoke-b2-cancel.js')
   await runB2CancelDraftSmoke()

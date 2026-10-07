@@ -16,6 +16,12 @@ export type InboxFilters = {
 
 export type ApprovalSheetKey = { date: string; department: string; client?: string; site?: string }
 export type ApprovalDecisionRoute = readonly string[] | 'final'
+export type ReturnedSegmentInput = {
+  in_at: string
+  out_at: string
+  ends_next_day?: boolean
+  starts_next_day?: boolean
+}
 
 async function applyFilters(page: ActionPage, filters: InboxFilters): Promise<void> {
   for (const [field, key] of [
@@ -132,24 +138,122 @@ export async function reject(page: ActionPage, input: ApprovalSheetKey & { reaso
   })
 }
 
-export async function editOnReturn(page: ActionPage, input: ApprovalSheetKey & { worker: string; hours: string; reason: string; note?: string }, opts: ActionOptions = {}) {
-  return onScreen(page, 'T-16', 'editOnReturn', opts, async () => {
-    const { dialog } = await openSheetInView(page, input)
-    const worker = dialog.getByTestId('t16-worker').filter({ hasText: input.worker })
-    const count = await worker.count()
-    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify worker ${input.worker} in the returned sheet.`)
-    await worker.getByTestId('t16-edit-worker').click()
-    const edit = page.getByTestId('dialog-t16-edit')
-    await edit.waitFor({ state: 'visible' })
-    await edit.getByTestId('t16-edit-hours').fill(input.hours)
+async function openReturnedWorkerEditor(page: ActionPage, key: ApprovalSheetKey, workerName: string): Promise<Locator> {
+  let sheet = page.getByTestId('dialog-t16-sheet')
+  if (!await sheet.isVisible().catch(() => false)) {
+    const opened = await openSheetInView(page, key)
+    sheet = opened.dialog
+  }
+  const worker = sheet.getByTestId('t16-worker').filter({ hasText: workerName })
+  const count = await worker.count()
+  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify worker ${workerName} in the returned sheet.`)
+  const editButton = worker.getByTestId('t16-edit-worker')
+  if (!await editButton.count()) throw new HarnessError('SELECTOR_NOT_FOUND', `Worker ${workerName} has no returned-sheet edit control at this station.`)
+  await editButton.click()
+  const edit = page.getByTestId('dialog-t16-edit')
+  await edit.waitFor({ state: 'visible' })
+  return edit
+}
+
+function segmentPairIds(index: number, total: number): { inAt: string; outAt: string } {
+  return total === 1
+    ? { inAt: 't16-edit-segment-in', outAt: 't16-edit-segment-out' }
+    : { inAt: `t16-segment-in-${index + 1}`, outAt: `t16-segment-out-${index + 1}` }
+}
+
+function assertClock(value: string, field: string): void {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new HarnessError('CONFIGURATION', `${field} must be a 24-hour HH:mm clock.`)
+}
+
+async function setChecked(control: Locator, checked: boolean): Promise<void> {
+  const current = await control.isChecked()
+  if (current !== checked) await control.click()
+}
+
+export async function readReturnedSegments(
+  page: ActionPage,
+  input: ApprovalSheetKey & { worker: string },
+  opts: ActionOptions = {},
+) {
+  return onScreen(page, 'T-16', 'readReturnedSegments', opts, async () => {
+    const edit = await openReturnedWorkerEditor(page, input, input.worker)
+    try {
+      const count = await edit.locator('[data-testid^="t16-segment-row-"]').count()
+      if (count < 1) throw new HarnessError('SELECTOR_NOT_FOUND', `Worker ${input.worker} has no recorded segment editor rows.`)
+      const workerRow = page.getByTestId('dialog-t16-sheet').getByTestId('t16-worker').filter({ hasText: input.worker })
+      const recordKey = await workerRow.getAttribute('data-row-key')
+      if (!recordKey) throw new HarnessError('SELECTOR_NOT_FOUND', `Worker ${input.worker} has no stable T-16 record key.`)
+      const segments: ReturnedSegmentInput[] = []
+      for (let index = 0; index < count; index += 1) {
+        const row = edit.getByTestId(`t16-segment-row-${index + 1}`)
+        const ids = segmentPairIds(index, count)
+        const ends = row.getByTestId(`t16-segment-ends-next-day-${index + 1}`)
+        const starts = row.getByTestId(`t16-segment-starts-next-day-${index + 1}`)
+        segments.push({
+          in_at: await row.getByTestId(ids.inAt).inputValue(),
+          out_at: await row.getByTestId(ids.outAt).inputValue(),
+          ends_next_day: await ends.isChecked(),
+          starts_next_day: await starts.count() ? await starts.isChecked() : false,
+        })
+      }
+      return { recordKey, segments }
+    } finally {
+      await edit.getByTestId('dialog-cancel').last().click()
+      await edit.waitFor({ state: 'hidden' })
+    }
+  })
+}
+
+export async function editReturnedSegments(
+  page: ActionPage,
+  input: ApprovalSheetKey & { worker: string; segments: ReturnedSegmentInput[]; reason: string; note?: string },
+  opts: ActionOptions = {},
+) {
+  return onScreen(page, 'T-16', 'editReturnedSegments', opts, async () => {
+    if (!input.segments.length) throw new HarnessError('CONFIGURATION', 'A returned-sheet edit needs at least one attendance segment.')
+    input.segments.forEach((segment, index) => {
+      assertClock(segment.in_at, `segments[${index}].in_at`)
+      assertClock(segment.out_at, `segments[${index}].out_at`)
+    })
+    const edit = await openReturnedWorkerEditor(page, input, input.worker)
+    const rows = () => edit.locator('[data-testid^="t16-segment-row-"]')
+    let count = await rows().count()
+    while (count < input.segments.length) {
+      await edit.getByTestId('t16-segment-add').click()
+      count = await rows().count()
+    }
+    while (count > input.segments.length) {
+      await edit.getByTestId(`t16-segment-remove-${count}`).click()
+      count = await rows().count()
+    }
+    for (let index = 0; index < input.segments.length; index += 1) {
+      const segment = input.segments[index]!
+      const row = edit.getByTestId(`t16-segment-row-${index + 1}`)
+      const ids = segmentPairIds(index, input.segments.length)
+      await row.getByTestId(ids.inAt).fill(segment.in_at)
+      await row.getByTestId(ids.outAt).fill(segment.out_at)
+      await setChecked(row.getByTestId(`t16-segment-ends-next-day-${index + 1}`), segment.ends_next_day === true)
+      const starts = row.getByTestId(`t16-segment-starts-next-day-${index + 1}`)
+      if (await starts.count()) await setChecked(starts, segment.starts_next_day === true)
+      else if (segment.starts_next_day) throw new HarnessError('CONFIGURATION', 'A segment cannot start the next day with the selected clocks.')
+    }
     await choose(edit.getByTestId('t16-edit-reason'), input.reason)
-    if (input.note) await edit.getByTestId('t16-edit-note').fill(input.note)
+    await edit.getByTestId('t16-edit-note').fill(input.note ?? '')
     return clickAndWaitForApi(edit.getByTestId('dialog-confirm'), {
       page,
       method: 'PUT',
-      urlPattern: /\/api\/attendance\/[^/?]+(?:\?|$)/,
+      urlPattern: /\/api\/attendance\/[^/?]+\/segments(?:\?|$)/,
     })
   })
+}
+
+/** Backwards-named compatibility entry point; returned attendance is always edited as segments. */
+export async function editOnReturn(
+  page: ActionPage,
+  input: ApprovalSheetKey & { worker: string; segments: ReturnedSegmentInput[]; reason: string; note?: string },
+  opts: ActionOptions = {},
+) {
+  return editReturnedSegments(page, input, opts)
 }
 
 export async function batchApprove(page: ActionPage, input: { sheets: ApprovalSheetKey[]; route: ApprovalDecisionRoute; reason?: string }, opts: ActionOptions = {}) {
