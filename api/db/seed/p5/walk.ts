@@ -21,6 +21,12 @@ import {
   restoreLegacyP5OvertimeWitnessApproval,
 } from '../p7/walk.js'
 import { readAttendanceDayApprovals } from '../../../src/surfaces/workflow/attendance-approval-predicate.js'
+import { withTransaction } from '../../../src/platform/db/tx.js'
+import {
+  REFRESH_CONSUMERS,
+  markRefreshConsumed,
+  outstandingRefreshPairs,
+} from '../../../src/operations/rostering/index.js'
 import { leaveTypeId, payrollReasonCodeId } from './keys.js'
 import {
   WALK_REFERENCE_DEPARTMENT_ID,
@@ -399,6 +405,18 @@ async function ensureShutdownCohort(departmentId: string, patternId: string): Pr
 }
 
 async function ensureClassification(departmentId: string, period: string): Promise<void> {
+  const shutdownContracts = new Set(
+    Array.from({ length: WALK_SHUTDOWN_HEADCOUNT }, (_, i) => shutdownContractId(i)),
+  )
+  // The shutdown cohort is bulk-seeded through owner SQL, which correctly dirties the
+  // roster refresh queue. This department-month classifier is the seed's real, domain
+  // classification pass for those records; remember the exact queue generations it covers
+  // so a later unrelated T-2 acceptance does not drain and re-run all 900+ contract-months.
+  const coveredRefreshPairs = await withTransaction(async (tx) =>
+    (await outstandingRefreshPairs(tx, REFRESH_CONSUMERS.classification)).filter(
+      (pair) => shutdownContracts.has(pair.employment_contract_id) && pair.period === period,
+    ),
+  )
   const existing = await one<{ n: string }>(
     `SELECT count(*)::text AS n
        FROM day_classification dc
@@ -407,8 +425,13 @@ async function ensureClassification(departmentId: string, period: string): Promi
         AND dc.entry_date >= $2::date AND dc.entry_date < ($2::date + interval '1 month')`,
     [departmentId, `${period}-01`],
   )
-  if (Number(existing?.n ?? '0') > 0) return
+  if (Number(existing?.n ?? '0') > 0 && coveredRefreshPairs.length === 0) return
   await createClassificationRunner().run({ scope: 'department', ref: departmentId, period }, WALK_CTX)
+  if (coveredRefreshPairs.length > 0) {
+    await withTransaction((tx) =>
+      markRefreshConsumed(tx, REFRESH_CONSUMERS.classification, coveredRefreshPairs),
+    )
+  }
 }
 
 async function ensureShutdownCycle(contractIds: readonly string[], personIds: readonly string[]): Promise<string> {

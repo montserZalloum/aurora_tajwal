@@ -899,31 +899,11 @@ export async function approveDepartmentMonthForPayroll(departmentId: string, per
   // signing. This also covers P6's approval-state restore, which intentionally does not run
   // the P5 payroll classifier beforehand. Client-final records are skipped by the system
   // classifier and retain their approved values.
-  const { rows: contracts } = await ownerPool().query<{
-    employment_contract_id: string
-    legal_entity_id: string
-  }>(
-    `SELECT DISTINCT ar.employment_contract_id, ar.legal_entity_id
-       FROM attendance_record ar
-      WHERE ar.department_id = $1 AND ar.entry_date >= $2::date AND ar.entry_date < $3::date
-        AND NOT ar.voided_by_reattribution
-      ORDER BY ar.employment_contract_id`,
-    [departmentId, start, next],
+  await classifyDepartmentForApproval(
+    departmentId,
+    period,
+    'p7-seed-approval-classification',
   )
-  const classifier = createClassificationRunner()
-  for (const contract of contracts) {
-    await classifier.run(
-      { scope: 'contract', ref: contract.employment_contract_id, period },
-      {
-        actorId: PAYROLL_ACTOR,
-        actorRole: 'payroll_accountant',
-        realm: 'staff',
-        requestId: `p7-seed-approval-classification-${contract.employment_contract_id}-${period}`,
-        legalEntityId: contract.legal_entity_id,
-      },
-    )
-  }
-  await drainClassificationRequests()
 
   for (const sheet of sheets) {
     if (await hasLegacyUnauthorisedOvertimeWitness(sheet)) {
@@ -958,6 +938,25 @@ export async function approveDepartmentMonthForPayroll(departmentId: string, per
       )
     }
   }
+}
+
+/** Classify the department-month once before its sheets are signed by the seed walk. */
+async function classifyDepartmentForApproval(
+  departmentId: string,
+  period: string,
+  requestPrefix: string,
+): Promise<void> {
+  await createClassificationRunner().run(
+    { scope: 'department', ref: departmentId, period },
+    {
+      actorId: PAYROLL_ACTOR,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: `${requestPrefix}-${departmentId}-${period}`,
+      legalEntityId: await defaultEntityId(),
+    },
+  )
+  await drainClassificationRequests()
 }
 
 async function classifyContract(target: TargetContract): Promise<void> {
@@ -1064,31 +1063,11 @@ async function approveContractWalk(target: TargetContract): Promise<void> {
       await seedLegacyUnauthorisedOvertimeApproval(sheet)
     }
   }
-  const { rows: departmentContracts } = await ownerPool().query<{
-    employment_contract_id: string
-    legal_entity_id: string
-  }>(
-    `SELECT DISTINCT ar.employment_contract_id, ar.legal_entity_id
-       FROM attendance_record ar
-      WHERE ar.department_id = $1 AND ar.entry_date >= $2::date AND ar.entry_date < $3::date
-        AND NOT ar.voided_by_reattribution
-      ORDER BY ar.employment_contract_id`,
-    [target.department_id, PERIOD_START, NEXT_MONTH],
+  await classifyDepartmentForApproval(
+    target.department_id,
+    PERIOD,
+    'p7-seed-billing-approval-classification',
   )
-  const classifier = createClassificationRunner()
-  for (const contract of departmentContracts) {
-    await classifier.run(
-      { scope: 'contract', ref: contract.employment_contract_id, period: PERIOD },
-      {
-        actorId: PAYROLL_ACTOR,
-        actorRole: 'payroll_accountant',
-        realm: 'staff',
-        requestId: `p7-seed-billing-approval-classification-${contract.employment_contract_id}-${PERIOD}`,
-        legalEntityId: contract.legal_entity_id,
-      },
-    )
-  }
-  await drainClassificationRequests()
 
   let currentSheet: SheetTarget | null = null
   try {
