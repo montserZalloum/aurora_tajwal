@@ -119,6 +119,34 @@ export async function repairPair(page:ActionPage,input:RepairPairInput,opts:Acti
   const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
 }
 
+/** Replace one visible automatic pair with the T-6 audited clock correction form. */
+export async function replaceExistingPair(page:ActionPage,input:{alias:string;date:string;pairId:string;inClock:string;outClock:string;endsNextDay?:boolean;reasonName:string;note:string},opts:ActionOptions={}):Promise<{status:number;json:unknown}> {
+ const run=async()=>{
+  const read=await readPunchesForPersonDay(page,{alias:input.alias,date:input.date},{config:opts.config})
+  const pairs=read.pairs as Array<{id?:string;version?:number|string}>
+  const pair=pairs.find(value=>value.id===input.pairId)
+  if(!pair)throw new HarnessError('SELECTOR_NOT_FOUND',`T-6 pair was not present for ${input.alias} ${input.date}.`)
+  const toggle=page.getByTestId(`t6-replace-for-${input.pairId}`)
+  await toggle.click()
+  await page.getByTestId('t6-replace-in').fill(input.inClock)
+  await page.getByTestId('t6-replace-out').fill(input.outClock)
+  const endsNextDay=page.getByTestId('t6-replace-ends-next-day').locator('input[type="checkbox"]')
+  if(input.endsNextDay&&!(await endsNextDay.isChecked()))await endsNextDay.check()
+  if(!input.endsNextDay&&await endsNextDay.isChecked())await endsNextDay.uncheck()
+  const reason=page.getByTestId('t6-replace-reason')
+  const value=await reason.locator('option').evaluateAll((options,name)=>options.find(option=>(option.textContent??'').includes(name as string))?.getAttribute('value')??null,input.reasonName)
+  if(!value)throw new HarnessError('SELECTOR_NOT_FOUND',`T-6 replacement reason ${input.reasonName} is absent.`)
+  await reason.selectOption(value)
+  await page.getByTestId('t6-replace-note').fill(input.note)
+  const result=await clickAndWaitForApi(page.getByTestId('t6-replace-submit'),{page,method:'POST',urlPattern:new RegExp(`/api/punches/pairs/${input.pairId}/replace$`)})
+  return{status:result.status,json:result.json}
+ }
+ if(!opts.evidence||opts.evidence==='none')return run()
+ if(!opts.evidenceKey)throw new HarnessError('CONFIGURATION','evidenceKey required')
+ if(opts.evidence==='full')return step(page,{name:'T-6 replace existing pair',actor:'current',screen:'T-6',action:'replace automatic pair with reason',expected:'audited pair replacement accepted'},run,opts.config??loadConfig(),{evidence:'full',evidenceKey:opts.evidenceKey})
+ const value=await run();await page.screenshot({path:`${(opts.config??loadConfig()).runDir}/screenshots/${opts.evidenceKey}.png`,fullPage:true});return value
+}
+
 export type SegmentConflictChoice = 'adopt_device' | 'keep_approved' | 'edited'
 
 /** Resolve one open PD-673 segment conflict through T-6's audited conflict panel. */
