@@ -171,8 +171,18 @@ export const QUEUE_ITEM_DETAIL_SELECT = `
     q.department_id, department.name_ar AS department_name_ar,
     q.person_id, person.name_ar AS person_name_ar, person.master_job_number AS job_no,
     CASE
-      WHEN COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
-      THEN to_char(COALESCE(q.subject_ref->>'entry_date', q.subject_ref->>'date')::date, 'DD/MM/YYYY')
+      WHEN COALESCE(
+        NULLIF(q.subject_ref->>'entry_date', ''),
+        NULLIF(q.subject_ref->>'date', ''),
+        NULLIF(q.evidence->>'entry_date', ''),
+        NULLIF(q.evidence->>'date', '')
+      ) ~ '^\\d{4}-\\d{2}-\\d{2}$'
+      THEN to_char(COALESCE(
+        NULLIF(q.subject_ref->>'entry_date', ''),
+        NULLIF(q.subject_ref->>'date', ''),
+        NULLIF(q.evidence->>'entry_date', ''),
+        NULLIF(q.evidence->>'date', '')
+      )::date, 'DD/MM/YYYY')
       ELSE NULL
     END AS entry_date_label,
     q.import_batch_id,
@@ -364,6 +374,7 @@ export function mapQueueItemRow(row: QueueItemDbRow, now: Date): ReviewQueueItem
     person_id: row.person_id,
     person_name_ar: row.person_name_ar,
     job_no: row.job_no,
+    entry_date_label: row.entry_date_label,
     import_batch_id: row.import_batch_id,
 
     detected_at: row.detected_at.toISOString(),

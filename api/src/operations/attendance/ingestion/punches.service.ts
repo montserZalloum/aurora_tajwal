@@ -864,7 +864,11 @@ export async function manualPair(
       const sla = await queueItemSlaFor(tx, await legalEntityCodeById(tx, anchor.legal_entity_id), 'over_20h_span')
       await raiseQueueItems(tx, [{
         kind: 'over_20h_span', subjectRef: { punch_pair_id: pairId },
-        evidence: { duration_seconds: Math.round(durationSeconds), max_span_hours: maxSpanHours },
+        evidence: {
+          duration_seconds: Math.round(durationSeconds),
+          max_span_hours: maxSpanHours,
+          entry_date: entryDate,
+        },
         personId: anchor.person_id, siteId: candidate.site_id, departmentId: candidate.department_id,
         importBatchId: batchId, period: entryDate.slice(0, 7), legalEntityId: anchor.legal_entity_id,
       }], () => sla)

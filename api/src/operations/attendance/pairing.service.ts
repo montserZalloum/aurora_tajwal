@@ -575,7 +575,11 @@ export class PgPairingService implements PairingService {
           queueSlaRuleId: null,
         }
 
-      const items: Array<QueueItemWrite<'unpaired_punch' | 'orphan_out' | 'over_20h_span'>> = []
+      const items: Array<
+        QueueItemWrite<'unpaired_punch'> |
+        QueueItemWrite<'orphan_out'> |
+        QueueItemWrite<'over_20h_span'>
+      > = []
 
       // PD-673 R9 / §12.1 — pairing has no contract, so it skips the punch-keyed items only
       // when EVERY live contract of the person on the punch date passes `isFixedPayExempt`.
@@ -637,19 +641,128 @@ export class PgPairingService implements PairingService {
         const pairId = pairIdByShift.get(shift)
         if (!pairId) continue
         if (exemptPunch(shift.inPunch.personId, shift.entryDate)) continue
-        items.push({
+        const item: QueueItemWrite<'over_20h_span'> = {
           kind: 'over_20h_span',
           subjectRef: { punch_pair_id: pairId },
-          evidence: { duration_seconds: shift.durationSeconds },
+          evidence: { duration_seconds: shift.durationSeconds, entry_date: shift.entryDate },
           personId: shift.inPunch.personId,
           siteId: identity.siteId,
           importBatchId: batchId,
           period: shift.entryDate.slice(0, 7),
           legalEntityId: identity.legalEntityId,
-        })
+        }
+        items.push(item)
       }
 
-      await raiseQueueItems(queryable(), items, slaFor)
+      const pairIds = [...pairIdByShift.values()]
+      const previousSpanItems = pairIds.length === 0
+        ? []
+        : (await queryable().query<{ pair_id: string; status: string }>(
+            `SELECT q.subject_ref ->> 'punch_pair_id' AS pair_id, q.status
+               FROM review_queue_item q
+              WHERE q.legal_entity_id = $1 AND q.kind = 'over_20h_span'
+                AND q.subject_ref ->> 'punch_pair_id' = ANY($2::text[])
+              ORDER BY q.detected_at, q.id
+              FOR UPDATE OF q`,
+            [identity.legalEntityId, pairIds],
+          )).rows
+      const resolvedSpanPairIds = new Set(
+        previousSpanItems.filter((item) => item.status === 'resolved').map((item) => item.pair_id),
+      )
+      const activeSpanPairIds = new Set(
+        previousSpanItems.filter((item) => item.status !== 'resolved').map((item) => item.pair_id),
+      )
+      const resolvedOnlySpanPairIds = new Set(
+        [...resolvedSpanPairIds].filter((pairId) => !activeSpanPairIds.has(pairId)),
+      )
+
+      // Reprocessing can raise the same open item again, but identity resolution must not
+      // turn a previously resolved row into a new open row for the same pair. Existing
+      // unresolved rows are still refreshed below, including when a newly known roster
+      // changes whether this pairing pass would raise the span again.
+      const itemsToRaise = items.filter(
+        (item) => item.kind !== 'over_20h_span' || !resolvedOnlySpanPairIds.has(item.subjectRef.punch_pair_id),
+      )
+      await raiseQueueItems(queryable(), itemsToRaise, slaFor)
+
+      // E-4 can leave an event unmatched after its badge becomes known. Refresh only its
+      // still-open event-keyed residue; PD-706's resolved, deferred and escalated lifecycle
+      // remains unchanged, and completed pairs are handled by the resolver above.
+      const punchResidueAttributionRefreshes = itemsToRaise.flatMap((item) => {
+        if (item.kind !== 'unpaired_punch' && item.kind !== 'orphan_out') return []
+        return [{
+          legal_entity_id: identity.legalEntityId,
+          kind: item.kind,
+          punch_event_id: item.subjectRef.punch_event_id,
+          person_id: item.personId,
+          site_id: item.siteId,
+        }]
+      })
+      if (punchResidueAttributionRefreshes.length > 0) {
+        await queryable().query(
+          `UPDATE review_queue_item q
+              SET person_id = COALESCE(m.person_id, q.person_id),
+                  site_id = COALESCE(m.site_id, q.site_id),
+                  updated_at = now()
+             FROM jsonb_to_recordset($1::jsonb) AS m(
+               legal_entity_id text, kind text, punch_event_id text,
+               person_id text, site_id text)
+            WHERE q.legal_entity_id = m.legal_entity_id
+              AND q.kind = m.kind
+              AND q.status = 'open'
+              AND q.subject_ref ->> 'punch_event_id' = m.punch_event_id
+              AND (
+                (m.person_id IS NOT NULL AND q.person_id IS DISTINCT FROM m.person_id)
+                OR (m.site_id IS NOT NULL AND q.site_id IS DISTINCT FROM m.site_id)
+              )`,
+          [JSON.stringify(punchResidueAttributionRefreshes)],
+        )
+      }
+
+      const pairAttributionRefreshes = persistable.flatMap((shift) => {
+        const pairId = pairIdByShift.get(shift)
+        if (!pairId || resolvedOnlySpanPairIds.has(pairId)) return []
+        return [{
+          legal_entity_id: identity.legalEntityId,
+          punch_pair_id: pairId,
+          person_id: shift.inPunch.personId,
+          site_id: identity.siteId,
+          department_id: null,
+          evidence: { duration_seconds: shift.durationSeconds, entry_date: shift.entryDate },
+        }]
+      })
+      if (pairAttributionRefreshes.length > 0) {
+        await queryable().query(
+          `UPDATE review_queue_item q
+              SET person_id = COALESCE(m.person_id, q.person_id),
+                  site_id = COALESCE(m.site_id, ib.site_id, ec.site_id, q.site_id),
+                  department_id = COALESCE(m.department_id, ec.department_id, q.department_id),
+                  evidence = q.evidence || m.evidence,
+                  updated_at = now()
+             FROM jsonb_to_recordset($1::jsonb) AS m(
+               legal_entity_id text, punch_pair_id text, person_id text,
+               site_id text, department_id text, evidence jsonb)
+             JOIN punch_pair pp
+               ON pp.id = m.punch_pair_id AND pp.legal_entity_id = m.legal_entity_id
+             LEFT JOIN employment_contract ec
+               ON ec.id = pp.employment_contract_id AND ec.legal_entity_id = pp.legal_entity_id
+             LEFT JOIN import_batch ib
+               ON ib.id = pp.import_batch_id AND ib.legal_entity_id = pp.legal_entity_id
+            WHERE q.legal_entity_id = m.legal_entity_id
+              AND q.kind = 'over_20h_span'
+              AND q.status <> 'resolved'
+              AND q.subject_ref ->> 'punch_pair_id' = m.punch_pair_id
+              AND (
+                (m.person_id IS NOT NULL AND q.person_id IS DISTINCT FROM m.person_id)
+                OR (m.site_id IS NOT NULL AND q.site_id IS DISTINCT FROM m.site_id)
+                OR (m.department_id IS NOT NULL AND q.department_id IS DISTINCT FROM m.department_id)
+                OR (q.site_id IS NULL AND COALESCE(ib.site_id, ec.site_id) IS NOT NULL)
+                OR (q.department_id IS NULL AND ec.department_id IS NOT NULL)
+                OR q.evidence IS DISTINCT FROM q.evidence || m.evidence
+              )`,
+          [JSON.stringify(pairAttributionRefreshes)],
+        )
+      }
 
       // `CleaningSummary.pairs_created`/`filo_night_repairs` share their name with these
       // fields on purpose (PD-167 note 6) — they are the SAME batch-cumulative facts.

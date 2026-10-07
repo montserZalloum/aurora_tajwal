@@ -382,6 +382,8 @@ export type ReviewQueueItemRow = {
   person_name_ar: string | null
   /** The job number T-7 lists people by; from `person`, subject to the same visibility. */
   job_no: string | null
+  /** Exact attendance/work date for the item when the queue subject or evidence supplies one. */
+  entry_date_label?: string | null
   /** Which import raised it — the handle for «clear this device's foreign candidates for
    *  this period» (§2.3) and for re-running a batch's detectors. */
   import_batch_id: string | null

@@ -736,6 +736,43 @@ describe('T-7 opens the linked negative-net item read-only on the person payslip
   })
 })
 
+describe('T-7 shows an over-20-hours item against its employee and attendance date', () => {
+  it('uses the pair work date in the list row instead of the queue detection date', async () => {
+    rows.push({
+      ...queueRow({
+        id: 'RQ-OVER-20H-DATE',
+        kind: 'over_20h_span',
+        overdue: false,
+        due_at: '2099-01-01T00:00:00Z',
+        person_id: 'PERSON-OVER-20H',
+        person_name_ar: 'عامل امتداد',
+        detected_at: '2026-08-18T06:10:00+03:00',
+        subject_ref: { punch_pair_id: 'PAIR-OVER-20H-DATE' },
+        evidence: { entry_date: '2026-08-05', duration_seconds: 23 * 3600 },
+      }),
+      // This server-projected label is added to the queue contract by the implementation.
+      entry_date_label: '05/08/2026',
+    } as ReviewQueueItemRow)
+    mount()
+    await awaitList()
+
+    const longSpanKind = await waitFor(() => {
+      const found = railKindButtons().find((button) => button.getAttribute('data-row-key') === 'over_20h_span')
+      if (!found) throw new Error('over_20h_span rail entry has not loaded yet')
+      return found
+    })
+    fireEvent.click(longSpanKind)
+    await waitFor(() => {
+      const row = mainListRows().find((candidate) => candidate.textContent?.includes('عامل امتداد'))
+      if (!row) throw new Error('the long-span queue row has not loaded yet')
+    })
+
+    const row = mainListRows().find((candidate) => candidate.textContent?.includes('عامل امتداد'))
+    expect(row?.textContent).toContain('05/08/2026')
+    expect(row?.textContent).not.toContain('18/08/2026')
+  })
+})
+
 describe('T-7 renders a geographic alert keyed by a manual attendance record', () => {
   it('shows the attendance-record subject and its geographic evidence in the detail payload', async () => {
     const itemId = 'RQ-GEO-MANUAL-1'
