@@ -17,6 +17,7 @@ import { seedAccountingPeriodFixture, seedPayrollRunFixture } from '../../fixtur
 import { seedUser } from '../../fixtures/p0/index.js'
 import { seedReportingFixedTemplate, seedReportingWorld } from '../../fixtures/p8/reporting-world.js'
 import { createTestApp } from '../../support/app.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import { ownerPool } from '../../setup.js'
 
 /**
@@ -181,10 +182,20 @@ describe('P8 report schedules and notifications', () => {
       }
       // approveClose dispatches the after_approve hook, which reaches A-20's
       // onAccountingPeriodClosed entry. Its failed scheduled run must not abort either close.
-      const periods = [world.org.openDepartmentId, world.secondOrg.openDepartmentId]
-      for (const departmentId of periods) {
+      const periodScopes = [
+        { departmentId: world.org.openDepartmentId, legalEntityId: world.org.legalEntityId },
+        { departmentId: world.secondOrg.openDepartmentId, legalEntityId: world.secondOrg.legalEntityId },
+      ]
+      for (const { departmentId, legalEntityId } of periodScopes) {
         const period = await seedAccountingPeriodFixture({ departmentId, yearMonth: '2026-09' })
-        await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment' })
+        const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment' })
+        await freezePaymentRunForTest(run.id, {
+          actorId: proposerUser.id,
+          actorRole: 'payroll_accountant',
+          realm: 'staff',
+          requestId: `p8-month-close-freeze-${departmentId}`,
+          legalEntityId,
+        })
         await accounting.proposeClose(period.id, { reason_code_id: null, note: null }, proposerContext)
         const close = await accounting.approveClose(period.id, { reason_code_id: null, note: null }, approverContext)
         expect(close).toEqual({ period_id: period.id, status: 'closed' })
@@ -203,7 +214,7 @@ describe('P8 report schedules and notifications', () => {
       expect(runsAfterSweep).toEqual([{ id: runsBeforeSweep[0]?.id, period_ref: '2026-09' }])
       const { rows: closed } = await ownerPool().query<{ n: string }>(
         `SELECT count(*)::text AS n FROM accounting_period WHERE department_id = ANY($1::text[])
-          AND year_month = '2026-09' AND status = 'closed'`, [periods],
+        AND year_month = '2026-09' AND status = 'closed'`, [periodScopes.map((scope) => scope.departmentId)],
       )
       expect(closed[0]?.n).toBe('2')
     } finally {

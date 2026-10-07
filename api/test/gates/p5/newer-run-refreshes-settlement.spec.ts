@@ -15,6 +15,7 @@ import {
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /**
  * `E2E-R02-014` — QA Run 02 D409/D410: a May payroll re-run (PD-406/PD-577/PD-578, new run
@@ -63,7 +64,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
       yearMonth: P5_PERIOD_MAY,
       status: 'open',
     })
-    const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
+    const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'completed' })
     const slip1 = await seedPayslipFixture({
       payrollRunId: run1.id,
       personId: month.person.id,
@@ -75,6 +76,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
     })
 
     const settlements = createSettlementService()
+    await freezePaymentRunForTest(run1.id, CTX)
     const first = await settlements.assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX)
     const settled = await settlements.settle(first.settlement.id, CTX)
     expect(settled.settlement.net_payable, 'INV-6’s one cut, first pass').toBe('600.00')
@@ -82,7 +84,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
 
     // PD-406/PD-577/PD-578: the carry-forward correction re-runs May — a NEW completed
     // payment run, NEW payslip rows, a different net (D409's real E03: 527.40 → 566.11).
-    const run2 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 2, status: 'frozen' })
+    const run2 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 2, status: 'completed' })
     const slip2 = await seedPayslipFixture({
       payrollRunId: run2.id,
       personId: month.person.id,
@@ -92,6 +94,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
       deductions: '0.0000',
       net: '650.0000',
     })
+    await freezePaymentRunForTest(run2.id, CTX)
 
     const refreshed = await settlements.assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX)
     expect(refreshed.settlement.id, 'refreshed IN PLACE — never a second settlement row').toBe(first.settlement.id)
@@ -176,7 +179,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
     expect(file.total).toBe('500.00')
 
     // A newer completed payment run — the real event this fix reacts to.
-    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'completed' })
     await seedPayslipFixture({
       payrollRunId: run.id,
       personId: month.person.id,
@@ -186,6 +189,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
       deductions: '0.0000',
       net: '540.0000',
     })
+    await freezePaymentRunForTest(run.id, CTX)
     await createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX)
 
     const { rows: mismatch } = await ownerPool().query<{ net_payable: string; amount: string }>(
@@ -250,7 +254,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
     await files.transmit(file.id, CTX)
 
     // A newer completed payment run — the real event this fix reacts to.
-    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'completed' })
     await seedPayslipFixture({
       payrollRunId: run.id,
       personId: month.person.id,
@@ -260,6 +264,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
       deductions: '0.0000',
       net: '540.0000',
     })
+    await freezePaymentRunForTest(run.id, CTX)
     await createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX)
 
     const { rows: mismatch } = await ownerPool().query<{ net_payable: string; amount: string }>(
@@ -294,7 +299,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
         yearMonth: P5_PERIOD_MAY,
         status: 'open',
       })
-      const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
+      const run1 = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'completed' })
       await seedPayslipFixture({
         payrollRunId: run1.id,
         personId: month.person.id,
@@ -304,6 +309,7 @@ describe('p5 gate · E2E-R02-014 — a newer frozen payment run refreshes a sett
         deductions: '0.0000',
         net: '300.0000',
       })
+      await freezePaymentRunForTest(run1.id, CTX)
       const settlements = createSettlementService()
       const first = await settlements.assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX)
       await settlements.settle(first.settlement.id, CTX)

@@ -68,9 +68,13 @@ describe('p5 gate · close two actors', () => {
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
-    // A final run is explicitly frozen in P-2 before close can be proposed.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'frozen' })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const { agent } = await app.asStaff()
+    const frozen = await agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'p5-close-two-actors-freeze-1')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(frozen.status, `freeze the final payment run — got ${frozen.status} (${frozen.text})`).toBe(201)
 
     const proposed = await agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
@@ -97,10 +101,15 @@ describe('p5 gate · close two actors', () => {
     const run = await seedPayrollRunFixture({
       accountingPeriodId: period.id,
       versionKind: 'payment',
-      status: 'frozen',
+      status: 'completed',
     })
     const proposer = await app.asStaff()
     const approver = await app.asStaff()
+    const frozen = await proposer.agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'p5-close-two-actors-freeze-2')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(frozen.status, `freeze the final payment run — got ${frozen.status} (${frozen.text})`).toBe(201)
 
     const proposed = await proposer.agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
@@ -149,15 +158,26 @@ describe('p5 gate · close two actors', () => {
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
 
     const control = await app.asStaff()
+    const frozen = await control.agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'p5-close-two-actors-freeze-3')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(frozen.status, `freeze the final payment run — got ${frozen.status} (${frozen.text})`).toBe(201)
+    const proposed = await control.agent
+      .post(`/api/payroll/periods/${period.id}/propose-close`)
+      .set('Idempotency-Key', 'p5-close-two-actors-propose-3')
+      .send({})
+    expect(proposed.status, `positive control proposes before the tenancy probe — got ${proposed.status} (${proposed.text})`).toBe(200)
     const controlResponse = await control.agent
       .post(`/api/payroll/periods/${period.id}/approve-close`)
       .send({})
     expect(
       controlResponse.status,
-      'route not registered yet — red for the right reason until P5-T15 lands',
-    ).not.toBe(404)
+      'the same-actor positive control reaches the close route after a real frozen-run proposal',
+    ).toBe(409)
 
     const { agent } = await app.asStaffOf(second.id)
     const response = await agent.post(`/api/payroll/periods/${period.id}/approve-close`).send({})

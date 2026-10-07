@@ -5,9 +5,10 @@ import { DOMAIN_ERROR_CODES, DomainError, type ErrorEnvelope } from '@tajwal/con
 import { closeHooks, type CloseHookEvent } from '../../../src/money/payroll/index.js'
 import { seedContractFixture, seedOrgFixture, seedPersonFixture } from '../../fixtures/p1/index.js'
 import { seedReviewQueueItemFixture } from '../../fixtures/p3/index.js'
-import { P5_PERIOD_MAY, seedAccountingPeriodFixture, seedPayrollRuleLayer } from '../../fixtures/p5/index.js'
+import { P5_PERIOD_MAY, seedAccountingPeriodFixture, seedPayrollRuleLayer, seedPayrollRunFixture } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type TestApp } from '../../support/app.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /**
  * `gates/p6/close-hooks.spec.ts` — P6-T11b's OWN gate (CONVENTIONS §1, "a dependency-
@@ -119,6 +120,15 @@ describe('gates/p6 · close-hooks — before_propose refusal and GET close-block
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const staff = await app.asStaff()
+    await freezePaymentRunForTest(run.id, {
+      actorId: staff.userAccountId,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: 'gate-close-hooks-freeze',
+      legalEntityId: org.legalEntityId,
+    })
 
     const THROW_MESSAGE_EN = 'gate close-hooks: synthetic before_propose refusal'
     closeHooks.register('gate-close-hooks-throws', async (event: CloseHookEvent) => {
@@ -132,7 +142,6 @@ describe('gates/p6 · close-hooks — before_propose refusal and GET close-block
       })
     })
 
-    const staff = await app.asStaff()
     const response = await staff.agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
       .set('Idempotency-Key', 'gate-close-hooks-throws')

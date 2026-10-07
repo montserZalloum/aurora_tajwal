@@ -9,6 +9,7 @@ import {
   seedPayrollRunFixture,
 } from '../../fixtures/p5/index.js'
 import { seedChainFixture, seedClientRepActor, seedStationActor } from '../../fixtures/p6/index.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity, type SecondLegalEntity, type TestApp } from '../../support/app.js'
 
@@ -147,7 +148,7 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
 
     const proposer = await seedStationActor(app, {
       roleCode: 'payroll_accountant',
@@ -156,6 +157,13 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     const approver = await seedStationActor(app, {
       roleCode: 'hr',
       scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
+    })
+    await freezePaymentRunForTest(run.id, {
+      actorId: proposer.userAccountId,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: 'm8-1-freeze-final-run',
+      legalEntityId: org.legalEntityId,
     })
     await seedClosePolicy({
       departmentId: org.openDepartmentId,
@@ -239,13 +247,10 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
   })
 
   it('case 2 — propose by HR (not the policy\'s proposer role) is refused, ALREADY 403 by the matrix; details.required_role is THIS FILE\'S OWN pin (RED on that detail)', async () => {
-    // No seedPayrollRuleLayer() — the refusal happens in PermissionGuard, before the
-    // handler (and any rule-layer read) ever runs; repeated calls to this shared fixture
-    // within one file were observed to eventually throw ("rule set … does not exist" /
-    // RuleSetFrozen — a pre-existing fragility in db/seed/site-profiles.ts, not this
-    // file's to fix), so this file calls it only where a case genuinely needs it.
+    await seedPayrollRuleLayer()
     const org = await seedOrgFixture()
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const proposer = await seedStationActor(app, {
       roleCode: 'payroll_accountant',
       scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
@@ -262,6 +267,13 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     const manager = await seedStationActor(app, {
       roleCode: 'project_manager',
       scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
+    })
+    await freezePaymentRunForTest(run.id, {
+      actorId: proposer.userAccountId,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: 'm8-2-freeze-final-run',
+      legalEntityId: org.legalEntityId,
     })
     await seedClosePolicy({
       departmentId: org.openDepartmentId,
@@ -311,6 +323,14 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     const proposer = await seedStationActor(app, {
       roleCode: 'payroll_accountant',
       scopes: [{ kind: 'legal_entity', ref: org.legalEntityId }],
+    })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await freezePaymentRunForTest(run.id, {
+      actorId: proposer.userAccountId,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: 'm8-3-freeze-final-run',
+      legalEntityId: org.legalEntityId,
     })
 
     // ALREADY PROVEN (cite, do not re-derive): gates/p5/close-blocked-by-unauthorised-ot.spec.ts.
@@ -386,7 +406,14 @@ describe('M8 (authored) — the two-step close segregation, PHASE 6 additions ON
     // propose-close still works AFTER the target day — alerts, never locks (FR-WFL-5).
     const junePeriod = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: '2026-06' })
     // E2E-009: propose refuses a month with no completed payment run.
-    await seedPayrollRunFixture({ accountingPeriodId: junePeriod.id, versionKind: 'payment', status: 'completed' })
+    const juneRun = await seedPayrollRunFixture({ accountingPeriodId: junePeriod.id, versionKind: 'payment', status: 'completed' })
+    await freezePaymentRunForTest(juneRun.id, {
+      actorId: proposer.userAccountId,
+      actorRole: 'payroll_accountant',
+      realm: 'staff',
+      requestId: 'm8-4-freeze-final-run',
+      legalEntityId: org.legalEntityId,
+    })
     const afterTarget = await proposer.agent
       .post(`/api/payroll/periods/${junePeriod.id}/propose-close`)
       .set('Idempotency-Key', 'm8-4-after-target')

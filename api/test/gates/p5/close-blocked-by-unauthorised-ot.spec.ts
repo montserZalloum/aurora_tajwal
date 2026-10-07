@@ -1,7 +1,6 @@
 import type { ErrorEnvelope } from '@tajwal/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createQueueService } from '../../../src/operations/attendance/index.js'
-import { createPayrollRunService } from '../../../src/money/payroll/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { ownerPool } from '../../setup.js'
 import {
@@ -89,6 +88,12 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
     })
     // The run must be explicitly frozen before the close workflow can proceed.
     const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const { agent } = await app.asStaff()
+    const frozen = await agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'p5-close-blocked-freeze')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(frozen.status, `freeze the final payment run — got ${frozen.status} (${frozen.text})`).toBe(201)
     const blocking = await seedReviewQueueItemFixture({
       kind: 'unauthorised_overtime',
       subjectRef: { employment_contract_id: contract.id, entry_date: '2026-05-14' },
@@ -101,7 +106,6 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
       escalatesToRole: 'payroll_accountant',
     })
 
-    const { agent } = await app.asStaff()
     const blocked = await agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
       .set('Idempotency-Key', 'p5-close-blocked-1')
@@ -125,7 +129,6 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
       { resolution_kind: 'accepted_unauthorised', resolution_ref: null },
       CTX,
     )
-    await createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const clean = await agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
       .set('Idempotency-Key', 'p5-close-blocked-2')
@@ -140,15 +143,22 @@ describe('p5 gate · an open unauthorised_overtime item blocks the close until i
       departmentId: org.openDepartmentId,
       yearMonth: P5_PERIOD_MAY,
     })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
 
     const control = await app.asStaff()
+    const frozen = await control.agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'p5-close-blocked-tenant-freeze')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(frozen.status, `freeze the final payment run — got ${frozen.status} (${frozen.text})`).toBe(201)
     const controlResponse = await control.agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
+      .set('Idempotency-Key', 'p5-close-blocked-tenant-propose-control')
       .send({})
     expect(
       controlResponse.status,
-      'route not registered yet — red for the right reason until P5-T15 lands',
-    ).not.toBe(404)
+      'positive control reaches propose-close after a real frozen-run transition',
+    ).toBe(200)
 
     const { agent } = await app.asStaffOf(second.id)
     const response = await agent.post(`/api/payroll/periods/${period.id}/propose-close`).send({})

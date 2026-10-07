@@ -21,6 +21,7 @@ import {
   type SecondLegalEntity,
   type TestApp,
 } from '../../support/app.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /**
  * `P5-FIX-02(a)` — runbook 5 §4's known gap: a reopened month could not be re-assembled.
@@ -101,7 +102,7 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
       versionKind: 'payment',
       accountingPeriodId: period.id,
       sequence: 1,
-      status: 'frozen',
+      status: 'completed',
     })
     await seedPayslipFixture({
       payrollRunId: firstRun.id,
@@ -115,6 +116,7 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
         { lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * HOUR, exactAmount: '600.0000' },
       ],
     })
+    await freezePaymentRunForTest(firstRun.id, CTX)
 
     const assembled = await createSettlementService().assemble(
       { period: P5_PERIOD_MAY, person_id: month.person.id },
@@ -156,7 +158,7 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
       versionKind: 'payment',
       accountingPeriodId: period.id,
       sequence: 2,
-      status: 'frozen',
+      status: 'completed',
     })
     await seedPayslipFixture({
       payrollRunId: secondRun.id,
@@ -170,6 +172,7 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
         { lineType: 'basic', hourClass: 'basic', quantitySeconds: 208 * HOUR, exactAmount: '600.0000' },
       ],
     })
+    await freezePaymentRunForTest(secondRun.id, CTX)
 
     const reassembled = await agent
       .post('/api/settlements')
@@ -233,6 +236,8 @@ describe('p5 gate · reopen then re-assemble: a superseded settlement does not b
       participants: [],
     })
     expect(org.openDepartmentId).toBeTruthy()
+    const run = await seedPayrollRunFixture({ payCycleId: cycle.id, versionKind: 'payment', status: 'completed' })
+    await freezePaymentRunForTest(run.id, CTX)
 
     // CONTROL FIRST (PD-191): the same-entity call reaches the service — no payable slips
     // for the cycle is the domain's 409, never the route's 404.

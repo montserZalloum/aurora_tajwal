@@ -25,6 +25,7 @@ import {
 } from '../../fixtures/p5/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { capturePaymentRunApprovalBasisForTest, freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import { loadDailySheetSnapshot } from '../../../src/surfaces/workflow/sheet-fingerprint.js'
 import { withTransaction } from '../../../src/platform/db/tx.js'
 
@@ -200,15 +201,18 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     await seedGap(org, 54301)
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
+    const ctx = actorContext(staff.userAccountId, org.legalEntityId)
     // E2E-009: propose requires a completed payment run before it checks blockers.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await capturePaymentRunApprovalBasisForTest(run.id)
+    await freezePaymentRunForTest(run.id, ctx)
 
     let refusal: unknown
     try {
       await createAccountingPeriodService().proposeClose(
         period.id,
         { reason_code_id: null, note: null },
-        actorContext(staff.userAccountId, org.legalEntityId),
+        ctx,
       )
     } catch (error) {
       refusal = error
@@ -233,10 +237,13 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
     // E2E-009: propose requires a completed payment run before it checks blockers.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const ctx = actorContext(staff.userAccountId, org.legalEntityId)
+    await capturePaymentRunApprovalBasisForTest(run.id)
+    await freezePaymentRunForTest(run.id, ctx)
     await reconcileClassificationCoverage(
       { legalEntityId: org.legalEntityId, departmentId: org.openDepartmentId, period: PERIOD },
-      actorContext(staff.userAccountId, org.legalEntityId),
+      ctx,
     )
     const { rows: queueItems } = await ownerPool().query<{ id: string }>(
       `SELECT id FROM review_queue_item WHERE kind = 'classification_missing'
@@ -270,8 +277,6 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const staff = await app.asStaff()
     const ctx = actorContext(staff.userAccountId, org.legalEntityId)
-    // E2E-009: propose requires a completed payment run before it checks blockers.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     const oldItem = await seedReviewQueueItemFixture({
       kind: 'classification_missing',
       subjectRef: { department_id: org.openDepartmentId, period: PERIOD },
@@ -280,6 +285,10 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
       escalatesToRole: 'department_head',
       blocksClose: false,
     })
+    // The seeded run represents the final computation after this legacy gap existed.
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await capturePaymentRunApprovalBasisForTest(run.id)
+    await freezePaymentRunForTest(run.id, ctx)
     expect(await classificationQueueItem(org.openDepartmentId)).toEqual([
       expect.objectContaining({
         id: oldItem.id,
@@ -326,7 +335,6 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
     const staff = await app.asStaff()
     const ctx = actorContext(staff.userAccountId, org.legalEntityId)
     // E2E-009: propose refuses a month with no completed payment run.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
     // This gap predates the proposal and is explicitly waived for proposing. Approval must
     // still re-read a legacy queue row; after proposal only queue metadata is reconciled.
     await seedGap(org, 54303)
@@ -335,6 +343,9 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
       reason_code_id: null,
       note: 'تجاوز معتمد لاختبار إعادة فحص الموافقة',
     }, ctx)
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await capturePaymentRunApprovalBasisForTest(run.id)
+    await freezePaymentRunForTest(run.id, ctx)
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })
@@ -395,7 +406,9 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
       }, ctx),
     ).resolves.toMatchObject({ period_id: period.id, queue_item_id: syntheticId })
     // E2E-009: propose refuses a month with no completed payment run.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await capturePaymentRunApprovalBasisForTest(run.id)
+    await freezePaymentRunForTest(run.id, ctx)
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })
@@ -426,7 +439,9 @@ describe('payroll close blocks on live classification coverage (PD-542)', () => 
       }, ctx),
     ).resolves.toMatchObject({ period_id: period.id, queue_item_id: realItemId })
     // E2E-009: propose refuses a month with no completed payment run.
-    await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+    await capturePaymentRunApprovalBasisForTest(run.id)
+    await freezePaymentRunForTest(run.id, ctx)
     await expect(createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx)).resolves.toMatchObject({
       status: 'proposed',
     })

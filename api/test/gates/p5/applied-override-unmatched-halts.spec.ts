@@ -125,6 +125,11 @@ describe('p5 gate · an applied override with no matching rerun line halts the p
     expect(haltedSlips).toEqual([{ status: 'halted', halt_reason: 'override_unmatched' }])
 
     const { agent } = await app.asStaff()
+    // This is the intentional halted-run exception to the normal freeze-before-close path:
+    // the unmatched override halts the latest version, so P-2 cannot freeze it. Keep that
+    // refusal explicit before proving the independent close blocker below.
+    await expect(runs.freeze(rerun.run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX))
+      .rejects.toMatchObject({ status: 409, details: { status: 'halted' } })
     const close = await agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)
       .set('Idempotency-Key', 'p5-override-unmatched-close')

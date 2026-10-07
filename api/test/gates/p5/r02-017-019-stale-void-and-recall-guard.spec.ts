@@ -18,6 +18,7 @@ import {
   seedSettlementFixture,
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /**
  * E2E-R02-017 / 018 / 019 — QA Run 02 retest (29 Sep) defects in the P-10 file lifecycle.
@@ -74,7 +75,7 @@ async function fileScenario(net: string, placeholder: string) {
 }
 
 async function newerRun(s: Awaited<ReturnType<typeof fileScenario>>, net: string) {
-  const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: s.period.id, sequence: 1, status: 'frozen' })
+  const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: s.period.id, sequence: 1, status: 'completed' })
   await seedPayslipFixture({
     payrollRunId: run.id,
     personId: s.month.person.id,
@@ -84,6 +85,7 @@ async function newerRun(s: Awaited<ReturnType<typeof fileScenario>>, net: string
     deductions: '0.0000',
     net,
   })
+  await freezePaymentRunForTest(run.id, CTX)
   await createSettlementService().assemble({ period: P5_PERIOD_MAY, person_id: s.month.person.id }, CTX)
 }
 

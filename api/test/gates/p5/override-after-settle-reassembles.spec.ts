@@ -14,6 +14,7 @@ import {
   seedPayslipFixture,
 } from '../../fixtures/p5/index.js'
 import { ownerPool } from '../../setup.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /** PD-656 / PD-374 (migration 0514; overrides/service.ts E2E-016): a frozen payment run
  * is a closed period even when its accounting_period row remains open, so a later override
@@ -47,7 +48,7 @@ describe('p5 gate · a settled frozen payment run refuses a later override', () 
       yearMonth: P5_PERIOD_MAY,
       status: 'open',
     })
-    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'frozen' })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1, status: 'completed' })
     const slip = await seedPayslipFixture({
       payrollRunId: run.id,
       personId: month.person.id,
@@ -68,6 +69,7 @@ describe('p5 gate · a settled frozen payment run refuses a later override', () 
     })
 
     const settlements = createSettlementService()
+    await freezePaymentRunForTest(run.id, { ...CTX, legalEntityId: org.legalEntityId })
     const first = await settlements.assemble({ period: P5_PERIOD_MAY, person_id: month.person.id }, CTX)
     await settlements.settle(first.settlement.id, CTX)
 

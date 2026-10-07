@@ -31,6 +31,7 @@ import { seedDailySheetFixture } from '../../fixtures/p3/index.js'
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import { seedRoutingWorld } from './fixtures.js'
 import { seedPermissions } from '../../../db/seed/access-control.js'
 import type { Pool } from 'pg'
@@ -195,6 +196,10 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
         expect(listing?.days?.[0]?.reason_owner_permission).toBe('workflow.approval_chain.update')
       }
 
+      // This same attendance blocker prevents the required freeze, so make the freeze
+      // refusal first, then assert P-11 reports the same unresolved blocker.
+      const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
+      expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { [testCase.reason]: 1 } })
       const closeRefusal = await refusalOf(() =>
         createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx),
       )
@@ -205,8 +210,6 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       )
       expect(unapprovedEntry(startRefusal)).toMatchObject({ reason_counts: { [testCase.reason]: 1 } })
 
-      const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
-      expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { [testCase.reason]: 1 } })
     }
   })
 
@@ -692,6 +695,8 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     expect((await closeBlockers(period.id, ctx)).items.find((item) => item.kind === 'unapproved_days'))
       .toMatchObject({ reason_counts: { changed_after_approval: 1 } })
 
+    const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
+    expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
     const closeRefusal = await refusalOf(() =>
       createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx),
     )
@@ -705,8 +710,6 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     // an in-product edit (the case above). Close/proposeClose read the stale fingerprint without
     // re-classifying, so they name `changed_after_approval`. Either way the money is blocked.
     expect(unapprovedEntry(startRefusal)).toMatchObject({ reason_counts: { returned: 1 } })
-    const freezeRefusal = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
-    expect(unapprovedEntry(freezeRefusal)).toMatchObject({ reason_counts: { changed_after_approval: 1 } })
   })
 
   it('refuses to freeze a run after its sheet was edited and approved again', async () => {
@@ -808,9 +811,10 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const periodCases = [
       { yearMonth: '2026-06', versionKind: 'payment' as const, status: 'completed' as const, accepted: false },
       { yearMonth: '2026-07', versionKind: 'audit' as const, status: 'frozen' as const, accepted: false },
-      { yearMonth: '2026-08', versionKind: 'payment' as const, status: 'frozen' as const, accepted: true },
+      { yearMonth: '2026-08', versionKind: 'payment' as const, status: 'completed' as const, accepted: true },
     ]
     const periodPayslips: Array<{ period: string; payslipId: string }> = []
+    const periodRunIds: string[] = []
     for (const testCase of periodCases) {
       const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: testCase.yearMonth })
       const run = await seedPayrollRunFixture({
@@ -829,6 +833,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
         status: 'approved',
       })
       periodPayslips.push({ period: testCase.yearMonth, payslipId: payslip.id })
+      periodRunIds.push(run.id)
     }
 
     const payrollUser = await app.asStaff()
@@ -838,6 +843,7 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
       let assembled: Awaited<ReturnType<typeof settlements.assemble>> | undefined
       let error: unknown
       try {
+        if (testCase.accepted) await freezePaymentRunForTest(periodRunIds[index]!, ctx)
         assembled = await settlements.assemble({ period: testCase.yearMonth, person_id: person.id }, ctx)
       } catch (caught) {
         error = caught
@@ -866,9 +872,9 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
     const cycleCases = [
       { start: '2026-09-01', end: '2026-09-15', versionKind: 'payment' as const, status: 'completed' as const, accepted: false },
       { start: '2026-10-01', end: '2026-10-15', versionKind: 'audit' as const, status: 'frozen' as const, accepted: false },
-      { start: '2026-11-01', end: '2026-11-15', versionKind: 'payment' as const, status: 'frozen' as const, accepted: true },
+      { start: '2026-11-01', end: '2026-11-15', versionKind: 'payment' as const, status: 'completed' as const, accepted: true },
     ]
-    const cyclePayslips: Array<{ cycleId: string; payslipId: string }> = []
+    const cyclePayslips: Array<{ cycleId: string; payslipId: string; runId: string }> = []
     for (const [index, testCase] of cycleCases.entries()) {
       const cycle = await seedPayCycleFixture({
         kind: 'free_date',
@@ -893,12 +899,13 @@ describe('PD-656 · attendance approval payroll and settlement gates', () => {
         net: '100.0000',
         status: 'approved',
       })
-      cyclePayslips.push({ cycleId: cycle.id, payslipId: payslip.id })
+      cyclePayslips.push({ cycleId: cycle.id, payslipId: payslip.id, runId: run.id })
     }
     for (const [index, testCase] of cycleCases.entries()) {
       let assembled: Awaited<ReturnType<typeof settlements.assemble>> | undefined
       let error: unknown
       try {
+        if (testCase.accepted) await freezePaymentRunForTest(cyclePayslips[index]!.runId, ctx)
         assembled = await settlements.assemble({ pay_cycle_id: cyclePayslips[index]!.cycleId, person_id: person.id }, ctx)
       } catch (caught) {
         error = caught

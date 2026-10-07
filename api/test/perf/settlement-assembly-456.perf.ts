@@ -48,6 +48,7 @@ describe(`phase-5 gate §4 · settlement assembly, ${HEADCOUNT}-row cycle (< ${A
       { pay_cycle_id: cohort.cycleId, version_kind: 'payment' },
       CTX,
     )
+    await createPayrollRunService().freeze(run_id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, CTX)
     const { rows: slipRows } = await ownerPool().query<{ slips: string; lines: string; halted: string }>(
       `SELECT
          (SELECT count(*) FROM payslip WHERE payroll_run_id = $1)::text AS slips,

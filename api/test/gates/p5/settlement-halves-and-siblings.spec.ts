@@ -3,6 +3,7 @@ import { Money, truncate } from '@tajwal/contracts'
 import { createSettlementService } from '../../../src/money/disbursement/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { seedOrgFixture } from '../../fixtures/p1/index.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 import {
   HOUR,
   P5_PERIOD_MAY,
@@ -109,13 +110,13 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
       versionKind: 'payment',
       accountingPeriodId: aprilPeriod.id,
       payCycleId: cycle.id,
-      status: 'frozen',
+      status: 'completed',
     })
     const mayRun = await seedPayrollRunFixture({
       versionKind: 'payment',
       accountingPeriodId: mayPeriod.id,
       payCycleId: cycle.id,
-      status: 'frozen',
+      status: 'completed',
     })
     await seedPayslipFixture({
       payrollRunId: aprilRun.id,
@@ -148,6 +149,8 @@ describe('gate p5 · settlement-halves-and-siblings: ONE settlement, TRUNC once'
       net: SIBLING_NET,
       lines: [{ lineType: 'basic', hourClass: 'basic', quantitySeconds: 5 * HOUR, exactAmount: SIBLING_NET }],
     })
+    await freezePaymentRunForTest(aprilRun.id, CTX)
+    await freezePaymentRunForTest(mayRun.id, CTX)
 
     // RED HERE: `SettlementService is not implemented yet — P5-T13 owes it`.
     const assembled = await createSettlementService().assemble(

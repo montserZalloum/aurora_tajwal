@@ -50,14 +50,19 @@ async function seedHaltedMonth() {
     haltReason: 'ss_pot_missing',
     periodRef: P5_PERIOD_MAY,
   })
-  return { org, period, slip }
+  return { org, period, run, slip }
 }
 
 async function seedProposedMonth(agent: Agent, key: string) {
   await seedPayrollRuleLayer()
   const org = await seedOrgFixture()
   const period = await seedAccountingPeriodFixture({ departmentId: org.openDepartmentId, yearMonth: P5_PERIOD_MAY })
-  await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'frozen' })
+  const run = await seedPayrollRunFixture({ accountingPeriodId: period.id, versionKind: 'payment', status: 'completed' })
+  const frozen = await agent
+    .post(`/api/payroll/runs/${run.id}/freeze`)
+    .set('Idempotency-Key', `${key}-freeze`)
+    .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+  expect(frozen.status, `freeze the final payment run — got ${frozen.status} (${frozen.text})`).toBe(201)
   const proposed = await agent
     .post(`/api/payroll/periods/${period.id}/propose-close`)
     .set('Idempotency-Key', key)
@@ -90,13 +95,20 @@ describe('P-11 · a halted month cannot be proposed, and a proposed month can be
   })
 
   it('propose refuses a not-frozen latest run even after halted-slip blockers are overridden', async () => {
-    const { period, slip } = await seedHaltedMonth()
+    const { period, run, slip } = await seedHaltedMonth()
 
     const override = await approver.agent
       .post(`/api/payroll/periods/${period.id}/override-blocker`)
       .set('Idempotency-Key', 'e2e-009-override')
       .send({ queue_item_id: slip.id, reason_code_id: null, note: 'تجاوز — اختبار E2E-009' })
     expect(override.status, override.text).toBe(200)
+
+    const cannotFreeze = await proposer.agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'e2e-009-freeze-halted')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(cannotFreeze.status, cannotFreeze.text).toBe(409)
+    expect((cannotFreeze.body as ErrorEnvelope).details).toMatchObject({ status: 'halted' })
 
     const proposed = await proposer.agent
       .post(`/api/payroll/periods/${period.id}/propose-close`)

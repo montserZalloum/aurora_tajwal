@@ -13,6 +13,7 @@ import {
   seedPayslipFixture,
 } from '../../fixtures/p5/index.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /**
  * PD-656 re-pin: settlement reads only a frozen payment run. A halted PERSON'S slip stays
@@ -88,7 +89,7 @@ describe('p5 gate · a frozen payment settlement excludes only the halted person
       versionKind: 'payment',
       accountingPeriodId: period.id,
       sequence: 1,
-      status: 'frozen',
+      status: 'completed',
     })
     await seedPayslipFixture({
       payrollRunId: run.id,
@@ -113,6 +114,8 @@ describe('p5 gate · a frozen payment settlement excludes only the halted person
       status: 'halted',
       haltReason: 'negative_net',
     })
+
+    await freezePaymentRunForTest(run.id, CTX)
 
     const service = createSettlementService()
     const assembled = await service.assemble({ period: P5_PERIOD_MAY, person_id: a.person.id }, CTX)

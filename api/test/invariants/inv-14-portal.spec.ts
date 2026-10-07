@@ -135,19 +135,26 @@ describe('INV-14-portal (authored) — segregation of duties survives delegation
     const period = await seedAccountingPeriodFixture({
       departmentId: org.openDepartmentId,
       yearMonth: '2026-05',
-      status: 'proposed',
-      proposedBy: P.userAccountId,
+      status: 'open',
     })
-    // approveClose() checks proposed_by !== actorCtx.actorId before workflow readiness —
-    // without a frozen run, D's call would 409 on `run_not_frozen` regardless of the
-    // delegation, which would prove nothing about THIS gap. A frozen run isolates the
-    // segregation check as the only remaining difference.
+    // Freeze and propose through the real routes so the delegation probe reaches approval
+    // with the same prerequisite state as the production P-2 → P-11 workflow.
     await seedPayrollRuleLayer()
-    await seedPayrollRunFixture({
+    const run = await seedPayrollRunFixture({
       accountingPeriodId: period.id,
       versionKind: 'payment',
-      status: 'frozen',
+      status: 'completed',
     })
+    const frozen = await P.agent
+      .post(`/api/payroll/runs/${run.id}/freeze`)
+      .set('Idempotency-Key', 'inv14-portal-close-freeze')
+      .send({ reason: 'اعتماد النسخة النهائية قبل التسوية' })
+    expect(frozen.status, `freeze the final payment run before the close segregation check — ${frozen.text}`).toBe(201)
+    const proposed = await P.agent
+      .post(`/api/payroll/periods/${period.id}/propose-close`)
+      .set('Idempotency-Key', 'inv14-portal-close-propose')
+      .send({})
+    expect(proposed.status, `propose the close after freezing the run — ${proposed.text}`).toBe(200)
     await seedDelegationFixture({
       from: P.userAccountId,
       to: D.userAccountId,

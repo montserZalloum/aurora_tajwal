@@ -11,6 +11,7 @@ import { completeDepartmentDaysFixture } from '../../fixtures/approval/complete-
 import { seedChainFixture } from '../../fixtures/p6/chains.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 import { createTestApp, type TestApp } from '../../support/app.js'
+import { capturePaymentRunApprovalBasisForTest, freezePaymentRunForTest } from '../../support/freeze-payroll-run.js'
 
 /**
  * PD-656 (F-1): close and payment freeze are blocked until every attendance sheet in the
@@ -114,11 +115,19 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
       }),
     ])
 
-    // (b) propose refuses with it.
-    const proposed = await refusalOf(() =>
+    // P-11 is downstream of the freeze. The same live blocker prevents that prerequisite
+    // transition, so keep the blocker assertion on freeze rather than asking an unfrozen
+    // period to reach propose-close.
+    const freezeBlocked = await refusalOf(() => createPayrollRunService().freeze(
+      run.id,
+      { reason: 'اعتماد النسخة النهائية قبل التسوية' },
+      ctx,
+    ))
+    expect(unapprovedEntry(freezeBlocked)).toMatchObject({ day_count: 1 })
+    const closeRefusal = await refusalOf(() =>
       createAccountingPeriodService().proposeClose(period.id, { reason_code_id: null, note: null }, ctx),
     )
-    expect(unapprovedEntry(proposed)).toMatchObject({ day_count: 1 })
+    expect(unapprovedEntry(closeRefusal)).toMatchObject({ day_count: 1 })
 
     // never overridable.
     const overridden = await refusalOf(() =>
@@ -127,13 +136,25 @@ describe('PD-624 · unapproved person-days block the close and the payment freez
     expect(overridden).toBeInstanceOf(DomainError)
     expect((overridden as DomainError).status).toBe(409)
 
-    // (b) the payment run's freeze refuses with the same entry.
-    const frozen = await refusalOf(() => createPayrollRunService().freeze(run.id, { reason: 'اعتماد النسخة النهائية قبل التسوية' }, ctx))
-    expect(unapprovedEntry(frozen)).toMatchObject({ day_count: 1 })
-
     // Approval clears it only after signing and completing the real client chain.
     await completeDepartmentDaysFixture({ departmentId: org.openDepartmentId, yearMonth: PERIOD })
     const after = await closeBlockers(period.id, ctx)
     expect(after.items.find((item) => item.kind === 'unapproved_days')).toBeUndefined()
+
+    // The original run predates approval and must not be frozen against a newer sheet
+    // snapshot. Produce the final version from the now-approved month, then freeze it.
+    const finalRun = await seedPayrollRunFixture({
+      accountingPeriodId: period.id,
+      versionKind: 'payment',
+      sequence: 2,
+      status: 'completed',
+    })
+    await capturePaymentRunApprovalBasisForTest(finalRun.id)
+    await freezePaymentRunForTest(finalRun.id, ctx)
+    await expect(createAccountingPeriodService().proposeClose(
+      period.id,
+      { reason_code_id: null, note: null },
+      ctx,
+    )).resolves.toMatchObject({ status: 'proposed' })
   })
 })
