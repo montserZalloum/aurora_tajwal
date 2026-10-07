@@ -1,4 +1,5 @@
 import type { AttendanceSegment, SegmentInput, SuggestedSegment } from '@tajwal/contracts'
+import { BUSINESS_TIMEZONE } from '../../lib/business-date'
 
 /**
  * PD-673 R1 / study §14, §16, §20 — the SEGMENT ROW, as pure logic.
@@ -48,19 +49,30 @@ export function emptyDraft(): SegmentDraft {
   return { in_at: '', out_at: '', ends_next_day: false, starts_next_day: false }
 }
 
-/**
- * THE INSTANT → CLOCK SLICE, and the reason it is a slice and not `Intl`.
- *
- * `composeFromTo` (PD-272) already composed these instants IN AMMAN, so the ISO text carries
- * Amman's own offset and the wall clock a supervisor reads is the first five characters after
- * `T` — no second timezone implementation in the client, which is the exact duplication
- * CONVENTIONS §3 exists to prevent. A segment composed at `08:00` Amman reads
- * `2026-07-15T08:00:00+03:00`; slicing gives `08:00`, and converting through the browser's
- * local zone would give whatever hour the tablet happens to be in.
- */
+const AMMAN_CLOCK = new Intl.DateTimeFormat('en-GB', {
+  timeZone: BUSINESS_TIMEZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+const AMMAN_DATE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: BUSINESS_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** Render an instant as a supervisor's Asia/Amman wall clock, independent of its wire offset. */
 export function ammanClockOf(isoInstant: string): string {
-  const at = isoInstant.indexOf('T')
-  return at === -1 ? isoInstant.slice(0, 5) : isoInstant.slice(at + 1, at + 6)
+  if (!isoInstant.includes('T')) return isoInstant.slice(0, 5)
+  return AMMAN_CLOCK.format(new Date(isoInstant))
+}
+
+/** Render an instant's entry date in Asia/Amman, never from its UTC calendar date. */
+export function ammanDateOf(isoInstant: string): string {
+  const parts = Object.fromEntries(AMMAN_DATE.formatToParts(new Date(isoInstant)).map(({ type, value }) => [type, value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
 }
 
 /** A stored segment → the draft a supervisor would have typed to produce it. */
