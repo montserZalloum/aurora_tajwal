@@ -694,6 +694,19 @@ describe('T-16 attendance approval inbox', () => {
     expect(within(screen.getByTestId(TESTIDS.t16.workerRow)).getByText('8.0')).toBeTruthy()
   })
 
+  it('renders UTC-serialized segment instants as Amman clocks', async () => {
+    const utcSegments = [
+      { ...segment('01PAIR000000000000P5T16Z1', '16:00', '17:00', 'supervisor_typed'),
+        in_at: '2026-09-30T16:00:00.000Z', out_at: '2026-09-30T17:00:00.000Z' },
+    ] satisfies AttendanceSegment[]
+    installMock({ detailPatch: { workers: [workerWith(utcSegments)] } })
+    mount()
+    await openReturnedSheet()
+
+    expect(screen.getByTestId(at(TESTIDS.t16.workerSegments, IDS.record)).textContent)
+      .toContain('19:00 – 20:00 · يدوي')
+  })
+
   it('saves a split day as segments on the record, and never as an hours correction', async () => {
     const mock = installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(SPLIT_SEGMENTS)] } })
     mount()
@@ -750,6 +763,26 @@ describe('T-16 attendance approval inbox', () => {
     // zero-length claim and the server refuses it.
     expect(putRecordSegmentsSchema.parse(call.body).segments).toEqual([{ in_at: '06:00', out_at: '06:00', ends_next_day: true }])
     expect(mock.validationFailures).toEqual([])
+  })
+
+  it('saves an unchanged existing UTC segment with the same Amman clocks', async () => {
+    const utcSegments = [
+      { ...segment('01PAIR000000000000P5T16Z2', '16:00', '17:00', 'supervisor_typed'),
+        in_at: '2026-09-30T16:00:00.000Z', out_at: '2026-09-30T17:00:00.000Z' },
+    ] satisfies AttendanceSegment[]
+    const mock = installMock({ detailPatch: { can_edit_returned: true, workers: [workerWith(utcSegments)] } })
+    mount()
+    await openReturnedSheet()
+    fireEvent.click(screen.getByTestId(TESTIDS.t16.editWorker))
+    const dialog = await screen.findByTestId(TESTIDS.t16.editDialog)
+    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentIn) as HTMLInputElement).value).toBe('19:00')
+    expect((within(dialog).getByTestId(TESTIDS.t16.editSegmentOut) as HTMLInputElement).value).toBe('20:00')
+    fireEvent.change(within(dialog).getByTestId(TESTIDS.t16.editReason), { target: { value: IDS.correctionReason } })
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.dialog.confirm))
+
+    await waitFor(() => expect(mock.calls.some((call) => call.method === 'PUT' && call.path === `/api/attendance/${IDS.record}/segments`)).toBe(true))
+    const call = mock.calls.find((entry) => entry.method === 'PUT' && entry.path === `/api/attendance/${IDS.record}/segments`)!
+    expect(putRecordSegmentsSchema.parse(call.body).segments).toEqual([{ in_at: '19:00', out_at: '20:00' }])
   })
 
   /**
