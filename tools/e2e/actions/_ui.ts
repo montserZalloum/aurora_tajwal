@@ -159,7 +159,14 @@ export async function monthPicker(page: Page, id: string): Promise<Locator> {
 /** Resolve a person's UI route through the employee register. No API shortcut. */
 export async function openPersonScreen(page: Page, key: string, screen: 'E-2' | 'E-3', opts: ActionOptions = {}): Promise<string> {
   await gotoScreen(page, 'E-1', {}, { config: opts.config })
-  await page.getByTestId('e1-search').fill(key)
+  const search = page.getByTestId('e1-search')
+  await search.fill(key)
+  const results = page.getByTestId('e1-row').filter({ hasText: key })
+  try {
+    await results.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 15_000 })
+  } catch {
+    throw new HarnessError('SELECTOR_NOT_FOUND', `E-1 search returned no visible employee row for ${key}.`)
+  }
   const found = await businessRow(page, 'e1-row', key)
   await found.click()
   const button = screen === 'E-2' ? 'e1-full-profile' : 'e1-manage-contracts'

@@ -1,0 +1,219 @@
+import type { Locator } from 'playwright-core'
+import { clickAndWaitForApi } from '../act.js'
+import { HarnessError, ProductError } from '../errors.js'
+import { byTestIdOrText, onScreen, readTable } from './_ui.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+export type LeaveTierDraft = {
+  fromDay: number
+  toDay: number | null
+  percentage: string
+  conditionKind?: 'none' | 'hospitalised' | 'medical_committee'
+  evidenceRequired?: boolean
+}
+
+export type LeaveTypeDraft = {
+  code: string
+  name: string
+  annualEntitlement?: string
+  accrualRule?: 'monthly_pro_rata' | 'annual_grant' | 'none'
+  windowKind?: 'per_contract_year' | 'per_request' | 'lifetime'
+  carriesOver?: boolean
+  expiresWithContractYear?: boolean
+  balanceCap?: string | null
+  requiresDocument?: boolean
+  directGrant?: boolean
+  countsTowardRest?: boolean
+  tiers?: LeaveTierDraft[]
+}
+
+type LeaveTypeResponse = { leave_type?: { id?: string; code?: string }; id?: string }
+
+function setBoolean(container: Locator, id: string, value: boolean | undefined) {
+  const labels: Record<string, string> = {
+    'a7-carries-over': 'يُرحَّل الرصيد غير المستخدم',
+    'a7-expires-with-contract-year': 'ينتهي مع سنة العقد',
+    'a7-requires-document': 'يتطلب مستند مساند',
+    'a7-counts-toward-rest': 'يُحتسب ضمن أيام الراحة',
+    'a7-direct-grant': 'منح مباشر',
+  }
+  if (value !== undefined) return container.getByTestId(id).or(container.getByLabel(labels[id] ?? '', { exact: true })).first().setChecked(value)
+}
+
+function field(container: Locator, testId: string, label: string): Locator {
+  const fallback = container.locator('label').filter({ hasText: label }).last().locator('xpath=..').locator('input, select, textarea').first()
+  return container.getByTestId(testId).or(container.getByLabel(label, { exact: true })).or(fallback).first()
+}
+
+function typeRows(page: ActionPage): Locator {
+  return page.locator('main table').first().locator('tbody tr')
+}
+
+async function typeRow(page: ActionPage, code: string): Promise<Locator> {
+  const rows = typeRows(page).filter({ hasText: code })
+  const count = await rows.count()
+  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `A-7 has no unique leave type row for ${code}.`)
+  return rows.first()
+}
+
+function tierTable(page: ActionPage): Locator {
+  return page.locator('main table').filter({
+    has: page.getByRole('columnheader', { name: 'من يوم', exact: true }),
+  }).first()
+}
+
+function tierRows(page: ActionPage): Locator {
+  return tierTable(page).locator('tbody tr')
+}
+
+async function waitForTierCount(page: ActionPage, count: number, timeoutMs: number): Promise<void> {
+  await page.waitForFunction((expected) => {
+    const table = [...document.querySelectorAll('main table')].find((candidate) =>
+      [...candidate.querySelectorAll('thead th')].some((header) => header.textContent?.trim() === 'من يوم'),
+    )
+    return (table?.querySelectorAll('tbody tr').length ?? 0) === expected
+  }, count, { timeout: timeoutMs })
+}
+
+function cellControl(row: Locator, column: number, testId: string, selector: string): Locator {
+  return row.getByTestId(testId).or(row.locator('td').nth(column).locator(selector)).first()
+}
+
+async function saveTiers(page: ActionPage, id: string, tiers: LeaveTierDraft[], replaceExisting = false, timeoutMs = 30_000) {
+  let rows = tierRows(page)
+  while (await rows.count() < tiers.length) {
+    const before = await rows.count()
+    await byTestIdOrText(page, 'a7-add-tier', 'button', 'إضافة شريحة').click()
+    await page.waitForFunction((expected) => {
+      const table = [...document.querySelectorAll('main table')].find((candidate) =>
+        [...candidate.querySelectorAll('thead th')].some((header) => header.textContent?.trim() === 'من يوم'),
+      )
+      return (table?.querySelectorAll('tbody tr').length ?? 0) > expected
+    }, before, { timeout: timeoutMs })
+    rows = tierRows(page)
+  }
+  if (await rows.count() > tiers.length && !replaceExisting) {
+    throw new HarnessError('CONFIGURATION', 'A-7 tier editor contains rows beyond the requested schedule; refusing to replace them implicitly.')
+  }
+  while (await rows.count() > tiers.length) {
+    const before = await rows.count()
+    const last = rows.last()
+    const remove = last.getByTestId('a7-tier-remove').or(last.getByRole('button').last()).first()
+    await remove.click()
+    await waitForTierCount(page, before - 1, timeoutMs)
+    rows = tierRows(page)
+  }
+  for (let index = 0; index < tiers.length; index += 1) {
+    const row = rows.nth(index)
+    const tier = tiers[index]!
+    await cellControl(row, 1, 'a7-tier-from', 'input').fill(String(tier.fromDay))
+    await cellControl(row, 2, 'a7-tier-to', 'input').fill(tier.toDay === null ? '' : String(tier.toDay))
+    await cellControl(row, 3, 'a7-tier-percentage', 'input').fill(tier.percentage)
+    await cellControl(row, 4, 'a7-tier-condition', 'select').selectOption(tier.conditionKind ?? 'none')
+    if (tier.evidenceRequired !== undefined) {
+      await cellControl(row, 5, 'a7-tier-evidence', 'input[type="checkbox"]').setChecked(tier.evidenceRequired)
+    }
+  }
+  return clickAndWaitForApi(byTestIdOrText(page, 'a7-save-tiers', 'button', 'حفظ الجدول'), {
+    page, method: 'PUT', urlPattern: new RegExp(`/api/leave-types/${id}(?:\\?|$)`),
+  })
+}
+
+export async function readTypes(page: ActionPage, _input: object = {}, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'readTypes', opts, async () => {
+    await page.getByTestId('a7-create').or(page.getByRole('button', { name: 'نوع إجازة جديد', exact: true })).first().waitFor({ state: 'visible' })
+    const table = page.locator('main table').first()
+    return { types: await readTable(table).catch(() => []) }
+  })
+}
+
+export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'createType', opts, async () => {
+    await byTestIdOrText(page, 'a7-create', 'button', 'نوع إجازة جديد').click()
+    const dialog = page.getByTestId('dialog-a7-create')
+      .or(page.getByRole('dialog', { name: 'نوع إجازة جديد' }))
+      .or(page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: 'نوع إجازة جديد' }))
+      .first()
+    await dialog.waitFor({ state: 'visible' })
+    await field(dialog, 'a7-code', 'الكود').fill(input.code)
+    await field(dialog, 'a7-name', 'اسم النوع').fill(input.name)
+    if (input.annualEntitlement !== undefined) await field(dialog, 'a7-annual-entitlement', 'الاستحقاق السنوي (يوم)').fill(input.annualEntitlement)
+    if (input.accrualRule) await field(dialog, 'a7-accrual-rule', 'طريقة التراكم').selectOption(input.accrualRule)
+    if (input.windowKind) await field(dialog, 'a7-create-window-kind', 'نافذة الاستحقاق').selectOption(input.windowKind)
+    if (input.balanceCap !== undefined) await field(dialog, 'a7-balance-cap', 'سقف الرصيد (يوم)').fill(input.balanceCap ?? '')
+    await setBoolean(dialog, 'a7-carries-over', input.carriesOver)
+    await setBoolean(dialog, 'a7-expires-with-contract-year', input.expiresWithContractYear)
+    await setBoolean(dialog, 'a7-requires-document', input.requiresDocument)
+    await setBoolean(dialog, 'a7-counts-toward-rest', input.countsTowardRest)
+    await setBoolean(dialog, 'a7-direct-grant', input.directGrant)
+    const saveButton = dialog.getByTestId('a7-save-type')
+      .or(dialog.getByRole('button', { name: 'حفظ', exact: true }))
+      .first()
+    const created = await clickAndWaitForApi(saveButton, {
+      page, method: 'POST', urlPattern: /\/api\/leave-types(?:\?|$)/,
+    })
+    const json = created.json as LeaveTypeResponse
+    const id = json.leave_type?.id ?? json.id
+    if (input.tiers?.length) {
+      if (!id) throw new HarnessError('AUTOMATION', 'A-7 create response did not include the leave type needed to save its tier schedule.')
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+      await saveTiers(page, id, input.tiers, false, opts.config?.timeoutMs)
+    }
+    return { status: created.status, typeCode: input.code.toUpperCase(), typeId: id ?? null, tierCount: input.tiers?.length ?? 0 }
+  })
+}
+
+export async function saveTypeTiers(page: ActionPage, input: { typeCode: string; typeId?: string; tiers: LeaveTierDraft[]; replaceExisting?: boolean }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'saveTypeTiers', opts, async () => {
+    const row = await typeRow(page, input.typeCode)
+    const id = input.typeId ?? await row.getAttribute('data-row-key')
+    if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for type ${input.typeCode}.`)
+    const exactCodeMatches = await page.getByText(input.typeCode, { exact: true }).count()
+    if (exactCodeMatches < 2) {
+      const detailResponse = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/leave-types/${id}`, {
+        timeout: opts.config?.timeoutMs ?? 30_000,
+      })
+      await row.click()
+      const detail = await detailResponse
+      if (!detail.ok()) throw new ProductError('API_NON_2XX', `A-7 leave type detail returned HTTP ${detail.status()}.`, { status: detail.status() })
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const response = await saveTiers(page, id, input.tiers, input.replaceExisting, opts.config?.timeoutMs)
+    return { status: response.status, typeCode: input.typeCode, tierCount: input.tiers.length }
+  })
+}
+
+export async function readTypeTiers(page: ActionPage, input: { typeCode: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'A-7', 'readTypeTiers', opts, async () => {
+    const row = await typeRow(page, input.typeCode)
+    const exactCodeMatches = await page.getByText(input.typeCode, { exact: true }).count()
+    if (exactCodeMatches < 2) {
+      const id = await row.getAttribute('data-row-key')
+      if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `A-7 has no stable row key for type ${input.typeCode}.`)
+      const detailResponse = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === `/api/leave-types/${id}`, {
+        timeout: opts.config?.timeoutMs ?? 30_000,
+      })
+      await row.click()
+      const detail = await detailResponse
+      if (!detail.ok()) throw new ProductError('API_NON_2XX', `A-7 leave type detail returned HTTP ${detail.status()}.`, { status: detail.status() })
+    }
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const table = tierTable(page)
+    const count = await table.count()
+    const tiers = count ? await tierRows(page).evaluateAll(function (items) {
+      const result: { fromDay: number; toDay: number | null; percentage: string; conditionKind: string; evidenceRequired: boolean }[] = []
+      for (const item of items) {
+        const cells = item.querySelectorAll('td')
+        const from = cells[1]?.querySelector<HTMLInputElement>('input')?.value ?? ''
+        const to = cells[2]?.querySelector<HTMLInputElement>('input')?.value ?? ''
+        const percentage = cells[3]?.querySelector<HTMLInputElement>('input')?.value ?? ''
+        const conditionKind = cells[4]?.querySelector<HTMLSelectElement>('select')?.value ?? ''
+        const evidenceRequired = cells[5]?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? false
+        result.push({ fromDay: Number(from), toDay: to === '' ? null : Number(to), percentage, conditionKind, evidenceRequired })
+      }
+      return result
+    }) : []
+    const emptyScheduleVisible = await page.getByText('بلا جدول شرائح', { exact: true }).isVisible().catch(() => false)
+    return { typeCode: input.typeCode, tiers, emptyScheduleVisible }
+  })
+}

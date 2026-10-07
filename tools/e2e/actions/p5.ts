@@ -1,0 +1,231 @@
+import path from 'node:path'
+import { clickAndWaitForApi } from '../act.js'
+import { loadConfig } from '../config.js'
+import { HarnessError, ProductError } from '../errors.js'
+import type { Locator } from 'playwright-core'
+import { byTestIdOrText, choosePerson, onScreen } from './_ui.js'
+import type { ActionOptions, ActionPage } from './types.js'
+
+type LeaveRequestResponse = { id?: string; request?: { id?: string }; leave_request?: { id?: string } }
+type UploadResponse = { status: number; json: unknown }
+
+function field(dialog: Locator, testId: string, label: string): Locator {
+  const fallback = dialog.locator('label').filter({ hasText: label }).last().locator('xpath=..').locator('input, select, textarea').first()
+  return dialog.getByTestId(testId).or(dialog.getByLabel(label, { exact: true })).or(fallback).first()
+}
+
+function leaveDialog(page: ActionPage, kind: 'request' | 'approve'): Locator {
+  const title = kind === 'request' ? 'طلب إجازة جديد' : 'اعتماد طلب إجازة'
+  const testId = kind === 'request' ? 'dialog-p5-request' : 'dialog-p5-approve'
+  return page.getByTestId(testId)
+    .or(page.getByRole('dialog', { name: title }))
+    .or(page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: title }))
+    .first()
+}
+
+function asOfInput(page: ActionPage): Locator {
+  return page.getByTestId('p5-as-of').or(page.locator('input[type="date"]')).first()
+}
+
+async function requestRow(page: ActionPage, input: { requestId?: string; leaveType?: string }, timeoutMs = 30_000): Promise<{ row: Locator; requestId: string }> {
+  let row: Locator
+  if (input.requestId) {
+    const escaped = input.requestId.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+    const preferred = page.locator(`[data-testid="p5-request-row"][data-row-key="${escaped}"]`)
+    const fallback = page.locator(`main table tbody tr[data-row-key="${escaped}"]`)
+    row = preferred.or(fallback).first()
+  } else if (input.leaveType) {
+    const preferred = page.getByTestId('p5-request-row')
+    const fallback = page.locator('main table tbody tr')
+    const preferredRows = preferred.filter({ hasText: input.leaveType })
+    const fallbackRows = fallback.filter({ hasText: input.leaveType })
+    const rows = await preferredRows.count() ? preferredRows : fallbackRows
+    await rows.first().waitFor({ state: 'visible', timeout: timeoutMs })
+    const count = await rows.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one P-5 request for leave type ${input.leaveType}.`)
+    row = rows.first()
+  } else {
+    throw new HarnessError('CONFIGURATION', 'P-5 request decision needs a request ID or a leave type business key.')
+  }
+  await row.waitFor({ state: 'visible' })
+  const requestId = input.requestId ?? await row.getAttribute('data-row-key')
+  if (!requestId) throw new HarnessError('SELECTOR_NOT_FOUND', 'The P-5 request row has no key for its UI decision step.')
+  return { row, requestId }
+}
+
+async function uploadEvidence(page: ActionPage, file: string): Promise<UploadResponse> {
+  const upload = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return response.request().method() === 'POST' && /\/api\/persons\/[^/]+\/documents(?:\?|$)/.test(url.pathname + url.search)
+  }, { timeout: 30_000 })
+  const dialog = leaveDialog(page, 'request')
+  await field(dialog, 'p5-request-document', 'وثيقة مساندة (اختياري)').setInputFiles(file)
+  const response = await upload
+  const body = await response.json().catch(() => ({})) as unknown
+  if (!response.ok()) throw new ProductError('API_NON_2XX', `Leave document upload returned HTTP ${response.status()}.`, { status: response.status(), payload: body })
+  await page.getByText('مستند مرفوع', { exact: false }).waitFor({ state: 'visible' })
+  return { status: response.status(), json: body }
+}
+
+async function chooseLeavePerson(page: ActionPage, person: string, timeoutMs = 30_000) {
+  await choosePerson(page, person, 'p5-person-input', 'p5-person-option')
+  await page.waitForLoadState('networkidle', { timeout: timeoutMs })
+}
+
+export async function readSummary(page: ActionPage, input: { person?: string; asOf?: string } = {}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'readSummary', opts, async () => {
+    await page.getByTestId('p5-status').or(page.getByText('طلبات الإجازات', { exact: true })).first().waitFor({ state: 'visible' })
+    if (input.person) await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    if (input.asOf) await asOfInput(page).fill(input.asOf)
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    await page.getByTestId('p5-new-request').or(page.getByRole('button', { name: 'طلب إجازة جديد', exact: true })).first().waitFor({ state: 'visible' })
+    return {
+      requestRows: await page.getByTestId('p5-request-row').count().then(async (count) => count || page.locator('main table').first().locator('tbody tr').count()),
+      balanceRows: await page.locator('main table').nth(1).locator('tbody tr').count().catch(() => 0),
+    }
+  })
+}
+
+/** Read request rows for the selected person without returning their name or any row text. */
+export async function readRequests(page: ActionPage, input: { person?: string; asOf?: string } = {}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'readRequests', opts, async () => {
+    if (input.person) await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    if (input.asOf) await asOfInput(page).fill(input.asOf)
+    await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    const preferred = page.getByTestId('p5-request-row')
+    const rows = await preferred.count()
+      ? preferred
+      : page.locator('main table').first().locator('tbody tr')
+    return rows.evaluateAll(function (items) {
+      const result: { requestId: string; leaveType: string; dateRange: string; status: string }[] = []
+      for (const item of items) {
+        const requestId = item.getAttribute('data-row-key') ?? ''
+        if (!requestId) continue
+        const cells = item.querySelectorAll('td')
+        const rawStatus = cells[5]?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+        const status = rawStatus.includes('بانتظار الموافقة') ? 'requested'
+          : rawStatus.includes('معتمدة') ? 'approved'
+            : rawStatus.includes('مرفوضة') ? 'rejected'
+              : rawStatus.includes('ملغاة') ? 'cancelled' : 'unknown'
+        result.push({
+          requestId,
+          leaveType: cells[1]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          dateRange: cells[2]?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          status,
+        })
+      }
+      return result
+    })
+  })
+}
+
+/** Read the visible actions for one request without returning employee names or row text. */
+export async function inspectRequestActions(page: ActionPage, input: { person: string; requestId: string; asOf?: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'inspectRequestActions', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    if (input.asOf) {
+      await asOfInput(page).fill(input.asOf)
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const selected = await requestRow(page, { requestId: input.requestId }, opts.config?.timeoutMs)
+    const buttons = selected.row.getByRole('button')
+    const labels = (await buttons.allTextContents()).map((label) => label.replace(/\s+/g, ' ').trim()).filter(Boolean)
+    const status = await selected.row.getByText('معتمدة', { exact: true }).count()
+      ? 'approved'
+      : await selected.row.getByText('بانتظار الموافقة', { exact: true }).count()
+        ? 'requested'
+        : 'other'
+    const cancelControlCount = await buttons.filter({ hasText: /إلغاء|عكس|cancel|reverse/i }).count()
+    return { requestId: input.requestId, status, buttonLabels: labels, cancelControlCount }
+  })
+}
+
+export async function createRequest(page: ActionPage, input: {
+  person: string
+  leaveType: string
+  from: string
+  to?: string
+  contract?: string
+  document?: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'createRequest', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    await byTestIdOrText(page, 'p5-new-request', 'button', 'طلب إجازة جديد').click()
+    const dialog = leaveDialog(page, 'request')
+    await dialog.waitFor({ state: 'visible' })
+    const type = field(dialog, 'p5-leave-type', 'نوع الإجازة')
+    await type.waitFor({ state: 'visible' })
+    await type.selectOption({ label: input.leaveType })
+    await field(dialog, 'p5-from-date', 'من').fill(input.from)
+    await field(dialog, 'p5-to-date', 'إلى').fill(input.to ?? input.from)
+    const contract = field(dialog, 'p5-contract', 'العقد')
+    await contract.waitFor({ state: 'visible' })
+    if (input.contract) await contract.selectOption({ label: input.contract })
+    if (input.document) await uploadEvidence(page, input.document)
+    const response = await clickAndWaitForApi(byTestIdOrText(page, 'p5-submit-request', 'button', 'إرسال الطلب'), {
+      page, method: 'POST', urlPattern: /\/api\/leave-requests(?:\?|$)/,
+    })
+    const payload = response.json as LeaveRequestResponse
+    const requestId = payload.request?.id ?? payload.leave_request?.id ?? payload.id
+    if (!requestId) throw new HarnessError('AUTOMATION', 'P-5 create response did not include a request key for the UI decision step.')
+    return { status: response.status, requestId, from: input.from, to: input.to ?? input.from }
+  })
+}
+
+export async function approveRequest(page: ActionPage, input: {
+  person: string
+  requestId?: string
+  leaveType?: string
+  asOf?: string
+  conditionKind?: '' | 'hospitalised' | 'medical_committee'
+  note?: string
+  document?: string
+}, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'approveRequest', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    if (input.asOf) {
+      await asOfInput(page).fill(input.asOf)
+      await page.waitForLoadState('networkidle', { timeout: opts.config?.timeoutMs ?? 30_000 })
+    }
+    const selected = await requestRow(page, input, opts.config?.timeoutMs)
+    const { row, requestId } = selected
+    await row.getByTestId('p5-approve').or(row.getByRole('button', { name: 'اعتماد', exact: true })).first().click()
+    const dialog = leaveDialog(page, 'approve')
+    await dialog.waitFor({ state: 'visible' })
+    await field(dialog, 'p5-condition', 'الشرط الذي تدعمه الوثيقة').selectOption(input.conditionKind ?? '')
+    if (input.note) await field(dialog, 'p5-note', 'ملاحظة (اختياري)').fill(input.note)
+    if (input.document) {
+      const upload = page.waitForResponse((response) => response.request().method() === 'POST' && /\/api\/persons\/[^/]+\/documents/.test(new URL(response.url()).pathname), { timeout: 30_000 })
+      await field(dialog, 'p5-approval-document', 'وثيقة الشرط').setInputFiles(input.document)
+      const uploaded = await upload
+      const body = await uploaded.json().catch(() => ({}))
+      if (!uploaded.ok()) throw new ProductError('API_NON_2XX', `Leave approval document returned HTTP ${uploaded.status()}.`, { status: uploaded.status(), payload: body })
+      await dialog.getByText('مستند مرفوع', { exact: false }).waitFor({ state: 'visible' })
+    }
+    const result = await clickAndWaitForApi(byTestIdOrText(page, 'p5-confirm-approve', 'button', 'اعتماد الطلب'), {
+      page, method: 'POST', urlPattern: new RegExp(`/api/leave-requests/${requestId}/approve(?:\\?|$)`),
+    })
+    const payload = result.json as Record<string, unknown>
+    return {
+      status: result.status,
+      requestId,
+      tierApplied: Array.isArray(payload['tier_applied']) ? payload['tier_applied'] : [],
+      cappedAtBalance: typeof payload['capped_at_balance'] === 'boolean' ? payload['capped_at_balance'] : null,
+    }
+  })
+}
+
+export async function rejectRequest(page: ActionPage, input: { person: string; requestId?: string; leaveType?: string }, opts: ActionOptions = {}) {
+  return onScreen(page, 'P-5', 'rejectRequest', opts, async () => {
+    await chooseLeavePerson(page, input.person, opts.config?.timeoutMs)
+    const selected = await requestRow(page, input, opts.config?.timeoutMs)
+    const { row, requestId } = selected
+    const button = row.getByTestId('p5-reject').or(row.getByRole('button', { name: 'رفض', exact: true })).first()
+    const response = await clickAndWaitForApi(button, {
+      page, method: 'POST', urlPattern: new RegExp(`/api/leave-requests/${requestId}/reject(?:\\?|$)`),
+    })
+    return { status: response.status, requestId }
+  })
+}
+
+export const defaultDocumentFixture = () => path.join(loadConfig().worktree, 'tools/e2e/fixtures/photo.png')
