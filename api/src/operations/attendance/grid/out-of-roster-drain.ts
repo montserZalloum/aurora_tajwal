@@ -1,6 +1,7 @@
 import { REFRESH_CONSUMERS, markRefreshConsumed, outstandingRefreshPairs } from '../../rostering/index.js'
 import type { Tx } from '../../../platform/db/tx.js'
 import { publishAttendanceSheetChange } from '../records/sheet-change-hooks.js'
+import { createPayableService } from '../records.factories.js'
 
 /**
  * P3-T11c owns this file. See `queues/escalation.job.ts`'s header for why a throwing
@@ -76,6 +77,16 @@ export async function drainAttendanceOutOfRoster(tx: Tx): Promise<number> {
   )
   const afterById = new Map(after.map((row) => [row.id, row.out_of_roster]))
   const changed = targets.filter((row) => afterById.get(row.id) !== row.out_of_roster)
+  // The flag is an INPUT to `payable_seconds` (the §2.8 gate withholds an unaccepted
+  // out-of-roster day whole), so a moved flag leaves the stored payable stale until something
+  // recomputes it — and nothing else on a roster write does. Without this, a day imported
+  // before its roster existed kept `payable_seconds = 0` after the roster arrived, and every
+  // reader downstream (classification's `actual_seconds`, T-16's hours, the payslip) saw 0.
+  // Recomputed here, on the drain's own transaction (payable joins it), and before the
+  // classification consumer drains: hooks run in registration order and this module
+  // registers first.
+  const payable = createPayableService()
+  for (const row of changed) await payable.payable(row.id)
   for (const legalEntityId of [...new Set(changed.map((row) => row.legal_entity_id))]) {
     await publishAttendanceSheetChange({
       tx,

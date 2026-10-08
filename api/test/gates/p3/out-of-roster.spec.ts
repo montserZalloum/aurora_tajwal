@@ -1,7 +1,7 @@
 import type { AttendanceWriteResult, PersonMonthResponse } from '@tajwal/contracts'
 import type { Agent } from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { drainAttendanceOutOfRoster } from '../../../src/operations/attendance/index.js'
+import { createPayableService, drainAttendanceOutOfRoster } from '../../../src/operations/attendance/index.js'
 import { REFRESH_CONSUMERS, isOutOfRoster, outstandingRefreshPairs } from '../../../src/operations/rostering/index.js'
 import { inTransaction, withTransaction } from '../../../src/platform/db/tx.js'
 import { seedContractFixture, seedOrgFixture } from '../../fixtures/p1/index.js'
@@ -384,6 +384,48 @@ describe('out-of-roster (gate.md:62; PD-137/R-6, PD-150/R-20)', () => {
         await attendanceConsumerOutstanding(world.contractId),
         'a successful drain must mark the pair consumed, not leave it outstanding',
       ).toBe(false)
+    })
+
+    it('recomputes payable_seconds for every record whose flag it moved — both directions (T-16 showed 0.0 h for a day rostered after import)', async () => {
+      // A rule layer, so payable() has a subject to resolve rounding against.
+      await seedAttendanceRuleLayer()
+      const world = await seedCoveredWorld()
+      const readPayable = async (): Promise<number> => {
+        const { rows } = await ownerPool().query<{ payable_seconds: number }>(
+          'SELECT payable_seconds FROM attendance_record WHERE id = $1',
+          [world.record.id],
+        )
+        return rows[0]?.payable_seconds ?? -1
+      }
+      // Bring the stored value current for the covered day: the fixture writes 0 unasked.
+      await withTransaction(() => createPayableService().payable(world.record.id))
+      const coveredPayable = await readPayable()
+      expect(coveredPayable, 'precondition — a covered 8 h day pays something').toBeGreaterThan(0)
+
+      const { rows: original } = await ownerPool().query<{ day_kind: 'work'; seconds: number; shift_type_id: string | null }>(
+        `SELECT pd.day_kind, pd.seconds, pd.shift_type_id FROM pattern_day pd
+          WHERE pd.roster_pattern_id = $1 AND pd.date = $2::date`,
+        [world.patternId, world.changedDay],
+      )
+      expect(original).toHaveLength(1)
+
+      // work → rest: the unaccepted out-of-roster gate must zero the STORED value, not just the flag.
+      await flipDayToRest(world.patternId, world.changedDay)
+      await withTransaction((tx) => drainAttendanceOutOfRoster(tx))
+      expect(await readOutOfRoster(world.record.id)).toBe(true)
+      expect(await readPayable(), 'withheld whole once the day left the roster').toBe(0)
+
+      // rest → work: the case the owner hit — the roster arrives after the import, the flag
+      // clears, and the payable must come back without anyone touching the record.
+      await seedPatternDays(world.patternId, [{
+        date: world.changedDay,
+        day_kind: original[0]!.day_kind,
+        seconds: original[0]!.seconds,
+        shift_type_id: original[0]!.shift_type_id,
+      }])
+      await withTransaction((tx) => drainAttendanceOutOfRoster(tx))
+      expect(await readOutOfRoster(world.record.id)).toBe(false)
+      expect(await readPayable(), 'released back to the covered value by the drain alone').toBe(coveredPayable)
     })
 
     it('a rolled-back drain leaves the pair outstanding and the cached flag untouched, for the next attempt', async () => {

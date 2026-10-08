@@ -672,8 +672,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <span title="الحضور حتى حد الروستر — هي التي يُحتسب عليها الراتب">أساسي مستحق {secondsCell(row.totals.basic)}</span>
                       <span title="ساعات زائدة عن الروستر فُوِّضت — تُدفع كإضافي">إض. مفوَّض {secondsCell(row.totals.ot_authorised)}</span>
                       <span title="حضور زائد عن الروستر مسجَّل فقط — لا يُدفع إلا بعد تفويضه">إض. غ.مفوَّض {secondsCell(row.totals.ot_unauthorised)}</span>
-                      <span>راحة {secondsCell(row.totals.rest)}</span>
-                      <span>عطلة {secondsCell(row.totals.holiday)}</span>
+                      <span title="ساعات حضور وقعت في يوم راحة حسب الروستر — تُدفع بمضاعف يوم الراحة">عمل يوم راحة {secondsCell(row.totals.rest)}</span>
+                      <span title="ساعات حضور وقعت في عطلة رسمية — تُدفع بمضاعف العطلة">عمل في عطلة {secondsCell(row.totals.holiday)}</span>
                     </div>
                   </div>
                 </div>
@@ -758,8 +758,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Field label={<span className="inline-flex items-center gap-1">الساعات الأساسية المستحقة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.basic)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">إضافي مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="يُدفع كإضافي">{secondsCell(monthData.totals.ot_authorised)}</Field>
               <Field label={<span className="inline-flex items-center gap-1">إضافي غير مفوَّض <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="حضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه">{secondsCell(monthData.totals.ot_unauthorised)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">راحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.rest)}</Field>
-              <Field label={<span className="inline-flex items-center gap-1">عطلة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>}>{secondsCell(monthData.totals.holiday)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">ساعات عمل يوم الراحة <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="حضور في يوم راحة حسب الروستر — ليس عدد أيام الراحة">{secondsCell(monthData.totals.rest)}</Field>
+              <Field label={<span className="inline-flex items-center gap-1">ساعات عمل العطلة الرسمية <ClassificationBucketCaveatBadge coverage={monthData.classification_coverage} /></span>} hint="حضور في عطلة رسمية — ليس عدد أيام العطل">{secondsCell(monthData.totals.holiday)}</Field>
             </div>
             <AttendanceSummaryRow summary={monthData.attendance} />
           </Card>
