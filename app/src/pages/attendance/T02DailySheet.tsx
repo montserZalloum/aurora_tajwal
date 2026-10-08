@@ -45,6 +45,7 @@ import {
 } from '../../api/approval-routing'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ApprovalPath } from '../../ui/ApprovalPath'
+import { UnstaffedClientStationWarning } from '../../ui/UnstaffedClientStationWarning'
 import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
 import type { ApiError } from '../../api/client'
@@ -832,6 +833,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {canReadApprovalChains && <Link className="mt-2 inline-flex min-h-[44px] items-center font-semibold underline" to="/admin/approval-chains">إعداد سلسلة الاعتماد</Link>}
         </Callout>
       )}
+      {approval && approval.state !== 'completed' && (
+        <UnstaffedClientStationWarning
+          stations={approval.chain_stations}
+          unstaffedStationIds={approval.unstaffed_client_station_ids}
+          testId={TESTIDS.t2.unstaffedClientStationWarning}
+        />
+      )}
       {sheetLocked && !returnedToPreparer && approval?.state === 'completed' && (
         <Callout tone="emerald" title="اكتمل اعتماد الكشف" className="shrink-0" data-testid={TESTIDS.t2.completedApproval}>
           اعتمد العميل كشف الدوام نهائياً. بيانات الحضور نهائية وغير قابلة للتعديل.
@@ -1111,6 +1119,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <p className="mb-3 text-sm text-slate-600">
           لا يُرسل الكشف حتى تكتمل جاهزية الحضور. بعد اعتماد العميل النهائي تصبح بيانات الحضور نهائية وغير قابلة للتعديل.
         </p>
+        {approval && (
+          <UnstaffedClientStationWarning
+            stations={approval.chain_stations}
+            unstaffedStationIds={approval.unstaffed_client_station_ids}
+            testId={TESTIDS.t2.signUnstaffedClientStationWarning}
+          />
+        )}
         <Callout tone="emerald" title="ملخص الكشف الجاهز للاعتماد">
           <div className="grid grid-cols-2 gap-1 num text-[11px] pt-1">
             <span>القسم: <strong>{departmentName}</strong></span>

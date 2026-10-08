@@ -291,6 +291,8 @@ export const dailySheetApprovalResponseSchema = z.strictObject({
   chain_status: z.enum(['available', 'missing']),
   chain_id: id.nullable(),
   chain_stations: z.array(approvalPathStationSchema),
+  /** Client-rep stations with no eligible linked external holder for this sheet's scope. */
+  unstaffed_client_station_ids: z.array(id).optional(),
   current_station_id: id.nullable(),
   /** Station in the active head group at which this caller is eligible to act. */
   action_station_id: id.nullable(),
@@ -401,6 +403,7 @@ export const approvalDayPathResponseSchema = z.strictObject({
     current_station_id: id.nullable(),
     current_station_since: instantString.nullable(),
     chain_stations: z.array(approvalPathStationSchema),
+    unstaffed_client_station_ids: z.array(id).optional(),
     path: z.array(approvalPathStepSchema),
     change_events: z.array(dailySheetChangeEventSchema),
   }).nullable(),

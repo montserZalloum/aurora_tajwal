@@ -48,6 +48,9 @@ import { dailySheetApprovalNotificationLink } from './notification-links.js'
 import { loadDailySheetSnapshot, loadDailySheetSnapshots, type SheetSnapshotRow } from './sheet-fingerprint.js'
 import { carryReturnedHolderEdits } from './change-event-handoff.js'
 import { assertDailySheetReady } from '../../operations/attendance/index.js'
+import { recipientsForRoleWithinScope, unstaffedClientRepStationIds } from './recipient-eligibility.js'
+
+export { recipientsForRoleWithinScope } from './recipient-eligibility.js'
 
 function changeSnapshot(row: SheetSnapshotRow | null): DailySheetChangeSnapshot | null {
   if (!row) return null
@@ -348,42 +351,6 @@ export async function assertStationAuthorization(
  * Sheet rejection and station escalation notifications are written in the same
  * transaction as their instance event; the router pushes over SSE after commit.
  */
-/** Every active user holding `roleId` with a data scope covering `scope` — spec §2.2's
- *  pool. Shared by sheet rejection and escalation so notifications reach the same
- *  in-scope station holders. */
-export async function recipientsForRoleWithinScope(
-  tx: Tx,
-  roleId: string,
-  scope: { departmentId: string | null; siteId: string; clientId: string; legalEntityId: string },
-  realm?: 'staff' | 'external',
-): Promise<string[]> {
-  const day = today()
-  const { rows } = await tx.query<{ user_account_id: string }>(
-    `SELECT DISTINCT ur.user_account_id
-       FROM user_role ur
-       JOIN data_scope ds ON ds.user_account_id = ur.user_account_id
-      JOIN user_account ua ON ua.id = ur.user_account_id
-      LEFT JOIN external_user_link l ON l.user_account_id = ua.id
-      WHERE ur.role_id = $1 AND ur.withdrawn_at IS NULL
-        AND ua.status = 'active' AND ua.is_system = false
-        AND ($8::text IS NULL OR ua.realm = $8)
-        AND ur.valid_from <= $2 AND (ur.valid_to IS NULL OR $2 < ur.valid_to)
-        AND ds.withdrawn_at IS NULL AND ds.valid_from <= $2 AND (ds.valid_to IS NULL OR $2 < ds.valid_to)
-        -- The daily suspension job may not have run yet. An external link whose
-        -- Amman due date has passed is already ineligible for a new notice.
-        AND (ua.realm <> 'external' OR (l.client_id = $5 AND l.offboarded_at IS NULL
-          AND (l.reverify_due_at IS NULL OR l.reverify_due_at >= $7::timestamptz)))
-        AND (
-          (ds.scope_kind = 'department' AND ds.scope_ref = $3)
-          OR (ds.scope_kind = 'site' AND ds.scope_ref = $4)
-          OR (ds.scope_kind = 'client' AND ds.scope_ref = $5)
-          OR (ds.scope_kind = 'legal_entity' AND ds.scope_ref = $6)
-        )`,
-    [roleId, day, scope.departmentId, scope.siteId, scope.clientId, scope.legalEntityId, businessDateStart(day), realm ?? null],
-  )
-  return rows.map((r) => r.user_account_id)
-}
-
 async function notifyApprovalArrival(
   tx: Tx,
   sheet: DailySheetContext,
@@ -2086,6 +2053,19 @@ export function createPgApprovalService(): ApprovalService {
           contract_exempt:
             exemptVerdicts.get(segmentKey(row.employment_contract_id, sheet.sheet_date))?.exempt ?? false,
         }))
+        const unstaffedClientStations = await unstaffedClientRepStationIds(
+          tx,
+          chainStations.map((station) => ({ stationId: station.station_id, role_id: station.role_id, station_kind: station.station_kind })),
+          {
+            kind: 'sheet',
+            value: {
+              departmentId: sheet.department_id,
+              siteId: sheet.site_id,
+              clientId: sheet.client_id,
+              legalEntityId: sheet.legal_entity_id,
+            },
+          },
+        )
         return {
           daily_sheet_id: sheet.id,
           legal_entity_id: sheet.legal_entity_id,
@@ -2103,6 +2083,7 @@ export function createPgApprovalService(): ApprovalService {
           chain_status: instance?.state === 'superseded' ? 'missing' : instance || chainStations.length > 0 ? 'available' : 'missing',
           chain_id: instance?.chain_id ?? (chainStations.length > 0 ? stations[0]?.chain_id ?? null : null),
           chain_stations: chainStations,
+          unstaffed_client_station_ids: unstaffedClientStations,
           current_station_id: instance?.current_station_id ?? null,
           action_station_id: actionStation?.id ?? null,
           current_station_since: instance?.current_station_since?.toISOString() ?? null,
@@ -2599,6 +2580,7 @@ export async function readApprovalDayPath(
       current_station_id: detail.current_station_id,
       current_station_since: detail.current_station_since,
       chain_stations: detail.chain_stations,
+      unstaffed_client_station_ids: detail.unstaffed_client_station_ids,
       path: detail.path,
       change_events: detail.change_events,
     },

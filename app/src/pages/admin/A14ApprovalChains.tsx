@@ -308,6 +308,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                             </div>
                           </div>
                           <p className="mt-2 text-xs text-slate-600">من {role?.name_ar ?? 'هذه المحطة'}: {next.length ? next.join(' · ') : 'لا توجد محطة تالية'}</p>
+                          {station.station_kind === 'client_rep' && selectedVersion.unstaffed_client_station_ids?.includes(station.id) && (
+                            <p data-testid={TESTIDS.a14.unstaffedClientRepStationWarning} className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                              لا يوجد حساب نشط ومرتبط لممثل العميل وله نطاق بيانات يسمح له بالاعتماد لدى هذا العميل.
+                            </p>
+                          )}
                         </li>
                       )
                     })}

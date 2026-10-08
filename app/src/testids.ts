@@ -344,6 +344,8 @@ export const TESTIDS = {
     approvalPath: 't2-approval-path', completedApproval: 't2-completed-approval', changes: 't2-changes', changesToggle: 't2-changes-toggle', unsignedDays: 't2-unsigned-days', route: 't2-route',
     readinessPanel: 't2-readiness', readinessBlocker: 't2-readiness-blocker', readinessLink: 't2-readiness-link', readinessReason: 't2-readiness-reason',
     routeDestination: 't2-route-destination-1', routeDestinationNext: 't2-route-destination-2',
+    unstaffedClientStationWarning: 't2-unstaffed-client-station-warning',
+    signUnstaffedClientStationWarning: 't2-sign-unstaffed-client-station-warning',
   },
   /**
    * T-9 «الكشف الموقّع» — the signed-sheet print. The block was screen-local (T09SignedSheet.tsx)
@@ -389,6 +391,7 @@ export const TESTIDS = {
     // `editHours` is the separate R8 adjustment action; attendance clocks are edited as segments.
     editSegmentIn: 't16-edit-segment-in', editSegmentOut: 't16-edit-segment-out',
     editSegments: 't16-edit-segments', editExempt: 't16-exempt',
+    unstaffedClientStationWarning: 't16-unstaffed-client-station-warning',
   },
   c1: {
     date: 'c1-date', department: 'c1-department', batch: 'c1-batch', sheet: 'c1-sheet', row: 'c1-row', path: 'c1-approval-path',
@@ -415,6 +418,7 @@ export const TESTIDS = {
     moveUp: 'a14-move-up', moveDown: 'a14-move-down', remove: 'a14-remove', kind: 'a14-kind', role: 'a14-role',
     required: 'a14-required', mode: 'a14-mode', sla: 'a14-sla', escalation: 'a14-escalation', preview: 'a14-preview',
     add: 'a14-add', coverageRow: 'a14-coverage-row',
+    unstaffedClientRepStationWarning: 'a14-unstaffed-client-rep-station-warning',
   },
   t4: {
     personSearch: 't4-person-search', personSearchInput: 't4-person-search-input', personSearchOption: 't4-person-search-option',

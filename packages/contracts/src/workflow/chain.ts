@@ -52,6 +52,8 @@ export const approvalChainWithStationsSchema = z.strictObject({
   ...approvalChainRowSchema.shape,
   stations: z.array(approvalStationRowSchema),
   warnings: z.array(z.enum(['single_person_chain'])),
+  /** Configured client-rep stations with no active linked external holder for this client. */
+  unstaffed_client_station_ids: z.array(id).optional(),
 })
 export type ApprovalChainWithStations = z.infer<typeof approvalChainWithStationsSchema>
 

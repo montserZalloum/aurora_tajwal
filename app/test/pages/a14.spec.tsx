@@ -33,6 +33,7 @@ const CLIENT_ROLE = '01ROLE0000000000000P5A16'
 const CHAIN_ID_1 = '01CHAIN0000000000000P5A14'
 const CHAIN_ID_2 = '01CHAIN0000000000000P5A15'
 const NEW_CHAIN_ID = '01CHAIN0000000000000P5A16'
+const CLIENT_REP_STATION_ID = '01STATION0000000000P53A14'
 
 const roleRows = [
   { id: PREPARER_ROLE, name_ar: 'المُعِدّ', realm: 'staff' as const },
@@ -109,7 +110,7 @@ const me = {
 
 type Call = { method: string; url: string; path: string; body?: unknown }
 
-function installMock(permissions = me.permissions, fieldErrors = false) {
+function installMock(permissions = me.permissions, fieldErrors = false, unstaffedClientStationIds: string[] = []) {
   const calls: Call[] = []
   const validationFailures: Call[] = []
   let created: ApprovalChainWithStations | null = null
@@ -148,7 +149,11 @@ function installMock(permissions = me.permissions, fieldErrors = false) {
     else if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains/preview') response = approvalChainPreviewResponseSchema.parse({ warnings: ['single_person_chain'] })
     else if (method === 'GET' && parsedUrl.pathname === '/api/approval-chains') {
       const result = parsedUrl.searchParams.get('scope_ref') === CLIENT_ID ? [...CHAIN_VERSIONS, ...(created ? [created] : [])] : created ? [created] : []
-      response = approvalChainsResponseSchema.parse({ rows: result, total_row_count: result.length, totals: {} })
+      const flaggedResult = result.map((row) => ({
+        ...row,
+        unstaffed_client_station_ids: row.id === CHAIN_ID_2 ? unstaffedClientStationIds : [],
+      }))
+      response = approvalChainsResponseSchema.parse({ rows: flaggedResult, total_row_count: flaggedResult.length, totals: {} })
     } else if (method === 'POST' && parsedUrl.pathname === '/api/approval-chains' && fieldErrors) {
       status = 422
       response = { code: 'ValidationFailed', message_ar: 'راجع الحقول المطلوبة', message_en: 'invalid fields', details: { fields: [{ path: 'name_ar', message_ar: 'أدخل اسماً عربياً' }] } }
@@ -228,6 +233,7 @@ describe('A-14 client chain editor', () => {
     await waitFor(() => expect(screen.getAllByTestId(TESTIDS.a14.version)).toHaveLength(2))
     expect(screen.getByText(/من المُعِدّ: المشرف/)).toBeTruthy()
     expect(screen.getByText('تنبيه: شخص واحد مؤهل للمسار كله')).toBeTruthy()
+    expect(screen.queryByTestId(TESTIDS.a14.unstaffedClientRepStationWarning)).toBeNull()
     fireEvent.click(screen.getByTestId(TESTIDS.a14.editLive))
     const editor = screen.getByTestId(TESTIDS.a14.dialog)
     await within(editor).findByText('تنبيه: شخص واحد مؤهل للمسار كله')
@@ -240,6 +246,18 @@ describe('A-14 client chain editor', () => {
     expect(screen.getByTestId(TESTIDS.a14.versions).textContent).not.toContain('2026-01-01')
     expect(mock.calls.some((call) => call.method === 'GET' && call.path.startsWith('/api/approvals/stats'))).toBe(true)
     expect(mock.calls.some((call) => call.method === 'GET' && call.path.includes(`scope_ref=${CLIENT_ID}`))).toBe(true)
+    expect(mock.validationFailures).toHaveLength(0)
+  })
+
+  it('shows an advisory on an unstaffed client-rep station without disabling chain actions', async () => {
+    const mock = installMock(me.permissions, false, [CLIENT_REP_STATION_ID])
+    mount()
+    await screen.findByText('عميل بلا سلسلة')
+    await chooseClient('عميل لديه إصدارات')
+
+    const warning = await screen.findByTestId(TESTIDS.a14.unstaffedClientRepStationWarning)
+    expect(warning.textContent).toContain('ممثل العميل')
+    expect((screen.getByTestId(TESTIDS.a14.fork) as HTMLButtonElement).disabled).toBe(false)
     expect(mock.validationFailures).toHaveLength(0)
   })
 
