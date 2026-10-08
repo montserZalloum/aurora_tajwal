@@ -1,0 +1,11 @@
+  current_database  | migration_count | max_migration 
+--------------------+-----------------+---------------
+ tajwal_qa_e2e_r04d |             176 |          1159
+(1 row)
+
+ version |            name            |          applied_at           
+---------+----------------------------+-------------------------------
+ 1158    | 1158_pay_model_error_halts | 2026-10-04 18:00:09.403872+00
+ 1159    | 1159_price_list_all_grades | 2026-10-04 18:00:09.410482+00
+(2 rows)
+

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04", "clientCount" : 1, "commercialContractCount" : 1, "siteCount" : 1, "departmentCount" : 1, "jobTitleCount" : 1, "priceListCount" : 1, "priceItemCount" : 1, "appliedProfileCode" : "PHOSPHATE-VCMYFR", "appliedRuleSetStatus" : "draft", "julyHolidayRows" : 0}

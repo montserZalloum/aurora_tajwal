@@ -1,0 +1,1 @@
+{"buildCommit" : "b3abd7b17180082ec1988a64c944ee012d85e735", "alias" : "E18", "readers" : [{"reader" : "Karaj", "status" : "open", "quarantinedPunches" : 9}, {"reader" : "Restaurant", "status" : "mapped", "quarantinedPunches" : 43}]}

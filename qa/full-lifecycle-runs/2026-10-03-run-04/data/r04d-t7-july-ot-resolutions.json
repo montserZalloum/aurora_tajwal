@@ -1,0 +1,347 @@
+{
+  "database": "tajwal_qa_e2e_r04d",
+  "actor": "U-112",
+  "ownerRole": "department_head",
+  "resolutionRule": "T-7 confirmed 41 items as unauthorised overtime (unpaid); the source-supported E03 item stays open because no A-17 authorization could be created under an owning role.",
+  "julyOpenItemCount": 42,
+  "candidateCount": 41,
+  "preservedSourceItem": {
+    "id": "01M442XP785KD92GX8WE15317A",
+    "alias": "QA-E03",
+    "date": "2026-07-25",
+    "reason": "retained synthetic QA source authorizes up to 6.25h; A-17 setup lacked an owner-permitted reason code"
+  },
+  "resolvedCount": 41,
+  "residualJulyCount": 1,
+  "stopped": null,
+  "reviewed": [
+    {
+      "id": "01M442XRY5A59S15MBYC3HMHB8",
+      "date": "2026-07-21",
+      "alias": "QA-E04",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XRY5BKDHP044Z42Q766C",
+      "date": "2026-07-12",
+      "alias": "QA-E04",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XRY5JANPBJ1074AJPJT8",
+      "date": "2026-07-25",
+      "alias": "QA-E04",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XRY5RQWV3HVS7CAASF4C",
+      "date": "2026-07-24",
+      "alias": "QA-E04",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XRY5X2CQ6A3TGZQS4PJN",
+      "date": "2026-07-20",
+      "alias": "QA-E04",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XRY5XTECG4VPB7Z6S0SV",
+      "date": "2026-07-26",
+      "alias": "QA-E04",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XP77907JYNJAYB865AT9",
+      "date": "2026-07-12",
+      "alias": "QA-E03",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XP77DCQ7ZJ20J1XK7XBK",
+      "date": "2026-07-23",
+      "alias": "QA-E03",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XP77QSPBF3YRH4H6B6MW",
+      "date": "2026-07-08",
+      "alias": "QA-E03",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XP77W2Q557RZ04QVR2CD",
+      "date": "2026-07-22",
+      "alias": "QA-E03",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XP77W3YMXBR7X8EQKSHQ",
+      "date": "2026-07-24",
+      "alias": "QA-E03",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XP78GE9QVA57AYCDCBQ1",
+      "date": "2026-07-26",
+      "alias": "QA-E03",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJ263BMM95DSWAN1G5",
+      "date": "2026-07-02",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJ4G8VJ5MH0NJ5TSTJ",
+      "date": "2026-07-18",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJ5HPFZ0H2KES96VSE",
+      "date": "2026-07-12",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJ62GXCHR2PHXE925G",
+      "date": "2026-07-27",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJ798HW9FPBB0BZYVV",
+      "date": "2026-07-26",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJ9E0EVZ7WEZHSYZ7A",
+      "date": "2026-07-14",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJC1T62VSEEQ1FQ1X4",
+      "date": "2026-07-31",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJF9TJCN070QZZYXSM",
+      "date": "2026-07-15",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJJ9MZDYFPAHGGQKHC",
+      "date": "2026-07-28",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJMDRGWF9M3CKVDT9G",
+      "date": "2026-07-16",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJQ704VT5PMVPNZNMN",
+      "date": "2026-07-17",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJV47CPAJHQCF7GSNW",
+      "date": "2026-07-30",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJWA9BQQ6DNRXZ21WQ",
+      "date": "2026-07-05",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJWN5D4SQQV12D1DY9",
+      "date": "2026-07-13",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XHTJZ8BCYV7M4BTS17PS",
+      "date": "2026-07-03",
+      "alias": "QA-E02",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERC05HTE83RJVNN6WV9",
+      "date": "2026-07-24",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERC0MG71HMY5HJ5Q615",
+      "date": "2026-07-21",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERC91MH2E3SQHMYTAMR",
+      "date": "2026-07-22",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERC9TMNTS9ATNNDQ0QF",
+      "date": "2026-07-09",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCECS6B8C16NJYHFZH",
+      "date": "2026-07-07",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCJ0BQV74D5V5MVJ5K",
+      "date": "2026-07-11",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCJG93A85VTR701W0D",
+      "date": "2026-07-06",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCMBH2ARDM5P4JYWK4",
+      "date": "2026-07-25",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCSE09Q70WVEMGTD4S",
+      "date": "2026-07-19",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCT38BNDT57T8VSSRX",
+      "date": "2026-07-05",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCVCQKBCJZZFADXADV",
+      "date": "2026-07-10",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCZHTF3AB32RRVDXBW",
+      "date": "2026-07-20",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCZRHHDEBNPAPX2Y7T",
+      "date": "2026-07-08",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    },
+    {
+      "id": "01M442XERCZZ1HCDC1Q6TVDNAP",
+      "date": "2026-07-23",
+      "alias": "QA-E01",
+      "resolution": "accepted_unauthorised",
+      "status": 201,
+      "outcome": "resolved-via-T7"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+Pager usage is off.
+         kind          |  status  | entry_date | row_count 
+-----------------------+----------+------------+-----------
+ unauthorised_overtime | resolved | 2026-07-01 |         1
+ unauthorised_overtime | resolved | 2026-07-02 |         1
+ unauthorised_overtime | resolved | 2026-07-03 |         1
+ unauthorised_overtime | resolved | 2026-07-05 |         2
+ unauthorised_overtime | resolved | 2026-07-06 |         1
+ unauthorised_overtime | resolved | 2026-07-07 |         1
+ unauthorised_overtime | resolved | 2026-07-08 |         2
+ unauthorised_overtime | resolved | 2026-07-09 |         1
+ unauthorised_overtime | resolved | 2026-07-10 |         1
+ unauthorised_overtime | resolved | 2026-07-11 |         1
+ unauthorised_overtime | resolved | 2026-07-12 |         3
+ unauthorised_overtime | resolved | 2026-07-13 |         1
+ unauthorised_overtime | resolved | 2026-07-14 |         1
+ unauthorised_overtime | resolved | 2026-07-15 |         1
+ unauthorised_overtime | resolved | 2026-07-16 |         1
+ unauthorised_overtime | resolved | 2026-07-17 |         1
+ unauthorised_overtime | resolved | 2026-07-18 |         1
+ unauthorised_overtime | resolved | 2026-07-19 |         1
+ unauthorised_overtime | resolved | 2026-07-20 |         2
+ unauthorised_overtime | resolved | 2026-07-21 |         2
+ unauthorised_overtime | resolved | 2026-07-22 |         2
+ unauthorised_overtime | resolved | 2026-07-23 |         2
+ unauthorised_overtime | resolved | 2026-07-24 |         3
+ unauthorised_overtime | resolved | 2026-07-25 |         3
+ unauthorised_overtime | resolved | 2026-07-26 |         3
+ unauthorised_overtime | resolved | 2026-07-27 |         1
+ unauthorised_overtime | resolved | 2026-07-28 |         1
+ unauthorised_overtime | resolved | 2026-07-30 |         1
+ unauthorised_overtime | resolved | 2026-07-31 |         1
+(29 rows)
+
+         kind          | status | entry_date | row_count 
+-----------------------+--------+------------+-----------
+ unauthorised_overtime | open   | 2026-08-01 |         1
+(1 row)
+

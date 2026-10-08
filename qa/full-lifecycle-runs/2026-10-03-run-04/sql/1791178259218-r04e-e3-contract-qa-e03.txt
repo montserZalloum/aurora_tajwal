@@ -1,0 +1,1 @@
+{"id" : "01M41G1C53W2YAJCWCXG29ECZX", "effectiveFrom" : "2026-07-01", "workPackageId" : null}

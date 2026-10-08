@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/payroll/P11Close.tsx, api/src/money/payroll/close/periods.service.ts, api/db/seed/p6/close-policies.ts -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إقفال فترة أيلول · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="21">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 21</span><h1>إقفال فترة أيلول</h1><p class="goal">اقترح الإقفال بحساب الرواتب وخليه يعتمد من حساب الموارد البشرية.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-104 — محاسب رواتب؛ ثم U-133 — الموارد البشرية</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «إقفال الفترة»<small>الرواتب والصرف ← الصرف والإقفال ← «إقفال الفترة»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 21 — إقفال الراتب. ادخل بحساب U-104 — محاسب رواتب؛ ثم U-133 — الموارد البشرية.</p><p>افتح شاشة «إقفال الفترة»: الرواتب والصرف ← الصرف والإقفال ← إقفال الفترة. بعد اقتراح الإقفال، بدّل إلى U-133 للاعتماد.</p><p class="account-switch">بعد الاقتراح، غيّر للحساب U-133 — الموارد البشرية للاعتماد؛ فصل الاقتراح عن الاعتماد يحفظ مراجعة شخصين.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> شاشة «إقفال الفترة» تعرض حالة الإقفال وبنود الجاهزية.</li><li><b>ليش دخلنا عليها؟</b> دخلنا نقترح الإقفال ونعتمده بهويتين.</li><li><b>شو رح نعمل فيها؟</b> اختَر خلية القسم والشهر، راجع القائمة، ثم اقترح واعتمد.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> بعد الاعتماد تظهر حالة «مقفل» ونسخة صرف مجمدة.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>الإقفال يحفظ لقطة الرواتب المعتمدة؛ الاقتراح والاعتماد من شخصين مختلفين.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>إقفال الفترة يثبت لقطة الشهر ويجمد نسخة الصرف بعد اعتماد شخص مختلف عن صاحب الاقتراح.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>اختَر الخلية «قسم التشغيل التدريبي / موقع وادي النور التدريبي — 2026-09». لازم تشغيل أيلول مكتمل وما في بنود حاجبة. ممكن تظهر بطاقة «التأخير عن اليوم المستهدف» باللون الأحمر؛ هي تنبيه إن التاريخ المستهدف فات، مش بند حاجب.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>القسم / الموقع / الشهر</th><td>قسم التشغيل التدريبي / موقع وادي النور التدريبي — 2026-09</td></tr><tr><th>المقترح</th><td>U-104 · محاسب رواتب</td></tr><tr><th>المعتمد</th><td>U-133 · الموارد البشرية</td></tr><tr><th>الحالات</th><td>مفتوح ← مقترح للإقفال ← مقفل</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>بحساب U-104 افتح شاشة «إقفال الفترة» واختَر «قسم التشغيل التدريبي / موقع وادي النور التدريبي — 2026-09». راجع بطاقة <strong class="ui" data-source="app/src/pages/payroll/P11Close.tsx">قائمة التحقق قبل الاقتراح</strong>.</li><li>اضغط <strong class="ui" data-source="app/src/pages/payroll/P11Close.tsx">اقتراح الإقفال</strong>. لازم تصير الحالة «مقترح للإقفال».</li><li>سجّل خروج وغيّر للحساب U-133 — الموارد البشرية؛ سياسة الإقفال تحدد الموارد البشرية للاعتماد، ولا يجوز نفس المستخدم يقترح ويعتمد.</li><li>افتح نفس الخلية واضغط <strong class="ui" data-source="app/src/pages/payroll/P11Close.tsx">اعتماد الإقفال</strong>. الحالة تصير «مقفل» وتظهر نسخة الصرف المجمّدة.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>الحالة تمشي «مفتوح» ← «مقترح للإقفال» ← «مقفل».</li><li>نسخة الصرف تتجمد مع لقطة أيلول.</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>الإقفال يحفظ نتيجة الفترة بعد مراجعتها ويمنع تغيير النسخة المعتمدة مباشرة.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>الدفع البنكي والتسوية وملف التحويل خارج الدورة؛ ما في خطوات إلها هون.</p></section>
+  
+  <section class="q next"><h2>التالي</h2><p>الدرس 22: ملخّص الرحلة المختصر.</p></section>
+</main>
+</body></html>

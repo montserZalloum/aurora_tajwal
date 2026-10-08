@@ -1,0 +1,13 @@
+DB guard OK: database=tajwal_qa_e2e_r04e API_PORT=3400 APP_PORT=4573
+  current_database  | migration_count | max_migration 
+--------------------+-----------------+---------------
+ tajwal_qa_e2e_r04e |             177 | 1159
+(1 row)
+
+ version |                 name                 |          applied_at           
+---------+--------------------------------------+-------------------------------
+ 1157    | 1157_remove_legacy_attendance_fields | 2026-10-05 05:16:10.715739+00
+ 1158    | 1158_pay_model_error_halts           | 2026-10-05 05:16:10.740281+00
+ 1159    | 1159_price_list_all_grades           | 2026-10-05 05:16:10.750058+00
+(3 rows)
+

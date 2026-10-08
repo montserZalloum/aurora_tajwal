@@ -1,0 +1,32 @@
+{
+  "build_commit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "migrated_to_head": true,
+  "databases": {
+    "tajwal_qa_pfr_a": {
+      "applied_versions": [
+        1157,
+        1158,
+        1159,
+        1160,
+        1180,
+        1185,
+        1186,
+        1187
+      ],
+      "max_version": 1187
+    },
+    "tajwal_qa_pfr_b": {
+      "applied_versions": [
+        1157,
+        1158,
+        1159,
+        1160,
+        1180,
+        1185,
+        1186,
+        1187
+      ],
+      "max_version": 1187
+    }
+  }
+}

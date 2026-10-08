@@ -1,0 +1,16 @@
+{
+  "actor": "U-104",
+  "role": "payroll_accountant",
+  "action": "already-present",
+  "httpStatus": null,
+  "requestedName": "QA-R03-PHOSPHATE-SHIFTS",
+  "profileCode": "PHOSPHATE-VCMYFR",
+  "readback": {
+    "database": "tajwal_qa_e2e_r04",
+    "profileCode": "PHOSPHATE-VCMYFR",
+    "profileId": "01M41DVZ21Z9B4WTNMYBR1VRRM",
+    "profileName": "QA-R03-PHOSPHATE-SHIFTS",
+    "ruleSetId": "01M41DVZ21B37GG2R72KA1QAN0",
+    "ruleSetStatus": "draft"
+  }
+}

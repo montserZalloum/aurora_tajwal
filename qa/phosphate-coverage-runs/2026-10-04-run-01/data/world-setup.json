@@ -1,0 +1,337 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "businessWrites": "@tajwal/e2e/actions only",
+  "actors": {
+    "admin": "U-152",
+    "projectManager": "U-140",
+    "hr": "U-133"
+  },
+  "site": "PH-001",
+  "department": "PHOSPHATE",
+  "scopeWorkaround": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run.",
+  "cycles": [
+    "B1",
+    "B2",
+    "B3",
+    "A1",
+    "M",
+    "F",
+    "T",
+    "KK",
+    "MM"
+  ],
+  "patterns": [
+    "B1-2026-07",
+    "B2-2026-07",
+    "B3-2026-07",
+    "A1-2026-07",
+    "M-2026-07",
+    "F-2026-07",
+    "T-2026-07",
+    "KK-2026-07",
+    "MM-2026-07"
+  ],
+  "leaveTypes": [
+    "ANNUAL",
+    "SICK"
+  ],
+  "stages": [
+    {
+      "stage": "A-1 client",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-1 commercial contract",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-2 site",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-2 department",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-13 scope U-140/legal_entity",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-140/site",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-121/legal_entity",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-121/site",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-112/legal_entity",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-112/department",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-133/legal_entity",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-133/site",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-104/legal_entity",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-104/site",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-13 scope U-171/client",
+      "actor": "U-152/admin",
+      "status": "already-present",
+      "note": "WORKAROUND: p0 seed has no data_scope rows; grant minimal PHOSPHATE scope for this July coverage run."
+    },
+    {
+      "stage": "A-5 job title PH-JT-01",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-02",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-03",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-04",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-05",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-06",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-07",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-08",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title PH-JT-09",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-6 bank PH-BANK-HOUSING",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-6 bank PH-BANK-ARABI",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-6 bank PH-BANK-ARABIC",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-7 annual leave type",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-7 sick leave type",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-1 shift DY",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-1 shift NG",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-1 shift HM",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-1 shift HP",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-1 shift D8",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle B1",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle B2",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle B3",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle A1",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle M",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle F",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle T",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle KK",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 cycle MM",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern B1-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern B2-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern B3-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern A1-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern M-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern F-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern T-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern KK-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "R-2 July pattern MM-2026-07",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-15 device Restaurant",
+      "actor": "U-140/project_manager",
+      "status": 201
+    },
+    {
+      "stage": "A-15 device Karaj",
+      "actor": "U-140/project_manager",
+      "status": 201
+    },
+    {
+      "stage": "A-14 initial client approval chain",
+      "actor": "U-152/admin",
+      "status": "already-present"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_phosphate",
+    "client": 1,
+    "commercialContract": 1,
+    "site": 1,
+    "department": 1,
+    "jobTitles": 9,
+    "banks": 3,
+    "patterns": 9,
+    "devices": 2
+  }
+}

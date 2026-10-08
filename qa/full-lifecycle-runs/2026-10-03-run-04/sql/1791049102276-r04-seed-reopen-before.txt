@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04", "periodId" : "381f82efbc92d0f27ef0a66bae", "status" : "closed", "reopenedCount" : 0, "reopenedBy" : null}

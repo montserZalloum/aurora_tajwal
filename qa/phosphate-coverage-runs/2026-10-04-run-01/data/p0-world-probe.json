@@ -1,0 +1,58 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "actor": "U-152",
+  "roleCatalogRows": 12,
+  "accounts": [
+    {
+      "login": "U-104",
+      "roles": [
+        "محاسب رواتب"
+      ],
+      "scopeKinds": [],
+      "scopeGrantCount": 1
+    },
+    {
+      "login": "U-112",
+      "roles": [
+        "رئيس القسم"
+      ],
+      "scopeKinds": [],
+      "scopeGrantCount": 1
+    },
+    {
+      "login": "U-121",
+      "roles": [
+        "مشرف الموقع"
+      ],
+      "scopeKinds": [],
+      "scopeGrantCount": 1
+    },
+    {
+      "login": "U-133",
+      "roles": [
+        "الموارد البشرية"
+      ],
+      "scopeKinds": [],
+      "scopeGrantCount": 1
+    },
+    {
+      "login": "U-140",
+      "roles": [
+        "مدير المشروع"
+      ],
+      "scopeKinds": [],
+      "scopeGrantCount": 1
+    },
+    {
+      "login": "U-171",
+      "roles": [
+        "ممثل العميل"
+      ],
+      "scopeKinds": [],
+      "scopeGrantCount": 1
+    }
+  ],
+  "phosphateProfileVisible": true,
+  "bankCatalogueRows": 1,
+  "bankCatalogueNames": []
+}

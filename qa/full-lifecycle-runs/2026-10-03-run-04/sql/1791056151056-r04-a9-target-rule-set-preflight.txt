@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04", "id" : "01M41FZTCDP09596N7RK671BJZ", "name" : "Tajwal — system rule set v1", "status" : "draft", "siteRules" : 26, "absencePolicy" : {"enabled": true, "incomplete_day": "pending"}}

@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04c", "rows" : [{"attendanceRecordId" : "01M43QWHJF9ZSZ8RW6B41TD856", "date" : "2026-07-04", "dailySheetId" : "01M43RYMSNJGBHVZ85CNPCRYVM", "instanceState" : "completed", "currentStationId" : null, "fingerprintPresent" : true, "structuralReason" : "completed"}]}

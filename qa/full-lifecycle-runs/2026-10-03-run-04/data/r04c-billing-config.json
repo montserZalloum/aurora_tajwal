@@ -1,0 +1,135 @@
+{
+  "database": "tajwal_qa_e2e_r04c",
+  "roles": {
+    "priceListCommercialPackage": "U-152/admin",
+    "workPackageSuccessors": "U-133/hr"
+  },
+  "actions": [
+    {
+      "action": "a4.activatePriceList",
+      "actor": "U-152/admin",
+      "code": "QA-PHX-R04-PL-01",
+      "status": "already-active"
+    }
+  ],
+  "packagePicker": {
+    "options": [
+      "بدون حزمة عمل",
+      "QA Phosphate July Work Package R04C · شركة مناجم الفوسفات الأردنية · CNT-2025-204"
+    ],
+    "emptyHint": "بدون حزمة عمل لن يُفوتر هذا العقد",
+    "error": 0,
+    "optionsApiStatus": 200
+  },
+  "chain": {
+    "priceList": {
+      "id": "01M41FZQP6GEBKAVB58T21VKM5",
+      "code": "QA-PHX-R04-PL-01",
+      "status": "active",
+      "cells": [
+        {
+          "title": "QA-PHX-R03-T1",
+          "grade": "QA-1",
+          "hourClass": "regular",
+          "unitRate": 1
+        }
+      ]
+    },
+    "commercial": {
+      "id": "01M43QBT2F6CXCHRFR23YC85Z9",
+      "code": "CNT-2025-204",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "priceListCode": "QA-PHX-R04-PL-01",
+      "predecessorValidTo": "2026-07-01"
+    },
+    "workPackage": {
+      "id": "01M43QBTW1S486QDYF92HK8PMY",
+      "name": "QA Phosphate July Work Package R04C",
+      "status": "active",
+      "validFrom": "2026-07-01",
+      "validTo": "2026-08-01",
+      "commercialContractCode": "CNT-2025-204",
+      "priceListCode": "QA-PHX-R04-PL-01"
+    }
+  },
+  "assignments": [
+    {
+      "alias": "QA-E01",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M43QBTW1S486QDYF92HK8PMY",
+        "workPackage": "QA Phosphate July Work Package R04C",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E02",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M43QBTW1S486QDYF92HK8PMY",
+        "workPackage": "QA Phosphate July Work Package R04C",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M43QBTW1S486QDYF92HK8PMY",
+        "workPackage": "QA Phosphate July Work Package R04C",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E04",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M43QBTW1S486QDYF92HK8PMY",
+        "workPackage": "QA Phosphate July Work Package R04C",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    }
+  ],
+  "rateFixtureOutcome": "No no-grade rate cell could be entered: A-4 exposes QA-1 only and requires selecting a non-empty grade. The existing QA-1/regular cell was retained; no misleading QA-1 overtime cells were added for grade-null contracts."
+}

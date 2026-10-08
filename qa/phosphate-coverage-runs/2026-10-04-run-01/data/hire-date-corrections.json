@@ -1,0 +1,34 @@
+{
+  "screen": "E-2 basic details; HR U-133; shared correctHireDate action",
+  "rationale": "WORKAROUND: ملف يوليو لا يتضمن تاريخ التعيين؛ كان 2026-07-01 اتفاقاً اصطناعياً. نُثبت 2026-06-30 لتمثيل موظف قائم قبل شهر الرواتب، ونستبدله بتاريخ موثّق من العميل قبل الإنتاج.",
+  "rows": [
+    {
+      "alias": "E18",
+      "status": "already_corrected_by_smoke",
+      "previous_hire_date": "2026-06-30",
+      "hire_date": "2026-06-30",
+      "ui_readback": "confirmed"
+    },
+    {
+      "alias": "E20",
+      "status": "corrected",
+      "previous_hire_date": "2026-07-01",
+      "hire_date": "2026-06-30",
+      "ui_readback": "confirmed"
+    },
+    {
+      "alias": "E25",
+      "status": "corrected",
+      "previous_hire_date": "2026-07-01",
+      "hire_date": "2026-06-30",
+      "ui_readback": "confirmed"
+    },
+    {
+      "alias": "E39",
+      "status": "corrected",
+      "previous_hire_date": "2026-07-01",
+      "hire_date": "2026-06-30",
+      "ui_readback": "confirmed"
+    }
+  ]
+}

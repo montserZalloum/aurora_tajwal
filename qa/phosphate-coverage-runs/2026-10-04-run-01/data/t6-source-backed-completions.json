@@ -1,0 +1,60 @@
+{
+  "screen": "T-6 completeMissingPunch shared UI action; source-backed OUT times; employee and event identifiers omitted",
+  "actorRole": "project_manager",
+  "results": [
+    {
+      "alias": "E04",
+      "date": "2026-07-31",
+      "side": "complete-out",
+      "existingPunchTime": "16:15",
+      "missingTime": "16:05",
+      "reason": "forgotten-punch-worker-statement",
+      "httpStatus": 422,
+      "outcome": "refused",
+      "validationCode": "max_span_exceeded",
+      "field": "out_at",
+      "message": "the typed completion exceeds the maximum shift span",
+      "classification": "input"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "side": "complete-out",
+      "existingPunchTime": "17:48",
+      "missingTime": "06:00",
+      "reason": "forgotten-punch-worker-statement",
+      "httpStatus": 200,
+      "outcome": "completed"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "side": "complete-out",
+      "existingPunchTime": "17:44",
+      "missingTime": "06:06",
+      "reason": "forgotten-punch-worker-statement",
+      "httpStatus": 200,
+      "outcome": "completed"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "side": "complete-out",
+      "existingPunchTime": "17:44",
+      "missingTime": "06:00",
+      "reason": "forgotten-punch-worker-statement",
+      "httpStatus": 200,
+      "outcome": "completed"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-31",
+      "side": "complete-out",
+      "existingPunchTime": "18:06",
+      "missingTime": "06:13",
+      "reason": "forgotten-punch-worker-statement",
+      "httpStatus": 200,
+      "outcome": "completed"
+    }
+  ]
+}

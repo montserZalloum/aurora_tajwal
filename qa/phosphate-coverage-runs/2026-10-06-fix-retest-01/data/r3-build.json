@@ -1,0 +1,11 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "appBuild": "PASS",
+  "apiStandardBuild": "FAIL(TS6059 in api/db/seed/ids.ts and api/db/seed/p1/keys.ts, as requested to report)",
+  "apiFallbackBuild": "SWC typeCheck=false compiled 664 API source files; SWC compiled db/seed/ids.ts and db/seed/p1/keys.ts into dist",
+  "distFilesPresent": [
+    "api/dist/src/main.js",
+    "api/dist/db/seed/ids.js",
+    "api/dist/db/seed/p1/keys.js"
+  ]
+}

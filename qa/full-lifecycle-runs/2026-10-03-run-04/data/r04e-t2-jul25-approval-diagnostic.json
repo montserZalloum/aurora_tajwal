@@ -1,0 +1,1085 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-112/site_supervisor",
+  "key": {
+    "date": "2026-07-25",
+    "site": "QA Phosphate R04 Site",
+    "department": "QA Phosphate R04 Operations"
+  },
+  "sheetRows": 8,
+  "approvalStrip": {
+    "status": "مفتوح",
+    "path": "مشرف الموقع\nبانتظار منذ ٦ دقيقة",
+    "completed": "",
+    "changes": "تغيّر بعد اكتمال الاعتماد\nالدورة ٢\nفادي النسور · 05/10/2026 10:02\nتغيّرت بيانات موظف اختبار QA-E03"
+  },
+  "visibleMainText": "عدد العاملين (الخادم)\n4\nإجمالي الشهر (الخادم)\n752.5\nاليوم المعروض\nسبت 25/07/2026\nحالة كشف اليوم\nمفتوح\nسبب الإدخالات اليدوية *\nاختر السبب\nخطأ إدخال — تصحيح\nعطل جهاز البصمة\nموافقة شفوية من مهندس القسم\nنسيان البصمة — إفادة المشرف\nتعديل بموجب اعتماد العميل\nمغادرة مأذونة\nلم تُسجَّل بصمة\nعمل خارج الموقع / مهمة خارجية\nتصحيح إداري\nمشرف الموقع\nبانتظار منذ ٦ دقيقة\nتغيّر بعد اكتمال الاعتماد\nالدورة ٢\nفادي النسور · 05/10/2026 10:02\nتغيّرت بيانات موظف اختبار QA-E03\nأيام بلا كشف موقَّع\nآخر ٧ أيام: لا توجد أيام بلا كشف موقَّع.\nجدول الحضور — QA Phosphate R04 Operations —\n25/07/2026\n#\tالرقم الموحد\tاسم الموظف والمسمى التعاقدي\tالنمط\tحالة اليوم\tالساعات المعتمدة\tالمصدر\tإجراء\n1\t88161\t\nموظف اختبار QA-E01\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-A2 July source window — مستمر\nQA-R04-A2\n\tخارج الروستر\t\n–\n\tغير مسجل\t\nقبول خارج الروستر\n\n2\t88161\t\nموظف اختبار QA-E01\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-A2 July source window — مستمر\nQA-R04-A2\n\tعمل\t\n14:15 – 02:58\nمن الجهاز\nأوقات البصمة — تُراجَع في جهاز الحضور\n12.8\n\tآلي\t\n\n3\t88162\t\nموظف اختبار QA-E02\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-B4 July source window — مستمر\nQA-R04-B4\n\tخارج الروستر\t\n–\n\tغير مسجل\t\nقبول خارج الروستر\n\n4\t88162\t\nموظف اختبار QA-E02\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-B4 July source window — مستمر\nQA-R04-B4\n\tراحة\t\n–\n\tغير مسجل\t\n\n5\t88163\t\nموظف اختبار QA-E03\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-A1 July source window — مستمر\nQA-R04-A1\n\tخارج الروستر\t\n–\n\tغير مسجل\t\nقبول خارج الروستر\n\n6\t88163\t\nموظف اختبار QA-E03\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-A1 July source window — مستمر\nQA-R04-A1\n\tعمل\t\n03:10 – 21:20\nمن الجهاز\nأوقات البصمة — تُراجَع في جهاز الحضور\n18.3\n\tآلي\t\n\n7\t88164\t\nموظف اختبار QA-E04\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-A1 July source window — مستمر\nQA-R04-A1\n\tخارج الروستر\t\n–\n\tغير مسجل\t\nقبول خارج الروستر\n\n8\t88164\t\nموظف اختبار QA-E04\n2 عقود\nQA Shift Attendant\n\t\nQA-R04-A1 July source window — مستمر\nQA-R04-A1\n\tعمل\t\n03:06 – 21:19\nمن الجهاز\nأوقات البصمة — تُراجَع في جهاز الحضور\n18.3\n\tآلي\t\nالساعات المعروضة هي صافي المدفوع كما احتسبه الخادم — الخلية الفارغة تعني عدم وجود سجل.",
+  "browserErrors": [],
+  "failedRequests": [],
+  "observed": [
+    {
+      "status": 200,
+      "url": "/api/daily-sheets/01M458XJ2QC670M86V16DP9T9N/approval",
+      "body": {
+        "daily_sheet_id": "01M458XJ2QC670M86V16DP9T9N",
+        "legal_entity_id": "00000000000000000000000000",
+        "client_id": "bbc8a2c6fc72047c891fe14519",
+        "client_name_ar": "AMCO للفنادق والمنتجعات",
+        "site_id": "cf56a2eb573ad62b55eca01f31",
+        "site_name_ar": "AMCO — الخدمات الفندقية",
+        "department_id": "9fa9ca391ef16ed16b00fb5b00",
+        "department_name_ar": "الخدمات الفندقية",
+        "sheet_date": "2026-10-05",
+        "sheet_status": "open",
+        "instance_id": null,
+        "cycle": null,
+        "state": "unsigned",
+        "chain_status": "available",
+        "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+        "chain_stations": [
+          {
+            "station_id": "01M41BJ096W81D6XVSRYPM1YP9",
+            "role_id": "96b0a9bd2cc44e923cb82f087e",
+            "role_name_ar": "مشرف الموقع",
+            "station_kind": "preparer",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 1,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ096ZE5QREHY4TXB7EEM",
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "role_name_ar": "مدير الموقع",
+            "station_kind": "supervisor",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 2,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "role_name_ar": "مدير المشروع",
+            "station_kind": "custom",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 3,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "role_name_ar": "ممثل العميل",
+            "station_kind": "client_rep",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 4,
+            "turnaround_sla_hours": 48
+          }
+        ],
+        "current_station_id": null,
+        "action_station_id": null,
+        "current_station_since": null,
+        "can_edit_returned": false,
+        "submitted_by": null,
+        "submitted_by_name_ar": null,
+        "path": [],
+        "allowed_next": [
+          {
+            "id": "01M41BJ096ZE5QREHY4TXB7EEM",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+            "sequence": 2,
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "station_kind": "supervisor",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+            "sequence": 3,
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "233c6eb6a6c4ed4e60c980ba30",
+            "station_kind": "custom",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ097SCWKRCW4ZBB6WE89",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+            "sequence": 4,
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "is_external": true,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 48,
+            "escalates_to_role_id": null,
+            "station_kind": "client_rep",
+            "holds_subject": true,
+            "required": true,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          }
+        ],
+        "route_options": [
+          {
+            "from_station_id": "01M41BJ096W81D6XVSRYPM1YP9",
+            "destinations": [
+              {
+                "station_id": "01M41BJ096ZE5QREHY4TXB7EEM",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ096ZE5QREHY4TXB7EEM",
+            "destinations": [
+              {
+                "station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+            "destinations": [
+              {
+                "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+                "eligible_for_carry_through": false
+              }
+            ]
+          }
+        ],
+        "dual_progress": null,
+        "latest_rejection": null,
+        "change_events": [],
+        "worker_count": 0,
+        "payable_seconds": 0,
+        "workers": []
+      }
+    },
+    {
+      "status": 200,
+      "url": "/api/daily-sheets/01M45DC9KCS46YCE4E0RBFWHD8/approval",
+      "body": {
+        "daily_sheet_id": "01M45DC9KCS46YCE4E0RBFWHD8",
+        "legal_entity_id": "00000000000000000000000000",
+        "client_id": "31fc55861bd5875a670b14d1db",
+        "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+        "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+        "site_name_ar": "QA Phosphate R04 Site",
+        "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+        "department_name_ar": "QA Phosphate R04 Operations",
+        "sheet_date": "2026-07-25",
+        "sheet_status": "supervisor_signed",
+        "instance_id": "01M45DYKT29E4MK9J932MG0NRQ",
+        "cycle": 2,
+        "state": "returned",
+        "chain_status": "available",
+        "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+        "chain_stations": [
+          {
+            "station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+            "role_id": "96b0a9bd2cc44e923cb82f087e",
+            "role_name_ar": "مشرف الموقع",
+            "station_kind": "preparer",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 1,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ08GF3E34CQPHQK32X1C",
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "role_name_ar": "مدير الموقع",
+            "station_kind": "supervisor",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 2,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "role_name_ar": "مدير المشروع",
+            "station_kind": "custom",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 3,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "role_name_ar": "ممثل العميل",
+            "station_kind": "client_rep",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 4,
+            "turnaround_sla_hours": 48
+          }
+        ],
+        "current_station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+        "action_station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+        "current_station_since": "2026-10-05T07:02:49.350Z",
+        "can_edit_returned": true,
+        "submitted_by": null,
+        "submitted_by_name_ar": null,
+        "path": [
+          {
+            "ordinal": 1,
+            "station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+            "station_kind": "preparer",
+            "role_id": "96b0a9bd2cc44e923cb82f087e",
+            "group_id": "01M45DYKT22F0AXZ5WJBYNS05F",
+            "required": true,
+            "entered_at": "2026-10-05T07:02:49.350Z",
+            "popped_at": null,
+            "carried": false,
+            "action_ids": [
+              "01M45DYKT2FZR43SNWN3N4931V"
+            ]
+          }
+        ],
+        "allowed_next": [
+          {
+            "id": "01M41BJ08GF3E34CQPHQK32X1C",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 2,
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "station_kind": "supervisor",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 3,
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "233c6eb6a6c4ed4e60c980ba30",
+            "station_kind": "custom",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ08H8HT08DR85E8GJQYH",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 4,
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "is_external": true,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 48,
+            "escalates_to_role_id": null,
+            "station_kind": "client_rep",
+            "holds_subject": true,
+            "required": true,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          }
+        ],
+        "route_options": [
+          {
+            "from_station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+            "destinations": [
+              {
+                "station_id": "01M41BJ08GF3E34CQPHQK32X1C",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ08GF3E34CQPHQK32X1C",
+            "destinations": [
+              {
+                "station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+            "destinations": [
+              {
+                "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+                "eligible_for_carry_through": false
+              }
+            ]
+          }
+        ],
+        "dual_progress": null,
+        "latest_rejection": null,
+        "change_events": [
+          {
+            "event_type": "change_reconciled",
+            "at": "2026-10-05T07:02:49.350Z",
+            "actor_id": "8818d448799e42f594562a6219",
+            "actor_display_name": "فادي النسور",
+            "source": "user",
+            "reason_code_id": null,
+            "reason_ar": "تغيّر بعد اكتمال الاعتماد",
+            "before_fingerprint": "v2:7bd8b4b7eb4957382fa15ef693506ac860796fea5304a194a327f3cd2a01d1e7",
+            "after_fingerprint": "v2:b7223036faafbf773c07f722e9500530c83655532dc5cb280d0e23c4dec182f4",
+            "rows": [
+              {
+                "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "before": {
+                  "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+                  "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+                  "person_name_ar": "موظف اختبار QA-E03",
+                  "employment_contract_id": "01M458PFGTT7GWD3D3X5W24PZQ",
+                  "payable_seconds": 65700,
+                  "actual_seconds": 65700,
+                  "first_in_at": "2026-07-25T03:10:00.000Z",
+                  "last_out_at": "2026-07-25T21:20:00.000Z",
+                  "out_of_roster": false,
+                  "out_of_roster_accepted_by": null,
+                  "out_of_roster_accepted_at": null,
+                  "day_kind": "work",
+                  "classification_source": "roster_comparison",
+                  "roster_seconds": 43200,
+                  "ph_allowance_seconds": 0,
+                  "standard_day_applied": false,
+                  "qualifies_as_worked_day": true,
+                  "basic_seconds": 43200,
+                  "overtime_seconds": 22500,
+                  "rest_day_seconds": 0,
+                  "holiday_seconds": 0,
+                  "authorised_overtime_seconds": 0,
+                  "unauthorised_overtime_seconds": 22500,
+                  "midnight_split_applied": false,
+                  "midnight_split_source": null,
+                  "source_flag": "آلي"
+                },
+                "after": {
+                  "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+                  "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+                  "person_name_ar": "موظف اختبار QA-E03",
+                  "employment_contract_id": "01M458PFGTT7GWD3D3X5W24PZQ",
+                  "payable_seconds": 65700,
+                  "actual_seconds": 65700,
+                  "first_in_at": "2026-07-25T03:10:00.000Z",
+                  "last_out_at": "2026-07-25T21:20:00.000Z",
+                  "out_of_roster": false,
+                  "out_of_roster_accepted_by": null,
+                  "out_of_roster_accepted_at": null,
+                  "day_kind": "work",
+                  "classification_source": "roster_comparison",
+                  "roster_seconds": 43200,
+                  "ph_allowance_seconds": 0,
+                  "standard_day_applied": false,
+                  "qualifies_as_worked_day": true,
+                  "basic_seconds": 43200,
+                  "overtime_seconds": 22500,
+                  "rest_day_seconds": 0,
+                  "holiday_seconds": 0,
+                  "authorised_overtime_seconds": 22500,
+                  "unauthorised_overtime_seconds": 0,
+                  "midnight_split_applied": false,
+                  "midnight_split_source": null,
+                  "source_flag": "آلي"
+                }
+              }
+            ]
+          }
+        ],
+        "worker_count": 3,
+        "payable_seconds": 177300,
+        "workers": [
+          {
+            "attendance_record_id": "01M458VW2M07GXYKH6ADDF82N0",
+            "person_id": "01M41E8XFX52JT5J8W5XJY01JT",
+            "person_name_ar": "موظف اختبار QA-E01",
+            "employment_contract_id": "01M458PCK3NFFQX3ZN12F7235F",
+            "payable_seconds": 45900,
+            "first_in_at": "2026-07-25T14:15:00.000Z",
+            "last_out_at": "2026-07-26T02:58:00.000Z",
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "day_kind": "work",
+            "basic_seconds": 43200,
+            "overtime_seconds": 2700,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0,
+            "authorised_overtime_seconds": 0,
+            "unauthorised_overtime_seconds": 2700,
+            "source_flag": "آلي",
+            "version": 1,
+            "segments": [
+              {
+                "pair_id": "01M458QED6J9TS0D8JA2G0XZ75",
+                "in_at": "2026-07-25T14:15:00.000Z",
+                "out_at": "2026-07-26T02:58:00.000Z",
+                "origin": "device",
+                "crosses_midnight": true
+              }
+            ],
+            "contract_exempt": false
+          },
+          {
+            "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+            "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+            "person_name_ar": "موظف اختبار QA-E03",
+            "employment_contract_id": "01M458PFGTT7GWD3D3X5W24PZQ",
+            "payable_seconds": 65700,
+            "first_in_at": "2026-07-25T03:10:00.000Z",
+            "last_out_at": "2026-07-25T21:20:00.000Z",
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "day_kind": "work",
+            "basic_seconds": 43200,
+            "overtime_seconds": 22500,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0,
+            "authorised_overtime_seconds": 22500,
+            "unauthorised_overtime_seconds": 0,
+            "source_flag": "آلي",
+            "version": 1,
+            "segments": [
+              {
+                "pair_id": "01M458QECRB82691DG133AFXBX",
+                "in_at": "2026-07-25T03:10:00.000Z",
+                "out_at": "2026-07-25T21:20:00.000Z",
+                "origin": "device",
+                "crosses_midnight": true
+              }
+            ],
+            "contract_exempt": false
+          },
+          {
+            "attendance_record_id": "01M458W3593Z6D2QT6ZT2H8CNM",
+            "person_id": "01M41EP2EGYG4ZH4M70S6RXFMH",
+            "person_name_ar": "موظف اختبار QA-E04",
+            "employment_contract_id": "01M458PH0QV6QPZPDTDRMZRR4W",
+            "payable_seconds": 65700,
+            "first_in_at": "2026-07-25T03:06:00.000Z",
+            "last_out_at": "2026-07-25T21:19:00.000Z",
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "day_kind": "work",
+            "basic_seconds": 43200,
+            "overtime_seconds": 22500,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0,
+            "authorised_overtime_seconds": 0,
+            "unauthorised_overtime_seconds": 22500,
+            "source_flag": "آلي",
+            "version": 1,
+            "segments": [
+              {
+                "pair_id": "01M458QED019PYXYFNWHYHH7P5",
+                "in_at": "2026-07-25T03:06:00.000Z",
+                "out_at": "2026-07-25T21:19:00.000Z",
+                "origin": "device",
+                "crosses_midnight": true
+              }
+            ],
+            "contract_exempt": false
+          }
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "url": "/api/daily-sheets/01M45DC9GCKGWGEAPYR6WK99G5/approval",
+      "body": {
+        "daily_sheet_id": "01M45DC9GCKGWGEAPYR6WK99G5",
+        "legal_entity_id": "00000000000000000000000000",
+        "client_id": "bbc8a2c6fc72047c891fe14519",
+        "client_name_ar": "AMCO للفنادق والمنتجعات",
+        "site_id": "cf56a2eb573ad62b55eca01f31",
+        "site_name_ar": "AMCO — الخدمات الفندقية",
+        "department_id": "9fa9ca391ef16ed16b00fb5b00",
+        "department_name_ar": "الخدمات الفندقية",
+        "sheet_date": "2026-07-25",
+        "sheet_status": "open",
+        "instance_id": null,
+        "cycle": null,
+        "state": "unsigned",
+        "chain_status": "available",
+        "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+        "chain_stations": [
+          {
+            "station_id": "01M41BJ096W81D6XVSRYPM1YP9",
+            "role_id": "96b0a9bd2cc44e923cb82f087e",
+            "role_name_ar": "مشرف الموقع",
+            "station_kind": "preparer",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 1,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ096ZE5QREHY4TXB7EEM",
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "role_name_ar": "مدير الموقع",
+            "station_kind": "supervisor",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 2,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "role_name_ar": "مدير المشروع",
+            "station_kind": "custom",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 3,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "role_name_ar": "ممثل العميل",
+            "station_kind": "client_rep",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 4,
+            "turnaround_sla_hours": 48
+          }
+        ],
+        "current_station_id": null,
+        "action_station_id": null,
+        "current_station_since": null,
+        "can_edit_returned": false,
+        "submitted_by": null,
+        "submitted_by_name_ar": null,
+        "path": [],
+        "allowed_next": [
+          {
+            "id": "01M41BJ096ZE5QREHY4TXB7EEM",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+            "sequence": 2,
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "station_kind": "supervisor",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+            "sequence": 3,
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "233c6eb6a6c4ed4e60c980ba30",
+            "station_kind": "custom",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ097SCWKRCW4ZBB6WE89",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ096ASDNP988SNGX0YNE",
+            "sequence": 4,
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "is_external": true,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 48,
+            "escalates_to_role_id": null,
+            "station_kind": "client_rep",
+            "holds_subject": true,
+            "required": true,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          }
+        ],
+        "route_options": [
+          {
+            "from_station_id": "01M41BJ096W81D6XVSRYPM1YP9",
+            "destinations": [
+              {
+                "station_id": "01M41BJ096ZE5QREHY4TXB7EEM",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ096ZE5QREHY4TXB7EEM",
+            "destinations": [
+              {
+                "station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ0974ZR0M35ZZ4QDGEA5",
+            "destinations": [
+              {
+                "station_id": "01M41BJ097SCWKRCW4ZBB6WE89",
+                "eligible_for_carry_through": false
+              }
+            ]
+          }
+        ],
+        "dual_progress": null,
+        "latest_rejection": null,
+        "change_events": [],
+        "worker_count": 0,
+        "payable_seconds": 0,
+        "workers": []
+      }
+    },
+    {
+      "status": 200,
+      "url": "/api/daily-sheets/01M45DC9KCS46YCE4E0RBFWHD8/approval",
+      "body": {
+        "daily_sheet_id": "01M45DC9KCS46YCE4E0RBFWHD8",
+        "legal_entity_id": "00000000000000000000000000",
+        "client_id": "31fc55861bd5875a670b14d1db",
+        "client_name_ar": "شركة مناجم الفوسفات الأردنية",
+        "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+        "site_name_ar": "QA Phosphate R04 Site",
+        "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+        "department_name_ar": "QA Phosphate R04 Operations",
+        "sheet_date": "2026-07-25",
+        "sheet_status": "supervisor_signed",
+        "instance_id": "01M45DYKT29E4MK9J932MG0NRQ",
+        "cycle": 2,
+        "state": "returned",
+        "chain_status": "available",
+        "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+        "chain_stations": [
+          {
+            "station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+            "role_id": "96b0a9bd2cc44e923cb82f087e",
+            "role_name_ar": "مشرف الموقع",
+            "station_kind": "preparer",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 1,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ08GF3E34CQPHQK32X1C",
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "role_name_ar": "مدير الموقع",
+            "station_kind": "supervisor",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 2,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "role_name_ar": "مدير المشروع",
+            "station_kind": "custom",
+            "required": false,
+            "allows_dual": false,
+            "sequence": 3,
+            "turnaround_sla_hours": 24
+          },
+          {
+            "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "role_name_ar": "ممثل العميل",
+            "station_kind": "client_rep",
+            "required": true,
+            "allows_dual": false,
+            "sequence": 4,
+            "turnaround_sla_hours": 48
+          }
+        ],
+        "current_station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+        "action_station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+        "current_station_since": "2026-10-05T07:02:49.350Z",
+        "can_edit_returned": true,
+        "submitted_by": null,
+        "submitted_by_name_ar": null,
+        "path": [
+          {
+            "ordinal": 1,
+            "station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+            "station_kind": "preparer",
+            "role_id": "96b0a9bd2cc44e923cb82f087e",
+            "group_id": "01M45DYKT22F0AXZ5WJBYNS05F",
+            "required": true,
+            "entered_at": "2026-10-05T07:02:49.350Z",
+            "popped_at": null,
+            "carried": false,
+            "action_ids": [
+              "01M45DYKT2FZR43SNWN3N4931V"
+            ]
+          }
+        ],
+        "allowed_next": [
+          {
+            "id": "01M41BJ08GF3E34CQPHQK32X1C",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 2,
+            "role_id": "c25b6781bfd0b75f0d68d507f9",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "station_kind": "supervisor",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 3,
+            "role_id": "0b0aa810c8e2ba2c5cdf9c3953",
+            "is_external": false,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 24,
+            "escalates_to_role_id": "233c6eb6a6c4ed4e60c980ba30",
+            "station_kind": "custom",
+            "holds_subject": true,
+            "required": false,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          {
+            "id": "01M41BJ08H8HT08DR85E8GJQYH",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 4,
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "is_external": true,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 48,
+            "escalates_to_role_id": null,
+            "station_kind": "client_rep",
+            "holds_subject": true,
+            "required": true,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          }
+        ],
+        "route_options": [
+          {
+            "from_station_id": "01M41BJ08F9ZC6CRMA3S363GN5",
+            "destinations": [
+              {
+                "station_id": "01M41BJ08GF3E34CQPHQK32X1C",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ08GF3E34CQPHQK32X1C",
+            "destinations": [
+              {
+                "station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+                "eligible_for_carry_through": false
+              },
+              {
+                "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+                "eligible_for_carry_through": false
+              }
+            ]
+          },
+          {
+            "from_station_id": "01M41BJ08GX8ZN0Q2BFBYWZQD9",
+            "destinations": [
+              {
+                "station_id": "01M41BJ08H8HT08DR85E8GJQYH",
+                "eligible_for_carry_through": false
+              }
+            ]
+          }
+        ],
+        "dual_progress": null,
+        "latest_rejection": null,
+        "change_events": [
+          {
+            "event_type": "change_reconciled",
+            "at": "2026-10-05T07:02:49.350Z",
+            "actor_id": "8818d448799e42f594562a6219",
+            "actor_display_name": "فادي النسور",
+            "source": "user",
+            "reason_code_id": null,
+            "reason_ar": "تغيّر بعد اكتمال الاعتماد",
+            "before_fingerprint": "v2:7bd8b4b7eb4957382fa15ef693506ac860796fea5304a194a327f3cd2a01d1e7",
+            "after_fingerprint": "v2:b7223036faafbf773c07f722e9500530c83655532dc5cb280d0e23c4dec182f4",
+            "rows": [
+              {
+                "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+                "person_name_ar": "موظف اختبار QA-E03",
+                "before": {
+                  "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+                  "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+                  "person_name_ar": "موظف اختبار QA-E03",
+                  "employment_contract_id": "01M458PFGTT7GWD3D3X5W24PZQ",
+                  "payable_seconds": 65700,
+                  "actual_seconds": 65700,
+                  "first_in_at": "2026-07-25T03:10:00.000Z",
+                  "last_out_at": "2026-07-25T21:20:00.000Z",
+                  "out_of_roster": false,
+                  "out_of_roster_accepted_by": null,
+                  "out_of_roster_accepted_at": null,
+                  "day_kind": "work",
+                  "classification_source": "roster_comparison",
+                  "roster_seconds": 43200,
+                  "ph_allowance_seconds": 0,
+                  "standard_day_applied": false,
+                  "qualifies_as_worked_day": true,
+                  "basic_seconds": 43200,
+                  "overtime_seconds": 22500,
+                  "rest_day_seconds": 0,
+                  "holiday_seconds": 0,
+                  "authorised_overtime_seconds": 0,
+                  "unauthorised_overtime_seconds": 22500,
+                  "midnight_split_applied": false,
+                  "midnight_split_source": null,
+                  "source_flag": "آلي"
+                },
+                "after": {
+                  "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+                  "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+                  "person_name_ar": "موظف اختبار QA-E03",
+                  "employment_contract_id": "01M458PFGTT7GWD3D3X5W24PZQ",
+                  "payable_seconds": 65700,
+                  "actual_seconds": 65700,
+                  "first_in_at": "2026-07-25T03:10:00.000Z",
+                  "last_out_at": "2026-07-25T21:20:00.000Z",
+                  "out_of_roster": false,
+                  "out_of_roster_accepted_by": null,
+                  "out_of_roster_accepted_at": null,
+                  "day_kind": "work",
+                  "classification_source": "roster_comparison",
+                  "roster_seconds": 43200,
+                  "ph_allowance_seconds": 0,
+                  "standard_day_applied": false,
+                  "qualifies_as_worked_day": true,
+                  "basic_seconds": 43200,
+                  "overtime_seconds": 22500,
+                  "rest_day_seconds": 0,
+                  "holiday_seconds": 0,
+                  "authorised_overtime_seconds": 22500,
+                  "unauthorised_overtime_seconds": 0,
+                  "midnight_split_applied": false,
+                  "midnight_split_source": null,
+                  "source_flag": "آلي"
+                }
+              }
+            ]
+          }
+        ],
+        "worker_count": 3,
+        "payable_seconds": 177300,
+        "workers": [
+          {
+            "attendance_record_id": "01M458VW2M07GXYKH6ADDF82N0",
+            "person_id": "01M41E8XFX52JT5J8W5XJY01JT",
+            "person_name_ar": "موظف اختبار QA-E01",
+            "employment_contract_id": "01M458PCK3NFFQX3ZN12F7235F",
+            "payable_seconds": 45900,
+            "first_in_at": "2026-07-25T14:15:00.000Z",
+            "last_out_at": "2026-07-26T02:58:00.000Z",
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "day_kind": "work",
+            "basic_seconds": 43200,
+            "overtime_seconds": 2700,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0,
+            "authorised_overtime_seconds": 0,
+            "unauthorised_overtime_seconds": 2700,
+            "source_flag": "آلي",
+            "version": 1,
+            "segments": [
+              {
+                "pair_id": "01M458QED6J9TS0D8JA2G0XZ75",
+                "in_at": "2026-07-25T14:15:00.000Z",
+                "out_at": "2026-07-26T02:58:00.000Z",
+                "origin": "device",
+                "crosses_midnight": true
+              }
+            ],
+            "contract_exempt": false
+          },
+          {
+            "attendance_record_id": "01M458W0XAW1F1BVA626SWM2RD",
+            "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+            "person_name_ar": "موظف اختبار QA-E03",
+            "employment_contract_id": "01M458PFGTT7GWD3D3X5W24PZQ",
+            "payable_seconds": 65700,
+            "first_in_at": "2026-07-25T03:10:00.000Z",
+            "last_out_at": "2026-07-25T21:20:00.000Z",
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "day_kind": "work",
+            "basic_seconds": 43200,
+            "overtime_seconds": 22500,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0,
+            "authorised_overtime_seconds": 22500,
+            "unauthorised_overtime_seconds": 0,
+            "source_flag": "آلي",
+            "version": 1,
+            "segments": [
+              {
+                "pair_id": "01M458QECRB82691DG133AFXBX",
+                "in_at": "2026-07-25T03:10:00.000Z",
+                "out_at": "2026-07-25T21:20:00.000Z",
+                "origin": "device",
+                "crosses_midnight": true
+              }
+            ],
+            "contract_exempt": false
+          },
+          {
+            "attendance_record_id": "01M458W3593Z6D2QT6ZT2H8CNM",
+            "person_id": "01M41EP2EGYG4ZH4M70S6RXFMH",
+            "person_name_ar": "موظف اختبار QA-E04",
+            "employment_contract_id": "01M458PH0QV6QPZPDTDRMZRR4W",
+            "payable_seconds": 65700,
+            "first_in_at": "2026-07-25T03:06:00.000Z",
+            "last_out_at": "2026-07-25T21:19:00.000Z",
+            "out_of_roster": false,
+            "out_of_roster_accepted": false,
+            "day_kind": "work",
+            "basic_seconds": 43200,
+            "overtime_seconds": 22500,
+            "rest_day_seconds": 0,
+            "holiday_seconds": 0,
+            "authorised_overtime_seconds": 0,
+            "unauthorised_overtime_seconds": 22500,
+            "source_flag": "آلي",
+            "version": 1,
+            "segments": [
+              {
+                "pair_id": "01M458QED019PYXYFNWHYHH7P5",
+                "in_at": "2026-07-25T03:06:00.000Z",
+                "out_at": "2026-07-25T21:19:00.000Z",
+                "origin": "device",
+                "crosses_midnight": true
+              }
+            ],
+            "contract_exempt": false
+          }
+        ]
+      }
+    }
+  ]
+}

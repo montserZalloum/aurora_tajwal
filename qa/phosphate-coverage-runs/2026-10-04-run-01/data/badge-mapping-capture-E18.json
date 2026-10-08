@@ -1,0 +1,24 @@
+{
+  "mappings": [
+    {
+      "alias": "E18",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 43,
+      "sightingPunchRows": 43,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E18",
+      "deviceRole": "Karaj",
+      "sourcePunchRows": 9,
+      "sightingPunchRows": 9,
+      "status": "refused",
+      "httpStatus": 409,
+      "errorKind": "API_NON_2XX",
+      "code": "IdentifierConflict",
+      "conflictReason": "overlapping_period_for_person",
+      "classification": "product",
+      "screenshot": true
+    }
+  ]
+}

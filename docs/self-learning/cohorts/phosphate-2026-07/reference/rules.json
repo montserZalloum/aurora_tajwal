@@ -1,0 +1,223 @@
+{
+  "meta": {
+    "cohort": "phosphate-2026-07",
+    "period": "2026-07",
+    "authority": "source workbook formulas and cells"
+  },
+  "workbook_rules": [
+    {
+      "line": "basic_pay",
+      "formula": {
+        "value": "=IF(AU27=\"شهري\",(((C27)/(8*$A$3))*(AM27+AP27)),IF(AU27=\"يوميات\",((C27/AL27)*AM27),AM27*(C27/AL27)))",
+        "source": {
+          "sheet": "SALARY",
+          "column": "AV",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "overtime_pay",
+      "formula": {
+        "value": "=IF(AU27=\"شهري\",(AN27)*(C27/(8*$A$3))*1.25,IF(AU27=\"شفتات\",(AN27)*(C27/(8*$A$3))*1.25,AN27))",
+        "source": {
+          "sheet": "SALARY",
+          "column": "AW",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "rest_day_pay",
+      "formula": {
+        "value": "=IF(AU27=\"شهري\",(AQ27)*(C27/(8*$A$3)*1.5),IF(AU27=\"شفتات\",(AQ27)*(C27/(8*$A$3)*1.25),AQ27))",
+        "source": {
+          "sheet": "SALARY",
+          "column": "AY",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "public_holiday_pay",
+      "formula": {
+        "value": "=(AO27)*(C27/(8*$A$3)*1.5)",
+        "source": {
+          "sheet": "SALARY",
+          "column": "AX",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "sick_leave_pay",
+      "formula": {
+        "value": "=BE27/(240)*C27",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BF",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "annual_leave_pay",
+      "formula": {
+        "value": "=BG27/(240)*C27",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BH",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "social_security",
+      "formula": {
+        "value": "=IF(COUNT(F27:AI27)>=8,(C27*7.5%),0)",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BJ",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "gross",
+      "formula": {
+        "value": "=IFERROR(AV27+AZ27+BC27+BD27+BF27+BH27,0)",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BI",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "total_deductions",
+      "formula": {
+        "value": "=BL27+BK27+BJ27+BM27",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BN",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "net",
+      "formula": {
+        "value": "=BI27-BN27",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BO",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "bank_net",
+      "formula": {
+        "value": "=TRUNC(BO27,2)",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BQ",
+          "row": 27
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "workbook_days_in_month",
+      "value": {
+        "value": "31.0000",
+        "source": {
+          "sheet": "SALARY",
+          "column": "A",
+          "row": 3
+        },
+        "flag": "reference"
+      }
+    },
+    {
+      "line": "workbook_leave_divisor",
+      "value": {
+        "value": "240",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BF",
+          "row": 27
+        },
+        "flag": "derived",
+        "formula": "=BE27/(240)*C27"
+      }
+    },
+    {
+      "line": "workbook_premium_denominator",
+      "value": {
+        "value": "8 × SALARY!A3 = 248",
+        "source": {
+          "sheet": "SALARY",
+          "column": "AW",
+          "row": 27
+        },
+        "flag": "derived",
+        "formula": "=IF(AU27=\"شهري\",(AN27)*(C27/(8*$A$3))*1.25,IF(AU27=\"شفتات\",(AN27)*(C27/(8*$A$3))*1.25,AN27))"
+      }
+    },
+    {
+      "line": "workbook_social_security_count_range",
+      "value": {
+        "value": "F:AI; numeric cells including typed zero count",
+        "source": {
+          "sheet": "SALARY",
+          "column": "BJ",
+          "row": 27
+        },
+        "flag": "derived",
+        "formula": "=IF(COUNT(F27:AI27)>=8,(C27*7.5%),0)"
+      }
+    },
+    {
+      "line": "workbook_has_income_tax_column",
+      "value": {
+        "value": false,
+        "source": {
+          "sheet": "SALARY",
+          "column": "A:BZ",
+          "row": 26
+        },
+        "flag": "derived"
+      }
+    },
+    {
+      "line": "workbook_public_holiday_pay_hours",
+      "value": {
+        "value": "all 40 rows are 0",
+        "source": {
+          "sheet": "SALARY",
+          "column": "AO",
+          "row": 27
+        },
+        "flag": "derived"
+      }
+    }
+  ],
+  "formula_audit": {
+    "method": "formula text evaluated independently with Decimal; compared against openpyxl data_only cache",
+    "numeric_tolerance": "0.000000001",
+    "employee_formula_check_count": 1160,
+    "unexplained_formula_mismatches": 0,
+    "source_inconsistency_count": 36
+  }
+}

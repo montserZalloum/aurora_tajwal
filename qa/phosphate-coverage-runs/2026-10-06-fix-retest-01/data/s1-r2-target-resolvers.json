@@ -1,0 +1,39 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "actors": {
+    "preparer": "U-121",
+    "reviewer": "U-140"
+  },
+  "target": {
+    "alias": "E04",
+    "date": "2026-07-02"
+  },
+  "t6": {
+    "punchCount": 2,
+    "availableInCount": 0,
+    "availableOutCount": 0,
+    "pairCount": 1,
+    "pairDurationsSeconds": [
+      80280
+    ],
+    "pairClocks": [
+      {
+        "inAt": "2026-07-02T12:18:00.000Z",
+        "outAt": "2026-07-03T10:36:00.000Z"
+      }
+    ],
+    "unpairReplaceControls": [
+      "استبدال الزوج"
+    ],
+    "repairModes": [
+      "اقتران بصمتين موجودتين",
+      "إكمال الخروج المفقود",
+      "إكمال الدخول المفقود"
+    ]
+  },
+  "t7": {
+    "over20QueueMatch": false,
+    "controls": []
+  }
+}

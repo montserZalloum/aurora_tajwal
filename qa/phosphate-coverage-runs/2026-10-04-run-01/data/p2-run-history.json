@@ -1,0 +1,39 @@
+{
+  "screen": "P-2 shared selectPeriod/readRuns; no payroll mutation",
+  "period": "2026-07",
+  "scopeCode": "PHOSPHATE",
+  "actorRole": "payroll_accountant",
+  "runRows": 4,
+  "columns": [
+    "sequence",
+    "version",
+    "status",
+    "started"
+  ],
+  "safeRows": [
+    {
+      "sequence": "1",
+      "version": "الصرف",
+      "status": "محجوب",
+      "started": "2026-10-05T12:19:25.716Z"
+    },
+    {
+      "sequence": "2",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-05T13:12:25.114Z"
+    },
+    {
+      "sequence": "3",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-05T15:44:37.817Z"
+    },
+    {
+      "sequence": "4",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-05T16:18:04.537Z"
+    }
+  ]
+}

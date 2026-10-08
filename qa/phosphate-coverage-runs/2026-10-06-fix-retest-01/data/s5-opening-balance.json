@@ -1,0 +1,112 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_b",
+  "actorRole": "Payroll",
+  "alias": "E40",
+  "batch": "PHOS-JUL26-OPENING-01",
+  "sourceRef": "PHOS-JUL26-E40-ADV-OPEN",
+  "uiBefore": {
+    "hasBatchPicker": true,
+    "planRows": 14,
+    "canOpenBatch": false,
+    "asOfDateShown": true,
+    "asOfDateText": "01/07/2026",
+    "batchStatusShown": true
+  },
+  "firstPost": {
+    "status": 201,
+    "verdict": "posted"
+  },
+  "replay": {
+    "status": 201,
+    "code": "",
+    "batchStatus": ""
+  },
+  "uiAfter": {
+    "hasBatchPicker": true,
+    "planRows": 14,
+    "canOpenBatch": false,
+    "asOfDateShown": true,
+    "asOfDateText": "01/07/2026",
+    "batchStatusShown": true
+  },
+  "before": {
+    "batchCount": 1,
+    "batchStatus": "reconciled",
+    "asOfDate": "2026-07-01",
+    "planCount": 1,
+    "planStatus": "verified",
+    "advanceCount": 0,
+    "advanceInstallmentCount": 0,
+    "advanceInstallments": [],
+    "planAuditApplyCount": 0,
+    "batchAuditApplyCount": 0
+  },
+  "after": {
+    "batchCount": 1,
+    "batchStatus": "posted",
+    "asOfDate": "2026-07-01",
+    "planCount": 1,
+    "planStatus": "posted",
+    "advanceCount": 1,
+    "advanceInstallmentCount": 9,
+    "advanceInstallments": [
+      {
+        "sequence": 1,
+        "duePeriod": "2026-02",
+        "amount": "300.0000",
+        "migrationPosted": true
+      },
+      {
+        "sequence": 2,
+        "duePeriod": "2026-03",
+        "amount": "300.0000",
+        "migrationPosted": true
+      },
+      {
+        "sequence": 3,
+        "duePeriod": "2026-04",
+        "amount": "400.0000",
+        "migrationPosted": true
+      },
+      {
+        "sequence": 4,
+        "duePeriod": "2026-05",
+        "amount": "400.0000",
+        "migrationPosted": true
+      },
+      {
+        "sequence": 5,
+        "duePeriod": "2026-06",
+        "amount": "200.0000",
+        "migrationPosted": true
+      },
+      {
+        "sequence": 6,
+        "duePeriod": "2026-07",
+        "amount": "400.0000",
+        "migrationPosted": false
+      },
+      {
+        "sequence": 7,
+        "duePeriod": "2026-08",
+        "amount": "400.0000",
+        "migrationPosted": false
+      },
+      {
+        "sequence": 8,
+        "duePeriod": "2026-09",
+        "amount": "400.0000",
+        "migrationPosted": false
+      },
+      {
+        "sequence": 9,
+        "duePeriod": "2026-10",
+        "amount": "200.0000",
+        "migrationPosted": false
+      }
+    ],
+    "planAuditApplyCount": 1,
+    "batchAuditApplyCount": 1
+  }
+}

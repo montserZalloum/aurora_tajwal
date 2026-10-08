@@ -1,0 +1,10 @@
+{
+  "screen": "A-21",
+  "actorRole": "super_admin",
+  "domain": "workflow",
+  "code": "RC-W1",
+  "label": "الساعات لا تطابق كشف الموقع",
+  "existedBeforeUiRead": false,
+  "createdThroughUi": true,
+  "workaround": "WORKAROUND: p0 did not seed a workflow return reason; requested RC-W1 through A-21 to permit the approved-sheet return attempt."
+}

@@ -1,0 +1,34 @@
+{
+  "screen": "T-7 resolveItem shared UI action; raw item/event/pair references were kept in memory only",
+  "actorRole": "project_manager",
+  "results": [
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "kind": "unpaired_punch",
+      "resolution": "discarded",
+      "httpStatus": 201
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "kind": "orphan_out",
+      "resolution": "discarded",
+      "httpStatus": 201
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "orphan_out",
+      "resolution": "discarded",
+      "httpStatus": 201
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-31",
+      "kind": "unpaired_punch",
+      "resolution": "discarded",
+      "httpStatus": 201
+    }
+  ]
+}

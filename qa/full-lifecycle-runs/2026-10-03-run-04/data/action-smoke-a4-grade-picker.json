@@ -1,0 +1,16 @@
+{
+  "actor": "U-152/admin",
+  "action": "a4.inspectPriceListGradeOptions",
+  "gradeOptions": [
+    {
+      "value": "",
+      "text": "— اختر درجة —"
+    },
+    {
+      "value": "01M41E25JJ6GHJS59GYK278DFH",
+      "text": "QA Grade 1 — QA-1"
+    }
+  ],
+  "noGradeChoiceAvailable": false,
+  "addRowDisabledWithoutGrade": true
+}

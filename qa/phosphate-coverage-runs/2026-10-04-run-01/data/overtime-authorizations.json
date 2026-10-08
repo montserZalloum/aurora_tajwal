@@ -1,0 +1,104 @@
+{
+  "screen": "A-17 and T-7",
+  "actor": "project_manager",
+  "requester": "department_head",
+  "reasonCode": "OT-01",
+  "outcomes": [
+    {
+      "alias": "E18",
+      "date": "2026-07-14",
+      "status": "authorized",
+      "scope": "person_day",
+      "hoursCeiling": "0.25",
+      "requester": "another_active_staff",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-15",
+      "status": "authorized",
+      "scope": "person_day",
+      "hoursCeiling": "0.50",
+      "requester": "another_active_staff",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-16",
+      "status": "authorized",
+      "scope": "person_day",
+      "hoursCeiling": "4.75",
+      "requester": "another_active_staff",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-18",
+      "status": "authorized",
+      "scope": "person_day",
+      "hoursCeiling": "7.75",
+      "requester": "another_active_staff",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-19",
+      "status": "authorized",
+      "scope": "person_day",
+      "hoursCeiling": "6.25",
+      "requester": "another_active_staff",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-30",
+      "status": "authorized",
+      "scope": "person_day",
+      "hoursCeiling": "0.50",
+      "requester": "another_active_staff",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-14",
+      "status": "resolved_after_authorization",
+      "verification": "absent_from_T7_open_queue"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-15",
+      "status": "resolved_after_authorization",
+      "verification": "absent_from_T7_open_queue"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-16",
+      "status": "resolved_after_authorization",
+      "verification": "absent_from_T7_open_queue"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-18",
+      "status": "resolved_after_authorization",
+      "verification": "absent_from_T7_open_queue"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-19",
+      "status": "resolved_after_authorization",
+      "verification": "absent_from_T7_open_queue"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-30",
+      "status": "resolved_after_authorization",
+      "verification": "absent_from_T7_open_queue"
+    }
+  ]
+}

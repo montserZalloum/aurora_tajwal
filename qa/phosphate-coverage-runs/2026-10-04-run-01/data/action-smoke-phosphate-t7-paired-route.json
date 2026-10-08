@@ -1,0 +1,14 @@
+{
+  "alias": "E18",
+  "date": "2026-07-02",
+  "kind": "unpaired_punch",
+  "actor": "U-140",
+  "visibleResolutionLabels": [
+    "استبعاد"
+  ],
+  "pairedButtonVisible": false,
+  "repairRouteVisible": true,
+  "t7ActionGuard": "SELECTOR_NOT_FOUND",
+  "resolvePostSubmitted": false,
+  "queueStatus": "open"
+}

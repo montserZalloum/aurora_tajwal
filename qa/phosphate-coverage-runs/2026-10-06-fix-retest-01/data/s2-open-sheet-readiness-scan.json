@@ -1,0 +1,88 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "preparer",
+  "openSheetDays": [
+    {
+      "date": "2026-07-01",
+      "ready": false,
+      "blockerCount": 7,
+      "blockerCounts": {
+        "orphan_out": 3,
+        "over_20h_span": 1,
+        "unauthorised_overtime": 3
+      },
+      "signDisabled": true
+    },
+    {
+      "date": "2026-07-02",
+      "ready": false,
+      "blockerCount": 8,
+      "blockerCounts": {
+        "over_20h_span": 1,
+        "unauthorised_overtime": 4,
+        "manual_attendance_missing": 1,
+        "orphan_out": 1,
+        "unpaired_punch": 1
+      },
+      "signDisabled": true
+    },
+    {
+      "date": "2026-07-12",
+      "ready": false,
+      "blockerCount": 8,
+      "blockerCounts": {
+        "unauthorised_overtime": 4,
+        "manual_attendance_missing": 1,
+        "orphan_out": 1,
+        "unpaired_punch": 2
+      },
+      "signDisabled": true
+    },
+    {
+      "date": "2026-07-16",
+      "ready": false,
+      "blockerCount": 5,
+      "blockerCounts": {
+        "unauthorised_overtime": 5
+      },
+      "signDisabled": true
+    },
+    {
+      "date": "2026-07-29",
+      "ready": false,
+      "blockerCount": 8,
+      "blockerCounts": {
+        "unauthorised_overtime": 4,
+        "out_of_roster_not_accepted": 1,
+        "manual_attendance_missing": 1,
+        "orphan_out": 1,
+        "unpaired_punch": 1
+      },
+      "signDisabled": true
+    },
+    {
+      "date": "2026-07-30",
+      "ready": false,
+      "blockerCount": 8,
+      "blockerCounts": {
+        "over_20h_span": 1,
+        "over_24h_person_day": 1,
+        "unauthorised_overtime": 5,
+        "out_of_roster_not_accepted": 1
+      },
+      "signDisabled": true
+    },
+    {
+      "date": "2026-07-31",
+      "ready": false,
+      "blockerCount": 8,
+      "blockerCounts": {
+        "unpaired_punch": 4,
+        "out_of_roster_not_accepted": 1,
+        "manual_attendance_missing": 3
+      },
+      "signDisabled": true
+    }
+  ]
+}

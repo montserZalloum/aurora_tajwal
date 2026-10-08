@@ -1,0 +1,5 @@
+  current_database  |        successor_id        |     code     |   successor_template_id    |     template_owner_id      | template_owner_contract |         invoice_id         | status | number | draft_template_id | subtotal_labor | tax_rate |  total   | issued_by | issued_at 
+--------------------+----------------------------+--------------+----------------------------+----------------------------+-------------------------+----------------------------+--------+--------+-------------------+----------------+----------+----------+-----------+-----------
+ tajwal_qa_e2e_r04e | 01M458P8NF2RDJWFA2HV4RB6ZZ | CNT-2025-204 | 8258bc654b06bade5952bd74cb | 1d54eb43fe7f71a5fb8611a72f | CNT-2025-204            | 01M45Q0DSK3F7DDE8R2JVFQ9ZD | draft  |        |                   |       742.8750 |   0.1600 | 742.8750 |           | 
+(1 row)
+

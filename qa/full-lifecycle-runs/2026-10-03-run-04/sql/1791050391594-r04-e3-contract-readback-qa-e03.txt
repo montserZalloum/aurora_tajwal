@@ -1,0 +1,1 @@
+{"id" : "01M41ER7YDE8QPV4MM263YXZ8M", "attendanceType" : "شفتات", "payRate" : 1391.1000, "payRateKind" : "monthly", "effectiveFrom" : "2026-01-01", "primary" : true, "allowances" : 0}

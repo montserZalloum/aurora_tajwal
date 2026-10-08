@@ -1,0 +1,239 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "scenario": "S3 E-4 one badge two readers",
+  "actorRoles": {
+    "mapping": "HR",
+    "inspection": "project_manager"
+  },
+  "alias": "E18",
+  "targetReader": "Karaj",
+  "mappingStatusClass": "2xx",
+  "scope": "site",
+  "siteScopeDefault": true,
+  "deviceScopeOption": "هذا الجهاز فقط (استثناء)",
+  "quarantineToResolved": [
+    {
+      "reader": "Karaj",
+      "sightingStatus": "mapped",
+      "totalPunches": 9,
+      "resolvedPunches": 9,
+      "quarantinedPunches": 0
+    },
+    {
+      "reader": "Restaurant",
+      "sightingStatus": "mapped",
+      "totalPunches": 43,
+      "resolvedPunches": 43,
+      "quarantinedPunches": 0
+    }
+  ],
+  "crossReaderPairCount": 3,
+  "crossReaderPairs": [
+    {
+      "date": "2026-07-01",
+      "inReader": "Karaj",
+      "outReader": "Karaj",
+      "crossReader": false,
+      "durationSeconds": 42600
+    },
+    {
+      "date": "2026-07-02",
+      "inReader": "Restaurant",
+      "outReader": "Karaj",
+      "crossReader": true,
+      "durationSeconds": 42420
+    },
+    {
+      "date": "2026-07-03",
+      "inReader": "Karaj",
+      "outReader": "Karaj",
+      "crossReader": false,
+      "durationSeconds": 44160
+    },
+    {
+      "date": "2026-07-04",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 42660
+    },
+    {
+      "date": "2026-07-05",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 42840
+    },
+    {
+      "date": "2026-07-06",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43500
+    },
+    {
+      "date": "2026-07-07",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 22560
+    },
+    {
+      "date": "2026-07-12",
+      "inReader": "Restaurant",
+      "outReader": "Karaj",
+      "crossReader": true,
+      "durationSeconds": 19800
+    },
+    {
+      "date": "2026-07-13",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 42780
+    },
+    {
+      "date": "2026-07-14",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43680
+    },
+    {
+      "date": "2026-07-15",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 44580
+    },
+    {
+      "date": "2026-07-16",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 16560
+    },
+    {
+      "date": "2026-07-16",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43380
+    },
+    {
+      "date": "2026-07-17",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 42780
+    },
+    {
+      "date": "2026-07-18",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43320
+    },
+    {
+      "date": "2026-07-18",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 28080
+    },
+    {
+      "date": "2026-07-19",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43740
+    },
+    {
+      "date": "2026-07-20",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 42540
+    },
+    {
+      "date": "2026-07-21",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 28980
+    },
+    {
+      "date": "2026-07-26",
+      "inReader": "Karaj",
+      "outReader": "Karaj",
+      "crossReader": false,
+      "durationSeconds": 20160
+    },
+    {
+      "date": "2026-07-26",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 6120
+    },
+    {
+      "date": "2026-07-27",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43620
+    },
+    {
+      "date": "2026-07-28",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 43080
+    },
+    {
+      "date": "2026-07-29",
+      "inReader": "Restaurant",
+      "outReader": "Karaj",
+      "crossReader": true,
+      "durationSeconds": 44700
+    },
+    {
+      "date": "2026-07-30",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 45240
+    },
+    {
+      "date": "2026-07-31",
+      "inReader": "Restaurant",
+      "outReader": "Restaurant",
+      "crossReader": false,
+      "durationSeconds": 42660
+    }
+  ],
+  "uiDays": [
+    {
+      "date": "2026-07-02",
+      "eventCount": 2,
+      "resolvedEventCount": 2,
+      "pairedPunchCount": 0,
+      "crossReaderPairs": []
+    },
+    {
+      "date": "2026-07-12",
+      "eventCount": 2,
+      "resolvedEventCount": 2,
+      "pairedPunchCount": 0,
+      "crossReaderPairs": []
+    },
+    {
+      "date": "2026-07-29",
+      "eventCount": 2,
+      "resolvedEventCount": 2,
+      "pairedPunchCount": 0,
+      "crossReaderPairs": []
+    }
+  ]
+}

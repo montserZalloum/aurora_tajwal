@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-140/project_manager",
+  "method": "authenticated B-2 UI GET read-back",
+  "contractId": "01M458P8NF2RDJWFA2HV4RB6ZZ",
+  "templateUrl": "/api/invoice-templates?contract=01M458P8NF2RDJWFA2HV4RB6ZZ&page=1&limit=500",
+  "meStatus": 200,
+  "canIssueInvoices": true,
+  "canManageInvoiceTemplates": true,
+  "templateStatus": 200,
+  "templateCount": 0,
+  "templates": []
+}

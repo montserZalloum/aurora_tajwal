@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04b", "sheetId" : "01M43ASDN2Y8JFVEY6YXABXKDD", "date" : "2026-07-04", "sheetStatus" : "supervisor_signed", "instanceState" : "at_station", "stationRole" : "external_client_rep", "completedAt" : null, "actions" : 2}

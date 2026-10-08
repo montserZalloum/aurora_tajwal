@@ -1,21 +1,21 @@
 ---
 type: state
 schema_version: 1
-updated: 2026-10-01
-evidence_revision: 41d78378
+updated: 2026-10-03
+evidence_revision: 65680925
 cohort: phosphate-2026-07
 client: شركة مناجم الفوسفات الأردنية
 month: 2026-07
 current_batch: 1
 batch_members: [R44, R51, R65, R46]
-current_step: J-26
-current_screen: كشف الدوام اليومي
+current_step: J-29
+current_screen: قسيمة الراتب
 pending:
   kind: action
   step: J-26
-  text: "T-2: Review queues: Q-12/Q-13: owner chose to create a client-level approval chain; screen has no create button — awaiting decision to create via API"
+  text: "J-29: payslip of فادي read and matches DB; owner decides which finding to chase next"
 expected_checkpoint: "badge «مقبول» on the row; payable > 0 after reclassification"
-next_action: "J-22 — Q-07 decision / J-23"
+next_action: "J-29 — owner chooses next: (a) SS enrolment of the 4 + ss_wage_bound, (b) advance-instalment finding, (c) park the 102 deduction (no UI)"
 environment:
   db: tajwal_fresh
   app: http://localhost:5273
@@ -38,8 +38,6 @@ links:
 **Standing rule:** talk to the learner about people by name only (عبدالله دويليب, عصام الطحان, فادي الشعيبات, هاني الطراونه), never by R-code or employee number. See [[README]].
 **Standing rule:** name screens by their Arabic title, never by code (A-17, T-2…).
 
-Batch 1 is prepared: inventory, case matrix and oracle are generated and checked against the verified scripts. Nothing has been entered in `tajwal_fresh` yet.
+Batch 1 is in progress: J-01…J-25 done (client, people, contracts, punches, leave, rest-day acceptance, OT authorisation, queues cleared, July sheets signed). Days stay `captured` because no approval chain exists.
 
-**Next single action:** J-01 — create the client (prepared verbatim at the end of [[JOURNEY]]).
-
-Practiced cases: none. Open questions that affect upcoming steps: Q-05 and Q-06 (before J-05/J-06), Q-03 (J-07).
+**Next single action:** J-26 — create the client approval chain in «سلاسل الاعتماد» (screen now supports it). Open: Q-12 (station roles), Q-04, Q-10, Q-11 for payroll.

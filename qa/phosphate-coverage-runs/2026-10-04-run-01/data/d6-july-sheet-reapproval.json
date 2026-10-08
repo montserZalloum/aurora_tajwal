@@ -1,0 +1,658 @@
+{
+  "screen": "T-2 → T-16 → C-1",
+  "departmentCode": "PHOSPHATE",
+  "source": "P-2 UI reported all 31 July department/day sheets returned after attendance and A-17 input corrections; re-submitted and re-approved with shared UI actions.",
+  "sheets": [
+    {
+      "date": "2026-07-01",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-02",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-04",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-05",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-06",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-07",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-08",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-09",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-11",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-13",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-16",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-17",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-18",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-19",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-20",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-21",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-23",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-24",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-25",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-26",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-28",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-29",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "preparerResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    }
+  ]
+}

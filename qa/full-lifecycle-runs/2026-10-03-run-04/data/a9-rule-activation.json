@@ -1,0 +1,59 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-140/project_manager",
+  "ruleSet": "Tajwal — system rule set v1",
+  "ruleSetId": "01M41FZTCDP09596N7RK671BJZ",
+  "completeness": {
+    "id": "01M41MG4NCPZB3Y410NNPH356C",
+    "warningCount": 95,
+    "errorCount": 0,
+    "acknowledgedWarnings": [
+      "missing_price_list_item"
+    ],
+    "acknowledgedBy": "8818d448799e42f594562a6219"
+  },
+  "preview": {
+    "ruleSet": "Tajwal — system rule set v1",
+    "effectiveFrom": "2026-07-01",
+    "allowed": true,
+    "confirmDisabled": true,
+    "message": "سيُعاد احتساب: تموز ٢٠٢٦، آب ٢٠٢٦"
+  },
+  "activationStatus": 201,
+  "activation": {
+    "id": "01M41FZTCDP09596N7RK671BJZ",
+    "legalEntityId": "00000000000000000000000000",
+    "name": "Tajwal — system rule set v1",
+    "kind": "system",
+    "status": "active",
+    "version": 2,
+    "versionHash": "6356f9577e51594fdfe5886d4312648f4eb812b1e29300a786fcffe89b394727",
+    "effectiveFrom": "2026-07-01",
+    "forkedFromId": "bb972d7eb886d0b68320bf2da8",
+    "supersededBy": null,
+    "createdBy": "1c180ed42d873195aa3da1b65a",
+    "createdByDisplayName": "أحمد الرياحي",
+    "activatedBy": "8818d448799e42f594562a6219",
+    "activatedByDisplayName": "فادي النسور",
+    "dryRunReportId": "01M41M82Y7ZP4J6ST7ZV3Q0SMG",
+    "completenessReportId": "01M41MG4NCPZB3Y410NNPH356C",
+    "reprocessing": {
+      "departmentMonthsQueued": 32,
+      "contractMonthsQueued": 0,
+      "proposedPeriodsSkipped": 0,
+      "closedPeriodsSkipped": 0
+    }
+  },
+  "db": {
+    "database": "tajwal_qa_e2e_r04",
+    "id": "01M41FZTCDP09596N7RK671BJZ",
+    "status": "active",
+    "effectiveFrom": "2026-07-01",
+    "effectiveTo": null,
+    "siteRuleCount": 26,
+    "absencePolicy": {
+      "enabled": true,
+      "incomplete_day": "pending"
+    }
+  }
+}

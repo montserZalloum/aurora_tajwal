@@ -1,0 +1,42 @@
+{
+  "approverRole": "U-133/hr",
+  "results": [
+    {
+      "caseId": "C11",
+      "alias": "E25",
+      "leaveType": "إجازة سنوية",
+      "status": "approved",
+      "tierAppliedCount": 4,
+      "payPercentages": [
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "caseId": "C12",
+      "alias": "E39",
+      "leaveType": "إجازة مرضية",
+      "status": "approved",
+      "tierAppliedCount": 2,
+      "payPercentages": [
+        "0.00",
+        "0.00"
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "caseId": "C26",
+      "alias": "E39",
+      "leaveType": "إجازة سنوية",
+      "status": "approved",
+      "tierAppliedCount": 1,
+      "payPercentages": [
+        "0.00"
+      ],
+      "cappedAtBalance": false
+    }
+  ]
+}

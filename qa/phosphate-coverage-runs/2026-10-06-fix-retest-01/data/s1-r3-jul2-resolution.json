@@ -1,0 +1,66 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "scenario": "S1 R3 Jul 2 blocker resolution",
+  "actors": {
+    "preparer": "U-121",
+    "reviewer": "U-140",
+    "reasonCodeOwner": "U-152"
+  },
+  "resolverLinksOpened": 5,
+  "uniqueResolverCount": 5,
+  "resolutions": [
+    {
+      "alias": "E04",
+      "day": "2026-07-02",
+      "problem": "over_20h_span",
+      "screen": "T-6",
+      "status": 200,
+      "activePairCount": 1,
+      "correctedHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": "2.00"
+    },
+    {
+      "alias": "E12",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": ""
+    },
+    {
+      "alias": "E37",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": ""
+    },
+    {
+      "alias": "E39",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": ""
+    }
+  ],
+  "after": {
+    "ready": true,
+    "signDisabled": false,
+    "signReason": "",
+    "blockerCount": 0,
+    "remaining": []
+  }
+}

@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/admin/A13Users.tsx, app/src/pages/admin/A13/GrantsEditor.tsx, app/src/pages/admin/A14ApprovalChains.tsx, api/db/seed/access-control.ts -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>نطاقات البيانات وسلسلة الاعتماد · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="04">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 04</span><h1>نطاقات البيانات وسلسلة الاعتماد</h1><p class="goal">أعطِ الحسابات نطاق الموقع الجديد وأنشئ سلسلة اعتماد أيلول.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-152 — مدير النظام</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «المستخدمون والأدوار والصلاحيات»<small>الإدارة والإعدادات ← الوصول والحوكمة ← «المستخدمون والأدوار والصلاحيات»</small></div><div>شاشة «سلاسل الاعتماد»<small>الإدارة والإعدادات ← الوصول والحوكمة ← «سلاسل الاعتماد»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 04 — الوصول والاعتماد. ادخل بحساب U-152 — مدير النظام.</p><p>افتح شاشة «المستخدمون والأدوار والصلاحيات» ثم شاشة «سلاسل الاعتماد» من الإدارة والإعدادات ← الوصول والحوكمة.</p><p class="account-switch">غيّر للحساب U-152 — مدير النظام؛ إعداد النطاقات وسلسلة العميل من مهامه.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> شاشة «المستخدمون والأدوار والصلاحيات» لإعطاء نطاق، وشاشة «سلاسل الاعتماد» لترتيب الموافقات.</li><li><b>ليش دخلنا عليها؟</b> دخلنا عشان الحسابات تشوف موقع وادي النور وتتبع محطاته.</li><li><b>شو رح نعمل فيها؟</b> امنح U-140 نطاق العميل، وU-112/U-121 نطاق الموقع، وبعدها أنشئ سلسلة.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> الناتج صلاحيات وسلسلة يبدأ استخدامها مع كشوف الدوام.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>النطاق بحدد البيانات اللي بتظهر للمستخدم. سلسلة الاعتماد بحدد الدور التالي لحد ما يوصل الكشف للعميل.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>النطاق بحدد أي بيانات بقدر المستخدم يشوفها. سلسلة الاعتماد بترتب مين يجهز الكشف ومين يوافق عليه.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>امنح U-140 نطاق العميل GP-CLIENT-01، وU-112 وU-121 نطاق الموقع GP-SITE-01. البداية 01/09/2026 بدون نهاية.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>اسم السلسلة</th><td>سلسلة اعتماد؛ امسح الاسم المعبأ واكتب GP-WN-2026</td></tr><tr><th>نطاق U-140</th><td>العميل GP-CLIENT-01 من 01/09/2026، بدون نهاية</td></tr><tr><th>نطاق U-112 وU-121</th><td>الموقع GP-SITE-01 من 01/09/2026، بدون نهاية</td></tr><tr><th>اسم السلسلة</th><td>GP-WN-2026؛ امسح «سلسلة اعتماد» المعبّأة مسبقاً</td></tr><tr><th>المحطات</th><td>مشرف الموقع ← رئيس القسم ← الموارد البشرية ← ممثل العميل</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>في شاشة «المستخدمون والأدوار والصلاحيات» افتح المستخدم U-140، واضغط <strong class="ui" data-source="app/src/pages/admin/A13Users.tsx">الأدوار</strong> ثم <strong class="ui" data-source="app/src/pages/admin/A13/GrantsEditor.tsx">نطاقات البيانات</strong>. اختَر «عميل» في <strong class="ui" data-source="app/src/pages/admin/A13/GrantsEditor.tsx">نوع النطاق</strong>، وابحث عن «شركة أفق الوادي للتدريب» وحدد GP-CLIENT-01.</li><li>أدخل <strong class="ui" data-source="app/src/pages/admin/A13/GrantsEditor.tsx">من تاريخ</strong> = 01/09/2026، واترك <strong class="ui" data-source="app/src/pages/admin/A13/GrantsEditor.tsx">حتى تاريخ</strong> فارغاً. اكتب «تدريب وادي النور» في <strong class="ui" data-source="app/src/pages/admin/A13/GrantsEditor.tsx">سبب التغيير</strong> واضغط <strong class="ui" data-source="app/src/pages/admin/A13/GrantsEditor.tsx">حفظ</strong>. كرر للمستخدم U-112 ثم U-121 بنوع نطاق «موقع» ومرجع GP-SITE-01.</li><li>في شاشة «سلاسل الاعتماد» اختَر العميل واضغط <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">إنشاء سلسلة</strong>. حقل <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">اسم السلسلة</strong> معبّى مسبقاً بـ«سلسلة اعتماد»؛ امسح النص واكتب GP-WN-2026. اجعل <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">تاريخ السريان</strong> = 01/09/2026.</li><li>المحطة الأولى نوعها ثابت على «المُعِدّ» وما بتتغيّر؛ اختَر دور «مشرف الموقع». بالمحطة الثانية اختَر <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">نوع المحطة</strong> = «مشرف» أولاً، وبعده <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">الدور</strong> = «رئيس القسم». تغيير نوع المحطة بمسح الدور، فاختَر النوع قبل الدور.</li><li>اضغط <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">إضافة محطة</strong> مرتين. بالمحطة الثالثة اختَر النوع «محطة مخصّصة» ثم الدور «الموارد البشرية». بالمحطة الرابعة اختَر النوع «محطة مخصّصة» ثم الدور «ممثل العميل». خلي كل المحطات مطلوبة وباعتماد واحد.</li><li>راجع ترتيب الأدوار والتاريخ، ثم اضغط الزر الظاهر بالنص <strong class="ui" data-source="app/src/pages/admin/A14ApprovalChains.tsx">إنشاء سلسلة من تاريخ 01/09/2026</strong>.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>U-140 يرى عميل وادي النور، وU-112/U-121 يرى موقعه.</li><li>السلسلة نطاقها العميل، وتبدأ 01/09/2026 وفيها أربع محطات مطلوبة بالترتيب.</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>بدون النطاق ما بتظهر بيانات الموقع للحساب. وبدون سلسلة واضحة ما بعرف النظام مين المحطة التالية.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>راجع نوع المحطة قبل اختيار الدور؛ تأكد إن النهاية «ممثل العميل».</p></section>
+  
+  <section class="q next"><h2>التالي</h2><p>الدرس 05: دعوة ممثل العميل.</p></section>
+</main>
+</body></html>

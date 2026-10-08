@@ -1,0 +1,1 @@
+[{"legalEntityCode" : "TAJWAL", "name" : "Tajwal — system rule set v1", "status" : "active", "effectiveFrom" : "2026-01-01", "effectiveTo" : null, "ruleCount" : 29, "phosphateTargetCount" : 0, "absencePolicies" : [{"enabled" : "true", "incompleteDay" : "pending", "phosphateTarget" : false, "targetedSiteCodes" : [], "attributes" : ["legal_entity"], "operators" : ["eq"]}]}]

@@ -1,0 +1,19 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-171/external_client_rep",
+  "result": {
+    "period": "2026-07-17",
+    "kind": "daily",
+    "rows": [
+      {
+        "key": "01M41JZ6CGFF1ANT8QDXSKBY0S",
+        "text": "كشف 17/07/2026 العمال / الساعات: 1 / 12.8 المحطة: ممثل العميل مشرف الموقع ← مدير الموقع تُخطّيت ← مدير المشروع ← ممثل العميل بانتظار منذ ٣ دقيقة اعتماد الكشف إرجاع مع سبب سجل الاعتماد صفوف العاملين — 1",
+        "hasApprove": true,
+        "hasReject": true
+      }
+    ],
+    "count": 1
+  },
+  "url": "http://localhost:4573/portal/client-daily?date=2026-07-17&department_id=01M41FVJAX6EAYBSG7H9FE4M6P",
+  "title": "نظام تجوال — الدوام والرواتب والفوترة"
+}

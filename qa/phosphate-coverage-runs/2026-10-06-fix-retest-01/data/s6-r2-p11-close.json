@@ -1,0 +1,47 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_b",
+  "period": "2026-07",
+  "actors": {
+    "proposer": "payroll_accountant",
+    "approver": "project_manager"
+  },
+  "p11Before": {
+    "status": "مفتوح",
+    "proposeEnabled": true,
+    "approveEnabled": true,
+    "blockerCount": 0,
+    "approvalBlockerCount": 0
+  },
+  "proposalStatus": 200,
+  "approvalStatus": 200,
+  "p11After": {
+    "status": "مقفل",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "failure": null,
+  "frozenRun": {
+    "sameRunVisible": true,
+    "before": {
+      "sequence": "4",
+      "version": "الصرف",
+      "status": "مجمَّد",
+      "started": "2026-10-05T16:18:04.537Z"
+    },
+    "after": {
+      "sequence": "4",
+      "version": "الصرف",
+      "status": "مجمَّد",
+      "started": "2026-10-05T16:18:04.537Z"
+    },
+    "unchanged": true
+  },
+  "t2Immutable": {
+    "date": "2026-07-16",
+    "locked": true,
+    "status": 409,
+    "code": "DailySheetImmutable",
+    "segmentCount": 2
+  }
+}

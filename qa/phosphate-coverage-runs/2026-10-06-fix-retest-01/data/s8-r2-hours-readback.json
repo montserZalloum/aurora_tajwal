@@ -1,0 +1,84 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "scenario": "S8 exact punch duration after E-4 remap",
+  "alias": "E18",
+  "days": [
+    {
+      "date": "2026-07-02",
+      "exact": {
+        "date": "2026-07-02",
+        "pairCount": 1,
+        "exactSeconds": 42420,
+        "exactHours": "11.7833"
+      },
+      "t2": {
+        "date": "2026-07-02",
+        "recordPresent": true,
+        "hours": "11.8",
+        "locked": false,
+        "segmentCount": 1
+      },
+      "t4": {
+        "date": "2026-07-02",
+        "recordPresent": true,
+        "hours": "11.8",
+        "payableSeconds": 42420,
+        "locked": false,
+        "segmentCount": 1
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "exact": {
+        "date": "2026-07-12",
+        "pairCount": 1,
+        "exactSeconds": 19800,
+        "exactHours": "5.5000"
+      },
+      "t2": {
+        "date": "2026-07-12",
+        "recordPresent": true,
+        "hours": "5.5",
+        "locked": false,
+        "segmentCount": 1
+      },
+      "t4": {
+        "date": "2026-07-12",
+        "recordPresent": true,
+        "hours": "5.5",
+        "payableSeconds": 19800,
+        "locked": false,
+        "segmentCount": 1
+      }
+    },
+    {
+      "date": "2026-07-29",
+      "exact": {
+        "date": "2026-07-29",
+        "pairCount": 1,
+        "exactSeconds": 44700,
+        "exactHours": "12.4167"
+      },
+      "t2": {
+        "date": "2026-07-29",
+        "recordPresent": true,
+        "hours": "12.4",
+        "locked": false,
+        "segmentCount": 1
+      },
+      "t4": {
+        "date": "2026-07-29",
+        "recordPresent": true,
+        "hours": "12.4",
+        "payableSeconds": 44700,
+        "locked": false,
+        "segmentCount": 1
+      }
+    }
+  ],
+  "run01": {
+    "activePairHours": "0.0000",
+    "differenceFromRun01Hours": 29.7
+  }
+}

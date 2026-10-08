@@ -1,0 +1,335 @@
+{
+  "screen": "T-4 readEmployeeMonth shared action; targeted P-2 unassessed dates, identifiers removed",
+  "days": [
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "orphan_out"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-15",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "orphan_out"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-31",
+      "day_kind": "عمل",
+      "hours": null,
+      "payable_seconds": null,
+      "attendance": {
+        "status": "pending",
+        "absence_rule_id": "a3c6b0b6c54643fc93d832e15f",
+        "pending_reasons": [
+          "unpaired_punch"
+        ],
+        "lateness_not_assessed": null
+      },
+      "keys": [
+        "adjusted",
+        "attendance",
+        "corrected",
+        "date",
+        "day",
+        "day_kind",
+        "hours",
+        "locked",
+        "out_of_roster",
+        "out_of_roster_accepted",
+        "payable_seconds",
+        "segments",
+        "source",
+        "suggested_seconds",
+        "superseded_segments",
+        "times_unknown"
+      ]
+    }
+  ]
+}

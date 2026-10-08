@@ -1,0 +1,14 @@
+{
+  "actor": "U-140",
+  "httpStatus": 201,
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "recordId": "01M43A3886CDKGBEBN9Q1S1JDP",
+    "pairId": "01M43A3884VN7VZ4DGJSNJTA81",
+    "origin": "supervisor_typed",
+    "sourceFlag": "يدوي",
+    "inAt": "2026-07-04T03:41:00+00:00",
+    "outAt": "2026-07-04T14:55:00+00:00",
+    "seconds": 40440
+  }
+}

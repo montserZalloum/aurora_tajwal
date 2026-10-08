@@ -1,0 +1,8 @@
+{
+  "build_commit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a_after_s7",
+  "source_database": "tajwal_qa_pfr_a",
+  "stage": "s7_leave_guards",
+  "created_at_utc": "2026-10-07T05:54:14Z",
+  "template_mutated": false
+}

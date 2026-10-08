@@ -1,0 +1,18 @@
+{
+  "database": "tajwal_qa_e2e_r04d",
+  "actor": "U-171/external_client_rep",
+  "result": {
+    "period": "2026-07-04",
+    "kind": "daily",
+    "rows": [
+      {
+        "key": "01M443E316TQ8HVF2ZC63KHPD8",
+        "text": "كشف 04/07/2026 العمال / الساعات: 1 / 11.3 المحطة: ممثل العميل مشرف الموقع ← مدير الموقع تُخطّيت ← مدير المشروع ← ممثل العميل بانتظار منذ ٠ دقيقة اعتماد الكشف إرجاع مع سبب سجل الاعتماد صفوف العاملين — 1",
+        "hasApprove": true,
+        "hasReject": true
+      }
+    ],
+    "count": 1
+  },
+  "screenshot": "screenshots/r04d-c1-jul04-external-list-probe.png"
+}

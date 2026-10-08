@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04d", "priceList" : {"id" : "01M41FZQP6GEBKAVB58T21VKM5", "status" : "draft", "itemCount" : 1, "cells" : [{"title" : "QA-PHX-R03-T1", "grade" : "QA-1", "hourClass" : "regular", "unitRate" : 1.0000}]}, "targetCommercial" : null, "workPackage" : null}

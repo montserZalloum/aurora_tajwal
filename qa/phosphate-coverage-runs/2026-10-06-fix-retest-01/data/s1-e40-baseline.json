@@ -1,0 +1,58 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "preparer",
+  "date": "2026-07-01",
+  "ready": false,
+  "signDisabled": true,
+  "signReasonKind": "present",
+  "blockers": [
+    {
+      "alias": "other",
+      "kind": "orphan_out",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    },
+    {
+      "alias": "other",
+      "kind": "over_20h_span",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    },
+    {
+      "alias": "other",
+      "kind": "unauthorised_overtime",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    },
+    {
+      "alias": "other",
+      "kind": "unauthorised_overtime",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    },
+    {
+      "alias": "other",
+      "kind": "orphan_out",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    },
+    {
+      "alias": "other",
+      "kind": "unauthorised_overtime",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    },
+    {
+      "alias": "other",
+      "kind": "orphan_out",
+      "day": "2026-07-01",
+      "resolverLinkPresent": true
+    }
+  ],
+  "gridE40RowCount": 1,
+  "rowState": "عمل",
+  "rowHours": "–مقترح من الروستر — اعتمده المشرف",
+  "rowSource": "مقترح",
+  "rowAction": ""
+}

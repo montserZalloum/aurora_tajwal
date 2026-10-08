@@ -1,0 +1,29 @@
+{
+  "screen": "E-2 social security and compliance section; HR U-133; shared e2.readSsEnrolment action",
+  "rows": [
+    {
+      "alias": "E18",
+      "enrolled": true,
+      "registeredWage": "945.6000",
+      "enrolledFrom": "2026-07-01"
+    },
+    {
+      "alias": "E20",
+      "enrolled": true,
+      "registeredWage": "780.1000",
+      "enrolledFrom": "2026-07-01"
+    },
+    {
+      "alias": "E25",
+      "enrolled": true,
+      "registeredWage": "955.5000",
+      "enrolledFrom": "2026-07-01"
+    },
+    {
+      "alias": "E39",
+      "enrolled": true,
+      "registeredWage": "996.8000",
+      "enrolledFrom": "2026-07-01"
+    }
+  ]
+}

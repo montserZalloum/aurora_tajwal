@@ -1,0 +1,25 @@
+{
+  "screen": "T-6 replaceAutomaticPair shared action",
+  "actorRole": "project_manager",
+  "reason": "reversed state order in source; preserve raw punches and set duration to the source-typed daily actual hours",
+  "results": [
+    {
+      "alias": "E39",
+      "date": "2026-07-02",
+      "status": "saved_not_verified",
+      "sourceHours": "12.0000",
+      "beforeHours": "18.4833",
+      "afterHours": "30.4833",
+      "httpStatus": 200
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-27",
+      "status": "saved_not_verified",
+      "sourceHours": "12.0000",
+      "beforeHours": "14.7167",
+      "afterHours": "26.7167",
+      "httpStatus": 200
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+invoice_id|number|status|template_id|inherited_template_id|line_row_count|subtotal_labor|tax_rate|tax|grand_total|linked_billing_lines|invoiced_status_lines|lines_with_invoice_id|linked_line_amount
+01M45VZPJ7ZJVD8YJ1YMY7R6NM|INV-2026-0001|issued|8258bc654b06bade5952bd74cb|8258bc654b06bade5952bd74cb|63|742.8750|0.1600|118.8600|861.735|63|63|63|742.8750
+(1 row)

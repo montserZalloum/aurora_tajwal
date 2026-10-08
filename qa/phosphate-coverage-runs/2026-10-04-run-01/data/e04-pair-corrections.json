@@ -1,0 +1,307 @@
+{
+  "screen": "T-6 replaceAutomaticPair shared action",
+  "actorRole": "project_manager",
+  "reasonCode": "RC-01",
+  "rule": "E04 daily actual hours from reference/employees.json",
+  "results": [
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "status": "no_replaceable_automatic_pair",
+      "sourceHours": "11.0000",
+      "beforeSeconds": 117060,
+      "activePairCount": 2
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-02",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 80280,
+      "afterSeconds": 116280,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 73560,
+      "afterSeconds": 113160,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-04",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 53400,
+      "afterSeconds": 93000,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-05",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 58440,
+      "afterSeconds": 94440,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-06",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 67740,
+      "afterSeconds": 103740,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-07",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 41820,
+      "afterSeconds": 81420,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-08",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 63960,
+      "afterSeconds": 103560,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 84900,
+      "afterSeconds": 124500,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "8.0000",
+      "beforeSeconds": 85020,
+      "afterSeconds": 113820,
+      "replacementHours": "8.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-11",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 66000,
+      "afterSeconds": 105600,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-12",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 63000,
+      "afterSeconds": 99000,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-13",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 42120,
+      "afterSeconds": 78120,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-14",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 44940,
+      "afterSeconds": 80940,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-15",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 47580,
+      "afterSeconds": 83580,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "status": "below_reference_not_lengthened",
+      "sourceHours": "11.0000",
+      "beforeSeconds": 35340
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 46860,
+      "afterSeconds": 86460,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-18",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 50160,
+      "afterSeconds": 89760,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-19",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "10.0000",
+      "beforeSeconds": 61560,
+      "afterSeconds": 97560,
+      "replacementHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-20",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "8.0000",
+      "beforeSeconds": 85740,
+      "afterSeconds": 114540,
+      "replacementHours": "8.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-21",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 46560,
+      "afterSeconds": 86160,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 89820,
+      "afterSeconds": 129420,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 80520,
+      "afterSeconds": 120120,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 47400,
+      "afterSeconds": 87000,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 72180,
+      "afterSeconds": 111780,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-26",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 57120,
+      "afterSeconds": 96720,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-27",
+      "status": "below_reference_not_lengthened",
+      "sourceHours": "11.0000",
+      "beforeSeconds": 0
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 87300,
+      "afterSeconds": 126900,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-29",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 67080,
+      "afterSeconds": 106680,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "status": "saved_not_verified",
+      "httpStatus": 200,
+      "sourceHours": "11.0000",
+      "beforeSeconds": 93120,
+      "afterSeconds": 132720,
+      "replacementHours": "11.0000"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-31",
+      "status": "below_reference_not_lengthened",
+      "sourceHours": "11.0000",
+      "beforeSeconds": 0
+    }
+  ]
+}

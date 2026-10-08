@@ -1,0 +1,36 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "responseCount": 5,
+  "results": [
+    {
+      "url": "/api/daily-sheets/01M458XJ2QC670M86V16DP9T9N/approval",
+      "valid": true,
+      "workerCount": 0,
+      "state": "unsigned"
+    },
+    {
+      "url": "/api/daily-sheets/01M458XJ6EY2FRN25AG2QFYMVM/approval",
+      "valid": true,
+      "workerCount": 1,
+      "state": "unsigned"
+    },
+    {
+      "url": "/api/daily-sheets/01M458XJ4YZYANZR29TBTPFWB4/approval",
+      "valid": true,
+      "workerCount": 0,
+      "state": "unsigned"
+    },
+    {
+      "url": "/api/daily-sheets/01M458XJ6EY2FRN25AG2QFYMVM/approval",
+      "valid": true,
+      "workerCount": 1,
+      "state": "unsigned"
+    },
+    {
+      "url": "/api/daily-sheets/01M458XJ6EY2FRN25AG2QFYMVM/approval",
+      "valid": true,
+      "workerCount": 1,
+      "state": "unsigned"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+Pager usage is off.
+     database      |   employee_alias   | period_ref | settlement_status | gross_jod | deductions_jod |  net_jod  | net_payable_jod | payslip_count | settled_by |   payment_instruction_id   | channel | instruction_status | instruction_amount_jod | payment_file_id 
+-------------------+--------------------+------------+-------------------+-----------+----------------+-----------+-----------------+---------------+------------+----------------------------+---------+--------------------+------------------------+-----------------
+ tajwal_qa_e2e_r04 | موظف اختبار QA-E01 | 2026-07    | settled           |  763.0000 |        57.8750 |  705.1250 |          705.12 |             1 | U-104      | 01M42T9VEKGZ025WWRR592XVYW | cash    | incomplete         |                 705.12 | 
+ tajwal_qa_e2e_r04 | موظف اختبار QA-E02 | 2026-07    | settled           |  946.8750 |        85.5937 |  861.2813 |          861.28 |             1 | U-104      | 01M42T9W6H5116PJJ77EXPZF9W | cash    | incomplete         |                 861.28 | 
+ tajwal_qa_e2e_r04 | موظف اختبار QA-E03 | 2026-07    | settled           | 1886.8863 |       212.3654 | 1674.5209 |         1674.52 |             1 | U-104      | 01M42T9WXVQ988MZRBDZ5342CH | cash    | incomplete         |                1674.52 | 
+ tajwal_qa_e2e_r04 | موظف اختبار QA-E04 | 2026-07    | settled           | 1188.8687 |       112.6185 | 1076.2502 |         1076.25 |             1 | U-104      | 01M42T9XNV5RCER6DT2ESY6KER | cash    | incomplete         |                1076.25 | 
+(4 rows)
+

@@ -1,0 +1,28 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-152/admin",
+  "screen": "A-21 reason-code catalogue (A-6 does not own the overtime_authorization domain in this build)",
+  "code": "QA-R03-SMOKE-OT",
+  "rows": [
+    {
+      "domain": "اعتماد العمل الإضافي",
+      "code": "QA-R03-SMOKE-OT",
+      "name_ar": "اختبار QA R03 للعمل الإضافي",
+      "name_en": "QA R03 overtime action smoke",
+      "requires_note": "نعم",
+      "requires_approval": "نعم"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_e2e_r04e",
+    "id": "01M4585PXPMHF17KS4JQZQ1DSD",
+    "domain": "overtime_authorization",
+    "code": "QA-R03-SMOKE-OT",
+    "nameAr": "اختبار QA R03 للعمل الإضافي",
+    "nameEn": "QA R03 overtime action smoke",
+    "requiresNote": true,
+    "requiresApproval": true,
+    "retiredAt": null
+  },
+  "screenshot": "screenshots/R04E-A21-overtime-reason-code.png"
+}

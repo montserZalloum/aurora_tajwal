@@ -1,0 +1,10 @@
+{
+  "screen": "T-7",
+  "actorRole": "project_manager",
+  "alias": "E04",
+  "date": "2026-07-01",
+  "kind": "over_20h_span",
+  "decision": "acknowledged after verified T-6 source correction",
+  "visibleLabel": "حل",
+  "httpStatus": 201
+}

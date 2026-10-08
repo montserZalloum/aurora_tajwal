@@ -1,0 +1,33 @@
+{
+  "date": "2026-07-01",
+  "departmentCode": "PHOSPHATE",
+  "priorStages": [
+    {
+      "stage": "T-2 materialise",
+      "status": "read"
+    },
+    {
+      "stage": "T-2 sign/send",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "T-16 department-head approve",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "T-16 HR approve",
+      "status": "done",
+      "httpStatus": 200
+    }
+  ],
+  "c1": {
+    "status": "done",
+    "httpStatus": 200,
+    "beforeSheetCount": 1,
+    "beforeActionableCount": 1,
+    "afterSheetCount": 1,
+    "afterActionableCount": 0
+  }
+}

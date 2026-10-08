@@ -1,0 +1,224 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "actor": "U-121",
+  "days": [
+    {
+      "date": "2026-07-01",
+      "ready": false,
+      "blockerCount": 7,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٧ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-02",
+      "ready": false,
+      "blockerCount": 1,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ١ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-03",
+      "ready": false,
+      "blockerCount": 7,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٧ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-04",
+      "ready": false,
+      "blockerCount": 4,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٤ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-05",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-06",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-07",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-08",
+      "ready": false,
+      "blockerCount": 3,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٣ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-09",
+      "ready": false,
+      "blockerCount": 4,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٤ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-10",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-11",
+      "ready": false,
+      "blockerCount": 4,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٤ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-12",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-13",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-14",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-15",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-16",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-17",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-18",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-19",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-20",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-21",
+      "ready": false,
+      "blockerCount": 5,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-22",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-23",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-24",
+      "ready": false,
+      "blockerCount": 3,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٣ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-25",
+      "ready": false,
+      "blockerCount": 4,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٤ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-26",
+      "ready": false,
+      "blockerCount": 7,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٧ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-27",
+      "ready": false,
+      "blockerCount": 7,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٧ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-28",
+      "ready": false,
+      "blockerCount": 8,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-29",
+      "ready": false,
+      "blockerCount": 6,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-30",
+      "ready": false,
+      "blockerCount": 8,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة"
+    },
+    {
+      "date": "2026-07-31",
+      "ready": false,
+      "blockerCount": 8,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة"
+    }
+  ]
+}

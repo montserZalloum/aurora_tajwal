@@ -1,0 +1,7 @@
+Course-folder files scanned: 47
+Candidate employee names read privately from source workbook name columns: 80
+Source-workbook name matches in course folder: 0 file(s)
+Cohort alias matches: 0 file(s)
+Mapped source-reference matches: 0 file(s)
+Sibling course-name matches: 0 file(s)
+Result: PASS — no source employee names, cohort aliases, mapped source references, or sibling course-folder name in the course folder.

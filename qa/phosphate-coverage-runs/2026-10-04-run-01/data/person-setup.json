@@ -1,0 +1,384 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "actors": {
+    "hr": "U-133",
+    "projectManager": "U-140"
+  },
+  "hireDateConvention": "2026-07-01",
+  "records": [
+    {
+      "alias": "E04",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 cash channel": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E05",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E12",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E16",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 cash channel": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E18",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-3 route lookup": {
+          "status": "done"
+        },
+        "E-3 register readback": {
+          "status": "done",
+          "note": "visibleContractRows=1"
+        }
+      }
+    },
+    {
+      "alias": "E20",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E25",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 cash channel": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-3 personal allowance": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E27",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E37",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    },
+    {
+      "alias": "E39",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 source bank channel": {
+          "status": "deferred",
+          "note": "Source identifies a bank but gives no IBAN; no bank channel or IBAN was invented."
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-3 route lookup": {
+          "status": "done"
+        },
+        "E-3 register readback": {
+          "status": "done",
+          "note": "visibleContractRows=1"
+        }
+      }
+    },
+    {
+      "alias": "E40",
+      "steps": {
+        "E-7 createDraft": {
+          "status": "done"
+        },
+        "E-7 submit": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-7 approve": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-3 contract": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "E-2 social security": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-2 cash channel": {
+          "status": "done",
+          "httpStatus": 200
+        },
+        "E-3 personal allowance": {
+          "status": "done",
+          "httpStatus": 201
+        },
+        "R-5 pattern assignment": {
+          "status": "done",
+          "httpStatus": 200
+        }
+      }
+    }
+  ]
+}

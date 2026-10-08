@@ -1,0 +1,19 @@
+database
+tajwal_qa_e2e_r04c
+(1 row)
+code	valid_from	valid_to	status	price_list	list_status	price_list_from
+CNT-2025-204	2025-07-01	2027-06-30	active	PL-CL-02	active	2025-07-01
+(1 row)
+code	billing_title	grade	is_null_grade	hour_class	unit_rate	uom
+QA-PHX-R04-PL-01	QA-PHX-R03-T1	QA-1	f	regular	1.0000	hour
+(1 row)
+master_job_number	name_ar	id	effective_from	effective_to	grade_id	work_package_id
+88161	موظف اختبار QA-E01	01M41ER2PRJ5THBW9J1RTVWH4P	2026-01-01	2026-07-01		
+88161	موظف اختبار QA-E01	01M41G184P8K6SEV1Z0Z0400G1	2026-07-01			
+88162	موظف اختبار QA-E02	01M41ER5AG8GDNAXQ2P4A4ECND	2026-01-01	2026-07-01		
+88162	موظف اختبار QA-E02	01M41G1A4WKKXC92WGPTBDYV8Q	2026-07-01			
+88163	موظف اختبار QA-E03	01M41ER7YDE8QPV4MM263YXZ8M	2026-01-01	2026-07-01		
+88163	موظف اختبار QA-E03	01M41G1C53W2YAJCWCXG29ECZX	2026-07-01			
+88164	موظف اختبار QA-E04	01M41ERADTP3TBJHC146Q8P7B8	2026-01-01	2026-07-01		
+88164	موظف اختبار QA-E04	01M41G1E6KRHM8CW05KHQD6K57	2026-07-01			
+(8 rows)

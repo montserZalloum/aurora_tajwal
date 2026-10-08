@@ -1,0 +1,49 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actor": "U-140/project_manager",
+  "fixture": {
+    "alias": "88162",
+    "date": "2026-07-04",
+    "reasonText": "خطأ إدخال — تصحيح",
+    "note": "بصمة الجهاز تطابق أوقات المقطع المعتمد",
+    "resolution": "adopt_device"
+  },
+  "result": {
+    "status": 200,
+    "json": {
+      "resolution": "adopt_device",
+      "queue_item_id": "01M43A3XB5FSGT9GXVGGNF7HD8",
+      "segment": {
+        "punch_pair_id": "01M43A3KSF20VK7Q50PPYER77E",
+        "in_at": "2026-07-04T03:41:00.000Z",
+        "out_at": "2026-07-04T14:55:00.000Z",
+        "origin": "device"
+      },
+      "superseded_pair_id": "01M43A3884VN7VZ4DGJSNJTA81",
+      "record": {
+        "id": "01M43A3886CDKGBEBN9Q1S1JDP",
+        "source_flag": "آلي",
+        "device_seconds": 40440,
+        "payable_seconds": 40500
+      },
+      "hour_delta_seconds": 0,
+      "rechecked": true
+    },
+    "deviceEvidence": "بصمة الجهاز من الجهاز 06:41 ← 17:55 المدة: 11.23 ساعة",
+    "approvedEvidence": "الحضور المعتمد يدوي 06:41 ← 17:55 المدة: 11.23 ساعة",
+    "confirmation": "تم حسم التعارض وتسجيل السبب"
+  },
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "kind": "segment_conflict",
+    "queueStatus": "resolved",
+    "resolution": "adopt_device",
+    "pairId": "01M43A3KSF20VK7Q50PPYER77E",
+    "origin": "device",
+    "heldBy": null,
+    "recordId": "01M43A3886CDKGBEBN9Q1S1JDP",
+    "recordSource": "آلي",
+    "deviceSeconds": 40440,
+    "payableSeconds": 40500
+  }
+}

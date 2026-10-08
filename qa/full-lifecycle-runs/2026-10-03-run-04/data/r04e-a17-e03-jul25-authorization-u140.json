@@ -1,0 +1,25 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-140/project_manager (authoriser session)",
+  "requester": "U-112/active staff (distinct requester)",
+  "requesterAccountId": "bd8c445f67c908a3a050612b93",
+  "directoryRead": {
+    "method": "GET",
+    "url": "http://localhost:4573/api/users?realm=staff&page=1&limit=500",
+    "status": 200,
+    "activeStaffRows": 12
+  },
+  "source": "private-r03/attachments/QA-E03-OT-auth-2026-07-25.pdf; synthetic QA-only, 2026-07-25, 6.25-hour cap",
+  "requesterDifferentFromAuthoriser": true,
+  "authorization": {
+    "status": 201,
+    "id": "01M45DYKR6CEKXVJ3Q5XXDCHR7",
+    "scopeKind": "person_day",
+    "fromDate": "2026-07-25",
+    "toDate": "2026-07-25",
+    "hoursCeiling": "6.25",
+    "requestedBy": "bd8c445f67c908a3a050612b93",
+    "authorisedBy": "8818d448799e42f594562a6219"
+  },
+  "screenshot": "screenshots/r04e-a17-e03-jul25-authorization-u140.png"
+}

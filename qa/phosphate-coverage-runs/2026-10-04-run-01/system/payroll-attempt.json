@@ -1,0 +1,62 @@
+{
+  "period": "2026-07",
+  "departmentCode": "PHOSPHATE",
+  "actorRole": "payroll_accountant",
+  "stage": "payment",
+  "outcome": "blocked",
+  "errorKind": "API_NON_2XX",
+  "httpStatus": 409,
+  "code": "ClassificationIncomplete",
+  "blockers": {
+    "itemCount": 0,
+    "kinds": {},
+    "detailsShape": "undefined"
+  },
+  "classification": {
+    "status": null,
+    "records": null,
+    "missing": 0,
+    "stale": 0,
+    "halted": 0,
+    "unassessedDays": 3,
+    "totalGaps": 3,
+    "outsideCohortGapCount": 0,
+    "byAlias": [
+      {
+        "alias": "E18",
+        "cases": [
+          "C01",
+          "C04-B",
+          "C05",
+          "C06",
+          "C07",
+          "C08",
+          "C17"
+        ],
+        "gaps": [
+          {
+            "date": "2026-07-02",
+            "gap": "unassessed_day"
+          },
+          {
+            "date": "2026-07-12",
+            "gap": "unassessed_day"
+          },
+          {
+            "date": "2026-07-29",
+            "gap": "unassessed_day"
+          }
+        ]
+      }
+    ]
+  },
+  "detailKeys": [
+    "gaps",
+    "halted",
+    "missing",
+    "scope",
+    "stale",
+    "total_gaps",
+    "unassessed_days"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "screen": "E-4 mapUnknownBadge UI action for cohort matches; U-133; raw badge and device identifiers kept in memory",
+  "openCount": 2,
+  "outcomes": [
+    {
+      "alias": "E12",
+      "deviceRole": "other",
+      "punchCount": 1,
+      "status": "mapping_refused",
+      "httpStatus": 409,
+      "code": "IdentifierConflict",
+      "reason": "overlapping_period_for_person"
+    },
+    {
+      "alias": "E18",
+      "deviceRole": "other",
+      "punchCount": 9,
+      "status": "mapping_refused",
+      "httpStatus": 409,
+      "code": "IdentifierConflict",
+      "reason": "overlapping_period_for_person"
+    }
+  ]
+}

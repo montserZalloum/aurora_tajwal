@@ -1,0 +1,23 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "month": {
+    "period": "2026-07",
+    "kind": "monthly",
+    "rows": [],
+    "count": 0
+  },
+  "day": {
+    "period": "2026-07-02",
+    "kind": "daily",
+    "rows": [],
+    "count": 0
+  },
+  "url": "http://localhost:4693/portal/client-daily?date=2026-07-02",
+  "preparerStrip": {
+    "status": "مقفل",
+    "path": "مشرف الموقع\n←\nرئيس القسم\n←\nالموارد البشرية\n←\nممثل العميل\nبانتظار منذ ١ دقيقة",
+    "completed": "",
+    "changes": ""
+  }
+}

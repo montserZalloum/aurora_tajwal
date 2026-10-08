@@ -1,0 +1,32 @@
+column_name|data_type|is_nullable
+id|text|NO
+legal_entity_id|text|NO
+attendance_record_id|text|NO
+employment_contract_id|text|NO
+person_id|text|NO
+entry_date|date|NO
+roster_seconds|integer|YES
+roster_day_kind|text|NO
+actual_seconds|integer|NO
+basic_seconds|integer|NO
+overtime_seconds|integer|NO
+rest_day_seconds|integer|NO
+holiday_seconds|integer|NO
+ph_allowance_seconds|integer|NO
+authorised_overtime_seconds|integer|NO
+unauthorised_overtime_seconds|integer|NO
+midnight_split_applied|boolean|NO
+midnight_split_source|text|YES
+rule_set_id|text|NO
+rule_set_version|integer|NO
+trace_id|text|YES
+classification_source|text|NO
+standard_day_applied|boolean|NO
+qualifies_as_worked_day|boolean|NO
+resolved_multipliers|jsonb|NO
+midnight_decision_id|text|YES
+input_hash|text|NO
+computed_at|timestamp with time zone|NO
+computed_by_run_id|text|NO
+classifier_version|integer|YES
+(30 rows)

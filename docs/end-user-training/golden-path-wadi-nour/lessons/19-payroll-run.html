@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/payroll/P02PayrollRun.tsx, app/src/api/payroll.ts, packages/contracts/src/payroll/enums.ts, api/src/money/payroll/run/service.ts -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تشغيل رواتب أيلول · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="19">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 19</span><h1>تشغيل رواتب أيلول</h1><p class="goal">احتسب نسخة الصرف لقسم التشغيل عن أيلول.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-104 — محاسب رواتب</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «تشغيل الرواتب»<small>الرواتب والصرف ← الدورة والاحتساب ← «تشغيل الرواتب»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 19 — تشغيل الراتب. ادخل بحساب U-104 — محاسب رواتب.</p><p>افتح شاشة «تشغيل الرواتب»: الرواتب والصرف ← الدورة والاحتساب ← تشغيل الرواتب.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> شاشة «تشغيل الرواتب» تحسب نسخة رواتب لقسم وشهر ونوع إصدار.</li><li><b>ليش دخلنا عليها؟</b> دخلنا نحسب أيلول بعد اكتمال الاعتمادات والتصنيف.</li><li><b>شو رح نعمل فيها؟</b> اختَر الشهر ونوع الإصدار والقسم بوضوح ثم ابدأ الاحتساب.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> رح نقرأ التقدير والقسيمة بالدرس التالي.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>نسخة الصرف هي نتيجة احتساب هذا الشهر بالقواعد والبيانات الموجودة وقت التشغيل.</p></section>
+  <section class="q"><h2>مسار الراتب</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>الحضور</th><td>←</td><th>التصنيف</th><td>التصنيف بيوزع ساعات الحضور على الفئات اللي تنحسب.</td></tr><tr><th>التصنيف</th><td>←</td><th>تشغيل الرواتب</th><td>التشغيل يقرأ الساعات المصنفة ويحسب المبالغ.</td></tr><tr><th>تشغيل الرواتب</th><td>←</td><th>القسيمة</th><td>القسيمة بتعرض بنود نسخة التشغيل المكتملة.</td></tr></tbody></table></div></section>
+  <section class="q"><h2>ليش أنا هون؟</h2><p>نسخة الصرف تجمع الحضور والتصنيف والأجر والاستقطاعات في حساب راتب الشهر.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>قبل ما تبدأ، افتح شاشة «شهر الموظف الواحد» وتأكد أن رائد الوادي لديه 168 ساعة أساسية مطلوبة و168 ساعة حضور. تأكد أن سلسلة الاعتماد مكتملة والتصنيف جاهز، وراجع أن شرائح الضريبة وحدود الضمان فعالة.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>الشهر</th><td>أيلول 2026</td></tr><tr><th>الفترة</th><td>2026-09</td></tr><tr><th>القسم</th><td>موقع وادي النور التدريبي / قسم التشغيل التدريبي · 2026-09</td></tr><tr><th>نوع الإصدار</th><td>الصرف</td></tr><tr><th>قبل التشغيل</th><td>168 ساعة مطلوبة وأساسية وحضور؛ 16 كشفاً اكتملت محطاتها</td></tr><tr><th>الحالة المتوقعة</th><td>مكتمل</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>في قائمة <strong class="ui" data-source="app/src/pages/payroll/P02PayrollRun.tsx">الشهر</strong> اختَر «أيلول 2026».</li><li>في <strong class="ui" data-source="app/src/pages/payroll/P02PayrollRun.tsx">نوع الإصدار</strong> اختَر «الصرف». في <strong class="ui" data-source="app/src/pages/payroll/P02PayrollRun.tsx">القسم × الشهر</strong> اختَر «موقع وادي النور التدريبي / قسم التشغيل التدريبي · 2026-09» حتى لو كان أول خيار محدداً مسبقاً؛ الشاشة تختار أول خلية، وإنت لازم تختار خلية التدريب.</li><li>اضغط <strong class="ui" data-source="app/src/pages/payroll/P02PayrollRun.tsx">احتساب الرواتب</strong> مرة واحدة، ثم راجع النتيجة.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>النتيجة السليمة «مكتمل». شاشة النتيجة تعرض حالة التشغيل، و«الفترة» تعرض 2026-09 و«الشهر» يعرض «أيلول 2026».</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>رقم النسخة ونوعها بيثبتوا أي بيانات حسبها النظام؛ نفس نسخة الصرف رح تتجمد وقت الإقفال.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>حالة النجاح «مكتمل». لا تعيد الضغط بعد ظهور نتيجة تشغيل.</p></section>
+  <details class="q troubleshooting"><summary>إذا صار خطأ</summary><p>إذا صار خطأ وظهر <strong class="ui" data-source="app/src/pages/payroll/P02PayrollRun.tsx">تعذّر بدء التشغيل</strong> وتحته «لا يمكن إقفال الفترة — N بنداً حاجباً مفتوحاً»، افتح البنود واعرف عددها والجهة المسؤولة. أكمل موافقات الكشوف والتصنيف أو اطلب من مسؤول البيئة تفعيل الشرائح والحدود الفعالة قبل إعادة التشغيل.</p></details>
+  <section class="q next"><h2>التالي</h2><p>الدرس 20: تقدير الضمان وقراءة قسيمة الراتب.</p></section>
+</main>
+</body></html>

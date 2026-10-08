@@ -1,0 +1,75 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "scenario": "S3 E-4 mapping setup/readback",
+  "actorRole": "HR",
+  "alias": "E18",
+  "mapping": {
+    "action": "E-4 mapUnknownBadge",
+    "success": true,
+    "scope": "site-wide default",
+    "deviceOptionExplicit": true,
+    "openKarajSighting": 0
+  },
+  "readback": {
+    "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+    "database": "tajwal_qa_pfr2_a",
+    "alias": "E18",
+    "readers": [
+      {
+        "reader": "Karaj",
+        "status": "mapped",
+        "punchCount": 9,
+        "resolvedCount": 9,
+        "quarantinedCount": 0
+      },
+      {
+        "reader": "Restaurant",
+        "status": "mapped",
+        "punchCount": 43,
+        "resolvedCount": 43,
+        "quarantinedCount": 0
+      }
+    ],
+    "pairs": [
+      {
+        "date": "2026-07-02",
+        "crossReader": true,
+        "durationSeconds": 42420
+      },
+      {
+        "date": "2026-07-12",
+        "crossReader": true,
+        "durationSeconds": 19800
+      },
+      {
+        "date": "2026-07-29",
+        "crossReader": true,
+        "durationSeconds": 44700
+      }
+    ]
+  },
+  "uiDays": [
+    {
+      "date": "2026-07-02",
+      "punchCount": 2,
+      "resolvedCount": 2,
+      "pairCount": 1,
+      "crossReaderPairs": 1
+    },
+    {
+      "date": "2026-07-12",
+      "punchCount": 2,
+      "resolvedCount": 2,
+      "pairCount": 1,
+      "crossReaderPairs": 1
+    },
+    {
+      "date": "2026-07-29",
+      "punchCount": 2,
+      "resolvedCount": 2,
+      "pairCount": 1,
+      "crossReaderPairs": 1
+    }
+  ]
+}

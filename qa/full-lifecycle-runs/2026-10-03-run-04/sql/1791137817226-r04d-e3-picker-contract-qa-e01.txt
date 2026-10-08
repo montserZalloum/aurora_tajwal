@@ -1,0 +1,1 @@
+{"id" : "01M41G184P8K6SEV1Z0Z0400G1", "effectiveFrom" : "2026-07-01", "gradeId" : null}

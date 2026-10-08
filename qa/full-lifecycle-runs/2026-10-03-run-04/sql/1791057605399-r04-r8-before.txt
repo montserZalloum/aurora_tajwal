@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04", "recordId" : "01M41JE3XKHP2QRAWGNQ5DG7GB", "employee" : "88161", "entryDate" : "2026-07-21", "deviceSeconds" : 47700, "payableSeconds" : 47700, "effectiveSegmentSeconds" : 47700, "adjustments" : []}

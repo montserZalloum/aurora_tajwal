@@ -1,0 +1,14 @@
+{
+  "actor": "U-133/hr",
+  "permission": "identity.contract.create/amend",
+  "expectedPackage": "QA Phosphate July Work Package R04C",
+  "createOptions": [
+    "بدون حزمة عمل",
+    "QA Phosphate July Work Package R04C · شركة مناجم الفوسفات الأردنية · CNT-2025-204"
+  ],
+  "successorOptions": [
+    "بدون حزمة عمل",
+    "QA Phosphate July Work Package R04C · شركة مناجم الفوسفات الأردنية · CNT-2025-204"
+  ],
+  "selectedSuccessorWorkPackage": "QA Phosphate July Work Package R04C · شركة مناجم الفوسفات الأردنية · CNT-2025-204"
+}

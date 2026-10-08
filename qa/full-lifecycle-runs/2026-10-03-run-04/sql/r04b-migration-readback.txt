@@ -1,0 +1,3 @@
+current_database	applied_migrations	max_version
+tajwal_qa_e2e_r04b	174	1156
+(1 row)

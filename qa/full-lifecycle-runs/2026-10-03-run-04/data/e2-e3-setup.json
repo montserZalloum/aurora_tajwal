@@ -1,0 +1,44 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "businessWrites": "E-2 and E-3 shared @tajwal/e2e/actions only",
+  "actor": {
+    "login": "U-133",
+    "role": "hr"
+  },
+  "employees": [
+    {
+      "alias": "QA-E01",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "payRate": "763.00",
+      "allowanceCount": 0
+    },
+    {
+      "alias": "QA-E02",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "payRate": "1010.00",
+      "allowanceCount": 0
+    },
+    {
+      "alias": "QA-E03",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "payRate": "1391.10",
+      "allowanceCount": 0
+    },
+    {
+      "alias": "QA-E04",
+      "ssEnrollment": "QA-only enrolled=true from 2026-01-01; registered wage=source monthly amount",
+      "disbursement": "QA-only cash from 2026-01-01",
+      "contract": "one primary Shifts contract from 2026-01-01",
+      "payRate": "1194.20",
+      "allowanceCount": 0
+    }
+  ],
+  "E2E006": "Shifts contract rate is monthly salary.",
+  "DD7": "Registered wage equals source monthly salary as a QA setup assumption; payroll comparisons remain conditional on this SS basis."
+}

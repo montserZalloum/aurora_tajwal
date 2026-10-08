@@ -1,0 +1,26 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-112/site_supervisor",
+  "key": {
+    "date": "2026-07-04",
+    "site": "QA Phosphate R04 Site",
+    "department": "QA Phosphate R04 Operations"
+  },
+  "before": {
+    "database": "tajwal_qa_e2e_r04",
+    "sheets": 1,
+    "approvals": 0
+  },
+  "rowCount": 4,
+  "prepared": {
+    "date": "2026-07-04",
+    "status": "open",
+    "rowCount": 1,
+    "signEnabled": true
+  },
+  "after": {
+    "database": "tajwal_qa_e2e_r04",
+    "sheets": 1,
+    "approvals": 0
+  }
+}

@@ -1,0 +1,71 @@
+                           jsonb_pretty                           
+------------------------------------------------------------------
+ {                                                               +
+     "database": "tajwal_qa_e2e_r04d",                           +
+     "priceLists": [                                             +
+         {                                                       +
+             "id": "01M41FZQP6GEBKAVB58T21VKM5",                 +
+             "code": "QA-PHX-R04-PL-01",                         +
+             "items": [                                          +
+                 {                                               +
+                     "rate": "1.0000",                           +
+                     "title": "QA-PHX-R03-T1",                   +
+                     "gradeId": "01M41E25JJ6GHJS59GYK278DFH",    +
+                     "hourClass": "regular"                      +
+                 }                                               +
+             ],                                                  +
+             "status": "active",                                 +
+             "commercialContractId": "1d54eb43fe7f71a5fb8611a72f"+
+         }                                                       +
+     ],                                                          +
+     "billingTitle": {                                           +
+         "row": {                                                +
+             "id": "01M41E24RGKMRS0ET0TC0QCTMH",                 +
+             "code": "QA-PHX-R03-T1",                            +
+             "name_ar": "QA Shift Attendant",                    +
+             "name_en": "QA Shift Attendant",                    +
+             "created_at": "2026-10-03T17:47:47.344435+00:00",   +
+             "created_by": "6ed67fe3897c497ba5bdb8ccfd",         +
+             "archived_at": null,                                +
+             "legal_entity_id": "00000000000000000000000000",    +
+             "is_billing_title": true                            +
+         },                                                      +
+         "code": "QA-PHX-R03-T1",                                +
+         "nameAr": "QA Shift Attendant"                          +
+     },                                                          +
+     "workPackages": [                                           +
+         {                                                       +
+             "name": "أعمال تشغيل وصيانة",                       +
+             "validTo": "2027-06-30",                            +
+             "validFrom": "2026-01-01",                          +
+             "priceListCode": "PL-CL-02",                        +
+             "commercialContractCode": "CNT-2025-204"            +
+         },                                                      +
+         {                                                       +
+             "name": "حزمة الشت داون السنوي",                    +
+             "validTo": "2026-06-30",                            +
+             "validFrom": "2026-04-01",                          +
+             "priceListCode": "PL-CL-02",                        +
+             "commercialContractCode": "CNT-2025-204"            +
+         },                                                      +
+         {                                                       +
+             "name": "خدمات مساندة وإعاشة",                      +
+             "validTo": "2026-09-30",                            +
+             "validFrom": "2026-07-01",                          +
+             "priceListCode": "PL-CL-02",                        +
+             "commercialContractCode": "CNT-2025-204"            +
+         }                                                       +
+     ],                                                          +
+     "commercialContracts": [                                    +
+         {                                                       +
+             "id": "1d54eb43fe7f71a5fb8611a72f",                 +
+             "code": "CNT-2025-204",                             +
+             "validTo": "2027-06-30",                            +
+             "validFrom": "2025-07-01",                          +
+             "supersedes": null,                                 +
+             "priceListCode": "PL-CL-02"                         +
+         }                                                       +
+     ]                                                           +
+ }
+(1 row)
+

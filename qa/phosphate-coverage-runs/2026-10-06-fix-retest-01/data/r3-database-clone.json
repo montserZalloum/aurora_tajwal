@@ -1,0 +1,9 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "sourceSnapshot": "tajwal_qa_pfr2_a_after_s3_s8_s1_scan",
+  "clone": "tajwal_qa_pfr3_a",
+  "migrations": "up to date (182 migrations)",
+  "snapshot": "tajwal_qa_pfr3_a_after_migration",
+  "sourceModified": false,
+  "createdAtUtc": "2026-10-07T08:39:14.764380+00:00"
+}

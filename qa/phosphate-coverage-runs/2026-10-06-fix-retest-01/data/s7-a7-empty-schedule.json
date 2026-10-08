@@ -1,0 +1,15 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "HR",
+  "typeCode": "SICK",
+  "beforeTierCount": 0,
+  "save": {
+    "verdict": "refused",
+    "class": "product",
+    "kind": "API_NON_2XX",
+    "status": 422,
+    "message": "The PUT request returned HTTP 422.",
+    "cause": ""
+  }
+}

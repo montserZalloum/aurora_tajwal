@@ -1,0 +1,1 @@
+[{"date" : "2026-07-02", "pairCount" : 1, "exactSeconds" : 42420, "exactHours" : "11.7833"}, {"date" : "2026-07-12", "pairCount" : 1, "exactSeconds" : 19800, "exactHours" : "5.5000"}, {"date" : "2026-07-29", "pairCount" : 1, "exactSeconds" : 44700, "exactHours" : "12.4167"}]

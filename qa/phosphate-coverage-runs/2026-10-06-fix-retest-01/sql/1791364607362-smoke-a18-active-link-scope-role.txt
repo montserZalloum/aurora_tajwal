@@ -1,0 +1,1 @@
+{"active" : true, "external" : true, "linkedClient" : true, "clientScope" : true, "role" : true}

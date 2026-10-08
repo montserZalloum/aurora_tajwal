@@ -1,0 +1,96 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "date": "2026-07-25",
+  "t2": "U-112 sign/send committed; UI response matcher timed out, confirmed by approval-strip station readback",
+  "actions": [
+    {
+      "actor": "U-140/project_manager",
+      "stage": "T-16",
+      "result": {
+        "status": 200,
+        "json": {
+          "subject": {
+            "kind": "daily_sheet",
+            "ref": "01M45DC9KCS46YCE4E0RBFWHD8",
+            "status": "at_station",
+            "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+          },
+          "moved_to_station": {
+            "id": "01M41BJ08H8HT08DR85E8GJQYH",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 4,
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "is_external": true,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 48,
+            "escalates_to_role_id": null,
+            "station_kind": "client_rep",
+            "holds_subject": true,
+            "required": true,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          "dual_progress": null
+        },
+        "url": "http://localhost:4573/api/approvals/01M41BJ08GX8ZN0Q2BFBYWZQD9/act",
+        "method": "POST"
+      }
+    },
+    {
+      "actor": "U-171/external_client_rep",
+      "stage": "C-1",
+      "result": {
+        "status": 200,
+        "json": {
+          "subject": {
+            "kind": "daily_sheet",
+            "ref": "01M45DC9KCS46YCE4E0RBFWHD8",
+            "status": "completed",
+            "current_station_id": null
+          },
+          "moved_to_station": null,
+          "dual_progress": null
+        },
+        "url": "http://localhost:4573/api/approvals/01M41BJ08H8HT08DR85E8GJQYH/act",
+        "method": "POST"
+      }
+    }
+  ],
+  "stoppedAt": null,
+  "workflowReadback": {
+    "database": "tajwal_qa_e2e_r04e",
+    "rows": [
+      {
+        "attendanceRecordId": "01M458VW2M07GXYKH6ADDF82N0",
+        "date": "2026-07-25",
+        "dailySheetId": "01M45DC9KCS46YCE4E0RBFWHD8",
+        "instanceState": "completed",
+        "currentStationId": null,
+        "fingerprintPresent": true,
+        "structuralReason": "completed"
+      },
+      {
+        "attendanceRecordId": "01M458W0XAW1F1BVA626SWM2RD",
+        "date": "2026-07-25",
+        "dailySheetId": "01M45DC9KCS46YCE4E0RBFWHD8",
+        "instanceState": "completed",
+        "currentStationId": null,
+        "fingerprintPresent": true,
+        "structuralReason": "completed"
+      },
+      {
+        "attendanceRecordId": "01M458W3593Z6D2QT6ZT2H8CNM",
+        "date": "2026-07-25",
+        "dailySheetId": "01M45DC9KCS46YCE4E0RBFWHD8",
+        "instanceState": "completed",
+        "currentStationId": null,
+        "fingerprintPresent": true,
+        "structuralReason": "completed"
+      }
+    ]
+  }
+}

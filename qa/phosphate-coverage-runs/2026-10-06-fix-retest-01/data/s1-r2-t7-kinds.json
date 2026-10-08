@@ -1,0 +1,104 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "actor": "U-140",
+  "kinds": [
+    {
+      "kind": "unpaired_punch"
+    },
+    {
+      "kind": "orphan_out"
+    },
+    {
+      "kind": "over_20h_span"
+    },
+    {
+      "kind": "over_16h_person_day"
+    },
+    {
+      "kind": "over_24h_person_day"
+    },
+    {
+      "kind": "attribution_ambiguous"
+    },
+    {
+      "kind": "unknown_badge"
+    },
+    {
+      "kind": "ambiguous_badge"
+    },
+    {
+      "kind": "foreign_candidate"
+    },
+    {
+      "kind": "department_string_mismatch"
+    },
+    {
+      "kind": "roster_mismatch"
+    },
+    {
+      "kind": "punch_state_breach"
+    },
+    {
+      "kind": "geographic_implausibility"
+    },
+    {
+      "kind": "sync_conflict"
+    },
+    {
+      "kind": "stale_reference_disagreement"
+    },
+    {
+      "kind": "midnight_ph_choice"
+    },
+    {
+      "kind": "unauthorised_overtime"
+    },
+    {
+      "kind": "cross_statement_duplicate"
+    },
+    {
+      "kind": "negative_rest_gap"
+    },
+    {
+      "kind": "advance_recovery"
+    },
+    {
+      "kind": "negative_net"
+    },
+    {
+      "kind": "tax_brackets_missing"
+    },
+    {
+      "kind": "roster_exceeds_nominal"
+    },
+    {
+      "kind": "cycle_window_breach"
+    },
+    {
+      "kind": "ss_pot_divergence"
+    },
+    {
+      "kind": "advance_reconciliation_gap"
+    },
+    {
+      "kind": "billing_no_rate"
+    },
+    {
+      "kind": "billing_correction_choice"
+    },
+    {
+      "kind": "classification_missing"
+    },
+    {
+      "kind": "cross_contract_overlap"
+    },
+    {
+      "kind": "segment_conflict"
+    }
+  ],
+  "rowCount": 50,
+  "rowStatuses": {
+    "open": 50
+  }
+}

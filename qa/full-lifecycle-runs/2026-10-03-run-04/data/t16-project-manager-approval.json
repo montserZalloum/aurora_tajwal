@@ -1,0 +1,74 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actor": "U-140/project_manager",
+  "key": {
+    "date": "2026-07-04",
+    "client": "شركة مناجم الفوسفات الأردنية",
+    "site": "QA Phosphate R04 Site",
+    "department": "QA Phosphate R04 Operations"
+  },
+  "inbox": {
+    "returned": [
+      {
+        "العميل": "لا توجد كشوف معادة في هذه الصفحة"
+      }
+    ],
+    "pending": [
+      {
+        "client": "شركة مناجم الفوسفات الأردنية",
+        "site": "QA Phosphate R04 Site",
+        "department": "QA Phosphate R04 Operations",
+        "date": "04/07/2026",
+        "workers": "1 / 11.2",
+        "submitted": "م. خلدون المجالي",
+        "station": "مدير المشروع",
+        "waiting": "٠ دقيقة",
+        "flags": "—",
+        "delegate": "—",
+        "open": "عرض الكشف"
+      }
+    ],
+    "returnedCount": 1,
+    "pendingCount": 1
+  },
+  "workers": 1,
+  "path": "مشرف الموقع\n— م. خلدون المجالي\n←\nمدير الموقع\nتُخطّيت\n←\nمدير المشروع\nبانتظار منذ ٠ دقيقة",
+  "historyEntries": 1,
+  "approval": {
+    "subject": {
+      "kind": "daily_sheet",
+      "ref": "01M43ASDN2Y8JFVEY6YXABXKDD",
+      "status": "at_station",
+      "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+    },
+    "moved_to_station": {
+      "id": "01M41BJ08H8HT08DR85E8GJQYH",
+      "legal_entity_id": "00000000000000000000000000",
+      "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+      "sequence": 4,
+      "role_id": "80af3617fe8dc98f10a5348526",
+      "is_external": true,
+      "allows_dual": false,
+      "rotating": false,
+      "turnaround_sla_hours": 48,
+      "escalates_to_role_id": null,
+      "station_kind": "client_rep",
+      "holds_subject": true,
+      "required": true,
+      "gates": [
+        "payroll",
+        "invoice"
+      ]
+    },
+    "dual_progress": null
+  },
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "sheetId": "01M43ASDN2Y8JFVEY6YXABXKDD",
+    "sheetStatus": "supervisor_signed",
+    "instanceState": "at_station",
+    "currentStation": "external_client_rep",
+    "actionCount": 2,
+    "completedAt": null
+  }
+}

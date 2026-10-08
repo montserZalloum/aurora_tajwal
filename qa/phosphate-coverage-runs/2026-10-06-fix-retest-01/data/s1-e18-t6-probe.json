@@ -1,0 +1,34 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "scenario": "S1 E18 T-6 linked repair inspection",
+  "alias": "E18",
+  "date": "2026-07-02",
+  "apiEventCount": 2,
+  "apiPairCount": 0,
+  "availableInCount": 0,
+  "availableOutCount": 0,
+  "offers": {
+    "inCount": 0,
+    "outCount": 0,
+    "selectedOutPresent": false
+  },
+  "events": [
+    {
+      "reader": "Restaurant",
+      "state": "check_in",
+      "cleaning": "kept",
+      "resolution": "resolved",
+      "paired": true,
+      "time": "06:14"
+    },
+    {
+      "reader": "Karaj",
+      "state": "check_out",
+      "cleaning": "kept",
+      "resolution": "resolved",
+      "paired": true,
+      "time": "18:01"
+    }
+  ]
+}

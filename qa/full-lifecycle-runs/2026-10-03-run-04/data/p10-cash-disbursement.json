@@ -1,0 +1,83 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-104/payroll_accountant",
+  "period": "2026-07",
+  "channel": "cash",
+  "fixture": "private-r04/cash-disbursement-r04.json (synthetic voucher and signature fields only)",
+  "beforeCount": 4,
+  "updates": [
+    {
+      "alias": "QA-E01",
+      "status": 200,
+      "outcome": "saved-via-P10"
+    },
+    {
+      "alias": "QA-E02",
+      "status": 200,
+      "outcome": "saved-via-P10"
+    },
+    {
+      "alias": "QA-E03",
+      "status": 200,
+      "outcome": "saved-via-P10"
+    },
+    {
+      "alias": "QA-E04",
+      "status": 200,
+      "outcome": "saved-via-P10"
+    }
+  ],
+  "afterCount": 4,
+  "generated": {
+    "status": 201,
+    "json": {
+      "id": "01M42TRQ7EJ0Y0V77HB1Z1PD1A",
+      "instruction_count": 4,
+      "total": "4317.17"
+    },
+    "url": "http://localhost:4573/api/payments/files",
+    "method": "POST"
+  },
+  "downloaded": {
+    "savedPath": "/Users/montaser/projects/corex-customers/tajwal/qa/full-lifecycle-runs/2026-10-03-run-04/downloads/payment-file-01M42TRQ7EJ0Y0V77HB1Z1PD1A.csv",
+    "rowCount": 4,
+    "headerKeys": [
+      "amount",
+      "cashier_id",
+      "signature_key",
+      "voucher_no"
+    ]
+  },
+  "transmitted": {
+    "status": 201,
+    "json": {
+      "file": {
+        "id": "01M42TRQ7EJ0Y0V77HB1Z1PD1A",
+        "legal_entity_id": "00000000000000000000000000",
+        "channel": "cash",
+        "scope_ref": "2026-07",
+        "generated_at": "2026-10-04T06:49:04.492Z",
+        "generated_by": "1c180ed42d873195aa3da1b65a",
+        "storage_key": "payment-files/2026/10/01M42TRQ7E83D5YRDJS4W32F65",
+        "instruction_count": 4,
+        "total": "4317.17",
+        "status": "transmitted",
+        "recalled_at": null,
+        "recalled_by": null,
+        "recall_reason_code_id": null,
+        "transmitted_at": "2026-10-04T06:49:06.875Z",
+        "sha256": "667c090b38677f2b4cf27d903f6b153d4260d30f21a45530738af939cf0159d4",
+        "voided_at": null,
+        "voided_by": null,
+        "void_reason_code_id": null,
+        "original_filename": "payment-file-01M42TRQ7EJ0Y0V77HB1Z1PD1A.csv",
+        "generated_by_display_name": "أحمد الرياحي",
+        "recalled_by_display_name": null,
+        "voided_by_display_name": null
+      }
+    },
+    "url": "http://localhost:4573/api/payments/files/01M42TRQ7EJ0Y0V77HB1Z1PD1A/transmit",
+    "method": "POST"
+  },
+  "stoppedAt": null
+}

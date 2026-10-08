@@ -1,0 +1,547 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "project_manager",
+  "queues": [
+    {
+      "kind": "unpaired_punch",
+      "rowCount": 12,
+      "items": [
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "unpaired_punch",
+          "date": null
+        }
+      ]
+    },
+    {
+      "kind": "orphan_out",
+      "rowCount": 9,
+      "items": [
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "orphan_out",
+          "date": null
+        }
+      ]
+    },
+    {
+      "kind": "over_20h_span",
+      "rowCount": 11,
+      "items": [
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        },
+        {
+          "alias": "outside_cohort",
+          "status": "open",
+          "kind": "over_20h_span",
+          "date": null
+        }
+      ]
+    },
+    {
+      "kind": "over_24h_person_day",
+      "rowCount": 3,
+      "items": [
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "over_24h_person_day",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "over_24h_person_day",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "over_24h_person_day",
+          "date": null
+        }
+      ]
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "rowCount": 50,
+      "items": [
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E20",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E20",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E39",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E18",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E37",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        },
+        {
+          "alias": "E04",
+          "status": "open",
+          "kind": "unauthorised_overtime",
+          "date": null
+        }
+      ]
+    }
+  ]
+}

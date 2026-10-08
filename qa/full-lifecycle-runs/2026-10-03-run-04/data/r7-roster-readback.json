@@ -1,0 +1,121 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-104/payroll_accountant",
+  "period": "2026-07",
+  "results": [
+    {
+      "alias": "QA-E01",
+      "month": "2026-07",
+      "person": "88161",
+      "contracts": [
+        {
+          "id": "01M41ER2PRJ5THBW9J1RTVWH4P",
+          "name": "موظف اختبار QA-E0188161",
+          "days": "0",
+          "matloub": "0.0",
+          "roster": "0.0",
+          "diff": "0.0",
+          "requiredHours": "0.0",
+          "rosterHours": "0.0"
+        },
+        {
+          "id": "01M41G184P8K6SEV1Z0Z0400G1",
+          "name": "موظف اختبار QA-E0188161",
+          "days": "31",
+          "matloub": "168.0",
+          "roster": "168.0",
+          "diff": "0.0",
+          "requiredHours": "168.0",
+          "rosterHours": "168.0"
+        }
+      ]
+    },
+    {
+      "alias": "QA-E02",
+      "month": "2026-07",
+      "person": "88162",
+      "contracts": [
+        {
+          "id": "01M41ER5AG8GDNAXQ2P4A4ECND",
+          "name": "موظف اختبار QA-E0288162",
+          "days": "0",
+          "matloub": "0.0",
+          "roster": "0.0",
+          "diff": "0.0",
+          "requiredHours": "0.0",
+          "rosterHours": "0.0"
+        },
+        {
+          "id": "01M41G1A4WKKXC92WGPTBDYV8Q",
+          "name": "موظف اختبار QA-E0288162",
+          "days": "31",
+          "matloub": "204.0",
+          "roster": "204.0",
+          "diff": "0.0",
+          "requiredHours": "204.0",
+          "rosterHours": "204.0"
+        }
+      ]
+    },
+    {
+      "alias": "QA-E03",
+      "month": "2026-07",
+      "person": "88163",
+      "contracts": [
+        {
+          "id": "01M41ER7YDE8QPV4MM263YXZ8M",
+          "name": "موظف اختبار QA-E0388163",
+          "days": "0",
+          "matloub": "0.0",
+          "roster": "0.0",
+          "diff": "0.0",
+          "requiredHours": "0.0",
+          "rosterHours": "0.0"
+        },
+        {
+          "id": "01M41G1C53W2YAJCWCXG29ECZX",
+          "name": "موظف اختبار QA-E0388163",
+          "days": "31",
+          "matloub": "168.0",
+          "roster": "168.0",
+          "diff": "0.0",
+          "requiredHours": "168.0",
+          "rosterHours": "168.0"
+        }
+      ]
+    },
+    {
+      "alias": "QA-E04",
+      "month": "2026-07",
+      "person": "88164",
+      "contracts": [
+        {
+          "id": "01M41ERADTP3TBJHC146Q8P7B8",
+          "name": "موظف اختبار QA-E0488164",
+          "days": "0",
+          "matloub": "0.0",
+          "roster": "0.0",
+          "diff": "0.0",
+          "requiredHours": "0.0",
+          "rosterHours": "0.0"
+        },
+        {
+          "id": "01M41G1E6KRHM8CW05KHQD6K57",
+          "name": "موظف اختبار QA-E0488164",
+          "days": "31",
+          "matloub": "168.0",
+          "roster": "168.0",
+          "diff": "0.0",
+          "requiredHours": "168.0",
+          "rosterHours": "168.0"
+        }
+      ]
+    }
+  ],
+  "expectedHours": {
+    "QA-E01": 168,
+    "QA-E02": 204,
+    "QA-E03": 168,
+    "QA-E04": 168
+  }
+}

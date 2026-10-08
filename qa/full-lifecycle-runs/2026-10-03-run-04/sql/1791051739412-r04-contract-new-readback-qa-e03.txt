@@ -1,0 +1,1 @@
+{"site" : "QA-PHX-R04-S1", "department" : "QA-PHX-R04-D1", "effectiveFrom" : "2026-07-01", "effectiveTo" : null, "primary" : true, "attendanceType" : "شفتات", "payRate" : 1391.1000, "payRateKind" : "monthly"}

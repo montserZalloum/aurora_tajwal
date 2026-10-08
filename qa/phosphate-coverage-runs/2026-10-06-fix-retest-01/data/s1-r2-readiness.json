@@ -1,0 +1,317 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "actorRole": "preparer",
+  "scenario": "S1 readiness and direct sign refusal",
+  "days": [
+    {
+      "date": "2026-07-02",
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة",
+      "panelBlockerCount": 5,
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-02",
+          "problem": "امتداد بصمة يتجاوز 20 ساعة وينتظر إصلاح الزوج أو حسمه.",
+          "resolverLabel": "فحص البصمة والزوج",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E12",
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E39",
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٥ قرارات حضور معلّقة",
+      "panelBlockerCount": 5,
+      "blockers": [
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E05",
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E12",
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "day": "2026-07-12",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolverLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٦ قرارات حضور معلّقة",
+      "panelBlockerCount": 6,
+      "blockers": [
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-29",
+          "problem": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+          "resolverLabel": "فتح خلية الحضور",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E18",
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E25",
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E39",
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "day": "2026-07-30",
+          "problem": "امتداد بصمة يتجاوز 20 ساعة وينتظر إصلاح الزوج أو حسمه.",
+          "resolverLabel": "فحص البصمة والزوج",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "day": "2026-07-30",
+          "problem": "إجمالي دوام العامل تجاوز 24 ساعة في اليوم ويحتاج مراجعة حرجة قبل الإرسال.",
+          "resolverLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-30",
+          "problem": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+          "resolverLabel": "فتح خلية الحضور",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E18",
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E25",
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E39",
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolverLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E04",
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolverLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "day": "2026-07-31",
+          "problem": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+          "resolverLabel": "فتح خلية الحضور",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "day": "2026-07-31",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolverLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E25",
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolverLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E37",
+          "day": "2026-07-31",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolverLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E37",
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolverLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E39",
+          "day": "2026-07-31",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolverLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E39",
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolverLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        }
+      ]
+    }
+  ],
+  "signRefusal": {
+    "status": 409,
+    "code": "DailySheetNotReady",
+    "blockerKinds": [
+      "over_20h_span",
+      "unauthorised_overtime"
+    ]
+  }
+}

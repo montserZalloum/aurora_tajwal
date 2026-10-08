@@ -1,0 +1,59 @@
+{
+  "screen": "A-7",
+  "actorRole": "hr",
+  "reason": "Phase C created ANNUAL and SICK with empty tiers; this fixes the leave-pay setup to the written defaults before payroll.",
+  "source": [
+    "Annual: PRD §5.5.4 BR-10b and PD-393; JOURNEY.md §J-21 explains A-7 entry and the 14-day entitlement inference, not pay percentages.",
+    "Sick days 1–14 at 100% with no condition: Phase 5 payroll spec §2.7 statutory sick tiers; PRD §5.5.4; PD-393.",
+    "Sick days 15–28 at 100% for hospitalisation, evidence required: Phase 5 payroll spec §2.7; PRD §5.5.4; PD-393.",
+    "Sick days 15–28 at 50% for medical committee, evidence required: Phase 5 payroll spec §2.7; PRD §5.5.4; PD-393.",
+    "JOURNEY.md §J-21 documents the type fields and monthly sick accrual."
+  ],
+  "results": [
+    {
+      "typeCode": "ANNUAL",
+      "httpStatus": 200,
+      "configuredTierCount": 1,
+      "tiers": [
+        {
+          "fromDay": "1",
+          "toDay": "",
+          "percentage": "100.00",
+          "conditionKind": "none",
+          "evidenceRequired": false
+        }
+      ],
+      "evidence": "screenshots/phosphate-a7-annual-tiers.png"
+    },
+    {
+      "typeCode": "SICK",
+      "httpStatus": 200,
+      "configuredTierCount": 3,
+      "tiers": [
+        {
+          "fromDay": "1",
+          "toDay": "14",
+          "percentage": "100.00",
+          "conditionKind": "none",
+          "evidenceRequired": false
+        },
+        {
+          "fromDay": "15",
+          "toDay": "28",
+          "percentage": "100.00",
+          "conditionKind": "hospitalised",
+          "evidenceRequired": true
+        },
+        {
+          "fromDay": "15",
+          "toDay": "28",
+          "percentage": "50.00",
+          "conditionKind": "medical_committee",
+          "evidenceRequired": true
+        }
+      ],
+      "evidence": "screenshots/phosphate-a7-sick-tiers.png"
+    }
+  ],
+  "approvedRequests": "Existing approved requests keep the zero-percent tier_applied snapshot written at decision time; no duplicate request or off-UI rewrite was made."
+}

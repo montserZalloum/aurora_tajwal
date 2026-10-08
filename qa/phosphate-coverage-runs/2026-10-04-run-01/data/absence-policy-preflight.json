@@ -1,0 +1,34 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "screen": "A-9 visible rule-set list; read-only rule and policy readback follows",
+  "visibleRuleSetRows": 5,
+  "activeRuleSets": [
+    {
+      "legalEntityCode": "TAJWAL",
+      "name": "Tajwal — system rule set v1",
+      "status": "active",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "ruleCount": 29,
+      "phosphateTargetCount": 0,
+      "absencePolicies": [
+        {
+          "enabled": "true",
+          "incompleteDay": "pending",
+          "phosphateTarget": false,
+          "targetedSiteCodes": [],
+          "targetedLegalEntityCodes": [],
+          "targetingShape": "{\"all\": [{\"op\": \"eq\", \"attr\": \"legal_entity\", \"value\": \"TAJWAL\"}]}",
+          "attributes": [
+            "legal_entity"
+          ],
+          "operators": [
+            "eq"
+          ]
+        }
+      ]
+    }
+  ],
+  "conclusion": "no active Phosphate-targeted enabled absence_policy found",
+  "source": "A-9 list read through the UI; read-only SQL used only for rule-set and policy readback; rule-set IDs excluded"
+}

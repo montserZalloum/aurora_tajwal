@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/roster/R02Cycles.tsx, app/src/pages/roster/R03Patterns.tsx -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>توليد نمط أيلول · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="08">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 08</span><h1>توليد نمط أيلول</h1><p class="goal">حوّل الدورة إلى جدول مؤرخ يغطي أيلول كله.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-140 — مدير المشروع</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «تعريفات الدورات»<small>الروستر والمطلوب ← تعريف الروستر ← «تعريفات الدورات»</small></div><div>شاشة «سجل الأنماط»<small>الروستر والمطلوب ← تعريف الروستر ← «سجل الأنماط»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 08 — بناء جدول الدوام. ادخل بحساب U-140 — مدير المشروع.</p><p>ابدأ من شاشة «تعريفات الدورات»: الروستر والمطلوب ← تعريف الروستر ← تعريفات الدورات. بعد التوليد افتح شاشة «سجل الأنماط»: سجل الأنماط.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> شاشة «تعريفات الدورات» فيه أمر توليد النمط وشاشة «سجل الأنماط» يعرض النتيجة.</li><li><b>ليش دخلنا عليها؟</b> دخلنا نحول الدورة إلى أيام محددة بأيلول.</li><li><b>شو رح نعمل فيها؟</b> حدد بداية الشهر ونهايته، واكتب رمز النمط.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> شاشة «خط زمن الإسنادات» رح يسند النمط المؤرخ لعقد الموظف.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>النمط هو الجدول الناتج بالتواريخ من الدورة.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>النمط هو الجدول الناتج بالتواريخ من الدورة. شاشة «خط زمن الإسنادات» بسند النمط المولّد، مش الدورة الخام.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>الدورة GP-A1 جاهزة. رح نولّد الفترة من 01/09/2026 إلى 30/09/2026، والرمز GP-A1-2026-09، مع تاريخ بداية الدورة الأحد 06/09/2026.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>الفترة</th><td>01/09/2026–30/09/2026</td></tr><tr><th>تاريخ بداية الدورة</th><td>الأحد 06/09/2026</td></tr><tr><th>أيام الدوام</th><td>06، 07–13، 20–27 أيلول</td></tr><tr><th>أيام الراحة</th><td>01–05، 14–19، 28–30 أيلول</td></tr><tr><th>الساعات المطلوبة</th><td>168 ساعة</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>في شاشة «تعريفات الدورات» افتح صف «دورة وادي النور 14 يوم» واضغط <strong class="ui" data-source="app/src/pages/roster/R02Cycles.tsx">توليد</strong> .</li><li>أدخل <strong class="ui" data-source="app/src/pages/roster/R02Cycles.tsx">من تاريخ</strong> = 01/09/2026 و<strong class="ui" data-source="app/src/pages/roster/R02Cycles.tsx">إلى تاريخ</strong> = 30/09/2026. اختَر «شريحة شهرية» واكتب رمز GP-A1-2026-09.</li><li>اضغط <strong class="ui" data-source="app/src/pages/roster/R02Cycles.tsx">توليد</strong> داخل النافذة. بعد ما يخلص، اضغط <strong class="ui" data-source="app/src/pages/roster/R02Cycles.tsx">عرض الأنماط المولَّدة</strong>، وافتح شاشة «سجل الأنماط».</li><li>افتح النمط GP-A1-2026-09 وتأكد من أيام العمل والراحة الموجودة بجدول القيم.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>يظهر النمط المؤرخ GP-A1-2026-09.</li><li>المطلوب 168 ساعة: 12 شفتاً كاملاً وأربع أنصاف شفت.</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>النمط يعطي كل يوم تاريخاً محدداً ويولّد المطلوب اللي رح يقارنه النظام بالحضور.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>لا تختَر GP-A1 في شاشة «خط زمن الإسنادات»؛ الاختيار الصحيح هو GP-A1-2026-09.</p></section>
+  
+  <section class="q next"><h2>التالي</h2><p>الدرس 09: تسجيل الموظف واعتماده.</p></section>
+</main>
+</body></html>

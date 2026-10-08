@@ -1,0 +1,42 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "preparer",
+  "token": "t2-readiness-links",
+  "status": "PASS",
+  "result": {
+    "blockerCount": 7,
+    "linkedBlockerCount": 7,
+    "uniqueResolverCount": 7,
+    "opened": [
+      {
+        "routePath": "/attendance/punch-inspector",
+        "rendered": true
+      },
+      {
+        "routePath": "/attendance/queues",
+        "rendered": true
+      },
+      {
+        "routePath": "/attendance/queues",
+        "rendered": true
+      },
+      {
+        "routePath": "/attendance/daily-sheet",
+        "rendered": true
+      },
+      {
+        "routePath": "/attendance/queues",
+        "rendered": true
+      },
+      {
+        "routePath": "/attendance/queues",
+        "rendered": true
+      },
+      {
+        "routePath": "/attendance/queues",
+        "rendered": true
+      }
+    ]
+  }
+}

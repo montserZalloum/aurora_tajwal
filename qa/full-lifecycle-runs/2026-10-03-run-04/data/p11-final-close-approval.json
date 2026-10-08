@@ -1,0 +1,18 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-133/hr",
+  "proposalPeriodId": "01M41R1X4QVQQTPT61D00VF008",
+  "period": {
+    "month": "2026-07",
+    "scope": "QA Phosphate R04 Operations"
+  },
+  "response": {
+    "status": 200,
+    "json": {
+      "period_id": "01M41R1X4QVQQTPT61D00VF008",
+      "status": "closed"
+    },
+    "url": "http://localhost:4573/api/payroll/periods/01M41R1X4QVQQTPT61D00VF008/approve-close",
+    "method": "POST"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-140/project_manager",
+  "period": {
+    "month": "2026-07",
+    "scope": "QA Phosphate R04 Operations"
+  },
+  "response": {
+    "status": 200,
+    "json": {
+      "period_id": "01M41R1X4QVQQTPT61D00VF008",
+      "status": "reopened"
+    },
+    "url": "http://localhost:4573/api/payroll/periods/01M41R1X4QVQQTPT61D00VF008/reopen",
+    "method": "POST"
+  }
+}

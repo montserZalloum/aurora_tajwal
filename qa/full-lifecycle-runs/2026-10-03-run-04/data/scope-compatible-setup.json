@@ -1,0 +1,130 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "setupReason": "U-140 project_manager scope is limited to CL-01..CL-04; QA cohort contracts moved through HR UI to a new synthetic site under in-scope CL-02. No super-admin acted.",
+  "actors": {
+    "siteAndCommercialOwner": "U-140/project_manager",
+    "contracts": "U-133/hr",
+    "profile": "U-104/payroll_accountant"
+  },
+  "site": {
+    "code": "QA-PHX-R04-S1",
+    "client": "شركة مناجم الفوسفات الأردنية",
+    "name": "QA Phosphate R04 Site",
+    "department": "QA-PHX-R04-D1"
+  },
+  "actions": [
+    {
+      "action": "a2.siteAlreadyPresent",
+      "actor": "U-140"
+    },
+    {
+      "action": "a2.departmentAlreadyPresent",
+      "actor": "U-140"
+    },
+    {
+      "action": "a1.existingCommercialContractVerified",
+      "actor": "U-140",
+      "code": "CNT-2025-204"
+    },
+    {
+      "action": "e3.createContract",
+      "alias": "QA-E01",
+      "actor": "U-133",
+      "effectiveFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "action": "e3.endContract",
+      "alias": "QA-E02",
+      "actor": "U-133",
+      "effectiveTo": "2026-07-01",
+      "status": 201
+    },
+    {
+      "action": "e3.createContract",
+      "alias": "QA-E02",
+      "actor": "U-133",
+      "effectiveFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "action": "e3.endContract",
+      "alias": "QA-E03",
+      "actor": "U-133",
+      "effectiveTo": "2026-07-01",
+      "status": 201
+    },
+    {
+      "action": "e3.createContract",
+      "alias": "QA-E03",
+      "actor": "U-133",
+      "effectiveFrom": "2026-07-01",
+      "status": 201
+    },
+    {
+      "action": "e3.endContract",
+      "alias": "QA-E04",
+      "actor": "U-133",
+      "effectiveTo": "2026-07-01",
+      "status": 201
+    },
+    {
+      "action": "e3.createContract",
+      "alias": "QA-E04",
+      "actor": "U-133",
+      "effectiveFrom": "2026-07-01",
+      "status": 201
+    }
+  ],
+  "contracts": [
+    {
+      "alias": "QA-E01",
+      "site": "QA-PHX-R04-S1",
+      "department": "QA-PHX-R04-D1",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "attendanceType": "شفتات",
+      "payRate": 763,
+      "payRateKind": "monthly"
+    },
+    {
+      "alias": "QA-E02",
+      "site": "QA-PHX-R04-S1",
+      "department": "QA-PHX-R04-D1",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "attendanceType": "شفتات",
+      "payRate": 1010,
+      "payRateKind": "monthly"
+    },
+    {
+      "alias": "QA-E03",
+      "site": "QA-PHX-R04-S1",
+      "department": "QA-PHX-R04-D1",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "attendanceType": "شفتات",
+      "payRate": 1391.1,
+      "payRateKind": "monthly"
+    },
+    {
+      "alias": "QA-E04",
+      "site": "QA-PHX-R04-S1",
+      "department": "QA-PHX-R04-D1",
+      "effectiveFrom": "2026-07-01",
+      "effectiveTo": null,
+      "attendanceType": "شفتات",
+      "payRate": 1194.2,
+      "payRateKind": "monthly"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_e2e_r04",
+    "client": "CL-02",
+    "site": "QA-PHX-R04-S1",
+    "department": "QA-PHX-R04-D1",
+    "julyContractCount": 4,
+    "inScopeForU140": true
+  },
+  "completed": true
+}

@@ -1,0 +1,135 @@
+{
+  "screen": "T-7",
+  "siteCode": "PH-001",
+  "selectedKind": "unpaired_punch",
+  "rows": 12,
+  "statusCounts": {
+    "open": 12
+  },
+  "kinds": [
+    {
+      "kind": "unpaired_punch",
+      "count": 12
+    },
+    {
+      "kind": "orphan_out",
+      "count": 6
+    },
+    {
+      "kind": "over_20h_span",
+      "count": 11
+    },
+    {
+      "kind": "over_16h_person_day",
+      "count": 19
+    },
+    {
+      "kind": "over_24h_person_day",
+      "count": 3
+    },
+    {
+      "kind": "attribution_ambiguous",
+      "count": 0
+    },
+    {
+      "kind": "unknown_badge",
+      "count": 2
+    },
+    {
+      "kind": "ambiguous_badge",
+      "count": 0
+    },
+    {
+      "kind": "foreign_candidate",
+      "count": 0
+    },
+    {
+      "kind": "department_string_mismatch",
+      "count": 0
+    },
+    {
+      "kind": "roster_mismatch",
+      "count": 21
+    },
+    {
+      "kind": "punch_state_breach",
+      "count": 0
+    },
+    {
+      "kind": "geographic_implausibility",
+      "count": 0
+    },
+    {
+      "kind": "sync_conflict",
+      "count": 0
+    },
+    {
+      "kind": "stale_reference_disagreement",
+      "count": 0
+    },
+    {
+      "kind": "midnight_ph_choice",
+      "count": 0
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "count": 115
+    },
+    {
+      "kind": "cross_statement_duplicate",
+      "count": 0
+    },
+    {
+      "kind": "negative_rest_gap",
+      "count": 0
+    },
+    {
+      "kind": "advance_recovery",
+      "count": 0
+    },
+    {
+      "kind": "negative_net",
+      "count": 0
+    },
+    {
+      "kind": "tax_brackets_missing",
+      "count": 0
+    },
+    {
+      "kind": "roster_exceeds_nominal",
+      "count": 0
+    },
+    {
+      "kind": "cycle_window_breach",
+      "count": 0
+    },
+    {
+      "kind": "ss_pot_divergence",
+      "count": 0
+    },
+    {
+      "kind": "advance_reconciliation_gap",
+      "count": 0
+    },
+    {
+      "kind": "billing_no_rate",
+      "count": 0
+    },
+    {
+      "kind": "billing_correction_choice",
+      "count": 0
+    },
+    {
+      "kind": "classification_missing",
+      "count": 0
+    },
+    {
+      "kind": "cross_contract_overlap",
+      "count": 0
+    },
+    {
+      "kind": "segment_conflict",
+      "count": 0
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+name_ar|records|payable_seconds|day_classifications|packaged
+موظف اختبار QA-E01|14|645300|14|14
+موظف اختبار QA-E02|17|735300|17|16
+موظف اختبار QA-E03|20|673200|20|20
+موظف اختبار QA-E04|16|655200|16|16
+(4 rows)
+name_ar|entry_date|id|payable_seconds|actual_seconds|basic_seconds|authorised_overtime_seconds|unauthorised_overtime_seconds|holiday_seconds|rest_day_seconds
+موظف اختبار QA-E01|2026-07-21|01M43QWFHN012F69HC3WKEA1XS|47700|47700|43200|0|4500|0|0
+موظف اختبار QA-E03|2026-07-21|01M43QWMNM9D39TFCQAWASY72S|43200|43200|43200|0|0|0|0
+موظف اختبار QA-E04|2026-07-21|01M43QWPXBC8JHFJCT1HR663ZG|54000|54000|43200|0|10800|0|0
+(3 rows)
+state|count
+completed|29
+(1 row)

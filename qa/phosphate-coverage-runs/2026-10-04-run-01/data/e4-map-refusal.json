@@ -1,0 +1,13 @@
+{
+  "alias": "E12",
+  "deviceRole": "Karaj",
+  "status": 409,
+  "errorKind": "API_NON_2XX",
+  "responseBodyKeys": [
+    "code",
+    "message_ar",
+    "message_en",
+    "details",
+    "trace_id"
+  ]
+}

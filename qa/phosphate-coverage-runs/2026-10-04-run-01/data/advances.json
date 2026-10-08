@@ -1,0 +1,104 @@
+{
+  "actors": {
+    "requester": "U-133/hr",
+    "reviewer": "U-104/payroll_accountant",
+    "approver": "U-140/project_manager",
+    "voucherAndDisbursement": "U-104/payroll_accountant"
+  },
+  "windowConvention": "Current-date window; source advance issue date remains 2026-07-01",
+  "workaround": "WORKAROUND: Open P-6 request window for scope all from 2026-10-04T00:00 to 2026-10-05T00:00 to allow entry of the July source advance.",
+  "results": [
+    {
+      "caseId": "C14",
+      "stage": "P-6 read",
+      "status": "read",
+      "advanceRows": 0
+    },
+    {
+      "caseId": "C14",
+      "stage": "openRequestWindow",
+      "status": 201,
+      "httpStatus": 201,
+      "opensAt": "2026-10-04T00:00",
+      "closesAt": "2026-10-05T00:00"
+    },
+    {
+      "caseId": "C14",
+      "stage": "request",
+      "status": 201,
+      "advanceStatus": "requested",
+      "requestedAmount": "1000.0000",
+      "approvedAmount": null,
+      "firstDuePeriod": "2026-07",
+      "scheduleMode": "count",
+      "instalmentCount": 3
+    },
+    {
+      "caseId": "C14",
+      "stage": "review",
+      "status": 201,
+      "advanceStatus": "under_review",
+      "requestedAmount": "1000.0000",
+      "approvedAmount": "1000.0000"
+    },
+    {
+      "caseId": "C14",
+      "stage": "approve",
+      "status": 201,
+      "advanceStatus": "approved",
+      "approvedAmount": "1000.0000"
+    },
+    {
+      "caseId": "C14",
+      "stage": "voucher",
+      "status": 201,
+      "advanceStatus": "approved",
+      "approvedAmount": "1000.0000",
+      "voucherRecorded": true
+    },
+    {
+      "caseId": "C14",
+      "stage": "disburse",
+      "status": 201,
+      "advanceStatus": "disbursed",
+      "approvedAmount": "1000.0000",
+      "disbursed": true
+    },
+    {
+      "caseId": "C14",
+      "stage": "installments",
+      "status": "read",
+      "rowCount": 3,
+      "rows": [
+        {
+          "date": "2026-07",
+          "amounts": [
+            "333.3333"
+          ],
+          "status": null
+        },
+        {
+          "date": "2026-08",
+          "amounts": [
+            "333.3333"
+          ],
+          "status": null
+        },
+        {
+          "date": "2026-09",
+          "amounts": [
+            "333.3334"
+          ],
+          "status": null
+        }
+      ]
+    },
+    {
+      "caseId": "C15",
+      "stage": "P-6 older advance/installments",
+      "status": "blocked",
+      "errorKind": "SELECTOR_NOT_FOUND",
+      "blockedBy": "E-9 opening plan did not post (F-01)"
+    }
+  ]
+}

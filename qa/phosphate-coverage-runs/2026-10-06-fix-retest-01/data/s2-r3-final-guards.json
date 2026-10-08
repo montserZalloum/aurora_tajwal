@@ -1,0 +1,23 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "actor": "U-140",
+  "date": "2026-07-16",
+  "alias": "E18",
+  "t2": {
+    "kind": "SELECTOR_NOT_FOUND",
+    "status": null,
+    "code": null
+  },
+  "t2GridRow": true,
+  "t6Readback": {
+    "pairCount": 2,
+    "canProbe": true
+  },
+  "t6": {
+    "kind": "API_NON_2XX",
+    "status": 422,
+    "code": "SegmentExceedsEvidence",
+    "message": "The POST request returned HTTP 422."
+  }
+}

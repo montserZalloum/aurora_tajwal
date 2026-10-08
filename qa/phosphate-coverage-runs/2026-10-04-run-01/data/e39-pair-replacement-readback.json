@@ -1,0 +1,78 @@
+{
+  "alias": "E39",
+  "database": "tajwal_qa_phosphate",
+  "pairs": [
+    {
+      "date": "2026-07-02",
+      "inTime": "2026-07-02 17:55",
+      "outTime": "2026-07-03 05:55",
+      "seconds": 43200,
+      "method": "manual",
+      "origin": "device_repaired",
+      "superseded": false,
+      "held": false
+    },
+    {
+      "date": "2026-07-02",
+      "inTime": "2026-07-02 17:55",
+      "outTime": "2026-07-03 12:24",
+      "seconds": 66540,
+      "method": "state_machine",
+      "origin": "device",
+      "superseded": true,
+      "held": false
+    },
+    {
+      "date": "2026-07-27",
+      "inTime": "2026-07-27 18:00",
+      "outTime": "2026-07-28 08:43",
+      "seconds": 52980,
+      "method": "state_machine",
+      "origin": "device",
+      "superseded": true,
+      "held": false
+    },
+    {
+      "date": "2026-07-27",
+      "inTime": "2026-07-27 18:00",
+      "outTime": "2026-07-28 06:00",
+      "seconds": 43200,
+      "method": "manual",
+      "origin": "device_repaired",
+      "superseded": false,
+      "held": false
+    }
+  ],
+  "attendance": [
+    {
+      "date": "2026-07-02",
+      "deviceSeconds": 43200,
+      "payableSeconds": 43200,
+      "sourceFlag": "مصلح"
+    },
+    {
+      "date": "2026-07-27",
+      "deviceSeconds": 43200,
+      "payableSeconds": 43200,
+      "sourceFlag": "مصلح"
+    }
+  ],
+  "classifications": [
+    {
+      "date": "2026-07-02",
+      "actualSeconds": 43200,
+      "basicSeconds": 43200,
+      "overtimeSeconds": 0,
+      "restDaySeconds": 0,
+      "computedAt": "2026-10-05T15:12:17.208965+00:00"
+    },
+    {
+      "date": "2026-07-27",
+      "actualSeconds": 43200,
+      "basicSeconds": 43200,
+      "overtimeSeconds": 0,
+      "restDaySeconds": 0,
+      "computedAt": "2026-10-05T15:12:19.458683+00:00"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "screen": "T-6 shared action readback; identifiers removed",
+  "actorRole": "project_manager",
+  "alias": "E25",
+  "date": "2026-07-15",
+  "punchRows": 1,
+  "pairs": [
+    {
+      "inTime": "06:00",
+      "outTime": "18:11",
+      "method": null,
+      "origin": null
+    }
+  ],
+  "sourceSupportedPairPresent": true
+}

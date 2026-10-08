@@ -1,0 +1,284 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actor": "U-140/project_manager",
+  "reason": "real BioTime work on assigned roster-rest days",
+  "decisions": [
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-13",
+      "status": "already-accepted",
+      "acceptedVisible": true,
+      "contractId": "01M439QFQ6MGNBGT808FEBMP6M"
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-14",
+      "status": 200,
+      "acceptedVisible": true,
+      "contractId": "01M439QFQ6MGNBGT808FEBMP6M",
+      "response": {
+        "record": {
+          "id": "01M43A405BJ5JT0WNN5W1DSTBF",
+          "legal_entity_id": "00000000000000000000000000",
+          "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "employment_contract_id": "01M439QFQ6MGNBGT808FEBMP6M",
+          "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+          "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+          "work_package_id": null,
+          "entry_date": "2026-07-14",
+          "device_seconds": {
+            "seconds": 43980
+          },
+          "payable_seconds": {
+            "seconds": 44100
+          },
+          "source_flag": "آلي",
+          "corrected": false,
+          "billable": true,
+          "cost_charged_to_department_id": null,
+          "out_of_roster": true,
+          "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+          "out_of_roster_accepted_at": "2026-10-04T11:21:35.390Z",
+          "suggested_seconds": null,
+          "punch_pair_id": null,
+          "manual_in_at": null,
+          "manual_out_at": null,
+          "times_unknown": false,
+          "captured_at": "2026-10-04T11:17:22.723Z",
+          "synced_at": null,
+          "captured_offline": false,
+          "reference_slice_id": null,
+          "stale_reference": false,
+          "version": 1,
+          "trace_id": null,
+          "created_by": null,
+          "created_at": "2026-10-04T11:17:22.723Z",
+          "updated_at": "2026-10-04T11:21:35.390Z"
+        },
+        "adjustment": null,
+        "payable": {
+          "attendance_record_id": "01M43A405BJ5JT0WNN5W1DSTBF",
+          "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "employment_contract_id": "01M439QFQ6MGNBGT808FEBMP6M",
+          "entry_date": "2026-07-14",
+          "device_seconds": {
+            "seconds": 43980
+          },
+          "rounding": {
+            "rule_id": "34c2eb6212deac6c3800bcc6a7",
+            "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+            "granularity": "nearest_quarter",
+            "applied_at": "per_day",
+            "applied": true,
+            "from": {
+              "seconds": 43980
+            },
+            "to": {
+              "seconds": 44100
+            },
+            "delta": {
+              "seconds": 120
+            }
+          },
+          "adjustments": [],
+          "out_of_roster_gate": {
+            "out_of_roster": true,
+            "accepted_by": "8818d448799e42f594562a6219",
+            "accepted_at": "2026-10-04T11:21:35.390Z",
+            "withheld_seconds": {
+              "seconds": 0
+            }
+          },
+          "payable_seconds": {
+            "seconds": 44100
+          },
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "provisional": true,
+          "computed_at": "2026-10-04T11:21:35.420Z",
+          "trace_id": "01M43ABPXW9WEY09A76P0449TB"
+        },
+        "trace_id": "01M43ABPXW9WEY09A76P0449TB"
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-27",
+      "status": 200,
+      "acceptedVisible": true,
+      "contractId": "01M439QFQ6MGNBGT808FEBMP6M",
+      "response": {
+        "record": {
+          "id": "01M43A40DN9BTAKHCZRA2093HS",
+          "legal_entity_id": "00000000000000000000000000",
+          "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "employment_contract_id": "01M439QFQ6MGNBGT808FEBMP6M",
+          "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+          "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+          "work_package_id": null,
+          "entry_date": "2026-07-27",
+          "device_seconds": {
+            "seconds": 44340
+          },
+          "payable_seconds": {
+            "seconds": 44100
+          },
+          "source_flag": "آلي",
+          "corrected": false,
+          "billable": true,
+          "cost_charged_to_department_id": null,
+          "out_of_roster": true,
+          "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+          "out_of_roster_accepted_at": "2026-10-04T11:21:37.025Z",
+          "suggested_seconds": null,
+          "punch_pair_id": null,
+          "manual_in_at": null,
+          "manual_out_at": null,
+          "times_unknown": false,
+          "captured_at": "2026-10-04T11:17:22.988Z",
+          "synced_at": null,
+          "captured_offline": false,
+          "reference_slice_id": null,
+          "stale_reference": false,
+          "version": 1,
+          "trace_id": null,
+          "created_by": null,
+          "created_at": "2026-10-04T11:17:22.988Z",
+          "updated_at": "2026-10-04T11:21:37.025Z"
+        },
+        "adjustment": null,
+        "payable": {
+          "attendance_record_id": "01M43A40DN9BTAKHCZRA2093HS",
+          "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "employment_contract_id": "01M439QFQ6MGNBGT808FEBMP6M",
+          "entry_date": "2026-07-27",
+          "device_seconds": {
+            "seconds": 44340
+          },
+          "rounding": {
+            "rule_id": "34c2eb6212deac6c3800bcc6a7",
+            "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+            "granularity": "nearest_quarter",
+            "applied_at": "per_day",
+            "applied": true,
+            "from": {
+              "seconds": 44340
+            },
+            "to": {
+              "seconds": 44100
+            },
+            "delta": {
+              "seconds": -240
+            }
+          },
+          "adjustments": [],
+          "out_of_roster_gate": {
+            "out_of_roster": true,
+            "accepted_by": "8818d448799e42f594562a6219",
+            "accepted_at": "2026-10-04T11:21:37.025Z",
+            "withheld_seconds": {
+              "seconds": 0
+            }
+          },
+          "payable_seconds": {
+            "seconds": 44100
+          },
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "provisional": true,
+          "computed_at": "2026-10-04T11:21:37.054Z",
+          "trace_id": "01M43ABRGY9MSZEHQKRMPE9CP2"
+        },
+        "trace_id": "01M43ABRGY9MSZEHQKRMPE9CP2"
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "date": "2026-07-28",
+      "status": 200,
+      "acceptedVisible": true,
+      "contractId": "01M439QFQ6MGNBGT808FEBMP6M",
+      "response": {
+        "record": {
+          "id": "01M43A40EQNATQ16X2G1KDCCMY",
+          "legal_entity_id": "00000000000000000000000000",
+          "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "employment_contract_id": "01M439QFQ6MGNBGT808FEBMP6M",
+          "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+          "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+          "work_package_id": null,
+          "entry_date": "2026-07-28",
+          "device_seconds": {
+            "seconds": 42660
+          },
+          "payable_seconds": {
+            "seconds": 42300
+          },
+          "source_flag": "آلي",
+          "corrected": false,
+          "billable": true,
+          "cost_charged_to_department_id": null,
+          "out_of_roster": true,
+          "out_of_roster_accepted_by": "8818d448799e42f594562a6219",
+          "out_of_roster_accepted_at": "2026-10-04T11:21:38.521Z",
+          "suggested_seconds": null,
+          "punch_pair_id": null,
+          "manual_in_at": null,
+          "manual_out_at": null,
+          "times_unknown": false,
+          "captured_at": "2026-10-04T11:17:23.024Z",
+          "synced_at": null,
+          "captured_offline": false,
+          "reference_slice_id": null,
+          "stale_reference": false,
+          "version": 1,
+          "trace_id": null,
+          "created_by": null,
+          "created_at": "2026-10-04T11:17:23.024Z",
+          "updated_at": "2026-10-04T11:21:38.521Z"
+        },
+        "adjustment": null,
+        "payable": {
+          "attendance_record_id": "01M43A40EQNATQ16X2G1KDCCMY",
+          "person_id": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "employment_contract_id": "01M439QFQ6MGNBGT808FEBMP6M",
+          "entry_date": "2026-07-28",
+          "device_seconds": {
+            "seconds": 42660
+          },
+          "rounding": {
+            "rule_id": "34c2eb6212deac6c3800bcc6a7",
+            "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+            "granularity": "nearest_quarter",
+            "applied_at": "per_day",
+            "applied": true,
+            "from": {
+              "seconds": 42660
+            },
+            "to": {
+              "seconds": 42300
+            },
+            "delta": {
+              "seconds": -360
+            }
+          },
+          "adjustments": [],
+          "out_of_roster_gate": {
+            "out_of_roster": true,
+            "accepted_by": "8818d448799e42f594562a6219",
+            "accepted_at": "2026-10-04T11:21:38.521Z",
+            "withheld_seconds": {
+              "seconds": 0
+            }
+          },
+          "payable_seconds": {
+            "seconds": 42300
+          },
+          "rule_set_version_id": "bb972d7eb886d0b68320bf2da8",
+          "provisional": true,
+          "computed_at": "2026-10-04T11:21:38.546Z",
+          "trace_id": "01M43ABSZJCHX00FSNMR1QNRBV"
+        },
+        "trace_id": "01M43ABSZJCHX00FSNMR1QNRBV"
+      }
+    }
+  ]
+}

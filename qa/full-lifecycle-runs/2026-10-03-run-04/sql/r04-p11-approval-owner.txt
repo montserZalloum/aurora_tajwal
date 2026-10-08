@@ -1,0 +1,16 @@
+Pager usage is off.
+  department   |      close_policy_id       | scope_level |   proposer_role    | approver_role | valid_from | valid_to 
+---------------+----------------------------+-------------+--------------------+---------------+------------+----------
+ QA-PHX-R04-D1 | 60b1a06ec21cbbad99550bf340 | entity      | payroll_accountant | hr            | 2026-01-01 | 
+(1 row)
+
+ login |    role_code    |       permission_code        |  scope_kind  |         scope_code         
+-------+-----------------+------------------------------+--------------+----------------------------
+ U-133 | hr              | payroll.period.approve_close | legal_entity | 00000000000000000000000000
+ U-140 | project_manager | payroll.period.approve_close | legal_entity | 00000000000000000000000000
+ U-140 | project_manager | payroll.period.approve_close | client       | CL-01
+ U-140 | project_manager | payroll.period.approve_close | client       | CL-02
+ U-140 | project_manager | payroll.period.approve_close | client       | CL-03
+ U-140 | project_manager | payroll.period.approve_close | client       | CL-04
+(6 rows)
+

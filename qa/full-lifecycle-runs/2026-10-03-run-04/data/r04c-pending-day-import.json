@@ -1,0 +1,127 @@
+{
+  "database": "tajwal_qa_e2e_r04c",
+  "actor": "U-140/project_manager",
+  "source": "synthetic one-row QA-only event in private-r04; excluded from the source oracle",
+  "sourceFileName": "R04-qa-pending-out-only.xlsx",
+  "preview": {
+    "fileName": "R04-qa-pending-out-only.xlsx",
+    "templateName": "BioTime export — نظامي · XLSX",
+    "deviceSerial": "QA-PHX-R04-D1",
+    "httpStatus": 200,
+    "previewId": "01M43QX3PC2M6NC6G6BE531FQS",
+    "summary": {
+      "rows": 1,
+      "valid": 1,
+      "invalid": 0,
+      "canConfirm": true,
+      "errors": []
+    },
+    "visiblePreviewRows": 1,
+    "duplicateWarning": false,
+    "duplicateOfBatchId": null
+  },
+  "confirmation": {
+    "httpStatus": 200,
+    "result": "accepted",
+    "batchId": "01M43QX3W52TXFZQ5FJPWXATB2",
+    "batchStatus": "completed",
+    "sourceFileName": "R04-qa-pending-out-only.xlsx",
+    "rowCount": 1,
+    "insertedCount": 1,
+    "quarantinedCount": 0,
+    "visibleAfterConfirm": true
+  },
+  "cleaning": {
+    "sourceFileName": "R04-qa-pending-out-only.xlsx",
+    "batchId": "01M43QX3W52TXFZQ5FJPWXATB2",
+    "status": "completed",
+    "totals": {
+      "parsed_rows": 1,
+      "physical_rows": 5,
+      "rows_rejected": 0,
+      "punch_events_inserted": 1,
+      "punch_events_already_present": 0,
+      "kept": 1,
+      "duplicates_collapsed": 0,
+      "noise_punches_discarded": 0,
+      "noise_pairs_discarded": 0,
+      "pairs_created": 0,
+      "unpaired_punches_queued": 0,
+      "orphan_outs_queued": 1,
+      "over_20h_spans_flagged": 0,
+      "punch_state_breaches_monitored": 0,
+      "filo_night_repairs": 0,
+      "punches_quarantined": 0,
+      "foreign_candidates": 0,
+      "department_string_mismatches": 0,
+      "parse_warnings": 0
+    },
+    "ruleGroups": [
+      {
+        "rule": "orphan",
+        "action": "queued",
+        "actionCount": 1,
+        "punchCount": 1
+      }
+    ],
+    "visibleTiles": {
+      "تكرارات مطوية": "تكرارات مطوية\n0",
+      "أزواج ضوضاء مستبعدة": "أزواج ضوضاء مستبعدة\n0",
+      "بصمات موجودة مسبقاً": "بصمات موجودة مسبقاً\n0",
+      "أزواج مكوَّنة": "أزواج مكوَّنة\n0",
+      "بصمات غير مقترنة (طابور)": "بصمات غير مقترنة (طابور)\n0",
+      "خروج يتيم (طابور)": "خروج يتيم (طابور)\n1",
+      "بصمات محجوزة": "بصمات محجوزة\n0",
+      "شفتات ليلية أُعيد اقترانها (FILO)": "شفتات ليلية أُعيد اقترانها (FILO)\n0"
+    },
+    "quarantineRowsVisible": 0,
+    "downloadControlVisible": true,
+    "classificationStatusText": "التصنيف: لم يُطلب بعد"
+  },
+  "visibleQueueRows": [
+    {
+      "id": "01M43QX3XSK9HDN713B9XEGEYQ",
+      "kind": "orphan_out",
+      "person_name_ar": "موظف اختبار QA-E02",
+      "subject": "موظف اختبار QA-E02 · 88162 · 2026-07",
+      "status": "open"
+    },
+    {
+      "id": "01M43QW4YEJZ8675VYN64HYXBF",
+      "kind": "orphan_out",
+      "person_name_ar": null,
+      "subject": "2026-07",
+      "status": "open"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_e2e_r04c",
+    "events": [
+      {
+        "eventId": "01M43QX3W7YWG63N27600V9Q0M",
+        "sourceRow": 5,
+        "badge": "R04-9402",
+        "localAt": "2026-07-29 12:00",
+        "state": "check_out",
+        "person": "88162",
+        "cleaning": "kept"
+      }
+    ],
+    "queue": [
+      {
+        "id": "01M43QX3XSK9HDN713B9XEGEYQ",
+        "kind": "orphan_out",
+        "status": "open",
+        "blocksClose": false,
+        "person": "88162",
+        "subject": {
+          "punch_event_id": "01M43QX3W7YWG63N27600V9Q0M"
+        },
+        "evidence": {},
+        "resolution": null
+      }
+    ],
+    "dayRecords": 0
+  },
+  "targetQueueId": "01M43QX3XSK9HDN713B9XEGEYQ"
+}

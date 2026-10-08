@@ -1,0 +1,9 @@
+{
+  "alias": "E18",
+  "date": "2026-07-05",
+  "status": "created_and_resolved",
+  "scope": "person_day",
+  "reasonCode": "OT-01",
+  "requesterSeparated": true,
+  "evidence": "synthetic_test_fixture"
+}

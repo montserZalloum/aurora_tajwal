@@ -1,0 +1,12 @@
+{
+  "period": "2026-07",
+  "scope": "PHOSPHATE",
+  "role": "payroll_accountant",
+  "status": "مفتوح",
+  "queue_blocker_count": 0,
+  "queue_blocker_kinds": [],
+  "approval_blocker_count": 0,
+  "approval_states": {},
+  "payment_run_readiness": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17",
+  "no_chain_summary_present": false
+}

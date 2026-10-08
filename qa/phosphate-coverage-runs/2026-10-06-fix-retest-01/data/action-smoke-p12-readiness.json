@@ -1,0 +1,16 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_b",
+  "actorRole": "payroll_accountant",
+  "token": "p12-readiness",
+  "status": "PASS",
+  "result": {
+    "alias": "E18",
+    "month": "2026-07",
+    "readinessVisible": true,
+    "assembleControlPresent": true,
+    "settleControlPresent": false,
+    "assembleEnabled": false,
+    "settleEnabled": false
+  }
+}

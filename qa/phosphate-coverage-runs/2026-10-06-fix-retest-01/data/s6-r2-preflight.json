@@ -1,0 +1,63 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_b",
+  "period": "2026-07",
+  "scopeCode": "PHOSPHATE",
+  "actorRole": "payroll_accountant",
+  "p2": {
+    "runCount": 4,
+    "latestSequence": 4,
+    "latestRow": {
+      "sequence": "4",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-05T16:18:04.537Z"
+    },
+    "rows": [
+      {
+        "sequence": "1",
+        "version": "الصرف",
+        "status": "محجوب",
+        "started": "2026-10-05T12:19:25.716Z"
+      },
+      {
+        "sequence": "2",
+        "version": "الصرف",
+        "status": "مكتمل",
+        "started": "2026-10-05T13:12:25.114Z"
+      },
+      {
+        "sequence": "3",
+        "version": "الصرف",
+        "status": "مكتمل",
+        "started": "2026-10-05T15:44:37.817Z"
+      },
+      {
+        "sequence": "4",
+        "version": "الصرف",
+        "status": "مكتمل",
+        "started": "2026-10-05T16:18:04.537Z"
+      }
+    ]
+  },
+  "p11BeforeFreeze": {
+    "status": "مفتوح",
+    "queueBlockerCount": 0,
+    "approvalBlockerCount": 0,
+    "approvalStates": {},
+    "approvalDays": [],
+    "paymentRunReadiness": "أحدث نسخة دفع غير مجمّدة (مكتمل) — جمّدها من P-2 قبل P-12 §2.17",
+    "workflowGate": "الإقفال ينتظر اكتمال الصرف جمّد أحدث نسخة دفع بسبب موثّق في P-2، ثم اعتمد التسويات في P-12.",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "p12BeforeFreeze": {
+    "alias": "E18",
+    "readinessVisible": true,
+    "readinessText": "التسوية بانتظار تجميد نسخة الدفع لا توجد قسائم للشخص المختار في هذه الفترة.",
+    "assembleControlPresent": true,
+    "settleControlPresent": false,
+    "assembleEnabled": false,
+    "settleEnabled": false
+  }
+}

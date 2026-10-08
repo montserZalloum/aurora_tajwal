@@ -37,7 +37,8 @@ export const TESTIDS = {
   },
   login: {
     screen: 'screen-login', realm: 'login-realm', username: 'login-username', password: 'login-password',
-    submit: 'login-submit', error: 'login-error', devSuperAdmin: 'login-dev-super-admin', devHr: 'login-dev-hr',
+    submit: 'login-submit', error: 'login-error', devSuperAdmin: 'login-dev-super-admin', devHr: 'login-dev-hr', devDeptHead: 'login-dev-dept-head',
+    devSiteSupervisor: 'login-dev-site-supervisor', devBilling: 'login-dev-billing',
   },
   a2: {
     clientFilter: 'a2-client-filter', siteSearch: 'a2-site-search', statusFilter: 'a2-status-filter',

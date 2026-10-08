@@ -1,0 +1,63 @@
+{
+  "screen": "T-7",
+  "actorRole": "project_manager",
+  "decision": "acknowledged",
+  "scope": "2026-07 completed-period roster mismatch; reviewed against T-4 UI attendance totals in system/attendance.json; future September items left open",
+  "reviewedItemCount": 5,
+  "byAlias": [
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "reviewedItemCount": 1
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "reviewedItemCount": 1
+    },
+    {
+      "alias": "E20",
+      "cases": [
+        "C01",
+        "C04-A",
+        "C05",
+        "C09",
+        "C10",
+        "C16"
+      ],
+      "reviewedItemCount": 1
+    },
+    {
+      "alias": "E25",
+      "cases": [
+        "C03",
+        "C11",
+        "C13",
+        "C14",
+        "C18",
+        "C19"
+      ],
+      "reviewedItemCount": 1
+    },
+    {
+      "alias": "E39",
+      "cases": [
+        "C02",
+        "C12",
+        "C26"
+      ],
+      "reviewedItemCount": 1
+    }
+  ],
+  "source": "T-7 list/detail/resolve shared actions; row keys and employee names used only in memory"
+}

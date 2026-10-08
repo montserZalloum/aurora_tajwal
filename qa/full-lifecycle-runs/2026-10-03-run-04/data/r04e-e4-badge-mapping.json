@@ -1,0 +1,77 @@
+{
+  "stage": "E-4 mapped R04 pseudonymous badges and reprocessed held import rows",
+  "actor": "U-133",
+  "deviceSerial": "QA-PHX-R04-D1",
+  "mapped": [
+    {
+      "alias": "QA-E01",
+      "punchCount": 28,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 28,
+        "batches_reprocessed": [
+          "01M458QE61RVQ3CHF0BVCW87XF"
+        ],
+        "batches_pending": []
+      }
+    },
+    {
+      "alias": "QA-E02",
+      "punchCount": 37,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 37,
+        "batches_reprocessed": [
+          "01M458QE61RVQ3CHF0BVCW87XF"
+        ],
+        "batches_pending": []
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "punchCount": 40,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 40,
+        "batches_reprocessed": [
+          "01M458QE61RVQ3CHF0BVCW87XF"
+        ],
+        "batches_pending": []
+      }
+    },
+    {
+      "alias": "QA-E04",
+      "punchCount": 35,
+      "httpStatus": 201,
+      "reprocess": {
+        "punches_resolved": 35,
+        "batches_reprocessed": [
+          "01M458QE61RVQ3CHF0BVCW87XF"
+        ],
+        "batches_pending": []
+      }
+    }
+  ],
+  "readback": [
+    {
+      "alias": "QA-E01",
+      "status": "mapped",
+      "punchCount": 28
+    },
+    {
+      "alias": "QA-E02",
+      "status": "mapped",
+      "punchCount": 37
+    },
+    {
+      "alias": "QA-E03",
+      "status": "mapped",
+      "punchCount": 40
+    },
+    {
+      "alias": "QA-E04",
+      "status": "mapped",
+      "punchCount": 35
+    }
+  ]
+}

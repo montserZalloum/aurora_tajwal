@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema, REALMS, type LoginInput } from '@tajwal/contracts'
-import { Loader2, Lock, LogIn as LogInIcon, ShieldCheck, UserCheck } from 'lucide-react'
+import { Briefcase, HardHat, Loader2, Lock, LogIn as LogInIcon, Receipt, ShieldCheck, UserCheck } from 'lucide-react'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { Field, Input, Select } from '../ui/Field'
@@ -32,20 +32,43 @@ import { TESTIDS } from '../testids'
  * `hr` may approve it (`identity.onboarding.approve`).
  */
 
-type DevAccount = { label: string; icon: typeof ShieldCheck; login?: string; password?: string }
+type DevAccount = { label: string; icon: typeof ShieldCheck; testId: string; login?: string; password?: string }
 
 const DEV_ACCOUNTS: readonly DevAccount[] = [
   {
     label: 'دخول كمشرف عام (تجريبي)',
     icon: ShieldCheck,
+    testId: TESTIDS.login.devSuperAdmin,
     login: import.meta.env.VITE_DEV_SUPERADMIN_LOGIN as string | undefined,
     password: import.meta.env.VITE_DEV_SUPERADMIN_PASSWORD as string | undefined,
   },
   {
     label: 'دخول كموارد بشرية (تجريبي)',
     icon: UserCheck,
+    testId: TESTIDS.login.devHr,
     login: import.meta.env.VITE_DEV_HR_LOGIN as string | undefined,
     password: import.meta.env.VITE_DEV_HR_PASSWORD as string | undefined,
+  },
+  {
+    label: 'دخول كرئيس قسم — م. خلدون المجالي (تجريبي)',
+    icon: Briefcase,
+    testId: TESTIDS.login.devDeptHead,
+    login: import.meta.env.VITE_DEV_DEPT_HEAD_LOGIN as string | undefined,
+    password: import.meta.env.VITE_DEV_DEPT_HEAD_PASSWORD as string | undefined,
+  },
+  {
+    label: 'دخول كمشرف موقع — سامي العبادي (تجريبي)',
+    icon: HardHat,
+    testId: TESTIDS.login.devSiteSupervisor,
+    login: import.meta.env.VITE_DEV_SITE_SUPERVISOR_LOGIN as string | undefined,
+    password: import.meta.env.VITE_DEV_SITE_SUPERVISOR_PASSWORD as string | undefined,
+  },
+  {
+    label: 'دخول كمحاسب فوترة — فادي النسور (تجريبي)',
+    icon: Receipt,
+    testId: TESTIDS.login.devBilling,
+    login: import.meta.env.VITE_DEV_BILLING_LOGIN as string | undefined,
+    password: import.meta.env.VITE_DEV_BILLING_PASSWORD as string | undefined,
   },
 ]
 export default function Login() {
@@ -127,7 +150,7 @@ export default function Login() {
               </div>
               {devAccounts.map((account) => (
                 <Button
-                  data-testid={account.icon === ShieldCheck ? TESTIDS.login.devSuperAdmin : TESTIDS.login.devHr}
+                  data-testid={account.testId}
                   key={account.login}
                   type="button"
                   variant="secondary"

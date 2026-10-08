@@ -1,0 +1,25 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "period": {
+    "month": "2026-07",
+    "scope": "QA Phosphate R04 Operations"
+  },
+  "actor": "U-104/payroll_accountant",
+  "readiness": {
+    "status": "معاد فتحه",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "proposal": {
+    "status": 200,
+    "json": {
+      "period_id": "01M41R1X4QVQQTPT61D00VF008",
+      "status": "proposed"
+    },
+    "url": "http://localhost:4573/api/payroll/periods/01M41R1X4QVQQTPT61D00VF008/propose-close",
+    "method": "POST"
+  },
+  "stoppedAt": null
+}

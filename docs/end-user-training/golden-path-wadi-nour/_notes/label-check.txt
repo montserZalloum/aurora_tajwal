@@ -1,0 +1,9 @@
+Lesson pages: 23
+Literal UI labels checked against their named source files: 195
+Dynamic UI labels checked against source expression and selected values: 8
+Quoted screen titles checked against screens.ts: 203
+Learner screen-code scan: 0 visible screen codes expected
+Static relative links checked: 49
+Manifest lessons: 23
+Jargon scan: 0 banned tokens; exact quoted UI-label whitelist: راتب الاشتراك المعتمد (JOD), ريت أجر الموظف (JOD/شهر)
+Result: PASS — labels, quoted screen titles/paths, zero screen codes, required sections, static links, manifest, and learner wording checked.

@@ -1,0 +1,68 @@
+{
+  "requesterRole": "U-112/department_head",
+  "approverRole": "U-133/hr",
+  "workaround": null,
+  "outcomes": [
+    {
+      "caseId": "C10",
+      "alias": "E20",
+      "leaveType": "إجازة سنوية",
+      "from": "2026-07-05",
+      "to": "2026-07-06",
+      "requestStatus": "submitted",
+      "approvalStatus": "approved",
+      "errorKind": "TIMEOUT",
+      "approvalVerifiedBy": "p5 action smoke",
+      "tierDetails": "not captured by smoke output"
+    },
+    {
+      "caseId": "C11",
+      "alias": "E25",
+      "leaveType": "إجازة سنوية",
+      "from": "2026-07-01",
+      "to": "2026-07-04",
+      "requestStatus": "submitted",
+      "approvalStatus": "approved",
+      "errorKind": "TIMEOUT",
+      "tierAppliedCount": 4,
+      "payPercentages": [
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00"
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "caseId": "C12",
+      "alias": "E39",
+      "leaveType": "إجازة مرضية",
+      "from": "2026-07-12",
+      "to": "2026-07-13",
+      "requestStatus": "submitted",
+      "approvalStatus": "approved",
+      "errorKind": "TIMEOUT",
+      "tierAppliedCount": 2,
+      "payPercentages": [
+        "0.00",
+        "0.00"
+      ],
+      "cappedAtBalance": false
+    },
+    {
+      "caseId": "C26",
+      "alias": "E39",
+      "leaveType": "إجازة سنوية",
+      "from": "2026-07-13",
+      "to": "2026-07-13",
+      "requestStatus": "submitted",
+      "approvalStatus": "approved",
+      "errorKind": "TIMEOUT",
+      "tierAppliedCount": 1,
+      "payPercentages": [
+        "0.00"
+      ],
+      "cappedAtBalance": false
+    }
+  ]
+}

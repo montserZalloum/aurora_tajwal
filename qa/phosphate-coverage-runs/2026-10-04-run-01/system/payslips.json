@@ -1,0 +1,1272 @@
+{
+  "period": "2026-07",
+  "source": "P-4 UI openPayslip/readPayslip actions; primary and visible sibling contract tabs; payroll_accountant U-104; line kinds normalized from rendered labels",
+  "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+  "version": "01M46DQA3TNC2326GW1HYCKAND",
+  "aliasesRead": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "issues": [
+    {
+      "alias": "E04",
+      "status": "read",
+      "line_count": 6
+    },
+    {
+      "alias": "E05",
+      "status": "read",
+      "line_count": 5
+    },
+    {
+      "alias": "E12",
+      "status": "read",
+      "line_count": 6
+    },
+    {
+      "alias": "E16",
+      "status": "read",
+      "line_count": 2
+    },
+    {
+      "alias": "E18",
+      "status": "read",
+      "line_count": 5
+    },
+    {
+      "alias": "E20",
+      "status": "read",
+      "line_count": 4
+    },
+    {
+      "alias": "E25",
+      "status": "read",
+      "line_count": 6
+    },
+    {
+      "alias": "E27",
+      "status": "read",
+      "line_count": 2
+    },
+    {
+      "alias": "E37",
+      "status": "read",
+      "line_count": 6
+    },
+    {
+      "alias": "E39",
+      "status": "read",
+      "line_count": 4
+    },
+    {
+      "alias": "E40",
+      "status": "read",
+      "line_count": 4
+    }
+  ],
+  "comparisonNotesByAlias": {
+    "E18": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison.",
+    "E20": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip.",
+    "E25": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip.",
+    "E39": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+  },
+  "employees": [
+    {
+      "alias": "E04",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 1,
+      "visible_contract_tabs": 1,
+      "gross": "1265.2959",
+      "deductions": "74.2650",
+      "net": "1191.0309",
+      "line_count": 6,
+      "lines": [
+        {
+          "alias": "E04",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 720,000 ثانية",
+          "quantity_seconds": 720000,
+          "amount": "952.1153",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E04",
+          "contract_slip": "primary",
+          "line_kind": "rest_day_entitlement",
+          "line_label": "استحقاق يوم الراحةعدد: 138,461 ثانية",
+          "quantity_seconds": 138461,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E04",
+          "contract_slip": "primary",
+          "line_kind": "public_holiday",
+          "line_label": "بدل العطلة الرسميةعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E04",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 225,900 ثانية",
+          "quantity_seconds": 225900,
+          "amount": "313.1806",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E04",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل74.2650تجاوز",
+          "quantity_seconds": null,
+          "amount": "74.2650",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E04",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي141.1035تجاوز",
+          "quantity_seconds": null,
+          "amount": "141.1035",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    },
+    {
+      "alias": "E05",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 2,
+      "visible_contract_tabs": 2,
+      "gross": "1107.1373",
+      "deductions": "87.7500",
+      "net": "1019.3873",
+      "line_count": 5,
+      "lines": [
+        {
+          "alias": "E05",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 776,700 ثانية",
+          "quantity_seconds": 776700,
+          "amount": "1107.1373",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E05",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 113,400 ثانية",
+          "quantity_seconds": 113400,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E05",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل87.7500تجاوز",
+          "quantity_seconds": null,
+          "amount": "87.7500",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E05",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي166.7250تجاوز",
+          "quantity_seconds": null,
+          "amount": "166.7250",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E05",
+          "contract_slip": "sibling",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    },
+    {
+      "alias": "E12",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 2,
+      "visible_contract_tabs": 2,
+      "gross": "1838.8500",
+      "deductions": "56.8500",
+      "net": "1782.0000",
+      "line_count": 6,
+      "lines": [
+        {
+          "alias": "E12",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 1,080,000 ثانية",
+          "quantity_seconds": 1080000,
+          "amount": "701.8500",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E12",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 91,800 ثانية",
+          "quantity_seconds": 91800,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E12",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل56.8500تجاوز",
+          "quantity_seconds": null,
+          "amount": "56.8500",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E12",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.0150تجاوز",
+          "quantity_seconds": null,
+          "amount": "108.0150",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E12",
+          "contract_slip": "sibling",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 43,200 ثانية",
+          "quantity_seconds": 43200,
+          "amount": "1137.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E12",
+          "contract_slip": "sibling",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 3,600 ثانية",
+          "quantity_seconds": 3600,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    },
+    {
+      "alias": "E16",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 2,
+      "visible_contract_tabs": 2,
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "line_count": 2,
+      "lines": [
+        {
+          "alias": "E16",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E16",
+          "contract_slip": "sibling",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    },
+    {
+      "alias": "E18",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 1,
+      "visible_contract_tabs": 1,
+      "gross": "755.8425",
+      "deductions": "70.9200",
+      "net": "684.9225",
+      "line_count": 5,
+      "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison.",
+      "lines": [
+        {
+          "alias": "E18",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 522,900 ثانية",
+          "quantity_seconds": 522900,
+          "amount": "673.2764",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+        },
+        {
+          "alias": "E18",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 51,300 ثانية",
+          "quantity_seconds": 51300,
+          "amount": "82.5661",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+        },
+        {
+          "alias": "E18",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 42,300 ثانية",
+          "quantity_seconds": 42300,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+        },
+        {
+          "alias": "E18",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل70.9200تجاوز",
+          "quantity_seconds": null,
+          "amount": "70.9200",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+        },
+        {
+          "alias": "E18",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي134.7480تجاوز",
+          "quantity_seconds": null,
+          "amount": "134.7480",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+        }
+      ]
+    },
+    {
+      "alias": "E20",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 1,
+      "visible_contract_tabs": 1,
+      "gross": "658.2093",
+      "deductions": "58.5075",
+      "net": "599.7018",
+      "line_count": 4,
+      "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip.",
+      "lines": [
+        {
+          "alias": "E20",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 510,300 ثانية",
+          "quantity_seconds": 510300,
+          "amount": "658.2093",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E20",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 1,800 ثانية",
+          "quantity_seconds": 1800,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E20",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل58.5075تجاوز",
+          "quantity_seconds": null,
+          "amount": "58.5075",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E20",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز",
+          "quantity_seconds": null,
+          "amount": "111.1642",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 1,
+      "visible_contract_tabs": 1,
+      "gross": "768.9669",
+      "deductions": "404.9958",
+      "net": "363.9711",
+      "line_count": 6,
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip.",
+      "lines": [
+        {
+          "alias": "E25",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 552,600 ثانية",
+          "quantity_seconds": 552600,
+          "amount": "718.9669",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E25",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 21,600 ثانية",
+          "quantity_seconds": 21600,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E25",
+          "contract_slip": "primary",
+          "line_kind": "personal_allowance",
+          "line_label": "بدل شخصي",
+          "quantity_seconds": null,
+          "amount": "50.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E25",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+          "quantity_seconds": null,
+          "amount": "71.6625",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E25",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+          "quantity_seconds": null,
+          "amount": "136.1587",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        },
+        {
+          "alias": "E25",
+          "contract_slip": "primary",
+          "line_kind": "advance_recovery",
+          "line_label": "قسط سلفة333.3333تجاوز",
+          "quantity_seconds": null,
+          "amount": "333.3333",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+        }
+      ]
+    },
+    {
+      "alias": "E27",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 2,
+      "visible_contract_tabs": 2,
+      "gross": "0.0000",
+      "deductions": "0.0000",
+      "net": "0.0000",
+      "line_count": 2,
+      "lines": [
+        {
+          "alias": "E27",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E27",
+          "contract_slip": "sibling",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    },
+    {
+      "alias": "E37",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 2,
+      "visible_contract_tabs": 2,
+      "gross": "2141.5911",
+      "deductions": "65.4375",
+      "net": "2076.1536",
+      "line_count": 6,
+      "lines": [
+        {
+          "alias": "E37",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 907,200 ثانية",
+          "quantity_seconds": 907200,
+          "amount": "832.8411",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E37",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 17,100 ثانية",
+          "quantity_seconds": 17100,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E37",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل65.4375تجاوز",
+          "quantity_seconds": null,
+          "amount": "65.4375",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E37",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي124.3312تجاوز",
+          "quantity_seconds": null,
+          "amount": "124.3312",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E37",
+          "contract_slip": "sibling",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 43,200 ثانية",
+          "quantity_seconds": 43200,
+          "amount": "1308.7500",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E37",
+          "contract_slip": "sibling",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 900 ثانية",
+          "quantity_seconds": 900,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    },
+    {
+      "alias": "E39",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 1,
+      "visible_contract_tabs": 1,
+      "gross": "803.7921",
+      "deductions": "74.7600",
+      "net": "729.0321",
+      "line_count": 4,
+      "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip.",
+      "lines": [
+        {
+          "alias": "E39",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 592,200 ثانية",
+          "quantity_seconds": 592200,
+          "amount": "803.7921",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+        },
+        {
+          "alias": "E39",
+          "contract_slip": "primary",
+          "line_kind": "overtime",
+          "line_label": "العمل الإضافيعدد: 11,700 ثانية",
+          "quantity_seconds": 11700,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+        },
+        {
+          "alias": "E39",
+          "contract_slip": "primary",
+          "line_kind": "ss_employee",
+          "line_label": "الضمان الاجتماعي — حصة العامل74.7600تجاوز",
+          "quantity_seconds": null,
+          "amount": "74.7600",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+        },
+        {
+          "alias": "E39",
+          "contract_slip": "primary",
+          "line_kind": "ss_employer",
+          "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي142.0440تجاوز",
+          "quantity_seconds": null,
+          "amount": "142.0440",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND",
+          "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+        }
+      ]
+    },
+    {
+      "alias": "E40",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "contract_slips_read": 2,
+      "visible_contract_tabs": 2,
+      "gross": "484.9999",
+      "deductions": "0.0000",
+      "net": "484.9999",
+      "line_count": 4,
+      "lines": [
+        {
+          "alias": "E40",
+          "contract_slip": "primary",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E40",
+          "contract_slip": "primary",
+          "line_kind": "personal_allowance",
+          "line_label": "بدل شخصي",
+          "quantity_seconds": null,
+          "amount": "469.3548",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E40",
+          "contract_slip": "sibling",
+          "line_kind": "basic",
+          "line_label": "الأجر الأساسيعدد: 0 ثانية",
+          "quantity_seconds": 0,
+          "amount": "0.0000",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        },
+        {
+          "alias": "E40",
+          "contract_slip": "sibling",
+          "line_kind": "personal_allowance",
+          "line_label": "بدل شخصي",
+          "quantity_seconds": null,
+          "amount": "15.6451",
+          "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+          "version": "01M46DQA3TNC2326GW1HYCKAND"
+        }
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "alias": "E04",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 720,000 ثانية",
+      "quantity_seconds": 720000,
+      "amount": "952.1153",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E04",
+      "contract_slip": "primary",
+      "line_kind": "rest_day_entitlement",
+      "line_label": "استحقاق يوم الراحةعدد: 138,461 ثانية",
+      "quantity_seconds": 138461,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E04",
+      "contract_slip": "primary",
+      "line_kind": "public_holiday",
+      "line_label": "بدل العطلة الرسميةعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E04",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 225,900 ثانية",
+      "quantity_seconds": 225900,
+      "amount": "313.1806",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E04",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل74.2650تجاوز",
+      "quantity_seconds": null,
+      "amount": "74.2650",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E04",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي141.1035تجاوز",
+      "quantity_seconds": null,
+      "amount": "141.1035",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E05",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 776,700 ثانية",
+      "quantity_seconds": 776700,
+      "amount": "1107.1373",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E05",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 113,400 ثانية",
+      "quantity_seconds": 113400,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E05",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل87.7500تجاوز",
+      "quantity_seconds": null,
+      "amount": "87.7500",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E05",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي166.7250تجاوز",
+      "quantity_seconds": null,
+      "amount": "166.7250",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E05",
+      "contract_slip": "sibling",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E12",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 1,080,000 ثانية",
+      "quantity_seconds": 1080000,
+      "amount": "701.8500",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E12",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 91,800 ثانية",
+      "quantity_seconds": 91800,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E12",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل56.8500تجاوز",
+      "quantity_seconds": null,
+      "amount": "56.8500",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E12",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي108.0150تجاوز",
+      "quantity_seconds": null,
+      "amount": "108.0150",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E12",
+      "contract_slip": "sibling",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 43,200 ثانية",
+      "quantity_seconds": 43200,
+      "amount": "1137.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E12",
+      "contract_slip": "sibling",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 3,600 ثانية",
+      "quantity_seconds": 3600,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E16",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E16",
+      "contract_slip": "sibling",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E18",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 522,900 ثانية",
+      "quantity_seconds": 522900,
+      "amount": "673.2764",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+    },
+    {
+      "alias": "E18",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 51,300 ثانية",
+      "quantity_seconds": 51300,
+      "amount": "82.5661",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+    },
+    {
+      "alias": "E18",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 42,300 ثانية",
+      "quantity_seconds": 42300,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+    },
+    {
+      "alias": "E18",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل70.9200تجاوز",
+      "quantity_seconds": null,
+      "amount": "70.9200",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+    },
+    {
+      "alias": "E18",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي134.7480تجاوز",
+      "quantity_seconds": null,
+      "amount": "134.7480",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "P-2 proceeded with the PD-542 classification override for July 2, 12 and 29; these three unassessed days retain the system result and are marked for Phase D comparison."
+    },
+    {
+      "alias": "E20",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 510,300 ثانية",
+      "quantity_seconds": 510300,
+      "amount": "658.2093",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E20",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 1,800 ثانية",
+      "quantity_seconds": 1800,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E20",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل58.5075تجاوز",
+      "quantity_seconds": null,
+      "amount": "58.5075",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E20",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي111.1642تجاوز",
+      "quantity_seconds": null,
+      "amount": "111.1642",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C10 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E25",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 552,600 ثانية",
+      "quantity_seconds": 552600,
+      "amount": "718.9669",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E25",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 21,600 ثانية",
+      "quantity_seconds": 21600,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E25",
+      "contract_slip": "primary",
+      "line_kind": "personal_allowance",
+      "line_label": "بدل شخصي",
+      "quantity_seconds": null,
+      "amount": "50.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E25",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل71.6625تجاوز",
+      "quantity_seconds": null,
+      "amount": "71.6625",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E25",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي136.1587تجاوز",
+      "quantity_seconds": null,
+      "amount": "136.1587",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E25",
+      "contract_slip": "primary",
+      "line_kind": "advance_recovery",
+      "line_label": "قسط سلفة333.3333تجاوز",
+      "quantity_seconds": null,
+      "amount": "333.3333",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C11 annual leave was approved with a 0.00% tier snapshot before A-7 correction; P-5 offers no cancellation or reversal, so the stored snapshot remains in this payslip."
+    },
+    {
+      "alias": "E27",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E27",
+      "contract_slip": "sibling",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E37",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 907,200 ثانية",
+      "quantity_seconds": 907200,
+      "amount": "832.8411",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E37",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 17,100 ثانية",
+      "quantity_seconds": 17100,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E37",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل65.4375تجاوز",
+      "quantity_seconds": null,
+      "amount": "65.4375",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E37",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي124.3312تجاوز",
+      "quantity_seconds": null,
+      "amount": "124.3312",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E37",
+      "contract_slip": "sibling",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 43,200 ثانية",
+      "quantity_seconds": 43200,
+      "amount": "1308.7500",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E37",
+      "contract_slip": "sibling",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 900 ثانية",
+      "quantity_seconds": 900,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E39",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 592,200 ثانية",
+      "quantity_seconds": 592200,
+      "amount": "803.7921",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+    },
+    {
+      "alias": "E39",
+      "contract_slip": "primary",
+      "line_kind": "overtime",
+      "line_label": "العمل الإضافيعدد: 11,700 ثانية",
+      "quantity_seconds": 11700,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+    },
+    {
+      "alias": "E39",
+      "contract_slip": "primary",
+      "line_kind": "ss_employee",
+      "line_label": "الضمان الاجتماعي — حصة العامل74.7600تجاوز",
+      "quantity_seconds": null,
+      "amount": "74.7600",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+    },
+    {
+      "alias": "E39",
+      "contract_slip": "primary",
+      "line_kind": "ss_employer",
+      "line_label": "الضمان الاجتماعي — حصة صاحب العملمعلوماتي — لا تُخصم من الصافي142.0440تجاوز",
+      "quantity_seconds": null,
+      "amount": "142.0440",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND",
+      "comparison_note": "C12 sick leave and C26 annual leave were approved with 0.00% tier snapshots before A-7 correction; P-5 offers no cancellation or reversal, so both stored snapshots remain in this payslip."
+    },
+    {
+      "alias": "E40",
+      "contract_slip": "primary",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E40",
+      "contract_slip": "primary",
+      "line_kind": "personal_allowance",
+      "line_label": "بدل شخصي",
+      "quantity_seconds": null,
+      "amount": "469.3548",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E40",
+      "contract_slip": "sibling",
+      "line_kind": "basic",
+      "line_label": "الأجر الأساسيعدد: 0 ثانية",
+      "quantity_seconds": 0,
+      "amount": "0.0000",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    },
+    {
+      "alias": "E40",
+      "contract_slip": "sibling",
+      "line_kind": "personal_allowance",
+      "line_label": "بدل شخصي",
+      "quantity_seconds": null,
+      "amount": "15.6451",
+      "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+      "version": "01M46DQA3TNC2326GW1HYCKAND"
+    }
+  ],
+  "capturedAt": "2026-10-05T16:29:07.738Z"
+}

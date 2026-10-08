@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/attendance/T05ImportConsole.tsx, api/src/operations/attendance/ingestion/biotime-export.parser.ts, api/src/operations/attendance/ingestion/biotime-export-xlsx.reader.ts -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>استيراد ملف الحضور · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="13">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 13</span><h1>استيراد ملف الحضور</h1><p class="goal">عاين ملف الدخول والخروج ثم استورده.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-140 — مدير المشروع</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «وحدة استيراد البصمة»<small>الدوام والحضور ← البصمة والتنظيف ← «وحدة استيراد البصمة»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 13 — تسجيل الحضور. ادخل بحساب U-140 — مدير المشروع.</p><p>افتح شاشة «وحدة استيراد البصمة» من الدوام والحضور ← البصمة والتنظيف ← وحدة استيراد البصمة.</p><p class="account-switch">غيّر للحساب U-140 — مدير المشروع؛ U-133 ربط بطاقة الموظف، وU-140 يستورد حركات الجهاز.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> شاشة «وحدة استيراد البصمة» يرفع ملف القراءة ويعرض معاينته قبل الحفظ.</li><li><b>ليش دخلنا عليها؟</b> دخلنا ننقل الحركات الفعلية للنظام.</li><li><b>شو رح نعمل فيها؟</b> اختر القالب والملف والجهاز، ثم عاين واستورد.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> شاشة «كشف الدوام اليومي للقسم» رح يحول الأيام المسجلة إلى كشوف اعتماد.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>الروستر هو المخطط؛ الحضور هو اللي صار فعلياً.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>الروستر هو المخطط؛ الحضور هو اللي صار فعلياً. الملف فيه دخول وخروج مضبوطين على حدود الشفتات.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>نزّل <a href="../files/wadi-nour-september-2026-biotime.xlsx">ملف حضور أيلول</a> واحفظه على جهازك. بعدين افتح شاشة «وحدة استيراد البصمة»، واختَر القالب والجهاز الصحيحين من جدول القيم.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>الملف</th><td>wadi-nour-september-2026-biotime.xlsx</td></tr><tr><th>القالب</th><td>BioTime export — نظامي · XLSX</td></tr><tr><th>الجهاز المصدر</th><td>قارئ وادي النور — GPBIO001</td></tr><tr><th>المعاينة</th><td>32 صفاً · 32 صالحة · 0 غير صالحة · 0 حقول مفقودة</td></tr><tr><th>أول / آخر حركة</th><td>06/09 12:00 دخول · 27/09 12:00 خروج</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>اضغط <strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">رفع ملف</strong>، ثم اختَر الملف الذي حفظته. عنوان النافذة «رفع ملف بصمة جديد».</li><li>في <strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">القالب</strong> اختَر «BioTime export — نظامي · XLSX».</li><li>في <strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">الجهاز المصدر</strong> غيّر الاختيار الافتراضي إلى «قارئ وادي النور — GPBIO001».</li><li>اضغط <strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">معاينة</strong>. راجع بطاقات <strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">الصفوف</strong> و<strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">صالحة</strong> و<strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">غير صالحة</strong> و<strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">حقول مطلوبة مفقودة</strong>، ثم اضغط <strong class="ui" data-source="app/src/pages/attendance/T05ImportConsole.tsx">تأكيد وبدء الاستيراد</strong>.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>32 صفاً: 16 دخول و16 خروج، والصفوف الصالحة 32 وغير الصالحة 0.</li><li>أول حركة دخول 06/09/2026 الساعة 12:00؛ آخر حركة خروج 27/09/2026 الساعة 12:00.</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>المعاينة بتأكد إن الملف والجهاز والبطاقة من نفس سيناريو التدريب قبل إنشاء الحضور.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>لا تستورد قبل ما تختار GPBIO001 بنفسك وتراجع بطاقات المعاينة الأربع.</p></section>
+  
+  <section class="q next"><h2>التالي</h2><p>الدرس 14: إرسال كشوف أيلول اليومية.</p></section>
+</main>
+</body></html>

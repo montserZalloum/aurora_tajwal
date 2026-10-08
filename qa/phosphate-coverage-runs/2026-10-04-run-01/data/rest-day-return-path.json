@@ -1,0 +1,191 @@
+{
+  "screen": "C-1",
+  "actorRole": "external_client_representative",
+  "reasonCode": "RC-W1",
+  "sheets": [
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "departmentCode": "PHOSPHATE",
+      "stage": "returned_to_preparer_acceptance",
+      "role": "preparer",
+      "control": "قبول خارج الروستر",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "T-2 shows 2026-07-30 returned to the preparer («إعادة الإرسال») but keeps out-of-roster acceptance disabled for alias E12."
+      },
+      "screen": "T-2",
+      "signControl": "إعادة الإرسال",
+      "priorC1Observation": {
+        "state": "returned",
+        "stationLabel": "بانتظار محطة أخرى",
+        "approveControl": false,
+        "rejectControl": false,
+        "note": "C-1 was read-only for this row because the approval was already returned away from the client station."
+      },
+      "evidence": [
+        "data/rest-day-jul30-surface-readback.json",
+        "data/t2-returned-rest-day-smoke.json",
+        "screenshots/phosphate-t2-returned-rest-day-accept-disabled.png"
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "departmentCode": "PHOSPHATE",
+      "stage": "final_client_station_return",
+      "role": "external_client_representative",
+      "control": "إرجاع مع سبب",
+      "status": "blocked",
+      "classification": "product",
+      "failure": {
+        "kind": "UI_FEEDBACK_MISMATCH",
+        "message": "C-1 shows this daily sheet as completed but exposes no «إرجاع مع سبب» control to return it to the preparer."
+      }
+    }
+  ],
+  "screenshot": "screenshots/phosphate-c1-completed-return.png",
+  "source": "12 distinct completed department/day sheets with the cohort out-of-roster rows; attendance row identities used only in memory"
+}

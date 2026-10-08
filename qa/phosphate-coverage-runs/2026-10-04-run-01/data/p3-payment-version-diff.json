@@ -1,0 +1,95 @@
+{
+  "screen": "P-3 visible payment-version diff",
+  "before": {
+    "kind": "payment",
+    "sequence": 3,
+    "label": "الصرف · #3"
+  },
+  "after": {
+    "kind": "payment",
+    "sequence": 4,
+    "label": "الصرف · #4"
+  },
+  "totalRowCount": 8,
+  "totals": {
+    "before": "0.0000",
+    "after": "799.9649",
+    "delta": "799.9649"
+  },
+  "rows": [
+    {
+      "person": "E18",
+      "line": "الضمان الاجتماعي — حصة العامل",
+      "before": "—",
+      "after": "70.9200",
+      "delta": "70.9200",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E18",
+      "line": "الضمان الاجتماعي — حصة صاحب العمل",
+      "before": "—",
+      "after": "134.7480",
+      "delta": "134.7480",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E20",
+      "line": "الضمان الاجتماعي — حصة العامل",
+      "before": "—",
+      "after": "58.5075",
+      "delta": "58.5075",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E20",
+      "line": "الضمان الاجتماعي — حصة صاحب العمل",
+      "before": "—",
+      "after": "111.1642",
+      "delta": "111.1642",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E25",
+      "line": "الضمان الاجتماعي — حصة العامل",
+      "before": "—",
+      "after": "71.6625",
+      "delta": "71.6625",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E25",
+      "line": "الضمان الاجتماعي — حصة صاحب العمل",
+      "before": "—",
+      "after": "136.1587",
+      "delta": "136.1587",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E39",
+      "line": "الضمان الاجتماعي — حصة العامل",
+      "before": "—",
+      "after": "74.7600",
+      "delta": "74.7600",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    },
+    {
+      "person": "E39",
+      "line": "الضمان الاجتماعي — حصة صاحب العمل",
+      "before": "—",
+      "after": "142.0440",
+      "delta": "142.0440",
+      "reason": "تغيّر مدخل",
+      "evidence": "—"
+    }
+  ],
+  "sourceRunAlias": "version 4 for the corrected July attendance, daily rates, overtime and hire-date inputs",
+  "capturedAt": "2026-10-05T16:18:40.213Z"
+}

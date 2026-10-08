@@ -1,0 +1,88 @@
+{
+  "mappings": [
+    {
+      "alias": "E05",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 39,
+      "sightingPunchRows": 39,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E12",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 62,
+      "sightingPunchRows": 61,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E18",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 43,
+      "sightingPunchRows": 43,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E20",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 33,
+      "sightingPunchRows": 31,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E25",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 25,
+      "sightingPunchRows": 25,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E39",
+      "deviceRole": "Restaurant",
+      "sourcePunchRows": 28,
+      "sightingPunchRows": 28,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E04",
+      "deviceRole": "Karaj",
+      "sourcePunchRows": 62,
+      "sightingPunchRows": 62,
+      "status": "already-mapped"
+    },
+    {
+      "alias": "E12",
+      "deviceRole": "Karaj",
+      "sourcePunchRows": 2,
+      "sightingPunchRows": 1,
+      "status": "refused",
+      "httpStatus": 409,
+      "errorKind": "API_NON_2XX",
+      "code": "IdentifierConflict",
+      "conflictReason": "overlapping_period_for_person",
+      "classification": "product",
+      "screenshot": true
+    },
+    {
+      "alias": "E18",
+      "deviceRole": "Karaj",
+      "sourcePunchRows": 9,
+      "sightingPunchRows": 9,
+      "status": "refused",
+      "httpStatus": 409,
+      "errorKind": "API_NON_2XX",
+      "code": "IdentifierConflict",
+      "conflictReason": "overlapping_period_for_person",
+      "classification": "product",
+      "screenshot": true
+    },
+    {
+      "alias": "E37",
+      "deviceRole": "Karaj",
+      "sourcePunchRows": 45,
+      "sightingPunchRows": 45,
+      "status": "mapped",
+      "httpStatus": 201,
+      "reprocessReported": true
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "actorRole": "preparer",
+  "alias": "E12",
+  "date": "2026-07-30",
+  "signControl": "إعادة الإرسال",
+  "approvalPathMarkers": [
+    "بانتظار"
+  ],
+  "apiCell": {
+    "recordPresent": true,
+    "locked": true,
+    "outOfRoster": true,
+    "accepted": false,
+    "hours": "0"
+  },
+  "disabledBy": "cell.locked",
+  "acceptControl": "disabled",
+  "classification": "product",
+  "errorKind": "UI_FEEDBACK_MISMATCH",
+  "message": "T-2 shows 2026-07-30 returned to the preparer («إعادة الإرسال») but keeps out-of-roster acceptance disabled for alias E12."
+}

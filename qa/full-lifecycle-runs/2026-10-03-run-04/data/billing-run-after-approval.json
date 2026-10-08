@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actor": "U-104/billing_owner",
+  "contract": "CNT-2025-204",
+  "period": "2026-07",
+  "billing": {
+    "response": {
+      "run_id": "01M43CDD80TZ573A29F3R7PDDN",
+      "job_id": "01M43CDD80TZ573A29F3R7PDDN"
+    },
+    "approval_incomplete": 0,
+    "summary": "مكتمل سجلات: 66 · محتجزة: 108 · بلا سعر: 108"
+  },
+  "stoppedAt": null
+}

@@ -1,0 +1,198 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-140/project_manager",
+  "contract": "CNT-2025-204",
+  "period": "2026-07",
+  "result": {
+    "refused": false,
+    "response": {
+      "invoice": {
+        "id": "01M45VZPJ7ZJVD8YJ1YMY7R6NM",
+        "legal_entity_id": "00000000000000000000000000",
+        "client_id": "31fc55861bd5875a670b14d1db",
+        "commercial_contract_id": "01M458P8NF2RDJWFA2HV4RB6ZZ",
+        "work_package_id": null,
+        "period": "2026-07",
+        "template_id": "8258bc654b06bade5952bd74cb",
+        "status": "issued",
+        "number": "INV-2026-0001",
+        "issued_at": "2026-10-05T11:08:05.095Z",
+        "issued_by": "8818d448799e42f594562a6219",
+        "subtotal_labor": "742.8750",
+        "subtotal_non_labor": "0.0000",
+        "subtotal_adjustments": "0.0000",
+        "total": "742.8750",
+        "tax_rate": "0.1600",
+        "tax": "118.8600",
+        "currency": "JOD",
+        "grand_total": "861.735",
+        "superseded_by_invoice_id": null,
+        "supersedes_invoice_id": null,
+        "issued_snapshot": {
+          "tax": "118.8600",
+          "lines": [
+            {
+              "uom": "hour",
+              "amount": "9.3750",
+              "grade_id": null,
+              "quantity": null,
+              "unit_rate": "1.5000",
+              "hour_class": "overtime",
+              "description_ar": "QA Shift Attendant",
+              "period_of_work": "2026-07",
+              "billing_title_id": "01M41E24RGKMRS0ET0TC0QCTMH",
+              "quantity_seconds": 22500,
+              "non_labor_item_id": null,
+              "source_line_count": 1
+            },
+            {
+              "uom": "hour",
+              "amount": "733.5000",
+              "grade_id": null,
+              "quantity": null,
+              "unit_rate": "1.0000",
+              "hour_class": "regular",
+              "description_ar": "QA Shift Attendant",
+              "period_of_work": "2026-07",
+              "billing_title_id": "01M41E24RGKMRS0ET0TC0QCTMH",
+              "quantity_seconds": 2640600,
+              "non_labor_item_id": null,
+              "source_line_count": 62
+            }
+          ],
+          "total": "742.8750",
+          "number": "INV-2026-0001",
+          "currency": "JOD",
+          "tax_rate": "0.1600",
+          "issued_at": "2026-10-05T11:08:05.095Z",
+          "subtotals": {
+            "labor": "742.8750",
+            "non_labor": "0.0000",
+            "adjustments": "0.0000"
+          },
+          "issue_date": "2026-10-05",
+          "grand_total": "861.735",
+          "template_id": "8258bc654b06bade5952bd74cb",
+          "line_row_count": 63,
+          "template_layout": {
+            "columns": [
+              "description",
+              "quantity",
+              "uom",
+              "unit_rate",
+              "amount"
+            ],
+            "grouping": "by_title_and_class",
+            "language": "ar",
+            "sections": [
+              {
+                "key": "labor",
+                "title_ar": "العمالة"
+              },
+              {
+                "key": "non_labor",
+                "title_ar": "مواد وخدمات"
+              }
+            ],
+            "footer_text": null,
+            "header_fields": [
+              "contract_code",
+              "period"
+            ],
+            "number_format": "#,##0.000"
+          }
+        },
+        "line_row_count": 63,
+        "created_by": "8818d448799e42f594562a6219",
+        "created_at": "2026-10-05T11:08:05.069Z",
+        "cancelled_by": null,
+        "cancelled_at": null,
+        "cancel_reason_code_id": null
+      },
+      "lines": [
+        {
+          "id": "01M45VZPJCKA7J5QKN55DNV2SA",
+          "legal_entity_id": "00000000000000000000000000",
+          "invoice_id": "01M45VZPJ7ZJVD8YJ1YMY7R6NM",
+          "sort_order": 1,
+          "billing_title_id": "01M41E24RGKMRS0ET0TC0QCTMH",
+          "grade_id": null,
+          "hour_class": "overtime",
+          "non_labor_item_id": null,
+          "service_ref": null,
+          "description_ar": "QA Shift Attendant",
+          "quantity_seconds": 22500,
+          "quantity": null,
+          "uom": "hour",
+          "unit_rate": "1.50000000000000000000",
+          "amount": "9.3750",
+          "period_of_work": "2026-07",
+          "source_line_count": 1,
+          "voided_at": null
+        },
+        {
+          "id": "01M45VZPJDWH8XVF22WVEW20H6",
+          "legal_entity_id": "00000000000000000000000000",
+          "invoice_id": "01M45VZPJ7ZJVD8YJ1YMY7R6NM",
+          "sort_order": 2,
+          "billing_title_id": "01M41E24RGKMRS0ET0TC0QCTMH",
+          "grade_id": null,
+          "hour_class": "regular",
+          "non_labor_item_id": null,
+          "service_ref": null,
+          "description_ar": "QA Shift Attendant",
+          "quantity_seconds": 2640600,
+          "quantity": null,
+          "uom": "hour",
+          "unit_rate": "1.00000000000000000000",
+          "amount": "733.5000",
+          "period_of_work": "2026-07",
+          "source_line_count": 62,
+          "voided_at": null
+        }
+      ]
+    },
+    "preview": {
+      "lines": [
+        {
+          "billing_title_id": "01M41E24RGKMRS0ET0TC0QCTMH",
+          "grade_id": null,
+          "hour_class": "overtime",
+          "non_labor_item_id": null,
+          "description_ar": "QA Shift Attendant",
+          "quantity_seconds": 22500,
+          "quantity": null,
+          "uom": "hour",
+          "unit_rate": "1.5000",
+          "amount": "9.3750",
+          "period_of_work": "2026-07",
+          "source_line_count": 1
+        },
+        {
+          "billing_title_id": "01M41E24RGKMRS0ET0TC0QCTMH",
+          "grade_id": null,
+          "hour_class": "regular",
+          "non_labor_item_id": null,
+          "description_ar": "QA Shift Attendant",
+          "quantity_seconds": 2640600,
+          "quantity": null,
+          "uom": "hour",
+          "unit_rate": "1.0000",
+          "amount": "733.5000",
+          "period_of_work": "2026-07",
+          "source_line_count": 62
+        }
+      ],
+      "subtotals": {
+        "labor": "742.8750",
+        "non_labor": "0.0000",
+        "adjustments": "0.0000"
+      },
+      "tax": "118.8600",
+      "grand_total": "861.735",
+      "line_row_count": 63,
+      "blockers": []
+    }
+  },
+  "stoppedAt": null
+}

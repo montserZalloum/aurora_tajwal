@@ -1,0 +1,634 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "preparer",
+  "scope": {
+    "site": "PHOSPHATE-S1",
+    "department": "PHOSPHATE"
+  },
+  "days": [
+    {
+      "date": "2026-07-02",
+      "httpStatus": 200,
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "امتداد بصمة يتجاوز 20 ساعة وينتظر إصلاح الزوج أو حسمه.",
+          "resolveLabel": "فحص البصمة والزوج",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E12",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolveLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "بصمة خروج بلا بصمة دخول تقابلها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E39",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-02",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ],
+      "resolverProbe": {
+        "blockerCount": 8,
+        "linkedBlockerCount": 8,
+        "uniqueResolverCount": 8,
+        "opened": [
+          {
+            "routePath": "/attendance/punch-inspector",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          }
+        ]
+      },
+      "signRefusal": {
+        "status": 409,
+        "code": "DailySheetNotReady",
+        "blockerKinds": [
+          "over_20h_span",
+          "unauthorised_overtime",
+          "manual_attendance_missing",
+          "orphan_out",
+          "unpaired_punch"
+        ]
+      },
+      "screenshotCaptured": true
+    },
+    {
+      "date": "2026-07-12",
+      "httpStatus": 200,
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E05",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E12",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolveLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "بصمة خروج بلا بصمة دخول تقابلها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E20",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-12",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ],
+      "resolverProbe": {
+        "blockerCount": 8,
+        "linkedBlockerCount": 8,
+        "uniqueResolverCount": 8,
+        "opened": [
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          }
+        ]
+      }
+    },
+    {
+      "date": "2026-07-29",
+      "httpStatus": 200,
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+          "resolveLabel": "فتح خلية الحضور",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolveLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "orphan_out",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "بصمة خروج بلا بصمة دخول تقابلها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E25",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E39",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-29",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ],
+      "resolverProbe": {
+        "blockerCount": 8,
+        "linkedBlockerCount": 8,
+        "uniqueResolverCount": 8,
+        "opened": [
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          }
+        ]
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "httpStatus": 200,
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "kind": "over_20h_span",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "امتداد بصمة يتجاوز 20 ساعة وينتظر إصلاح الزوج أو حسمه.",
+          "resolveLabel": "فحص البصمة والزوج",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "over_24h_person_day",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "إجمالي دوام العامل تجاوز 24 ساعة في اليوم ويحتاج مراجعة حرجة قبل الإرسال.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+          "resolveLabel": "فتح خلية الحضور",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E18",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E25",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E37",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unauthorised_overtime",
+          "alias": "E39",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-30",
+          "problem": "الساعات الإضافية تنتظر قرار التفويض أو حسم عدم التفويض.",
+          "resolveLabel": "فتح قرار الإضافي",
+          "resolverLinkPresent": true
+        }
+      ],
+      "resolverProbe": {
+        "blockerCount": 8,
+        "linkedBlockerCount": 8,
+        "uniqueResolverCount": 8,
+        "opened": [
+          {
+            "routePath": "/attendance/punch-inspector",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          }
+        ]
+      },
+      "screenshotCaptured": true
+    },
+    {
+      "date": "2026-07-31",
+      "httpStatus": 200,
+      "ready": false,
+      "signDisabled": true,
+      "signReason": "التوقيع متوقف: ٨ قرارات حضور معلّقة",
+      "panelBlockerCount": 8,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "kind": "unpaired_punch",
+          "alias": "E04",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "out_of_roster_not_accepted",
+          "alias": "E12",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "سُجّل حضور خارج جدول العامل ولم يُقبل بعد.",
+          "resolveLabel": "فتح خلية الحضور",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E25",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolveLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E25",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E37",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolveLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E37",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "manual_attendance_missing",
+          "alias": "E39",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "يوم العمل ما زال ينتظر حسم مراجعة الحضور.",
+          "resolveLabel": "إكمال يوم العامل في T-2",
+          "resolverLinkPresent": true
+        },
+        {
+          "kind": "unpaired_punch",
+          "alias": "E39",
+          "hasEmployeeNumber": true,
+          "day": "2026-07-31",
+          "problem": "بصمة تنتظر العثور على الزوج أو حسم طريقة ربطها.",
+          "resolveLabel": "فتح بند المراجعة",
+          "resolverLinkPresent": true
+        }
+      ],
+      "resolverProbe": {
+        "blockerCount": 8,
+        "linkedBlockerCount": 8,
+        "uniqueResolverCount": 8,
+        "opened": [
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/daily-sheet",
+            "rendered": true
+          },
+          {
+            "routePath": "/attendance/queues",
+            "rendered": true
+          }
+        ]
+      }
+    }
+  ]
+}

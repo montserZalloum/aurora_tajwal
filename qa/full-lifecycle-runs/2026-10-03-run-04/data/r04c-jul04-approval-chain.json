@@ -1,0 +1,111 @@
+{
+  "database": "tajwal_qa_e2e_r04c",
+  "date": "2026-07-04",
+  "actions": [
+    {
+      "actor": "U-112/site_supervisor",
+      "stage": "T-2",
+      "result": {
+        "prepared": {
+          "date": "2026-07-04",
+          "status": "open",
+          "rowCount": 1,
+          "signEnabled": true
+        },
+        "sent": {
+          "status": 200,
+          "json": {
+            "id": "01M43RYMSNJGBHVZ85CNPCRYVM",
+            "legal_entity_id": "00000000000000000000000000",
+            "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+            "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+            "sheet_date": "2026-07-04",
+            "template_id": null,
+            "status": "supervisor_signed",
+            "supervisor_signed_by": "bd8c445f67c908a3a050612b93",
+            "supervisor_signed_at": "2026-10-04T15:38:09.853Z",
+            "client_signed_by": null,
+            "client_signed_at": null,
+            "document_key": null,
+            "note": null,
+            "created_at": "2026-10-04T15:36:35.893Z",
+            "updated_at": "2026-10-04T15:38:09.852Z"
+          },
+          "url": "http://localhost:4573/api/daily-sheets/01M43RYMSNJGBHVZ85CNPCRYVM/sign",
+          "method": "POST"
+        }
+      }
+    },
+    {
+      "actor": "U-140/project_manager",
+      "stage": "T-16",
+      "result": {
+        "status": 200,
+        "json": {
+          "subject": {
+            "kind": "daily_sheet",
+            "ref": "01M43RYMSNJGBHVZ85CNPCRYVM",
+            "status": "at_station",
+            "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+          },
+          "moved_to_station": {
+            "id": "01M41BJ08H8HT08DR85E8GJQYH",
+            "legal_entity_id": "00000000000000000000000000",
+            "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+            "sequence": 4,
+            "role_id": "80af3617fe8dc98f10a5348526",
+            "is_external": true,
+            "allows_dual": false,
+            "rotating": false,
+            "turnaround_sla_hours": 48,
+            "escalates_to_role_id": null,
+            "station_kind": "client_rep",
+            "holds_subject": true,
+            "required": true,
+            "gates": [
+              "payroll",
+              "invoice"
+            ]
+          },
+          "dual_progress": null
+        },
+        "url": "http://localhost:4573/api/approvals/01M41BJ08GX8ZN0Q2BFBYWZQD9/act",
+        "method": "POST"
+      }
+    },
+    {
+      "actor": "U-171/external_client_rep",
+      "stage": "C-1",
+      "result": {
+        "status": 200,
+        "json": {
+          "subject": {
+            "kind": "daily_sheet",
+            "ref": "01M43RYMSNJGBHVZ85CNPCRYVM",
+            "status": "completed",
+            "current_station_id": null
+          },
+          "moved_to_station": null,
+          "dual_progress": null
+        },
+        "url": "http://localhost:4573/api/approvals/01M41BJ08H8HT08DR85E8GJQYH/act",
+        "method": "POST"
+      }
+    }
+  ],
+  "stoppedAt": null,
+  "workflowReadback": {
+    "database": "tajwal_qa_e2e_r04c",
+    "rows": [
+      {
+        "attendanceRecordId": "01M43QWHJF9ZSZ8RW6B41TD856",
+        "date": "2026-07-04",
+        "dailySheetId": "01M43RYMSNJGBHVZ85CNPCRYVM",
+        "instanceState": "completed",
+        "currentStationId": null,
+        "fingerprintPresent": true,
+        "structuralReason": "completed"
+      }
+    ]
+  }
+}

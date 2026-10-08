@@ -1,0 +1,4044 @@
+{
+  "period": "2026-07",
+  "source": "T-4 readEmployeeMonth UI action; payable seconds from returned contract cells; identity fields removed",
+  "aliasesRead": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "issues": [
+    {
+      "alias": "E04",
+      "status": "read"
+    },
+    {
+      "alias": "E05",
+      "status": "read"
+    },
+    {
+      "alias": "E12",
+      "status": "read"
+    },
+    {
+      "alias": "E16",
+      "status": "read"
+    },
+    {
+      "alias": "E18",
+      "status": "read"
+    },
+    {
+      "alias": "E20",
+      "status": "read"
+    },
+    {
+      "alias": "E25",
+      "status": "read"
+    },
+    {
+      "alias": "E27",
+      "status": "read"
+    },
+    {
+      "alias": "E37",
+      "status": "read"
+    },
+    {
+      "alias": "E39",
+      "status": "read"
+    },
+    {
+      "alias": "E40",
+      "status": "read"
+    }
+  ],
+  "totalsByAliasAndDayClass": [
+    {
+      "alias": "E04",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 1,
+      "nullHours": 1
+    },
+    {
+      "alias": "E04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 4,
+      "nullHours": 0
+    },
+    {
+      "alias": "E04",
+      "dayClass": "عمل",
+      "payableSeconds": 945900,
+      "hours": "262.7500",
+      "dayCount": 26,
+      "nullHours": 1
+    },
+    {
+      "alias": "E05",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 3,
+      "nullHours": 3
+    },
+    {
+      "alias": "E05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 31,
+      "nullHours": 31
+    },
+    {
+      "alias": "E05",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 8,
+      "nullHours": 8
+    },
+    {
+      "alias": "E05",
+      "dayClass": "عمل",
+      "payableSeconds": 890100,
+      "hours": "247.2500",
+      "dayCount": 20,
+      "nullHours": 1
+    },
+    {
+      "alias": "E12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 35,
+      "nullHours": 31
+    },
+    {
+      "alias": "E12",
+      "dayClass": "عمل",
+      "payableSeconds": 1218600,
+      "hours": "338.5000",
+      "dayCount": 27,
+      "nullHours": 1
+    },
+    {
+      "alias": "E16",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 1,
+      "nullHours": 1
+    },
+    {
+      "alias": "E16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 31,
+      "nullHours": 31
+    },
+    {
+      "alias": "E16",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 3,
+      "nullHours": 3
+    },
+    {
+      "alias": "E16",
+      "dayClass": "عمل",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 27,
+      "nullHours": 27
+    },
+    {
+      "alias": "E18",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 2,
+      "nullHours": 2
+    },
+    {
+      "alias": "E18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 4,
+      "nullHours": 0
+    },
+    {
+      "alias": "E18",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 6,
+      "nullHours": 6
+    },
+    {
+      "alias": "E18",
+      "dayClass": "عمل",
+      "payableSeconds": 616500,
+      "hours": "171.2500",
+      "dayCount": 19,
+      "nullHours": 5
+    },
+    {
+      "alias": "E20",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 3,
+      "nullHours": 3
+    },
+    {
+      "alias": "E20",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 12,
+      "nullHours": 12
+    },
+    {
+      "alias": "E20",
+      "dayClass": "عمل",
+      "payableSeconds": 512100,
+      "hours": "142.2500",
+      "dayCount": 16,
+      "nullHours": 2
+    },
+    {
+      "alias": "E25",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 2,
+      "nullHours": 2
+    },
+    {
+      "alias": "E25",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 11,
+      "nullHours": 11
+    },
+    {
+      "alias": "E25",
+      "dayClass": "عمل",
+      "payableSeconds": 574200,
+      "hours": "159.5000",
+      "dayCount": 18,
+      "nullHours": 4
+    },
+    {
+      "alias": "E27",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 1,
+      "nullHours": 1
+    },
+    {
+      "alias": "E27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 31,
+      "nullHours": 31
+    },
+    {
+      "alias": "E27",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 3,
+      "nullHours": 3
+    },
+    {
+      "alias": "E27",
+      "dayClass": "عمل",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 27,
+      "nullHours": 27
+    },
+    {
+      "alias": "E37",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 2,
+      "nullHours": 2
+    },
+    {
+      "alias": "E37",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 31,
+      "nullHours": 31
+    },
+    {
+      "alias": "E37",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 7,
+      "nullHours": 7
+    },
+    {
+      "alias": "E37",
+      "dayClass": "عمل",
+      "payableSeconds": 968400,
+      "hours": "269.0000",
+      "dayCount": 22,
+      "nullHours": 0
+    },
+    {
+      "alias": "E39",
+      "dayClass": "جمعة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 2,
+      "nullHours": 2
+    },
+    {
+      "alias": "E39",
+      "dayClass": "راحة",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 12,
+      "nullHours": 12
+    },
+    {
+      "alias": "E39",
+      "dayClass": "عمل",
+      "payableSeconds": 603900,
+      "hours": "167.7500",
+      "dayCount": 17,
+      "nullHours": 3
+    },
+    {
+      "alias": "E40",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 31,
+      "nullHours": 31
+    },
+    {
+      "alias": "E40",
+      "dayClass": "عمل",
+      "payableSeconds": 0,
+      "hours": "0.0000",
+      "dayCount": 31,
+      "nullHours": 31
+    }
+  ],
+  "days": [
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": 35100,
+      "hours": "9.8"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": 28800,
+      "hours": "8"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-29",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-31",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-01",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-01",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-02",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-02",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-03",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-04",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": 22500,
+      "hours": "6.3"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": 50400,
+      "hours": "14"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": 54900,
+      "hours": "15.3"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-08",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": 49500,
+      "hours": "13.8"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-09",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": 48600,
+      "hours": "13.5"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-10",
+      "dayClass": "عمل",
+      "payableSeconds": 48600,
+      "hours": "13.5"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-11",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-13",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": 48600,
+      "hours": "13.5"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-14",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-15",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-15",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-16",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-17",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-18",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-19",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 26100,
+      "hours": "7.3"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": 56700,
+      "hours": "15.8"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": 49500,
+      "hours": "13.8"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-23",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": 54000,
+      "hours": "15"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-24",
+      "dayClass": "عمل",
+      "payableSeconds": 48600,
+      "hours": "13.5"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-25",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": 53100,
+      "hours": "14.8"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-26",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 48600,
+      "hours": "13.5"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": 49500,
+      "hours": "13.8"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-29",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-30",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-31",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-01",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-02",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": 50400,
+      "hours": "14"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-08",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": 48600,
+      "hours": "13.5"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-09",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-10",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-11",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-13",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-14",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-15",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": 45900,
+      "hours": "12.8"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-19",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-22",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": 45900,
+      "hours": "12.8"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-23",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-24",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-25",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-26",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 46800,
+      "hours": "13"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-01",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-02",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-08",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-09",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-10",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-11",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-13",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-14",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-15",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-19",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-22",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-23",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-24",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-25",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-26",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-28",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-29",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-30",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E16",
+      "date": "2026-07-31",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-08",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-09",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-10",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-11",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": 60300,
+      "hours": "16.8"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": 71100,
+      "hours": "19.8"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": 0,
+      "hours": "0"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-22",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-23",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-24",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-25",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 6300,
+      "hours": "1.8"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-30",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-31",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-01",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-02",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-03",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-04",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-10",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": 9900,
+      "hours": "2.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-13",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-14",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-15",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-16",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-17",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-18",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 18900,
+      "hours": "5.3"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-24",
+      "dayClass": "عمل",
+      "payableSeconds": 42300,
+      "hours": "11.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 9900,
+      "hours": "2.8"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-27",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-28",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-29",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-30",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-31",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-05",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-06",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-07",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-08",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-09",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-10",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-11",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": 12600,
+      "hours": "3.5"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": 45900,
+      "hours": "12.8"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": 47700,
+      "hours": "13.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 23400,
+      "hours": "6.5"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-20",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-21",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-22",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-23",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-24",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-25",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-29",
+      "dayClass": "عمل",
+      "payableSeconds": 45900,
+      "hours": "12.8"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-30",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-01",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-02",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-08",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-09",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-10",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-11",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-13",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-14",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-15",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-19",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-22",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-23",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-24",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-25",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-26",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-28",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-29",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-30",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E27",
+      "date": "2026-07-31",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-01",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-02",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-08",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-08",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-09",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-09",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-10",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-11",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-11",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-13",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-14",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-15",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-19",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-21",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-22",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-22",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-23",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-23",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-24",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-25",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-25",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-26",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-29",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-30",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": 39600,
+      "hours": "11"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": 45900,
+      "hours": "12.8"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-05",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-06",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-07",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-08",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-09",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-10",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-11",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": 36000,
+      "hours": "10"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": 41400,
+      "hours": "11.5"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-19",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-20",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-21",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-22",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-23",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-24",
+      "dayClass": "جمعة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-25",
+      "dayClass": "راحة",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": 45000,
+      "hours": "12.5"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-29",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-30",
+      "dayClass": "عمل",
+      "payableSeconds": 44100,
+      "hours": "12.3"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-31",
+      "dayClass": "عمل",
+      "payableSeconds": 43200,
+      "hours": "12"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-01",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-01",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-02",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-02",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-03",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-03",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-04",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-04",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-05",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-05",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-06",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-06",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-07",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-07",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-08",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-08",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-09",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-09",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-10",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-10",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-11",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-11",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-12",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-12",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-13",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-13",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-14",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-14",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-15",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-15",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-16",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-16",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-17",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-17",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-18",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-18",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-19",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-19",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-20",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-20",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-21",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-21",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-22",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-22",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-23",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-23",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-24",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-24",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-25",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-25",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-26",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-26",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-27",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-27",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-28",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-28",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-29",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-29",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-30",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-30",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-31",
+      "dayClass": "خارج الروستر",
+      "payableSeconds": null,
+      "hours": null
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-31",
+      "dayClass": "عمل",
+      "payableSeconds": null,
+      "hours": null
+    }
+  ]
+}

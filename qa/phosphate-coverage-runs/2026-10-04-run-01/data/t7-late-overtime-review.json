@@ -1,0 +1,34 @@
+{
+  "screen": "T-7 shared list/open/resolve UI actions; accepted_unauthorised is a review acknowledgement and does not authorise or pay overtime.",
+  "actorRole": "project_manager",
+  "results": [
+    {
+      "alias": "E25",
+      "date": "2026-07-15",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "kind": "unauthorised_overtime",
+      "resolution": "accepted_unauthorised",
+      "status": 201
+    }
+  ]
+}

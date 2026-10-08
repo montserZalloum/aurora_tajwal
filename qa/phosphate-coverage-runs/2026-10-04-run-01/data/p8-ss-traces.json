@@ -1,0 +1,294 @@
+{
+  "screen": "P-8 assessment and trace; Payroll U-104; shared readAssessmentTrace action",
+  "month": "2026-07",
+  "rows": [
+    {
+      "alias": "E18",
+      "status": "read",
+      "enrolled": true,
+      "registered_wage": "945.6000",
+      "assessment": {
+        "types": "شفتات",
+        "days": "14",
+        "covered": "مشترك",
+        "basis": "راتب شهري",
+        "pot": "945.6000",
+        "emp": "70.9200",
+        "emplr": "134.7480",
+        "warning": "الوعاء أعلى من الأجر الفعلي"
+      },
+      "steps": [
+        {
+          "layer": "مدخل",
+          "label": "distinct_days",
+          "expression": "COUNT(DISTINCT entry_date) across 1 statement(s) (BR-9b)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "coverage_basis",
+          "expression": "ss_policy.mode = by_employment_type (spec §2.9)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot",
+          "expression": "person.ss_registered_wage / contract pay_rate (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "ceiling",
+          "expression": "ss_wage_bound as of the month (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "base",
+          "expression": "min(pot, ceiling) = 945.6000",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employee_share",
+          "expression": "945.6000 × 0.0750",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employer_share",
+          "expression": "945.6000 × 0.1425",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot_warning",
+          "expression": "§5.5.6 — a warning requires a reason to be acknowledged",
+          "ruleId": null
+        },
+        {
+          "layer": "ناتج",
+          "label": "line_amount",
+          "expression": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+          "ruleId": null
+        }
+      ]
+    },
+    {
+      "alias": "E20",
+      "status": "read",
+      "enrolled": true,
+      "registered_wage": "780.1000",
+      "assessment": {
+        "types": "شفتات",
+        "days": "14",
+        "covered": "مشترك",
+        "basis": "راتب شهري",
+        "pot": "780.1000",
+        "emp": "58.5075",
+        "emplr": "111.1643",
+        "warning": "الوعاء أعلى من الأجر الفعلي"
+      },
+      "steps": [
+        {
+          "layer": "مدخل",
+          "label": "distinct_days",
+          "expression": "COUNT(DISTINCT entry_date) across 1 statement(s) (BR-9b)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "coverage_basis",
+          "expression": "ss_policy.mode = by_employment_type (spec §2.9)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot",
+          "expression": "person.ss_registered_wage / contract pay_rate (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "ceiling",
+          "expression": "ss_wage_bound as of the month (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "base",
+          "expression": "min(pot, ceiling) = 780.1000",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employee_share",
+          "expression": "780.1000 × 0.0750",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employer_share",
+          "expression": "780.1000 × 0.1425",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot_warning",
+          "expression": "§5.5.6 — a warning requires a reason to be acknowledged",
+          "ruleId": null
+        },
+        {
+          "layer": "ناتج",
+          "label": "line_amount",
+          "expression": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+          "ruleId": null
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "status": "read",
+      "enrolled": true,
+      "registered_wage": "955.5000",
+      "assessment": {
+        "types": "شفتات",
+        "days": "14",
+        "covered": "مشترك",
+        "basis": "راتب شهري",
+        "pot": "955.5000",
+        "emp": "71.6625",
+        "emplr": "136.1588",
+        "warning": "الوعاء أعلى من الأجر الفعلي"
+      },
+      "steps": [
+        {
+          "layer": "مدخل",
+          "label": "distinct_days",
+          "expression": "COUNT(DISTINCT entry_date) across 1 statement(s) (BR-9b)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "coverage_basis",
+          "expression": "ss_policy.mode = by_employment_type (spec §2.9)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot",
+          "expression": "person.ss_registered_wage / contract pay_rate (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "ceiling",
+          "expression": "ss_wage_bound as of the month (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "base",
+          "expression": "min(pot, ceiling) = 955.5000",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employee_share",
+          "expression": "955.5000 × 0.0750",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employer_share",
+          "expression": "955.5000 × 0.1425",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot_warning",
+          "expression": "§5.5.6 — a warning requires a reason to be acknowledged",
+          "ruleId": null
+        },
+        {
+          "layer": "ناتج",
+          "label": "line_amount",
+          "expression": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+          "ruleId": null
+        }
+      ]
+    },
+    {
+      "alias": "E39",
+      "status": "read",
+      "enrolled": true,
+      "registered_wage": "996.8000",
+      "assessment": {
+        "types": "شفتات",
+        "days": "14",
+        "covered": "مشترك",
+        "basis": "راتب شهري",
+        "pot": "996.8000",
+        "emp": "74.7600",
+        "emplr": "142.0440",
+        "warning": "الوعاء أعلى من الأجر الفعلي"
+      },
+      "steps": [
+        {
+          "layer": "مدخل",
+          "label": "distinct_days",
+          "expression": "COUNT(DISTINCT entry_date) across 1 statement(s) (BR-9b)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "coverage_basis",
+          "expression": "ss_policy.mode = by_employment_type (spec §2.9)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot",
+          "expression": "person.ss_registered_wage / contract pay_rate (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "ceiling",
+          "expression": "ss_wage_bound as of the month (BR-9d)",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "base",
+          "expression": "min(pot, ceiling) = 996.8000",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employee_share",
+          "expression": "996.8000 × 0.0750",
+          "ruleId": null
+        },
+        {
+          "layer": "أولوية",
+          "label": "employer_share",
+          "expression": "996.8000 × 0.1425",
+          "ruleId": null
+        },
+        {
+          "layer": "استهداف",
+          "label": "pot_warning",
+          "expression": "§5.5.6 — a warning requires a reason to be acknowledged",
+          "ruleId": null
+        },
+        {
+          "layer": "ناتج",
+          "label": "line_amount",
+          "expression": "INV-6: the line truncates to NUMERIC(18,4) — toward zero, never rounding",
+          "ruleId": null
+        }
+      ]
+    }
+  ]
+}

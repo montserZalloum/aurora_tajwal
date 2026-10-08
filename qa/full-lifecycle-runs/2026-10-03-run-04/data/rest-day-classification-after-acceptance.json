@@ -1,0 +1,179 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "alias": "QA-E03",
+  "month": "2026-07",
+  "totals": {
+    "device": {
+      "seconds": 847020
+    },
+    "payable": {
+      "seconds": 847800
+    },
+    "required": {
+      "seconds": 604800
+    },
+    "basic": {
+      "seconds": 602100
+    },
+    "ot_authorised": {
+      "seconds": 0
+    },
+    "ot_unauthorised": {
+      "seconds": 71100
+    },
+    "rest": {
+      "seconds": 174600
+    },
+    "holiday": {
+      "seconds": 0
+    },
+    "recorded_days": 20,
+    "zero_days": 0,
+    "out_of_roster_days": 4,
+    "unaccepted_out_of_roster_days": 0,
+    "adjusted_days": 0
+  },
+  "restDates": [
+    {
+      "date": "2026-07-13",
+      "recordId": "01M41JE8TMQ7D0MTM20ZQ2FYYQ",
+      "status": "rest",
+      "dayKind": "خارج الروستر",
+      "payable": {
+        "seconds": 44100
+      },
+      "segments": [
+        {
+          "pair_id": "01M41JBWVRZGBKVDE6G7DM0E8K",
+          "in_at": "2026-07-13T03:07:00.000Z",
+          "out_at": "2026-07-13T15:24:00.000Z",
+          "origin": "device",
+          "crosses_midnight": false
+        }
+      ],
+      "coverage": {
+        "employment_contract_id": "01M41G1C53W2YAJCWCXG29ECZX",
+        "status": "complete",
+        "records": 20,
+        "classified": 20,
+        "missing": 0,
+        "stale": 0,
+        "halted": 0,
+        "in_flight": null,
+        "in_flight_error": null,
+        "last_run_at": "2026-10-03T20:48:31.428Z",
+        "refresh_state": "current",
+        "refresh_reason": null,
+        "refresh_reason_code": null,
+        "period_closed": false,
+        "period_frozen": false
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "recordId": "01M41JE8VSKMZEH8YENVR8TK6M",
+      "status": "rest",
+      "dayKind": "خارج الروستر",
+      "payable": {
+        "seconds": 44100
+      },
+      "segments": [
+        {
+          "pair_id": "01M41JBWVSXGG9FG1VRRC95VPN",
+          "in_at": "2026-07-14T02:48:00.000Z",
+          "out_at": "2026-07-14T15:01:00.000Z",
+          "origin": "device",
+          "crosses_midnight": false
+        }
+      ],
+      "coverage": {
+        "employment_contract_id": "01M41G1C53W2YAJCWCXG29ECZX",
+        "status": "complete",
+        "records": 20,
+        "classified": 20,
+        "missing": 0,
+        "stale": 0,
+        "halted": 0,
+        "in_flight": null,
+        "in_flight_error": null,
+        "last_run_at": "2026-10-03T20:48:31.428Z",
+        "refresh_state": "current",
+        "refresh_reason": null,
+        "refresh_reason_code": null,
+        "period_closed": false,
+        "period_frozen": false
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "recordId": "01M41JE93TA6ZGFA0K2JDJTCZV",
+      "status": "rest",
+      "dayKind": "خارج الروستر",
+      "payable": {
+        "seconds": 44100
+      },
+      "segments": [
+        {
+          "pair_id": "01M41JBWVYF4XK3C42RZ0K2V4B",
+          "in_at": "2026-07-27T03:11:00.000Z",
+          "out_at": "2026-07-27T15:30:00.000Z",
+          "origin": "device",
+          "crosses_midnight": false
+        }
+      ],
+      "coverage": {
+        "employment_contract_id": "01M41G1C53W2YAJCWCXG29ECZX",
+        "status": "complete",
+        "records": 20,
+        "classified": 20,
+        "missing": 0,
+        "stale": 0,
+        "halted": 0,
+        "in_flight": null,
+        "in_flight_error": null,
+        "last_run_at": "2026-10-03T20:48:31.428Z",
+        "refresh_state": "current",
+        "refresh_reason": null,
+        "refresh_reason_code": null,
+        "period_closed": false,
+        "period_frozen": false
+      }
+    },
+    {
+      "date": "2026-07-28",
+      "recordId": "01M41JE94XHSQE8S8QCN4G2JFW",
+      "status": "rest",
+      "dayKind": "خارج الروستر",
+      "payable": {
+        "seconds": 42300
+      },
+      "segments": [
+        {
+          "pair_id": "01M41JBWVYREVN43EFQFED0Z9X",
+          "in_at": "2026-07-28T03:11:00.000Z",
+          "out_at": "2026-07-28T15:02:00.000Z",
+          "origin": "device",
+          "crosses_midnight": false
+        }
+      ],
+      "coverage": {
+        "employment_contract_id": "01M41G1C53W2YAJCWCXG29ECZX",
+        "status": "complete",
+        "records": 20,
+        "classified": 20,
+        "missing": 0,
+        "stale": 0,
+        "halted": 0,
+        "in_flight": null,
+        "in_flight_error": null,
+        "last_run_at": "2026-10-03T20:48:31.428Z",
+        "refresh_state": "current",
+        "refresh_reason": null,
+        "refresh_reason_code": null,
+        "period_closed": false,
+        "period_frozen": false
+      }
+    }
+  ],
+  "visibleTotals": "البصمات (قبل التقريب)\n235.2\nمجموع أزواج البصمات كما سُجّلت\nالحضور حسب البصمات\n235.5\nبعد التقريب — ليس بالضرورة مدفوعاً\nالمطلوب حسب الروستر\n168\nساعات الورديات المسنَدة\nالساعات الأساسية المستحقة\n167.2\nإضافي مفوَّض\n0\nيُدفع كإضافي\nإضافي غير مفوَّض\n19.7\nحضور زائد مسجَّل — لا يُدفع إلا بعد تفويضه\nراحة\n48.5\nعطلة\n0"
+}

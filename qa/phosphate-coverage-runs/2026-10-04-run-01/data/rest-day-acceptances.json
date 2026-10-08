@@ -1,0 +1,27 @@
+{
+  "screen": "T-2",
+  "actorRole": "project_manager",
+  "alias": "E18",
+  "outcomes": [
+    {
+      "date": "2026-07-06",
+      "status": "blocked",
+      "errorKind": "TimeoutError"
+    },
+    {
+      "date": "2026-07-07",
+      "status": "blocked",
+      "errorKind": "TimeoutError"
+    },
+    {
+      "date": "2026-07-20",
+      "status": "blocked",
+      "errorKind": "TimeoutError"
+    },
+    {
+      "date": "2026-07-21",
+      "status": "blocked",
+      "errorKind": "TimeoutError"
+    }
+  ]
+}

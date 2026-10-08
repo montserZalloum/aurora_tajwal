@@ -1,0 +1,31 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "readOnly": true,
+  "outcome": "B-1 completed despite the T-4 pending no-record day; no QA-E02 2026-07-29 attendance billing line exists.",
+  "readback": {
+    "database": "tajwal_qa_e2e_r04",
+    "runId": "01M41P14F8NCQVTBKERMPRB1PA",
+    "scopeKind": "commercial_contract",
+    "scopeRef": "1d54eb43fe7f71a5fb8611a72f",
+    "period": "2026-07",
+    "status": "complete",
+    "counts": {
+      "held": 0,
+      "no_rate": 0,
+      "records": 3,
+      "approval_incomplete": 3,
+      "lines_by_hour_class": {},
+      "approval_incomplete_by_reason": {
+        "no_sheet": 3
+      }
+    },
+    "r04LineCount": 0,
+    "r04ByEmployee": [],
+    "e02July29": {
+      "records": 0,
+      "lines": 0
+    },
+    "r04Lines": []
+  },
+  "sqlEvidence": "/Users/montaser/projects/corex-customers/tajwal/qa/full-lifecycle-runs/2026-10-03-run-04/sql/1791058113161-r04-pending-billing-postread.txt"
+}

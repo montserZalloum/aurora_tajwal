@@ -1,0 +1,35 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "HR",
+  "leaveTypes": [
+    {
+      "code": "ANNUAL",
+      "name": "إجازة سنوية",
+      "accrual": "سنوي",
+      "annualDays": "14.00 يوم",
+      "doc": "غير مطلوب"
+    },
+    {
+      "code": "SICK",
+      "name": "إجازة مرضية",
+      "accrual": "شهري",
+      "annualDays": "14.00 يوم",
+      "doc": "مطلوب"
+    }
+  ],
+  "tierSchedules": [
+    {
+      "typeCode": "ANNUAL",
+      "tiers": [],
+      "emptyScheduleVisible": true
+    },
+    {
+      "typeCode": "SICK",
+      "tiers": [],
+      "emptyScheduleVisible": true
+    }
+  ],
+  "requestRows": 1,
+  "balanceRows": 2
+}

@@ -1,0 +1,29 @@
+{
+  "alias": "E25",
+  "caseId": "C14",
+  "status": "read",
+  "installmentCount": 3,
+  "rows": [
+    {
+      "period": "2026-07",
+      "amounts": [
+        "333.3333"
+      ],
+      "status": null
+    },
+    {
+      "period": "2026-08",
+      "amounts": [
+        "333.3333"
+      ],
+      "status": null
+    },
+    {
+      "period": "2026-09",
+      "amounts": [
+        "333.3334"
+      ],
+      "status": null
+    }
+  ]
+}

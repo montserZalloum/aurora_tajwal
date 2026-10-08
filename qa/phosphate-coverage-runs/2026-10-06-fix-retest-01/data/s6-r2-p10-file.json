@@ -1,0 +1,28 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_b",
+  "actorRole": "payroll_accountant",
+  "screen": "P-10",
+  "period": "2026-07",
+  "channel": "cash",
+  "rowsBefore": 11,
+  "syntheticChannelDataSaved": 11,
+  "aliasesWithData": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "rowsAfter": 11,
+  "incompleteCount": 0,
+  "fileGenerated": true,
+  "httpStatus": 201,
+  "error": null
+}

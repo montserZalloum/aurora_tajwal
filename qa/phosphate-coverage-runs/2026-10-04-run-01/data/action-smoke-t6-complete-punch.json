@@ -1,0 +1,11 @@
+{
+  "alias": "E25",
+  "date": "2026-07-15",
+  "side": "complete-in",
+  "existingPunchTime": "18:11",
+  "missingTime": "06:00",
+  "reason": "forgotten-punch-worker-statement",
+  "actionStatus": null,
+  "alreadyCompleted": true,
+  "pairedReadback": true
+}

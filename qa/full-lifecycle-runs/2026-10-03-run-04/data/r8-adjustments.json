@@ -1,0 +1,117 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-140/project_manager",
+  "key": {
+    "alias": "QA-E01",
+    "date": "2026-07-21",
+    "siteName": "QA Phosphate R04 Site",
+    "departmentName": "QA Phosphate R04 Operations"
+  },
+  "before": {
+    "database": "tajwal_qa_e2e_r04",
+    "recordId": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+    "employee": "88161",
+    "entryDate": "2026-07-21",
+    "deviceSeconds": 47700,
+    "payableSeconds": 47700,
+    "effectiveSegmentSeconds": 47700,
+    "adjustments": []
+  },
+  "discretion": {
+    "status": 200,
+    "json": {
+      "adjustment": {
+        "id": "01M41NME2ZY4A97T1Y04H0J08F",
+        "attendance_record_id": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+        "kind": "discretion",
+        "from_seconds": 47700,
+        "to_seconds": 48600,
+        "reason_code_id": "a8739bb77614b42228645fc7ee",
+        "note": "QA R8 discretion probe: raise to 13.5 hours, paired with a later approved reduction to the source-supported 13.25-hour base.",
+        "at": "2026-10-03T20:00:06.727Z"
+      },
+      "record": {
+        "id": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+        "device_seconds": 47700,
+        "payable_seconds": 48600
+      }
+    },
+    "visibleAudit": ""
+  },
+  "afterDiscretion": {
+    "database": "tajwal_qa_e2e_r04",
+    "recordId": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+    "employee": "88161",
+    "entryDate": "2026-07-21",
+    "deviceSeconds": 47700,
+    "payableSeconds": 48600,
+    "effectiveSegmentSeconds": 47700,
+    "adjustments": [
+      {
+        "kind": "discretion",
+        "from": 47700,
+        "to": 48600,
+        "delta": 900
+      }
+    ]
+  },
+  "reduction": {
+    "status": 200,
+    "json": {
+      "adjustment": {
+        "id": "01M41NMEZF87MX7WKEVBAGJ1ES",
+        "attendance_record_id": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+        "kind": "approved_reduction",
+        "from_seconds": 48600,
+        "to_seconds": 47700,
+        "reason_code_id": "a8739bb77614b42228645fc7ee",
+        "note": "QA R8 approved-reduction probe: restore payable to the unchanged 13.25-hour effective segment base.",
+        "at": "2026-10-03T20:00:07.640Z"
+      },
+      "record": {
+        "id": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+        "device_seconds": 47700,
+        "payable_seconds": 47700
+      }
+    },
+    "visibleAudit": "1 | تقدير (BR-16) | 13.2←13.5 | تصحيح إداري | [actor recorded] | 03/10/2026 23:00 | QA R8 discretion probe: raise to 13.5 hours, paired with a later approved reduction to the source-supported 13.25-hour base.\n2 | تخفيض معتمد | 13.5←13.2 | تصحيح إداري | [actor recorded] | 03/10/2026 23:00 | QA R8 approved-reduction probe: restore payable to the unchanged 13.25-hour effective segment base."
+  },
+  "after": {
+    "database": "tajwal_qa_e2e_r04",
+    "recordId": "01M41JE3XKHP2QRAWGNQ5DG7GB",
+    "employee": "88161",
+    "entryDate": "2026-07-21",
+    "deviceSeconds": 47700,
+    "payableSeconds": 47700,
+    "effectiveSegmentSeconds": 47700,
+    "adjustments": [
+      {
+        "kind": "discretion",
+        "from": 47700,
+        "to": 48600,
+        "delta": 900
+      },
+      {
+        "kind": "approved_reduction",
+        "from": 48600,
+        "to": 47700,
+        "delta": -900
+      }
+    ]
+  },
+  "history": {
+    "alias": "QA-E01",
+    "date": "2026-07-21",
+    "rows": [
+      "1 | تقدير (BR-16) | 13.2←13.5 | تصحيح إداري | [actor recorded] | 03/10/2026 23:00 | QA R8 discretion probe: raise to 13.5 hours, paired with a later approved reduction to the source-supported 13.25-hour base.",
+      "2 | تخفيض معتمد | 13.5←13.2 | تصحيح إداري | [actor recorded] | 03/10/2026 23:00 | QA R8 approved-reduction probe: restore payable to the unchanged 13.25-hour effective segment base."
+    ],
+    "limitationText": ""
+  },
+  "graceEvidence": {
+    "database": "tajwal_qa_e2e_r04",
+    "count": 68,
+    "zeroDelta": 68,
+    "employeeDays": 34
+  }
+}

@@ -1,0 +1,1 @@
+[{"sourceFileName" : "PHOS-JUL26-KARAJ-COHORT.xlsx", "status" : "completed", "rowCount" : 118, "insertedCount" : 117, "quarantinedCount" : 10}, {"sourceFileName" : "PHOS-JUL26-RESTAURANT-COHORT.xlsx", "status" : "completed", "rowCount" : 230, "insertedCount" : 230, "quarantinedCount" : 0}]

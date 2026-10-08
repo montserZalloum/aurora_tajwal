@@ -1,0 +1,32 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-140/project_manager",
+  "alias": "QA-E02",
+  "jobNumber": "88162",
+  "contractId": "01M41G1A4WKKXC92WGPTBDYV8Q",
+  "cellText": "",
+  "recordId": null,
+  "gridCell": {
+    "day": 4,
+    "date": "2026-07-04",
+    "hours": null,
+    "kind": "عمل",
+    "adjusted": false,
+    "corrected": false,
+    "source": null,
+    "crosses_midnight": false,
+    "locked": false,
+    "out_of_roster": false,
+    "out_of_roster_accepted_at": null,
+    "record_id": null,
+    "version": null,
+    "suggested_hours": null,
+    "times_unknown": false,
+    "midnight_split": null,
+    "note": null,
+    "segments": [],
+    "segment_count": 0,
+    "has_open_evidence": false,
+    "contract_exempt": false
+  }
+}

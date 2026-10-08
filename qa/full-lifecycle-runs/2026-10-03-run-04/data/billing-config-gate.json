@@ -1,0 +1,50 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actors": {
+    "a4": "U-152/admin",
+    "a1": "U-152/admin"
+  },
+  "actions": [
+    {
+      "action": "a4.activatePriceList",
+      "code": "QA-PHX-R04-PL-01",
+      "status": "already-active"
+    },
+    {
+      "action": "a1.createCommercialContractSuccessor",
+      "clientCode": "CL-02",
+      "contractCode": "CNT-2025-204",
+      "effectiveFrom": "2026-07-01",
+      "priceListCode": "QA-PHX-R04-PL-01",
+      "status": "already-configured"
+    }
+  ],
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "priceList": {
+      "id": "01M41FZQP6GEBKAVB58T21VKM5",
+      "code": "QA-PHX-R04-PL-01",
+      "status": "active",
+      "itemCount": 1,
+      "rates": [
+        {
+          "title": "QA-PHX-R03-T1",
+          "grade": "QA-1",
+          "hourClass": "regular",
+          "unitRate": 1
+        }
+      ]
+    },
+    "successor": {
+      "id": "01M439N54X4V7DCWE9351SF389",
+      "code": "CNT-2025-204",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "priceListId": "01M41FZQP6GEBKAVB58T21VKM5",
+      "status": "active",
+      "predecessorValidTo": "2026-07-01",
+      "supersedes": "1d54eb43fe7f71a5fb8611a72f"
+    }
+  },
+  "sqlEvidence": "sql/r04-billing-config-final-sql-readback.txt"
+}

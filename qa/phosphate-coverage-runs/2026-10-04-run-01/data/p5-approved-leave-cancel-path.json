@@ -1,0 +1,92 @@
+{
+  "screen": "P-5",
+  "actorRole": "hr",
+  "findingsBasis": "Shared p5.readSummary UI action; request employee cell omitted; row action cell captured separately.",
+  "decision": "Approved rows render no cancel/reverse action; request API hook has a cancel route but P-5 does not expose it for approved requests.",
+  "results": [
+    {
+      "caseId": "C10",
+      "alias": "E20",
+      "leaveType": "ANNUAL",
+      "status": "approved",
+      "requestCellsWithoutEmployee": [
+        "إجازة سنوية",
+        "05/07/2026 06/07/2026",
+        "2.00",
+        "",
+        "معتمدة",
+        "04/10/2026"
+      ],
+      "rowActionButtons": [],
+      "cancelControlAvailable": false,
+      "balanceRowsAsOf": [
+        "إجازة سنوية 31/07/2026 01/07/2026 0.00 14.00 0.00 0.00 14.00 تراكم",
+        "إجازة مرضية 31/07/2026 01/07/2026 0.00 0.00 0.00 0.00 0.00 تراكم"
+      ],
+      "screenshot": "screenshots/p5-approved-action-C10.png"
+    },
+    {
+      "caseId": "C11",
+      "alias": "E25",
+      "leaveType": "ANNUAL",
+      "status": "approved",
+      "requestCellsWithoutEmployee": [
+        "إجازة سنوية",
+        "01/07/2026 04/07/2026",
+        "4.00",
+        "",
+        "معتمدة",
+        "04/10/2026"
+      ],
+      "rowActionButtons": [],
+      "cancelControlAvailable": false,
+      "balanceRowsAsOf": [
+        "إجازة سنوية 31/07/2026 01/07/2026 0.00 14.00 0.00 0.00 14.00 تراكم",
+        "إجازة مرضية 31/07/2026 01/07/2026 0.00 0.00 0.00 0.00 0.00 تراكم"
+      ],
+      "screenshot": "screenshots/p5-approved-action-C11.png"
+    },
+    {
+      "caseId": "C12",
+      "alias": "E39",
+      "leaveType": "SICK",
+      "status": "approved",
+      "requestCellsWithoutEmployee": [
+        "إجازة مرضية",
+        "12/07/2026 13/07/2026",
+        "2.00",
+        "",
+        "معتمدة",
+        "04/10/2026"
+      ],
+      "rowActionButtons": [],
+      "cancelControlAvailable": false,
+      "balanceRowsAsOf": [
+        "إجازة سنوية 31/07/2026 01/07/2026 0.00 14.00 0.00 0.00 14.00 تراكم",
+        "إجازة مرضية 31/07/2026 01/07/2026 0.00 0.00 0.00 0.00 0.00 تراكم"
+      ],
+      "screenshot": "screenshots/p5-approved-action-C12.png"
+    },
+    {
+      "caseId": "C26",
+      "alias": "E39",
+      "leaveType": "ANNUAL",
+      "status": "approved",
+      "requestCellsWithoutEmployee": [
+        "إجازة سنوية",
+        "13/07/2026 13/07/2026",
+        "1.00",
+        "",
+        "معتمدة",
+        "04/10/2026"
+      ],
+      "rowActionButtons": [],
+      "cancelControlAvailable": false,
+      "balanceRowsAsOf": [
+        "إجازة سنوية 31/07/2026 01/07/2026 0.00 14.00 0.00 0.00 14.00 تراكم",
+        "إجازة مرضية 31/07/2026 01/07/2026 0.00 0.00 0.00 0.00 0.00 تراكم"
+      ],
+      "screenshot": "screenshots/p5-approved-action-C26.png"
+    }
+  ]
+}

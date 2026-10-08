@@ -1,0 +1,27 @@
+case,case_name,aliases,screens,verdict,difference_class,finding_ids,note
+C01,شفتات fixed day crew,E18;E20,T-5 T-7 T-6 T-2 C-1 P-2 P-4,COVERED,historical punch-vs-typed difference (PD-697),,E20 basic within punch-vs-typed hours; E18 hours affected by F-04 (separate case rows); old rounding-only differences pending rerun
+C02,شفتات night crew crossing midnight,E39,T-5 T-6 T-7 P-2 P-4,COVERED,historical punch-vs-typed difference (PD-697),,two reversed spans corrected on T-6 with source hours; basic −0.5 h punch vs typed
+C03,Rotating crew day/night blocks,E25,T-5 T-7 P-2 P-4,COVERED,historical punch-vs-typed difference (PD-697),,basic +0.5 h punch vs typed
+C04,Two crews A 168 h / B 204 h,E20;E18,R-2 R-5 P-2 P-4,COVERED,match,,required hours and hourly rates match both crews
+C05,Handover half-shift days (6 h),E20;E18,T-2 T-4 P-4,COVERED,historical punch-vs-typed difference (PD-697),F-11,E20 handover days within old rounding; E18 5 Jul holds 12 h vs 6 h typed (F-11)
+C06,Overtime on a rostered day,E18;E04,A-17 T-7 P-2 P-4,PARTIAL,owner_ruling (PD-383/429) + product,F-04;F-11,rate = salary ÷ required × 1.25 as ruled; E18 paid 14.25 of 21 h because 3 days have no attendance (F-04)
+C07,Double shift same day,E18,T-6 T-7 P-4,PARTIAL,uncertain + product + harness/evidence,F-04;F-11;F-12,16 Jul 16.75 h vs 12 typed; 26 Jul 1.75 h vs 8 typed remain unexplained; F-04 days affect E18 cohort hours and F-12 receipts are incomplete
+C08,Work on a rest day,E18;E04;E12,T-2 C-1,GAP (historical),missing pre-sign readiness; final immutable,F-02;F-03,unresolved rows survived to signing; PD-681–685 add pre-sign gate and PD-701–705 protect final approval; retest pending
+C09,Shortfall not covered by leave,E20,T-2 T-4 P-4,COVERED,historical punch-vs-typed difference (PD-697),,12/26 Jul 2.75 h vs 3 h typed in old run
+C10,Annual leave within balance,E20,A-7 P-5 P-4,PARTIAL (historical),input/configuration,F-05,empty A-7 schedule created 0% snapshot; PD-698 now guards empty schedules; approved requests remain final
+C11,Annual leave beyond balance,E25,A-7 E-9 P-5 P-4,PARTIAL (historical),input/configuration,F-05,balance cap not observable with 0% snapshot; PD-698 now guards empty schedules
+C12,Sick leave,E39,A-7 P-5 P-4,PARTIAL (historical),input/configuration,F-05,empty schedule created 0% snapshot; PD-698 now guards empty schedules
+C13,Personal allowance by hand,E25;E40,E-2 P-4,COVERED,match,,50 and 485 match (E40 split across its two contract slips)
+C14,Advance granted + instalment,E25,P-6 P-4,COVERED,match,,333.3333 recovered; P-6 request window opened as labelled WORKAROUND
+C15,Recovery from an older advance only,E40,E-9 P-4,GAP (historical),product; fixed in branch,F-01,E-9 post HTTP 500 twice in Run-01; root cause and idempotent fix PD-695–696; retest pending
+C16,Other deduction (BM 102),E20,A-6 P-7,NOT_EXERCISED,input/setup,F-09,designed A-6 settlement category + P-7 path was not exercised because the QA world had no category; keep OD-8 open
+C17,SS 7.5 % at ≥ 8 days,E04;E05;E12;E18;E20;E25;E37;E39,E-2 P-8 P-2 P-4,COVERED,match,,all 8 match; shift workers needed hire date 30 Jun (labelled WORKAROUND; client to confirm)
+C18,Paid in cash,E25,E-2 P-12 P-10,PARTIAL (historical),workflow; order decided,F-07,old build could not settle before close; PD-689–691 decide final run → P-2 Freeze → P-12 → P-10 → P-11; retest pending
+C19,Fingerprint vs sheet disagreement,E25,T-7 T-6 P-4,COVERED,historical punch-vs-typed difference (PD-697),,15 Jul missing IN completed on T-6 → 12.25 h vs 12 typed in old run
+C20,Monthly pay with Friday ratio,E04,R-5 T-6 P-2 P-4,PARTIAL,uncertain + pre-sign readiness,F-11;F-02,basic identity salary ÷ 248 × (basic + rest entitlement) correct; 27 Jul empty (uncertain); resolve attendance before final sign
+C21,يوميات on fixed patterns T/F/KK,E05;E12;E37,E-3 P-2 P-4,PARTIAL,input + uncertain,F-10;F-11,rates corrected from 2 Jul only (1 Jul residue); E37 hours exact; E05 22 Jul and E12 3 Jul empty
+C22,MM flat 8 h no fingerprint,E40,T-2 C-1,GAP (historical),client source confirmation + pre-sign readiness,F-02,0 h in Run-01; confirm source before a future final sign; no post-final edit
+C23,Zero hours blank → net 0,E16,P-4,COVERED,match,,net 0
+C24,Zero hours typed zeros → SS negative net,E27,P-4,COVERED,PD-673 written rule; OD-7 confirmation open,,system follows written rule (net 0 vs workbook −59.625); business confirmation remains open
+C25,Daily-wage rest day ×1.5,E12,T-2,GAP (historical; not exercised),pre-sign readiness; written rule ×1.0,F-02,resolve attendance before final sign; no post-final edit; ×1.5 workbook amount is a ruled difference
+C26,Sick and annual on the same day,E39,P-5 P-4,PARTIAL (historical),input/configuration,F-05,empty-tier 0% snapshots; conflict handling not observed; approved requests remain final

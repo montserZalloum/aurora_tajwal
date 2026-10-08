@@ -1,0 +1,22 @@
+{
+  "actor": "U-140/project_manager",
+  "fixture": {
+    "alias": "QA-E03",
+    "date": "2026-07-13",
+    "siteName": "QA Phosphate R04 Site",
+    "departmentName": "QA Phosphate R04 Operations"
+  },
+  "httpStatus": 200,
+  "acceptedVisible": true,
+  "resolvedContractId": "01M439QFQ6MGNBGT808FEBMP6M",
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "recordId": "01M43A4048WXV4P6EXGQ724FQ2",
+    "contractId": "01M439QFQ6MGNBGT808FEBMP6M",
+    "entryDate": "2026-07-13",
+    "outOfRoster": true,
+    "acceptedBy": "8818d448799e42f594562a6219",
+    "acceptedAt": "2026-10-04T11:20:46.77147+00:00",
+    "deviceSeconds": 44220
+  }
+}

@@ -1,0 +1,11 @@
+Pager usage is off.
+     database      |         period_id          | department_code | year_month | status | proposed_by_login | approved_by_login | reopened_count | last_reopened_by_login |      snapshot_run_id       | version_kind | payment_run_status | halt_reasons 
+-------------------+----------------------------+-----------------+------------+--------+-------------------+-------------------+----------------+------------------------+----------------------------+--------------+--------------------+--------------
+ tajwal_qa_e2e_r04 | 01M41R1X4QVQQTPT61D00VF008 | QA-PHX-R04-D1   | 2026-07    | closed | U-104             | U-133             |              1 | U-140                  | 01M42RA5E3J223DVCKCT1A5221 | payment      | frozen             | []
+(1 row)
+
+ period_ref | settlement_status | settlements | payment_instructions | payment_files | latest_file_status | total_net_payable_jod | transmitted_file_total_jod 
+------------+-------------------+-------------+----------------------+---------------+--------------------+-----------------------+----------------------------
+ 2026-07    | settled           |           4 |                    4 |             1 | transmitted        |               4317.17 |                    4317.17
+(1 row)
+

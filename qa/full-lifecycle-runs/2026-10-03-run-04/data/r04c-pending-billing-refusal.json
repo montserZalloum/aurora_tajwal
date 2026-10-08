@@ -1,0 +1,53 @@
+{
+  "database": "tajwal_qa_e2e_r04c",
+  "actor": "U-140/project_manager",
+  "contract": "CNT-2025-204",
+  "period": "2026-07",
+  "pendingDay": {
+    "employee": "QA-E02",
+    "date": "2026-07-29",
+    "database": "tajwal_qa_e2e_r04c",
+    "records": 0,
+    "openOrphans": 1
+  },
+  "response": {
+    "status": 409,
+    "kind": "API_NON_2XX",
+    "message": "The POST request returned HTTP 409.",
+    "body": {
+      "code": "ClassificationIncomplete",
+      "message_ar": "لا يمكن تشغيل الفوترة قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب",
+      "message_en": "billing run refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy",
+      "details": {
+        "status": "empty",
+        "records": 0,
+        "missing": 0,
+        "stale": 0,
+        "halted": 0,
+        "unassessed_days": 1,
+        "gaps": [
+          {
+            "contract": "01M43QDDYXG39EZW56A0D7DJKQ",
+            "person_name_ar": "موظف اختبار QA-E02",
+            "job_no": "88162",
+            "date": "2026-07-29",
+            "gap": "unassessed_day",
+            "halt": null,
+            "message_ar": "موظف اختبار QA-E02 بتاريخ 2026-07-29: يوم دوام لم يُحسم بعد: سجّل الحضور أو احسم اليوم من سياسة الغياب"
+          }
+        ],
+        "total_gaps": 1,
+        "scope": {
+          "billing_period": "2026-07",
+          "commercial_contract_id": "01M43QBT2F6CXCHRFR23YC85Z9",
+          "work_package_id": null,
+          "site_id": null,
+          "department_id": null
+        }
+      },
+      "trace_id": "01M43QYJZTT12E5E3STQ0F2VEY"
+    }
+  },
+  "screenshot": "screenshots/R04C-pending-billing-refusal.png",
+  "result": "PASS expected refusal; no run created"
+}

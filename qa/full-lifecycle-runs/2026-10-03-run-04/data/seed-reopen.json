@@ -1,0 +1,39 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "requestedBy": {
+    "login": "U-104",
+    "role": "payroll_accountant",
+    "action": "reviewed P-11 readiness before the reopen"
+  },
+  "approvedAndExecutedBy": {
+    "login": "U-140",
+    "role": "project_manager",
+    "action": "submitted the P-11 reopen"
+  },
+  "distinctActors": true,
+  "p11ReopenIsSingleStepInProductUi": true,
+  "reason": "إعادة فتح شهر مقفل",
+  "note": "Run 04 seed-gate reset for the July 2026 backdate under PD-674.",
+  "httpStatus": 200,
+  "readiness": {
+    "status": "مقفل",
+    "blockers": [],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "لا نسخة دفع لهذه الفترة بعد — لا يمكن اعتماد الإقفال قبل تشغيل نسخة الدفع\n§2.17"
+  },
+  "before": {
+    "database": "tajwal_qa_e2e_r04",
+    "periodId": "381f82efbc92d0f27ef0a66bae",
+    "status": "closed",
+    "reopenedCount": 0,
+    "reopenedBy": null
+  },
+  "after": {
+    "database": "tajwal_qa_e2e_r04",
+    "periodId": "381f82efbc92d0f27ef0a66bae",
+    "status": "reopened",
+    "reopenedCount": 1,
+    "reopenedBy": "8818d448799e42f594562a6219"
+  }
+}

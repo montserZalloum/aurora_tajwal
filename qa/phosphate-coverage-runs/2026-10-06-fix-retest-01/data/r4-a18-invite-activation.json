@@ -1,0 +1,13 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "sharedAction": "a18.inviteClientRepresentative",
+  "smokeToken": "a18-invite",
+  "smokeResult": "PASS",
+  "actorAlias": "U-171b",
+  "role": "external_client_rep",
+  "externalAccountActive": true,
+  "externalUserLinkPresent": true,
+  "clientScopePresent": true,
+  "activationStatus": "2xx"
+}

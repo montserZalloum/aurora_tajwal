@@ -1,0 +1,94 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "scenario": "S8 no rounding default",
+  "alias": "E18",
+  "days": [
+    {
+      "date": "2026-07-02",
+      "exactPunchHours": "11.7833",
+      "exactPunchSeconds": 42420,
+      "pairCount": 1,
+      "t2": {
+        "date": "2026-07-02",
+        "tableHours": {
+          "الساعات المعتمدة": "–مقترح من الروستر — اعتمده المشرف"
+        },
+        "grid": {
+          "recordPresent": false,
+          "hours": null,
+          "locked": false,
+          "segmentCount": 0
+        }
+      },
+      "t4": {
+        "date": "2026-07-02",
+        "recordPresent": false,
+        "hours": null,
+        "payableSeconds": null,
+        "locked": false,
+        "segmentCount": 0
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "exactPunchHours": "5.5000",
+      "exactPunchSeconds": 19800,
+      "pairCount": 1,
+      "t2": {
+        "date": "2026-07-12",
+        "tableHours": {
+          "الساعات المعتمدة": "–مقترح من الروستر — اعتمده المشرف"
+        },
+        "grid": {
+          "recordPresent": false,
+          "hours": null,
+          "locked": false,
+          "segmentCount": 0
+        }
+      },
+      "t4": {
+        "date": "2026-07-12",
+        "recordPresent": false,
+        "hours": null,
+        "payableSeconds": null,
+        "locked": false,
+        "segmentCount": 0
+      }
+    },
+    {
+      "date": "2026-07-29",
+      "exactPunchHours": "12.4167",
+      "exactPunchSeconds": 44700,
+      "pairCount": 1,
+      "t2": {
+        "date": "2026-07-29",
+        "tableHours": {
+          "الساعات المعتمدة": "–مقترح من الروستر — اعتمده المشرف"
+        },
+        "grid": {
+          "recordPresent": false,
+          "hours": null,
+          "locked": false,
+          "segmentCount": 0
+        }
+      },
+      "t4": {
+        "date": "2026-07-29",
+        "recordPresent": false,
+        "hours": null,
+        "payableSeconds": null,
+        "locked": false,
+        "segmentCount": 0
+      }
+    }
+  ],
+  "t4": {
+    "month": "2026-07",
+    "hourTotals": {}
+  },
+  "run01": {
+    "missingE18PunchHours": "30.0000",
+    "diagnosis": "zero active pairs on Jul 2, 12, 29"
+  }
+}

@@ -1,0 +1,31 @@
+evidence|name_ar|valid_from|valid_to|code|period_start|period_end
+roster|موظف اختبار QA-E01|2026-07-01|2026-07-02|QA-R04-A2|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E01|2026-07-02|2026-07-05|QA-R04-A2|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E01|2026-07-05||QA-R04-C0-A2|2026-01-04|2028-10-31
+roster|موظف اختبار QA-E02|2026-07-01|2026-07-02|QA-R04-B4|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E02|2026-07-02|2026-07-05|QA-R04-B4|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E02|2026-07-05||QA-R04-C0-B4|2026-01-04|2028-10-31
+roster|موظف اختبار QA-E03|2026-07-01|2026-07-02|QA-R04-A1|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E03|2026-07-02|2026-07-06|QA-R04-A1|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E03|2026-07-06||QA-R04-C0-A1|2026-01-04|2028-10-31
+roster|موظف اختبار QA-E04|2026-07-01|2026-07-02|QA-R04-A1|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E04|2026-07-02|2026-07-06|QA-R04-A1|2026-07-01|2028-10-31
+roster|موظف اختبار QA-E04|2026-07-06||QA-R04-C0-A1|2026-01-04|2028-10-31
+(12 rows)
+evidence|source_file_name|status|row_count|inserted_count|quarantined_count
+import_batch|attendance-2026-08-AMCO.xlsx|completed|1214|1214|0
+import_batch|attendance-2026-08-GLD.xlsx|completed|1170|1170|0
+import_batch|attendance-2026-08-JPMC.xlsx|completed|780|780|0
+import_batch|attendance-2026-08-CEM.xlsx|completed|1232|1232|0
+import_batch|attendance-2026-08-GAS.xlsx|completed|1034|1034|0
+import_batch|attendance-2026-08-TAD.xlsx|completed|1210|1210|0
+import_batch|attendance-2026-08-ATR.xlsx|completed|1216|1216|0
+import_batch|attendance-2026-08-SHD.xlsx|completed|1412|1412|0
+import_batch|FILO_20260826-090500.xls|completed|412|401|11
+import_batch|FILO_20260826-090400.xls|completed|296|296|0
+import_batch|رفع يدوي — SHD.xlsx|completed|688|651|37
+import_batch|FILO_20260824-031200.xls|failed|0|0|0
+import_batch|FILO_20260823-090100.xls|completed|204|199|5
+(13 rows)
+evidence|serial|name|site
+(0 rows)

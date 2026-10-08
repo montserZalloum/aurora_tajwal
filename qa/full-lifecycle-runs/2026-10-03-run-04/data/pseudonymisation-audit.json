@@ -1,0 +1,12 @@
+{
+  "scope": "Run 03 public folder text and generated OOXML workbook; raw identity crosswalk remains outside run folder.",
+  "files_scanned": 355,
+  "source_employee_records": 4,
+  "private_name_substring_hits": 0,
+  "private_transaction_header_substring_hits": 0,
+  "employee_headers_in_import": 4,
+  "expected_alias_headers_found": 4,
+  "remapped_badge_headers_found": 4,
+  "source_badges_in_import_employee_header_slots": 0,
+  "status": "PASS"
+}

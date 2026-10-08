@@ -1,0 +1,10 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "restoredFrom": "tajwal_qa_pfr_a_after_s3_s4",
+  "reason": "Restore the clean post-S3/S4 checkpoint after an interrupted pre-fix T-7 action attempt altered review-queue outcomes.",
+  "apiStoppedBeforeRestore": true,
+  "appStoppedBeforeRestore": true,
+  "restoreSql": "sql/s1-restore-db-a-from-post-s3-s4.sql",
+  "result": "PASS"
+}

@@ -1,0 +1,2148 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "source": "guarded read-only active punch_pair durations compared with calc expected daily source_actual_hours; T-4 UI payable hours shown as context",
+  "comparedAliasCount": 11,
+  "mismatchCount": 170,
+  "mismatches": [
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "expectedHours": "11.0000",
+      "activePairHours": "9.8167",
+      "activePairCount": 1,
+      "t4PayableHours": "9.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-27",
+      "expectedHours": "11.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-31",
+      "expectedHours": "11.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "جمعة"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-05",
+      "expectedHours": "6.0000",
+      "activePairHours": "6.2167",
+      "activePairCount": 1,
+      "t4PayableHours": "6.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-06",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.9833",
+      "activePairCount": 1,
+      "t4PayableHours": "14.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-07",
+      "expectedHours": "12.0000",
+      "activePairHours": "15.2333",
+      "activePairCount": 1,
+      "t4PayableHours": "15.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-08",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.7500",
+      "activePairCount": 1,
+      "t4PayableHours": "13.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-09",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.6167",
+      "activePairCount": 1,
+      "t4PayableHours": "13.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-10",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.4000",
+      "activePairCount": 1,
+      "t4PayableHours": "13.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-11",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.3667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-12",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.3667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-13",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.4667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-14",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.9667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-19",
+      "expectedHours": "6.0000",
+      "activePairHours": "7.2167",
+      "activePairCount": 1,
+      "t4PayableHours": "7.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-20",
+      "expectedHours": "12.0000",
+      "activePairHours": "15.6833",
+      "activePairCount": 1,
+      "t4PayableHours": "15.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-21",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.8000",
+      "activePairCount": 1,
+      "t4PayableHours": "13.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "expectedHours": "12.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-23",
+      "expectedHours": "12.0000",
+      "activePairHours": "15.1000",
+      "activePairCount": 1,
+      "t4PayableHours": "15.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-24",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.5500",
+      "activePairCount": 1,
+      "t4PayableHours": "13.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-25",
+      "expectedHours": "12.0000",
+      "activePairHours": "14.6667",
+      "activePairCount": 1,
+      "t4PayableHours": "14.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-26",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.5667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-27",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.7500",
+      "activePairCount": 1,
+      "t4PayableHours": "13.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-28",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.8667",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-01",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0000",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-02",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1500",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "expectedHours": "12.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-04",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.9833",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-05",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.9333",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-06",
+      "expectedHours": "12.0000",
+      "activePairHours": "14.0500",
+      "activePairCount": 1,
+      "t4PayableHours": "14.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-07",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0833",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-08",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.5000",
+      "activePairCount": 1,
+      "t4PayableHours": "13.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-09",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-10",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-11",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-12",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0167",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-13",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-14",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1000",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-15",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.6167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-16",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0000",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-17",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.5167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-18",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.7500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-19",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0500",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-20",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1500",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-21",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.3167",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-22",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.8500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.7500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-23",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.9833",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-24",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.2167",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-25",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.9333",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-26",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.9667",
+      "activePairCount": 1,
+      "t4PayableHours": "13.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-27",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.5000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.0333",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1000",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-01",
+      "expectedHours": "12.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "expectedHours": "12.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-03",
+      "expectedHours": "12.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-04",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.8500",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-05",
+      "expectedHours": "6.0000",
+      "activePairHours": "11.9000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.0833",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "expectedHours": "6.0000",
+      "activePairHours": "6.2667",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "expectedHours": "6.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-13",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.8833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-14",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-15",
+      "expectedHours": "17.0000",
+      "activePairHours": "12.3833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-16",
+      "expectedHours": "12.0000",
+      "activePairHours": "16.6500",
+      "activePairCount": 2,
+      "t4PayableHours": "16.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-17",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.8833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-18",
+      "expectedHours": "20.0000",
+      "activePairHours": "19.8333",
+      "activePairCount": 2,
+      "t4PayableHours": "19.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-19",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.8167",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "expectedHours": "8.0000",
+      "activePairHours": "8.0500",
+      "activePairCount": 1,
+      "t4PayableHours": "0.0000",
+      "t4DayClasses": [
+        "خارج الروستر"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-26",
+      "expectedHours": "8.0000",
+      "activePairHours": "1.7000",
+      "activePairCount": 1,
+      "t4PayableHours": "1.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-27",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-28",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.9667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "expectedHours": "12.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-30",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.5667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-31",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.8500",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-07",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.7833",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-08",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.7833",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-09",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.9000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-10",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.0333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-11",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.0167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-12",
+      "expectedHours": "3.0000",
+      "activePairHours": "2.6333",
+      "activePairCount": 1,
+      "t4PayableHours": "2.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-19",
+      "expectedHours": "6.0000",
+      "activePairHours": "5.2000",
+      "activePairCount": 1,
+      "t4PayableHours": "5.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-20",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.9500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-21",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-22",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.7500",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-23",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-24",
+      "expectedHours": "11.5000",
+      "activePairHours": "11.8167",
+      "activePairCount": 1,
+      "t4PayableHours": "11.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-25",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.9333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-26",
+      "expectedHours": "3.0000",
+      "activePairHours": "2.6667",
+      "activePairCount": 1,
+      "t4PayableHours": "2.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-12",
+      "expectedHours": "3.0000",
+      "activePairHours": "3.5333",
+      "activePairCount": 1,
+      "t4PayableHours": "3.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-13",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.6667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-14",
+      "expectedHours": "12.0000",
+      "activePairHours": "13.1333",
+      "activePairCount": 1,
+      "t4PayableHours": "13.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-15",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-16",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-17",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.4667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-18",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.5000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-19",
+      "expectedHours": "6.0000",
+      "activePairHours": "6.4000",
+      "activePairCount": 1,
+      "t4PayableHours": "6.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-26",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-28",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-29",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.6833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-30",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-01",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-02",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-03",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-04",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-05",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-06",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-07",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-12",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-13",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-14",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-15",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-16",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-17",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-18",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-19",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-20",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.9500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-26",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-27",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-28",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-29",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-30",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-01",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "11.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-03",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.8333",
+      "activePairCount": 1,
+      "t4PayableHours": "12.7500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-04",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.0667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-15",
+      "expectedHours": "9.0000",
+      "activePairHours": "9.9333",
+      "activePairCount": 1,
+      "t4PayableHours": "10.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-16",
+      "expectedHours": "12.0000",
+      "activePairHours": "11.5000",
+      "activePairCount": 1,
+      "t4PayableHours": "11.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-17",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.4833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-18",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.4000",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-26",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.5500",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-28",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.5167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.5000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-29",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.2833",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-30",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.3667",
+      "activePairCount": 1,
+      "t4PayableHours": "12.2500",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-31",
+      "expectedHours": "12.0000",
+      "activePairHours": "12.1167",
+      "activePairCount": 1,
+      "t4PayableHours": "12.0000",
+      "t4DayClasses": [
+        "عمل"
+      ],
+      "diagnosis": "active_pair_duration_differs_from_workbook"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-01",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-02",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-03",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-04",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-05",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-06",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-07",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-08",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-09",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-10",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-11",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-12",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-13",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-14",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-15",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-16",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-17",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-18",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-19",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-20",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-21",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-22",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-23",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-24",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-25",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-26",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-27",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-28",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-29",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-30",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    },
+    {
+      "alias": "E40",
+      "date": "2026-07-31",
+      "expectedHours": "8.0000",
+      "activePairHours": "0.0000",
+      "activePairCount": 0,
+      "t4PayableHours": null,
+      "t4DayClasses": [
+        "خارج الروستر",
+        "عمل"
+      ],
+      "diagnosis": "no_active_pair"
+    }
+  ]
+}

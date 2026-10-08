@@ -1,0 +1,32 @@
+{
+  "screen": "T-7 list/open shared actions; U-140; identifier, device and row keys kept in memory",
+  "totalRowCount": 2,
+  "results": [
+    {
+      "alias": "E12",
+      "status": "open",
+      "admissibleResolutions": [
+        "mapped_identifier",
+        "discarded"
+      ],
+      "candidateCount": 0,
+      "candidateAliases": [],
+      "evidenceKeys": [
+        "punch_event_id"
+      ]
+    },
+    {
+      "alias": "E18",
+      "status": "open",
+      "admissibleResolutions": [
+        "mapped_identifier",
+        "discarded"
+      ],
+      "candidateCount": 0,
+      "candidateAliases": [],
+      "evidenceKeys": [
+        "punch_event_id"
+      ]
+    }
+  ]
+}

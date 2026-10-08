@@ -1,0 +1,18 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "project_manager",
+  "token": "t7-paired-fails-closed",
+  "status": "PASS",
+  "result": {
+    "alias": "E18",
+    "kind": "unpaired_punch",
+    "statusBefore": "open",
+    "statusAfter": "open",
+    "resolutionBefore": null,
+    "resolutionAfter": null,
+    "offeredResolutionCount": 1,
+    "errorCode": "SELECTOR_NOT_FOUND",
+    "unchanged": true
+  }
+}

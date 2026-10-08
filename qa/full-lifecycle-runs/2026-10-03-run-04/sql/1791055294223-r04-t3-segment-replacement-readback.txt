@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04", "recordId" : "01M41K7BZZK2HDAXAY56CKGX5H", "segmentId" : "01M41KDTVKPNF89ZASV9TXGSVG", "origin" : "supervisor_typed", "inAt" : "2026-07-29T03:00:00+00:00", "outAt" : "2026-07-29T15:00:00+00:00", "seconds" : 43200}

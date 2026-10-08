@@ -1,0 +1,21 @@
+evidence|database
+db|tajwal_qa_e2e_r04c
+(1 row)
+evidence|code|status|valid_from|valid_to|price_list_id|price_list
+commercial|CNT-2025-204|active|2025-07-01|2027-06-30|e5286e9fcdd786a7c85321ee8d|PL-CL-02
+(1 row)
+evidence|name|status|valid_from|valid_to|commercial_contract|contract_from|price_list
+work_package|أعمال تشغيل وصيانة|active|2026-01-01|2027-06-30|CNT-2025-204|2025-07-01|PL-CL-02
+work_package|حزمة الشت داون السنوي|completed|2026-04-01|2026-06-30|CNT-2025-204|2025-07-01|PL-CL-02
+work_package|خدمات مساندة وإعاشة|suspended|2026-07-01|2026-09-30|CNT-2025-204|2025-07-01|PL-CL-02
+(3 rows)
+evidence|name_ar|id|effective_from|effective_to|job_title_id|title|grade_id|work_package_id
+cohort_contract|موظف اختبار QA-E01|01M41ER2PRJ5THBW9J1RTVWH4P|2026-01-01|2026-07-01|01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E01|01M41G184P8K6SEV1Z0Z0400G1|2026-07-01||01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E02|01M41ER5AG8GDNAXQ2P4A4ECND|2026-01-01|2026-07-01|01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E02|01M41G1A4WKKXC92WGPTBDYV8Q|2026-07-01||01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E03|01M41ER7YDE8QPV4MM263YXZ8M|2026-01-01|2026-07-01|01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E03|01M41G1C53W2YAJCWCXG29ECZX|2026-07-01||01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E04|01M41ERADTP3TBJHC146Q8P7B8|2026-01-01|2026-07-01|01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+cohort_contract|موظف اختبار QA-E04|01M41G1E6KRHM8CW05KHQD6K57|2026-07-01||01M41E24RGKMRS0ET0TC0QCTMH|QA-PHX-R03-T1||
+(8 rows)

@@ -1,0 +1,84 @@
+{
+  "period": "2026-07",
+  "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+  "action": "P-12 shared settle action; payroll U-104",
+  "rows": [
+    {
+      "alias": "E04",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E05",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E12",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E16",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E18",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E20",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E25",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E27",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E37",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E39",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    },
+    {
+      "alias": "E40",
+      "status": "blocked",
+      "reason": "API_NON_2XX_http_409",
+      "error_code": "ValidationFailed",
+      "message_ar": "لا توجد سلف (قسائم) قابلة للتسوية لهذا الشخص في هذه الفترة"
+    }
+  ]
+}

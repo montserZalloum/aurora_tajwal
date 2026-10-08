@@ -1,0 +1,48 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "readsPerRole": 1,
+  "targetSiteId": "01M41FVHEA60H1WKWB174C2E6Z",
+  "roles": [
+    {
+      "actor": "U-112",
+      "status": 200,
+      "method": "GET",
+      "url": "/api/persons?page=1&limit=500",
+      "pageRowCount": 39,
+      "totalRowCount": 39,
+      "truncated": null,
+      "cohortRows": []
+    },
+    {
+      "actor": "U-140",
+      "status": 200,
+      "method": "GET",
+      "url": "/api/persons?page=1&limit=500",
+      "pageRowCount": 176,
+      "totalRowCount": 176,
+      "truncated": null,
+      "cohortRows": [
+        {
+          "alias": "QA-E01",
+          "personId": "01M41E8XFX52JT5J8W5XJY01JT",
+          "siteIds": []
+        },
+        {
+          "alias": "QA-E02",
+          "personId": "01M41ENS4A39SQRN24RPT86V31",
+          "siteIds": []
+        },
+        {
+          "alias": "QA-E03",
+          "personId": "01M41ENXT2HDADQ2VE2K1NY6MD",
+          "siteIds": []
+        },
+        {
+          "alias": "QA-E04",
+          "personId": "01M41EP2EGYG4ZH4M70S6RXFMH",
+          "siteIds": []
+        }
+      ]
+    }
+  ]
+}

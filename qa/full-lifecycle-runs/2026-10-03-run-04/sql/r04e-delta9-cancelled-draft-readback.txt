@@ -1,0 +1,3 @@
+id|status|template_id|cancel_reason_code_id|number|subtotal_labor|tax_rate|tax|grand_total
+01M45Q0DSK3F7DDE8R2JVFQ9ZD|cancelled||8ff04bca75d225c578bb94fe66751dfb||742.8750|0.1600|118.8600|861.735
+(1 row)

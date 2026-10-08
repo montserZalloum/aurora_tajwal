@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04", "kind" : "segment_conflict", "queueStatus" : "resolved", "resolution" : "adopt_device", "pairId" : "01M41JBWVAFS7MENSPDYPX73BM", "origin" : "device", "heldBy" : null, "recordId" : null, "recordSource" : null, "deviceSeconds" : null, "payableSeconds" : null}

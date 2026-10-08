@@ -1,0 +1,101 @@
+{
+  "screen": "T-6 shared readPunchesForPersonDay; U-140; identities resolved in memory and filtered before persistence",
+  "results": [
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "rowCount": 1,
+      "pairCount": 0,
+      "rows": [
+        {
+          "clock": "18:30",
+          "punchState": "check_out",
+          "cleaningState": "kept",
+          "paired": true
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "pairRowButtons": [],
+      "unpairReplaceControls": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "rowCount": 1,
+      "pairCount": 0,
+      "rows": [
+        {
+          "clock": "06:14",
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": true
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "pairRowButtons": [],
+      "unpairReplaceControls": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "rowCount": 1,
+      "pairCount": 0,
+      "rows": [
+        {
+          "clock": "12:30",
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": true
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "pairRowButtons": [],
+      "unpairReplaceControls": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "rowCount": 1,
+      "pairCount": 0,
+      "rows": [
+        {
+          "clock": "05:57",
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": true
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "pairRowButtons": [],
+      "unpairReplaceControls": []
+    }
+  ]
+}

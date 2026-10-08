@@ -1,0 +1,37 @@
+Pager usage is off.
+Null display is "(null)".
+Payment run and one payslip per cohort employee
+           run_id           | version_kind | sequence |  status   | halt_reasons |   employee_alias   | payslip_status | gross_jod | basic_jod | rest_day_jod | holiday_work_jod | holiday_allowance_jod | overtime_premium_jod | employee_ss_jod | net_before_tax_jod | seeded_income_tax_jod | net_after_seeded_tax_jod 
+----------------------------+--------------+----------+-----------+--------------+--------------------+----------------+-----------+-----------+--------------+------------------+-----------------------+----------------------+-----------------+--------------------+-----------------------+--------------------------
+ 01M42RA5E3J223DVCKCT1A5221 | payment      |        1 | completed | []           | موظف اختبار QA-E01 | computed       |  763.0000 |  763.0000 |       0.0000 |           0.0000 |                0.0000 |               0.0000 |         57.2250 |           705.7750 |                0.6500 |                 705.1250
+ 01M42RA5E3J223DVCKCT1A5221 | payment      |        1 | completed | []           | موظف اختبار QA-E02 | computed       |  946.8750 |  946.8750 |       0.0000 |           0.0000 |                0.0000 |               0.0000 |         75.7500 |           871.1250 |                9.8437 |                 861.2813
+ 01M42RA5E3J223DVCKCT1A5221 | payment      |        1 | completed | []           | موظف اختبار QA-E03 | computed       | 1886.8863 | 1384.8897 |     501.9966 |           0.0000 |                0.0000 |               0.0000 |        104.3325 |          1782.5538 |              108.0329 |                1674.5209
+ 01M42RA5E3J223DVCKCT1A5221 | payment      |        1 | completed | []           | موظف اختبار QA-E04 | computed       | 1188.8687 | 1188.8687 |       0.0000 |           0.0000 |                0.0000 |               0.0000 |         89.5650 |          1099.3037 |               23.0535 |                1076.2502
+(4 rows)
+
+Per-line details
+   employee_alias   |      line_type      |      hour_class       | quantity_seconds | amount_jod | payable 
+--------------------+---------------------+-----------------------+------------------+------------+---------
+ موظف اختبار QA-E01 | basic               | basic                 |           604800 |   763.0000 | t
+ موظف اختبار QA-E01 | overtime            | unauthorised_overtime |            40500 |     0.0000 | t
+ موظف اختبار QA-E01 | ss_employee         | (null)                |           (null) |    57.2250 | t
+ موظف اختبار QA-E01 | ss_employer_display | (null)                |           (null) |   108.7275 | t
+ موظف اختبار QA-E01 | income_tax          | (null)                |           (null) |     0.6500 | t
+ موظف اختبار QA-E02 | basic               | basic                 |           688500 |   946.8750 | t
+ موظف اختبار QA-E02 | overtime            | unauthorised_overtime |            46800 |     0.0000 | t
+ موظف اختبار QA-E02 | ss_employee         | (null)                |           (null) |    75.7500 | t
+ موظف اختبار QA-E02 | ss_employer_display | (null)                |           (null) |   143.9250 | t
+ موظف اختبار QA-E02 | income_tax          | (null)                |           (null) |     9.8437 | t
+ موظف اختبار QA-E03 | basic               | basic                 |           602100 |  1384.8897 | t
+ موظف اختبار QA-E03 | overtime            | unauthorised_overtime |            71100 |     0.0000 | t
+ موظف اختبار QA-E03 | rest_day_work       | rest_day              |           174600 |   501.9966 | t
+ موظف اختبار QA-E03 | ss_employee         | (null)                |           (null) |   104.3325 | t
+ موظف اختبار QA-E03 | ss_employer_display | (null)                |           (null) |   198.2317 | t
+ موظف اختبار QA-E03 | income_tax          | (null)                |           (null) |   108.0329 | t
+ موظف اختبار QA-E04 | basic               | basic                 |           602100 |  1188.8687 | t
+ موظف اختبار QA-E04 | overtime            | unauthorised_overtime |            53100 |     0.0000 | t
+ موظف اختبار QA-E04 | ss_employee         | (null)                |           (null) |    89.5650 | t
+ موظف اختبار QA-E04 | ss_employer_display | (null)                |           (null) |   170.1735 | t
+ موظف اختبار QA-E04 | income_tax          | (null)                |           (null) |    23.0535 | t
+(21 rows)
+

@@ -1,0 +1,34 @@
+T-2 owner-role handoff for all payroll-blocked July sheets
+ sheet_date |       daily_sheet_id       | daily_sheet_status | approval_state | current_station | action_count | completed_at 
+------------+----------------------------+--------------------+----------------+-----------------+--------------+--------------
+ 2026-07-01 | 01M41JYWCR11YBP4ZZWXEYYNS0 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-02 | 01M41JYX0GSZG9S907YZZM8BWF | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-03 | 01M41JYXMTPNBKVVBNY3W2AEHY | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-05 | 01M41JYYXMVC2AAMXG3F4JT5FQ | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-06 | 01M41JYZHMCY2RVKZB3D6MNTP4 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-07 | 01M41JZ05QSFAGAMC47A3CMB0J | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-08 | 01M41JZ0ST5KVAC58BKDRG4JME | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-09 | 01M41JZ1DWKKXJ1Z7E21QRXVKN | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-10 | 01M41JZ21YGA4FJZW8S1YNB8MR | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-11 | 01M41JZ2NTFKSH3DPD69R1DETF | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-12 | 01M41JZ39WD7ZH545SVG12PC75 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-13 | 01M41JZ3Y9HN69V0GXMRG23PGC | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-14 | 01M41JZ4J0W6PJNWYDTA31KMFS | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-15 | 01M41JZ541XR0F23EVM0ENKFR4 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-16 | 01M41JZ5RAG77ZR3PTW21B0JT4 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-17 | 01M41JZ6CGFF1ANT8QDXSKBY0S | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-18 | 01M41JZ711AWQVQE322AX159P0 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-19 | 01M41JZ7NS972M7BNTAWPNZ1H8 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-20 | 01M41JZ8AAMMDSHX32DFYHNVHK | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-21 | 01M41JZ8VVFEFBHKFSH3YQHWQX | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-22 | 01M41JZ9G648GNZHMAF86Z6EW1 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-23 | 01M41JZA2F3SH325QBRW4JRYEE | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-24 | 01M41JZAPRQBYK5K01YMB0QAW3 | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-25 | 01M41JZBB0TRQZRQQGJ84W9WRC | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-26 | 01M41JZBZ3HJH4YG6NAZ6EMSQR | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-27 | 01M41JZCKC6Y56YAHPA2SRKPQZ | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-28 | 01M41JZD78GQF7KPK545BSJDYG | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-30 | 01M41JZED6Y4EERYWHMMYR7PYY | supervisor_signed  | at_station     | project_manager |            1 | 
+ 2026-07-31 | 01M41JZF1EX9QSE27YX755PWG3 | supervisor_signed  | at_station     | project_manager |            1 | 
+(29 rows)
+

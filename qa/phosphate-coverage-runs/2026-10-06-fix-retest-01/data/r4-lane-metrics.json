@@ -1,0 +1,21 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "lane": "lanes-pf/qa/out-r4",
+  "model": "gpt-6-luna/high (instructed)",
+  "wallMinutes": null,
+  "shellCommands": 90,
+  "failedCommands": 21,
+  "scriptReruns": 12,
+  "runScriptFilesInFolder": 7,
+  "runSqlFiles": 0,
+  "selectorCallsInRunScripts": 0,
+  "sharedActionFilesTouched": 5,
+  "sharedActionsCounted": 14,
+  "businessCases": 2,
+  "commandsPerCase": 45,
+  "retainedScreenshots": 0,
+  "traces": 0,
+  "r4DataFiles": 7,
+  "verdicts": {"pass": 1, "failHarness": 1, "productDefects": 0},
+  "limitations": ["No relay result.json; wall and model telemetry unavailable from lane events.", "Non-zero command count includes retries and diagnostics.", "Temporary screenshots with employee details were removed from the evidence folder."]
+}

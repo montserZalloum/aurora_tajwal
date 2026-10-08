@@ -1,0 +1,823 @@
+{
+  "screen": "T-7",
+  "actorRole": "project_manager",
+  "ownerBasis": "api/test/authz/matrix.ts grants attendance queue management to the project manager role; T-7 list/open/resolve reused from shared actions.",
+  "aliases": [
+    "E04",
+    "E05",
+    "E12",
+    "E16",
+    "E18",
+    "E20",
+    "E25",
+    "E27",
+    "E37",
+    "E39",
+    "E40"
+  ],
+  "queueReadbacks": [
+    {
+      "kind": "unpaired_punch",
+      "totalRowCount": 3,
+      "firstPageRows": 3,
+      "selectedSiteFilter": ""
+    },
+    {
+      "kind": "orphan_out",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": ""
+    },
+    {
+      "kind": "over_20h_span",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "over_16h_person_day",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "over_24h_person_day",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "unknown_badge",
+      "totalRowCount": 2,
+      "firstPageRows": 2,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "roster_mismatch",
+      "totalRowCount": 22,
+      "firstPageRows": 22,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "classification_missing",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": "PH-001"
+    },
+    {
+      "kind": "segment_conflict",
+      "totalRowCount": 0,
+      "firstPageRows": 0,
+      "selectedSiteFilter": "PH-001"
+    }
+  ],
+  "unmappedByKind": {
+    "unknown_badge": 2
+  },
+  "unmappedDetails": [
+    {
+      "kind": "unknown_badge",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "hasPersonName": false,
+      "nameMatchesCohortExactly": false,
+      "hasPersonReference": false,
+      "subjectKeys": [
+        "device_serial",
+        "period",
+        "raw_badge"
+      ],
+      "evidenceKeys": [
+        "punch_event_id"
+      ]
+    },
+    {
+      "kind": "unknown_badge",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "hasPersonName": false,
+      "nameMatchesCohortExactly": false,
+      "hasPersonReference": false,
+      "subjectKeys": [
+        "device_serial",
+        "period",
+        "raw_badge"
+      ],
+      "evidenceKeys": [
+        "punch_event_id"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "kind": "unpaired_punch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": null,
+      "subjectKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ]
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "kind": "unpaired_punch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": null,
+      "subjectKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ]
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "kind": "unpaired_punch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": null,
+      "subjectKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ]
+    },
+    {
+      "alias": "E05",
+      "cases": [
+        "C21"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 820800,
+      "deviationVsRosterSeconds": -820800,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E12",
+      "cases": [
+        "C21",
+        "C25"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 1166400,
+      "deviationVsRosterSeconds": -1166400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E27",
+      "cases": [
+        "C24"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 1166400,
+      "deviationVsRosterSeconds": -1166400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E37",
+      "cases": [
+        "C21"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 907200,
+      "deviationVsRosterSeconds": -907200,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E16",
+      "cases": [
+        "C23",
+        "C25"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 1166400,
+      "deviationVsRosterSeconds": -1166400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E40",
+      "cases": [
+        "C15",
+        "C22"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 864000,
+      "deviationVsRosterSeconds": -864000,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": "2026-07",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 616500,
+      "rosterSeconds": 734400,
+      "deviationVsRosterSeconds": -117900,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E20",
+      "cases": [
+        "C01",
+        "C04-A",
+        "C05",
+        "C09",
+        "C10",
+        "C16"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": "2026-07",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 512100,
+      "rosterSeconds": 604800,
+      "deviationVsRosterSeconds": -92700,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E39",
+      "cases": [
+        "C02",
+        "C12",
+        "C26"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": "2026-07",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 594000,
+      "rosterSeconds": 734400,
+      "deviationVsRosterSeconds": -140400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E25",
+      "cases": [
+        "C03",
+        "C11",
+        "C13",
+        "C14",
+        "C18",
+        "C19"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": "2026-07",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 486000,
+      "rosterSeconds": 734400,
+      "deviationVsRosterSeconds": -248400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [
+        "2026-07"
+      ],
+      "period": "2026-07",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 1615500,
+      "rosterSeconds": 748800,
+      "deviationVsRosterSeconds": 866700,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E16",
+      "cases": [
+        "C23",
+        "C25"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 1166400,
+      "deviationVsRosterSeconds": -1166400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E39",
+      "cases": [
+        "C02",
+        "C12",
+        "C26"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 604800,
+      "deviationVsRosterSeconds": -604800,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 748800,
+      "deviationVsRosterSeconds": -748800,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E20",
+      "cases": [
+        "C01",
+        "C04-A",
+        "C05",
+        "C09",
+        "C10",
+        "C16"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 691200,
+      "deviationVsRosterSeconds": -691200,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 604800,
+      "deviationVsRosterSeconds": -604800,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E12",
+      "cases": [
+        "C21",
+        "C25"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 1166400,
+      "deviationVsRosterSeconds": -1166400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E27",
+      "cases": [
+        "C24"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 1166400,
+      "deviationVsRosterSeconds": -1166400,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E25",
+      "cases": [
+        "C03",
+        "C11",
+        "C13",
+        "C14",
+        "C18",
+        "C19"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 604800,
+      "deviationVsRosterSeconds": -604800,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E40",
+      "cases": [
+        "C15",
+        "C22"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 864000,
+      "deviationVsRosterSeconds": -864000,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E05",
+      "cases": [
+        "C21"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 820800,
+      "deviationVsRosterSeconds": -820800,
+      "toleranceSeconds": 86400
+    },
+    {
+      "alias": "E37",
+      "cases": [
+        "C21"
+      ],
+      "kind": "roster_mismatch",
+      "status": "open",
+      "dates": [],
+      "period": "2026-09",
+      "subjectKeys": [
+        "employment_contract_id",
+        "period"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "actualSeconds": 0,
+      "rosterSeconds": 907200,
+      "deviationVsRosterSeconds": -907200,
+      "toleranceSeconds": 86400
+    }
+  ],
+  "source": "read-only guarded T-7 list; unpaired/orphan kinds queried without a site filter because those tickets may lack placement; person names and internal row keys used only in memory"
+}

@@ -1,0 +1,20 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "openCount": 2,
+  "rows": [
+    {
+      "alias": "E18",
+      "resolvedAlias": null,
+      "punchCount": 9,
+      "sameDeviceMappingExists": false,
+      "activeSameDeviceMappingAliases": []
+    },
+    {
+      "alias": "E12",
+      "resolvedAlias": null,
+      "punchCount": 1,
+      "sameDeviceMappingExists": false,
+      "activeSameDeviceMappingAliases": []
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-104/billing_owner",
+  "contract": "CNT-2025-204",
+  "period": "2026-07",
+  "result": null,
+  "stoppedAt": {
+    "type": "HarnessError",
+    "kind": "CONFIGURATION",
+    "message": "The invoice issue control is disabled after an unblocked preview."
+  }
+}

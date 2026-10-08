@@ -1,0 +1,16 @@
+{
+  "actor": "U-140/project_manager",
+  "action": "a3.createWorkPackage",
+  "status": "already-exists",
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "clientCode": "CL-02",
+    "commercialContractCode": "CNT-2025-204",
+    "commercialValidFrom": "2026-07-01",
+    "priceListCode": "QA-PHX-R04-PL-01",
+    "workPackage": "QA Phosphate July Work Package R04B",
+    "status": "active",
+    "validFrom": "2026-07-01",
+    "validTo": "2026-08-01"
+  }
+}

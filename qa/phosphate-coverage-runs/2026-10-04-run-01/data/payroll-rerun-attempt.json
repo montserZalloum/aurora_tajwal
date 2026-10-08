@@ -1,0 +1,31 @@
+{
+  "period": "2026-07",
+  "scopeCode": "PHOSPHATE",
+  "actorRole": "project_manager",
+  "outcome": "started",
+  "runId": "01M46DQA3TNC2326GW1HYCKAND",
+  "sequence": null,
+  "status": "مكتمل",
+  "classificationOverrideApplied": true,
+  "initialRefusal": "ClassificationIncomplete",
+  "initialRefusalStatus": 409,
+  "initialGapCount": 3,
+  "initialGapDates": [
+    {
+      "date": "2026-07-02",
+      "gap": "unassessed_day"
+    },
+    {
+      "date": "2026-07-12",
+      "gap": "unassessed_day"
+    },
+    {
+      "date": "2026-07-29",
+      "gap": "unassessed_day"
+    }
+  ],
+  "response": {
+    "run_id": "01M46DQA3TNC2326GW1HYCKAND",
+    "job_id": "01M46DQA3TNC2326GW1HYCKAND"
+  }
+}

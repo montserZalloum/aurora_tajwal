@@ -1,0 +1,157 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-112/department_head",
+  "requester": "U-140/project_manager",
+  "failure": "TimeoutError: page.waitForFunction: Timeout 15000ms exceeded.",
+  "optionCount": 0,
+  "options": [],
+  "visibleText": "تفويض عمل إضافي جديد\nFR-ATT-6\nالنطاق *\nشخص-يوم\nشخص-فترة\nعقد\nقسم\nحزمة عمل\nالموقع *\nAMCO — الخدمات الفندقية\nالعطارات\nسمنترا\nمشروع الغاز\nالمثلث الذهبي\nالفوسفات — الشيدية\nQA Phosphate R03 Site\nQA Phosphate R04 Site\nالشت داون (حشد موسمي)\nالتضامن\nالقسم — يُقيَّد به الاعتراف *\nQA Phosphate R04 Operations\nالموظف المفوَّض عليه *\nالتاريخ *\nسقف الساعات\nاتركه فارغًا لتفويض مفتوح السقف — الصفر حظر وليس سقفًا\nرمز السبب *\nاختبار QA R03 للعمل الإضافي\nمقدِّم الطلب *\n…تُحمَّل الحسابات\nمن طاقم العمل طلب هذه الساعات — يجب أن يختلف عن المفوِّض (أنت)؛ لا يظهر حسابك في القائمة لهذا السبب\nملاحظة\nتُحفظ مع القيد ولا يمكن تحريرها لاحقًا\nالمستند المساند (إلزامي — لا يُحفظ التفويض بدونه، PRD-INV-21) *\nلا يمكن حفظ التفويض قبل إرفاق مستند مساند.\nإلغاء\nحفظ التفويض",
+  "responses": [
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/overtime-authorizations?page=1&limit=50",
+      "code": null,
+      "message": null,
+      "required": null
+    },
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/overtime/unauthorised?period=2026-08&page=1&limit=50",
+      "code": null,
+      "message": null,
+      "required": null
+    },
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/sites?page=1&limit=500",
+      "code": null,
+      "message": null,
+      "required": null
+    },
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/departments?page=1&limit=500",
+      "code": null,
+      "message": null,
+      "required": null
+    },
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons?page=1&limit=500",
+      "rowCount": 39,
+      "totalRowCount": 39,
+      "truncated": null,
+      "cohortRows": []
+    },
+    {
+      "status": 403,
+      "method": "GET",
+      "url": "http://localhost:4573/api/users?realm=staff&page=1&limit=500",
+      "code": "PermissionDenied",
+      "message": "this action requires one of: iam.user_account.read",
+      "required": [
+        "iam.user_account.read"
+      ]
+    },
+    {
+      "status": 403,
+      "method": "GET",
+      "url": "http://localhost:4573/api/users?page=1&limit=500",
+      "code": "PermissionDenied",
+      "message": "this action requires one of: iam.user_account.read",
+      "required": [
+        "iam.user_account.read"
+      ]
+    },
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/departments?include_closed=true&page=1&limit=500",
+      "code": null,
+      "message": null,
+      "required": null
+    },
+    {
+      "status": 404,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/2298622c0547310f31a70e6b4f",
+      "code": "NotFoundException",
+      "message": "person 2298622c0547310f31a70e6b4f does not exist",
+      "required": null
+    },
+    {
+      "status": 404,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/9cf8ddaa60c4f05d28d241149a",
+      "code": "NotFoundException",
+      "message": "person 9cf8ddaa60c4f05d28d241149a does not exist",
+      "required": null
+    },
+    {
+      "status": 404,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/07112032bfca44d29c51d3b954",
+      "code": "NotFoundException",
+      "message": "person 07112032bfca44d29c51d3b954 does not exist",
+      "required": null
+    },
+    {
+      "status": 200,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/f3b94c85284f5ca5ca98bc7ea3",
+      "code": null,
+      "message": null,
+      "required": null
+    },
+    {
+      "status": 403,
+      "method": "GET",
+      "url": "http://localhost:4573/api/users?realm=staff&page=1&limit=500",
+      "code": "PermissionDenied",
+      "message": "this action requires one of: iam.user_account.read",
+      "required": [
+        "iam.user_account.read"
+      ]
+    },
+    {
+      "status": 403,
+      "method": "GET",
+      "url": "http://localhost:4573/api/users?page=1&limit=500",
+      "code": "PermissionDenied",
+      "message": "this action requires one of: iam.user_account.read",
+      "required": [
+        "iam.user_account.read"
+      ]
+    },
+    {
+      "status": 404,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/2298622c0547310f31a70e6b4f",
+      "code": "NotFoundException",
+      "message": "person 2298622c0547310f31a70e6b4f does not exist",
+      "required": null
+    },
+    {
+      "status": 404,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/9cf8ddaa60c4f05d28d241149a",
+      "code": "NotFoundException",
+      "message": "person 9cf8ddaa60c4f05d28d241149a does not exist",
+      "required": null
+    },
+    {
+      "status": 404,
+      "method": "GET",
+      "url": "http://localhost:4573/api/persons/07112032bfca44d29c51d3b954",
+      "code": "NotFoundException",
+      "message": "person 07112032bfca44d29c51d3b954 does not exist",
+      "required": null
+    }
+  ],
+  "screenshot": "/Users/montaser/projects/corex-customers/tajwal/qa/full-lifecycle-runs/2026-10-03-run-04/screenshots/r04e-a17-picker-diagnostic.png"
+}

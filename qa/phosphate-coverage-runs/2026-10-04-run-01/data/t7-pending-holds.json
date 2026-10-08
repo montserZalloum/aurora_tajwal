@@ -1,0 +1,75 @@
+{
+  "screen": "T-7 list/detail shared UI actions; readonly alias/date join only for punch-event queue rows; no person names or item keys persisted",
+  "actorRole": "project_manager",
+  "rows": [
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "date": "2026-07-02",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "evidence": {
+        "suggested_out": "18:00:00",
+        "suggested_out_crosses_midnight": false
+      }
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "date": "2026-07-12",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "evidence": {
+        "suggested_out": "18:00:00",
+        "suggested_out_crosses_midnight": false
+      }
+    },
+    {
+      "alias": "E18",
+      "cases": [
+        "C01",
+        "C04-B",
+        "C05",
+        "C06",
+        "C07",
+        "C08",
+        "C17"
+      ],
+      "date": "2026-07-29",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "evidence": {
+        "suggested_out": "18:00:00",
+        "suggested_out_crosses_midnight": false
+      }
+    }
+  ]
+}

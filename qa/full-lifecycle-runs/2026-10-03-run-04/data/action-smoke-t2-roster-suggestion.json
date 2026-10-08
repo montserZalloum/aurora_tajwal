@@ -1,0 +1,17 @@
+{
+  "actor": "U-140",
+  "httpStatus": 201,
+  "clocks": {
+    "in": "06:00",
+    "out": "18:00"
+  },
+  "readback": {
+    "database": "tajwal_qa_e2e_r04",
+    "recordId": "01M41K7BZZK2HDAXAY56CKGX5H",
+    "sourceFlag": "مقترح",
+    "origin": "roster_suggestion_accepted",
+    "inAt": "2026-07-29T03:00:00+00:00",
+    "outAt": "2026-07-29T15:00:00+00:00",
+    "acceptedAt": "2026-10-03T19:18:01.454961+00:00"
+  }
+}

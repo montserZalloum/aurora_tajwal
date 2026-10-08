@@ -1,0 +1,56 @@
+{
+  "database": "tajwal_qa_e2e_r04d",
+  "actor": "U-104/billing_owner",
+  "contract": "CNT-2025-204",
+  "period": "2026-07",
+  "result": {
+    "refused": true,
+    "code": "InvoiceBlocked",
+    "blockers": [
+      {
+        "kind": "held_lines",
+        "message_ar": "توجد بنود محتجزة لم تُحل بعد",
+        "count": 104
+      },
+      {
+        "kind": "open_queue_items",
+        "message_ar": "توجد عناصر مراجعة مفتوحة على السجلات المصدرية",
+        "count": 1
+      },
+      {
+        "kind": "no_lines",
+        "message_ar": "لا توجد بنود قابلة للفوترة"
+      }
+    ],
+    "message": "توجد بنود محتجزة لم تُحل بعد · توجد عناصر مراجعة مفتوحة على السجلات المصدرية · لا توجد بنود قابلة للفوترة",
+    "preview": {
+      "lines": [],
+      "subtotals": {
+        "labor": "0.0000",
+        "non_labor": "0.0000",
+        "adjustments": "0.0000"
+      },
+      "tax": "0.0000",
+      "grand_total": "0.000",
+      "line_row_count": 0,
+      "blockers": [
+        {
+          "kind": "held_lines",
+          "message_ar": "توجد بنود محتجزة لم تُحل بعد",
+          "count": 104
+        },
+        {
+          "kind": "open_queue_items",
+          "message_ar": "توجد عناصر مراجعة مفتوحة على السجلات المصدرية",
+          "count": 1
+        },
+        {
+          "kind": "no_lines",
+          "message_ar": "لا توجد بنود قابلة للفوترة"
+        }
+      ]
+    },
+    "source": "preview"
+  },
+  "stoppedAt": null
+}

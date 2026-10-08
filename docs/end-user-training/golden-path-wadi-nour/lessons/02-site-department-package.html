@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/admin/A02Sites.tsx, app/src/pages/admin/A03WorkPackages.tsx -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الموقع والقسم وحزمة العمل · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="02">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 02</span><h1>الموقع والقسم وحزمة العمل</h1><p class="goal">أنشئ الموقع والقسم وحزمة العمل بقيم أيلول.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-152 — مدير النظام</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «المواقع والأقسام»<small>الإدارة والإعدادات ← العملاء والمواقع ← «المواقع والأقسام»</small></div><div>شاشة «حزم العمل وأوامر الشراء»<small>الإدارة والإعدادات ← العملاء والمواقع ← «حزم العمل وأوامر الشراء»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 02 — تجهيز بيانات العميل. ادخل بحساب U-152 — مدير النظام.</p><p>افتح شاشة «المواقع والأقسام»: الإدارة والإعدادات ← العملاء والمواقع ← المواقع والأقسام. بعدها افتح شاشة «حزم العمل وأوامر الشراء» من نفس المسار.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> هاي الشاشة لتعريف مواقع العميل وأقسامها، وشاشة «حزم العمل وأوامر الشراء» لحزم العمل.</li><li><b>ليش دخلنا عليها؟</b> دخلنا نجهز نطاق تشغيل الموظف.</li><li><b>شو رح نعمل فيها؟</b> احفظ موقعاً، ثم قسماً، ثم حزمة مرتبطة بالعقد.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> عقد الموظف والروستر رح يعتمدوا على الموقع والقسم والحزمة.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>الموقع هو وين الشغل. القسم هو مين يدير شغل الموقع. حزمة العمل بتربط عقد الموظف بالعقد التجاري.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>الموقع هو مكان الشغل، والقسم هو وحدة الروستر والاعتماد، وحزمة العمل بتربط العمل بالعقد التجاري.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>خلّي العميل GP-CLIENT-01 محدداً. اترك «اسم المكان» و«خط العرض» و«خط الطول» فارغة؛ الموقع التدريبي ما إله عنوان أو إحداثيات.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>الموقع</th><td>موقع وادي النور التدريبي · GP-SITE-01</td></tr><tr><th>اسم المكان</th><td>فارغ</td></tr><tr><th>خط العرض</th><td>فارغ</td></tr><tr><th>خط الطول</th><td>فارغ</td></tr><tr><th>القسم</th><td>قسم التشغيل التدريبي · GP-OPS-01 · يفتح 01/09/2026</td></tr><tr><th>اسم حزمة العمل</th><td>حزمة تشغيل وادي النور</td></tr><tr><th>أمر الشراء</th><td>GP-PO-01</td></tr><tr><th>مدة الحزمة</th><td>01/09/2026 إلى 01/01/2027</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>في شاشة «المواقع والأقسام» اضغط <strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">موقع جديد</strong>. اختَر العميل GP-CLIENT-01، وأدخل <strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">اسم الموقع بالعربية</strong> = موقع وادي النور التدريبي و<strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">رمز الموقع</strong> = GP-SITE-01. اترك <strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">اسم المكان</strong> و<strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">خط العرض</strong> و<strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">خط الطول</strong> فارغة، ثم اضغط <strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">حفظ الموقع</strong>.</li><li>حدّد الموقع واضغط <strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">قسم جديد</strong>. أدخل GP-OPS-01 و«قسم التشغيل التدريبي»، واجعل تاريخ الفتح 01/09/2026. اترك «خارج العقد الأساسي» غير مفعّل، ثم اضغط <strong class="ui" data-source="app/src/pages/admin/A02Sites.tsx">حفظ القسم</strong>.</li><li>في شاشة «حزم العمل وأوامر الشراء» اضغط <strong class="ui" data-source="app/src/pages/admin/A03WorkPackages.tsx">حزمة عمل جديدة</strong>. اختَر العميل والعقد، واكتب في <strong class="ui" data-source="app/src/pages/admin/A03WorkPackages.tsx">اسم حزمة العمل</strong> = «حزمة تشغيل وادي النور». أدخل رقم أمر الشراء GP-PO-01 والفترة من 01/09/2026 إلى 01/01/2027؛ اترك سقف الميزانية فارغاً، ثم اضغط <strong class="ui" data-source="app/src/pages/admin/A03WorkPackages.tsx">حفظ الحزمة</strong>.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>الموقع GP-SITE-01 والقسم GP-OPS-01 مرتبطان بعميل وادي النور.</li><li>حزمة العمل مرتبطة بالعقد GP-CC-2026 وسارية إلى 01/01/2027.</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>القسم هو اللي رح نختاره في سلسلة الاعتماد والدوام والرواتب؛ الحزمة بتثبت نطاق عقد الموظف.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>تأكد إن اسم حزمة العمل «حزمة تشغيل وادي النور»؛ ما في حقل رمز مستقل في النموذج.</p></section>
+  
+  <section class="q next"><h2>التالي</h2><p>الدرس 03: المسمى والدرجة.</p></section>
+</main>
+</body></html>

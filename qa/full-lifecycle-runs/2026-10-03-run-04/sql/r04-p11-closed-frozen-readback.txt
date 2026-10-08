@@ -1,0 +1,11 @@
+Pager usage is off.
+     database      |         period_id          | department_code | year_month | status | proposed_by_login | approved_by_login |      snapshot_run_id       | version_kind | sequence | payment_run_status | halt_reasons 
+-------------------+----------------------------+-----------------+------------+--------+-------------------+-------------------+----------------------------+--------------+----------+--------------------+--------------
+ tajwal_qa_e2e_r04 | 01M41R1X4QVQQTPT61D00VF008 | QA-PHX-R04-D1   | 2026-07    | closed | U-104             | U-133             | 01M42RA5E3J223DVCKCT1A5221 | payment      |        1 | frozen             | []
+(1 row)
+
+      snapshot_run_id       | version_kind | payment_run_status | payslip_count | frozen_payslip_count 
+----------------------------+--------------+--------------------+---------------+----------------------
+ 01M42RA5E3J223DVCKCT1A5221 | payment      | frozen             |             4 |                    0
+(1 row)
+

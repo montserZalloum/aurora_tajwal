@@ -1,0 +1,15 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-104/payroll_accountant",
+  "period": "2026-07",
+  "payment": {
+    "id": "01M42RA5E3J223DVCKCT1A5221",
+    "status": "مكتمل",
+    "halts": [],
+    "response": {
+      "run_id": "01M42RA5E3J223DVCKCT1A5221",
+      "job_id": "01M42RA5E3J223DVCKCT1A5221"
+    }
+  },
+  "stoppedAt": null
+}

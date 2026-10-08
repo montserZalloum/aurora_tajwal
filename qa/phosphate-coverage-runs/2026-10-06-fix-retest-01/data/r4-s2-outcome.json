@@ -1,0 +1,26 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "scenario": "S2 returned-sheet edit and post-final guards",
+  "verdict": "FAIL(harness)",
+  "returnEditJourney": {
+    "jul2ClientFinalAlreadyCompletedByS1": true,
+    "otherReadyJulyDaysAtScan": 0,
+    "jul29SelectedForSetup": true,
+    "readinessBlockersAfterSetup": ["out_of_roster_not_accepted", "unauthorised_overtime"],
+    "outOfRosterUiAction": "not_completed",
+    "sharedActionErrors": [
+      "T-2 worker-row lookup required the display value rather than the alias",
+      "retry click timed out because page content intercepted the visible action"
+    ],
+    "returnedCellEdited": false,
+    "resubmitted": false,
+    "clientFinalForS2": false
+  },
+  "postFinalGuardsOnS1Jul2Cell": {
+    "t2Write": {"status": 409, "code": "DailySheetImmutable", "smoke": "PASS"},
+    "manualAttendanceWrite": {"status": 409, "code": "DailySheetImmutable", "smoke": "PASS"}
+  },
+  "productDefectFiled": false,
+  "limitation": "The required S2 return/edit/resubmit chain was not established; the two passing immutable-write probes are on S1's Jul 2 final sheet and do not replace S2 completion."
+}

@@ -1,0 +1,3822 @@
+{
+  "screen": "T-7",
+  "siteCode": "PH-001",
+  "rail": [
+    {
+      "kind": "unpaired_punch",
+      "openCount": 12,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "orphan_out",
+      "openCount": 6,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "over_20h_span",
+      "openCount": 11,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "over_16h_person_day",
+      "openCount": 19,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "over_24h_person_day",
+      "openCount": 3,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "attribution_ambiguous",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "unknown_badge",
+      "openCount": 2,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "ambiguous_badge",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "foreign_candidate",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "department_string_mismatch",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "roster_mismatch",
+      "openCount": 21,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "punch_state_breach",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "geographic_implausibility",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "sync_conflict",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "stale_reference_disagreement",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "midnight_ph_choice",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "openCount": 108,
+      "blocksClose": true,
+      "detectorShipped": true
+    },
+    {
+      "kind": "cross_statement_duplicate",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "negative_rest_gap",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": true
+    },
+    {
+      "kind": "advance_recovery",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "negative_net",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": true
+    },
+    {
+      "kind": "tax_brackets_missing",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": true
+    },
+    {
+      "kind": "roster_exceeds_nominal",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": false
+    },
+    {
+      "kind": "cycle_window_breach",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "ss_pot_divergence",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": false
+    },
+    {
+      "kind": "advance_reconciliation_gap",
+      "openCount": 1,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "billing_no_rate",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "billing_correction_choice",
+      "openCount": 0,
+      "blocksClose": false,
+      "detectorShipped": true
+    },
+    {
+      "kind": "classification_missing",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": true
+    },
+    {
+      "kind": "cross_contract_overlap",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": true
+    },
+    {
+      "kind": "segment_conflict",
+      "openCount": 0,
+      "blocksClose": true,
+      "detectorShipped": true
+    }
+  ],
+  "details": [
+    {
+      "kind": "unpaired_punch",
+      "rowCount": 12,
+      "totalRowCount": 12,
+      "items": [
+        {
+          "alias": "E18",
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "suggestedOutCrossesMidnight": false,
+          "suggestedOut": "18:00:00"
+        },
+        {
+          "alias": "E18",
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "suggestedOutCrossesMidnight": false,
+          "suggestedOut": "18:00:00"
+        },
+        {
+          "alias": "E18",
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "suggestedOutCrossesMidnight": false,
+          "suggestedOut": "18:00:00"
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unpaired_punch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "suggested_out",
+            "suggested_out_crosses_midnight"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        }
+      ]
+    },
+    {
+      "kind": "orphan_out",
+      "rowCount": 6,
+      "totalRowCount": 6,
+      "items": [
+        {
+          "alias": null,
+          "kind": "orphan_out",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "orphan_out",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "orphan_out",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "orphan_out",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "orphan_out",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "orphan_out",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [],
+          "candidateCount": 0,
+          "aliasMatched": false
+        }
+      ]
+    },
+    {
+      "kind": "over_20h_span",
+      "rowCount": 11,
+      "totalRowCount": 11,
+      "items": [
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 77460
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 87300
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 89820
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 80280
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 85020
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 73560
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 93120
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 72180
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 80520
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 132300
+        },
+        {
+          "alias": null,
+          "kind": "over_20h_span",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "duration_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false,
+          "durationSeconds": 84900
+        }
+      ]
+    },
+    {
+      "kind": "over_16h_person_day",
+      "rowCount": 0,
+      "totalRowCount": 0,
+      "items": []
+    },
+    {
+      "kind": "over_24h_person_day",
+      "rowCount": 0,
+      "totalRowCount": 0,
+      "items": []
+    },
+    {
+      "kind": "unknown_badge",
+      "rowCount": 2,
+      "totalRowCount": 2,
+      "items": [
+        {
+          "alias": null,
+          "kind": "unknown_badge",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "punch_event_id"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        },
+        {
+          "alias": null,
+          "kind": "unknown_badge",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "punch_event_id"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": false
+        }
+      ]
+    },
+    {
+      "kind": "roster_mismatch",
+      "rowCount": 21,
+      "totalRowCount": 21,
+      "items": [
+        {
+          "alias": "E27",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -1166400,
+          "actualSeconds": 0,
+          "rosterSeconds": 1166400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E39",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -734400,
+          "actualSeconds": 0,
+          "rosterSeconds": 734400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E16",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -1166400,
+          "actualSeconds": 0,
+          "rosterSeconds": 1166400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E20",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -604800,
+          "actualSeconds": 0,
+          "rosterSeconds": 604800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E04",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -748800,
+          "actualSeconds": 0,
+          "rosterSeconds": 748800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E40",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -892800,
+          "actualSeconds": 0,
+          "rosterSeconds": 892800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E18",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -734400,
+          "actualSeconds": 0,
+          "rosterSeconds": 734400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E12",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -1166400,
+          "actualSeconds": 0,
+          "rosterSeconds": 1166400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E37",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -950400,
+          "actualSeconds": 0,
+          "rosterSeconds": 950400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E25",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -734400,
+          "actualSeconds": 0,
+          "rosterSeconds": 734400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E16",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -1166400,
+          "actualSeconds": 0,
+          "rosterSeconds": 1166400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E39",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -604800,
+          "actualSeconds": 0,
+          "rosterSeconds": 604800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E04",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -748800,
+          "actualSeconds": 0,
+          "rosterSeconds": 748800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E20",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -691200,
+          "actualSeconds": 0,
+          "rosterSeconds": 691200,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E18",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -604800,
+          "actualSeconds": 0,
+          "rosterSeconds": 604800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E12",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -1166400,
+          "actualSeconds": 0,
+          "rosterSeconds": 1166400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E27",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -1166400,
+          "actualSeconds": 0,
+          "rosterSeconds": 1166400,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E25",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -604800,
+          "actualSeconds": 0,
+          "rosterSeconds": 604800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E40",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -864000,
+          "actualSeconds": 0,
+          "rosterSeconds": 864000,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E05",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -820800,
+          "actualSeconds": 0,
+          "rosterSeconds": 820800,
+          "toleranceSeconds": 86400
+        },
+        {
+          "alias": "E37",
+          "kind": "roster_mismatch",
+          "status": "open",
+          "dates": [],
+          "evidenceKeys": [
+            "actual_seconds",
+            "declared_seconds",
+            "deviation_vs_declared",
+            "deviation_vs_roster",
+            "roster_seconds",
+            "tolerance_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "deviationVsRosterSeconds": -907200,
+          "actualSeconds": 0,
+          "rosterSeconds": 907200,
+          "toleranceSeconds": 86400
+        }
+      ]
+    },
+    {
+      "kind": "unauthorised_overtime",
+      "rowCount": 108,
+      "totalRowCount": 108,
+      "items": [
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-12"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-17"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-01"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-13"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-05"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-14"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-29"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-30"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-16"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-28"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-15"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-03"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-04"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-02"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-19"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-06"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-18"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-26"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-27"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-06"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 38700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-15"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 18900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-28"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 58500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-08"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 35100,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-23"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 51300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-05"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 29700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-12"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 34200,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-11"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 36900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-20"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 56700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-02"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 51300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-07"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 12600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-29"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 38700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-18"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 21600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-30"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 63900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-25"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 43200,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-01"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 48600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-04"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 24300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-21"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 18000,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-19"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 32400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-14"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 16200,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-26"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 27900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-22"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 61200,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-13"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 13500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-16"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 6300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-09"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 55800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-02"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 23400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-29"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-03"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 2700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-28"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-27"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 9900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-17"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-26"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-30"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-18"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-17"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-16"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-28"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-13"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 2700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-19"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-30"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-14"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-29"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 2700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-18"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-26"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E20",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-21"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E20",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-23"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-10"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-17"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-12"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-09"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-27"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-20"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-15"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 1800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-19"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-11"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-22"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 2700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-13"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-02"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-01"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-24"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-25"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-07"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-06"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 7200,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-16"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-18"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 2700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-21"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-26"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-05"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-23"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-14"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-08"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 5400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-04"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 3600,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-05"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-12"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-25"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 9900,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-11"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-06"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 7200,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-26"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 5400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-23"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 10800,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-20"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 13500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-09"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 5400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-21"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 6300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-08"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 6300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-10"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 5400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-27"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 6300,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-19"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 4500,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-13"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 5400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-07"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 11700,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        },
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "status": "open",
+          "dates": [
+            "2026-07-24"
+          ],
+          "evidenceKeys": [
+            "attendance_record_id",
+            "authorised_seconds",
+            "authorization_id",
+            "policy",
+            "policy_note",
+            "unauthorised_seconds"
+          ],
+          "candidateCount": 0,
+          "aliasMatched": true,
+          "unauthorisedSeconds": 5400,
+          "policy": "required",
+          "policyNote": "no_authorisation"
+        }
+      ]
+    },
+    {
+      "kind": "classification_missing",
+      "rowCount": 0,
+      "totalRowCount": 0,
+      "items": []
+    },
+    {
+      "kind": "segment_conflict",
+      "rowCount": 0,
+      "totalRowCount": 0,
+      "items": []
+    }
+  ],
+  "representativeDetails": [
+    {
+      "alias": "E18",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ],
+      "evidenceSummary": {
+        "suggested_out_crosses_midnight": false
+      },
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ]
+    },
+    {
+      "alias": "E27",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -1166400,
+        "roster_seconds": 1166400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E39",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -734400,
+        "roster_seconds": 734400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E16",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -1166400,
+        "roster_seconds": 1166400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E20",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -604800,
+        "roster_seconds": 604800,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E04",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -748800,
+        "roster_seconds": 748800,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E40",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -892800,
+        "roster_seconds": 892800,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E18",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -734400,
+        "roster_seconds": 734400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E12",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -1166400,
+        "roster_seconds": 1166400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E37",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -950400,
+        "roster_seconds": 950400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E25",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-07",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -734400,
+        "roster_seconds": 734400,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E05",
+      "kind": "roster_mismatch",
+      "status": "open",
+      "periods": [
+        "2026-09",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "actual_seconds",
+        "declared_seconds",
+        "deviation_vs_declared",
+        "deviation_vs_roster",
+        "roster_seconds",
+        "tolerance_seconds"
+      ],
+      "evidenceSummary": {
+        "actual_seconds": 0,
+        "deviation_vs_roster": -820800,
+        "roster_seconds": 820800,
+        "tolerance_seconds": 86400
+      },
+      "admissibleResolutions": [
+        "acknowledged"
+      ]
+    },
+    {
+      "alias": "E37",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-12",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 900,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    },
+    {
+      "alias": "E04",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-06",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 38700,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    },
+    {
+      "alias": "E39",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-02",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 23400,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    },
+    {
+      "alias": "E25",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-17",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 1800,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    },
+    {
+      "alias": "E20",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-21",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 900,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    },
+    {
+      "alias": "E12",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-10",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 3600,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    },
+    {
+      "alias": "E05",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "periods": [
+        "2026-07-05",
+        "2026-10-04",
+        "2026-10-06"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ],
+      "evidenceSummary": {
+        "unauthorised_seconds": 900,
+        "authorised_seconds": 0,
+        "policy": "required",
+        "policy_note": "no_authorisation"
+      },
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ]
+    }
+  ]
+}

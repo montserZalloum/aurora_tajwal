@@ -1,0 +1,296 @@
+{
+  "screen": "T-6 shared readPunchesForPersonDay UI action; pending T-7 dates, source times only; event identifiers removed",
+  "actorRole": "project_manager",
+  "days": [
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": false,
+          "punchedAtLocal": "05:44:00",
+          "entryDateProvisional": "2026-07-22",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 1,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…05:44 — معتمدة",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "rows": [
+        {
+          "punchState": "check_out",
+          "cleaningState": "kept",
+          "paired": true,
+          "punchedAtLocal": "18:30:00",
+          "entryDateProvisional": "2026-07-03",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": true,
+          "punchedAtLocal": "06:14:00",
+          "entryDateProvisional": "2026-07-02",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": true,
+          "punchedAtLocal": "12:30:00",
+          "entryDateProvisional": "2026-07-12",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": true,
+          "punchedAtLocal": "05:57:00",
+          "entryDateProvisional": "2026-07-29",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-15",
+      "rows": [
+        {
+          "punchState": "check_out",
+          "cleaningState": "kept",
+          "paired": false,
+          "punchedAtLocal": "18:11:00",
+          "entryDateProvisional": "2026-07-15",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 0,
+      "availableOutCount": 1,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…",
+        "بصمة الخروجاختر…18:11 — معتمدة",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": false,
+          "punchedAtLocal": "17:48:00",
+          "entryDateProvisional": "2026-07-27",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 1,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…17:48 — معتمدة",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": false,
+          "punchedAtLocal": "17:44:00",
+          "entryDateProvisional": "2026-07-31",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 1,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…17:44 — معتمدة",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": false,
+          "punchedAtLocal": "17:44:00",
+          "entryDateProvisional": "2026-07-31",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 1,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…17:44 — معتمدة",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-31",
+      "rows": [
+        {
+          "punchState": "check_in",
+          "cleaningState": "kept",
+          "paired": false,
+          "punchedAtLocal": "18:06:00",
+          "entryDateProvisional": "2026-07-31",
+          "source": null
+        }
+      ],
+      "pairs": [],
+      "availableInCount": 1,
+      "availableOutCount": 0,
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ],
+      "repairMode": "existing",
+      "formFields": [
+        "بصمة الدخولاختر…18:06 — معتمدة",
+        "بصمة الخروجاختر…",
+        "سبب التعديلاختر السبب…خطأ إدخال — تصحيحعطل جهاز البصمةموافقة شفوية من مهندس القسمنسيان البصمة — إفاد",
+        "ملاحظة"
+      ]
+    }
+  ]
+}

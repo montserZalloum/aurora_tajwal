@@ -1,0 +1,17 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "alias": "U-171b",
+  "date": "2026-07-02",
+  "c1Before": {
+    "rowCount": 1,
+    "approvableCount": 1,
+    "containsDate": true
+  },
+  "clientFinalStatus": 200,
+  "after": {
+    "status": "مقفل",
+    "completedTextHasClient": false
+  },
+  "completed": true
+}

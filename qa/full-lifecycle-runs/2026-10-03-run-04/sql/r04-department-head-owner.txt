@@ -1,0 +1,5 @@
+Pager usage is off.
+ login | role_code | scope_kind | scope_code 
+-------+-----------+------------+------------
+(0 rows)
+

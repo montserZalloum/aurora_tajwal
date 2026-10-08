@@ -1,0 +1,23 @@
+{
+  "period": "2026-07",
+  "scopeCode": "PHOSPHATE",
+  "status": "مكتمل",
+  "runId": "01M4633BRV8NH7K67AERGQ1310",
+  "classificationOverrideApplied": true,
+  "initialRefusal": "ClassificationIncomplete",
+  "initialGapCount": 3,
+  "initialGapDates": [
+    {
+      "date": "2026-07-02",
+      "gap": "unassessed_day"
+    },
+    {
+      "date": "2026-07-12",
+      "gap": "unassessed_day"
+    },
+    {
+      "date": "2026-07-29",
+      "gap": "unassessed_day"
+    }
+  ]
+}

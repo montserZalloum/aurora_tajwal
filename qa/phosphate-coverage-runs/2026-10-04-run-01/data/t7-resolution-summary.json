@@ -1,0 +1,79 @@
+{
+  "screen": "T-7",
+  "actorRole": "project_manager",
+  "decision": "accepted_unauthorised",
+  "policy": "required / no_authorisation; queue acknowledgement does not grant or pay overtime",
+  "resolvedItemCount": 108,
+  "byAlias": [
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "resolvedItemCount": 25,
+      "unauthorisedSecondsReviewed": 895500
+    },
+    {
+      "alias": "E05",
+      "cases": [
+        "C21"
+      ],
+      "resolvedItemCount": 17,
+      "unauthorisedSecondsReviewed": 113400
+    },
+    {
+      "alias": "E12",
+      "cases": [
+        "C21",
+        "C25"
+      ],
+      "resolvedItemCount": 26,
+      "unauthorisedSecondsReviewed": 95400
+    },
+    {
+      "alias": "E20",
+      "cases": [
+        "C01",
+        "C04-A",
+        "C05",
+        "C09",
+        "C10",
+        "C16"
+      ],
+      "resolvedItemCount": 2,
+      "unauthorisedSecondsReviewed": 1800
+    },
+    {
+      "alias": "E25",
+      "cases": [
+        "C03",
+        "C11",
+        "C13",
+        "C14",
+        "C18",
+        "C19"
+      ],
+      "resolvedItemCount": 10,
+      "unauthorisedSecondsReviewed": 18900
+    },
+    {
+      "alias": "E37",
+      "cases": [
+        "C21"
+      ],
+      "resolvedItemCount": 19,
+      "unauthorisedSecondsReviewed": 17100
+    },
+    {
+      "alias": "E39",
+      "cases": [
+        "C02",
+        "C12",
+        "C26"
+      ],
+      "resolvedItemCount": 9,
+      "unauthorisedSecondsReviewed": 45000
+    }
+  ],
+  "source": "T-7 list/detail/resolve shared actions; row keys and employee names used only in memory"
+}

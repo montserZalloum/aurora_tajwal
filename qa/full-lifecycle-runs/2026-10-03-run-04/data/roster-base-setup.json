@@ -1,0 +1,46 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actor": "U-140/project_manager",
+  "month": "2026-07",
+  "actions": [
+    {
+      "action": "r1.existingVerified",
+      "code": "QA-R04-12D"
+    },
+    {
+      "action": "r1.existingVerified",
+      "code": "QA-R04-12N"
+    },
+    {
+      "action": "r1.existingVerified",
+      "code": "QA-R04-06D"
+    },
+    {
+      "action": "r1.existingVerified",
+      "code": "QA-R04-06E"
+    }
+  ],
+  "assignments": [
+    {
+      "alias": "QA-E03",
+      "initialPattern": "QA-R04-A1",
+      "action": "verified"
+    },
+    {
+      "alias": "QA-E04",
+      "initialPattern": "QA-R04-A1",
+      "action": "verified"
+    },
+    {
+      "alias": "QA-E01",
+      "initialPattern": "QA-R04-A2",
+      "action": "verified"
+    },
+    {
+      "alias": "QA-E02",
+      "initialPattern": "QA-R04-B4",
+      "action": "verified"
+    }
+  ],
+  "completed": true
+}

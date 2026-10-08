@@ -1,0 +1,1 @@
+{"length" : 28, "anchor" : "2026-01-04", "rule" : "split_at_handover", "segments" : [{"days" : 7, "shift" : null}, {"days" : 7, "shift" : "QA-R04-12D"}, {"days" : 7, "shift" : null}, {"days" : 7, "shift" : "QA-R04-12NE"}]}

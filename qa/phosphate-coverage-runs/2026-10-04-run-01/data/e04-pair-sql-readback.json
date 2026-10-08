@@ -1,0 +1,841 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "alias": "E04",
+  "pairs": [
+    {
+      "date": "2026-07-01",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "14:38",
+          "outClock": "01:38"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 77460,
+          "superseded": true,
+          "inClock": "14:38",
+          "outClock": "12:09"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-02",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 80280,
+          "superseded": true,
+          "inClock": "15:18",
+          "outClock": "13:36"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "15:18",
+          "outClock": "01:18"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-03",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 73560,
+          "superseded": true,
+          "inClock": "16:16",
+          "outClock": "12:42"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "16:16",
+          "outClock": "03:16"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-04",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "14:46",
+          "outClock": "01:46"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 53400,
+          "superseded": true,
+          "inClock": "14:46",
+          "outClock": "05:36"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-05",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 58440,
+          "superseded": true,
+          "inClock": "14:09",
+          "outClock": "06:23"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "14:09",
+          "outClock": "00:09"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-06",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 67740,
+          "superseded": true,
+          "inClock": "14:19",
+          "outClock": "09:08"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "14:19",
+          "outClock": "00:19"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-07",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "17:36",
+          "outClock": "04:36"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 41820,
+          "superseded": true,
+          "inClock": "17:36",
+          "outClock": "05:13"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "18:07",
+          "outClock": "05:07"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 63960,
+          "superseded": true,
+          "inClock": "18:07",
+          "outClock": "11:53"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-09",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "12:18",
+          "outClock": "23:18"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 84900,
+          "superseded": true,
+          "inClock": "12:18",
+          "outClock": "11:53"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "activePairCount": 1,
+      "activeSeconds": 28800,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 28800,
+          "superseded": false,
+          "inClock": "16:49",
+          "outClock": "00:49"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 85020,
+          "superseded": true,
+          "inClock": "16:49",
+          "outClock": "16:26"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "20:20",
+          "outClock": "07:20"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 66000,
+          "superseded": true,
+          "inClock": "20:20",
+          "outClock": "14:40"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 63000,
+          "superseded": true,
+          "inClock": "18:54",
+          "outClock": "12:24"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "18:54",
+          "outClock": "04:54"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-13",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "18:26",
+          "outClock": "04:26"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 42120,
+          "superseded": true,
+          "inClock": "18:26",
+          "outClock": "06:08"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-14",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 44940,
+          "superseded": true,
+          "inClock": "17:41",
+          "outClock": "06:10"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "17:41",
+          "outClock": "03:41"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-15",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "roster_window",
+          "origin": "device",
+          "seconds": 47580,
+          "superseded": true,
+          "inClock": "17:31",
+          "outClock": "06:44"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "17:31",
+          "outClock": "03:31"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-16",
+      "activePairCount": 1,
+      "activeSeconds": 35340,
+      "supersededCount": 0,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 35340,
+          "superseded": false,
+          "inClock": "20:13",
+          "outClock": "06:02"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-17",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "17:29",
+          "outClock": "04:29"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 46860,
+          "superseded": true,
+          "inClock": "17:29",
+          "outClock": "06:30"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-18",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "16:10",
+          "outClock": "03:10"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 50160,
+          "superseded": true,
+          "inClock": "16:10",
+          "outClock": "06:06"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-19",
+      "activePairCount": 1,
+      "activeSeconds": 36000,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 36000,
+          "superseded": false,
+          "inClock": "19:03",
+          "outClock": "05:03"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 61560,
+          "superseded": true,
+          "inClock": "19:03",
+          "outClock": "12:09"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-20",
+      "activePairCount": 1,
+      "activeSeconds": 28800,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "roster_window",
+          "origin": "device",
+          "seconds": 85740,
+          "superseded": true,
+          "inClock": "17:26",
+          "outClock": "17:15"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 28800,
+          "superseded": false,
+          "inClock": "17:26",
+          "outClock": "01:26"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-21",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "roster_window",
+          "origin": "device",
+          "seconds": 46560,
+          "superseded": true,
+          "inClock": "17:15",
+          "outClock": "06:11"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "17:15",
+          "outClock": "04:15"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "11:59",
+          "outClock": "22:59"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 89820,
+          "superseded": true,
+          "inClock": "11:59",
+          "outClock": "12:56"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 80520,
+          "superseded": true,
+          "inClock": "15:55",
+          "outClock": "14:17"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "15:55",
+          "outClock": "02:55"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-24",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 47400,
+          "superseded": true,
+          "inClock": "16:49",
+          "outClock": "05:59"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "16:49",
+          "outClock": "03:49"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "17:11",
+          "outClock": "04:11"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 72180,
+          "superseded": true,
+          "inClock": "17:11",
+          "outClock": "13:14"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-26",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "16:56",
+          "outClock": "03:56"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 57120,
+          "superseded": true,
+          "inClock": "16:56",
+          "outClock": "08:48"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "12:50",
+          "outClock": "23:50"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 87300,
+          "superseded": true,
+          "inClock": "12:50",
+          "outClock": "13:05"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 67080,
+          "superseded": true,
+          "inClock": "17:08",
+          "outClock": "11:46"
+        },
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "17:08",
+          "outClock": "04:08"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "activePairCount": 1,
+      "activeSeconds": 39600,
+      "supersededCount": 1,
+      "pairs": [
+        {
+          "method": "manual",
+          "origin": "device_repaired",
+          "seconds": 39600,
+          "superseded": false,
+          "inClock": "13:56",
+          "outClock": "00:56"
+        },
+        {
+          "method": "state_machine",
+          "origin": "device",
+          "seconds": 93120,
+          "superseded": true,
+          "inClock": "13:56",
+          "outClock": "15:48"
+        }
+      ]
+    }
+  ],
+  "attendance": [
+    {
+      "date": "2026-07-01",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-02",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-03",
+      "deviceSeconds": 39600,
+      "payableSeconds": 0
+    },
+    {
+      "date": "2026-07-04",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-05",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-06",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-07",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-08",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-09",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-10",
+      "deviceSeconds": 28800,
+      "payableSeconds": 0
+    },
+    {
+      "date": "2026-07-11",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-12",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-13",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-14",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-15",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-16",
+      "deviceSeconds": 35340,
+      "payableSeconds": 35100
+    },
+    {
+      "date": "2026-07-17",
+      "deviceSeconds": 39600,
+      "payableSeconds": 0
+    },
+    {
+      "date": "2026-07-18",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-19",
+      "deviceSeconds": 36000,
+      "payableSeconds": 36000
+    },
+    {
+      "date": "2026-07-20",
+      "deviceSeconds": 28800,
+      "payableSeconds": 28800
+    },
+    {
+      "date": "2026-07-21",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-22",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-23",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-24",
+      "deviceSeconds": 39600,
+      "payableSeconds": 0
+    },
+    {
+      "date": "2026-07-25",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-26",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-28",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-29",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    },
+    {
+      "date": "2026-07-30",
+      "deviceSeconds": 39600,
+      "payableSeconds": 39600
+    }
+  ]
+}

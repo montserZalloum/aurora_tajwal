@@ -1,0 +1,1391 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "project_manager",
+  "source": "T-7 detail API and rendered controls; aliases only",
+  "rows": [
+    {
+      "alias": "E18",
+      "date": null,
+      "kind": "unpaired_punch",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "visibleResolutionLabels": [
+        "استبعاد"
+      ],
+      "subjectRefKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": null,
+      "kind": "unpaired_punch",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "visibleResolutionLabels": [
+        "استبعاد"
+      ],
+      "subjectRefKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": null,
+      "kind": "unpaired_punch",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "visibleResolutionLabels": [
+        "استبعاد"
+      ],
+      "subjectRefKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": [
+        "suggested_out",
+        "suggested_out_crosses_midnight"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": null,
+      "kind": "orphan_out",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "visibleResolutionLabels": [
+        "استبعاد"
+      ],
+      "subjectRefKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": []
+    },
+    {
+      "alias": "E18",
+      "date": null,
+      "kind": "orphan_out",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "visibleResolutionLabels": [
+        "استبعاد"
+      ],
+      "subjectRefKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": []
+    },
+    {
+      "alias": "E18",
+      "date": null,
+      "kind": "orphan_out",
+      "status": "open",
+      "admissibleResolutions": [
+        "paired",
+        "discarded"
+      ],
+      "visibleResolutionLabels": [
+        "استبعاد"
+      ],
+      "subjectRefKeys": [
+        "punch_event_id"
+      ],
+      "evidenceKeys": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "over_24h_person_day",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visibleResolutionLabels": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "subjectRefKeys": [
+        "entry_date",
+        "person_id"
+      ],
+      "evidenceKeys": [
+        "contributions",
+        "degraded_to_day_sum",
+        "threshold_seconds",
+        "total_payable_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "over_24h_person_day",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visibleResolutionLabels": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "subjectRefKeys": [
+        "entry_date",
+        "person_id"
+      ],
+      "evidenceKeys": [
+        "contributions",
+        "degraded_to_day_sum",
+        "threshold_seconds",
+        "total_payable_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "kind": "over_24h_person_day",
+      "status": "open",
+      "admissibleResolutions": [
+        "acknowledged",
+        "corrected"
+      ],
+      "visibleResolutionLabels": [
+        "إقرار",
+        "تحقق من التصحيح"
+      ],
+      "subjectRefKeys": [
+        "entry_date",
+        "person_id"
+      ],
+      "evidenceKeys": [
+        "contributions",
+        "degraded_to_day_sum",
+        "threshold_seconds",
+        "total_payable_seconds"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-03",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-26",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-07",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-04",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-27",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-12",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-17",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-01",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-13",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-05",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-14",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-29",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-30",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-16",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-28",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-15",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-03",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-04",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-02",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-19",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-06",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-18",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-26",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-27",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-06",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-15",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-08",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-05",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-12",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-11",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-20",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-02",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-07",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-29",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-18",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-04",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-21",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-19",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-14",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-26",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-13",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "kind": "unauthorised_overtime",
+      "status": "open",
+      "admissibleResolutions": [
+        "authorisation_attached",
+        "accepted_unauthorised"
+      ],
+      "visibleResolutionLabels": [
+        "قبول غير مفوَّض"
+      ],
+      "subjectRefKeys": [
+        "employment_contract_id",
+        "entry_date"
+      ],
+      "evidenceKeys": [
+        "attendance_record_id",
+        "authorised_seconds",
+        "authorization_id",
+        "policy",
+        "policy_note",
+        "unauthorised_seconds"
+      ]
+    }
+  ]
+}

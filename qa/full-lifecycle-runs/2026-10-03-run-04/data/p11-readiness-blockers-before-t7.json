@@ -1,0 +1,381 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "period": {
+    "month": "2026-07",
+    "scope": "QA Phosphate R04 Operations"
+  },
+  "actor": "U-104/payroll_accountant",
+  "readiness": {
+    "status": "مفتوح",
+    "blockers": [
+      {
+        "key": "unauthorised_overtime:department_head",
+        "text": "عمل إضافي غير مفوَّض— المالك: رئيس القسم— —43حل في T-7"
+      }
+    ],
+    "approvalBlockers": [],
+    "noChainSummaryText": null,
+    "paymentRun": "نسخة دفع مكتملة جاهزة للتجميد عند الاعتماد\n§2.17"
+  },
+  "proposal": null,
+  "stoppedAt": {
+    "type": "ProductError",
+    "kind": "API_NON_2XX",
+    "status": 409,
+    "message": "The POST request returned HTTP 409.",
+    "payload": {
+      "code": "BlockingItems",
+      "message_ar": "لا يمكن إقفال الفترة — 43 بنداً حاجباً مفتوحاً",
+      "message_en": "the period cannot close while 43 blocking item(s) are open",
+      "details": {
+        "items": [
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 05/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QWYP8SNVYK15PJW2G",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 06/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QHMHTQ3N9KAPFT6SR",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 07/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QZ5TB2C4JNNXHQPAD",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 08/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44Q1WVSSTNEQ08BJQSS",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 09/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QBYX9VSZAFCP6JCP2",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 10/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QSPXYJS2RJPCYTCR0",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 11/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44Q3NKFER7MWE0XDWGZ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 19/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QM3SF8FP0ZSMFF22X",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 20/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44Q1N3V36ZWWPJADER9",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 21/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QAS9QWSW4V637K6G5",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 22/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QZPM6AP9TFBFRYZER",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 23/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QXEZWH2C73CP9M86Y",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 24/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QXGRJHJ1C9WHFPCYQ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E01 · 88161 · 25/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE44QMAADC7XDTFE72DVW",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 01/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMDDYBCPDH87QQC0GQ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 02/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMXH6K895TQX0V5T38",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 03/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CM62JZWTJ3D3ZDA8Q2",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 05/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CM1C7B7XCP9R6ZDW92",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 12/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMM7K19Y7CQW8PVSKC",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 13/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CM8XDMWCTHRZ15FM5B",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 14/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMGP1AWADSQ22WYD4Y",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 15/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMM9876AXAG373RWN6",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 16/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CM1YJMGFGD11KMK77Y",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 17/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMHN6C6SQAW01VWZ4V",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 18/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMG5NAMQGB9590T1YR",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 26/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CM5AHB3END1RDHKPXF",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 27/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMRBSG21WK2GCZ5VHQ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 28/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMY6NJWFZGCTP73Q57",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 30/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CM1WT317TR44KGYMGG",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E02 · 88162 · 31/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE6CMGA2Y1GXJ0B1AJR3X",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 08/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9ABRBMR0JXJ7JJ7X902",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 12/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9ABECPQN3QKX28F2KHS",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 22/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9ABSBJ5A7H93CPDP0WY",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 23/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9ABA892TEKQ42SDPRND",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 24/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9ABTQAK2ST0D97FGZ9Z",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 25/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9ABXVC5NR0HX5M3H8FJ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E03 · 88163 · 26/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JE9AB0QXZ32MKYEQC07V2",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 12/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JEBE35GK4B08PZTYPRHJC",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 20/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JEBE3A9RTMAPZ9GSYK5KK",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 21/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JEBE31X4E5Y1T4Z15N9MB",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 24/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JEBE383QDJ43T79XF413S",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 25/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JEBE3DNYRWJ2FAJSDRGEZ",
+            "halt_reason": null
+          },
+          {
+            "kind": "unauthorised_overtime",
+            "owner_role": "department_head",
+            "owner_role_name_ar": "رئيس القسم",
+            "subject": "موظف اختبار QA-E04 · 88164 · 26/07/2026 · QA Phosphate R04 Operations",
+            "queue_item_id": "01M41JEBE38BVRPSVZTRMWDHYS",
+            "halt_reason": null
+          }
+        ]
+      },
+      "trace_id": "01M42RS39ZRZE09N3N0Q61WZ2T"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "database": "tajwal_qa_e2e_r04c",
+  "actor": "U-112/site_supervisor",
+  "date": "2026-07-04",
+  "result": {
+    "date": "2026-07-04",
+    "status": "open",
+    "rowCount": 1,
+    "signEnabled": true
+  },
+  "failure": null,
+  "screenshot": "/Users/montaser/projects/corex-customers/tajwal/qa/full-lifecycle-runs/2026-10-03-run-04/screenshots/r04c-t2-jul04-sheet-probe.png"
+}

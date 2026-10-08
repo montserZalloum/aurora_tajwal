@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_e2e_r04d",
+  "actor": "U-140/project_manager",
+  "action": "a17.createPersonDayAuthorization",
+  "result": "Harness/setup blocked before submission",
+  "failedAt": "tools/e2e/actions/a17.ts:24 selectText(a17-reason, 'تفويض إضافي تجريبي')",
+  "error": "page.waitForFunction timeout after 15000ms; no reason option matched",
+  "readback": "guarded SQL query found 0 reason_code rows with domain='overtime_authorization'",
+  "roleConstraint": "U-140 has attendance.ot_authorisation.manage but no audit.reason_code.create; only U-152/super_admin has audit.reason_code.create",
+  "authorizationSaved": false,
+  "source": "private-r03/attachments/QA-E03-OT-auth-2026-07-25.pdf is synthetic QA-only, QA-E03, 2026-07-25, 6.25 hours"
+}

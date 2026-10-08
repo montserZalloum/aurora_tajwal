@@ -1,0 +1,10 @@
+{
+  "screen": "P-7 visible settlement-component summary",
+  "role": "payroll_accountant",
+  "period": "2026-07",
+  "total_rows": 0,
+  "positive_rows": 0,
+  "negative_rows": 0,
+  "visible_rows": 0,
+  "source": "phosphate-p7-summary shared UI action smoke, 1/1 PASS"
+}

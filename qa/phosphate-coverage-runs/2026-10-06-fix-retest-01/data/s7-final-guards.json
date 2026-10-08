@@ -1,0 +1,32 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "HR",
+  "alias": "E40",
+  "typeCode": "SICK",
+  "emptyScheduleSave": {
+    "verdict": "refused",
+    "class": "harness",
+    "kind": "SELECTOR_NOT_FOUND",
+    "safeCause": ""
+  },
+  "createZeroType": {
+    "verdict": "refused",
+    "class": "product",
+    "kind": "API_NON_2XX",
+    "status": 422,
+    "code": "ValidationFailed",
+    "fixLink": "/admin/leave-types",
+    "message": "نوع الإجازة «اختبار إجازة غير مدفوعة صفرية» بلا شرائح إعداد — أضف شريحة في A-7 «أنواع الإجازات»؛ نسبة 0٪ الصريحة صالحة للإجازة غير المدفوعة"
+  },
+  "incompleteApproval": {
+    "requestCreated": true,
+    "verdict": "refused",
+    "class": "product",
+    "kind": "API_NON_2XX",
+    "status": 422,
+    "code": "ValidationFailed",
+    "fixLink": "/admin/leave-types",
+    "message": "نوع الإجازة «إجازة مرضية» بلا شرائح إعداد — أضف شريحة في A-7 «أنواع الإجازات»؛ نسبة 0٪ الصريحة صالحة للإجازة غير المدفوعة"
+  }
+}

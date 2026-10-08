@@ -1,0 +1,14 @@
+Pager usage is off.
+     database      |      payment_file_id       | channel | scope_ref | file_status | instruction_count | file_total_jod | generated_by |        transmitted_at         | sha256_length |   employee_alias   | settlement_status | settlement_payable_jod | instruction_status | instruction_amount_jod | payslip_status 
+-------------------+----------------------------+---------+-----------+-------------+-------------------+----------------+--------------+-------------------------------+---------------+--------------------+-------------------+------------------------+--------------------+------------------------+----------------
+ tajwal_qa_e2e_r04 | 01M42TRQ7EJ0Y0V77HB1Z1PD1A | cash    | 2026-07   | transmitted |                 4 |        4317.17 | U-104        | 2026-10-04 06:49:06.875169+00 |            64 | موظف اختبار QA-E01 | settled           |                 705.12 | normal             |                 705.12 | settled
+ tajwal_qa_e2e_r04 | 01M42TRQ7EJ0Y0V77HB1Z1PD1A | cash    | 2026-07   | transmitted |                 4 |        4317.17 | U-104        | 2026-10-04 06:49:06.875169+00 |            64 | موظف اختبار QA-E02 | settled           |                 861.28 | normal             |                 861.28 | settled
+ tajwal_qa_e2e_r04 | 01M42TRQ7EJ0Y0V77HB1Z1PD1A | cash    | 2026-07   | transmitted |                 4 |        4317.17 | U-104        | 2026-10-04 06:49:06.875169+00 |            64 | موظف اختبار QA-E03 | settled           |                1674.52 | normal             |                1674.52 | settled
+ tajwal_qa_e2e_r04 | 01M42TRQ7EJ0Y0V77HB1Z1PD1A | cash    | 2026-07   | transmitted |                 4 |        4317.17 | U-104        | 2026-10-04 06:49:06.875169+00 |            64 | موظف اختبار QA-E04 | settled           |                1076.25 | normal             |                1076.25 | settled
+(4 rows)
+
+      payment_file_id       | file_status | instruction_count | normal_instruction_count | attached_instruction_count | instruction_total_jod 
+----------------------------+-------------+-------------------+--------------------------+----------------------------+-----------------------
+ 01M42TRQ7EJ0Y0V77HB1Z1PD1A | transmitted |                 4 |                        4 |                          4 |               4317.17
+(1 row)
+

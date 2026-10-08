@@ -1,0 +1,31 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-152/admin",
+  "action": "a4.setPriceListRates",
+  "priceListCode": "QA-PHX-R04E-PL-01",
+  "billingTitle": "QA-PHX-R03-T1",
+  "grade": null,
+  "gradeLabel": "كل الدرجات",
+  "rates": {
+    "regular": "1.0000",
+    "overtime": "1.5000",
+    "currency": "JOD/hour"
+  },
+  "rateSource": "QA synthetic rates; retained source inventory contains no Phosphate billing tariff.",
+  "readback": [
+    {
+      "id": "01M458P6GJPYSCP0D5MP5KQCH2",
+      "title": "QA-PHX-R03-T1",
+      "gradeId": null,
+      "hourClass": "overtime",
+      "unitRate": "1.5000"
+    },
+    {
+      "id": "01M458P6GHF2W6FH9XSQ6REZG0",
+      "title": "QA-PHX-R03-T1",
+      "gradeId": null,
+      "hourClass": "regular",
+      "unitRate": "1.0000"
+    }
+  ]
+}

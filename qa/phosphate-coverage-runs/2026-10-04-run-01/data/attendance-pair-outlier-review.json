@@ -1,0 +1,487 @@
+{
+  "screen": "T-6 readPunchesForPersonDay shared action; U-140; names and event identifiers kept in memory",
+  "results": [
+    {
+      "alias": "E05",
+      "date": "2026-07-07",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 39,
+          "localTime": "06:04",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 38,
+          "localTime": "21:18",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-07",
+          "inTime": "06:04",
+          "outTime": "21:18",
+          "durationSeconds": 54840,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-20",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 21,
+          "localTime": "05:55",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 20,
+          "localTime": "21:36",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-20",
+          "inTime": "05:55",
+          "outTime": "21:36",
+          "durationSeconds": 56460,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 17,
+          "localTime": "05:44",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": false
+        }
+      ],
+      "pairRows": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-23",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 16,
+          "localTime": "06:00",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 15,
+          "localTime": "21:06",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-23",
+          "inTime": "06:00",
+          "outTime": "21:06",
+          "durationSeconds": 54360,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E05",
+      "date": "2026-07-25",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 12,
+          "localTime": "06:05",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 11,
+          "localTime": "20:45",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-25",
+          "inTime": "06:05",
+          "outTime": "20:45",
+          "durationSeconds": 52800,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 103,
+          "localTime": "18:30",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-06",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 98,
+          "localTime": "05:28",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 97,
+          "localTime": "19:31",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-06",
+          "inTime": "05:28",
+          "outTime": "19:31",
+          "durationSeconds": 50580,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-05",
+      "referenceHours": "6.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 149,
+          "localTime": "06:06",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 148,
+          "localTime": "18:00",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-05",
+          "inTime": "06:06",
+          "outTime": "18:00",
+          "durationSeconds": 42840,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-15",
+      "referenceHours": "17.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 138,
+          "localTime": "05:57",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 137,
+          "localTime": "18:20",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-15",
+          "inTime": "05:57",
+          "outTime": "18:20",
+          "durationSeconds": 44580,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-16",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 136,
+          "localTime": "01:14",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 135,
+          "localTime": "05:50",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 134,
+          "localTime": "06:00",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 133,
+          "localTime": "18:03",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-16",
+          "inTime": "01:14",
+          "outTime": "05:50",
+          "durationSeconds": 16560,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        },
+        {
+          "entryDate": "2026-07-16",
+          "inTime": "06:00",
+          "outTime": "18:03",
+          "durationSeconds": 43380,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-26",
+      "referenceHours": "8.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 120,
+          "localTime": "21:10",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 119,
+          "localTime": "22:52",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-26",
+          "inTime": "21:10",
+          "outTime": "22:52",
+          "durationSeconds": 6120,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-02",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 241,
+          "localTime": "17:55",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 240,
+          "localTime": "12:24",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-02",
+          "inTime": "17:55",
+          "outTime": "12:24",
+          "durationSeconds": 66540,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-27",
+      "referenceHours": "12.0000",
+      "rawRows": [
+        {
+          "sourceRowNo": 225,
+          "localTime": "18:00",
+          "state": "check_in",
+          "cleaning": "kept",
+          "paired": true
+        },
+        {
+          "sourceRowNo": 224,
+          "localTime": "08:43",
+          "state": "check_out",
+          "cleaning": "kept",
+          "paired": true
+        }
+      ],
+      "pairRows": [
+        {
+          "entryDate": "2026-07-27",
+          "inTime": "18:00",
+          "outTime": "08:43",
+          "durationSeconds": 52980,
+          "method": "state_machine",
+          "origin": null,
+          "held": false,
+          "superseded": false
+        }
+      ],
+      "repairModes": [
+        "اقتران بصمتين موجودتين",
+        "إكمال الخروج المفقود",
+        "إكمال الدخول المفقود"
+      ]
+    }
+  ]
+}

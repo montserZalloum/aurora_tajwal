@@ -1,0 +1,9 @@
+{
+  "alias": "E04",
+  "date": "2026-07-01",
+  "expectedHours": "11.0000",
+  "reasonCode": "RC-01",
+  "actionStatus": 200,
+  "alreadyReplaced": false,
+  "verified": true
+}

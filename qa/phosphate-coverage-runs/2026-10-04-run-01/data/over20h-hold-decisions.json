@@ -1,0 +1,129 @@
+{
+  "screen": "T-7",
+  "actorRole": "project_manager",
+  "decision": "acknowledged only after verified T-6 source correction",
+  "reviewedItemCount": 10,
+  "decisions": [
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-02",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "22.3000",
+      "correctedPairHours": "10.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-03",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "20.4333",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-09",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "23.5833",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-10",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "23.6167",
+      "correctedPairHours": "8.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-20",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "23.8167",
+      "correctedPairHours": "8.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-22",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "24.9500",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-23",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "22.3667",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-25",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "20.0500",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-28",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "24.2500",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    },
+    {
+      "alias": "E04",
+      "cases": [
+        "C20"
+      ],
+      "date": "2026-07-30",
+      "kind": "over_20h_span",
+      "status": "resolved_acknowledged",
+      "sourcePairHours": "25.8667",
+      "correctedPairHours": "11.0000",
+      "correctionReason": "RC-01 on T-6 replacement; original punches preserved as evidence"
+    }
+  ],
+  "source": "shared T-7 list/open/resolve actions; read-only alias/date join; internal row keys used only in memory"
+}

@@ -1,0 +1,154 @@
+{
+  "screen": "T-2 → T-16 → C-1",
+  "departmentCode": "PHOSPHATE",
+  "sheets": [
+    {
+      "date": "2026-07-05",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-16",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-18",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-19",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "departmentCode": "PHOSPHATE",
+      "status": "done",
+      "siteSupervisorResubmission": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "departmentHeadApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "hrApproval": {
+        "status": "done",
+        "httpStatus": 200
+      },
+      "clientRepresentativeApproval": {
+        "status": "done",
+        "httpStatus": 200
+      }
+    }
+  ],
+  "source": "Seven department/day sheets listed as returned by the guarded P-2 UI blocker; re-submitted and re-approved only through shared screen actions."
+}

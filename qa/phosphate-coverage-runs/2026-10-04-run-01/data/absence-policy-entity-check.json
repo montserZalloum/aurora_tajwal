@@ -1,0 +1,123 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "screen": "A-9 visible rule-set list via UI; read-only SQL counts effective PH-001 contracts by legal entity and reads rule-set policy metadata without IDs",
+  "visibleRuleSetRows": 5,
+  "entityContracts": [
+    {
+      "legalEntityCode": "TAJWAL",
+      "phosphateContractCount": 11
+    }
+  ],
+  "ruleSets": [
+    {
+      "legalEntityCode": "TAJWAL",
+      "name": "Tajwal — system rule set v1",
+      "ruleSetKind": "system",
+      "status": "active",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "ruleCount": 29,
+      "absencePolicies": [
+        {
+          "enabled": "true",
+          "incompleteDay": "pending",
+          "scopeLevel": 0,
+          "priority": 0,
+          "templateCode": "default",
+          "archived": false,
+          "targetingShape": "{\"all\": [{\"op\": \"eq\", \"attr\": \"legal_entity\", \"value\": \"TAJWAL\"}]}",
+          "targetedSiteCodes": [],
+          "targetedLegalEntityCodes": []
+        }
+      ]
+    },
+    {
+      "legalEntityCode": "TAJWAL",
+      "name": "Site profile — PHOSPHATE",
+      "ruleSetKind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "ruleCount": 26,
+      "absencePolicies": [
+        {
+          "enabled": "true",
+          "incompleteDay": "pending",
+          "scopeLevel": 3,
+          "priority": 0,
+          "templateCode": "default",
+          "archived": false,
+          "targetingShape": "{\"all\": [{\"op\": \"not_in\", \"attr\": \"site\", \"value\": [\"$PROFILE\"]}]}",
+          "targetedSiteCodes": [],
+          "targetedLegalEntityCodes": []
+        }
+      ]
+    },
+    {
+      "legalEntityCode": "TAJWAL",
+      "name": "Site profile — SHUTDOWN",
+      "ruleSetKind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "ruleCount": 26,
+      "absencePolicies": [
+        {
+          "enabled": "true",
+          "incompleteDay": "pending",
+          "scopeLevel": 3,
+          "priority": 0,
+          "templateCode": "default",
+          "archived": false,
+          "targetingShape": "{\"all\": [{\"op\": \"not_in\", \"attr\": \"site\", \"value\": [\"$PROFILE\"]}]}",
+          "targetedSiteCodes": [],
+          "targetedLegalEntityCodes": []
+        }
+      ]
+    },
+    {
+      "legalEntityCode": "TAJWAL",
+      "name": "Site profile — GOLDEN",
+      "ruleSetKind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "ruleCount": 26,
+      "absencePolicies": [
+        {
+          "enabled": "true",
+          "incompleteDay": "pending",
+          "scopeLevel": 3,
+          "priority": 0,
+          "templateCode": "default",
+          "archived": false,
+          "targetingShape": "{\"all\": [{\"op\": \"not_in\", \"attr\": \"site\", \"value\": [\"$PROFILE\"]}]}",
+          "targetedSiteCodes": [],
+          "targetedLegalEntityCodes": []
+        }
+      ]
+    },
+    {
+      "legalEntityCode": "TAJWAL",
+      "name": "Site profile — MAINT",
+      "ruleSetKind": "site_profile",
+      "status": "draft",
+      "effectiveFrom": null,
+      "effectiveTo": null,
+      "ruleCount": 26,
+      "absencePolicies": [
+        {
+          "enabled": "true",
+          "incompleteDay": "pending",
+          "scopeLevel": 3,
+          "priority": 0,
+          "templateCode": "default",
+          "archived": false,
+          "targetingShape": "{\"all\": [{\"op\": \"not_in\", \"attr\": \"site\", \"value\": [\"$PROFILE\"]}]}",
+          "targetedSiteCodes": [],
+          "targetedLegalEntityCodes": []
+        }
+      ]
+    }
+  ]
+}

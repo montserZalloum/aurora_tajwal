@@ -1,0 +1,39 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "actor": "U-112/site_supervisor",
+  "key": {
+    "date": "2026-07-04",
+    "site": "QA Phosphate R04 Site",
+    "department": "QA Phosphate R04 Operations"
+  },
+  "route": [
+    "مدير المشروع"
+  ],
+  "nextRequiredOwner": "ممثل العميل",
+  "response": {
+    "id": "01M43ASDN2Y8JFVEY6YXABXKDD",
+    "legal_entity_id": "00000000000000000000000000",
+    "site_id": "01M41FVHEA60H1WKWB174C2E6Z",
+    "department_id": "01M41FVJAX6EAYBSG7H9FE4M6P",
+    "sheet_date": "2026-07-04",
+    "template_id": null,
+    "status": "supervisor_signed",
+    "supervisor_signed_by": "bd8c445f67c908a3a050612b93",
+    "supervisor_signed_at": "2026-10-04T11:29:05.170Z",
+    "client_signed_by": null,
+    "client_signed_at": null,
+    "document_key": null,
+    "note": null,
+    "created_at": "2026-10-04T11:29:04.674Z",
+    "updated_at": "2026-10-04T11:29:05.169Z"
+  },
+  "readback": {
+    "database": "tajwal_qa_e2e_r04b",
+    "sheetId": "01M43ASDN2Y8JFVEY6YXABXKDD",
+    "sheetStatus": "supervisor_signed",
+    "instanceState": "at_station",
+    "currentStation": "project_manager",
+    "actionCount": 1,
+    "completedAt": null
+  }
+}

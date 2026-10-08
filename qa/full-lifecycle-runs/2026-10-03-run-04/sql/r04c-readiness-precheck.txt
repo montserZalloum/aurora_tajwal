@@ -1,0 +1,65 @@
+evidence|value
+db|tajwal_qa_e2e_r04c
+(1 row)
+evidence|value
+table|attendance_import_preview
+table|attendance_import_template
+table|attendance_import_template_version
+table|attendance_record
+table|day_classification
+table|device
+table|device_alert
+table|device_alert_rule
+table|device_pull
+table|import_batch
+table|person_day_classification
+table|punch_event
+table|punch_event_2025_10
+table|punch_event_2025_11
+table|punch_event_2025_12
+table|punch_event_2026_01
+table|punch_event_2026_02
+table|punch_event_2026_03
+table|punch_event_2026_04
+table|punch_event_2026_05
+table|punch_event_2026_06
+table|punch_event_2026_07
+table|punch_event_2026_08
+table|punch_event_2026_09
+table|punch_event_2026_10
+table|punch_event_2026_11
+table|punch_event_2026_12
+table|punch_event_2027_01
+table|punch_event_2027_02
+table|punch_event_2027_03
+table|punch_event_2027_04
+table|punch_event_2027_05
+table|punch_event_2027_06
+table|punch_event_2027_07
+table|punch_event_2027_08
+table|punch_event_2027_09
+table|punch_event_2027_10
+table|punch_event_default
+table|punch_pair
+table|sync_device_client
+table|timesheet_import
+table|timesheet_import_row
+(42 rows)
+evidence|table_name|n
+counts|attendance_record|5711
+counts|import_batch|13
+counts|punch_event|9268
+counts|punch_pair|5711
+(4 rows)
+evidence|name_ar|effective_from|site_id|code|name_en|name_ar
+site|موظف اختبار QA-E01|2026-01-01|01M41E2351K355447ZK1WQZQP9|QA-PHX-R03-S1|QA Phosphate R03 Site|QA Phosphate R03 Site
+site|موظف اختبار QA-E01|2026-07-01|01M41FVHEA60H1WKWB174C2E6Z|QA-PHX-R04-S1|QA Phosphate R04 Site|QA Phosphate R04 Site
+site|موظف اختبار QA-E02|2026-01-01|01M41E2351K355447ZK1WQZQP9|QA-PHX-R03-S1|QA Phosphate R03 Site|QA Phosphate R03 Site
+site|موظف اختبار QA-E02|2026-07-01|01M41FVHEA60H1WKWB174C2E6Z|QA-PHX-R04-S1|QA Phosphate R04 Site|QA Phosphate R04 Site
+site|موظف اختبار QA-E03|2026-01-01|01M41E2351K355447ZK1WQZQP9|QA-PHX-R03-S1|QA Phosphate R03 Site|QA Phosphate R03 Site
+site|موظف اختبار QA-E03|2026-07-01|01M41FVHEA60H1WKWB174C2E6Z|QA-PHX-R04-S1|QA Phosphate R04 Site|QA Phosphate R04 Site
+site|موظف اختبار QA-E04|2026-01-01|01M41E2351K355447ZK1WQZQP9|QA-PHX-R03-S1|QA Phosphate R03 Site|QA Phosphate R03 Site
+site|موظف اختبار QA-E04|2026-07-01|01M41FVHEA60H1WKWB174C2E6Z|QA-PHX-R04-S1|QA Phosphate R04 Site|QA Phosphate R04 Site
+(8 rows)
+evidence|year_month|status|closed_at|dept
+(0 rows)

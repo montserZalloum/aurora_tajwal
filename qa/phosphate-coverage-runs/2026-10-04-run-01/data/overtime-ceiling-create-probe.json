@@ -1,0 +1,19 @@
+{
+  "screen": "A-17 create person-day authorization via shared UI action",
+  "alias": "E04",
+  "date": "2026-07-01",
+  "hoursCeiling": "3.0000",
+  "actorRole": "project_manager",
+  "status": "refused",
+  "errorKind": "API_NON_2XX",
+  "httpStatus": 422,
+  "payloadCode": "ValidationFailed",
+  "message": "فشل التحقق من صحة الطلب",
+  "fieldErrors": [
+    {
+      "path": "hours_ceiling",
+      "code": "invalid_format",
+      "message": "فشل التحقق من صحة الحقل"
+    }
+  ]
+}

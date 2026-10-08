@@ -1,0 +1,60 @@
+{
+  "screen": "P-4 openPayslip UI action; run-specific tab-count audit",
+  "rows": [
+    {
+      "alias": "E04",
+      "visible_contract_tabs": 1,
+      "has_sibling_contract": false
+    },
+    {
+      "alias": "E05",
+      "visible_contract_tabs": 2,
+      "has_sibling_contract": true
+    },
+    {
+      "alias": "E12",
+      "visible_contract_tabs": 2,
+      "has_sibling_contract": true
+    },
+    {
+      "alias": "E16",
+      "visible_contract_tabs": 2,
+      "has_sibling_contract": true
+    },
+    {
+      "alias": "E18",
+      "visible_contract_tabs": 1,
+      "has_sibling_contract": false
+    },
+    {
+      "alias": "E20",
+      "visible_contract_tabs": 1,
+      "has_sibling_contract": false
+    },
+    {
+      "alias": "E25",
+      "visible_contract_tabs": 1,
+      "has_sibling_contract": false
+    },
+    {
+      "alias": "E27",
+      "visible_contract_tabs": 2,
+      "has_sibling_contract": true
+    },
+    {
+      "alias": "E37",
+      "visible_contract_tabs": 2,
+      "has_sibling_contract": true
+    },
+    {
+      "alias": "E39",
+      "visible_contract_tabs": 1,
+      "has_sibling_contract": false
+    },
+    {
+      "alias": "E40",
+      "visible_contract_tabs": 2,
+      "has_sibling_contract": true
+    }
+  ]
+}

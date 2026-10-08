@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/admin/A18ExternalUsers.tsx, app/src/ui/InvitationLinkModal.tsx, app/src/pages/AcceptInvitation.tsx, app/src/api/auth.ts, app/src/pages/portal/ClientApprovalPage.tsx, app/src/pages/Login.tsx -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>دعوة ممثل العميل · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="05">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 05</span><h1>دعوة ممثل العميل</h1><p class="goal">أنشئ حساباً خارجياً لوادي النور وفعّله من رابط الدعوة.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-152 — مدير النظام؛ ثم gp.rep — ممثل العميل</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «المستخدمون الخارجيون والتفويضات»<small>الإدارة والإعدادات ← الوصول والحوكمة ← «المستخدمون الخارجيون والتفويضات»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 05 — الوصول والاعتماد. ادخل بحساب U-152 — مدير النظام؛ ثم gp.rep — ممثل العميل.</p><p>افتح شاشة «المستخدمون الخارجيون والتفويضات»: الإدارة والإعدادات ← الوصول والحوكمة. بعد الدعوة، بدّل إلى حساب gp.rep — ممثل وادي النور من صفحة الدخول لتفعيل الحساب.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> هاي الشاشة لإضافة ممثل عميل ودعوته.</li><li><b>ليش دخلنا عليها؟</b> دخلنا لنربط حساب الممثل بعميل وادي النور.</li><li><b>شو رح نعمل فيها؟</b> أنشئ الدعوة وانسخ الرابط، وبعد التفعيل ادخل بالنطاق الخارجي.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> الناتج حساب gp.rep مربوط بالعميل، جاهز للمحطة الأخيرة.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>العميل هو نطاق الدعوة؛ اسم الشخص والحساب يوضحوا مين رح يعتمد كشوفه.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>ممثل العميل هو المحطة الأخيرة في سلسلة اعتماد كشوف القسم. الدعوة تربط حسابه بعميل وادي النور.</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>جهّز اسم العرض والبريد الظاهرين بجدول القيم. الرابط لمرة واحدة وينتهي بعد 72 ساعة؛ انسخه للمستخدم وقت التدريب.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>اسم العرض</th><td>ممثل وادي النور</td></tr><tr><th>البريد</th><td>gp.rep@wadi-nour.example</td></tr><tr><th>اسم الدخول</th><td>gp.rep</td></tr><tr><th>صلاحية الرابط</th><td>72 ساعة؛ يستخدم مرة واحدة</td></tr><tr><th>القسم المتوقع في البوابة</th><td>قسم التشغيل التدريبي</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>بحساب U-152 اضغط <strong class="ui" data-source="app/src/pages/admin/A18ExternalUsers.tsx">دعوة ممثل جديد</strong>. هاي هي ضغطة فتح النموذج؛ عنوان النافذة «دعوة ممثل عميل جديد».</li><li>اكتب الاسم والبريد، واختَر شركة أفق الوادي للتدريب في <strong class="ui" data-source="app/src/pages/admin/A18ExternalUsers.tsx">العميل</strong>. اسم الحساب gp.rep بيتولد من الجزء اللي قبل @.</li><li>اضغط <strong class="ui" data-source="app/src/pages/admin/A18ExternalUsers.tsx">إرسال الدعوة</strong>. انسخ الرابط من النافذة بزر <strong class="ui" data-source="app/src/ui/InvitationLinkModal.tsx">نسخ</strong> وسلّمه محلياً للمتدرب.</li><li>افتح الرابط خلال 72 ساعة. اكتب كلمة مرور من 12 حرفاً على الأقل في <strong class="ui" data-source="app/src/pages/AcceptInvitation.tsx">كلمة المرور الجديدة</strong> وأعدها في <strong class="ui" data-source="app/src/pages/AcceptInvitation.tsx">تأكيد كلمة المرور</strong>, ثم اضغط <strong class="ui" data-source="app/src/pages/AcceptInvitation.tsx">تفعيل الحساب</strong>.</li><li>سجّل خروج. في صفحة الدخول اختَر <strong class="ui" data-source="app/src/pages/Login.tsx">النطاق</strong> = <strong class="ui" data-source="app/src/api/auth.ts">ممثل عميل</strong> أولاً، ثم أدخل gp.rep وكلمة المرور الجديدة واضغط <strong class="ui" data-source="app/src/pages/Login.tsx">دخول</strong>.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>صف شاشة «المستخدمون الخارجيون والتفويضات» يعرض اسم العرض «ممثل وادي النور» واسم العميل «شركة أفق الوادي للتدريب» في عمود <strong class="ui" data-source="app/src/pages/admin/A18ExternalUsers.tsx">الممثل</strong>، وgp.rep في <strong class="ui" data-source="app/src/pages/admin/A18ExternalUsers.tsx">الحساب</strong>، والحالة «مدعو» ثم «نشط».</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>الدعوة بتجهز حساب المحطة الأخيرة وتربطه تلقائياً بعميل وادي النور.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>ما تعتمد على حساب U-171؛ اختَر اسم النطاق قبل اسم الحساب، والرابط يظل صالحاً 72 ساعة.</p></section>
+  
+  <section class="q next"><h2>التالي</h2><p>الدرس 06: أنواع الشفتات.</p></section>
+</main>
+</body></html>

@@ -1,0 +1,13 @@
+{
+  "status": "blocked",
+  "errorKind": "API_NON_2XX",
+  "httpStatus": 500,
+  "responseKeys": [
+    "code",
+    "details",
+    "message_ar",
+    "message_en",
+    "trace_id"
+  ],
+  "responseCode": null
+}

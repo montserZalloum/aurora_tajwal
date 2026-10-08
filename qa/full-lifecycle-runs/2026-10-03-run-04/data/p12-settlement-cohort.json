@@ -1,0 +1,40 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "actor": "U-104/payroll_accountant",
+  "period": "2026-07",
+  "settlements": [
+    {
+      "alias": "QA-E01",
+      "settlement": {},
+      "instruction": {},
+      "instructionResponseKeys": [
+        "settlement"
+      ]
+    },
+    {
+      "alias": "QA-E02",
+      "settlement": {},
+      "instruction": {},
+      "instructionResponseKeys": [
+        "settlement"
+      ]
+    },
+    {
+      "alias": "QA-E03",
+      "settlement": {},
+      "instruction": {},
+      "instructionResponseKeys": [
+        "settlement"
+      ]
+    },
+    {
+      "alias": "QA-E04",
+      "settlement": {},
+      "instruction": {},
+      "instructionResponseKeys": [
+        "settlement"
+      ]
+    }
+  ],
+  "stoppedAt": null
+}

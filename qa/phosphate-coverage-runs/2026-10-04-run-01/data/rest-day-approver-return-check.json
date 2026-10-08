@@ -1,0 +1,361 @@
+{
+  "screen": "T-16",
+  "source": "read-only inbox checks with shared t16.readInbox; only alias/date/role/state/station persisted",
+  "distinctDepartmentDateSheets": [
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "departmentCode": "PHOSPHATE"
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "departmentCode": "PHOSPHATE"
+    }
+  ],
+  "owningActors": [
+    "site_supervisor_preparer",
+    "department_head",
+    "hr"
+  ],
+  "reads": [
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-03",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-06",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-07",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-10",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-17",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-20",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-21",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-24",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-28",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-29",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-30",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "role": "site_supervisor_preparer",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "role": "department_head",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-31",
+      "role": "hr",
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "matchingRows": []
+    }
+  ]
+}

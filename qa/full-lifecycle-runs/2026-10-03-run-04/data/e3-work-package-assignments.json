@@ -1,0 +1,114 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "requestedOwner": "U-133/hr (blocked: org.work_package.read returns 403)",
+  "performingOwner": "U-140/project_manager",
+  "workPackage": {
+    "id": "01M439P49WF4DMJB24VCFWPHSX",
+    "name": "QA Phosphate July Work Package R04B",
+    "status": "active",
+    "validFrom": "2026-07-01",
+    "validTo": "2026-08-01",
+    "commercialContractId": "01M439N54X4V7DCWE9351SF389",
+    "commercialContractCode": "CNT-2025-204",
+    "commercialValidFrom": "2026-07-01",
+    "priceListCode": "QA-PHX-R04-PL-01"
+  },
+  "assignments": [
+    {
+      "alias": "QA-E01",
+      "actor": "U-140/project_manager",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "status": 201,
+      "tableReadbackRows": 1,
+      "readback": {
+        "database": "tajwal_qa_e2e_r04b",
+        "alias": "QA-E01",
+        "id": "01M439QCS2CXVSPMGZXCPTZF93",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M439P49WF4DMJB24VCFWPHSX",
+        "workPackage": "QA Phosphate July Work Package R04B",
+        "workPackageStatus": "active",
+        "commercialContractCode": "CNT-2025-204",
+        "commercialValidFrom": "2026-07-01",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "payRate": 763,
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E02",
+      "actor": "U-140/project_manager",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "status": 201,
+      "tableReadbackRows": 1,
+      "readback": {
+        "database": "tajwal_qa_e2e_r04b",
+        "alias": "QA-E02",
+        "id": "01M439QE8DFK4NW0YCBNPABSBB",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M439P49WF4DMJB24VCFWPHSX",
+        "workPackage": "QA Phosphate July Work Package R04B",
+        "workPackageStatus": "active",
+        "commercialContractCode": "CNT-2025-204",
+        "commercialValidFrom": "2026-07-01",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "payRate": 1010,
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "actor": "U-140/project_manager",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "status": 201,
+      "tableReadbackRows": 1,
+      "readback": {
+        "database": "tajwal_qa_e2e_r04b",
+        "alias": "QA-E03",
+        "id": "01M439QFQ6MGNBGT808FEBMP6M",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M439P49WF4DMJB24VCFWPHSX",
+        "workPackage": "QA Phosphate July Work Package R04B",
+        "workPackageStatus": "active",
+        "commercialContractCode": "CNT-2025-204",
+        "commercialValidFrom": "2026-07-01",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "payRate": 1391.1,
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E04",
+      "actor": "U-140/project_manager",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "status": 201,
+      "tableReadbackRows": 1,
+      "readback": {
+        "database": "tajwal_qa_e2e_r04b",
+        "alias": "QA-E04",
+        "id": "01M439QH62GBFS5KHJBGWSQR46",
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M439P49WF4DMJB24VCFWPHSX",
+        "workPackage": "QA Phosphate July Work Package R04B",
+        "workPackageStatus": "active",
+        "commercialContractCode": "CNT-2025-204",
+        "commercialValidFrom": "2026-07-01",
+        "priceListCode": "QA-PHX-R04-PL-01",
+        "payRate": 1194.2,
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    }
+  ]
+}

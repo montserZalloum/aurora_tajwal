@@ -1,0 +1,9 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_b",
+  "actorRole": "payroll_accountant",
+  "screen": "P-12",
+  "instructionCount": 11,
+  "settlementCreated": 11,
+  "allPeopleProcessed": true
+}

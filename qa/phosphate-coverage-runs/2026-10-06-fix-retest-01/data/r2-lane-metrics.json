@@ -1,0 +1,23 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "lane": "/Users/montaser/projects/corex-customers/tajwal-qa-work/lanes-pf/qa/out-r2",
+  "model": "gpt-6-luna/high (instructed)",
+  "wallMinutes": "unavailable (no result.json)",
+  "shellCommands": 191,
+  "failedCommands": 40,
+  "scriptReruns": 20,
+  "runScriptFilesInFolder": 21,
+  "runSqlFiles": 0,
+  "selectorCallsInRunScripts": 0,
+  "sharedActionFilesTouched": 1,
+  "sharedActionsUsed": 29,
+  "evidence": {
+    "screenshots": 0,
+    "traces": 0,
+    "dataFiles": 17
+  },
+  "businessCases": 4,
+  "commandsPerCase": 48,
+  "classification": "1 product failure (S1); 1 environment/setup block (S2); S3 setup, S6, S8 pass; no harness-classified outcome.",
+  "limitations": "Command failure count is process-level and includes scenario retries/probe failures; it is not a count of failed business cases. Artifact count uses R2-tagged files and R2 checkpoints."
+}

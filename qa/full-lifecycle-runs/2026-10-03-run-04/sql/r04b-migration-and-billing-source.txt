@@ -1,0 +1,109 @@
+      database      
+--------------------
+ tajwal_qa_e2e_r04b
+(1 row)
+
+     table_name      |            column_name            |        data_type         
+---------------------+-----------------------------------+--------------------------
+ client              | id                                | text
+ client              | legal_entity_id                   | text
+ client              | code                              | text
+ client              | name_ar                           | text
+ client              | name_en                           | text
+ client              | tags                              | ARRAY
+ client              | status                            | text
+ client              | archived_at                       | timestamp with time zone
+ client              | created_by                        | text
+ client              | created_at                        | timestamp with time zone
+ commercial_contract | id                                | text
+ commercial_contract | legal_entity_id                   | text
+ commercial_contract | client_id                         | text
+ commercial_contract | code                              | text
+ commercial_contract | valid_from                        | date
+ commercial_contract | valid_to                          | date
+ commercial_contract | price_list_id                     | text
+ commercial_contract | invoice_template_id               | text
+ commercial_contract | holiday_recognition_policy_id     | text
+ commercial_contract | special_month_billing_face        | text
+ commercial_contract | billable_default                  | boolean
+ commercial_contract | supersedes_commercial_contract_id | text
+ commercial_contract | quotation_id                      | text
+ commercial_contract | correction_policy                 | text
+ commercial_contract | status                            | text
+ commercial_contract | created_by                        | text
+ commercial_contract | created_at                        | timestamp with time zone
+ commercial_contract | external_reverify_days            | integer
+ commercial_contract | special_period_billing_face       | text
+ commercial_contract | bills_rest_pay                    | boolean
+ commercial_contract | billing_class_multipliers         | jsonb
+ commercial_contract | cost_basis                        | text
+ commercial_contract | tax_rate                          | numeric
+ commercial_contract | currency                          | text
+ commercial_contract | billing_invoice_basis             | text
+ commercial_contract | billing_terms_unconfirmed         | boolean
+ employment_contract | id                                | text
+ employment_contract | legal_entity_id                   | text
+ employment_contract | person_id                         | text
+ employment_contract | site_id                           | text
+ employment_contract | department_id                     | text
+ employment_contract | work_package_id                   | text
+ employment_contract | job_title_id                      | text
+ employment_contract | grade_id                          | text
+ employment_contract | contract_type_id                  | text
+ employment_contract | attendance_type                   | text
+ employment_contract | effective_from                    | date
+ employment_contract | effective_to                      | date
+ employment_contract | pay_rate_kind                     | text
+ employment_contract | pay_rate                          | numeric
+ employment_contract | billing_title_id                  | text
+ employment_contract | billing_rate                      | numeric
+ employment_contract | overtime_eligible                 | boolean
+ employment_contract | is_primary                        | boolean
+ employment_contract | pay_model_override_id             | text
+ employment_contract | device_work_code                  | text
+ employment_contract | supersedes_contract_id            | text
+ employment_contract | status                            | text
+ employment_contract | closed_reason_code_id             | text
+ employment_contract | created_by                        | text
+ employment_contract | created_at                        | timestamp with time zone
+ price_list          | id                                | text
+ price_list          | legal_entity_id                   | text
+ price_list          | commercial_contract_id            | text
+ price_list          | code                              | text
+ price_list          | valid_from                        | date
+ price_list          | valid_to                          | date
+ price_list          | status                            | text
+ price_list          | cloned_from_id                    | text
+ price_list          | created_by                        | text
+ price_list          | created_at                        | timestamp with time zone
+ price_list          | name_ar                           | text
+ price_list_item     | price_list_id                     | text
+ price_list_item     | billing_title_id                  | text
+ price_list_item     | grade_id                          | text
+ price_list_item     | hour_class                        | text
+ price_list_item     | unit_rate                         | numeric
+ price_list_item     | uom                               | text
+ price_list_item     | id                                | text
+ price_list_item     | archived_at                       | timestamp with time zone
+ price_list_item     | created_at                        | timestamp with time zone
+ price_list_item     | person_id                         | text
+ price_list_item     | unconfirmed                       | boolean
+ schema_migration    | version                           | text
+ schema_migration    | name                              | text
+ schema_migration    | checksum                          | text
+ schema_migration    | applied_at                        | timestamp with time zone
+ schema_migration    | duration_ms                       | integer
+ work_package        | id                                | text
+ work_package        | legal_entity_id                   | text
+ work_package        | client_id                         | text
+ work_package        | commercial_contract_id            | text
+ work_package        | po_number                         | text
+ work_package        | name                              | text
+ work_package        | valid_from                        | date
+ work_package        | valid_to                          | date
+ work_package        | status                            | text
+ work_package        | budget                            | numeric
+ work_package        | created_by                        | text
+ work_package        | created_at                        | timestamp with time zone
+(100 rows)
+

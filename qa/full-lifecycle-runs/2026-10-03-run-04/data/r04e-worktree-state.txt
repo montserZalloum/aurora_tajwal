@@ -1,0 +1,7 @@
+Command: rtk proxy git rev-parse HEAD
+d9217596e8b57b4fa50ecba1ff53ffb41227e3c3
+
+Command: rtk proxy git status --short --branch
+## issues/r04-actions-2
+
+The worktree was clean; the Delta 6 QA run made no worktree edits or Git writes.

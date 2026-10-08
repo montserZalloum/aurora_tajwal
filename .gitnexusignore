@@ -1,2 +1,5 @@
 # GitNexus reads only root ignore files; mirror nested build outputs here.
 app/dist-print/
+
+# QA run artefacts and throwaway lane scripts (6 Oct): churn broke incremental embeddings; the shared action library lives in tools/e2e/.
+qa/

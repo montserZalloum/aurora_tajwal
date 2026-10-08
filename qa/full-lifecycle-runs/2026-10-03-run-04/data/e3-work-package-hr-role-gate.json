@@ -1,0 +1,27 @@
+{
+  "actor": "U-133/hr",
+  "expectedPermission": "org.work_package.read",
+  "observed": {
+    "createRead": {
+      "status": 403,
+      "code": "PermissionDenied",
+      "message": null,
+      "messageAr": "ليست لديك صلاحية لهذا الإجراء",
+      "rowCount": null
+    },
+    "createOptions": [
+      "بدون حزمة عمل"
+    ],
+    "successorRead": {
+      "status": 403,
+      "code": "PermissionDenied",
+      "message": null,
+      "messageAr": "ليست لديك صلاحية لهذا الإجراء",
+      "rowCount": null
+    },
+    "successorOptions": [
+      "بدون حزمة عمل",
+      "QA Phosphate July Work Package R04B · شركة مناجم الفوسفات الأردنية · CNT-2025-204 (الحالية — غير متاحة للاختيار الجديد)"
+    ]
+  }
+}

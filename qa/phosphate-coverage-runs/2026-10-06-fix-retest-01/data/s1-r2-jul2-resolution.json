@@ -1,0 +1,71 @@
+{
+  "buildCommit": "856c5c9a234779cbc2426bc833e1d1c2abe7642d",
+  "database": "tajwal_qa_pfr2_a",
+  "scenario": "S1 Jul 2 blocker resolution",
+  "actors": {
+    "preparer": "U-121",
+    "reviewer": "U-140"
+  },
+  "resolverLinksOpened": 4,
+  "uniqueResolverCount": 4,
+  "resolutions": [
+    {
+      "alias": "E04",
+      "day": "2026-07-02",
+      "problem": "over_20h_span",
+      "screen": "T-6",
+      "status": "active corrected pair confirmed by guarded readback; UI still returned superseded source row",
+      "correctedHours": "10.0000"
+    },
+    {
+      "alias": "E04",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "already-created",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": "2.00"
+    },
+    {
+      "alias": "E12",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": ""
+    },
+    {
+      "alias": "E37",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": ""
+    },
+    {
+      "alias": "E39",
+      "day": "2026-07-02",
+      "problem": "unauthorised_overtime",
+      "screen": "A-17",
+      "createdStatus": "201",
+      "attachedStatus": "queue-cleared-by-authorization",
+      "hoursCeiling": ""
+    }
+  ],
+  "after": {
+    "ready": false,
+    "signDisabled": true,
+    "signReason": "التوقيع متوقف: ١ قرارات حضور معلّقة",
+    "blockerCount": 1,
+    "remaining": [
+      {
+        "kind": "over_20h_span",
+        "alias": "E04",
+        "day": "2026-07-02",
+        "resolverLabel": "فحص البصمة والزوج"
+      }
+    ]
+  }
+}

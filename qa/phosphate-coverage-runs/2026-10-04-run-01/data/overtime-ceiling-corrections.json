@@ -1,0 +1,239 @@
+{
+  "screen": "A-17 person-day authorisations via shared actions; owning role U-140; source calc/expected.json daily overtime hours",
+  "reasonCode": "OT-01",
+  "expectedTargetCount": 29,
+  "outcomes": [
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-02",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-04",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-05",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-06",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-07",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-08",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-09",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-11",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-12",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-13",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-14",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-15",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-16",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-18",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-19",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-21",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-22",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-23",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-25",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-26",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-27",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-29",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-30",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "3.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-15",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "5.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-18",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "8.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-19",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "6.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-26",
+      "status": "authorized_reference_ceiling",
+      "hoursCeiling": "2.00",
+      "authorizerRole": "project_manager",
+      "reasonCode": "OT-01"
+    }
+  ]
+}

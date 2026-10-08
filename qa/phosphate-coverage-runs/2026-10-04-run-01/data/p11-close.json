@@ -1,0 +1,15 @@
+{
+  "period": "2026-07",
+  "scope": "PHOSPHATE",
+  "proposer_role": "payroll_accountant",
+  "approver_role": "project_manager",
+  "proposal": {
+    "status": "proposed",
+    "http_status": 200
+  },
+  "approval": {
+    "status": "closed",
+    "http_status": 200
+  },
+  "readback_status": "مقفل"
+}

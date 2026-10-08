@@ -1,0 +1,338 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "batch": "PHOS-JUL26-OPENING-01",
+  "asOf": "2026-07-01",
+  "sourceDocumentKey": "PHOS-JUL26-OPENING",
+  "controls": [
+    {
+      "key": "advances_outstanding_total",
+      "supplied": 1400,
+      "computed": 1400,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "advances_total",
+      "supplied": 3000,
+      "computed": 3000,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "advances_withheld_total",
+      "supplied": 1600,
+      "computed": 1600,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "hire_date_verified_count",
+      "supplied": 5,
+      "computed": 5,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "in_flight_transfer_count",
+      "supplied": 0,
+      "computed": 0,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "leave_liability_days:ANNUAL",
+      "supplied": 31.62,
+      "computed": 31.62,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "leave_liability_days:SICK",
+      "supplied": 31.93,
+      "computed": 31.93,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "open_review_item_count",
+      "supplied": 0,
+      "computed": 0,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "persons_in_batch_count",
+      "supplied": 5,
+      "computed": 5,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "ss_registered_wage_total",
+      "supplied": 0,
+      "computed": 0,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "suspense_held_total",
+      "supplied": 0,
+      "computed": 0,
+      "difference": 0,
+      "status": "match"
+    },
+    {
+      "key": "withheld_unvouchered_total",
+      "supplied": 0,
+      "computed": 0,
+      "difference": 0,
+      "status": "match"
+    }
+  ],
+  "plans": [
+    {
+      "alias": "E18",
+      "sourceRef": "PHOS-JUL26-E18-ANNUAL",
+      "status": "entered"
+    },
+    {
+      "alias": "E18",
+      "sourceRef": "PHOS-JUL26-E18-SICK",
+      "status": "entered"
+    },
+    {
+      "alias": "E20",
+      "sourceRef": "PHOS-JUL26-E20-ANNUAL",
+      "status": "entered"
+    },
+    {
+      "alias": "E20",
+      "sourceRef": "PHOS-JUL26-E20-SICK",
+      "status": "entered"
+    },
+    {
+      "alias": "E25",
+      "sourceRef": "PHOS-JUL26-E25-ANNUAL",
+      "status": "entered"
+    },
+    {
+      "alias": "E25",
+      "sourceRef": "PHOS-JUL26-E25-SICK",
+      "status": "entered"
+    },
+    {
+      "alias": "E39",
+      "sourceRef": "PHOS-JUL26-E39-ANNUAL",
+      "status": "entered"
+    },
+    {
+      "alias": "E39",
+      "sourceRef": "PHOS-JUL26-E39-SICK",
+      "status": "entered"
+    },
+    {
+      "alias": "E18",
+      "sourceRef": "PHOS-JUL26-E18-HIREDATE",
+      "status": "entered"
+    },
+    {
+      "alias": "E20",
+      "sourceRef": "PHOS-JUL26-E20-HIREDATE",
+      "status": "entered"
+    },
+    {
+      "alias": "E25",
+      "sourceRef": "PHOS-JUL26-E25-HIREDATE",
+      "status": "entered"
+    },
+    {
+      "alias": "E39",
+      "sourceRef": "PHOS-JUL26-E39-HIREDATE",
+      "status": "entered"
+    },
+    {
+      "alias": "E40",
+      "sourceRef": "PHOS-JUL26-E40-HIREDATE",
+      "status": "entered"
+    },
+    {
+      "alias": "E40",
+      "sourceRef": "PHOS-JUL26-E40-ADV-OPEN",
+      "status": "entered"
+    }
+  ],
+  "stages": [
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E18",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E18",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E20",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E20",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E25",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E25",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E39",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create leave opening balance",
+      "alias": "E39",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 create hire-date opening plan",
+      "alias": "E18",
+      "status": "done",
+      "httpStatus": 201
+    },
+    {
+      "stage": "E-9 create hire-date opening plan",
+      "alias": "E20",
+      "status": "done",
+      "httpStatus": 201
+    },
+    {
+      "stage": "E-9 create hire-date opening plan",
+      "alias": "E25",
+      "status": "done",
+      "httpStatus": 201
+    },
+    {
+      "stage": "E-9 create hire-date opening plan",
+      "alias": "E39",
+      "status": "done",
+      "httpStatus": 201
+    },
+    {
+      "stage": "E-9 create hire-date opening plan",
+      "alias": "E40",
+      "status": "done",
+      "httpStatus": 201
+    },
+    {
+      "stage": "E-9 edit advance installment schedule",
+      "alias": "E40",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E18",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E18",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E20",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E20",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E25",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E25",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E39",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E39",
+      "status": "reused"
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E18",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E20",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E25",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E39",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E40",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 independent plan verification",
+      "alias": "E40",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 supply control totals",
+      "status": "done",
+      "httpStatus": 200
+    },
+    {
+      "stage": "E-9 reconciliation",
+      "status": "done",
+      "httpStatus": 201
+    },
+    {
+      "stage": "E-9 post opening batch",
+      "status": "blocked",
+      "errorKind": "API_NON_2XX",
+      "httpStatus": 500
+    }
+  ],
+  "conventions": [
+    "annual leave hours/8 to days, rounded to two decimals; year anchor 2026-01-01",
+    "synthetic QA advance voucher reference; source voucher/date absent"
+  ]
+}

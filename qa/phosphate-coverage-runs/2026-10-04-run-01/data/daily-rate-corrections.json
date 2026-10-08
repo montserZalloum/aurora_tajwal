@@ -1,0 +1,92 @@
+{
+  "screen": "E-3 contract amendment via shared e3.amendContract action",
+  "actorRole": "hr",
+  "divisorHoursPerDay": 8,
+  "sourceRule": "R-DAILY-WAGE-MODEL / expected-table.md",
+  "dateConstraint": "The E-3 service rejects effective_from on or before the predecessor start. Earliest valid correction for these July 1 contracts is July 2; July 1 remains at the predecessor rate.",
+  "priorAttempt": {
+    "effectiveFrom": "2026-07-01",
+    "status": 422,
+    "code": "ValidationFailed"
+  },
+  "outcomes": [
+    {
+      "alias": "E05",
+      "status": "corrected_verified",
+      "httpStatus": 201,
+      "previousRate": "1170.0000",
+      "salary": "1170.0000",
+      "requiredHours": 228,
+      "newRate": "41.0526",
+      "effectiveFrom": "2026-07-02",
+      "memoDate": "2026-10-05",
+      "july01Treatment": "predecessor_rate_retained",
+      "formula": "salary / required_hours * 8"
+    },
+    {
+      "alias": "E12",
+      "status": "corrected_verified",
+      "httpStatus": 201,
+      "previousRate": "758.0000",
+      "salary": "758.0000",
+      "requiredHours": 324,
+      "newRate": "18.7160",
+      "effectiveFrom": "2026-07-02",
+      "memoDate": "2026-10-05",
+      "july01Treatment": "predecessor_rate_retained",
+      "formula": "salary / required_hours * 8"
+    },
+    {
+      "alias": "E16",
+      "status": "corrected_verified",
+      "httpStatus": 201,
+      "previousRate": "450.0000",
+      "salary": "450.0000",
+      "requiredHours": 324,
+      "newRate": "11.1111",
+      "effectiveFrom": "2026-07-02",
+      "memoDate": "2026-10-05",
+      "july01Treatment": "predecessor_rate_retained",
+      "formula": "salary / required_hours * 8"
+    },
+    {
+      "alias": "E27",
+      "status": "corrected_verified",
+      "httpStatus": 201,
+      "previousRate": "795.0000",
+      "salary": "795.0000",
+      "requiredHours": 324,
+      "newRate": "19.6296",
+      "effectiveFrom": "2026-07-02",
+      "memoDate": "2026-10-05",
+      "july01Treatment": "predecessor_rate_retained",
+      "formula": "salary / required_hours * 8"
+    },
+    {
+      "alias": "E37",
+      "status": "corrected_verified",
+      "httpStatus": 201,
+      "previousRate": "872.5000",
+      "salary": "872.5000",
+      "requiredHours": 264,
+      "newRate": "26.4394",
+      "effectiveFrom": "2026-07-02",
+      "memoDate": "2026-10-05",
+      "july01Treatment": "predecessor_rate_retained",
+      "formula": "salary / required_hours * 8"
+    },
+    {
+      "alias": "E40",
+      "status": "corrected_verified",
+      "httpStatus": 201,
+      "previousRate": "1131.0000",
+      "salary": "1131.0000",
+      "requiredHours": 248,
+      "newRate": "36.4839",
+      "effectiveFrom": "2026-07-02",
+      "memoDate": "2026-10-05",
+      "july01Treatment": "predecessor_rate_retained",
+      "formula": "salary / required_hours * 8"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+                            jsonb_pretty                             
+---------------------------------------------------------------------
+ {                                                                  +
+     "counts": {                                                    +
+         "site": 8,                                                 +
+         "client": 7,                                               +
+         "person": 261,                                             +
+         "payslip": 0,                                              +
+         "department": 33,                                          +
+         "punch_pair": 5711,                                        +
+         "settlement": 0,                                           +
+         "payroll_run": 0,                                          +
+         "punch_event": 9268,                                       +
+         "import_batch": 13,                                        +
+         "attendance_record": 5711,                                 +
+         "employment_contract": 286,                                +
+         "payment_instruction": 0                                   +
+     },                                                             +
+     "database": "tajwal_qa_e2e_r04",                               +
+     "seed_mode": "clean-install baseline; TAJWAL_SEED_SKIP_WALK=1",+
+     "captured_at_utc": "2026-10-03T17:23:50Z",                     +
+     "segment_invariants": {                                        +
+         "pairs_with_origin": 5711,                                 +
+         "attendance_with_pair_id": 5711,                           +
+         "attendance_times_unknown": 0,                             +
+         "accepted_suggestion_segments": 0,                         +
+         "unbacked_non_reattribution_records": 0                    +
+     },                                                             +
+     "segments_required_from": "2000-01-01",                        +
+     "run03_cohort_markers_before_configuration": {                 +
+         "site": 0,                                                 +
+         "client": 0,                                               +
+         "employees": 0,                                            +
+         "department": 0,                                           +
+         "cohort_attendance": 0,                                    +
+         "commercial_contract": 0                                   +
+     }                                                              +
+ }
+(1 row)
+

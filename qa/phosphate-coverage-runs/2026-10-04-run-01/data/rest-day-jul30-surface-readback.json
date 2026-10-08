@@ -1,0 +1,181 @@
+{
+  "date": "2026-07-30",
+  "departmentCode": "PHOSPHATE",
+  "cohortAlias": "E12",
+  "t2": {
+    "screen": "T-2",
+    "actorRole": "preparer",
+    "rowCount": 11,
+    "columns": [
+      "#",
+      "الرقم الموحد",
+      "اسم الموظف والمسمى التعاقدي",
+      "النمط",
+      "حالة اليوم",
+      "الساعات المعتمدة",
+      "المصدر",
+      "إجراء"
+    ],
+    "cohortAliasMatches": [
+      {
+        "alias": "E04",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E05",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E12",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E16",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E18",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E20",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E25",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E27",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E37",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E39",
+        "matchingRows": 1
+      },
+      {
+        "alias": "E40",
+        "matchingRows": 1
+      }
+    ],
+    "cohortRowCount": 1,
+    "dayStateMarkers": [
+      "خارج الروستر"
+    ],
+    "acceptControlCount": 1,
+    "acceptEnabled": false,
+    "sheetStateMarkers": [],
+    "signControlEnabled": false,
+    "signControlLabel": "",
+    "approvalStateMarkers": [
+      "مكتمل"
+    ],
+    "approvalStationLabels": [
+      "رئيس القسم",
+      "الموارد البشرية",
+      "ممثل العميل"
+    ],
+    "approvalStations": [
+      {
+        "title": "مشرف الموقع",
+        "current": false,
+        "completed": false,
+        "previous": false
+      },
+      {
+        "title": "",
+        "current": false,
+        "completed": false,
+        "previous": false
+      },
+      {
+        "title": "",
+        "current": false,
+        "completed": false,
+        "previous": false
+      },
+      {
+        "title": "",
+        "current": false,
+        "completed": false,
+        "previous": false
+      }
+    ],
+    "apiCellDiagnostics": {
+      "date": "2026-07-30",
+      "contractCount": 1,
+      "cells": [
+        {
+          "contractRow": 1,
+          "recordPresent": true,
+          "locked": true,
+          "outOfRoster": true,
+          "accepted": false,
+          "hours": "0"
+        }
+      ]
+    },
+    "completedApprovalVisible": true
+  },
+  "c1": {
+    "screen": "C-1",
+    "rowCount": 1,
+    "rows": [
+      {
+        "hasApprove": false,
+        "hasReject": false,
+        "markers": [
+          "مكتمل",
+          "بانتظار"
+        ],
+        "stationLabels": [
+          "رئيس القسم",
+          "الموارد البشرية",
+          "ممثل العميل"
+        ]
+      }
+    ]
+  },
+  "t16": {
+    "departmentHead": {
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "rows": []
+    },
+    "hr": {
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "rows": []
+    },
+    "siteSupervisor": {
+      "returnedCount": 1,
+      "pendingCount": 1,
+      "rows": []
+    },
+    "exactSheetRead": [
+      {
+        "role": "department_head",
+        "visible": false,
+        "failureKind": "SELECTOR_NOT_FOUND",
+        "failureMessage": "Could not identify one approval row for الفوسفات on 2026-07-30."
+      },
+      {
+        "role": "hr_station",
+        "visible": false,
+        "failureKind": "SELECTOR_NOT_FOUND",
+        "failureMessage": "Could not identify one approval row for الفوسفات on 2026-07-30."
+      },
+      {
+        "role": "site_supervisor",
+        "visible": false,
+        "failureKind": "SELECTOR_NOT_FOUND",
+        "failureMessage": "Could not identify one approval row for الفوسفات on 2026-07-30."
+      }
+    ]
+  },
+  "source": "read-only shared action readback; names and row contents discarded in memory"
+}

@@ -1,0 +1,95 @@
+{
+  "database": "tajwal_qa_e2e_r04b",
+  "pendingDay": {
+    "employee": "QA-E02",
+    "date": "2026-07-29",
+    "status": "pending",
+    "noRecord": true,
+    "pendingReasons": [
+      "orphan_out"
+    ]
+  },
+  "actors": {
+    "payroll": "U-104/payroll_accountant",
+    "billing": "U-140/project_manager"
+  },
+  "payrollAttempt": {
+    "refused": true,
+    "error": {
+      "type": "ProductError",
+      "kind": "API_NON_2XX",
+      "status": 409,
+      "message": "The POST request returned HTTP 409.",
+      "payload": {
+        "code": "ClassificationIncomplete",
+        "message_ar": "لا يمكن بدء الرواتب قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب",
+        "message_en": "payroll run start refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy",
+        "details": {
+          "missing": 0,
+          "stale": 0,
+          "halted": 0,
+          "unassessed_days": 1,
+          "gaps": [
+            {
+              "contract": "01M439QE8DFK4NW0YCBNPABSBB",
+              "person_name_ar": "موظف اختبار QA-E02",
+              "job_no": "88162",
+              "date": "2026-07-29",
+              "gap": "unassessed_day",
+              "halt": null,
+              "message_ar": "موظف اختبار QA-E02 بتاريخ 2026-07-29: يوم دوام لم يُحسم بعد: سجّل الحضور أو احسم اليوم من سياسة الغياب"
+            }
+          ],
+          "total_gaps": 1,
+          "scope": {
+            "accounting_period_id": "01M43B970D78XQAVDJDMAPWTYP",
+            "pay_cycle_id": null
+          }
+        },
+        "trace_id": "01M43B9705NKY5ZSW1FV1YBGR9"
+      }
+    }
+  },
+  "billingAttempt": {
+    "refused": true,
+    "error": {
+      "type": "ProductError",
+      "kind": "API_NON_2XX",
+      "status": 409,
+      "message": "The POST request returned HTTP 409.",
+      "payload": {
+        "code": "ClassificationIncomplete",
+        "message_ar": "لا يمكن تشغيل الفوترة قبل اكتمال تصنيف أيام الدوام: أيام دوام لم تُحسم بعد، سجّل الحضور أو احسم اليوم من سياسة الغياب",
+        "message_en": "billing run refused because classification coverage is incomplete: unassessed work days must be recorded or resolved by an absence policy",
+        "details": {
+          "status": "complete",
+          "records": 66,
+          "missing": 0,
+          "stale": 0,
+          "halted": 0,
+          "unassessed_days": 1,
+          "gaps": [
+            {
+              "contract": "01M439QE8DFK4NW0YCBNPABSBB",
+              "person_name_ar": "موظف اختبار QA-E02",
+              "job_no": "88162",
+              "date": "2026-07-29",
+              "gap": "unassessed_day",
+              "halt": null,
+              "message_ar": "موظف اختبار QA-E02 بتاريخ 2026-07-29: يوم دوام لم يُحسم بعد: سجّل الحضور أو احسم اليوم من سياسة الغياب"
+            }
+          ],
+          "total_gaps": 1,
+          "scope": {
+            "billing_period": "2026-07",
+            "commercial_contract_id": "01M439N54X4V7DCWE9351SF389",
+            "work_package_id": null,
+            "site_id": null,
+            "department_id": null
+          }
+        },
+        "trace_id": "01M43B98NVZJ9HEDJ5PGSX9EH7"
+      }
+    }
+  }
+}

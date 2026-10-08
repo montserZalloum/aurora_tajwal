@@ -1,0 +1,12 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-140/project_manager",
+  "contract": "CNT-2025-204",
+  "period": "2026-07",
+  "result": null,
+  "stoppedAt": {
+    "type": "HarnessError",
+    "kind": "TIMEOUT",
+    "message": "No POST API response matched the configured URL pattern."
+  }
+}

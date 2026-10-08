@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_e2e_r04e", "id" : "01M4585PXPMHF17KS4JQZQ1DSD", "domain" : "overtime_authorization", "code" : "QA-R03-SMOKE-OT", "nameAr" : "اختبار QA R03 للعمل الإضافي", "nameEn" : "QA R03 overtime action smoke", "requiresNote" : true, "requiresApproval" : true, "retiredAt" : null}

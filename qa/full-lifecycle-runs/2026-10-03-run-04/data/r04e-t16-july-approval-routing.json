@@ -1,0 +1,936 @@
+{
+  "database": "tajwal_qa_e2e_r04e",
+  "actor": "U-140/project_manager",
+  "nextOwner": "U-171/external_client_rep",
+  "dateCount": 29,
+  "decisions": [
+    {
+      "date": "2026-07-01",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M458XJ6EY2FRN25AG2QFYMVM",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-02",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DB49A1MS2SWMZCR2JYSG3",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DB61DB225EEHE3R9Y3QYJ",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-05",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DB7QEA0Z36127Y806DFF2",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-06",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DB9E4BVNWH1BSSG96DKBR",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-07",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBB40GD5WV934PQVHV1ZX",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-08",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBCTP76MZM5030MQSJ731",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-09",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBEHSFFSPZ9HK0G3YR1GQ",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBG8G9Y6SRFYDSC3KVZ61",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-11",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBHXTGZXZJ9SKWQ5TTRJQ",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-12",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBKJFTQ1FVN991QJ6S427",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-13",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBN9EEPVWASJ78AF4851E",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-14",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBQ0KEGSPDTANSKSY5TTQ",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-15",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBRMPJSE24R2C9VYB9R9G",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-16",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBTBXKDE2T7C7T4RP2FQC",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-17",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBW1XMRGK2APVJ0YEGZ4C",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-18",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBXNDC7QF6MG3TCEA6J9B",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-19",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DBZCGEBTEAW4ZJFZJHYXD",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-20",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DC13Q8ZGQPWA5TTBFRKPD",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-21",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DC2S5KN0TNTVHKCH3VTHZ",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-22",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DC4EXRGQXM7NGXXYS484H",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-23",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DC659RMFTGYTC839KKPAT",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-24",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DC7WN1B8GHW1C0W5RA9B0",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-25",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DC9KCS46YCE4E0RBFWHD8",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-26",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DCB8ABVGBYB75D2C5MNM9",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-27",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DCCZ1AFHDFSD0EMC63J05",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-28",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DCEM9KCRBMHH0A33T1XGR",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-30",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DCGAVGAWZ62JYZTGVWY7Y",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "status": 200,
+      "response": {
+        "subject": {
+          "kind": "daily_sheet",
+          "ref": "01M45DCHZECK40HSA3W700SB51",
+          "status": "at_station",
+          "current_station_id": "01M41BJ08H8HT08DR85E8GJQYH"
+        },
+        "moved_to_station": {
+          "id": "01M41BJ08H8HT08DR85E8GJQYH",
+          "legal_entity_id": "00000000000000000000000000",
+          "chain_id": "01M41BJ08F2VZSKRVFVBRDAYC3",
+          "sequence": 4,
+          "role_id": "80af3617fe8dc98f10a5348526",
+          "is_external": true,
+          "allows_dual": false,
+          "rotating": false,
+          "turnaround_sla_hours": 48,
+          "escalates_to_role_id": null,
+          "station_kind": "client_rep",
+          "holds_subject": true,
+          "required": true,
+          "gates": [
+            "payroll",
+            "invoice"
+          ]
+        },
+        "dual_progress": null
+      }
+    }
+  ]
+}

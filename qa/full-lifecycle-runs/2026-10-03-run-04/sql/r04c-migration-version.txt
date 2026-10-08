@@ -1,0 +1,10 @@
+database	migration_count	max_migration
+tajwal_qa_e2e_r04c	174	1156
+(1 row)
+version	name	applied_at
+1156	1156_attendance_segment_cutover	2026-10-03 17:03:33.635094+00
+1155	1155_billing_line_roster_required	2026-10-03 17:03:33.631676+00
+1153	1153_punch_pair_version	2026-10-03 17:03:33.630161+00
+1151	1151_attendance_segment_exclusion	2026-10-03 17:03:33.628134+00
+1150	1150_attendance_segments	2026-10-03 17:03:33.623851+00
+(5 rows)

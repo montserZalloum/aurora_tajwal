@@ -1,0 +1,77 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "businessWrites": "shared @tajwal/e2e/actions",
+  "actors": {
+    "projectManager": "U-140",
+    "hr": "U-133",
+    "payrollAccountant": "U-104"
+  },
+  "qaBillingRate": "1.00 JOD/hour; derived test input, excluded from payroll oracle",
+  "publicHolidayPolicy": "No new calendar row was created. Existing July calendar rows, if any, are counted in SQL; source oracle has no cohort PH.",
+  "results": [
+    {
+      "stage": "A-1 client",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-1 commercial contract",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-2 site",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-2 department",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 job title",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-5 grade",
+      "actor": "U-133/hr",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-4 price list",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-4 QA billing rate",
+      "actor": "U-140/project_manager",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-10 Shifts pay model",
+      "actor": "U-104/payroll_accountant",
+      "status": "already-present"
+    },
+    {
+      "stage": "A-11 apply profile to site",
+      "actor": "U-104/payroll_accountant",
+      "status": "already-present"
+    }
+  ],
+  "appliedRuleSetId": "01M41E44H0HM3EQE3PQGMP3GZ8",
+  "readback": {
+    "database": "tajwal_qa_e2e_r04",
+    "clientCount": 1,
+    "commercialContractCount": 1,
+    "siteCount": 1,
+    "departmentCount": 1,
+    "jobTitleCount": 1,
+    "priceListCount": 1,
+    "priceItemCount": 1,
+    "appliedProfileCode": "PHOSPHATE-VCMYFR",
+    "appliedRuleSetStatus": "draft",
+    "julyHolidayRows": 0
+  }
+}

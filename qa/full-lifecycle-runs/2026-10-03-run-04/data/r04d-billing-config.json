@@ -1,0 +1,172 @@
+{
+  "database": "tajwal_qa_e2e_r04d",
+  "roles": {
+    "priceListCommercialPackage": "U-152/admin",
+    "workPackageSuccessors": "U-133/hr"
+  },
+  "actions": [
+    {
+      "action": "a4.setPriceListRates",
+      "actor": "U-152/admin",
+      "status": 200,
+      "grade": "كل الدرجات",
+      "rates": {
+        "regular": "1.0000",
+        "overtime": "1.5000",
+        "currency": "JOD/hour"
+      },
+      "rateSource": "QA synthetic rates; no Phosphate billing tariff was present in the retained source packet."
+    },
+    {
+      "action": "a4.activatePriceList",
+      "actor": "U-152/admin",
+      "code": "QA-PHX-R04D-PL-01",
+      "status": 200
+    },
+    {
+      "action": "a1.createCommercialContractSuccessor",
+      "actor": "U-152/admin",
+      "status": 201
+    },
+    {
+      "action": "a3.createWorkPackage",
+      "actor": "U-152/admin",
+      "status": 201
+    }
+  ],
+  "packagePicker": {
+    "options": [
+      "بدون حزمة عمل",
+      "QA Phosphate July Work Package R04D · شركة مناجم الفوسفات الأردنية · CNT-2025-204"
+    ],
+    "emptyHint": "بدون حزمة عمل لن يُفوتر هذا العقد",
+    "error": 0,
+    "optionsApiStatus": 200
+  },
+  "successorPicker": {
+    "options": [
+      "بدون حزمة عمل",
+      "QA Phosphate July Work Package R04D · شركة مناجم الفوسفات الأردنية · CNT-2025-204"
+    ],
+    "selectedWorkPackage": "بدون حزمة عمل",
+    "emptyHint": "بدون حزمة عمل لن يُفوتر هذا العقد",
+    "optionsApiStatus": 200
+  },
+  "chain": {
+    "priceList": {
+      "id": "01M4422QGV4AQ2B8C8JHZYT7TT",
+      "code": "QA-PHX-R04D-PL-01",
+      "status": "active",
+      "cells": [
+        {
+          "title": "QA-PHX-R03-T1",
+          "grade": null,
+          "hourClass": "overtime",
+          "unitRate": 1.5
+        },
+        {
+          "title": "QA-PHX-R03-T1",
+          "grade": null,
+          "hourClass": "regular",
+          "unitRate": 1
+        }
+      ]
+    },
+    "commercial": {
+      "id": "01M442462JKSEMCCQ1V5MN0XQQ",
+      "code": "CNT-2025-204",
+      "validFrom": "2026-07-01",
+      "validTo": null,
+      "priceListCode": "QA-PHX-R04D-PL-01",
+      "predecessorValidTo": "2026-07-01"
+    },
+    "workPackage": {
+      "id": "01M44246YNWJPY6EJ7S7JM6QRS",
+      "name": "QA Phosphate July Work Package R04D",
+      "status": "active",
+      "validFrom": "2026-07-01",
+      "validTo": "2026-08-01",
+      "commercialContractCode": "CNT-2025-204",
+      "priceListCode": "QA-PHX-R04D-PL-01"
+    }
+  },
+  "assignments": [
+    {
+      "alias": "QA-E01",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M44246YNWJPY6EJ7S7JM6QRS",
+        "workPackage": "QA Phosphate July Work Package R04D",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04D-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E02",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M44246YNWJPY6EJ7S7JM6QRS",
+        "workPackage": "QA Phosphate July Work Package R04D",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04D-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E03",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M44246YNWJPY6EJ7S7JM6QRS",
+        "workPackage": "QA Phosphate July Work Package R04D",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04D-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    },
+    {
+      "alias": "QA-E04",
+      "actor": "U-133/hr",
+      "predecessorEffectiveFrom": "2026-07-01",
+      "successorFrom": "2026-07-02",
+      "httpStatus": 201,
+      "uiContractRows": 1,
+      "readback": {
+        "effectiveFrom": "2026-07-02",
+        "effectiveTo": null,
+        "workPackageId": "01M44246YNWJPY6EJ7S7JM6QRS",
+        "workPackage": "QA Phosphate July Work Package R04D",
+        "status": "active",
+        "contractCode": "CNT-2025-204",
+        "priceListCode": "QA-PHX-R04D-PL-01",
+        "jobTitle": "QA-PHX-R03-T1",
+        "gradeId": null
+      }
+    }
+  ],
+  "rateFixtureOutcome": "PD-677 all-grades fallback cells set through A-4 at QA-only rates: regular 1.0000 JOD/hour; overtime 1.5000 JOD/hour. No Phosphate billing tariff was supplied in the retained source packet. No overtime_holiday class was earned."
+}

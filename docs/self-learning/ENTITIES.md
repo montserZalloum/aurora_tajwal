@@ -27,3 +27,7 @@ One row per record the learner saved. Fill it after the learner confirms; when p
 | J-10 | Person | 90003 / هاني ابراهيم محمد الطراونه (R65) | same; single space typed in name (source has double) | same | verified (SELECT) |
 | J-23 | Reason code | overtime_authorization / OT-01 / «عمل إضافي مطلوب من العميل» | no flags | convention (no source) | verified (SELECT) |
 | J-23 | OT authorisation | عبدالله دويليب, person_period 2026-07-01→31, open ceiling, reason OT-01, document attached | status authorised | conventions (dates, reason) | verified (SELECT) |
+| approval chain «اعتماد الفوسفات» | created by learner (SELECT 2026-10-03): client scope, valid_from 2025-10-04, no end; station 1 preparer = رئيس القسم, station 2 hr = الموارد البشرية, both required, single approval | convention (roles chosen by learner, Q-12) |
+| advance (J-27) | فادي الشعيبات: requested 1000, issue_date 2026-07-01, first_due 2026-07, count 3, status `requested` (SELECT 2026-10-04) | issue date = convention (source gives month only) |
+| contract allowance (J-27) | فادي الشعيبات: personal 50.0000, valid_from 2026-07-01, open-ended (SELECT 2026-10-04) | open end date = convention |
+| tax brackets (J-28) | one bracket from 2026-01-01, lower 0, no upper, rate 0, exemption 0, confirmed=false, created via `PUT /tax-brackets` as U-152 by the agent on owner's «1» (no UI exists) | convention: no tax column in the sheet |

@@ -1,0 +1,6 @@
+evidence|name_ar|attendance_records|first|last|payable_seconds
+cohort_july|موظف اختبار QA-E01|0|||
+cohort_july|موظف اختبار QA-E02|0|||
+cohort_july|موظف اختبار QA-E03|0|||
+cohort_july|موظف اختبار QA-E04|0|||
+(4 rows)

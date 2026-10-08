@@ -1,0 +1,24 @@
+{
+  "source": "Transaction_July_2026.xlsx; selected cohort rows only; employee headings and badge labels pseudonymized",
+  "batches": [
+    {
+      "sourceFileName": "PHOS-JUL26-KARAJ-COHORT.xlsx",
+      "deviceRole": "Karaj",
+      "status": "completed",
+      "rowCount": 118,
+      "insertedCount": 117,
+      "quarantinedCount": 10
+    },
+    {
+      "sourceFileName": "PHOS-JUL26-RESTAURANT-COHORT.xlsx",
+      "deviceRole": "Restaurant",
+      "status": "completed",
+      "rowCount": 230,
+      "insertedCount": 230,
+      "quarantinedCount": 0
+    }
+  ],
+  "sourcePunchRows": 348,
+  "mappedAndRefusedGroups": 10,
+  "badgeMappingEvidence": "data/badge-mappings.json"
+}

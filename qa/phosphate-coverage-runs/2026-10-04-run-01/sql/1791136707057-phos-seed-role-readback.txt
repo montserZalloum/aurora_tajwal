@@ -1,0 +1,1 @@
+[{"account" : "U-104", "roles" : ["payroll_accountant"]}, {"account" : "U-112", "roles" : ["department_head"]}, {"account" : "U-121", "roles" : ["site_supervisor"]}, {"account" : "U-133", "roles" : ["hr"]}, {"account" : "U-140", "roles" : ["project_manager"]}, {"account" : "U-152", "roles" : ["super_admin"]}, {"account" : "U-171", "roles" : ["external_client_rep"]}]

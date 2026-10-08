@@ -1,0 +1,20 @@
+{
+  "database": "tajwal_qa_phosphate",
+  "batch": "PHOS-JUL26-OPENING-01",
+  "stages": [
+    {
+      "action": "verify E40 opening advance",
+      "status": 200
+    },
+    {
+      "action": "supply E-9 controls",
+      "status": 200,
+      "controlRows": 12
+    },
+    {
+      "action": "reconcile E-9 batch",
+      "status": 201,
+      "controls": 12
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<!-- Maintainer sources for labels: app/src/nav/screens.ts, app/src/pages/attendance/T02DailySheet.tsx, api/src/surfaces/sync/daily-sheet.service.ts, api/src/money/payroll/run/service.ts, app/src/ui/ApprovalRoutePicker.tsx -->
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إرسال كشوف أيلول اليومية · المسار الذهبي</title>
+  <link rel="stylesheet" href="../assets/training.css">
+  <script defer src="../assets/course.js"></script>
+</head>
+<body data-lesson="14">
+<main class="wrap">
+  <header class="lesson-head"><span class="num">الدرس 14</span><h1>إرسال كشوف أيلول اليومية</h1><p class="goal">أرسل كشفاً لكل يوم فيه حضور من الأيام الستة عشر.</p>
+    <div class="chips"><span class="chip">الحساب: <b>U-121 — مشرف الموقع</b></span><span class="chip">شاشات الدرس</span></div>
+  </header>
+  <section class="screen-card"><h2>الشاشة والمسار</h2><div>شاشة «كشف الدوام اليومي للقسم»<small>الدوام والحضور ← الكشوف ← «كشف الدوام اليومي للقسم»</small></div></section>
+  <section class="q"><h2>وين أنا؟</h2><p>الدرس 14 — اعتماد الدوام. ادخل بحساب U-121 — مشرف الموقع.</p><p>افتح شاشة «كشف الدوام اليومي للقسم»: الدوام والحضور ← الكشوف ← كشف الدوام اليومي للقسم.</p><p class="account-switch">غيّر للحساب U-121 — مشرف الموقع؛ هو المُعِدّ في أول محطة اعتماد.</p></section>
+  <section class="q screen-intro"><h2>تعرّف على الشاشة</h2><ul><li><b>شو هاي الشاشة؟</b> شاشة «كشف الدوام اليومي للقسم» ينشئ كشف اليوم ويرسله للمحطة التالية.</li><li><b>ليش دخلنا عليها؟</b> دخلنا نسجل ونراجع ساعات كل تاريخ فيه حضور.</li><li><b>شو رح نعمل فيها؟</b> افتح التاريخ، راجع الساعات، ثم أرسله لرئيس القسم.</li><li><b>شو الناتج والمرحلة الجاية شو بتعتمد عليه؟</b> شاشة «صندوق الاعتماد» رح يعتمد الكشوف على دفعات بكل محطة داخلية.</li></ul></section>
+  <section class="q concept"><h2>الفكرة</h2><p>الكشف اليومي هو سجل مراجعة ساعات اليوم. محطات الاعتماد بتضيف مراجعة متسلسلة قبل الرواتب.</p></section>
+  
+  <section class="q"><h2>ليش أنا هون؟</h2><p>الكشف اليومي هو سجل ساعات اليوم اللي بيمر على أربع محطات. الكشف ينشأ لما مشرف الموقع يفتح اليوم؛ اليوم الفاضي بيعرض «لا كشف لهذا اليوم بعد».</p></section>
+  <section class="q"><h2>قبل ما تبلّش</h2><p>اعتماد الكشوف يحتاج سجل حضور لذلك اليوم. أيام الراحة اللي بلا حضور ما إلها كشف؛ أما يوم دوام بلا بصمة فلازم تقييمه قبل تشغيل الراتب.</p></section>
+  <section class="q"><h2>القيم</h2><div class="tbl-wrap"><table class="tbl"><tbody><tr><th>الموقع والقسم</th><td>موقع وادي النور التدريبي · قسم التشغيل التدريبي</td></tr><tr><th>كل تواريخ الكشوف</th><td>06، 07، 08، 09، 10، 11، 12، 13، 20، 21، 22، 23، 24، 25، 26، 27 أيلول</td></tr><tr><th>تواريخ HP · 6 ساعات</th><td>06/09 و20/09</td></tr><tr><th>تواريخ DY · 12 ساعة</th><td>07–12/09 و21–26/09</td></tr><tr><th>تواريخ HM · 6 ساعات</th><td>13/09 و27/09</td></tr><tr><th>عدد الكشوف</th><td>16؛ محطة الإرسال «رئيس القسم»</td></tr><tr><th>بدون كشف</th><td>01–05، 14–19، 28–30/09</td></tr></tbody></table></div></section>
+  <section class="q"><h2>الخطوات بالضبط</h2><ol class="steps"><li>غيّر للحساب U-121 — مشرف الموقع. في شاشة «كشف الدوام اليومي للقسم» اختَر الموقع والقسم «قسم التشغيل التدريبي» والتاريخ 06/09/2026. افتح اليوم ليتولد الكشف، وراجع الست ساعات.</li><li>اضغط <strong class="ui" data-source="app/src/pages/attendance/T02DailySheet.tsx">إرسال الكشف إلى الاعتماد</strong>. في نافذة الإرسال راجع <strong class="ui" data-source="app/src/ui/ApprovalRoutePicker.tsx">أرسِل إلى</strong>؛ لازم تكون «رئيس القسم» لأنها المحطة المطلوبة التالية. اضغط <strong class="ui" data-source="app/src/pages/attendance/T02DailySheet.tsx">إرسال الكشف</strong> .</li><li>كرّر فتح اليوم ومراجعته وإرساله لهذه التواريخ بالترتيب: 06، 07، 08، 09، 10، 11، 12، 13، 20، 21، 22، 23، 24، 25، 26، 27 أيلول. راجع إن كل DY = 12 ساعة، وإن HP وHM = 6 ساعات.</li></ol></section>
+  <section class="q"><h2>النتيجة المتوقعة</h2><ul><li>16 كشفاً أُرسلت إلى رئيس القسم.</li><li>كشفا HP بتاريخ 06 و20 أيلول كل منهما 6 ساعات؛ وبقية أيام الدوام كما في الجدول.</li></ul></section>
+  
+  <section class="q"><h2>ليش هاي مهمة؟</h2><p>المُعِدّ هو أول محطة: يراجع وقت اليوم ويرسله للدور اللي بعده.</p></section>
+  <section class="q checkpoint"><h2>نقطة تحقق</h2><p>أرسل فقط تواريخ الحضور الستة عشر. ما في إرسال دفعة أو توقيع مدى في شاشة «كشف الدوام اليومي للقسم».</p></section>
+  <details class="q troubleshooting"><summary>إذا صار خطأ</summary><p>إذا فتحت تاريخاً ما انعمل له كشف بعد، تظهر «لا كشف لهذا اليوم بعد». افتح اليوم بحساب مشرف الموقع حتى ينشأ الكشف، وبعدها راجعه وأرسله.</p></details>
+  <section class="q next"><h2>التالي</h2><p>الدرس 15: اعتماد رئيس القسم والموارد البشرية.</p></section>
+</main>
+</body></html>

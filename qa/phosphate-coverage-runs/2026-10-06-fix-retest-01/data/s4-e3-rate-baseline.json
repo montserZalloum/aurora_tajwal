@@ -1,0 +1,32 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "HR",
+  "alias": "E40",
+  "asOf": "2026-07-01",
+  "rowCount": 1,
+  "rows": [
+    {
+      "fields": [
+        "exempt",
+        "primary",
+        "id",
+        "att",
+        "grade",
+        "work-package",
+        "rate",
+        "bill",
+        "range",
+        "ot",
+        "tags",
+        "allowances",
+        "actions"
+      ],
+      "businessFields": {
+        "att": "يوميات",
+        "range": "01/07/2026مستمر — بلا نهاية",
+        "rate": "1,131.0000أجر لكل يوم"
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "buildCommit": "e1b6d02813ef6aceb18c6eb7553f782fa4c6a8e4",
+  "database": "tajwal_qa_pfr3_a",
+  "date": "2026-07-02",
+  "actors": {
+    "preparer": "U-121",
+    "departmentHead": "U-112",
+    "hr": "U-133",
+    "clientRepresentative": "U-171"
+  },
+  "stages": [
+    {
+      "stage": "preparer-sign-send",
+      "status": 200
+    },
+    {
+      "stage": "department-head-to-HR",
+      "status": 200
+    },
+    {
+      "stage": "HR-to-client",
+      "status": 200
+    }
+  ],
+  "readinessBeforeSign": {
+    "ready": true,
+    "blockerCount": 0,
+    "signDisabled": false
+  }
+}

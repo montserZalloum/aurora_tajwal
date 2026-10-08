@@ -1,0 +1,33 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "actorRole": "HR",
+  "readOnly": true,
+  "annualTierSchedule": {
+    "typeCode": "ANNUAL",
+    "tiers": [
+      {
+        "fromDay": 1,
+        "toDay": null,
+        "percentage": "0.00",
+        "conditionKind": "none",
+        "evidenceRequired": false
+      }
+    ],
+    "emptyScheduleVisible": false
+  },
+  "requests": [
+    {
+      "alias": "E40",
+      "leaveType": "إجازة سنوية",
+      "dateRange": "08/10/202608/10/2026",
+      "status": "approved"
+    },
+    {
+      "alias": "E40",
+      "leaveType": "إجازة سنوية",
+      "dateRange": "09/10/202609/10/2026",
+      "status": "requested"
+    }
+  ]
+}

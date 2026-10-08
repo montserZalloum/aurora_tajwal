@@ -1,0 +1,42 @@
+{
+  "database": "tajwal_qa_e2e_r04",
+  "businessWrites": "E-7 shared UI actions only",
+  "requester": {
+    "login": "U-112",
+    "role": "department_head + site_supervisor"
+  },
+  "approver": {
+    "login": "U-133",
+    "role": "hr"
+  },
+  "approved": [
+    {
+      "alias": "QA-E01",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E01"
+    },
+    {
+      "alias": "QA-E02",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E02"
+    },
+    {
+      "alias": "QA-E03",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E03"
+    },
+    {
+      "alias": "QA-E04",
+      "status": "approved",
+      "documents": 2,
+      "hireDate": "2026-01-01 (DERIVED/QA)",
+      "displayName": "موظف اختبار QA-E04"
+    }
+  ]
+}

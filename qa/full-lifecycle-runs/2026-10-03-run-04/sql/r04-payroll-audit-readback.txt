@@ -1,0 +1,37 @@
+             id             |    accounting_period_id    | version_kind | sequence |  status   | halt_reasons | frozen |          started_at           |          finished_at          
+----------------------------+----------------------------+--------------+----------+-----------+--------------+--------+-------------------------------+-------------------------------
+ 01M41R1X4PD9225JYWPJHA5V3W | 01M41R1X4QVQQTPT61D00VF008 | audit        |        1 | completed | []           | f      | 2026-10-03 20:42:25.301922+00 | 2026-10-03 20:42:25.671481+00
+(1 row)
+
+   employee_alias   |         payslip_id         |  status  |   gross   | deductions |    net    | halt_reason 
+--------------------+----------------------------+----------+-----------+------------+-----------+-------------
+ موظف اختبار QA-E01 | 01M41R1XGF8Q8RW32Y2VGXWZP0 | computed |  763.0000 |    57.8750 |  705.1250 | 
+ موظف اختبار QA-E02 | 01M41R1XGPC92Z75SNPJZ8H9HZ | computed |  946.8750 |    85.5937 |  861.2813 | 
+ موظف اختبار QA-E03 | 01M41R1XGVHHW4HCEZK74RG983 | computed | 1384.8897 |   146.9881 | 1237.9016 | 
+ موظف اختبار QA-E04 | 01M41R1XH238HEP8WJEER5YA7C | computed | 1188.8687 |   112.6185 | 1076.2502 | 
+(4 rows)
+
+   employee_alias   |      line_type      |      hour_class       | quantity_seconds | quantity | unit_rate  | exact_amount  |  amount   | payable | source_status | attendance_record_id 
+--------------------+---------------------+-----------------------+------------------+----------+------------+---------------+-----------+---------+---------------+----------------------
+ موظف اختبار QA-E01 | basic               | basic                 |           604800 |          | 4.54166667 |  763.00000000 |  763.0000 | t       |               | 
+ موظف اختبار QA-E01 | overtime            | unauthorised_overtime |            40500 |          |            |    0.00000000 |    0.0000 | t       |               | 
+ موظف اختبار QA-E01 | ss_employee         |                       |                  |          |            |   57.22500000 |   57.2250 | t       |               | 
+ موظف اختبار QA-E01 | ss_employer_display |                       |                  |          |            |  108.72750000 |  108.7275 | t       |               | 
+ موظف اختبار QA-E01 | income_tax          |                       |                  |          |            |    0.65000000 |    0.6500 | t       |               | 
+ موظف اختبار QA-E02 | basic               | basic                 |           688500 |          | 4.95098039 |  946.87500000 |  946.8750 | t       |               | 
+ موظف اختبار QA-E02 | overtime            | unauthorised_overtime |            46800 |          |            |    0.00000000 |    0.0000 | t       |               | 
+ موظف اختبار QA-E02 | ss_employee         |                       |                  |          |            |   75.75000000 |   75.7500 | t       |               | 
+ موظف اختبار QA-E02 | ss_employer_display |                       |                  |          |            |  143.92500000 |  143.9250 | t       |               | 
+ موظف اختبار QA-E02 | income_tax          |                       |                  |          |            |    9.84375000 |    9.8437 | t       |               | 
+ موظف اختبار QA-E03 | basic               | basic                 |           602100 |          | 8.28035714 | 1384.88973214 | 1384.8897 | t       |               | 
+ موظف اختبار QA-E03 | overtime            | unauthorised_overtime |            71100 |          |            |    0.00000000 |    0.0000 | t       |               | 
+ موظف اختبار QA-E03 | ss_employee         |                       |                  |          |            |  104.33250000 |  104.3325 | t       |               | 
+ موظف اختبار QA-E03 | ss_employer_display |                       |                  |          |            |  198.23175000 |  198.2317 | t       |               | 
+ موظف اختبار QA-E03 | income_tax          |                       |                  |          |            |   42.65563667 |   42.6556 | t       |               | 
+ موظف اختبار QA-E04 | basic               | basic                 |           602100 |          | 7.10833333 | 1188.86875000 | 1188.8687 | t       |               | 
+ موظف اختبار QA-E04 | overtime            | unauthorised_overtime |            53100 |          |            |    0.00000000 |    0.0000 | t       |               | 
+ موظف اختبار QA-E04 | ss_employee         |                       |                  |          |            |   89.56500000 |   89.5650 | t       |               | 
+ موظف اختبار QA-E04 | ss_employer_display |                       |                  |          |            |  170.17350000 |  170.1735 | t       |               | 
+ موظف اختبار QA-E04 | income_tax          |                       |                  |          |            |   23.05353667 |   23.0535 | t       |               | 
+(20 rows)
+

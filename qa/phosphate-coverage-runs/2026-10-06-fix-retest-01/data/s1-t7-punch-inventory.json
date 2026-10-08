@@ -1,0 +1,242 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_a",
+  "source": "guarded read-only open T-7 punch review rows; aliases only",
+  "rowCount": 26,
+  "rows": [
+    {
+      "alias": "E05",
+      "date": "2026-07-22",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-01",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-15",
+      "kind": "unpaired_punch",
+      "status": "resolved",
+      "resolutionKind": "paired",
+      "resolutionRefPresent": true,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-28",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E04",
+      "date": "2026-07-31",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E12",
+      "date": "2026-07-03",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "kind": "unpaired_punch",
+      "status": "resolved",
+      "resolutionKind": "paired",
+      "resolutionRefPresent": true,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-02",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "kind": "unpaired_punch",
+      "status": "resolved",
+      "resolutionKind": "paired",
+      "resolutionRefPresent": true,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-12",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "kind": "unpaired_punch",
+      "status": "resolved",
+      "resolutionKind": "paired",
+      "resolutionRefPresent": true,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E18",
+      "date": "2026-07-29",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-10",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-12",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E20",
+      "date": "2026-07-23",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-15",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-27",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E25",
+      "date": "2026-07-31",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-01",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-01",
+      "kind": "unpaired_punch",
+      "status": "resolved",
+      "resolutionKind": "paired",
+      "resolutionRefPresent": true,
+      "activePairAvailable": true
+    },
+    {
+      "alias": "E37",
+      "date": "2026-07-31",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-01",
+      "kind": "orphan_out",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    },
+    {
+      "alias": "E39",
+      "date": "2026-07-31",
+      "kind": "unpaired_punch",
+      "status": "open",
+      "resolutionKind": null,
+      "resolutionRefPresent": false,
+      "activePairAvailable": false
+    }
+  ]
+}

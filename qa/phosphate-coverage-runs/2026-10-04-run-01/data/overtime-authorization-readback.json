@@ -1,0 +1,367 @@
+{
+  "screen": "A-17 authorisation state verified by guarded read-only SQL; employee names and authorization IDs excluded",
+  "database": "tajwal_qa_phosphate",
+  "actorRole": "project_manager",
+  "rows": [
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-01",
+      "toDate": "2026-07-01",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:35Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-02",
+      "toDate": "2026-07-02",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:36Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-04",
+      "toDate": "2026-07-04",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:37Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-05",
+      "toDate": "2026-07-05",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:38Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-06",
+      "toDate": "2026-07-06",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:39Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-07",
+      "toDate": "2026-07-07",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:40Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-08",
+      "toDate": "2026-07-08",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:41Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-09",
+      "toDate": "2026-07-09",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:42Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-11",
+      "toDate": "2026-07-11",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:43Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-12",
+      "toDate": "2026-07-12",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:45Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-13",
+      "toDate": "2026-07-13",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:46Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-14",
+      "toDate": "2026-07-14",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:47Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-15",
+      "toDate": "2026-07-15",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:48Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-16",
+      "toDate": "2026-07-16",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:49Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-18",
+      "toDate": "2026-07-18",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:50Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-19",
+      "toDate": "2026-07-19",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:51Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-21",
+      "toDate": "2026-07-21",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:52Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-22",
+      "toDate": "2026-07-22",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:54Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-23",
+      "toDate": "2026-07-23",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:55Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-25",
+      "toDate": "2026-07-25",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:56Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-26",
+      "toDate": "2026-07-26",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:57Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-27",
+      "toDate": "2026-07-27",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:48:58Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-28",
+      "toDate": "2026-07-28",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:00Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-29",
+      "toDate": "2026-07-29",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:01Z"
+    },
+    {
+      "alias": "E04",
+      "fromDate": "2026-07-30",
+      "toDate": "2026-07-30",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "3.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:02Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-05",
+      "toDate": "2026-07-05",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "6.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:08:38Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-14",
+      "toDate": "2026-07-14",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "0.25",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:10:08Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-15",
+      "toDate": "2026-07-15",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "0.50",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:10:09Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-15",
+      "toDate": "2026-07-15",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "5.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:03Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-16",
+      "toDate": "2026-07-16",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "4.75",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:10:10Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-18",
+      "toDate": "2026-07-18",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "8.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:04Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-18",
+      "toDate": "2026-07-18",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "7.75",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:10:11Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-19",
+      "toDate": "2026-07-19",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "6.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:06Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-19",
+      "toDate": "2026-07-19",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "6.25",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:10:12Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-26",
+      "toDate": "2026-07-26",
+      "scopeKind": "person_day",
+      "status": "authorised",
+      "hoursCeiling": "2.00",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T14:49:07Z"
+    },
+    {
+      "alias": "E18",
+      "fromDate": "2026-07-30",
+      "toDate": "2026-07-30",
+      "scopeKind": "person_day",
+      "status": "revoked",
+      "hoursCeiling": "0.50",
+      "consumedSeconds": 0,
+      "authorisedAt": "2026-10-05T06:10:13Z"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+code|code
+project_manager|billing.invoice.issue
+super_admin|billing.invoice.issue
+(2 rows)

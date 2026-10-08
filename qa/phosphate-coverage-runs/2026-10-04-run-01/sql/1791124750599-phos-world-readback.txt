@@ -1,0 +1,1 @@
+{"database" : "tajwal_qa_phosphate", "client" : 1, "commercialContract" : 1, "site" : 1, "department" : 1, "jobTitles" : 9, "banks" : 3, "patterns" : 9, "devices" : 2}

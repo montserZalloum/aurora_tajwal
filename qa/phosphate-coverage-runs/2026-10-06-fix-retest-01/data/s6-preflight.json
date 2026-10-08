@@ -1,0 +1,240 @@
+{
+  "buildCommit": "b3abd7b17180082ec1988a64c944ee012d85e735",
+  "database": "tajwal_qa_pfr_b",
+  "period": "2026-07",
+  "scopeCode": "PHOSPHATE",
+  "actorRole": "payroll_accountant",
+  "p2": {
+    "runCount": 4,
+    "latestSequence": 4,
+    "latestRow": {
+      "sequence": "4",
+      "version": "الصرف",
+      "status": "مكتمل",
+      "started": "2026-10-05T16:18:04.537Z"
+    },
+    "rows": [
+      {
+        "sequence": "1",
+        "version": "الصرف",
+        "status": "محجوب",
+        "started": "2026-10-05T12:19:25.716Z"
+      },
+      {
+        "sequence": "2",
+        "version": "الصرف",
+        "status": "مكتمل",
+        "started": "2026-10-05T13:12:25.114Z"
+      },
+      {
+        "sequence": "3",
+        "version": "الصرف",
+        "status": "مكتمل",
+        "started": "2026-10-05T15:44:37.817Z"
+      },
+      {
+        "sequence": "4",
+        "version": "الصرف",
+        "status": "مكتمل",
+        "started": "2026-10-05T16:18:04.537Z"
+      }
+    ]
+  },
+  "p11BeforeFreeze": {
+    "status": "مفتوح",
+    "queueBlockerCount": 0,
+    "approvalBlockerCount": 29,
+    "approvalStates": {
+      "changed_after_approval": 29
+    },
+    "approvalDays": [
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-01",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-02",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-03",
+        "workerCount": 3,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-04",
+        "workerCount": 5,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-05",
+        "workerCount": 5,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-06",
+        "workerCount": 5,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-07",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-08",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-09",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-10",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-11",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-12",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-13",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-14",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-15",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-17",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-18",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-19",
+        "workerCount": 7,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-20",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-21",
+        "workerCount": 5,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-22",
+        "workerCount": 3,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-23",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-24",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-25",
+        "workerCount": 4,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-26",
+        "workerCount": 8,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-27",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-28",
+        "workerCount": 7,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-29",
+        "workerCount": 5,
+        "structuralReason": "changed_after_approval"
+      },
+      {
+        "state": "changed_after_approval",
+        "entryDate": "2026-07-30",
+        "workerCount": 6,
+        "structuralReason": "changed_after_approval"
+      }
+    ],
+    "paymentRunReadiness": "أحدث نسخة دفع غير مجمّدة (مكتمل) — جمّدها من P-2 قبل P-12 §2.17",
+    "workflowGate": "الإقفال ينتظر اكتمال الصرف جمّد أحدث نسخة دفع بسبب موثّق في P-2، ثم اعتمد التسويات في P-12.",
+    "proposeEnabled": false,
+    "approveEnabled": false
+  },
+  "p12BeforeFreeze": {
+    "alias": "E18",
+    "readinessVisible": true,
+    "readinessText": "التسوية بانتظار تجميد نسخة الدفع أكمل أحدث تشغيل دفع في P-2 ثم جمّده قبل تجميع التسويات.",
+    "assembleControlPresent": true,
+    "settleControlPresent": false,
+    "assembleEnabled": false,
+    "settleEnabled": false
+  }
+}

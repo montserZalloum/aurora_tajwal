@@ -1,0 +1,206 @@
+{
+  "cohort_id": "phosphate-2026-07",
+  "mapping": [
+    {
+      "alias": "E01",
+      "salary_row": 27,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E02",
+      "salary_row": 28,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E03",
+      "salary_row": 29,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E04",
+      "salary_row": 30,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E05",
+      "salary_row": 31,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E06",
+      "salary_row": 32,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E07",
+      "salary_row": 33,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E08",
+      "salary_row": 34,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E09",
+      "salary_row": 35,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E10",
+      "salary_row": 36,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E11",
+      "salary_row": 37,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E12",
+      "salary_row": 38,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E13",
+      "salary_row": 39,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E14",
+      "salary_row": 40,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E15",
+      "salary_row": 41,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E16",
+      "salary_row": 42,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E17",
+      "salary_row": 43,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E18",
+      "salary_row": 44,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E19",
+      "salary_row": 45,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E20",
+      "salary_row": 46,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E21",
+      "salary_row": 47,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E22",
+      "salary_row": 48,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E23",
+      "salary_row": 49,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E24",
+      "salary_row": 50,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E25",
+      "salary_row": 51,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E26",
+      "salary_row": 52,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E27",
+      "salary_row": 53,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E28",
+      "salary_row": 54,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E29",
+      "salary_row": 55,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E30",
+      "salary_row": 56,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E31",
+      "salary_row": 57,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E32",
+      "salary_row": 58,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E33",
+      "salary_row": 59,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E34",
+      "salary_row": 60,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E35",
+      "salary_row": 61,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E36",
+      "salary_row": 62,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E37",
+      "salary_row": 63,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E38",
+      "salary_row": 64,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E39",
+      "salary_row": 65,
+      "sheet": "SALARY"
+    },
+    {
+      "alias": "E40",
+      "salary_row": 66,
+      "sheet": "SALARY"
+    }
+  ],
+  "privacy": "Aliases and salary row numbers only; no employee names or direct identifiers."
+}

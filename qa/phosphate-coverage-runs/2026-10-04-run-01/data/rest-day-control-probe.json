@@ -1,0 +1,18 @@
+{
+  "screen": "T-2",
+  "actorRole": "project_manager",
+  "date": "2026-07-06",
+  "rowCount": 11,
+  "columns": [
+    "#",
+    "الرقم الموحد",
+    "اسم الموظف والمسمى التعاقدي",
+    "النمط",
+    "حالة اليوم",
+    "الساعات المعتمدة",
+    "المصدر",
+    "إجراء"
+  ],
+  "aliasMatchCount": 0,
+  "acceptControlRows": 0
+}

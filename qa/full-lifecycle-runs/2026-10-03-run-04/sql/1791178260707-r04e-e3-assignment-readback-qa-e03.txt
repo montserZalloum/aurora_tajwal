@@ -1,0 +1,1 @@
+{"effectiveFrom" : "2026-07-02", "effectiveTo" : null, "workPackageId" : "01M458P9FFAVMX584HXE1GX76E", "workPackage" : "QA Phosphate July Work Package R04E", "status" : "active", "contractCode" : "CNT-2025-204", "priceListCode" : "QA-PHX-R04E-PL-01", "jobTitle" : "QA-PHX-R03-T1", "gradeId" : null}

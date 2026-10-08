@@ -1,0 +1,1 @@
+{"externalLinkCount" : 0, "externalLinkMatchesClient" : 0, "clientScopeCount" : 1, "currentClientScopeCount" : 1, "scopedDepartmentCount" : 1, "activeClientRepStationCount" : 1}
