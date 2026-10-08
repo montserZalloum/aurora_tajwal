@@ -1,0 +1,1358 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "actor": "U-121/preparer",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "scenarioDate": "2026-07-29",
+  "screenshotDate": "2026-07-01",
+  "screenshotBlockerCount": 7,
+  "days": [
+    {
+      "date": "2026-07-01",
+      "ready": false,
+      "blockerCount": 7,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "orphan_out",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "orphan_out",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "orphan_out",
+          "day": "2026-07-01",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-03",
+      "ready": false,
+      "blockerCount": 7,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E12",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E12",
+          "kind": "orphan_out",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-03",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-04",
+      "ready": false,
+      "blockerCount": 4,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-04",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-04",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-04",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-04",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-05",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-05",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-05",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-05",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-05",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-05",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-06",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-06",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-06",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-06",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-06",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-06",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-07",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-07",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-07",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-07",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-07",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-07",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "ready": false,
+      "blockerCount": 3,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-08",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-08",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-08",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-09",
+      "ready": false,
+      "blockerCount": 4,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-09",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-09",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-09",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-09",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-10",
+      "ready": false,
+      "blockerCount": 6,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-10",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-10",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-10",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-10",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E20",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-10",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E20",
+          "kind": "unpaired_punch",
+          "day": "2026-07-10",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-11",
+      "ready": false,
+      "blockerCount": 4,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-11",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-11",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-11",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E20",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-11",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-12",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-12",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-12",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-12",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E20",
+          "kind": "unpaired_punch",
+          "day": "2026-07-12",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-12",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-13",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-13",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-13",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-13",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-13",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-13",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-14",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-14",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-14",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-14",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-14",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-14",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-15",
+      "ready": false,
+      "blockerCount": 6,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-15",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-15",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-15",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-15",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E25",
+          "kind": "orphan_out",
+          "day": "2026-07-15",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-15",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-16",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-16",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-16",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-16",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-16",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-16",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-17",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-17",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-17",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-17",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-17",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-17",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-18",
+      "ready": false,
+      "blockerCount": 6,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-18",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-18",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-18",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-18",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-18",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-18",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-19",
+      "ready": false,
+      "blockerCount": 6,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-19",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-19",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-19",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-19",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-19",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-19",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-20",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-20",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-20",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-20",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-20",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-20",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-21",
+      "ready": false,
+      "blockerCount": 5,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-21",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-21",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-21",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-21",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E20",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-21",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-22",
+      "ready": false,
+      "blockerCount": 6,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-22",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E05",
+          "kind": "unpaired_punch",
+          "day": "2026-07-22",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-22",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_24h_person_day",
+          "day": "2026-07-22",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-22",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-22",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-23",
+      "ready": false,
+      "blockerCount": 6,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-23",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-23",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-23",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-23",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E20",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-23",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E20",
+          "kind": "unpaired_punch",
+          "day": "2026-07-23",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-24",
+      "ready": false,
+      "blockerCount": 3,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-24",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-24",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-24",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-25",
+      "ready": false,
+      "blockerCount": 4,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-25",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-25",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-25",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-25",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-26",
+      "ready": false,
+      "blockerCount": 7,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-26",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "ready": false,
+      "blockerCount": 7,
+      "blockers": [
+        {
+          "alias": "E05",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E25",
+          "kind": "unpaired_punch",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-27",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-28",
+      "ready": false,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "orphan_out",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_24h_person_day",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-28",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-29",
+      "ready": false,
+      "blockerCount": 2,
+      "blockers": [
+        {
+          "alias": "E12",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-29",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-29",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-30",
+      "ready": false,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "over_20h_span",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/punch-inspector"
+        },
+        {
+          "alias": "E04",
+          "kind": "over_24h_person_day",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E04",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E18",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E25",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "unauthorised_overtime",
+          "day": "2026-07-30",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    },
+    {
+      "date": "2026-07-31",
+      "ready": false,
+      "blockerCount": 8,
+      "blockers": [
+        {
+          "alias": "E04",
+          "kind": "unpaired_punch",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E12",
+          "kind": "out_of_roster_not_accepted",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E25",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E25",
+          "kind": "unpaired_punch",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E37",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E37",
+          "kind": "unpaired_punch",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        },
+        {
+          "alias": "E39",
+          "kind": "manual_attendance_missing",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/daily-sheet"
+        },
+        {
+          "alias": "E39",
+          "kind": "unpaired_punch",
+          "day": "2026-07-31",
+          "resolverPresent": true,
+          "resolverRoute": "/attendance/queues"
+        }
+      ]
+    }
+  ]
+}

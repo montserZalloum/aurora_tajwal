@@ -789,7 +789,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <p data-testid={TESTIDS.t2.readinessReason}>
                 التوقيع متوقف حتى تُحسم القرارات التالية ({new Intl.NumberFormat('ar-JO').format(readiness.blockers.length)}):
               </p>
-              <ul className="mt-2 space-y-2">
+              {/* Capped so a long blocker list cannot squeeze the grid below to 0 px (oc S2, 1440×900). */}
+              <ul className="mt-2 space-y-2 max-h-48 overflow-y-auto">
                 {readiness.blockers.map((blocker, index) => (
                   <li
                     key={blocker.review_queue_item_id ?? `${blocker.kind}:${blocker.employee.id}:${blocker.day}:${index}`}
@@ -880,7 +881,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         title={<span className="flex items-center gap-2">{`جدول الحضور — ${departmentName} — `}<span className="num">{fmtDate(date)}</span>{sheetLocked && <Badge tone="slate">مقفل</Badge>}</span>}
         icon={<CalendarCheck className="w-3.5 h-3.5" />}
         bodyClass="p-0"
-        className="flex-1 min-h-0"
+        className="flex-1 min-h-[360px]"
         footer={(
           <span className="text-slate-500">
             الساعات المعروضة هي صافي المدفوع كما احتسبه الخادم — الخلية الفارغة تعني عدم وجود سجل.

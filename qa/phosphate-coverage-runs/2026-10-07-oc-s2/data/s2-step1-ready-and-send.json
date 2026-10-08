@@ -1,0 +1,43 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "case": "S2 item 1 ready and send",
+  "date": "2026-07-29",
+  "actors": [
+    "U-121/preparer",
+    "U-140/project-manager"
+  ],
+  "stages": [],
+  "readinessBeforeT7": {
+    "ready": false,
+    "blockers": [
+      {
+        "alias": "E25",
+        "kind": "unauthorised_overtime",
+        "day": "2026-07-29",
+        "resolverPresent": true
+      }
+    ]
+  },
+  "t7Decision": {
+    "alias": "E25",
+    "kind": "unauthorised_overtime",
+    "resolution": "accepted_unauthorised",
+    "status": 201,
+    "temporaryDirectRoute": true
+  },
+  "readinessAfterT7": {
+    "ready": true,
+    "blockers": []
+  },
+  "signAndSend": {
+    "status": 200,
+    "route": "department-head"
+  },
+  "approvalAfterSend": {
+    "status": "مقفل",
+    "pathVisible": true,
+    "ready": true
+  },
+  "verdict": "PASS"
+}

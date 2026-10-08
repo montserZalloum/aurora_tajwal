@@ -1,0 +1,1 @@
+{"actorLogin" : "U-133", "actorRole" : "hr", "action" : "update", "reasonCode" : "RC-01", "note" : "تصحيح ساعات الدوام بعد مراجعة الإرجاع.", "addedSegmentCount" : 1, "supersededSegmentCount" : 0, "payableSeconds" : 50820, "at" : "2026-10-07T14:46:55.363679+00:00"}

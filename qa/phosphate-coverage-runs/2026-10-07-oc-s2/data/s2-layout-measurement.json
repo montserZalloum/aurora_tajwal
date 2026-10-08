@@ -1,0 +1,81 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "actor": "U-121/preparer",
+  "date": "2026-07-01",
+  "blockerCount": 7,
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "beforeScroll": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "scrollY": 0,
+    "document": {
+      "clientHeight": 900,
+      "scrollHeight": 900
+    },
+    "main": {
+      "top": 189,
+      "height": 687,
+      "clientHeight": 687,
+      "scrollHeight": 1210,
+      "overflowY": "auto"
+    },
+    "readinessPanel": {
+      "top": 370,
+      "height": 800,
+      "bottom": 1170
+    },
+    "gridScroller": {
+      "top": 1358,
+      "height": 0,
+      "clientHeight": 0,
+      "scrollHeight": 1313,
+      "overflowY": "auto"
+    },
+    "gridTable": {
+      "top": 1358,
+      "height": 1313,
+      "bottom": 2671
+    }
+  },
+  "afterGridScroll": {
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "scrollY": 0,
+    "document": {
+      "clientHeight": 900,
+      "scrollHeight": 900
+    },
+    "main": {
+      "top": 189,
+      "height": 687,
+      "clientHeight": 687,
+      "scrollHeight": 1210,
+      "overflowY": "auto"
+    },
+    "readinessPanel": {
+      "top": -153,
+      "height": 800,
+      "bottom": 647
+    },
+    "gridScroller": {
+      "top": 835,
+      "height": 0,
+      "clientHeight": 0,
+      "scrollHeight": 1313,
+      "overflowY": "auto"
+    },
+    "gridTable": {
+      "top": 732,
+      "height": 1313,
+      "bottom": 2045
+    }
+  }
+}

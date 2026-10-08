@@ -1,0 +1,40 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "inboxes": {
+    "U-133": {
+      "pendingCount": 0,
+      "returnedCount": 0,
+      "matching": []
+    },
+    "U-140": {
+      "pendingCount": 0,
+      "returnedCount": 0,
+      "matching": []
+    },
+    "U-112": {
+      "pendingCount": 1,
+      "returnedCount": 0,
+      "matching": [
+        {
+          "date": "29/07/2026",
+          "department": "الفوسفات",
+          "site": "الفوسفات — الشيدية",
+          "client": "شركة مناجم الفوسفات الأردنية",
+          "station": "رئيس القسم"
+        }
+      ],
+      "approvalPathStations": [
+        "مشرف الموقع",
+        "رئيس القسم"
+      ]
+    }
+  },
+  "approvalStrip": {
+    "status": "مقفل",
+    "path": "مشرف الموقع\n←\nرئيس القسم\nبانتظار منذ ٤٠ دقيقة",
+    "completed": "",
+    "changes": ""
+  }
+}

@@ -53,3 +53,11 @@ qa/full-lifecycle-runs/2026-09-30-run-03/**/*.png
 # Obsidian vault state
 docs/**/.obsidian/
 docs/**/.smart-env/
+
+# Oct runs: binary evidence and Playwright session states stay local
+qa/full-lifecycle-runs/2026-10-03-run-04/**/*.zip
+qa/full-lifecycle-runs/2026-10-03-run-04/**/*.png
+qa/phosphate-coverage-runs/**/*.zip
+qa/phosphate-coverage-runs/**/*.png
+qa/full-lifecycle-runs/2026-10-03-run-04/auth/
+qa/phosphate-coverage-runs/*/auth/

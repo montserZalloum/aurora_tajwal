@@ -1,0 +1,36 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "actors": {
+    "U-112": {
+      "returnedCount": 0,
+      "pendingCount": 0,
+      "matchingRows": [],
+      "t2UrlReached": true,
+      "t2DatePickerCount": 1,
+      "accessDeniedText": false,
+      "mainTextLength": 263
+    },
+    "U-133": {
+      "returnedCount": 1,
+      "pendingCount": 0,
+      "matchingRows": [
+        {
+          "department": "الفوسفات",
+          "site": "الفوسفات — الشيدية",
+          "station": "الموارد البشرية",
+          "returned": true
+        }
+      ],
+      "t2UrlReached": true,
+      "t2DatePickerCount": 0,
+      "accessDeniedText": true,
+      "mainTextLength": 92
+    }
+  },
+  "clientSheet": {
+    "count": 1,
+    "hasJul29": true
+  }
+}

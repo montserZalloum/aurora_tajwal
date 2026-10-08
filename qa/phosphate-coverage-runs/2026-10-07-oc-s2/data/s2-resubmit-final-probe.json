@@ -1,0 +1,64 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "step3CellEditCompleted": false,
+  "returnedStation": "U-133/hr",
+  "stages": [
+    {
+      "stage": "U-133-hr-resubmit-to-client",
+      "status": 200
+    },
+    {
+      "stage": "U-171b-client-final",
+      "status": 200
+    }
+  ],
+  "returnedInbox": {
+    "returnedCount": 1,
+    "matchingRows": 1,
+    "station": "الموارد البشرية"
+  },
+  "returnedHistory": {
+    "entryCount": 4,
+    "mentionsDepartmentHead": false,
+    "mentionsHrStation": false
+  },
+  "clientFinal": {
+    "sheetCount": 1,
+    "finalControlsHidden": true
+  },
+  "finalCellCandidates": [
+    {
+      "alias": "E12",
+      "locked": true,
+      "recordPresent": true,
+      "segmentCount": 1
+    }
+  ],
+  "immutableProbe": {
+    "alias": "E12",
+    "date": "2026-07-29",
+    "locked": true,
+    "status": 409,
+    "code": "DailySheetImmutable",
+    "segmentCount": 1,
+    "editedCell": false
+  },
+  "verdict": "HISTORICAL PARTIAL — refuted T-2 expectation; superseded by successful step4c replay",
+  "step3Finding": {
+    "class": "harness/expectation",
+    "severity": null,
+    "rootCause": "The probe expected the HR return owner to use T-2, but returned internal holders edit through T-16 under PD-654. U-133 T-2 denial is expected; the attempted workflow stopped on the wrong surface.",
+    "originalClassification": {
+      "class": "product",
+      "severity": "high"
+    },
+    "impact": "No product defect; T-2 is not required for the HR returned edit."
+  },
+  "classificationReview": {
+    "classification": "harness/expectation",
+    "rootCause": "Wrong-screen expectation: T-16 is the returned HR edit path under PD-654; PD-684 only covers returned holders who also have T-2 access.",
+    "finalReplay": "The permitted mixed-origin edit, resubmit, client-final and edited-cell DailySheetImmutable probe passed in s2-step4c-finalize-probe.json."
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "selectedBeforeRouting": true,
+  "originCheck": [
+    {
+      "alias": "E04",
+      "effectiveSegments": [
+        {
+          "origin": "device",
+          "in_at": "17:08",
+          "out_at": "11:46",
+          "crosses_midnight": true,
+          "effective": true,
+          "duration_seconds": 67080
+        }
+      ]
+    },
+    {
+      "alias": "E12",
+      "effectiveSegments": [
+        {
+          "origin": "device",
+          "in_at": "05:31",
+          "out_at": "18:38",
+          "crosses_midnight": false,
+          "effective": true,
+          "duration_seconds": 47220
+        }
+      ]
+    },
+    {
+      "alias": "E25",
+      "effectiveSegments": [
+        {
+          "origin": "device",
+          "in_at": "17:52",
+          "out_at": "06:33",
+          "crosses_midnight": true,
+          "effective": true,
+          "duration_seconds": 45660
+        }
+      ]
+    },
+    {
+      "alias": "E37",
+      "effectiveSegments": [
+        {
+          "origin": "device",
+          "in_at": "17:40",
+          "out_at": "06:00",
+          "crosses_midnight": true,
+          "effective": true,
+          "duration_seconds": 44400
+        }
+      ]
+    },
+    {
+      "alias": "E18",
+      "effectiveSegments": [
+        {
+          "origin": "device",
+          "in_at": "05:57",
+          "out_at": "18:22",
+          "crosses_midnight": false,
+          "effective": true,
+          "duration_seconds": 44700
+        }
+      ]
+    },
+    {
+      "alias": "E39",
+      "effectiveSegments": [
+        {
+          "origin": "device",
+          "in_at": "18:01",
+          "out_at": "06:18",
+          "crosses_midnight": true,
+          "effective": true,
+          "duration_seconds": 44220
+        }
+      ]
+    }
+  ],
+  "target": {
+    "alias": "E12",
+    "reason": "No July 29 department worker had a supervisor_typed segment before routing; E12 was selected and a non-overlapping 19:00–20:00 typed segment was planned outside these Asia/Amman device intervals: 05:31–18:38.",
+    "deviceSegmentsBefore": [
+      {
+        "origin": "device",
+        "in_at": "05:31",
+        "out_at": "18:38",
+        "crosses_midnight": false,
+        "effective": true,
+        "duration_seconds": 47220
+      }
+    ],
+    "typedPlan": {
+      "in_at": "19:00",
+      "out_at": "20:00"
+    },
+    "executionPlan": "After the C-1 return, U-133 will use t16.editReturnedSegments to submit only this non-overlapping typed segment; the device interval remains untouched."
+  },
+  "t1PrestageReadback": {
+    "cellLocked": true,
+    "recordPresent": true,
+    "writeAttempted": false
+  },
+  "verdict": "PASS"
+}

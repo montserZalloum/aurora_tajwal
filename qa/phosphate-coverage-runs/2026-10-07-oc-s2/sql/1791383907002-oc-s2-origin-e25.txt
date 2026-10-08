@@ -1,0 +1,1 @@
+device	17:52	06:33	true	true	45660

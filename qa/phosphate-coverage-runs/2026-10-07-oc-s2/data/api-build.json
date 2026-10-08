@@ -1,0 +1,40 @@
+{
+  "worktreeHead": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "branch": "issues/oc-s2",
+  "base": "a455ba4c",
+  "database": "tajwal_qa_oc_s2",
+  "initialPreflight": {
+    "command": "pnpm -C api build",
+    "exitCode": 1,
+    "classification": "environment/setup",
+    "rootCause": "The new worktree had not built workspace packages; @tajwal/contracts/dist and @tajwal/seed-data were absent. The orchestrator confirmed this and ran root pnpm exec tsc -b successfully.",
+    "resolved": true
+  },
+  "recoveryAndBuilds": [
+    { "command": "pnpm exec tsc -b", "exitCode": 0 },
+    { "command": "npx tsc -p api/tsconfig.build.json --noEmit", "exitCode": 0 },
+    { "command": "pnpm -C api build", "exitCode": 0, "result": "Nest type check passed; SWC compiled 664 files." },
+    { "command": "pnpm -C app build", "exitCode": 0, "result": "Vite build passed with the existing large-chunk advisory." },
+    { "command": "pnpm -C tools/e2e typecheck", "exitCode": 0 },
+    { "command": "pnpm -C app typecheck", "exitCode": 0 },
+    { "command": "NO_COLOR=1 pnpm -C api typecheck", "exitCode": 0 },
+    { "command": "pnpm exec tsc -b", "exitCode": 0 },
+    { "command": "npx tsc -p api/tsconfig.build.json --noEmit", "exitCode": 0 }
+  ],
+  "gitnexus": {
+    "editOnReturn": {
+      "risk": "LOW",
+      "directCallers": ["runApprovalRoutingSmoke"]
+    },
+    "readReturnedSegments": {
+      "risk": "UNKNOWN",
+      "indexState": "Symbol absent from base index; UNKNOWN treated as unresolved.",
+      "textCallerSearch": "Four direct references found across smoke and S2 scenario callers."
+    }
+  },
+  "laneMetrics": {
+    "command": "node tools/e2e/bench/lane-metrics.mjs --lane <run>/scripts --run <run> --prefix s2 --cases 1 --json",
+    "exitCode": 0,
+    "result": "Explicit empty scripts/events.jsonl let the metrics script count static run-folder files, actions and evidence. Event-derived command/failure/cmds-per-case zeros are not total work; wall/model telemetry is unavailable. See data/lane-metrics-s2.json."
+  }
+}

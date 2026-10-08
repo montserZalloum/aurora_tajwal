@@ -1,0 +1,16 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "readOnly": true,
+  "source": "approval_action joined to daily_sheet and station roles",
+  "timeZone": "Asia/Amman",
+  "actions": [
+    { "actor": "U-121", "decision": "submit", "fromRole": null, "toRole": "department_head", "reasonCode": null, "at": "2026-10-07 16:00:47" },
+    { "actor": "U-112", "decision": "approve", "fromRole": "department_head", "toRole": "hr", "reasonCode": null, "at": "2026-10-07 16:44:17" },
+    { "actor": "U-133", "decision": "approve", "fromRole": "hr", "toRole": "external_client_rep", "reasonCode": null, "at": "2026-10-07 16:44:21" },
+    { "actor": "U-171b", "decision": "reject", "fromRole": "external_client_rep", "toRole": "hr", "reasonCode": "RC-W1", "at": "2026-10-07 16:44:23" },
+    { "actor": "U-133", "decision": "approve", "fromRole": "hr", "toRole": "external_client_rep", "reasonCode": null, "at": "2026-10-07 16:48:54" },
+    { "actor": "U-171b", "decision": "approve", "fromRole": "external_client_rep", "toRole": null, "reasonCode": null, "at": "2026-10-07 16:48:57" }
+  ]
+}

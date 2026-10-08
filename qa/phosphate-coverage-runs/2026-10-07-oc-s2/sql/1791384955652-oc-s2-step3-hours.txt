@@ -1,0 +1,1 @@
+{"payableSeconds" : 50820, "deviceSeconds" : 50820}

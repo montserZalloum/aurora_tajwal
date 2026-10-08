@@ -1,0 +1,122 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "actors": [
+    "U-133/hr-reviewer",
+    "U-171b/client-representative",
+    "U-121/preparer"
+  ],
+  "target": {
+    "alias": "E12",
+    "typedInterval": {
+      "in_at": "19:00",
+      "out_at": "20:00"
+    },
+    "selectedBeforeRouting": true
+  },
+  "step3Readback": {
+    "verdict": "PASS",
+    "class": "pass",
+    "actor": "U-133/hr-reviewer",
+    "station": "T-16 returned internal holder",
+    "alias": "E12",
+    "t16EditorContainsTypedSegment": false,
+    "segments": [
+      {
+        "origin": "device",
+        "in_at": "05:31",
+        "out_at": "18:38",
+        "crosses_midnight": false,
+        "duration_seconds": 47220
+      },
+      {
+        "origin": "supervisor_typed",
+        "in_at": "19:00",
+        "out_at": "20:00",
+        "crosses_midnight": false,
+        "duration_seconds": 3600
+      }
+    ],
+    "supersededTypedSegments": [],
+    "deviceEvidenceUnchanged": true,
+    "hours": {
+      "payableSeconds": 50820,
+      "payableHours": 14.116666666666667,
+      "deviceSecondsRollup": 50820
+    },
+    "audit": {
+      "actorLogin": "U-133",
+      "actorRole": "hr",
+      "action": "update",
+      "reasonCode": "RC-01",
+      "note": "تصحيح ساعات الدوام بعد مراجعة الإرجاع.",
+      "addedSegmentCount": 1,
+      "supersededSegmentCount": 0,
+      "payableSeconds": 50820,
+      "at": "2026-10-07T14:46:55.363679+00:00"
+    }
+  },
+  "stages": [
+    {
+      "stage": "U-133-HR-resubmits-to-client",
+      "status": 200
+    },
+    {
+      "stage": "U-171b-client-final",
+      "status": 200
+    }
+  ],
+  "t16EditorReadback": {
+    "expectedAmmanInterval": {
+      "in_at": "19:00",
+      "out_at": "20:00"
+    },
+    "editorSegments": [
+      {
+        "in_at": "02:31",
+        "out_at": "15:38",
+        "ends_next_day": false,
+        "starts_next_day": false
+      },
+      {
+        "in_at": "16:00",
+        "out_at": "17:00",
+        "ends_next_day": false,
+        "starts_next_day": false
+      }
+    ],
+    "exactClockMatch": false
+  },
+  "productFinding": {
+    "class": "product",
+    "severity": "medium",
+    "title": "T-16 returned editor displays UTC clocks as Amman clocks",
+    "expected": "The returned correction editor should show the typed segment as 19:00–20:00 in Asia/Amman.",
+    "actual": "The T-16 editor readback showed a clock shifted three hours earlier, while SQL confirmed the stored interval is 19:00–20:00 Asia/Amman.",
+    "role": "U-133/hr-reviewer",
+    "rootCause": "The workflow API serializes effective segment instants with toISOString() (UTC Z), while the T-16 clock formatter slices the ISO hour/minute and assumes an Asia/Amman +03:00 offset.",
+    "screenshot": "screenshots/s2-t16-returned-mixed-origin-after-edit.png"
+  },
+  "step4": {
+    "verdict": "PASS",
+    "class": "pass",
+    "clientFinalControlsHidden": true,
+    "lockedEditedCell": {
+      "alias": "E12",
+      "recordPresent": true,
+      "locked": true,
+      "editedSegmentVisible": true,
+      "hours": "14.1",
+      "segmentCount": 2
+    },
+    "immutableProbe": {
+      "actor": "U-121/preparer",
+      "status": 409,
+      "code": "DailySheetImmutable",
+      "segmentCount": 2,
+      "editedCell": true
+    }
+  },
+  "verdict": "PASS"
+}

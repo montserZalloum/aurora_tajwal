@@ -1,0 +1,1 @@
+[{"in_at" : "05:31", "out_at" : "18:38", "crosses_midnight" : false, "origin" : "device"}]

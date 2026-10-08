@@ -1,0 +1,13 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "selectedBeforeRouting": true,
+  "verdict": "FAIL",
+  "failure": {
+    "class": "harness/expectation",
+    "kind": "TimeoutError",
+    "rootCause": "T-1 was not the permitted edit path after the day had been signed and sent; the T-1 edit popover did not open. The follow-up read-only check confirmed the T-1 cell was locked and no write was attempted. The returned internal correction belongs at T-16."
+  },
+  "writeAttempted": false
+}

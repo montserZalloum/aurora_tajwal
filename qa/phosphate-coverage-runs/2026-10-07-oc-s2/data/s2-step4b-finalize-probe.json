@@ -1,0 +1,71 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "actors": [
+    "U-133/hr-reviewer",
+    "U-171b/client-representative",
+    "U-121/preparer"
+  ],
+  "returnedCellAlias": "E12",
+  "attemptedClock": "02:32",
+  "editPassed": false,
+  "step3": {
+    "verdict": "HARNESS / expectation — wrong target selected; refusal is by design",
+    "class": "harness/expectation",
+    "actor": "U-133/hr-reviewer",
+    "editor": "T-16",
+    "alias": "E12",
+    "segmentCount": 1,
+    "beforeClock": "02:31",
+    "attemptedClock": "02:32",
+    "persistedClock": "02:31",
+    "editControlShown": true,
+    "refusal": {
+      "status": 409,
+      "code": "DeviceSegmentExists",
+      "rootCause": "R7/PD-256 reserves superseding device evidence for T-6. This prior replay selected a device-only row as a T-16 correction target; the 409 DeviceSegmentExists response was correct. T-16 remains the path for typed segments and non-overlapping mixed-origin additions."
+    },
+    "databaseSegments": [
+      {
+        "in_at": "05:31",
+        "out_at": "18:38",
+        "crosses_midnight": false,
+        "origin": "device"
+      }
+    ],
+    "t16ChangeEntries": 0,
+    "auditReadback": null,
+    "originalClassification": {
+      "verdict": "FAIL",
+      "class": "product UX",
+      "severity": "Medium"
+    },
+    "severity": "Low UX observation, not a defect"
+  },
+  "step4": {
+    "verdict": "PARTIAL — final chain/lock passed; edited-cell condition not met because the prior replay selected a device-only target",
+    "class": "harness/expectation",
+    "resubmitStatus": 200,
+    "clientFinalStatus": 200,
+    "clientFinalControlsHidden": true,
+    "lockedCell": true,
+    "editedCell": false,
+    "verifiedCellClock": "02:31",
+    "immutableProbe": {
+      "actor": "U-121/preparer",
+      "status": 409,
+      "code": "DailySheetImmutable",
+      "segmentCount": 1,
+      "editedCell": false
+    },
+    "rootCause": "Step 3 targeted device evidence, which T-16 cannot supersede under R7/PD-256; the single final probe therefore targeted an unedited cell."
+  },
+  "verdict": "HISTORICAL PARTIAL REPLAY — reclassified; superseded by the final step4c PASS",
+  "rootCause": "The former step3 product label was incorrect: DeviceSegmentExists is by design under R7/PD-256. The target was device-only, so that replay did not satisfy the edited-cell lock condition. The permitted mixed-origin replay completed successfully in step4c.",
+  "classificationReview": {
+    "ruling": "DeviceSegmentExists for a T-16 write touching device evidence is by design; T-6 is the superseding act.",
+    "classification": "harness/expectation for the failed target selection; Low UX observation for the editor affordance; not a product defect.",
+    "source": "R7/PD-256 as supplied in the 2026-10-07 lane direction."
+  }
+}

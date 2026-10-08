@@ -1,0 +1,39 @@
+{
+  "buildCommit": "a455ba4c7096a43d8453d18f67688a475507f8ea",
+  "database": "tajwal_qa_oc_s2",
+  "date": "2026-07-29",
+  "class": "harness/expectation",
+  "status": "REFUTED",
+  "severity": null,
+  "returnedOwner": {
+    "userId": "U-133",
+    "role": "hr",
+    "station": "الموارد البشرية",
+    "source": "T-16 returned inbox after U-171b C-1 rejection"
+  },
+  "expected": "A returned internal holder edits the returned sheet through T-16 under PD-654. T-2 is not required for an HR holder; PD-684 only aligns T-2 for holders who also have T-2 access.",
+  "actual": {
+    "route": "/attendance/daily-sheet",
+    "pageMessage": "هذه الشاشة خارج صلاحياتك الحالية",
+    "t2DatePickerCount": 0,
+    "segmentEditorReached": false,
+    "segmentPutSent": false
+  },
+  "rootCause": "The diagnostic and initial smoke tested the wrong screen. T-2 permission denial for U-133 is expected; the returned-cell path for the HR holder is T-16, whose segment editor is rendered for returned internal holders.",
+  "impact": "No product defect from U-133's T-2 denial. The correct returned edit surface is T-16.",
+  "smoke": {
+    "token": "t2-returned-segment-edit",
+    "actor": "U-133/hr",
+    "exitCode": 1,
+    "firstFailure": "HarnessError TIMEOUT while readDailySheetGridCell waited for data-testid=t2-date",
+    "rootCauseClass": "harness/expectation",
+    "screenshot": "screenshots/s2-returned-station-t2-U-133.png"
+  },
+  "evidence": {
+    "returnedInboxAndRoute": "data/s2-returned-station-diagnostic.json",
+    "screenPermission": "screenshots/s2-returned-station-t2-U-133.png",
+    "t2AccessibleToOtherScopedActor": "screenshots/s2-returned-station-t2-U-112.png"
+  },
+  "reclassifiedBy": "oc-s2 orchestrator review",
+  "productLogicChanged": false
+}

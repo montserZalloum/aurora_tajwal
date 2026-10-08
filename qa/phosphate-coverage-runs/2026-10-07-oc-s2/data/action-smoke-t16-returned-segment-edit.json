@@ -1,0 +1,40 @@
+{
+  "actor": "U-133/hr-reviewer",
+  "station": "T-16 returned internal holder",
+  "alias": "E12",
+  "date": "2026-07-29",
+  "status": 200,
+  "segmentCount": 1,
+  "mode": "add-mixed-origin-typed-segment",
+  "beforeClock": null,
+  "expectedClock": "19:00",
+  "afterClock": "19:00",
+  "persisted": true,
+  "deviceEvidenceUnchanged": true,
+  "reasonCode": "RC-01",
+  "typedSegmentsBefore": [],
+  "expectedTypedSegments": [
+    {
+      "in_at": "19:00",
+      "out_at": "20:00"
+    }
+  ],
+  "effectiveSegmentsAfter": [
+    {
+      "origin": "device",
+      "in_at": "05:31",
+      "out_at": "18:38",
+      "crosses_midnight": false,
+      "effective": true
+    },
+    {
+      "origin": "supervisor_typed",
+      "in_at": "19:00",
+      "out_at": "20:00",
+      "crosses_midnight": false,
+      "effective": true
+    }
+  ],
+  "supersededTypedSegmentCount": 0,
+  "changes": []
+}
