@@ -16,7 +16,12 @@ import type { WriteContext } from '../../../platform/db/repository.js'
 import { createAuditWriter } from '../../../kernel/audit/index.js'
 import { createTraceStore } from '../../../kernel/rules/index.js'
 import { leaveDayIsPaid } from '../../../kernel/leave/tier-pct.js'
-import { raiseQueueItems, fixedPayExemptVerdict, type QueueItemSla } from '../../../operations/attendance/index.js'
+import {
+  raiseQueueItems,
+  fixedPayExemptVerdict,
+  scheduleQueueRecheck,
+  type QueueItemSla,
+} from '../../../operations/attendance/index.js'
 import { payrollQueueSlaFor } from '../queue-sla.js'
 import { publishEvent } from '../../../platform/sse.js'
 import {
@@ -819,8 +824,13 @@ async function raiseHaltQueue(
     kind === 'negative_net'
       ? { person_id: input.person.id, period: input.periodRef }
       : { employment_contract_id: input.contract.id, period: input.periodRef }
+  // An item the system closed (`condition_cleared`, `queues/auto-close.ts`) was never
+  // reviewed: a recurrence after it must raise a new item, so it does not count here.
   const before = await tx.query<{ id: string }>(
-    `SELECT id FROM review_queue_item WHERE kind = $1 AND subject_key = md5($2::jsonb::text) LIMIT 1`,
+    `SELECT id FROM review_queue_item
+      WHERE kind = $1 AND subject_key = md5($2::jsonb::text)
+        AND resolution_kind IS DISTINCT FROM 'condition_cleared'
+      LIMIT 1`,
     [kind, JSON.stringify(subjectRef)],
   )
   if (before.rows[0]) return before.rows[0].id
@@ -1248,9 +1258,13 @@ async function raiseTaxBracketsMissing(
   pass: PersonLevelPassInput,
 ): Promise<string | null> {
   const subjectRef = { legal_entity_id: legalEntityId, period: pass.yearMonth }
+  // A `condition_cleared` item (the system closed it when brackets covered the period) does
+  // not count: brackets missing again is a new finding (`queues/auto-close.ts`).
   const before = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item
-      WHERE kind = 'tax_brackets_missing' AND subject_key = md5($1::jsonb::text) LIMIT 1`,
+      WHERE kind = 'tax_brackets_missing' AND subject_key = md5($1::jsonb::text)
+        AND resolution_kind IS DISTINCT FROM 'condition_cleared'
+      LIMIT 1`,
     [JSON.stringify(subjectRef)],
   )
   if (before.rows[0]) return before.rows[0].id
@@ -1310,22 +1324,26 @@ export async function notifyRunFinished(
   ctx: WriteContext & { legalEntityId?: string },
 ): Promise<void> {
   try {
-    await withTransaction(async (tx) => {
+    const finished = await withTransaction(async (tx) => {
       const { rows } = await tx.query<{
         status: string
         legal_entity_id: string
         accounting_period_id: string | null
         pay_cycle_id: string | null
+        year_month: string | null
       }>(
-        `SELECT status, legal_entity_id, accounting_period_id, pay_cycle_id
-           FROM payroll_run WHERE id = $1`,
+        `SELECT r.status, r.legal_entity_id, r.accounting_period_id, r.pay_cycle_id,
+                trim(ap.year_month::text) AS year_month
+           FROM payroll_run r
+           LEFT JOIN accounting_period ap ON ap.id = r.accounting_period_id
+          WHERE r.id = $1`,
         [runId],
       )
       const row = rows[0]
       if (
         !row ||
         (row.status !== 'completed' && row.status !== 'halted' && row.status !== 'frozen')
-      ) return
+      ) return null
       await runFinishedHooks.run({
         tx,
         runId,
@@ -1335,7 +1353,18 @@ export async function notifyRunFinished(
         status: row.status,
         actor: ctx,
       })
+      return row
     })
+    // A re-run is what clears a stale «صافي سالب» / «شرائح ضريبة مفقودة» / «فجوة راحة سالبة»:
+    // re-check those kinds now rather than at the next hourly sweep (`queues/auto-close.ts`).
+    // Off the request, never throws. A cycle run spans months, so it re-checks the entity.
+    if (finished) {
+      scheduleQueueRecheck({
+        kinds: ['negative_net', 'tax_brackets_missing', 'negative_rest_gap'],
+        legalEntityId: finished.legal_entity_id,
+        ...(finished.pay_cycle_id === null && finished.year_month ? { period: finished.year_month } : {}),
+      })
+    }
   } catch (error) {
     console.error(`payroll_run_finished: a registered hook failed for run ${runId}`, error)
   }

@@ -190,13 +190,9 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
     deviceSeconds: H8,
     payableSeconds: H4,
   })
-  await seedAttendanceRecordFixture({
-    employmentContractId: p2.id,
-    departmentId: departmentA,
-    entryDate: dateOf(PERIOD, P2_ZERO_DAY),
-    deviceSeconds: 0,
-    payableSeconds: 0,
-  })
+  // P2_ZERO_DAY and P3_REST_DAY_ZERO were recorded zeros. PD-673 WS-G (migration 1157)
+  // made a zero-second record unrepresentable — a record needs a positive segment — so both
+  // days are now blanks; they add nothing to either side of the comparison.
   // P3: two work days and the Friday, accepted out of roster.
   for (const day of P3_WORK_RECORDED) {
     const record = await seedAttendanceRecordFixture({
@@ -226,13 +222,6 @@ export async function seedComparisonWorld(): Promise<ComparisonWorld> {
     deviceSeconds: H8,
     payableSeconds: H8,
     acceptOutOfRoster: true,
-  })
-  await seedAttendanceRecordFixture({
-    employmentContractId: p3.id,
-    departmentId: departmentB,
-    entryDate: dateOf(PERIOD, P3_REST_DAY_ZERO),
-    deviceSeconds: 0,
-    payableSeconds: 0,
   })
 
   // The client's declaration for department A only.

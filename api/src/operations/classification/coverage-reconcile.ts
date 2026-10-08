@@ -4,7 +4,7 @@ import type { Tx } from '../../platform/db/tx.js'
 import { appPool } from '../../platform/db/pool.js'
 import { inTransaction } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
-import type { SubjectRefByQueueKind } from '@tajwal/contracts'
+import type { ClassificationCoverage, SubjectRefByQueueKind } from '@tajwal/contracts'
 import {
   classificationRequestHooks,
   enqueueClassificationRequestScopes,
@@ -91,6 +91,54 @@ async function classificationMissingSla(
 }
 
 /**
+ * The live coverage of one `classification_missing` subject — a department-month or a
+ * contract-month: the contracts in force during the month, and the 0408 reader over them.
+ * Shared by `reconcileClassificationCoverage` and the queue re-check
+ * (`queue-rechecks/classification-missing.ts`), so both measure the same gap.
+ */
+async function readCoverageSubject(
+  tx: Tx,
+  input: {
+    legalEntityId: string
+    departmentId: string | null
+    contractId: string | null
+    from: string
+    to: string
+  },
+): Promise<{ contractIds: string[]; coverage: ClassificationCoverage }> {
+  const { rows: contractRows } = await tx.query<{ id: string }>(
+    `SELECT ec.id
+       FROM employment_contract ec
+      WHERE ec.legal_entity_id = $1
+        AND (($2::text IS NOT NULL AND ec.department_id = $2)
+          OR ($2::text IS NULL AND ec.id = $3))
+        AND ec.effective_from <= $4::date
+        AND (ec.effective_to IS NULL OR ec.effective_to > $5::date)
+      ORDER BY ec.id`,
+    [input.legalEntityId, input.departmentId, input.contractId, input.to, input.from],
+  )
+  const contractIds = contractRows.map((row) => row.id)
+  const { coverage } = await readClassificationCoverage({ contractIds, from: input.from, to: input.to })
+  return { contractIds, coverage }
+}
+
+/**
+ * The queue re-check's read of one subject's coverage (`{department_id | contract_id, period}`),
+ * through the same reader the reconciler opens and closes on. `null` for a malformed subject.
+ */
+export async function measureClassificationCoverageSubject(
+  tx: Tx,
+  input: { legalEntityId: string; departmentId: string | null; contractId: string | null; period: string },
+): Promise<{ contractIds: string[]; coverage: ClassificationCoverage } | null> {
+  const [year, month] = input.period.split('-').map(Number)
+  if (!year || !month || month > 12) return null
+  if (input.departmentId === null && input.contractId === null) return null
+  const from = `${input.period}-01`
+  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+  return readCoverageSubject(tx, { ...input, from, to })
+}
+
+/**
  * PD-542 — reconcile the live payroll definition of one department-month into its durable
  * review-queue item. Payroll owns this department boundary through `employment_contract`;
  * classification rows still carry attendance attribution, so the reader receives the
@@ -136,19 +184,13 @@ export async function reconcileClassificationCoverage(
   const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
 
   return inTransaction(async (tx) => {
-    const { rows: contractRows } = await tx.query<{ id: string }>(
-      `SELECT ec.id
-         FROM employment_contract ec
-        WHERE ec.legal_entity_id = $1
-          AND (($2::text IS NOT NULL AND ec.department_id = $2)
-            OR ($2::text IS NULL AND ec.id = $3))
-          AND ec.effective_from <= $4::date
-          AND (ec.effective_to IS NULL OR ec.effective_to > $5::date)
-        ORDER BY ec.id`,
-      [input.legalEntityId, departmentId, contractId, to, from],
-    )
-    const contractIds = contractRows.map((row) => row.id)
-    const { coverage } = await readClassificationCoverage({ contractIds, from, to })
+    const { contractIds, coverage } = await readCoverageSubject(tx, {
+      legalEntityId: input.legalEntityId,
+      departmentId,
+      contractId,
+      from,
+      to,
+    })
     const { rows: requestRows } = await tx.query<{
         scope_kind: 'department' | 'contract'
         scope_ref: string

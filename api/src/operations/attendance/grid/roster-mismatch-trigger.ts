@@ -2,7 +2,12 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { today } from '../../../platform/time.js'
 import { periodBounds } from './grid-support.js'
-import { detectRosterMismatches } from './roster-mismatch-detector.job.js'
+import type { QueueRecheck } from '../queues/auto-close.js'
+import {
+  detectRosterMismatches,
+  measureRosterMismatchMonth,
+  settledRosterMismatchNote,
+} from './roster-mismatch-detector.job.js'
 
 /**
  * PD-546 — the production callers P3-T33's detector never had (PD-278 deferred the scheduler
@@ -12,16 +17,18 @@ import { detectRosterMismatches } from './roster-mismatch-detector.job.js'
  *   1. AFTER AN IMPORT COMMITS — `import.service.ts` hands the paid record ids of an import,
  *      a rerun or a badge reprocess to `scheduleRosterMismatchDetectionAfterImport`, which
  *      runs the detector for each finished month those records fall in, outside the request.
- *   2. A SWEEP — at boot and hourly, the most recent finished month of every legal entity.
- *      It catches what an import does not: the month rolling over, manual entries, an
- *      accepted out-of-roster day, a roster or declaration edit.
+ *   2. A SWEEP — at boot and hourly, the most recent finished month of every legal entity,
+ *      and any month with an unresolved item. It catches what an import does not: the month
+ *      rolling over, manual entries, an accepted out-of-roster day, a roster or declaration
+ *      edit, classification finishing — and closes the items those settle.
  *
  * WHY FINISHED MONTHS ONLY: the comparison sums the WHOLE month's roster against the actuals
  * recorded so far, so mid-month every contract is «short» by the days not yet worked and a
  * detector run then would open an item for nearly everyone — items no later data closes.
  *
- * Reruns are safe: the writer swallows a re-hit on an open subject and the detector skips a
- * contract-month resolved with the same numbers. Both triggers are switched off by
+ * Reruns are safe: the writer swallows a re-hit on an open subject, the detector skips a
+ * contract-month a reviewer resolved with the same numbers, and closes the open item of a
+ * contract-month now measured within its band. Both triggers are switched off by
  * `ROSTER_MISMATCH_AUTO_DETECT_DISABLED=1` (Vitest's setup sets it, as it does for the
  * classification drain); specs call `detectRosterMismatchesForPeriods` or the sweep directly.
  */
@@ -67,14 +74,54 @@ export async function detectRosterMismatchesForPeriods(
   return raised
 }
 
-/** The sweep: every legal entity's most recent finished month. Returns items raised. */
+/** The sweep: every legal entity's most recent finished month, plus every month that still
+ *  has an unresolved `roster_mismatch` item — an older month is otherwise only revisited by
+ *  an import touching it, so an item whose month was settled by classification or a manual
+ *  correction would stay open forever. Returns items raised. */
 export async function sweepRosterMismatches(asOf: string = today()): Promise<number> {
-  const { rows } = await appPool().query<{ id: string }>('SELECT id FROM legal_entity ORDER BY id')
+  const { rows } = await appPool().query<{ id: string; open_periods: string[] }>(
+    `SELECT le.id,
+            COALESCE(array_agg(DISTINCT q.subject_ref->>'period')
+                       FILTER (WHERE q.id IS NOT NULL), '{}') AS open_periods
+       FROM legal_entity le
+       LEFT JOIN review_queue_item q
+         ON q.legal_entity_id = le.id AND q.kind = 'roster_mismatch' AND q.status <> 'resolved'
+      GROUP BY le.id
+      ORDER BY le.id`,
+  )
   let raised = 0
-  for (const { id } of rows) {
-    raised += await detectRosterMismatchesForPeriods(id, [previousPeriod(asOf)], asOf)
+  for (const { id, open_periods } of rows) {
+    raised += await detectRosterMismatchesForPeriods(id, [previousPeriod(asOf), ...open_periods], asOf)
   }
   return raised
+}
+
+/**
+ * `roster_mismatch`'s registered re-check (`queues/auto-close.ts`): the detector's own
+ * measurement, one run per entity-month the items name. An item whose contract is not in the
+ * month's measured population (out of scope, exempt) is left open.
+ */
+export const rosterMismatchRecheck: QueueRecheck = async (items) => {
+  const groups = new Map<string, { legalEntityId: string; period: string; ids: Map<string, string> }>()
+  for (const item of items) {
+    const period = item.subject_ref.period
+    const contractId = item.subject_ref.employment_contract_id
+    if (typeof period !== 'string' || typeof contractId !== 'string') continue
+    const key = `${item.legal_entity_id}|${period}`
+    const group = groups.get(key) ?? { legalEntityId: item.legal_entity_id, period, ids: new Map() }
+    group.ids.set(item.id, contractId)
+    groups.set(key, group)
+  }
+  const cleared: { id: string; note: string }[] = []
+  for (const group of groups.values()) {
+    const { settled } = await measureRosterMismatchMonth(entityScope(group.legalEntityId, today()), group.period)
+    const byContract = new Map(settled.map((entry) => [entry.row.employment_contract_id, entry]))
+    for (const [id, contractId] of group.ids) {
+      const entry = byContract.get(contractId)
+      if (entry) cleared.push({ id, note: settledRosterMismatchNote(entry) })
+    }
+  }
+  return cleared
 }
 
 /* ────────────────────────────────────────── background scheduling */

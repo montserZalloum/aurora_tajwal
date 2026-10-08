@@ -221,7 +221,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       })
     })
 
-    it('P2 — day 8 (−6 h) is flagged, day 9 (−4 h, the band exactly) is NOT, day 11 (no record) is a blank, day 12 (a recorded zero) is "0" and flagged, and the row total counts two flagged days', () => {
+    it('P2 — day 8 (−6 h) is flagged, day 9 (−4 h, the band exactly) is NOT, days 11 and 12 (no record) are blanks, and the row total counts one flagged day', () => {
       const row = rowOf(body, world.p2.id)
       expect(dayOf(row, P2_SHORT_DAY)).toEqual({
         day: P2_SHORT_DAY,
@@ -248,30 +248,31 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
         deviation_flagged: false,
       })
       for (const day of P2_FULL_DAYS) expect(dayOf(row, day).deviation).toEqual({ seconds: 0 })
-      // INV-7 the other way round: a RECORDED zero is `"0"`, not a blank — and it deviates.
+      // PD-673 WS-G (migration 1157): a zero-second record is unrepresentable, so the day
+      // that used to carry a RECORDED zero is now an unrecorded day — a blank, like day 11.
       expect(dayOf(row, P2_ZERO_DAY)).toEqual({
         day: P2_ZERO_DAY,
         date: dateOf(PERIOD, P2_ZERO_DAY),
         roster_hours: wholeHours(H8),
-        actual_hours: '0',
-        deviation: { seconds: -H8 },
+        actual_hours: null,
+        deviation: null,
         kind: 'عمل',
-        deviation_flagged: true,
+        deviation_flagged: false,
       })
       expect(row.totals).toEqual({
         roster_hours: wholeHours(ROSTER_8H),
         actual_hours: wholeHours(P2_ACTUAL_SECONDS),
         deviation: { seconds: P2_ACTUAL_SECONDS - ROSTER_8H },
-        flagged_days: 2,
+        flagged_days: 1,
       })
     })
 
-    it('totals and column_totals are over the department (P6 adds nothing): day 8 has two men and 10 h against 16, day 11 one man and 8 against 16, day 12 one man (a recorded zero is not a head), a Friday nobody', () => {
+    it('totals and column_totals are over the department (P6 adds nothing): day 8 has two men and 10 h against 16, day 11 one man and 8 against 16, day 12 one man (P2 unrecorded), a Friday nobody', () => {
       expect(body.totals).toEqual({
         roster_hours: wholeHours(2 * ROSTER_8H),
         actual_hours: wholeHours(ROSTER_8H + P2_ACTUAL_SECONDS),
         deviation: { seconds: P2_ACTUAL_SECONDS - ROSTER_8H },
-        flagged_days: 2,
+        flagged_days: 1,
       })
       expect(body.column_totals).toHaveLength(DAYS_IN_MONTH)
       body.column_totals.forEach((column, index) => {
@@ -294,7 +295,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
         deviation: { seconds: -H8 },
         headcount: 1,
       })
-      // A recorded zero is present as a record but is NOT a head (T-1's footer rule).
+      // Day 12 has no P2 record (WS-G): one man, P1.
       expect(body.column_totals[P2_ZERO_DAY - 1]).toEqual({
         day: P2_ZERO_DAY,
         date: dateOf(PERIOD, P2_ZERO_DAY),
@@ -367,7 +368,7 @@ describe('GET /api/attendance/roster-vs-actual — P3-T30 (PD-179/PD-214; grid.t
       expect(dayOf(row, day)).toMatchObject({ roster_hours: wholeHours(H8), actual_hours: wholeHours(H8), deviation: { seconds: 0 }, kind: 'عمل' })
     }
     expect(dayOf(row, P3_SECOND_REST_DAY_WORKED), 'the second Friday worked').toMatchObject({ kind: 'خارج الروستر', actual_hours: wholeHours(H8), deviation: { seconds: H8 }, deviation_flagged: true })
-    expect(dayOf(row, P3_REST_DAY_ZERO), 'a recorded ZERO on a rest day: "0", zero deviation, not flagged').toMatchObject({ roster_hours: '0', actual_hours: '0', deviation: { seconds: 0 }, deviation_flagged: false })
+    expect(dayOf(row, P3_REST_DAY_ZERO), 'an unrecorded rest day (WS-G: no zero records): a blank Friday, not flagged').toMatchObject({ kind: 'جمعة', roster_hours: '0', actual_hours: null, deviation: null, deviation_flagged: false })
     expect(dayOf(row, 24), 'a Friday NOT worked is still a Friday').toMatchObject({ kind: 'جمعة', actual_hours: null, deviation: null })
     expect(row.totals).toEqual({
       roster_hours: wholeHours(ROSTER_8H),

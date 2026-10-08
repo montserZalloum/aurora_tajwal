@@ -1,0 +1,509 @@
+import type { MeasuredQueueKind } from '@tajwal/contracts'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  createAdvanceReconciliationService,
+  createAdvanceRecoveryService,
+  createCycleWindowBreachDetector,
+  createDuplicateDetector,
+  createPayrollOverrideService,
+  createPayrollRunService,
+} from '../../../src/money/payroll/index.js'
+import { registerPayrollQueueRechecks } from '../../../src/money/payroll/queue-rechecks/index.js'
+import type { ScopeContext } from '../../../src/kernel/iam/index.js'
+import { missingQueueRechecks, recheckQueueItems } from '../../../src/operations/attendance/index.js'
+import type { WriteContext } from '../../../src/platform/db/repository.js'
+import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
+import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
+import { defaultLegalEntityId, seedPersonFixture } from '../../fixtures/p1/index.js'
+import type { RuleSpec } from '../../fixtures/p0/index.js'
+import { seedAttendanceRecordFixture, supersedeActiveSystemRuleSetFixture } from '../../fixtures/p3/index.js'
+import {
+  P5_PERIOD_MAY,
+  seedAccountingPeriodFixture,
+  seedAdvanceFixture,
+  seedPayCycleFixture,
+  seedPayrollMonthFixture,
+  seedPayrollRuleLayer,
+  seedPayrollRunFixture,
+  seedPayslipFixture,
+  seedTaxBracketsFixture,
+} from '../../fixtures/p5/index.js'
+import { ownerPool } from '../../setup.js'
+import { raiseQueueItems } from '../../../src/operations/attendance/cleaning/review-queue-writer.js'
+import { inTransaction } from '../../../src/platform/db/tx.js'
+
+/**
+ * The payroll owner's queue re-checks (`money/payroll/queue-rechecks/`, registered against
+ * `operations/attendance/queues/auto-close.ts`). Per kind: the item is raised through the
+ * kind's REAL raiser, a re-check while the condition still holds leaves it open (the negative
+ * control), the data is corrected, and `recheckQueueItems({kinds})` closes it as the system
+ * (`condition_cleared`, `resolved_by = 'system'`, an Arabic note naming the numbers).
+ *
+ * `cross_statement_duplicate`'s raise condition — one record on payable lines of two slips —
+ * is forbidden by 0504's `payslip_line_one_payable_per_record`, so no product path reaches it.
+ * Its case drops that index for the duration of the case (on this worker's own clone) so the
+ * detector's real read can see a duplicate, and restores it in `finally`.
+ *
+ * PD-147: tables are truncated before each test, so each case builds its world inside ONE `it()`.
+ */
+
+const CTX: WriteContext = {
+  actorId: 'p5-queue-recheck',
+  actorRole: 'payroll_accountant',
+  realm: 'staff',
+  requestId: 'p5-queue-recheck',
+}
+
+type ItemRow = {
+  id: string
+  status: string
+  resolution_kind: string | null
+  resolved_by: string | null
+  resolution_note: string | null
+}
+
+async function itemsOf(kind: MeasuredQueueKind, where = 'TRUE', values: unknown[] = []): Promise<ItemRow[]> {
+  const { rows } = await ownerPool().query<ItemRow>(
+    `SELECT id, status, resolution_kind, resolved_by, resolution_note
+       FROM review_queue_item WHERE kind = $1 AND (${where}) ORDER BY detected_at, id`,
+    [kind, ...values],
+  )
+  return rows
+}
+
+async function soleItem(kind: MeasuredQueueKind, where = 'TRUE', values: unknown[] = []): Promise<ItemRow> {
+  const rows = await itemsOf(kind, where, values)
+  expect(rows, `exactly one ${kind} item`).toHaveLength(1)
+  return rows[0]!
+}
+
+async function itemById(id: string): Promise<ItemRow> {
+  const { rows } = await ownerPool().query<ItemRow>(
+    `SELECT id, status, resolution_kind, resolved_by, resolution_note FROM review_queue_item WHERE id = $1`,
+    [id],
+  )
+  return rows[0]!
+}
+
+function expectSystemClosed(row: ItemRow, label: string): void {
+  expect(row, label).toMatchObject({ status: 'resolved', resolution_kind: 'condition_cleared', resolved_by: 'system' })
+  expect(row.resolution_note, `${label} — the closure carries an Arabic note`).toMatch(/[؀-ۿ]/)
+}
+
+function expectOpen(row: ItemRow, label: string): void {
+  expect(row.status, label).not.toBe('resolved')
+  expect(row.resolution_kind, label).toBeNull()
+}
+
+async function startRun(accountingPeriodId: string): Promise<string> {
+  const run = await createPayrollRunService().start({ accounting_period_id: accountingPeriodId, version_kind: 'payment' }, CTX)
+  return run.run_id
+}
+
+async function personNet(runId: string, personId: string): Promise<number> {
+  const { rows } = await ownerPool().query<{ net: string }>(
+    `SELECT COALESCE(SUM(net), 0)::text AS net FROM payslip WHERE payroll_run_id = $1 AND person_id = $2`,
+    [runId, personId],
+  )
+  return Number(rows[0]?.net ?? '0')
+}
+
+/** May with 4 worked days on a 3,000 SS wage: the employee share outweighs the pay (INV-12). */
+async function seedNegativeNetMonth() {
+  await seedPayrollRuleLayer()
+  await loadPayrollReasonCodes()
+  const month = await seedPayrollMonthFixture({
+    period: P5_PERIOD_MAY,
+    attendanceType: 'شهري',
+    payRateKind: 'monthly',
+    payRate: '600.0000',
+    hoursPerDay: 8,
+    workedDays: [4, 5, 6, 7],
+    ssRegisteredWage: '3000.0000',
+    ssEnrolled: true,
+  })
+  const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+  const runId = await startRun(period.id)
+  expect(await personNet(runId, month.person.id), 'the source run reaches INV-12 negative').toBeLessThan(0)
+  return { month, period }
+}
+
+/** Takes the person out of social security: the SS share that made the net negative is gone. */
+async function clearSsShare(personId: string): Promise<void> {
+  await ownerPool().query(`UPDATE person SET ss_enrolled = false WHERE id = $1`, [personId])
+}
+
+/**
+ * Supersedes the active system set with a copy whose `rest_proration` rules carry
+ * `nominal_day_hours` — the configuration correction a re-run then prices. `version` keeps
+ * each successive set's fixture id distinct.
+ */
+async function supersedeNominalDayHours(hours: number, version: number): Promise<void> {
+  const { rows } = await ownerPool().query<{
+    kind: RuleSpec['kind']
+    targeting: RuleSpec['targeting']
+    priority: number
+    scope_level: RuleSpec['scopeLevel']
+    template_id: string
+    parameters: Record<string, unknown>
+  }>(
+    `SELECT r.kind, r.targeting, r.priority, r.scope_level, r.template_id, r.parameters
+       FROM rule r JOIN rule_set s ON s.id = r.rule_set_id
+      WHERE s.kind = 'system' AND s.status = 'active'
+      ORDER BY r.kind, r.priority`,
+  )
+  await supersedeActiveSystemRuleSetFixture(
+    rows.map((row, index) => ({
+      id: `RECHECK-RULE-V${version}-${index + 1}`,
+      kind: row.kind,
+      targeting: row.targeting,
+      priority: row.priority,
+      scopeLevel: row.scope_level,
+      templateId: row.template_id,
+      parameters: row.kind === 'rest_proration' ? { ...row.parameters, nominal_day_hours: hours } : row.parameters,
+    })),
+    { version },
+  )
+}
+
+async function readerContext(): Promise<ScopeContext> {
+  const legalEntityId = await defaultLegalEntityId()
+  return {
+    principal: {
+      userAccountId: CTX.actorId,
+      realm: 'staff',
+      roles: ['payroll_accountant'],
+      permissions: ['payroll.advance.read'],
+      legalEntityId,
+    },
+    scopes: [{ kind: 'legal_entity', ref: legalEntityId }],
+    asOf: P5_PERIOD_MAY,
+  }
+}
+
+describe('payroll queue re-checks — a measured payroll item closes when its condition is gone', () => {
+  beforeAll(() => {
+    registerPayrollQueueRechecks()
+  })
+
+  it('registers a real re-check for every payroll measured kind', () => {
+    expect(missingQueueRechecks().filter((kind) => PAYROLL_KINDS.includes(kind))).toEqual([])
+  })
+
+  it('negative_net: stays open while the re-run net is negative; closes once a re-run prices it ≥ 0', async () => {
+    const { month, period } = await seedNegativeNetMonth()
+    const item = await soleItem('negative_net', `person_id = $2`, [month.person.id])
+    expectOpen(item, 'raised by the run')
+
+    expect(await recheckQueueItems({ kinds: ['negative_net'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — the net is still negative')
+
+    await clearSsShare(month.person.id)
+    const rerun = await startRun(period.id)
+    expect(await personNet(rerun, month.person.id), 'the re-run prices the month non-negative').toBeGreaterThanOrEqual(0)
+
+    expect(await recheckQueueItems({ kinds: ['negative_net'] })).toBe(1)
+    const closed = await itemById(item.id)
+    expectSystemClosed(closed, 'the stale negative_net closes')
+    expect(closed.resolution_note).toContain(P5_PERIOD_MAY)
+  })
+
+  it('negative_net: a decision still in flight (a proposed override) keeps the item open even at net ≥ 0', async () => {
+    const { month, period } = await seedNegativeNetMonth()
+    const item = await soleItem('negative_net', `person_id = $2`, [month.person.id])
+    const { rows: reasons } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE code = 'RC-P09' AND domain = 'payroll'`,
+    )
+    const { rows: nets } = await ownerPool().query<{ net: string }>(
+      `SELECT SUM(net)::text AS net FROM payslip WHERE person_id = $1 AND period_ref = $2`,
+      [month.person.id, P5_PERIOD_MAY],
+    )
+    await createPayrollOverrideService().propose(
+      {
+        subject: { person_id: month.person.id, period_ref: P5_PERIOD_MAY },
+        applied_value: nets[0]!.net.replace('-', ''),
+        reason_code_id: reasons[0]!.id,
+        note: 'قرار قيد الاعتماد',
+      },
+      CTX,
+    )
+
+    await clearSsShare(month.person.id)
+    const rerun = await startRun(period.id)
+    expect(await personNet(rerun, month.person.id)).toBeGreaterThanOrEqual(0)
+
+    expect(await recheckQueueItems({ kinds: ['negative_net'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'a proposed BR-9e decision is in flight — the system does not pre-empt it')
+  })
+
+  it('tax_brackets_missing: closes when brackets cover the period; a recurrence after that raises a NEW item', async () => {
+    await seedPayrollRuleLayer({ taxBrackets: false })
+    await seedTaxBracketsFixture({ empty: true })
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    await startRun(period.id)
+    const item = await soleItem('tax_brackets_missing')
+
+    expect(await recheckQueueItems({ kinds: ['tax_brackets_missing'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — still no bracket for the period')
+
+    await seedTaxBracketsFixture()
+    expect(await recheckQueueItems({ kinds: ['tax_brackets_missing'] })).toBe(1)
+    expectSystemClosed(await itemById(item.id), 'brackets now cover May')
+
+    // The brackets disappear again: the next run must raise a fresh item, not hide behind the
+    // system-closed one.
+    await ownerPool().query(`DELETE FROM income_tax_bracket WHERE legal_entity_id = default_legal_entity_id()`)
+    await startRun(period.id)
+    const all = await itemsOf('tax_brackets_missing')
+    expect(all, 'a recurrence raises a second item').toHaveLength(2)
+    expectOpen(all.find((row) => row.id !== item.id)!, 'the recurrence is open')
+  })
+
+  it('negative_rest_gap: closes when the re-run gap is no longer negative; a recurrence raises a NEW item', async () => {
+    // 26 pattern days × 8 h = 208 h of roster against a 6 h × 31 = 186 h nominal: negative gap.
+    await seedPayrollRuleLayer({ parameters: { rest_proration: { nominal_day_hours: 6 } } })
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    await startRun(period.id)
+    const item = await soleItem('negative_rest_gap', `person_id = $2`, [month.person.id])
+    const stored = await ownerPool().query<{ subject_ref: unknown }>(
+      `SELECT subject_ref FROM review_queue_item WHERE id = $1`,
+      [item.id],
+    )
+    expect(stored.rows[0]!.subject_ref, 'the subject the raiser measures is stored — never `{}`').toEqual({
+      employment_contract_id: month.contract.id,
+      period: P5_PERIOD_MAY,
+    })
+
+    expect(await recheckQueueItems({ kinds: ['negative_rest_gap'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — the current run still has the negative gap')
+
+    // The nominal day corrected to 8 h (248 h ≥ 208 h) and the month re-run.
+    await supersedeNominalDayHours(8, 3)
+    await startRun(period.id)
+    expect(await recheckQueueItems({ kinds: ['negative_rest_gap'] })).toBe(1)
+    expectSystemClosed(await itemById(item.id), 'the re-run gap is not negative')
+
+    await supersedeNominalDayHours(6, 4)
+    await startRun(period.id)
+    const all = await itemsOf('negative_rest_gap', `person_id = $2`, [month.person.id])
+    expect(all, 'a recurrence raises a second item').toHaveLength(2)
+    expectOpen(all.find((row) => row.id !== item.id)!, 'the recurrence is open')
+  })
+
+  it('negative_rest_gap: two contracts\' gaps in one month are two open items — one no longer swallows the other', async () => {
+    const legalEntityId = await defaultLegalEntityId()
+    const write = (contractId: string) => ({
+      kind: 'negative_rest_gap' as const,
+      subjectRef: { employment_contract_id: contractId, period: P5_PERIOD_MAY },
+      evidence: {},
+      legalEntityId,
+      period: P5_PERIOD_MAY,
+    })
+    const noSla = () => ({ dueAfterHours: null, escalatesToRoleId: null, blocksClose: true, queueSlaRuleId: null })
+    const raised = await inTransaction((tx) =>
+      raiseQueueItems(tx, [write('RESTGAP-CONTRACT-A'), write('RESTGAP-CONTRACT-B')], noSla),
+    )
+    expect(raised).toBe(2)
+    const { rows } = await ownerPool().query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM review_queue_item WHERE kind = 'negative_rest_gap' AND status = 'open'`,
+    )
+    expect(rows[0]!.n).toBe(2)
+  })
+
+  it('advance_recovery: stays open while the recovery runs; closes once it is written off', async () => {
+    const person = await seedPersonFixture({ n: 8601, nameAr: 'عامل الاسترداد' })
+    const { id: advanceId } = await seedAdvanceFixture({
+      personId: person.id,
+      requestedAmount: '300.0000',
+      approvedAmount: '300.0000',
+      status: 'disbursed',
+      voucherNo: 'RECHECK-REC-1',
+      channel: 'cash',
+    })
+    const opened = await createAdvanceRecoveryService().open(advanceId, { last_known_contact: null, note: null }, CTX)
+    const item = await soleItem('advance_recovery', `person_id = $2`, [person.id])
+
+    expect(await recheckQueueItems({ kinds: ['advance_recovery'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — the recovery is still open')
+
+    const reasonCodeId = await seedReasonCode({ domain: 'advance', code: 'RECHECKWO' })
+    const approver = await seedUser({ id: 'RECHECK-APPROVER', login: 'recheck-approver' })
+    await createAdvanceRecoveryService().writeOff(
+      opened.recovery.id,
+      { reason_code_id: reasonCodeId, second_approver_id: approver.id, note: 'شطب' },
+      CTX,
+    )
+    expect(await recheckQueueItems({ kinds: ['advance_recovery'] })).toBe(1)
+    expectSystemClosed(await itemById(item.id), 'the recovery concluded')
+  })
+
+  it('advance_reconciliation_gap: closes when the same reconciliation reads a zero gap', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const run = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id })
+    const { id: advanceId } = await seedAdvanceFixture({
+      personId: month.person.id,
+      requestedAmount: '1000.0000',
+      approvedAmount: '1000.0000',
+      status: 'disbursed',
+      voucherNo: 'RECHECK-GAP-1',
+      channel: 'bank',
+    })
+    await seedPayslipFixture({
+      payrollRunId: run.id,
+      personId: month.person.id,
+      contractId: month.contract.id,
+      periodRef: P5_PERIOD_MAY,
+      gross: '600.0000',
+      deductions: '1200.0000',
+      net: '-600.0000',
+      lines: [{ lineType: 'advance_repayment', quantity: '1.00', exactAmount: '1200.0000' }],
+    })
+    const first = await createAdvanceReconciliationService().reconcile(await readerContext(), 'RECHECK-CYCLE')
+    expect(first.gap).toBe('200.0000')
+    const item = await soleItem('advance_reconciliation_gap')
+
+    expect(await recheckQueueItems({ kinds: ['advance_reconciliation_gap'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — 1,200 withheld against 1,000 vouchered')
+
+    // The voucher was for 1,200 all along.
+    await ownerPool().query(`UPDATE advance SET approved_amount = 1200, requested_amount = 1200 WHERE id = $1`, [advanceId])
+    expect(await recheckQueueItems({ kinds: ['advance_reconciliation_gap'] })).toBe(1)
+    const closed = await itemById(item.id)
+    expectSystemClosed(closed, 'the gap is zero')
+    expect(closed.resolution_note).toContain('1200.0000')
+  })
+
+  it('cross_statement_duplicate: closes when the record is no longer on two payable lines', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    const record = await seedAttendanceRecordFixture({
+      employmentContractId: month.contract.id,
+      departmentId: month.department.id,
+      entryDate: '2026-05-12',
+      payableSeconds: 8 * 3600,
+    })
+    const runA = await seedPayrollRunFixture({ versionKind: 'payment', accountingPeriodId: period.id, sequence: 1 })
+    const runB = await seedPayrollRunFixture({ versionKind: 'audit', accountingPeriodId: period.id, sequence: 1 })
+    const line = (sequence: number) => ({
+      lineType: 'basic',
+      hourClass: 'basic',
+      quantitySeconds: 8 * 3600,
+      exactAmount: '20.0000',
+      attendanceRecordId: record.id,
+      sequence,
+    })
+
+    // 0504's preventive rail makes this shape unstorable; lift it for this case only.
+    await ownerPool().query(`DROP INDEX payslip_line_one_payable_per_record`)
+    try {
+      const slipA = await seedPayslipFixture({
+        payrollRunId: runA.id, personId: month.person.id, contractId: month.contract.id, periodRef: P5_PERIOD_MAY,
+        gross: '20.0000', deductions: '0.0000', net: '20.0000', lines: [line(1)],
+      })
+      await seedPayslipFixture({
+        payrollRunId: runB.id, personId: month.person.id, contractId: month.contract.id, periodRef: P5_PERIOD_MAY,
+        gross: '20.0000', deductions: '0.0000', net: '20.0000', lines: [line(1)],
+      })
+      const detected = await createDuplicateDetector().detect({ periodRef: P5_PERIOD_MAY }, CTX)
+      expect(detected.queueItemIds).toHaveLength(1)
+      const item = await soleItem('cross_statement_duplicate')
+
+      expect(await recheckQueueItems({ kinds: ['cross_statement_duplicate'] })).toBe(0)
+      expectOpen(await itemById(item.id), 'negative control — the record is still paid twice')
+
+      await ownerPool().query(`UPDATE payslip_line SET payable = false WHERE id = $1`, [slipA.lineIds[0]])
+      expect(await recheckQueueItems({ kinds: ['cross_statement_duplicate'] })).toBe(1)
+      expectSystemClosed(await itemById(item.id), 'one payable line left')
+    } finally {
+      await ownerPool().query(`DELETE FROM payslip_line WHERE attendance_record_id = $1`, [record.id])
+      await ownerPool().query(
+        `CREATE UNIQUE INDEX IF NOT EXISTS payslip_line_one_payable_per_record ON payslip_line (attendance_record_id)
+          WHERE attendance_record_id IS NOT NULL AND payable = true`,
+      )
+    }
+  })
+
+  it('cycle_window_breach: closes when the window covers the record; a record still outside stays open', async () => {
+    await seedPayrollRuleLayer()
+    const month = await seedPayrollMonthFixture({
+      period: '2026-05',
+      attendanceType: 'يوميات',
+      payRateKind: 'daily',
+      payRate: '40.0000',
+      classify: false,
+      workedDays: [],
+    })
+    const cycle = await seedPayCycleFixture({
+      kind: 'free_date',
+      periodStart: '2026-04-13',
+      periodEnd: '2026-05-17',
+      endMode: 'planned_editable',
+      status: 'open',
+      declaredStandardDayHours: 12,
+      participants: [{ contractId: month.contract.id, personId: month.person.id, routing: 'direct' }],
+    })
+    const near = await seedAttendanceRecordFixture({
+      employmentContractId: month.contract.id,
+      departmentId: month.department.id,
+      entryDate: '2026-05-20',
+      payableSeconds: 8 * 3600,
+    })
+    const far = await seedAttendanceRecordFixture({
+      employmentContractId: month.contract.id,
+      departmentId: month.department.id,
+      entryDate: '2026-05-28',
+      payableSeconds: 8 * 3600,
+    })
+    await createCycleWindowBreachDetector().detect({ payCycleId: cycle.id }, CTX)
+    const nearItem = await soleItem('cycle_window_breach', `subject_ref->>'attendance_record_id' = $2`, [near.id])
+    const farItem = await soleItem('cycle_window_breach', `subject_ref->>'attendance_record_id' = $2`, [far.id])
+
+    expect(await recheckQueueItems({ kinds: ['cycle_window_breach'] })).toBe(0)
+
+    // The planned end moves to the 21st: the 20th is now inside, the 28th still outside.
+    await ownerPool().query(`UPDATE pay_cycle SET period_end = '2026-05-21' WHERE id = $1`, [cycle.id])
+    expect(await recheckQueueItems({ kinds: ['cycle_window_breach'] })).toBe(1)
+    expectSystemClosed(await itemById(nearItem.id), 'the 20th is inside the widened window')
+    expectOpen(await itemById(farItem.id), 'negative control — the 28th is still outside')
+  })
+})
+
+const PAYROLL_KINDS: readonly string[] = [
+  'negative_net',
+  'tax_brackets_missing',
+  'negative_rest_gap',
+  'advance_recovery',
+  'advance_reconciliation_gap',
+  'cross_statement_duplicate',
+  'cycle_window_breach',
+]

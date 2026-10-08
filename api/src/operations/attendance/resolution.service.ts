@@ -113,18 +113,28 @@ function departmentStringOf(evidence: Record<string, unknown> | null): string | 
  *  other way round. `null` when the person has no contract covering the date, which counts
  *  as a disagreement: nothing to agree with is not the same as agreement. */
 async function contractDepartmentNameAr(personId: string, on: string): Promise<string | null> {
-  const { rows } = await queryable().query<{ name_ar: string }>(
-    `SELECT d.name_ar
-       FROM employment_contract ec
-       JOIN department d ON d.id = ec.department_id
-      WHERE ec.person_id = $1
-        AND ec.effective_from <= $2::date
-        AND (ec.effective_to IS NULL OR $2::date < ec.effective_to)
-      ORDER BY ec.is_primary DESC, ec.effective_from DESC
-      LIMIT 1`,
+  const { rows } = await queryable().query<{ name_ar: string | null }>(
+    `SELECT (${contractDepartmentNameArSql('$1', '$2::date')}) AS name_ar`,
     [personId, on],
   )
   return rows[0]?.name_ar ?? null
+}
+
+/**
+ * `contractDepartmentNameAr` as a scalar SQL subquery over two SQL expressions — the ONE
+ * comparison `department_string_mismatch` is raised on, shared with the hourly re-check
+ * (`queues/rechecks/department-string-mismatch.ts`) so a re-evaluation reads exactly the
+ * department the raiser read. NULL when no contract covers the date.
+ */
+export function contractDepartmentNameArSql(personIdSql: string, onDateSql: string): string {
+  return `SELECT d.name_ar
+       FROM employment_contract ec
+       JOIN department d ON d.id = ec.department_id
+      WHERE ec.person_id = ${personIdSql}
+        AND ec.effective_from <= ${onDateSql}
+        AND (ec.effective_to IS NULL OR ${onDateSql} < ec.effective_to)
+      ORDER BY ec.is_primary DESC, ec.effective_from DESC
+      LIMIT 1`
 }
 
 async function toResolution(

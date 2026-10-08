@@ -1,4 +1,5 @@
 import {
+  QUEUE_KIND_LIFECYCLE,
   subjectRefKeysFor,
   type QueueKind,
   type QueueSeverity,
@@ -75,6 +76,14 @@ export async function raiseQueueItems(
   slaFor: (kind: QueueKind) => QueueItemSla,
 ): Promise<number> {
   if (items.length === 0) return 0
+  // QUEUE_KIND_LIFECYCLE: a dormant kind has no re-check and no classification yet. Wiring a
+  // raiser for one means classifying it first (measured → its re-check, or decision).
+  const dormant = items.find((item) => QUEUE_KIND_LIFECYCLE[item.kind].lifecycle === 'dormant')
+  if (dormant) {
+    throw new Error(
+      `raiseQueueItems: ${dormant.kind} is dormant in QUEUE_KIND_LIFECYCLE — classify it (measured + re-check, or decision) before raising it`,
+    )
+  }
 
   const payload = items.map((item) => {
     const keys = subjectRefKeysFor(item.kind, item.subjectRef)

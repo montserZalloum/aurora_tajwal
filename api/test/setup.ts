@@ -40,6 +40,8 @@ process.env.REPORT_RUN_AUTO_DRAIN_DISABLED ??= '1'
 // PD-546: the same for the roster-mismatch detector's post-import runs and hourly sweep; its
 // specs call `detectRosterMismatchesForPeriods` / `sweepRosterMismatches` directly.
 process.env.ROSTER_MISMATCH_AUTO_DETECT_DISABLED ??= '1'
+// The queue re-check sweep (`queues/auto-close.ts`): specs call `recheckQueueItems` directly.
+process.env.QUEUE_RECHECK_SWEEP_DISABLED ??= '1'
 // 0735: the cycle cache's boot + daily sweep would write pattern_day behind a spec's back.
 process.env.ROSTER_CYCLE_SWEEP_DISABLED ??= '1'
 

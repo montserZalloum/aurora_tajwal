@@ -1291,3 +1291,63 @@ async function over16hAlertDue(over16h: boolean, personId: string, entryDate: st
   const window = await hasFullDayWindowFor(personId, entryDate)
   return !(window !== null && window.hours >= 24)
 }
+
+/* ─────────────────────────────────────────── queue re-check reads (auto-close.ts) */
+
+/** What the §2.7 reconciliation would decide for one person-day, measured without writing. */
+export type PersonDayAlertMeasurement = {
+  total: number
+  over16hDue: boolean
+  over24hDue: boolean
+  attendanceRecordIds: string[]
+}
+
+/**
+ * The SAME measurement `reconcilePersonDayAlert` / `classifyMany` act on — the person-day's
+ * current `day_classification` rows (live records only), `computeGroup`'s total and the
+ * `over16hAlertDue` / `over24h` gates — read without writing, for the registered queue re-check.
+ * No contributing row is a zero total; whether that zero is real (every record voided) or
+ * merely unclassified is the caller's freshness question. A row with no effective interval —
+ * which `computeGroup` refuses — is unmeasurable: `null`.
+ */
+export async function measurePersonDayAlertConditions(
+  tx: Tx,
+  legalEntityId: string,
+  personId: string,
+  entryDate: string,
+): Promise<PersonDayAlertMeasurement | null> {
+  const rows = await loadDayRowsForGroups(tx, [personId], [entryDate], legalEntityId)
+  if (rows.length === 0) return { total: 0, over16hDue: false, over24hDue: false, attendanceRecordIds: [] }
+  let computation: GroupComputation
+  try {
+    // The statutory day only splits the total into basic/overtime; the total and both
+    // thresholds do not depend on it.
+    computation = computeGroup(rows, 8 * 3600)
+  } catch {
+    return null
+  }
+  return {
+    total: computation.total,
+    over16hDue: await over16hAlertDue(computation.over16h, personId, entryDate),
+    over24hDue: computation.over24h,
+    attendanceRecordIds: rows.map((row) => row.attendance_record_id),
+  }
+}
+
+/**
+ * The repair test `autoResolveCrossContractOverlap`'s callers apply, read without writing: the
+ * live interval re-check shows no positive overlap AND the date's participating records are in a
+ * mutable period (`canReconcileOverlapItemForDate`). Returns the live check when the legacy
+ * `cross_contract_overlap` item may close, `null` when it must stay open.
+ */
+export async function measureCrossContractOverlapRepaired(
+  tx: Tx,
+  legalEntityId: string,
+  personId: string,
+  entryDate: string,
+): Promise<LiveCrossContractOverlap | null> {
+  const live = await liveCrossContractOverlap(tx, legalEntityId, personId, entryDate)
+  if (live.has_positive_overlap) return null
+  const frozen = await loadFrozenPersonDayKeys(tx, legalEntityId, [personId], [entryDate])
+  return canReconcileOverlapItemForDate(live, entryDate, personId, frozen) ? live : null
+}

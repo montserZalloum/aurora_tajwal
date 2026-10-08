@@ -439,6 +439,10 @@ export const RESOLUTION_KINDS = [
   'keep_approved',
   /** PD-673 §15.3: a new typed segment supersedes both, and R8's ceiling applies to it. */
   'edited',
+  /** SYSTEM ONLY — a later re-check measured the condition gone (`QUEUE_KIND_LIFECYCLE`'s
+   *  `measured` kinds). Never admissible to a person: it is in no row of
+   *  `RESOLUTION_KINDS_BY_QUEUE_KIND`, and only the shared closer writes it. */
+  'condition_cleared',
 ] as const
 export type ResolutionKind = (typeof RESOLUTION_KINDS)[number]
 
@@ -464,6 +468,7 @@ export const RESOLUTION_KIND_LABEL_AR = {
   adopt_device: 'اعتماد بصمة الجهاز',
   keep_approved: 'الإبقاء على الحضور المعتمد',
   edited: 'تعديل المقطع',
+  condition_cleared: 'زال السبب تلقائياً',
 } as const satisfies Record<ResolutionKind, string>
 
 /** The VERB an operator clicks for each resolution (T-7's action bar) — also how RP-4 names
@@ -489,6 +494,7 @@ export const RESOLUTION_ACTION_LABEL_AR = {
   adopt_device: 'اعتماد بصمة الجهاز',
   keep_approved: 'الإبقاء على الحضور المعتمد',
   edited: 'تعديل المقطع',
+  condition_cleared: 'إغلاق تلقائي — زال السبب',
 } as const satisfies Record<ResolutionKind, string>
 
 /**
@@ -549,6 +555,88 @@ export const RESOLUTION_KINDS_BY_QUEUE_KIND = {
   // recompute the chosen act triggers.
   segment_conflict: ['adopt_device', 'keep_approved', 'edited'],
 } as const satisfies Record<QueueKind, readonly ResolutionKind[]>
+
+/**
+ * WHO MAY CLOSE AN ITEM OF EACH KIND — the one table every queue kind must have a row in.
+ *
+ *   · `measured` — the system computed the finding from data (hours against a roster, a net
+ *     below zero, a punch with no partner). When a later re-check measures the condition
+ *     gone, nothing is left for a reviewer to act on, so the SYSTEM closes the item
+ *     (`condition_cleared`). `owner` is the module that registers the re-check at boot
+ *     (`registerQueueRechecks`, `operations/attendance/queues/auto-close.ts`); a module that
+ *     omits one of its kinds is a compile error there, and a boot spec checks the whole set.
+ *   · `decision` — the item exists because a PERSON must choose (a midnight split, a client's
+ *     correction route, which of two segments stands). It is never closed for them, whatever
+ *     the data does; the shared closer refuses it.
+ *   · `dormant` — no production code raises it yet. `raiseQueueItems` refuses it, so whoever
+ *     wires a raiser has to come here and classify it first — and a `measured` kind then
+ *     needs its re-check before the code compiles.
+ */
+export const QUEUE_KIND_OWNERS = ['attendance', 'classification', 'payroll', 'billing'] as const
+export type QueueKindOwner = (typeof QUEUE_KIND_OWNERS)[number]
+
+export type QueueKindLifecycle =
+  | { readonly lifecycle: 'measured'; readonly owner: QueueKindOwner }
+  | { readonly lifecycle: 'decision' }
+  | { readonly lifecycle: 'dormant' }
+
+export const QUEUE_KIND_LIFECYCLE = {
+  unpaired_punch: { lifecycle: 'measured', owner: 'attendance' },
+  orphan_out: { lifecycle: 'measured', owner: 'attendance' },
+  over_20h_span: { lifecycle: 'measured', owner: 'attendance' },
+  over_16h_person_day: { lifecycle: 'measured', owner: 'classification' },
+  over_24h_person_day: { lifecycle: 'measured', owner: 'classification' },
+  // The person chose nothing yet; once attribution settles (a work code, one contract left)
+  // the question itself is gone.
+  attribution_ambiguous: { lifecycle: 'measured', owner: 'attendance' },
+  unknown_badge: { lifecycle: 'measured', owner: 'attendance' },
+  ambiguous_badge: { lifecycle: 'measured', owner: 'attendance' },
+  // Retain-or-return is the contractor's call, even after the punches resolve.
+  foreign_candidate: { lifecycle: 'decision' },
+  department_string_mismatch: { lifecycle: 'measured', owner: 'attendance' },
+  roster_mismatch: { lifecycle: 'measured', owner: 'attendance' },
+  punch_state_breach: { lifecycle: 'dormant' },
+  geographic_implausibility: { lifecycle: 'measured', owner: 'attendance' },
+  sync_conflict: { lifecycle: 'decision' },
+  stale_reference_disagreement: { lifecycle: 'decision' },
+  // A decision; `classification/runner.ts` already closes the MOOT case (no midnight split
+  // any more) with its own `acknowledged` — a vanished question, not a choice made.
+  midnight_ph_choice: { lifecycle: 'decision' },
+  // Measured: the hours over the authorised envelope. `accepted_unauthorised` stays a
+  // person's decision; the system only closes an item with no unauthorised seconds left.
+  unauthorised_overtime: { lifecycle: 'measured', owner: 'classification' },
+  // Both have a detector (`duplicates/detector.ts`, `cycles/window-breach.ts`) that no
+  // production path calls yet — measured, so wiring one needs no reclassification.
+  cross_statement_duplicate: { lifecycle: 'measured', owner: 'payroll' },
+  negative_rest_gap: { lifecycle: 'measured', owner: 'payroll' },
+  advance_recovery: { lifecycle: 'measured', owner: 'payroll' },
+  // Measured: the summed net. The carry/absorb/suspend choice is made by an override; the
+  // system closes only an item whose re-run net is ≥ 0 with no decision in flight.
+  negative_net: { lifecycle: 'measured', owner: 'payroll' },
+  tax_brackets_missing: { lifecycle: 'measured', owner: 'payroll' },
+  roster_exceeds_nominal: { lifecycle: 'dormant' },
+  cycle_window_breach: { lifecycle: 'measured', owner: 'payroll' },
+  ss_pot_divergence: { lifecycle: 'dormant' },
+  advance_reconciliation_gap: { lifecycle: 'measured', owner: 'payroll' },
+  billing_no_rate: { lifecycle: 'measured', owner: 'billing' },
+  billing_correction_choice: { lifecycle: 'decision' },
+  classification_missing: { lifecycle: 'measured', owner: 'classification' },
+  cross_contract_overlap: { lifecycle: 'measured', owner: 'classification' },
+  segment_conflict: { lifecycle: 'decision' },
+} as const satisfies Record<QueueKind, QueueKindLifecycle>
+
+/** The `measured` kinds, optionally only those one owner registers. */
+export type MeasuredQueueKind<O extends QueueKindOwner = QueueKindOwner> = {
+  [K in QueueKind]: (typeof QUEUE_KIND_LIFECYCLE)[K] extends { lifecycle: 'measured'; owner: O } ? K : never
+}[QueueKind]
+
+export const MEASURED_QUEUE_KINDS = QUEUE_KINDS.filter(
+  (kind): kind is MeasuredQueueKind => QUEUE_KIND_LIFECYCLE[kind].lifecycle === 'measured',
+)
+
+export function isMeasuredQueueKind(kind: QueueKind): kind is MeasuredQueueKind {
+  return QUEUE_KIND_LIFECYCLE[kind].lifecycle === 'measured'
+}
 
 // ───────────────────────────────────────────────── overtime authorisation
 

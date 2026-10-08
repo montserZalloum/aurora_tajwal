@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { registerPayrollDryRunEvaluator, registerPayrollPreviewer } from './pay-model.factories.js'
 import { PayrollRunController } from './payroll-run.controller.js'
+import { registerPayrollQueueRechecks } from './queue-rechecks/index.js'
 
 /**
  * P5-T05 — the payroll run HTTP surface (`money/payroll`).
@@ -35,5 +36,6 @@ export class PayrollRunModule {
   constructor() {
     registerPayrollDryRunEvaluator()
     registerPayrollPreviewer()
+    registerPayrollQueueRechecks()
   }
 }

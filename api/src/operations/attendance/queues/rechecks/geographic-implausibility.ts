@@ -1,0 +1,81 @@
+import { createAlertsService } from '../../records.factories.js'
+import type { QueueRecheck } from '../auto-close.js'
+
+/**
+ * `geographic_implausibility` — subject `{punch_event_id}` (the manual-entry raiser falls back
+ * to `{attendance_record_id}`); the person-day is in `evidence.person_id` / `evidence.entry_date`
+ * on every raiser (import, T-6 completion, manual entry). No closer exists. Re-runs the raisers'
+ * own `alerts.geographic()` for that person-day:
+ *
+ *   · `plausible` — the travel time between the day's sites now meets the matrix minimum;
+ *   · `not_evaluated / same_site` — every record of the day is now at one site;
+ *   · `not_evaluated / insufficient_records` with ONE record left that is one of the two the
+ *     finding named — the conflicting record is gone and the subject's own still stands.
+ * `implausible`, a missing geo / matrix row, no record at all, or a throw (a record with no
+ * effective clocks) stays open: none of those measured the conflict gone.
+ */
+export const geographicImplausibilityRecheck: QueueRecheck = async (items, tx) => {
+  const alerts = createAlertsService()
+  const cleared: { id: string; note: string }[] = []
+  for (const item of items) {
+    const personId = stringOf(item.evidence.person_id) ?? item.person_id
+    const entryDate = stringOf(item.evidence.entry_date)
+    if (personId === null || entryDate === null) continue
+    let outcome: Awaited<ReturnType<typeof alerts.geographic>>
+    try {
+      outcome = await alerts.geographic(personId, entryDate, item.legal_entity_id)
+    } catch {
+      continue
+    }
+    if (outcome.verdict === 'plausible') {
+      cleared.push({
+        id: item.id,
+        note:
+          `أُغلق تلقائياً — الفاصل بين ${outcome.matrix.site_a_name_ar} و${outcome.matrix.site_b_name_ar} ` +
+          `الآن ${minutesText(outcome.observed_separation.seconds)} د، لا يقل عن الحد الأدنى ` +
+          `${minutesText(outcome.required_minimum.seconds)} د`,
+      })
+      continue
+    }
+    if (outcome.verdict !== 'not_evaluated') continue
+    if (outcome.reason === 'same_site') {
+      cleared.push({ id: item.id, note: 'أُغلق تلقائياً — كل سجلات هذا اليوم الآن في موقع واحد، فلا انتقال بين موقعين' })
+      continue
+    }
+    if (outcome.reason === 'insufficient_records' && outcome.site_a_id !== null) {
+      const named = [recordIdOf(item.evidence.earlier), recordIdOf(item.evidence.later)].filter(
+        (id): id is string => id !== null,
+      )
+      if (named.length === 0) continue
+      const { rows } = await tx.query<{ site_name_ar: string }>(
+        `SELECT s.name_ar AS site_name_ar
+           FROM attendance_record ar
+           JOIN site s ON s.id = ar.site_id
+          WHERE ar.id = ANY($1::text[]) AND ar.legal_entity_id = $2
+            AND ar.person_id = $3 AND ar.entry_date = $4::date
+            AND NOT ar.voided_by_reattribution`,
+        [named, item.legal_entity_id, personId, entryDate],
+      )
+      if (rows.length === 1) {
+        cleared.push({
+          id: item.id,
+          note: `أُغلق تلقائياً — لم يبقَ لهذا اليوم إلا سجل واحد (${rows[0]!.site_name_ar})، فزال السجل المتعارض`,
+        })
+      }
+    }
+  }
+  return cleared
+}
+
+function stringOf(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function recordIdOf(value: unknown): string | null {
+  if (value === null || typeof value !== 'object') return null
+  return stringOf((value as Record<string, unknown>).attendance_record_id)
+}
+
+function minutesText(seconds: number): string {
+  return String(Math.round(seconds / 60))
+}

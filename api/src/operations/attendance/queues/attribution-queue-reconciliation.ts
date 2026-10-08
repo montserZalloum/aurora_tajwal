@@ -4,6 +4,20 @@ import { createAuditWriter } from '../../../kernel/audit/index.js'
 type Queryable = Pick<pg.Pool, 'query'>
 
 /**
+ * THE subject of an `attribution_ambiguous` item (aliased `q`): a live, unattributed punch pair
+ * on its person-day. Used under `NOT EXISTS` by the closer below and by the hourly re-check
+ * (`rechecks/attribution-ambiguous.ts`), so the two cannot drift about what «settled» means.
+ */
+export const UNATTRIBUTED_PAIR_ON_ITEM_DAY_SQL = `
+          SELECT 1 FROM punch_pair pp
+           WHERE pp.legal_entity_id = q.legal_entity_id
+             AND pp.person_id = q.subject_ref ->> 'person_id'
+             AND pp.entry_date = (q.subject_ref ->> 'entry_date')::date
+             AND pp.employment_contract_id IS NULL
+             AND pp.superseded_by_pair_id IS NULL
+        `
+
+/**
  * A committed attribution is the system fact that settles an `attribution_ambiguous` item.
  *
  * `attribution_ambiguous` (FR-EMP-15 step 4, `attribution.service.ts`) is raised when none of
@@ -61,14 +75,7 @@ export async function resolveSettledAttributionAmbiguousItems(
         AND q.status = 'open'
         AND q.subject_ref ->> 'person_id' = $2
         AND (q.subject_ref ->> 'entry_date')::date = $3::date
-        AND NOT EXISTS (
-          SELECT 1 FROM punch_pair pp
-           WHERE pp.legal_entity_id = q.legal_entity_id
-             AND pp.person_id = q.subject_ref ->> 'person_id'
-             AND pp.entry_date = (q.subject_ref ->> 'entry_date')::date
-             AND pp.employment_contract_id IS NULL
-             AND pp.superseded_by_pair_id IS NULL
-        )
+        AND NOT EXISTS (${UNATTRIBUTED_PAIR_ON_ITEM_DAY_SQL})
       ORDER BY q.detected_at, q.id
       FOR UPDATE OF q`,
     [legalEntityId, personDay.personId, personDay.entryDate],
@@ -106,14 +113,7 @@ export async function resolveSettledAttributionAmbiguousItems(
        FROM unnest($4::text[]) AS claim(id)
       WHERE q.id = claim.id
         AND q.status = 'open'
-        AND NOT EXISTS (
-          SELECT 1 FROM punch_pair pp
-           WHERE pp.legal_entity_id = q.legal_entity_id
-             AND pp.person_id = q.subject_ref ->> 'person_id'
-             AND pp.entry_date = (q.subject_ref ->> 'entry_date')::date
-             AND pp.employment_contract_id IS NULL
-             AND pp.superseded_by_pair_id IS NULL
-        )
+        AND NOT EXISTS (${UNATTRIBUTED_PAIR_ON_ITEM_DAY_SQL})
       RETURNING q.id, to_jsonb(q) AS after`,
     [
       legalEntityId,

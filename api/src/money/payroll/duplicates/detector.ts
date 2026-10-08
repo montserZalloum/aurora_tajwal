@@ -33,7 +33,7 @@ import type { DuplicateDetector } from '../index.js'
  * applied against their slips; a draft explains nothing, a void transfer is evidence.
  */
 
-type DuplicateGroup = {
+export type DuplicateGroup = {
   personId: string
   entryDate: string
   legalEntityId: string
@@ -120,6 +120,66 @@ const OPEN_ITEM_ID_SQL = `SELECT id FROM review_queue_item
      AND subject_ref = jsonb_build_object('person_id', $2::text, 'entry_date', $3::text)
    ORDER BY detected_at DESC LIMIT 1`
 
+/**
+ * The detector's READ, shared with the `cross_statement_duplicate` re-check
+ * (`queue-rechecks/cross-statement-duplicate.ts`): every `(person, entry_date)` of the period
+ * whose attendance record sits on payable lines of more than one slip, minus the groups an
+ * APPLIED `internal_transfer` explains. Writes nothing.
+ */
+export async function readUnexplainedDuplicates(
+  tx: Pick<Tx, 'query'>,
+  periodRef: string,
+): Promise<DuplicateGroup[]> {
+  const groups = new Map<string, DuplicateGroup>()
+
+  // (1) LINES — one record on more than one payable line of the period's slips.
+  const { rows: lineRows } = await tx.query<{
+    attendance_record_id: string
+    person_id: string
+    entry_date: string
+    legal_entity_id: string
+    payable_seconds: number
+    payslip_ids: string[]
+    amounts: string[]
+  }>(
+    `SELECT l.attendance_record_id,
+            ar.person_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date,
+            ar.legal_entity_id, ar.payable_seconds,
+            array_agg(DISTINCT l.payslip_id) AS payslip_ids,
+            array_agg(DISTINCT l.amount::text) AS amounts
+       FROM payslip_line l
+       JOIN payslip p ON p.id = l.payslip_id
+       JOIN attendance_record ar ON ar.id = l.attendance_record_id
+      WHERE l.payable = true AND l.attendance_record_id IS NOT NULL
+        AND p.period_ref = $1
+      GROUP BY l.attendance_record_id, ar.person_id, ar.entry_date,
+               ar.legal_entity_id, ar.payable_seconds
+     HAVING count(DISTINCT l.payslip_id) > 1`,
+    [periodRef],
+  )
+  for (const row of lineRows) {
+    const group = groupOf(groups, row)
+    group.recordIds.add(row.attendance_record_id)
+    for (const id of row.payslip_ids) group.payslipIds.add(id)
+    for (const amount of row.amounts) group.amounts.add(amount)
+  }
+
+  // EXPLAINED when an APPLIED `internal_transfer` for the person names a moved
+  // record (spec §2.20, PD-398) — a draft explains nothing.
+  const unexplained: DuplicateGroup[] = []
+  for (const group of groups.values()) {
+    const { rows: explained } = await tx.query<{ one: number }>(
+      `SELECT 1 AS one FROM internal_transfer
+        WHERE person_id = $1 AND status = 'applied'
+          AND source_attendance_record_ids && $2::text[]
+        LIMIT 1`,
+      [group.personId, [...group.recordIds]],
+    )
+    if (explained.length === 0) unexplained.push(group)
+  }
+  return unexplained
+}
+
 export function createDuplicateDetector(): DuplicateDetector {
   return {
     async detect(
@@ -127,55 +187,7 @@ export function createDuplicateDetector(): DuplicateDetector {
       _ctx: WriteContext,
     ): Promise<{ queueItemIds: string[] }> {
       return inTransaction(async (tx) => {
-        const groups = new Map<string, DuplicateGroup>()
-
-        // (1) LINES — one record on more than one payable line of the period's slips.
-        const { rows: lineRows } = await tx.query<{
-          attendance_record_id: string
-          person_id: string
-          entry_date: string
-          legal_entity_id: string
-          payable_seconds: number
-          payslip_ids: string[]
-          amounts: string[]
-        }>(
-          `SELECT l.attendance_record_id,
-                  ar.person_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date,
-                  ar.legal_entity_id, ar.payable_seconds,
-                  array_agg(DISTINCT l.payslip_id) AS payslip_ids,
-                  array_agg(DISTINCT l.amount::text) AS amounts
-             FROM payslip_line l
-             JOIN payslip p ON p.id = l.payslip_id
-             JOIN attendance_record ar ON ar.id = l.attendance_record_id
-            WHERE l.payable = true AND l.attendance_record_id IS NOT NULL
-              AND p.period_ref = $1
-            GROUP BY l.attendance_record_id, ar.person_id, ar.entry_date,
-                     ar.legal_entity_id, ar.payable_seconds
-           HAVING count(DISTINCT l.payslip_id) > 1`,
-          [input.periodRef],
-        )
-        for (const row of lineRows) {
-          const group = groupOf(groups, row)
-          group.recordIds.add(row.attendance_record_id)
-          for (const id of row.payslip_ids) group.payslipIds.add(id)
-          for (const amount of row.amounts) group.amounts.add(amount)
-        }
-
-        if (groups.size === 0) return { queueItemIds: [] }
-
-        // EXPLAINED when an APPLIED `internal_transfer` for the person names a moved
-        // record (spec §2.20, PD-398) — a draft explains nothing.
-        const unexplained: DuplicateGroup[] = []
-        for (const group of groups.values()) {
-          const { rows: explained } = await tx.query<{ one: number }>(
-            `SELECT 1 AS one FROM internal_transfer
-              WHERE person_id = $1 AND status = 'applied'
-                AND source_attendance_record_ids && $2::text[]
-              LIMIT 1`,
-            [group.personId, [...group.recordIds]],
-          )
-          if (explained.length === 0) unexplained.push(group)
-        }
+        const unexplained = await readUnexplainedDuplicates(tx, input.periodRef)
         if (unexplained.length === 0) return { queueItemIds: [] }
 
         const slas = await slasFor(

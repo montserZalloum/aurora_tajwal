@@ -166,9 +166,11 @@ export type SubjectRefByQueueKind = {
   unauthorised_overtime: { employment_contract_id: string; entry_date: string }
   /** PHASE 4, provisional. The same person-day appearing on two client statements. */
   cross_statement_duplicate: { person_id: string; entry_date: string }
-  /** PHASE 5, provisional. The gap is between two days, so it is keyed by the day the man
-   *  came back — the one whose hours are in question. */
-  negative_rest_gap: { person_id: string; entry_date: string }
+  /** PHASE 5. Raised per contract-month by the payroll run's rest proration
+   *  (`compute.ts` `raiseHaltQueue`), so it is keyed the way the raiser measures it. It was
+   *  `{person_id, entry_date}`, keys the raiser never supplied: the writer kept neither, every
+   *  item was stored with `{}`, and one open item swallowed every other contract's gap. */
+  negative_rest_gap: { employment_contract_id: string; period: string }
   /** PHASE 5, provisional. One pending recovery per person per period. */
   advance_recovery: { person_id: string; period: string }
   /** PHASE 5, provisional. INV-12's person-level halt: one per person-month. */
@@ -254,7 +256,7 @@ export const SUBJECT_REF_KEYS = {
   midnight_ph_choice: ['attendance_record_id'],
   unauthorised_overtime: ['employment_contract_id', 'entry_date'],
   cross_statement_duplicate: ['person_id', 'entry_date'],
-  negative_rest_gap: ['person_id', 'entry_date'],
+  negative_rest_gap: ['employment_contract_id', 'period'],
   advance_recovery: ['person_id', 'period'],
   negative_net: ['person_id', 'period'],
   tax_brackets_missing: ['legal_entity_id', 'period'],
@@ -538,6 +540,8 @@ export const RESOLUTION_REF_FIELD = {
   adopt_device: 'punch_pair_id',
   keep_approved: 'punch_pair_id',
   edited: 'punch_pair_id',
+  // System-only: the note carries the numbers that cleared it; there is no row to name.
+  condition_cleared: null,
 } as const satisfies Record<ResolutionKind, keyof ResolutionRef | null>
 
 /**

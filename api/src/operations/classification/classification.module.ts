@@ -19,6 +19,7 @@ import {
   registerRefreshDrainHook,
 } from '../rostering/index.js'
 import { ClassificationController } from './classification.controller.js'
+import { registerClassificationQueueRechecks } from './queue-rechecks/index.js'
 import {
   createClassificationRunnerPort,
   createClassificationRunsQueryService,
@@ -70,6 +71,7 @@ import { NoActiveRuleSetError, isLockedPeriodError, isSubjectHalt } from './runn
 })
 export class ClassificationModule {
   constructor() {
+    registerClassificationQueueRechecks()
     classificationRequestHooks.register('classification', async (_event) => {
       scheduleClassificationRequestDrain()
     })

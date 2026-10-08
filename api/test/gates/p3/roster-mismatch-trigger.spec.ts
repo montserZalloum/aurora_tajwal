@@ -9,7 +9,8 @@ import {
   sweepRosterMismatches,
   whenRosterMismatchDetectionIdle,
 } from '../../../src/operations/attendance/index.js'
-import { target, type RuleSpec } from '../../fixtures/p0/index.js'
+import { previousPeriod } from '../../../src/operations/attendance/grid/roster-mismatch-trigger.js'
+import { seedReasonCode, target, type RuleSpec } from '../../fixtures/p0/index.js'
 import {
   PERIOD,
   seedAttendanceRuleLayer,
@@ -31,7 +32,10 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *   2. only FINISHED months are detected — a mid-month run would flag every contract;
  *   3. a resolved contract-month is not raised again for the same numbers, and is raised again
  *      once its actual hours move;
- *   4. the post-import hook and the sweep reach the detector (they were never called before).
+ *   4. an open item whose month is measured back within its band is closed by the system
+ *      (deferred included), re-raised if the month returns to the numbers nobody reviewed,
+ *      and the sweep revisits an older month that still has one open;
+ *   5. the post-import hook and the sweep reach the detector (they were never called before).
  */
 /** The world's month (`PERIOD`, July 2026): its last day, and the first day it is finished. */
 const PERIOD_LAST_DAY = lastDayOf(PERIOD)
@@ -171,6 +175,119 @@ describe('roster-mismatch detector triggers — PD-546', () => {
     expect(contractsOf(await openItems())).toEqual([world.p1.id, world.p2.id, world.p3.id, world.p6.id].toSorted())
   })
 
+  async function activeSystemRules(): Promise<RuleSpec[]> {
+    const incumbentId = (
+      await ownerPool().query<{ id: string }>(`SELECT id FROM rule_set WHERE kind = 'system' AND status = 'active'`)
+    ).rows[0]?.id
+    expect(incumbentId, 'seedAttendanceRuleLayer() activated a system set').toBeTruthy()
+    const incumbent = await createRuleSetService().get(incumbentId!)
+    return incumbent.rules.map((rule) => ({
+      kind: rule.kind,
+      targeting: rule.targeting,
+      priority: rule.priority,
+      scopeLevel: rule.scopeLevel,
+      templateId: rule.templateId,
+      parameters: rule.parameters,
+    }))
+  }
+
+  /** Department B (P3's) gets a 744 h band: P3's month is measured within it. */
+  function withWideBandForDepartmentB(rules: readonly RuleSpec[]): RuleSpec[] {
+    const shipped = rules.find((rule) => rule.kind === 'grace_policy')
+    return [
+      ...rules,
+      {
+        kind: 'grace_policy',
+        targeting: target('department', 'eq', world.departmentB),
+        priority: 0,
+        scopeLevel: SCOPE_LEVELS.department,
+        templateId: templateId('grace_policy'),
+        parameters: { ...shipped?.parameters, roster_mismatch_tolerance_hours: WIDE_BAND_HOURS },
+      },
+    ]
+  }
+
+  type StoredItem = {
+    id: string
+    status: string
+    evidence: unknown
+    resolved_by: string | null
+    resolution_kind: string | null
+    resolution_note: string | null
+  }
+
+  async function itemsOf(contractId: string): Promise<StoredItem[]> {
+    const { rows } = await ownerPool().query<StoredItem>(
+      `SELECT id, status, evidence, resolved_by, resolution_kind, resolution_note FROM review_queue_item
+        WHERE kind = 'roster_mismatch' AND subject_ref->>'employment_contract_id' = $1
+        ORDER BY detected_at, id`,
+      [contractId],
+    )
+    return rows
+  }
+
+  const p3Items = () => itemsOf(world.p3.id)
+
+  it('closes an open item once a correction brings its month within the band, audited as the system, and re-raises it when the month goes back to the numbers nobody reviewed', async () => {
+    expect(await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)).toBe(4)
+    const [raised] = await itemsOf(world.p1.id)
+    // P1 equals its roster and is beyond the band against the client's declaration only.
+    const evidence = raised!.evidence as { deviation_vs_roster: number; deviation_vs_declared: number }
+    expect(Math.abs(evidence.deviation_vs_declared), 'P1 starts beyond the 24 h band').toBeGreaterThan(DEFAULT_BAND_SECONDS)
+
+    // A correction halfway between the two leaves both deviations inside the band.
+    const shift = -(evidence.deviation_vs_roster + evidence.deviation_vs_declared) / 2
+    const original = await shiftPayable(world.p1.id, shift)
+    expect(await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON), 'closing raises nothing').toBe(0)
+
+    const [closed] = await itemsOf(world.p1.id)
+    expect(closed).toMatchObject({ status: 'resolved', resolved_by: 'system', resolution_kind: 'condition_cleared' })
+    expect(closed!.resolution_note).toMatch(/^أُغلق تلقائياً — زال عدم التطابق/)
+    expect(closed!.resolution_note).toContain('ضمن السماحية 24 س')
+    expect(contractsOf(await openItems()), 'the other three findings stay open').toEqual(
+      [world.p2.id, world.p3.id, world.p6.id].toSorted(),
+    )
+    const audit = await ownerPool().query<{ actor_id: string; after: { status: string } }>(
+      `SELECT actor_id, after FROM audit_event WHERE entity_type = 'review_queue_item' AND entity_id = $1`,
+      [closed!.id],
+    )
+    expect(audit.rows.map((row) => [row.actor_id, row.after.status])).toEqual([['system', 'resolved']])
+
+    // The correction is undone: P1 is back at exactly the numbers it was raised with. A system
+    // closure was never a review, so they are a finding again.
+    for (const [recordId, seconds] of original) await setPayableSeconds(recordId, seconds)
+    expect(await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)).toBe(1)
+    expect((await itemsOf(world.p1.id)).map((item) => item.status)).toEqual(['resolved', 'open'])
+  })
+
+  it('closes a deferred item too: deferring is about when someone looks, and the finding is gone', async () => {
+    const defaults = await activeSystemRules()
+    await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
+    const [item] = await p3Items()
+    const reasonCodeId = await seedReasonCode({ domain: 'attendance', code: 'QDEFER' })
+    await ownerPool().query(
+      `UPDATE review_queue_item SET status = 'deferred', deferred_until = now() + interval '7 days',
+              defer_reason_code_id = $2 WHERE id = $1`,
+      [item!.id, reasonCodeId],
+    )
+
+    await supersedeActiveSystemRuleSetFixture(withWideBandForDepartmentB(defaults))
+    await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
+    expect((await p3Items())[0]).toMatchObject({ status: 'resolved', resolved_by: 'system' })
+  })
+
+  it('the sweep revisits an older month that still has an open item and closes what is settled', async () => {
+    await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
+    await supersedeActiveSystemRuleSetFixture(withWideBandForDepartmentB(await activeSystemRules()))
+
+    // Two months on, the most recent finished month is no longer PERIOD.
+    const twoMonthsOn = `${firstDayAfter(firstDayAfter(PERIOD).slice(0, 7)).slice(0, 7)}-15`
+    expect(previousPeriod(twoMonthsOn)).not.toBe(PERIOD)
+    expect(await sweepRosterMismatches(twoMonthsOn)).toBe(0)
+    expect((await p3Items())[0]).toMatchObject({ status: 'resolved', resolved_by: 'system' })
+    expect(contractsOf(await openItems())).toEqual([world.p1.id, world.p2.id, world.p6.id].toSorted())
+  })
+
   it('the sweep detects every entity\'s most recent finished month, and a rerun raises nothing', async () => {
     expect(await sweepRosterMismatches(MID_NEXT_MONTH)).toBe(4)
     expect(await sweepRosterMismatches(MID_NEXT_MONTH)).toBe(0)
@@ -191,6 +308,30 @@ function lastDayOf(period: string): string {
 function firstDayAfter(period: string): string {
   const [year, month] = period.split('-').map(Number) as [number, number]
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10)
+}
+
+/** Moves a contract's PERIOD payable seconds by `delta`, spread over its recorded days and
+ *  kept inside (1 h, 24 h] per day. Returns each touched record's original seconds. */
+async function shiftPayable(contractId: string, delta: number): Promise<Map<string, number>> {
+  const { rows } = await ownerPool().query<{ id: string; payable_seconds: number }>(
+    `SELECT id, payable_seconds FROM attendance_record
+      WHERE employment_contract_id = $1 AND to_char(entry_date, 'YYYY-MM') = $2
+      ORDER BY entry_date`,
+    [contractId, PERIOD],
+  )
+  const original = new Map<string, number>()
+  let remaining = delta
+  for (const row of rows) {
+    if (remaining === 0) break
+    const room = remaining > 0 ? 86_400 - row.payable_seconds : 3_600 - row.payable_seconds
+    const step = remaining > 0 ? Math.min(remaining, room) : Math.max(remaining, room)
+    if (step === 0) continue
+    original.set(row.id, row.payable_seconds)
+    await setPayableSeconds(row.id, row.payable_seconds + step)
+    remaining -= step
+  }
+  if (remaining !== 0) throw new Error(`shiftPayable: ${remaining} s left over — not enough recorded days`)
+  return original
 }
 
 /** `fixtures/p7/engine-world.ts`'s helper, inlined: 0301's trigger refuses a direct

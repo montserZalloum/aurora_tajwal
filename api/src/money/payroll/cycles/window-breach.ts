@@ -86,6 +86,49 @@ const OPEN_ITEM_ID_SQL = `SELECT id FROM review_queue_item
      AND subject_ref = jsonb_build_object('pay_cycle_id', $2::text, 'attendance_record_id', $3::text)
    ORDER BY detected_at DESC LIMIT 1`
 
+export type CycleWindow = {
+  id: string
+  legal_entity_id: string
+  period_start: string
+  period_end: string | null
+}
+
+export type CycleWindowBreach = { id: string; person_id: string; entry_date: string }
+
+/**
+ * The detector's READ, shared with the `cycle_window_breach` re-check
+ * (`queue-rechecks/cycle-window-breach.ts`): the cycle's declared window and every record of a
+ * participant's contract outside it. `null` when the cycle does not exist. Writes nothing.
+ */
+export async function readCycleWindowBreaches(
+  tx: Pick<Tx, 'query'>,
+  payCycleId: string,
+): Promise<{ cycle: CycleWindow; breaches: CycleWindowBreach[] } | null> {
+  const { rows: cycles } = await tx.query<CycleWindow>(
+    `SELECT id, legal_entity_id,
+            to_char(period_start, 'YYYY-MM-DD') AS period_start,
+            to_char(period_end, 'YYYY-MM-DD') AS period_end
+       FROM pay_cycle WHERE id = $1`,
+    [payCycleId],
+  )
+  const cycle = cycles[0]
+  if (!cycle) return null
+
+  const { rows: breaches } = await tx.query<CycleWindowBreach>(
+    `SELECT ar.id, ar.person_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date
+       FROM attendance_record ar
+       JOIN pay_cycle_participation pcp
+         ON pcp.employment_contract_id = ar.employment_contract_id
+        AND pcp.pay_cycle_id = $1
+      WHERE ar.legal_entity_id = $4
+        AND (ar.entry_date < $2::date
+             OR ($3::date IS NOT NULL AND ar.entry_date > $3::date))
+      ORDER BY ar.entry_date, ar.id`,
+    [payCycleId, cycle.period_start, cycle.period_end, cycle.legal_entity_id],
+  )
+  return { cycle, breaches }
+}
+
 export function createCycleWindowBreachDetector(): CycleWindowBreachDetector {
   return {
     async detect(
@@ -93,37 +136,9 @@ export function createCycleWindowBreachDetector(): CycleWindowBreachDetector {
       _ctx: WriteContext,
     ): Promise<{ queueItemIds: string[] }> {
       return inTransaction(async (tx) => {
-        const { rows: cycles } = await tx.query<{
-          id: string
-          legal_entity_id: string
-          period_start: string
-          period_end: string | null
-        }>(
-          `SELECT id, legal_entity_id,
-                  to_char(period_start, 'YYYY-MM-DD') AS period_start,
-                  to_char(period_end, 'YYYY-MM-DD') AS period_end
-             FROM pay_cycle WHERE id = $1`,
-          [input.payCycleId],
-        )
-        const cycle = cycles[0]
-        if (!cycle) throw new Error(`pay cycle ${input.payCycleId} does not exist`)
-
-        const { rows: breaches } = await tx.query<{
-          id: string
-          person_id: string
-          entry_date: string
-        }>(
-          `SELECT ar.id, ar.person_id, to_char(ar.entry_date, 'YYYY-MM-DD') AS entry_date
-             FROM attendance_record ar
-             JOIN pay_cycle_participation pcp
-               ON pcp.employment_contract_id = ar.employment_contract_id
-              AND pcp.pay_cycle_id = $1
-            WHERE ar.legal_entity_id = $4
-              AND (ar.entry_date < $2::date
-                   OR ($3::date IS NOT NULL AND ar.entry_date > $3::date))
-            ORDER BY ar.entry_date, ar.id`,
-          [input.payCycleId, cycle.period_start, cycle.period_end, cycle.legal_entity_id],
-        )
+        const read = await readCycleWindowBreaches(tx, input.payCycleId)
+        if (!read) throw new Error(`pay cycle ${input.payCycleId} does not exist`)
+        const { cycle, breaches } = read
         if (breaches.length === 0) return { queueItemIds: [] }
 
         const sla = await slaForEntity(tx, cycle.legal_entity_id)

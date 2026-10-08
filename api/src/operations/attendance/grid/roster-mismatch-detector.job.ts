@@ -2,6 +2,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { raiseQueueItems, type QueueItemWrite } from '../cleaning/review-queue-writer.js'
+import { closeClearedQueueItems } from '../queues/auto-close.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../records/records-support.js'
 import { fixedPayExemptVerdicts } from '../facts/fixed-pay-exempt.js'
 import { computeMismatchRows, type ComputedMismatchRow } from './comparison.service.js'
@@ -14,6 +15,44 @@ function eachDate(from: string, to: string): string[] {
     out.push(new Date(at).toISOString().slice(0, 10))
   }
   return out
+}
+
+/** One finished contract-month measurement, split by the band. A fixed-pay exempt month is in
+ *  neither list: it is excluded from the comparison, not measured within it. */
+export type RosterMismatchMonth = {
+  beyond: ComputedMismatchRow[]
+  settled: ComputedMismatchRow[]
+}
+
+export async function measureRosterMismatchMonth(
+  ctx: ScopeContext,
+  period: string,
+): Promise<RosterMismatchMonth> {
+  const computed = await computeMismatchRows(ctx, period, {})
+
+  // PD-673 §12.1 / R9 (PD-546 amended) — a fixed-pay exempt contract is EXCLUDED. Their pay
+  // does not come from attendance (OD-6), so «actual vs roster» is a comparison with nothing
+  // behind it: an exempt month legitimately has zero actual seconds and would otherwise raise
+  // the same finding every month forever. The test is the one dated, per-contract predicate,
+  // over the month's own days — a contract that stops being exempt mid-month still has its
+  // attendance-based days compared.
+  const monthEnd = new Date(`${period}-01T00:00:00Z`)
+  monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1)
+  const lastDay = new Date(monthEnd.getTime() - 86_400_000).toISOString().slice(0, 10)
+  const verdictDays = eachDate(`${period}-01`, lastDay)
+  const verdicts = await fixedPayExemptVerdicts(
+    computed.map((entry) => entry.row.employment_contract_id),
+    `${period}-01`,
+    lastDay,
+  )
+  const exemptAllMonth = (contractId: string): boolean =>
+    verdictDays.every((date) => verdicts.get(`${contractId}|${date}`)?.exempt === true)
+
+  const measured = computed.filter((entry) => !exemptAllMonth(entry.row.employment_contract_id))
+  return {
+    beyond: measured.filter((entry) => entry.row.beyond_tolerance),
+    settled: measured.filter((entry) => !entry.row.beyond_tolerance),
+  }
 }
 
 /**
@@ -36,36 +75,28 @@ function eachDate(from: string, to: string): string[] {
  * The SLA resolves through `records-support.ts`'s existing helpers (`legalEntityCodeById`
  * + `queueItemSlaFor`) — rule resolution is never duplicated here.
  *
+ * AN ITEM WHOSE MONTH IS BACK INSIDE ITS BAND IS CLOSED BY THE SYSTEM. The finding is a
+ * measurement, not a decision: when a later run measures the same contract-month within its
+ * band (classification finished, a manual entry, an accepted out-of-roster day, a roster or
+ * band edit), nothing is left for a reviewer to act on, and the shared closer
+ * (`queues/auto-close.ts`) resolves it as `condition_cleared` with the new numbers in the
+ * note. The same measurement is this kind's registered re-check (`rosterMismatchRecheck`,
+ * the trigger), so the hourly queue sweep closes it even when no detector run comes by. A
+ * contract-month that is no longer measured at all (out of scope, gone from the population)
+ * is NOT closed — a missing measurement is not a settled one — and neither is a fixed-pay
+ * exempt month, which is excluded from the comparison rather than measured within band.
+ *
  * Returns the number of items raised (0 on a rerun).
  */
 export async function detectRosterMismatches(
   ctx: ScopeContext,
   period: string,
 ): Promise<number> {
-  const computed = await computeMismatchRows(ctx, period, {})
   const legalEntityId = ctx.principal.legalEntityId
+  const { beyond, settled } = await measureRosterMismatchMonth(ctx, period)
 
-  // PD-673 §12.1 / R9 (PD-546 amended) — a fixed-pay exempt contract is EXCLUDED. Their pay
-  // does not come from attendance (OD-6), so «actual vs roster» is a comparison with nothing
-  // behind it: an exempt month legitimately has zero actual seconds and would otherwise raise
-  // the same finding every month forever. The test is the one dated, per-contract predicate,
-  // over the month's own days — a contract that stops being exempt mid-month still has its
-  // attendance-based days compared.
-  const monthEnd = new Date(`${period}-01T00:00:00Z`)
-  monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1)
-  const lastDay = new Date(monthEnd.getTime() - 86_400_000).toISOString().slice(0, 10)
-  const verdictDays = eachDate(`${period}-01`, lastDay)
-  const verdicts = await fixedPayExemptVerdicts(
-    computed.map((entry) => entry.row.employment_contract_id),
-    `${period}-01`,
-    lastDay,
-  )
-  const exemptAllMonth = (contractId: string): boolean =>
-    verdictDays.every((date) => verdicts.get(`${contractId}|${date}`)?.exempt === true)
+  await closeSettledRosterMismatches(legalEntityId, period, settled)
 
-  const beyond = computed.filter(
-    (entry) => entry.row.beyond_tolerance && !exemptAllMonth(entry.row.employment_contract_id),
-  )
   if (beyond.length === 0) return 0
   const reviewed = await resolvedEvidenceBySubject(
     legalEntityId,
@@ -110,7 +141,9 @@ type ReviewedEvidence = {
 }
 
 /** Every RESOLVED `roster_mismatch` item's three measured numbers, per contract, for the
- *  period — the subject is `{employment_contract_id, period}` (PD-337). */
+ *  period — the subject is `{employment_contract_id, period}` (PD-337). A system closure is
+ *  not a review: the numbers it was RAISED with were never accepted by anyone, so when the
+ *  month returns to exactly those numbers it is a finding again. */
 async function resolvedEvidenceBySubject(
   legalEntityId: string,
   period: string,
@@ -125,6 +158,7 @@ async function resolvedEvidenceBySubject(
       WHERE rqi.legal_entity_id = $1
         AND rqi.kind = 'roster_mismatch'
         AND rqi.status = 'resolved'
+        AND rqi.resolution_kind <> 'condition_cleared'
         AND rqi.subject_ref->>'period' = $2
         AND rqi.subject_ref->>'employment_contract_id' = ANY($3)`,
     [legalEntityId, period, [...contractIds]],
@@ -145,4 +179,45 @@ function alreadyReviewed(reviewed: readonly ReviewedEvidence[] | undefined, entr
       evidence.declared_seconds === entry.declaredSeconds &&
       evidence.actual_seconds === entry.actualSeconds,
   )
+}
+
+function hoursText(seconds: number): string {
+  return String(Math.round((seconds / 3600) * 100) / 100)
+}
+
+/** The Arabic note a system closure carries — the numbers that settled the month. */
+export function settledRosterMismatchNote(entry: ComputedMismatchRow): string {
+  const declared =
+    entry.declaredSeconds === null ? '' : `، المعلن ${hoursText(entry.declaredSeconds)} س`
+  return (
+    `أُغلق تلقائياً — زال عدم التطابق: الروستر ${hoursText(entry.rosterSeconds)} س، ` +
+    `الفعلي ${hoursText(entry.actualSeconds)} س${declared}، ` +
+    `الفرق ${hoursText(entry.row.deviation_vs_roster.seconds)} س ضمن السماحية ` +
+    `${hoursText(entry.row.tolerance.seconds)} س`
+  )
+}
+
+/** Closes the unresolved items of `period` whose contract-month this run measured settled. */
+async function closeSettledRosterMismatches(
+  legalEntityId: string,
+  period: string,
+  settled: readonly ComputedMismatchRow[],
+): Promise<void> {
+  if (settled.length === 0) return
+  const byContract = new Map(settled.map((entry) => [entry.row.employment_contract_id, entry]))
+  await inTransaction(async (tx) => {
+    const { rows } = await tx.query<{ id: string; employment_contract_id: string }>(
+      `SELECT id, subject_ref->>'employment_contract_id' AS employment_contract_id
+         FROM review_queue_item
+        WHERE legal_entity_id = $1 AND kind = 'roster_mismatch' AND status <> 'resolved'
+          AND subject_ref->>'period' = $2
+          AND subject_ref->>'employment_contract_id' = ANY($3)`,
+      [legalEntityId, period, [...byContract.keys()]],
+    )
+    await closeClearedQueueItems(
+      tx,
+      'roster_mismatch',
+      rows.map((row) => ({ id: row.id, note: settledRosterMismatchNote(byContract.get(row.employment_contract_id)!) })),
+    )
+  })
 }

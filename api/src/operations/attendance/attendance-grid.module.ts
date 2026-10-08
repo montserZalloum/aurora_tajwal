@@ -28,7 +28,11 @@ import { REFRESH_CONSUMERS, registerRefreshDrainHook } from '../rostering/index.
  * (`GET /attendance/mismatch`, `GET /attendance/roster-vs-actual` — the two §2.17
  * comparison reads; PD-214's deferral closed).
  */
-@Module({ controllers: [GridController, ManualEntryController, PasteController, ComparisonController] })
+// ORDER MATTERS: GridController ends with PD-620's catch-all `GET /attendance/:id`, and
+// Nest matches routes in registration order, so every controller with a literal
+// single-segment `GET /attendance/<name>` (ComparisonController's `mismatch` and
+// `roster-vs-actual`) must be registered before it — otherwise T-13 and T-14 read 404.
+@Module({ controllers: [ComparisonController, ManualEntryController, PasteController, GridController] })
 export class AttendanceGridModule {
   /**
    * P3-T24d, PD-335: `drainAttendanceOutOfRoster`'s only production caller is this

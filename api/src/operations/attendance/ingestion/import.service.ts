@@ -57,6 +57,7 @@ import { readTemplateFile } from './import-template-reader.js'
 import { readTemplateVersion } from './import-template.repository.js'
 import { enqueueClassificationRequests } from './classification-requests.js'
 import { scheduleRosterMismatchDetectionAfterImport } from '../grid/roster-mismatch-trigger.js'
+import { BADGE_TICKET_CLAIM_SQL, BADGE_TICKET_STILL_QUARANTINED_SQL } from './badge-ticket-settlement.js'
 
 /**
  * `ingestion/import.service.ts` — the station-A writer behind `PunchSourceRunner.ingest()`
@@ -817,11 +818,6 @@ function queueItemForVerdict(
   return null
 }
 
-/** The month an `unknown_badge` ticket's subject names — `queueItemForVerdict`'s
- *  `on.slice(0, 7)` in SQL, with the fallback `assembleQuarantined`'s own join uses. */
-const PUNCH_PERIOD_SQL =
-  `to_char(coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date), 'YYYY-MM')`
-
 /**
  * E-4's evidence (Q-18, PD-504). One `unresolved_badge_sighting` per `(raw_badge,
  * device_serial)` — 0104's UNIQUE — so a badge's second batch, or a rerun, updates the row it
@@ -897,55 +893,14 @@ async function closeResolvedBadgeMappingItems(
   const { rows } = await tx.query<{ id: string; before: Record<string, unknown>; identifier_id: string }>(
     `SELECT q.id, to_jsonb(q) AS before, claim.identifier_id
        FROM review_queue_item q
-       CROSS JOIN LATERAL (
-         SELECT pi.id AS identifier_id
-           FROM punch_event pe
-           JOIN device d ON d.serial = pe.device_serial
-           JOIN person_identifier pi
-             ON pi.kind IN ('client_badge', 'biotime_id')
-            AND pi.person_id = pe.person_id
-            AND pi.value = pe.raw_badge
-            AND (
-              pi.scope_device_serial = pe.device_serial
-              OR (
-                pi.scope_device_serial IS NULL
-                AND pi.scope_site_id = d.site_id
-                AND NOT EXISTS (
-                  SELECT 1 FROM person_identifier device_pi
-                   WHERE device_pi.kind IN ('client_badge', 'biotime_id')
-                     AND device_pi.value = pe.raw_badge
-                     AND device_pi.scope_device_serial = pe.device_serial
-                     AND device_pi.valid_from <= coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date)
-                     AND (device_pi.valid_to IS NULL OR coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date) < device_pi.valid_to)
-                )
-              )
-            )
-            AND pi.valid_from <= coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date)
-            AND (
-              pi.valid_to IS NULL
-              OR coalesce(pe.entry_date_provisional, (pe.punched_at AT TIME ZONE 'Asia/Amman')::date) < pi.valid_to
-            )
-          WHERE pe.legal_entity_id = q.legal_entity_id
-            AND pe.raw_badge = q.subject_ref ->> 'raw_badge'
-            AND pe.device_serial = q.subject_ref ->> 'device_serial'
-            AND ${PUNCH_PERIOD_SQL} = q.subject_ref ->> 'period'
-            AND pe.resolution_status = 'resolved'
-          ORDER BY (pi.scope_device_serial = pe.device_serial) DESC, pe.punched_at DESC, pi.valid_from DESC
-          LIMIT 1
+       CROSS JOIN LATERAL (${BADGE_TICKET_CLAIM_SQL}
        ) claim
       WHERE q.legal_entity_id = $2
         AND q.kind IN ('unknown_badge', 'ambiguous_badge')
         AND q.status <> 'resolved'
         AND (q.subject_ref ->> 'raw_badge', q.subject_ref ->> 'device_serial') IN (
               SELECT raw_badge, device_serial FROM punch_event WHERE import_batch_id = $1)
-        AND NOT EXISTS (
-              SELECT 1 FROM punch_event pe
-               WHERE pe.legal_entity_id = q.legal_entity_id
-                 AND pe.raw_badge = q.subject_ref ->> 'raw_badge'
-                 AND pe.device_serial = q.subject_ref ->> 'device_serial'
-                 AND ${PUNCH_PERIOD_SQL} = q.subject_ref ->> 'period'
-                 AND pe.resolution_status = 'quarantined'
-                 AND pe.resolution_reason = q.kind)
+        AND NOT EXISTS (${BADGE_TICKET_STILL_QUARANTINED_SQL})
       FOR UPDATE OF q`,
     [batchId, legalEntityId],
   )

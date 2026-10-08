@@ -754,6 +754,22 @@ export {
 export { createQueueService } from './queues.factories.js'
 export { queueItemSubject } from './queues/subject-label.js'
 export {
+  closeClearedQueueItems,
+  missingQueueRechecks,
+  pendingQueueRecheck,
+  queueRecheckFor,
+  recheckQueueItems,
+  registerQueueRechecks,
+  scheduleQueueRecheck,
+  whenQueueRecheckIdle,
+  SYSTEM_ACTOR,
+  type ClearedQueueItem,
+  type OpenQueueItem,
+  type QueueRecheck,
+  type RecheckFilter,
+} from './queues/auto-close.js'
+export { rosterMismatchRecheck } from './grid/roster-mismatch-trigger.js'
+export {
   createOvertimeAuthorizationService,
   createOvertimeCoverageReader,
 } from './authorisation.factories.js'
