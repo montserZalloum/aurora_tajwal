@@ -272,6 +272,52 @@ describe('attendance queue re-checks — every measured attendance kind closes w
     await expectClearedBySystem(item.id, /استُبدل الزوج بمقطع مدته 9 س ضمن الحد 20 س/)
   })
 
+  it('over_20h_span: a span the system closed is raised again by a re-pair that still finds it over the ceiling; a person\'s acknowledgement is not', async () => {
+    const world = await seedWorld()
+    const { agent } = await app.asStaff()
+    const batchId = await upload(agent, world.device.id, [
+      { badge: BADGE, time: '00:05', state: 'Check In' },
+      { badge: BADGE, time: '23:05', state: 'Check Out' },
+    ])
+    const { rows: pairs } = await ownerPool().query<{ id: string }>('SELECT id FROM punch_pair WHERE import_batch_id = $1', [batchId])
+    const pairId = pairs[0]!.id
+    const item = await onlyItem('over_20h_span', `subject_ref ->> 'punch_pair_id' = $2`, [pairId])
+    const spanItems = async () =>
+      (
+        await ownerPool().query<{ status: string; resolution_kind: string | null }>(
+          `SELECT status, resolution_kind FROM review_queue_item
+            WHERE kind = 'over_20h_span' AND subject_ref ->> 'punch_pair_id' = $1 ORDER BY detected_at, id`,
+          [pairId],
+        )
+      ).rows
+    const rerun = async () => {
+      const response = await agent.post(`/api/imports/${batchId}/rerun`).send({ reason: 'إعادة معالجة بعد تعديل سياسة الحد' })
+      expect(response.status, response.text).toBe(200)
+    }
+
+    // The sweep closed it (e.g. the span ceiling was raised for a while); the span is back.
+    await ownerPool().query(
+      `UPDATE review_queue_item SET status = 'resolved', resolution_kind = 'condition_cleared',
+              resolution_note = 'زال السبب', resolved_by = 'system', resolved_at = now() WHERE id = $1`,
+      [item.id],
+    )
+    await rerun()
+    expect(await spanItems()).toEqual([
+      { status: 'resolved', resolution_kind: 'condition_cleared' },
+      { status: 'open', resolution_kind: null },
+    ])
+
+    // A person's acknowledgement still stands: a later re-pair does not reopen the finding.
+    await ownerPool().query(
+      `UPDATE review_queue_item SET status = 'resolved', resolution_kind = 'acknowledged',
+              resolution_note = 'تمت المراجعة', resolved_by = 'someone', resolved_at = now()
+        WHERE kind = 'over_20h_span' AND subject_ref ->> 'punch_pair_id' = $1 AND status <> 'resolved'`,
+      [pairId],
+    )
+    await rerun()
+    expect((await spanItems()).filter((row) => row.status !== 'resolved')).toEqual([])
+  })
+
   it('attribution_ambiguous: a deferred item closes once no live pair of the person-day lacks a contract', async () => {
     await seedAttendanceRuleLayer()
     const orgA = await seedOrgFixture({ n: 1 })

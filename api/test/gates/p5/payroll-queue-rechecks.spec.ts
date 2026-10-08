@@ -10,7 +10,7 @@ import {
 } from '../../../src/money/payroll/index.js'
 import { registerPayrollQueueRechecks } from '../../../src/money/payroll/queue-rechecks/index.js'
 import type { ScopeContext } from '../../../src/kernel/iam/index.js'
-import { missingQueueRechecks, recheckQueueItems } from '../../../src/operations/attendance/index.js'
+import { missingQueueRechecks, recheckQueueItems, whenQueueRecheckIdle } from '../../../src/operations/attendance/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
 import { loadPayrollReasonCodes } from '../../../db/seed/p5/reason-codes.js'
 import { seedReasonCode, seedUser } from '../../fixtures/p0/index.js'
@@ -202,10 +202,41 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     const rerun = await startRun(period.id)
     expect(await personNet(rerun, month.person.id), 'the re-run prices the month non-negative').toBeGreaterThanOrEqual(0)
 
+    // A halted slip is a net-0 placeholder (`persistHaltedSlip`): its zero measured nothing.
+    const { rows: slips } = await ownerPool().query<{ id: string; net: string }>(
+      `SELECT id, net::text AS net FROM payslip WHERE payroll_run_id = $1 AND person_id = $2`,
+      [rerun, month.person.id],
+    )
+    await ownerPool().query(
+      `UPDATE payslip SET status = 'halted', halt_reason = 'pay_model_error', net = 0 WHERE id = ANY($1::text[])`,
+      [slips.map((slip) => slip.id)],
+    )
+    expect(await recheckQueueItems({ kinds: ['negative_net'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — a halted placeholder slip is not a measurement')
+    for (const slip of slips) {
+      await ownerPool().query(`UPDATE payslip SET status = 'computed', halt_reason = NULL, net = $2 WHERE id = $1`, [slip.id, slip.net])
+    }
+
     expect(await recheckQueueItems({ kinds: ['negative_net'] })).toBe(1)
     const closed = await itemById(item.id)
     expectSystemClosed(closed, 'the stale negative_net closes')
     expect(closed.resolution_note).toContain(P5_PERIOD_MAY)
+  })
+
+  it('negative_net: a finished payroll run schedules the re-check itself — no sweep needed', async () => {
+    const { month, period } = await seedNegativeNetMonth()
+    const item = await soleItem('negative_net', `person_id = $2`, [month.person.id])
+    await clearSsShare(month.person.id)
+    const previous = process.env.QUEUE_RECHECK_SWEEP_DISABLED
+    process.env.QUEUE_RECHECK_SWEEP_DISABLED = '0'
+    try {
+      const rerun = await startRun(period.id)
+      expect(await personNet(rerun, month.person.id)).toBeGreaterThanOrEqual(0)
+      await whenQueueRecheckIdle()
+    } finally {
+      process.env.QUEUE_RECHECK_SWEEP_DISABLED = previous
+    }
+    expectSystemClosed(await itemById(item.id), 'notifyRunFinished → scheduleQueueRecheck closed it')
   })
 
   it('negative_net: a decision still in flight (a proposed override) keeps the item open even at net ≥ 0', async () => {
@@ -294,6 +325,17 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     // The nominal day corrected to 8 h (248 h ≥ 208 h) and the month re-run.
     await supersedeNominalDayHours(8, 3)
     await startRun(period.id)
+    // The item's own contract has no slip in the re-run (voided, dropped): not measured.
+    await ownerPool().query(
+      `UPDATE review_queue_item SET subject_ref = jsonb_set(subject_ref, '{employment_contract_id}', '"RESTGAP-GONE"') WHERE id = $1`,
+      [item.id],
+    )
+    expect(await recheckQueueItems({ kinds: ['negative_rest_gap'] })).toBe(0)
+    expectOpen(await itemById(item.id), 'negative control — the subject contract has no current slip')
+    await ownerPool().query(
+      `UPDATE review_queue_item SET subject_ref = jsonb_set(subject_ref, '{employment_contract_id}', to_jsonb($2::text)) WHERE id = $1`,
+      [item.id, month.contract.id],
+    )
     expect(await recheckQueueItems({ kinds: ['negative_rest_gap'] })).toBe(1)
     expectSystemClosed(await itemById(item.id), 'the re-run gap is not negative')
 

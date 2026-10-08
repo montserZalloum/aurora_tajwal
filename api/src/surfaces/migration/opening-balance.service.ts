@@ -1769,6 +1769,19 @@ async function postQueueItem(
   reasonId: string,
   options: { kind: string; subjectRef: Record<string, unknown>; period: string; evidence: Record<string, unknown>; departmentId: string | null },
 ): Promise<string> {
+  // A plan verified before a kind's subject keys changed (PD-718: `negative_rest_gap` moved
+  // from {person_id, entry_date} to {employment_contract_id, period}) would otherwise post
+  // with the stale keys dropped — an item stored as `{}`. Re-enter it with the current keys.
+  const expectedKeys = [...subjectRefKeysFor(options.kind as never)].toSorted()
+  const actualKeys = Object.keys(options.subjectRef).toSorted()
+  if (expectedKeys.length !== actualKeys.length || expectedKeys.some((key, index) => key !== actualKeys[index])) {
+    throw new DomainError({
+      code: DOMAIN_ERROR_CODES.ValidationFailed, status: 422,
+      messageAr: 'مرجع بند المراجعة لا يطابق نوعه الحالي — أعد إدخال الخطة',
+      messageEn: 'review_subject_ref keys no longer match the queue kind; re-enter the plan',
+      details: { field: 'review_subject_ref', expected: expectedKeys, actual: actualKeys, plan_id: plan.id },
+    })
+  }
   const nativeBlocksCloseWhenUnresolved = ![
     'advance_recovery',
     'cross_statement_duplicate',

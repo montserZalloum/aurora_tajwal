@@ -17,10 +17,11 @@ import {
  *   1. AFTER AN IMPORT COMMITS — `import.service.ts` hands the paid record ids of an import,
  *      a rerun or a badge reprocess to `scheduleRosterMismatchDetectionAfterImport`, which
  *      runs the detector for each finished month those records fall in, outside the request.
- *   2. A SWEEP — at boot and hourly, the most recent finished month of every legal entity,
- *      and any month with an unresolved item. It catches what an import does not: the month
- *      rolling over, manual entries, an accepted out-of-roster day, a roster or declaration
- *      edit, classification finishing — and closes the items those settle.
+ *   2. A SWEEP — at boot and hourly, the most recent finished month of every legal entity.
+ *      It catches what an import does not: the month rolling over, manual entries, an
+ *      accepted out-of-roster day, a roster or declaration edit, classification finishing —
+ *      and closes the items those settle. Older months' items are closed (never raised) by
+ *      the shared queue sweep's `rosterMismatchRecheck`.
  *
  * WHY FINISHED MONTHS ONLY: the comparison sums the WHOLE month's roster against the actuals
  * recorded so far, so mid-month every contract is «short» by the days not yet worked and a
@@ -74,24 +75,16 @@ export async function detectRosterMismatchesForPeriods(
   return raised
 }
 
-/** The sweep: every legal entity's most recent finished month, plus every month that still
- *  has an unresolved `roster_mismatch` item — an older month is otherwise only revisited by
- *  an import touching it, so an item whose month was settled by classification or a manual
- *  correction would stay open forever. Returns items raised. */
+/** The sweep: every legal entity's most recent finished month — raised and closed. An OLDER
+ *  month is not re-detected here: re-detecting raises too, and a month a person has long
+ *  moved past would grow new items hourly from a tolerance edit or a late reclassification.
+ *  Its open items close through `rosterMismatchRecheck`, the shared queue sweep's re-check,
+ *  which measures and closes but never raises. Returns items raised. */
 export async function sweepRosterMismatches(asOf: string = today()): Promise<number> {
-  const { rows } = await appPool().query<{ id: string; open_periods: string[] }>(
-    `SELECT le.id,
-            COALESCE(array_agg(DISTINCT q.subject_ref->>'period')
-                       FILTER (WHERE q.id IS NOT NULL), '{}') AS open_periods
-       FROM legal_entity le
-       LEFT JOIN review_queue_item q
-         ON q.legal_entity_id = le.id AND q.kind = 'roster_mismatch' AND q.status <> 'resolved'
-      GROUP BY le.id
-      ORDER BY le.id`,
-  )
+  const { rows } = await appPool().query<{ id: string }>(`SELECT id FROM legal_entity ORDER BY id`)
   let raised = 0
-  for (const { id, open_periods } of rows) {
-    raised += await detectRosterMismatchesForPeriods(id, [previousPeriod(asOf), ...open_periods], asOf)
+  for (const { id } of rows) {
+    raised += await detectRosterMismatchesForPeriods(id, [previousPeriod(asOf)], asOf)
   }
   return raised
 }
@@ -107,6 +100,9 @@ export const rosterMismatchRecheck: QueueRecheck = async (items) => {
     const period = item.subject_ref.period
     const contractId = item.subject_ref.employment_contract_id
     if (typeof period !== 'string' || typeof contractId !== 'string') continue
+    // Mid-month every contract is «short» by the days not worked yet (see above): an
+    // unfinished month is not a measurement.
+    if (finishedPeriods([period]).length === 0) continue
     const key = `${item.legal_entity_id}|${period}`
     const group = groups.get(key) ?? { legalEntityId: item.legal_entity_id, period, ids: new Map() }
     group.ids.set(item.id, contractId)

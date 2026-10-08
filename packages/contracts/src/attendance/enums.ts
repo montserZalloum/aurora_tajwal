@@ -605,18 +605,25 @@ export const QUEUE_KIND_LIFECYCLE = {
   // Measured: the hours over the authorised envelope. `accepted_unauthorised` stays a
   // person's decision; the system only closes an item with no unauthorised seconds left.
   unauthorised_overtime: { lifecycle: 'measured', owner: 'classification' },
-  // Both have a detector (`duplicates/detector.ts`, `cycles/window-breach.ts`) that no
-  // production path calls yet — measured, so wiring one needs no reclassification.
+  // Its detector (`duplicates/detector.ts`, like `cycles/window-breach.ts`'s for
+  // `cycle_window_breach`) has no production caller yet — measured, so wiring one needs no
+  // reclassification. The opening-balance cutover also raises it (and `advance_recovery`,
+  // `negative_net`, `unauthorised_overtime`, `negative_rest_gap`) for a LEGACY finding; the
+  // shared sweep never re-checks an item that carries `evidence.plan_id` (`auto-close.ts`).
   cross_statement_duplicate: { lifecycle: 'measured', owner: 'payroll' },
+  // Raised by the payroll run's rest proration (`compute.ts` `raiseHaltQueue`).
   negative_rest_gap: { lifecycle: 'measured', owner: 'payroll' },
   advance_recovery: { lifecycle: 'measured', owner: 'payroll' },
   // Measured: the summed net. The carry/absorb/suspend choice is made by an override; the
   // system closes only an item whose re-run net is ≥ 0 with no decision in flight.
   negative_net: { lifecycle: 'measured', owner: 'payroll' },
   tax_brackets_missing: { lifecycle: 'measured', owner: 'payroll' },
-  roster_exceeds_nominal: { lifecycle: 'dormant' },
+  // The run HALTS on it and raises no item; the one raiser is the opening-balance cutover
+  // (`OPEN_REVIEW_KINDS`), carrying a legacy finding a person must settle.
+  roster_exceeds_nominal: { lifecycle: 'decision' },
   cycle_window_breach: { lifecycle: 'measured', owner: 'payroll' },
-  ss_pot_divergence: { lifecycle: 'dormant' },
+  // Like `roster_exceeds_nominal`: only the cutover raises it, for a legacy finding.
+  ss_pot_divergence: { lifecycle: 'decision' },
   advance_reconciliation_gap: { lifecycle: 'measured', owner: 'payroll' },
   billing_no_rate: { lifecycle: 'measured', owner: 'billing' },
   billing_correction_choice: { lifecycle: 'decision' },

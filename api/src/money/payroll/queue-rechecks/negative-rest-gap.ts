@@ -14,7 +14,9 @@ import { currentRunsForPersonMonth, isPeriod, stringOf } from './current-runs.js
  * them has a negative gap — conservative for a person with two monthly contracts.
  *
  * CLEARED when every current run slot of the person-month (`current-runs.ts`) carries the
- * person's slips and none of their `rest_entitlement` rows has a negative un-clamped gap.
+ * person's slips, none of them is halted (a halted slip is a net-0 placeholder with no rest
+ * row — nothing measured), the item's own contract (when the subject names one) has a slip,
+ * and none of their `rest_entitlement` rows has a negative un-clamped gap.
  */
 export const negativeRestGapRecheck: QueueRecheck = async (items, tx) => {
   const cleared: { id: string; note: string }[] = []
@@ -24,17 +26,29 @@ export const negativeRestGapRecheck: QueueRecheck = async (items, tx) => {
     if (!personId || !isPeriod(period)) continue
     const current = await currentRunsForPersonMonth(tx, item.legal_entity_id, personId, period)
     if (!current.measurable) continue
-    const { rows } = await tx.query<{ slips: number; negative: number; min_gap: string | null }>(
+    const contractId = stringOf(item.subject_ref.employment_contract_id)
+    const { rows } = await tx.query<{
+      slips: number
+      negative: number
+      halted: number
+      subject_slips: number
+      min_gap: string | null
+    }>(
       `SELECT count(DISTINCT p.id)::int AS slips,
               count(*) FILTER (WHERE re.unclamped_gap_seconds < 0)::int AS negative,
+              count(DISTINCT p.id) FILTER (WHERE p.status = 'halted')::int AS halted,
+              count(DISTINCT p.id) FILTER (WHERE p.employment_contract_id = $4)::int AS subject_slips,
               min(re.unclamped_gap_seconds)::text AS min_gap
          FROM payslip p
          LEFT JOIN rest_entitlement re ON re.payslip_id = p.id
         WHERE p.payroll_run_id = ANY($1::text[]) AND p.person_id = $2 AND trim(p.period_ref) = $3`,
-      [current.runIds, personId, period],
+      [current.runIds, personId, period, contractId],
     )
     const row = rows[0]
-    if (!row || row.slips === 0 || row.negative > 0) continue
+    if (!row || row.slips === 0 || row.negative > 0 || row.halted > 0) continue
+    // A keyed item names its contract: with no current slip for it (voided, dropped from the
+    // re-run) its gap was not measured, whatever the person's other contracts show.
+    if (contractId !== null && row.subject_slips === 0) continue
     const minGapHours = row.min_gap === null ? null : (Number(row.min_gap) / 3600).toFixed(2)
     cleared.push({
       id: item.id,

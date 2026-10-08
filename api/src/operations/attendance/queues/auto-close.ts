@@ -37,6 +37,13 @@ import { inTransaction, type Tx } from '../../../platform/db/tx.js'
  * RAISERS: an item closed this way was never reviewed. A raiser that de-duplicates against
  * resolved items (rather than the open-subject `ON CONFLICT` of `raiseQueueItems`) must not
  * count a `condition_cleared` item, or a condition that comes back is never raised again.
+ * And a raiser that decides «already open, nothing to raise» must decide it under a row lock
+ * (`raiseQueueItems` does; so does `person-day.ts`): the sweep holds the item from its
+ * measurement to its commit, and an unlocked read of «open» in that window swallows a
+ * condition that came back a moment after it was measured gone.
+ *
+ * NOT RE-CHECKED (`excludedFromRecheckSql`): a legacy finding the opening-balance cutover
+ * carried over, and an item whose department-month is proposed or closed.
  *
  * Event-driven closers that predate this module (pairing, badge mapping, attribution, the
  * classification coverage reconciler, …) stay where they are: they close at the moment of the
@@ -187,10 +194,55 @@ export type RecheckFilter = {
 }
 
 /**
+ * Items the shared sweep never re-checks, as a SQL predicate over the queue row `q`:
+ *
+ *   · A LEGACY finding the opening-balance cutover carried over (`evidence.plan_id`). It was
+ *     measured by the old system, not by any data this one holds, so «not found here» is not
+ *     «gone» — a person settles it.
+ *   · An item of a FROZEN month — its department-month `proposed` or `closed`. Nothing in a
+ *     frozen month changes but configuration (a span ceiling, the travel matrix, a tolerance
+ *     rule), and a closed month's findings are not rewritten by today's settings. The
+ *     department is the item's own, else its subject contract's, else that of the person's
+ *     attendance records on the subject date; the month is the item's `period`, else its subject's
+ *     `period`, else the subject date's.
+ */
+export function excludedFromRecheckSql(q: string): string {
+  return `(${q}.evidence ? 'plan_id'
+     OR EXISTS (
+       SELECT 1 FROM accounting_period ap
+        WHERE ap.status IN ('proposed', 'closed')
+          AND ap.legal_entity_id = ${q}.legal_entity_id
+          AND trim(ap.year_month) = COALESCE(${q}.period, ${q}.subject_ref->>'period',
+                                              left(${q}.subject_ref->>'entry_date', 7))
+          AND ap.department_id IN (
+                SELECT ${q}.department_id
+                UNION ALL
+                SELECT ec.department_id FROM employment_contract ec
+                 WHERE ec.id = ${q}.subject_ref->>'employment_contract_id'
+                   AND ec.legal_entity_id = ${q}.legal_entity_id
+                UNION ALL
+                SELECT ec.department_id
+                  FROM attendance_record ar
+                  JOIN employment_contract ec ON ec.id = ar.employment_contract_id
+                 WHERE ${q}.person_id IS NOT NULL AND ${q}.subject_ref ? 'entry_date'
+                   AND ar.legal_entity_id = ${q}.legal_entity_id AND ar.person_id = ${q}.person_id
+                   AND to_char(ar.entry_date, 'YYYY-MM-DD') = ${q}.subject_ref->>'entry_date')))`
+}
+
+/**
  * Re-checks every unresolved item of the given measured kinds (all of them by default) and
- * closes the cleared ones. One transaction per batch, the batch's rows locked `SKIP LOCKED`
- * so a person resolving one at the same moment is never blocked or overwritten. A kind with
- * no re-check registered is reported and skipped, never guessed at. Returns items closed.
+ * closes the cleared ones. One transaction per batch, the batch's rows locked `SKIP LOCKED`:
+ * two sweeps never measure the same item, and a person's resolve waits for the batch (it
+ * locks the row without SKIP LOCKED) and then finds it resolved — or the sweep skips a row
+ * the person already holds. The lock spans the measurement ON PURPOSE: a raiser re-hitting
+ * the open item waits for it (`raiseQueueItems`), so a condition that comes back while it
+ * is being measured is raised again rather than swallowed by the closure.
+ *
+ * Batches go in (entity, month) order so a re-check that measures a whole month (roster
+ * mismatch) meets that month's items together. A batch whose re-check or closure throws is
+ * reported and skipped — its items stay open for the next sweep — and the sweep goes on with
+ * the next batch and the other kinds. A kind with no re-check registered is reported and
+ * skipped, never guessed at. Returns items closed.
  */
 export async function recheckQueueItems(filter: RecheckFilter = {}): Promise<number> {
   const kinds = filter.kinds ?? MEASURED_QUEUE_KINDS
@@ -202,30 +254,50 @@ export async function recheckQueueItems(filter: RecheckFilter = {}): Promise<num
       reportError(new Error(`no re-check registered for measured queue kind ${kind}`), 'recheck')
       continue
     }
-    let after = ''
+    let after: { legalEntityId: string; period: string; id: string } = { legalEntityId: '', period: '', id: '' }
     for (;;) {
-      const batch = await inTransaction(async (tx) => {
-        const { rows } = await tx.query<OpenQueueItem>(
-          `SELECT id, legal_entity_id, kind, subject_ref, evidence, period, person_id, site_id,
-                  department_id, import_batch_id, status, detected_at
-             FROM review_queue_item
-            WHERE kind = $1 AND status <> 'resolved' AND id > $2
-              AND ($3::text IS NULL OR legal_entity_id = $3)
-              AND ($4::text IS NULL OR period = $4)
-            ORDER BY id
-            LIMIT $5
-            FOR UPDATE SKIP LOCKED`,
-          [kind, after, filter.legalEntityId ?? null, filter.period ?? null, batchSize],
-        )
-        if (rows.length === 0) return { last: null, closed: 0 }
-        const known = new Set(rows.map((row) => row.id))
-        const cleared = (await recheck(rows, tx)).filter((item) => known.has(item.id))
-        const ids = await closeClearedQueueItems(tx, kind, cleared)
-        return { last: rows.at(-1)!.id, closed: ids.length }
-      })
-      closed += batch.closed
-      if (batch.last === null) break
-      after = batch.last
+      let last = null as typeof after | null
+      try {
+        closed += await inTransaction(async (tx) => {
+          const { rows } = await tx.query<OpenQueueItem & { period_key: string }>(
+            `SELECT q.id, q.legal_entity_id, q.kind, q.subject_ref, q.evidence, q.period, q.person_id,
+                    q.site_id, q.department_id, q.import_batch_id, q.status, q.detected_at,
+                    COALESCE(q.period, '') AS period_key
+               FROM review_queue_item q
+              WHERE q.kind = $1 AND q.status <> 'resolved'
+                AND (q.legal_entity_id, COALESCE(q.period, ''), q.id) > ($2, $3, $4)
+                AND ($5::text IS NULL OR q.legal_entity_id = $5)
+                AND ($6::text IS NULL OR q.period = $6)
+                AND NOT ${excludedFromRecheckSql('q')}
+              ORDER BY q.legal_entity_id, COALESCE(q.period, ''), q.id
+              LIMIT $7
+              FOR UPDATE OF q SKIP LOCKED`,
+            [kind, after.legalEntityId, after.period, after.id, filter.legalEntityId ?? null, filter.period ?? null, batchSize],
+          )
+          const tail = rows.at(-1)
+          if (!tail) return 0
+          last = { legalEntityId: tail.legal_entity_id, period: tail.period_key, id: tail.id }
+          const items = rows.map(({ period_key: _periodKey, ...item }) => item)
+          const known = new Set(items.map((row) => row.id))
+          // A re-check is a read, but a failed statement aborts the whole transaction; the
+          // savepoint keeps one re-check's failure from taking the batch's locks with it.
+          await tx.query('SAVEPOINT queue_recheck')
+          let cleared: readonly ClearedQueueItem[]
+          try {
+            cleared = (await recheck(items, tx)).filter((item) => known.has(item.id))
+          } catch (error) {
+            await tx.query('ROLLBACK TO SAVEPOINT queue_recheck')
+            reportError(error, `recheck of ${kind}`)
+            return 0
+          }
+          await tx.query('RELEASE SAVEPOINT queue_recheck')
+          return (await closeClearedQueueItems(tx, kind, cleared)).length
+        })
+      } catch (error) {
+        reportError(error, `closure of ${kind}`)
+      }
+      if (last === null) break
+      after = last
     }
   }
   return closed
@@ -257,7 +329,8 @@ export function scheduleQueueRecheck(filter: RecheckFilter): void {
   )
 }
 
-/** Boot sweep plus the hourly one, once per process (`AttendanceQueueModule`). */
+/** Boot sweep plus the hourly one, once per process. `AttendanceQueueModule` calls it from
+ *  `onApplicationBootstrap`, after every module's constructor has registered its re-checks. */
 export function startQueueRecheckSweep(): void {
   if (sweepDisabled() || sweepTimer) return
   const intervalMs = Number(process.env.QUEUE_RECHECK_SWEEP_MS ?? 3_600_000)
@@ -271,8 +344,7 @@ export function startQueueRecheckSweep(): void {
     sweepTimer = setInterval(() => sweep('sweep'), intervalMs)
     sweepTimer.unref()
   }
-  // After boot, so every module has registered its re-checks first.
-  setTimeout(() => sweep('boot sweep'), 0).unref()
+  sweep('boot sweep')
 }
 
 /** Resolves once every queued re-check has finished — for specs. */

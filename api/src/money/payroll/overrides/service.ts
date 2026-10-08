@@ -460,10 +460,22 @@ async function readNegativeNetTarget(
        JOIN payroll_run r ON r.id = p.payroll_run_id
        JOIN accounting_period ap ON ap.id = r.accounting_period_id
       WHERE p.person_id = $1 AND trim(p.period_ref::text) = $2 AND ap.legal_entity_id = $3
-        AND r.sequence = (
-          SELECT MAX(r2.sequence) FROM payroll_run r2
-          JOIN payslip p2 ON p2.payroll_run_id = r2.id
-          WHERE r2.accounting_period_id = ap.id AND p2.person_id = $1
+        AND r.id = (
+          -- The CURRENT run of the slot, as the queue re-check reads it
+          -- (queue-rechecks/current-runs.ts): payment before post_audit before audit, then
+          -- the highest sequence, among finished runs carrying the person's slip. Sequences are
+          -- per version kind, so MAX(sequence) alone could pick a stale audit run over the
+          -- payment run that already priced the month non-negative (PD-718 review).
+          SELECT r2.id FROM payroll_run r2
+           WHERE r2.accounting_period_id = ap.id
+             AND r2.pay_cycle_id IS NOT DISTINCT FROM r.pay_cycle_id
+             AND r2.status IN ('completed', 'halted', 'frozen')
+             AND EXISTS (SELECT 1 FROM payslip p2
+                          WHERE p2.payroll_run_id = r2.id AND p2.person_id = $1
+                            AND trim(p2.period_ref::text) = $2)
+           ORDER BY CASE r2.version_kind WHEN 'payment' THEN 3 WHEN 'post_audit' THEN 2 ELSE 1 END DESC,
+                    r2.sequence DESC, r2.id DESC
+           LIMIT 1
         )
       GROUP BY ap.id, ap.status, ap.department_id, r.id
       ORDER BY ap.id LIMIT 1`,

@@ -18,11 +18,7 @@ import {
 } from '../attendance/cross-contract-overlap-live.js'
 import { liveCrossContractOverlaps } from '../attendance/cross-contract-overlap-live-batch.js'
 import { raiseQueueItems } from '../attendance/cleaning/review-queue-writer.js'
-import {
-  legalEntityCodeById,
-  openQueueItemId,
-  queueItemSlaFor,
-} from '../attendance/records/records-support.js'
+import { legalEntityCodeById, queueItemSlaFor } from '../attendance/records/records-support.js'
 import { effectiveSegmentPredicateForDay } from '../attendance/segments/effective-segments.js'
 import { hasFullDayWindowFor } from '../attendance/segments/entry-date.js'
 
@@ -961,7 +957,9 @@ async function insertPersonDays(
 
 /**
  * The unresolved over-16/24 items for the whole batch, newest first so the map keeps the
- * item `openQueueItemId` would return (`ORDER BY detected_at DESC LIMIT 1`).
+ * item `openQueueItemId` would return (`ORDER BY detected_at DESC LIMIT 1`). LOCKED: «already
+ * open, nothing to raise» must not be decided while the PD-718 sweep is closing that item —
+ * the lock waits for the sweep, and a row it resolved no longer matches, so it is re-raised.
  */
 async function loadOpenPersonDayItems(
   tx: Tx,
@@ -983,7 +981,8 @@ async function loadOpenPersonDayItems(
         AND status <> 'resolved'
         AND subject_ref ->> 'person_id' = ANY($3::text[])
         AND subject_ref ->> 'entry_date' = ANY($4::text[])
-      ORDER BY detected_at DESC`,
+      ORDER BY detected_at DESC
+      FOR UPDATE`,
     [legalEntityId, ['over_16h_person_day', 'over_24h_person_day'], personIds, dates],
   )
   const byKey = new Map<string, string>()
@@ -1010,7 +1009,7 @@ async function closePersonDayItems(
             resolution_note = $2,
             resolved_by = $3,
             resolved_at = now()
-      WHERE id = ANY($1::text[]) AND legal_entity_id = $4`,
+      WHERE id = ANY($1::text[]) AND legal_entity_id = $4 AND status <> 'resolved'`,
     [
       ids,
       'البند لم يعد قائماً — إعادة التقييم المرجعية على مستوى يوم الشخص',
@@ -1046,12 +1045,17 @@ async function reconcilePersonDayAlert(
   ctx: PersonDayWriteContext,
   params: ReconcileParams,
 ): Promise<void> {
-  const openId = await openQueueItemId(
-    tx,
-    params.kind,
-    { person_id: params.personId, entry_date: params.entryDate },
-    params.legalEntityId,
+  // Locked for the same reason as `loadOpenPersonDayItems`.
+  const { rows: openRows } = await tx.query<{ id: string }>(
+    `SELECT id FROM review_queue_item
+      WHERE kind = $1 AND legal_entity_id = $2 AND status <> 'resolved'
+        AND subject_ref = jsonb_build_object('person_id', $3::text, 'entry_date', $4::text)
+      ORDER BY detected_at DESC
+      LIMIT 1
+      FOR UPDATE`,
+    [params.kind, params.legalEntityId, params.personId, params.entryDate],
   )
+  const openId = openRows[0]?.id ?? null
 
   if (params.shouldBeOpen) {
     if (openId === null) await raisePersonDayAlert(tx, params)
@@ -1070,7 +1074,7 @@ async function reconcilePersonDayAlert(
               resolution_note = $2,
               resolved_by = $3,
               resolved_at = now()
-        WHERE id = $1 AND legal_entity_id = $4`,
+        WHERE id = $1 AND legal_entity_id = $4 AND status <> 'resolved'`,
       [
         openId,
         'البند لم يعد قائماً — إعادة التقييم المرجعية على مستوى يوم الشخص',

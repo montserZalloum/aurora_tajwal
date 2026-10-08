@@ -8,9 +8,10 @@ import { currentRunsForPersonMonth, isPeriod, stringOf } from './current-runs.js
  *
  * CLEARED only when BOTH hold:
  *   1. Every current run slot of the person-month (`current-runs.ts`) carries the person's
- *      slips with a summed net ≥ 0, and none of them is halted `negative_net` or suspended
- *      `negative_net_suspended` — a re-run (corrected attendance, wage, deduction) priced
- *      the month non-negative.
+ *      slips with a summed net ≥ 0, and NONE of them is halted — a re-run (corrected
+ *      attendance, wage, deduction) priced the month non-negative. A halted slip of any
+ *      reason is a placeholder written with net 0 (`persistHaltedSlip`: a ticket, a missing
+ *      bracket, an evaluator error), so its zero measured nothing.
  *   2. Nothing about a BR-9e decision is in flight for the person-month: no override still
  *      proposed or approved for `{person_id, period_ref}`, no decision `applied` (an applied
  *      carry / absorb / suspension makes the net 0 BY ITSELF, so a zero then proves nothing),
@@ -43,8 +44,7 @@ export const negativeNetRecheck: QueueRecheck = async (items, tx) => {
     if (!current.measurable) continue
     const { rows } = await tx.query<{ run_id: string; net: string; blocked: boolean }>(
       `SELECT p.payroll_run_id AS run_id, SUM(p.net)::text AS net,
-              bool_or(p.halt_reason IN ('negative_net', 'negative_net_suspended')
-                      OR p.status = 'suspended') AS blocked
+              bool_or(p.status = 'halted' OR p.halt_reason IS NOT NULL) AS blocked
          FROM payslip p
         WHERE p.payroll_run_id = ANY($1::text[]) AND p.person_id = $2 AND trim(p.period_ref) = $3
         GROUP BY p.payroll_run_id`,

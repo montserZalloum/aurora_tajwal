@@ -85,7 +85,7 @@ export async function raiseQueueItems(
     )
   }
 
-  const payload = items.map((item) => {
+  const payload = items.map((item, ord) => {
     const keys = subjectRefKeysFor(item.kind, item.subjectRef)
     const subjectRef: Record<string, unknown> = {}
     for (const key of keys) {
@@ -108,9 +108,18 @@ export async function raiseQueueItems(
       escalates_to_role_id: sla.escalatesToRoleId,
       blocks_close: item.blocksCloseOverride ?? sla.blocksClose,
       queue_sla_rule_id: sla.queueSlaRuleId,
+      ord,
     }
   })
 
+  // ON CONFLICT … DO UPDATE … WHERE false — a re-hit on an open subject still writes nothing
+  // and still counts 0, but unlike DO NOTHING it LOCKS the open row, so it WAITS for a
+  // transaction holding that row (the PD-718 sweep, `queues/auto-close.ts`, holds it from its
+  // measurement to its commit). If that transaction resolved the item, the insert retries and
+  // the recurring condition gets a fresh open item instead of being swallowed by a closure
+  // measured a moment before the condition came back. DO UPDATE refuses to touch one row twice
+  // in a statement, so a call's duplicate subjects collapse first (the first wins, as DO
+  // NOTHING kept it), and rows go in a stable order so two raisers lock alike.
   const result = await tx.query(
     `INSERT INTO review_queue_item
        (id, legal_entity_id, kind, subject_ref, evidence, person_id, site_id, department_id,
@@ -121,12 +130,16 @@ export async function raiseQueueItems(
             CASE WHEN m.due_after_hours IS NULL THEN NULL
                  ELSE now() + make_interval(secs => m.due_after_hours * 3600) END,
             m.escalates_to_role_id, m.blocks_close, m.queue_sla_rule_id
-       FROM jsonb_to_recordset($1::jsonb) AS m(
-         id text, legal_entity_id text, kind text, subject_ref jsonb, evidence jsonb,
-         person_id text, site_id text, department_id text, import_batch_id text, period text,
-         severity text, due_after_hours numeric, escalates_to_role_id text, blocks_close boolean,
-         queue_sla_rule_id text)
-     ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <> 'resolved' DO NOTHING`,
+       FROM (SELECT DISTINCT ON (r.legal_entity_id, r.kind, md5(r.subject_ref::text)) r.*
+               FROM jsonb_to_recordset($1::jsonb) AS r(
+                 id text, legal_entity_id text, kind text, subject_ref jsonb, evidence jsonb,
+                 person_id text, site_id text, department_id text, import_batch_id text,
+                 period text, severity text, due_after_hours numeric, escalates_to_role_id text,
+                 blocks_close boolean, queue_sla_rule_id text, ord int)
+              ORDER BY r.legal_entity_id, r.kind, md5(r.subject_ref::text), r.ord) AS m
+      ORDER BY m.legal_entity_id, m.kind, md5(m.subject_ref::text)
+     ON CONFLICT (legal_entity_id, kind, subject_key) WHERE status <> 'resolved'
+     DO UPDATE SET updated_at = review_queue_item.updated_at WHERE false`,
     [JSON.stringify(payload)],
   )
   return result.rowCount ?? 0

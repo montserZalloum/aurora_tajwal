@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common'
+import { Module, type OnApplicationBootstrap } from '@nestjs/common'
 import { startQueueRecheckSweep } from './queues/auto-close.js'
 import { QueueController } from './queues/queue.controller.js'
 import { registerAttendanceQueueRechecks } from './queues/rechecks/index.js'
@@ -16,11 +16,15 @@ import { registerAttendanceQueueRechecks } from './queues/rechecks/index.js'
  * module's own `controllers` array and the files it imports.
  */
 @Module({ controllers: [QueueController] })
-export class AttendanceQueueModule {
+export class AttendanceQueueModule implements OnApplicationBootstrap {
   /** The queue owns the auto-close sweep (`queues/auto-close.ts`); every owning module
-   *  registers its own re-checks in its constructor, and the sweep's first run waits a tick. */
+   *  registers its own re-checks in its constructor, so the sweep starts only once the whole
+   *  application is bootstrapped. */
   constructor() {
     registerAttendanceQueueRechecks()
+  }
+
+  onApplicationBootstrap(): void {
     startQueueRecheckSweep()
   }
 }

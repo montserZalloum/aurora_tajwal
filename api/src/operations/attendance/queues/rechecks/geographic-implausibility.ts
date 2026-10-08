@@ -7,7 +7,11 @@ import type { QueueRecheck } from '../auto-close.js'
  * on every raiser (import, T-6 completion, manual entry). No closer exists. Re-runs the raisers'
  * own `alerts.geographic()` for that person-day:
  *
- *   · `plausible` — the travel time between the day's sites now meets the matrix minimum;
+ *   · `plausible` on a day whose only two records are the two the finding named — the travel
+ *     time between their sites now meets the matrix minimum. `geographic()` reports one pair
+ *     per day (the first implausible, else the first evaluable) and a `plausible` does not say
+ *     which, so on a longer day it may speak for another pair while the named one is now
+ *     unevaluable (a matrix row archived) — that stays open;
  *   · `not_evaluated / same_site` — every record of the day is now at one site;
  *   · `not_evaluated / insufficient_records` with ONE record left that is one of the two the
  *     finding named — the conflicting record is gone and the subject's own still stands.
@@ -22,12 +26,29 @@ export const geographicImplausibilityRecheck: QueueRecheck = async (items, tx) =
     const entryDate = stringOf(item.evidence.entry_date)
     if (personId === null || entryDate === null) continue
     let outcome: Awaited<ReturnType<typeof alerts.geographic>>
+    // `geographic()` reads through the sweep's transaction; a failed statement there would
+    // abort it for every later item, so each call gets its own savepoint.
+    await tx.query('SAVEPOINT geographic_recheck')
     try {
       outcome = await alerts.geographic(personId, entryDate, item.legal_entity_id)
+      await tx.query('RELEASE SAVEPOINT geographic_recheck')
     } catch {
+      await tx.query('ROLLBACK TO SAVEPOINT geographic_recheck')
       continue
     }
     if (outcome.verdict === 'plausible') {
+      // A `plausible` outcome does not say which pair it measured, so it speaks for the named
+      // pair only when that pair is the whole day.
+      const named = [recordIdOf(item.evidence.earlier), recordIdOf(item.evidence.later)]
+      if (named.some((id) => id === null)) continue
+      const { rows: day } = await tx.query<{ total: number; named: number }>(
+        `SELECT count(*)::int AS total, count(*) FILTER (WHERE ar.id = ANY($1::text[]))::int AS named
+           FROM attendance_record ar
+          WHERE ar.legal_entity_id = $2 AND ar.person_id = $3 AND ar.entry_date = $4::date
+            AND NOT ar.voided_by_reattribution`,
+        [named, item.legal_entity_id, personId, entryDate],
+      )
+      if (day[0]?.total !== 2 || day[0]?.named !== 2) continue
       cleared.push({
         id: item.id,
         note:

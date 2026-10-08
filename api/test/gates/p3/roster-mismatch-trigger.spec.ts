@@ -5,6 +5,7 @@ import { createRuleSetService } from '../../../src/kernel/rules/index.js'
 import {
   detectRosterMismatchesForPeriods,
   finishedPeriods,
+  recheckQueueItems,
   scheduleRosterMismatchDetectionAfterImport,
   sweepRosterMismatches,
   whenRosterMismatchDetectionIdle,
@@ -34,7 +35,8 @@ import { createTestApp, type TestApp } from '../../support/app.js'
  *      once its actual hours move;
  *   4. an open item whose month is measured back within its band is closed by the system
  *      (deferred included), re-raised if the month returns to the numbers nobody reviewed,
- *      and the sweep revisits an older month that still has one open;
+ *      and an older month's open item closes through the shared queue re-check (the detector
+ *      sweep does not re-detect it), never while its month is proposed;
  *   5. the post-import hook and the sweep reach the detector (they were never called before).
  */
 /** The world's month (`PERIOD`, July 2026): its last day, and the first day it is finished. */
@@ -276,15 +278,34 @@ describe('roster-mismatch detector triggers — PD-546', () => {
     expect((await p3Items())[0]).toMatchObject({ status: 'resolved', resolved_by: 'system' })
   })
 
-  it('the sweep revisits an older month that still has an open item and closes what is settled', async () => {
+  it('an older month is not re-detected by the detector sweep; its settled item closes through the shared queue re-check, never in a proposed month', async () => {
     await detectRosterMismatchesForPeriods(legalEntityId, [PERIOD], PERIOD_FINISHED_ON)
     await supersedeActiveSystemRuleSetFixture(withWideBandForDepartmentB(await activeSystemRules()))
 
-    // Two months on, the most recent finished month is no longer PERIOD.
+    // Two months on, the most recent finished month is no longer PERIOD: the detector sweep
+    // neither raises nor closes there (re-detecting an old month would raise too).
     const twoMonthsOn = `${firstDayAfter(firstDayAfter(PERIOD).slice(0, 7)).slice(0, 7)}-15`
     expect(previousPeriod(twoMonthsOn)).not.toBe(PERIOD)
     expect(await sweepRosterMismatches(twoMonthsOn)).toBe(0)
-    expect((await p3Items())[0]).toMatchObject({ status: 'resolved', resolved_by: 'system' })
+    expect((await p3Items())[0]).toMatchObject({ status: 'open' })
+
+    // Department B's PERIOD proposed: frozen, so the re-check leaves its item alone.
+    await ownerPool().query(
+      `INSERT INTO accounting_period (id, department_id, year_month, status, proposed_at)
+       VALUES ('APER-RM-FROZEN', $1, $2, 'proposed', now())`,
+      [world.departmentB, PERIOD],
+    )
+    expect(await recheckQueueItems({ kinds: ['roster_mismatch'], legalEntityId })).toBe(0)
+    expect((await p3Items())[0]).toMatchObject({ status: 'open' })
+
+    // Withdrawn: the shared re-check (`rosterMismatchRecheck`) measures the month in band.
+    await ownerPool().query(`UPDATE accounting_period SET status = 'open', proposed_at = NULL WHERE id = 'APER-RM-FROZEN'`)
+    expect(await recheckQueueItems({ kinds: ['roster_mismatch'], legalEntityId })).toBe(1)
+    expect((await p3Items())[0]).toMatchObject({
+      status: 'resolved',
+      resolved_by: 'system',
+      resolution_kind: 'condition_cleared',
+    })
     expect(contractsOf(await openItems())).toEqual([world.p1.id, world.p2.id, world.p6.id].toSorted())
   })
 

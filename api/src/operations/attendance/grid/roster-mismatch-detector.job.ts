@@ -2,7 +2,7 @@ import type { ScopeContext } from '../../../kernel/iam/index.js'
 import { appPool } from '../../../platform/db/pool.js'
 import { inTransaction } from '../../../platform/db/tx.js'
 import { raiseQueueItems, type QueueItemWrite } from '../cleaning/review-queue-writer.js'
-import { closeClearedQueueItems } from '../queues/auto-close.js'
+import { closeClearedQueueItems, excludedFromRecheckSql } from '../queues/auto-close.js'
 import { legalEntityCodeById, queueItemSlaFor } from '../records/records-support.js'
 import { fixedPayExemptVerdicts } from '../facts/fixed-pay-exempt.js'
 import { computeMismatchRows, type ComputedMismatchRow } from './comparison.service.js'
@@ -197,7 +197,8 @@ export function settledRosterMismatchNote(entry: ComputedMismatchRow): string {
   )
 }
 
-/** Closes the unresolved items of `period` whose contract-month this run measured settled. */
+/** Closes the unresolved items of `period` whose contract-month this run measured settled —
+ *  never one the shared sweep would skip (a frozen month, a migrated finding). */
 async function closeSettledRosterMismatches(
   legalEntityId: string,
   period: string,
@@ -207,11 +208,12 @@ async function closeSettledRosterMismatches(
   const byContract = new Map(settled.map((entry) => [entry.row.employment_contract_id, entry]))
   await inTransaction(async (tx) => {
     const { rows } = await tx.query<{ id: string; employment_contract_id: string }>(
-      `SELECT id, subject_ref->>'employment_contract_id' AS employment_contract_id
-         FROM review_queue_item
-        WHERE legal_entity_id = $1 AND kind = 'roster_mismatch' AND status <> 'resolved'
-          AND subject_ref->>'period' = $2
-          AND subject_ref->>'employment_contract_id' = ANY($3)`,
+      `SELECT q.id, q.subject_ref->>'employment_contract_id' AS employment_contract_id
+         FROM review_queue_item q
+        WHERE q.legal_entity_id = $1 AND q.kind = 'roster_mismatch' AND q.status <> 'resolved'
+          AND q.subject_ref->>'period' = $2
+          AND q.subject_ref->>'employment_contract_id' = ANY($3)
+          AND NOT ${excludedFromRecheckSql('q')}`,
       [legalEntityId, period, [...byContract.keys()]],
     )
     await closeClearedQueueItems(

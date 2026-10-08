@@ -154,6 +154,16 @@ describe('over_16h / over_24h_person_day re-check', () => {
     // Record B is reattributed away (R10 shell) and no classification run reaches the day.
     await ownerPool().query(`UPDATE attendance_record SET voided_by_reattribution = true WHERE id = $1`, [recordB.id])
 
+    // A proposed month is frozen: its person-day findings are not rewritten from today's data.
+    await ownerPool().query(
+      `INSERT INTO accounting_period (id, department_id, year_month, status, proposed_at)
+       VALUES ('APER-PD-FROZEN', $1, '2026-05', 'proposed', now())`,
+      [org.openDepartmentId],
+    )
+    expect(await recheckQueueItems({ kinds: ['over_16h_person_day', 'over_24h_person_day'] })).toBe(0)
+    expect((await itemsOf('over_24h_person_day', subject))[0]?.status).toBe('open')
+    await ownerPool().query(`UPDATE accounting_period SET status = 'open', proposed_at = NULL WHERE id = 'APER-PD-FROZEN'`)
+
     expect(await recheckQueueItems({ kinds: ['over_16h_person_day', 'over_24h_person_day'] })).toBe(2)
     expectClearedBySystem((await itemsOf('over_16h_person_day', subject))[0], 'مجموع يوم العامل 12 س')
     expectClearedBySystem((await itemsOf('over_24h_person_day', subject))[0], 'لم يعد يتجاوز 24 س')

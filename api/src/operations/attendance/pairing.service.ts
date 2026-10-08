@@ -662,6 +662,7 @@ export class PgPairingService implements PairingService {
                FROM review_queue_item q
               WHERE q.legal_entity_id = $1 AND q.kind = 'over_20h_span'
                 AND q.subject_ref ->> 'punch_pair_id' = ANY($2::text[])
+                AND q.resolution_kind IS DISTINCT FROM 'condition_cleared'
               ORDER BY q.detected_at, q.id
               FOR UPDATE OF q`,
             [identity.legalEntityId, pairIds],
@@ -677,7 +678,9 @@ export class PgPairingService implements PairingService {
       )
 
       // Reprocessing can raise the same open item again, but identity resolution must not
-      // turn a previously resolved row into a new open row for the same pair. Existing
+      // turn a previously resolved row into a new open row for the same pair. A system
+      // closure (`condition_cleared`, PD-718: the pair was shortened, or the ceiling raised)
+      // is not a review — it is left out above, so a span that grows back is raised again. Existing
       // unresolved rows are still refreshed below, including when a newly known roster
       // changes whether this pairing pass would raise the span again.
       const itemsToRaise = items.filter(
