@@ -825,12 +825,16 @@ async function raiseHaltQueue(
       ? { person_id: input.person.id, period: input.periodRef }
       : { employment_contract_id: input.contract.id, period: input.periodRef }
   // An item the system closed (`condition_cleared`, `queues/auto-close.ts`) was never
-  // reviewed: a recurrence after it must raise a new item, so it does not count here.
+  // reviewed: a recurrence after it must raise a new item, so it does not count here. LOCKED
+  // (and not LIMITed, so a row the lock re-check drops does not hide another): the queue
+  // sweep holds an item from its measurement to its commit, and «an item exists» read in that
+  // window would skip the raise the sweep's closure then leaves undone.
   const before = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item
       WHERE kind = $1 AND subject_key = md5($2::jsonb::text)
         AND resolution_kind IS DISTINCT FROM 'condition_cleared'
-      LIMIT 1`,
+      ORDER BY detected_at, id
+      FOR UPDATE`,
     [kind, JSON.stringify(subjectRef)],
   )
   if (before.rows[0]) return before.rows[0].id
@@ -1259,12 +1263,14 @@ async function raiseTaxBracketsMissing(
 ): Promise<string | null> {
   const subjectRef = { legal_entity_id: legalEntityId, period: pass.yearMonth }
   // A `condition_cleared` item (the system closed it when brackets covered the period) does
-  // not count: brackets missing again is a new finding (`queues/auto-close.ts`).
+  // not count: brackets missing again is a new finding (`queues/auto-close.ts`). Locked, as
+  // in `raiseHaltQueue`, so the sweep cannot close the item this run just counted.
   const before = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item
       WHERE kind = 'tax_brackets_missing' AND subject_key = md5($1::jsonb::text)
         AND resolution_kind IS DISTINCT FROM 'condition_cleared'
-      LIMIT 1`,
+      ORDER BY detected_at, id
+      FOR UPDATE`,
     [JSON.stringify(subjectRef)],
   )
   if (before.rows[0]) return before.rows[0].id

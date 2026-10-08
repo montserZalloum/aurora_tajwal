@@ -501,10 +501,14 @@ async function readNegativeNetTarget(
       details: { ...ref, summed_net: run?.summed_net ?? '0.0000' },
     })
   }
+  // LOCKED: the queue sweep (`queues/auto-close.ts`) skips a row a person's transaction holds,
+  // so a decision proposed now cannot have its item closed under it by a re-check that
+  // measured «nothing in flight» a moment before this override existed.
   const { rows: queueRows } = await tx.query<{ id: string }>(
     `SELECT id FROM review_queue_item
       WHERE kind = 'negative_net' AND subject_key = md5($1::jsonb::text) AND status <> 'resolved'
-      ORDER BY detected_at DESC LIMIT 1`,
+      ORDER BY detected_at DESC LIMIT 1
+      FOR UPDATE`,
     [JSON.stringify({ person_id: ref.personId, period: ref.periodRef })],
   )
   return {

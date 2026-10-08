@@ -267,6 +267,44 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     expectOpen(await itemById(item.id), 'a proposed BR-9e decision is in flight — the system does not pre-empt it')
   })
 
+  it('negative_net: the override screen reads the slot\'s CURRENT run — a payment run that priced the month ≥ 0 wins over a later-numbered audit run', async () => {
+    const { month, period } = await seedNegativeNetMonth()
+    // Three audit versions while the net is still negative: audit sequence 3 > payment's.
+    for (let i = 0; i < 3; i += 1) {
+      await createPayrollRunService().start({ accounting_period_id: period.id, version_kind: 'audit' }, CTX)
+    }
+    await clearSsShare(month.person.id)
+    const payment = await startRun(period.id)
+    expect(await personNet(payment, month.person.id)).toBeGreaterThanOrEqual(0)
+    const { rows: sequences } = await ownerPool().query<{ version_kind: string; sequence: number }>(
+      `SELECT version_kind, max(sequence)::int AS sequence FROM payroll_run
+        WHERE accounting_period_id = $1 GROUP BY version_kind ORDER BY version_kind`,
+      [period.id],
+    )
+    expect(sequences).toEqual([
+      { version_kind: 'audit', sequence: 3 },
+      { version_kind: 'payment', sequence: 2 },
+    ])
+
+    const { rows: reasons } = await ownerPool().query<{ id: string }>(
+      `SELECT id FROM reason_code WHERE code = 'RC-P09' AND domain = 'payroll'`,
+    )
+    await expect(
+      createPayrollOverrideService().propose(
+        {
+          subject: { person_id: month.person.id, period_ref: P5_PERIOD_MAY },
+          applied_value: '10.0000',
+          reason_code_id: reasons[0]!.id,
+          note: 'قرار على صافٍ لم يعد سالباً',
+        },
+        CTX,
+      ),
+      'the current payment run is non-negative: there is no negative net to decide',
+    ).rejects.toMatchObject({ status: 409 })
+
+    expect(await recheckQueueItems({ kinds: ['negative_net'] })).toBe(1)
+  })
+
   it('tax_brackets_missing: closes when brackets cover the period; a recurrence after that raises a NEW item', async () => {
     await seedPayrollRuleLayer({ taxBrackets: false })
     await seedTaxBracketsFixture({ empty: true })
@@ -343,6 +381,45 @@ describe('payroll queue re-checks — a measured payroll item closes when its co
     await startRun(period.id)
     const all = await itemsOf('negative_rest_gap', `person_id = $2`, [month.person.id])
     expect(all, 'a recurrence raises a second item').toHaveLength(2)
+    expectOpen(all.find((row) => row.id !== item.id)!, 'the recurrence is open')
+  })
+
+  it('negative_rest_gap: a re-run that finds the gap while the sweep holds the item waits, and raises afresh once the sweep has closed it', async () => {
+    await seedPayrollRuleLayer({ parameters: { rest_proration: { nominal_day_hours: 6 } } })
+    const month = await seedPayrollMonthFixture({
+      period: P5_PERIOD_MAY,
+      attendanceType: 'شهري',
+      payRateKind: 'monthly',
+      payRate: '600.0000',
+      hoursPerDay: 8,
+    })
+    const period = await seedAccountingPeriodFixture({ departmentId: month.department.id, yearMonth: P5_PERIOD_MAY })
+    await startRun(period.id)
+    const item = await soleItem('negative_rest_gap', `person_id = $2`, [month.person.id])
+
+    const sweep = await ownerPool().connect()
+    try {
+      await sweep.query('BEGIN')
+      await sweep.query(`SELECT id FROM review_queue_item WHERE id = $1 FOR UPDATE`, [item.id])
+      let settled = false
+      const rerun = startRun(period.id).finally(() => {
+        settled = true
+      })
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      expect(settled, 'the re-run waits on the item the sweep holds').toBe(false)
+      // The sweep measured the gap gone a moment before the re-run found it again.
+      await sweep.query(
+        `UPDATE review_queue_item SET status = 'resolved', resolution_kind = 'condition_cleared',
+                resolution_note = 'زال السبب', resolved_by = 'system', resolved_at = now() WHERE id = $1`,
+        [item.id],
+      )
+      await sweep.query('COMMIT')
+      await rerun
+    } finally {
+      sweep.release()
+    }
+    const all = await itemsOf('negative_rest_gap', `person_id = $2`, [month.person.id])
+    expect(all, 'the gap the re-run measured is raised again').toHaveLength(2)
     expectOpen(all.find((row) => row.id !== item.id)!, 'the recurrence is open')
   })
 

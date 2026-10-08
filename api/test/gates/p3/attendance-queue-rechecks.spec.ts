@@ -467,4 +467,65 @@ describe('attendance queue re-checks — every measured attendance kind closes w
     expect(await recheck('geographic_implausibility')).toBe(1)
     await expectClearedBySystem(item.id, /الآن 270 د، لا يقل عن الحد الأدنى 240 د/)
   })
+
+  it('geographic_implausibility: on a three-record day a plausible verdict about another pair does not close the named one', async () => {
+    await seedAttendanceRuleLayer()
+    const orgA = await seedOrgFixture({ n: 1 })
+    const orgB = await seedOrgFixture({ n: 2 })
+    const orgC = await seedOrgFixture({ n: 3 })
+    await seedSiteGeoFixture({ code: orgA.siteCode, clientId: orgA.clientId, lat: 31.95, lng: 35.93 })
+    await seedSiteGeoFixture({ code: orgB.siteCode, clientId: orgB.clientId, lat: 29.53, lng: 35.0 })
+    await seedSiteGeoFixture({ code: orgC.siteCode, clientId: orgC.clientId, lat: 32.55, lng: 35.85 })
+    const person = await seedPersonFixture({ n: 1, nameAr: 'عامل المواقع الثلاثة' })
+    const contracts = await Promise.all(
+      [orgA, orgB, orgC].map((org, index) =>
+        seedContractFixture({ n: index + 1, personId: person.id, siteId: org.siteId, departmentId: org.openDepartmentId, deviceWorkCode: `RC${index}` }),
+      ),
+    )
+    for (const [index, org] of [orgA, orgB, orgC].entries()) {
+      await seedIdentifierFixture({ n: index + 1, personId: person.id, kind: 'biotime_id', value: `98${index}`, scopeSiteId: org.siteId, scopeDeviceSerial: null })
+      await seedRosterCoverFixture({ contractIds: [contracts[index]!.id], period: PERIOD, hours: 12, siteId: org.siteId })
+    }
+    const deviceA = await ensureDeviceFixture('RC3-GEO-A', { siteId: orgA.siteId })
+    await ensureDeviceFixture('RC3-GEO-B', { siteId: orgB.siteId })
+    await ensureDeviceFixture('RC3-GEO-C', { siteId: orgC.siteId })
+    const { agent } = await app.asStaff()
+    const matrix = await agent
+      .put('/api/travel-matrix')
+      .set('Idempotency-Key', 'rc3-matrix')
+      .send({
+        pairs: [
+          { site_a: orgA.siteId, site_b: orgB.siteId, minimum_minutes: 300 },
+          { site_a: orgB.siteId, site_b: orgC.siteId, minimum_minutes: 300 },
+        ],
+        preview: false,
+      })
+    expect(matrix.status, matrix.text).toBe(200)
+    // A 07:00 → B 14:00 is 420 min (plausible); B 14:00 → C 16:30 is 150 min (implausible).
+    const file = buildCsvUploadFixture([
+      { biotime_id: '980', date: DAY, time: '07:00', punch_state: 'Check In', serial: 'RC3-GEO-A', work_code: 'RC0' },
+      { biotime_id: '980', date: DAY, time: '09:00', punch_state: 'Check Out', serial: 'RC3-GEO-A', work_code: 'RC0' },
+      { biotime_id: '981', date: DAY, time: '14:00', punch_state: 'Check In', serial: 'RC3-GEO-B', work_code: 'RC1' },
+      { biotime_id: '981', date: DAY, time: '16:00', punch_state: 'Check Out', serial: 'RC3-GEO-B', work_code: 'RC1' },
+      { biotime_id: '982', date: DAY, time: '16:30', punch_state: 'Check In', serial: 'RC3-GEO-C', work_code: 'RC2' },
+      { biotime_id: '982', date: DAY, time: '18:00', punch_state: 'Check Out', serial: 'RC3-GEO-C', work_code: 'RC2' },
+    ])
+    const response = await agent
+      .post('/api/imports')
+      .field('source_kind', 'csv_upload')
+      .field('device_id', deviceA.id)
+      .attach('file', file.buffer, file.filename)
+    expect(response.status, response.text).toBe(201)
+    const item = await onlyItem('geographic_implausibility', 'person_id = $2', [person.id])
+    expect(await recheck('geographic_implausibility')).toBe(0)
+
+    // The B–C row goes: B→C is no longer evaluable, and the day's one verdict is A→B's
+    // `plausible` — which says nothing about the pair the finding named.
+    await ownerPool().query(
+      `DELETE FROM travel_time_matrix WHERE site_a_id = ANY($1::text[]) AND site_b_id = ANY($1::text[])`,
+      [[orgB.siteId, orgC.siteId]],
+    )
+    expect(await recheck('geographic_implausibility')).toBe(0)
+    await expectStillUnresolved(item.id, 'open')
+  })
 })
