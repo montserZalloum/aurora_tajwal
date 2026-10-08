@@ -54,3 +54,14 @@ Separated historical components supported by the data:
 - OT rate remains salary ÷ required hours × 1.25 under PD-383/429.
 - Known non-rounding comparisons include E12’s 24.0000 JOD ×1.5-vs-×1.0 difference and the E18 OT rate effect of 21.5877 JOD under PD-383/429; C24’s 59.6250 JOD follows PD-673, with confirmation open as OD-7.
 - Income tax remains out of scope under R-INCOME-TAX.
+
+## Owner rulings, 8 Oct 2026
+
+| Item | Ruling |
+|---|---|
+| OD-7 / C24 | Closed — PD-715: zero qualifying attendance → no SS deduction, net 0. The workbook's −59.625 JOD is not expected. |
+| OD-8 / C16 | Closed — PD-716: BM 102 is a payslip deduction via an A-6 settlement category, not a P-7 component. |
+| E18 rest day | Closed — PD-717: 220.1764 JOD (÷204, PD-429), not 181.1129. |
+| C17 hire dates | Still open — owner obtains the four real hire dates from the client; the 30 Jun workaround stays until then. |
+| F-11 | Still open — kept as client-input / source-evidence items, not product defects. |
+| 3b unstaffed client station | Ruled option D (warn on T-2/T-16 + A-14 advisory, never block) — PD-714, lane oc-3b. |
