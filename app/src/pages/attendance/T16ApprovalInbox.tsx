@@ -20,6 +20,7 @@ import type { ApiError } from '../../api/client'
 import { dayOfWeekAr, fmtDate, fmtDateTime } from '../../lib/format'
 import { reasonGiven } from '../../lib/reason-text'
 import { ApprovalPath } from '../../ui/ApprovalPath'
+import { UnstaffedClientStationWarning } from '../../ui/UnstaffedClientStationWarning'
 import { ApprovalChanges } from '../../ui/ApprovalChanges'
 import { ApprovalRoutePicker, approvalRouteStatus } from '../../ui/ApprovalRoutePicker'
 import { Badge } from '../../ui/Badge'
@@ -443,6 +444,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <div><span className="text-slate-500">العمال / الساعات</span><strong className="block"><Num value={detailData.worker_count} kind="int" /> / <Num value={hoursText(detailData.payable_seconds)} /></strong></div>
               <div className="md:col-span-4"><span className="text-slate-500">المحطة الحالية</span><strong className="block">{currentStation?.role_name_ar ?? 'لم يبدأ المسار'}{activeSince && <span className="me-2"><Badge tone={isOverSla ? 'red' : 'amber'}>بانتظار منذ {waitText(activeSince)}</Badge></span>}</strong></div>
             </Card>
+            {actionStation && (
+              <UnstaffedClientStationWarning
+                stations={detailData.chain_stations}
+                unstaffedStationIds={detailData.unstaffed_client_station_ids}
+                afterSequence={actionStation.sequence}
+                testId={TESTIDS.t16.unstaffedClientStationWarning}
+              />
+            )}
             {detailData.latest_rejection && <Callout tone="red" title="سبب الإرجاع الأخير">{detailData.latest_rejection.reason_ar}{detailData.latest_rejection.note ? ` — ${detailData.latest_rejection.note}` : ''}</Callout>}
             <ApprovalChanges events={detailData.change_events} cycle={detailData.cycle} testId={TESTIDS.t16.changes} toggleTestId={TESTIDS.t16.changesToggle} />
             <ApprovalPath path={detailData.path} stations={detailData.chain_stations} currentStationId={detailData.current_station_id} currentStationSince={detailData.current_station_since} history={history.data?.rows ?? []} readOnly testId={TESTIDS.t16.approvalPath} />

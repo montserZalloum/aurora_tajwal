@@ -26,6 +26,7 @@ import type { WriteContext } from '../../platform/db/repository.js'
 import { inTransaction, type Tx } from '../../platform/db/tx.js'
 import { today } from '../../platform/time.js'
 import type { ChainService } from './index.js'
+import { unstaffedClientRepStationIds } from './recipient-eligibility.js'
 
 /**
  * `PgChainService` — chain resolution (spec §2.1), chain CRUD and the station
@@ -171,7 +172,19 @@ async function loadChainWithStations(runner: Queryable, id: string): Promise<App
   const chain = await loadChainDbRow(runner, id)
   if (!chain) throw new Error(`approval_chain ${id} does not exist`)
   const stations = await loadStations(runner, id)
-  return { ...mapChainRow(chain), stations, warnings: await chainWarnings(runner, chain, stations) }
+  const unstaffed = chain.scope_kind === 'client'
+    ? await unstaffedClientRepStationIds(
+      runner,
+      stations.map((station) => ({ stationId: station.id, role_id: station.role_id, station_kind: station.station_kind })),
+      { kind: 'client', value: { clientId: chain.scope_ref, legalEntityId: chain.legal_entity_id } },
+    )
+    : []
+  return {
+    ...mapChainRow(chain),
+    stations,
+    warnings: await chainWarnings(runner, chain, stations),
+    unstaffed_client_station_ids: unstaffed,
+  }
 }
 
 /**
@@ -615,7 +628,19 @@ export function createPgChainService(): ChainService {
         const stations = await loadStations(pool, chain.id)
         const dbRow = await loadChainDbRow(pool, chain.id)
         if (!dbRow) continue
-        withStations.push({ ...chain, stations, warnings: await chainWarnings(pool, dbRow, stations) })
+        const unstaffed = dbRow.scope_kind === 'client'
+          ? await unstaffedClientRepStationIds(
+            pool,
+            stations.map((station) => ({ stationId: station.id, role_id: station.role_id, station_kind: station.station_kind })),
+            { kind: 'client', value: { clientId: dbRow.scope_ref, legalEntityId: dbRow.legal_entity_id } },
+          )
+          : []
+        withStations.push({
+          ...chain,
+          stations,
+          warnings: await chainWarnings(pool, dbRow, stations),
+          unstaffed_client_station_ids: unstaffed,
+        })
       }
       return { ...result, rows: withStations }
     },

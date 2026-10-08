@@ -226,6 +226,7 @@ function detailFor(sheetId: string, patch: Partial<DailySheetApprovalResponse> =
     chain_status: 'available',
     chain_id: IDS.chain,
     chain_stations: stations,
+    unstaffed_client_station_ids: [],
     current_station_id: currentStationId,
     action_station_id: patch.action_station_id ?? currentStationId,
     current_station_since: WAITING_SINCE,
@@ -405,7 +406,21 @@ describe('T-16 attendance approval inbox', () => {
 
     await screen.findByTestId(TESTIDS.t16.sheetDialog)
     await screen.findByText('العامل سامر')
+    expect(screen.queryByTestId(TESTIDS.t16.unstaffedClientStationWarning)).toBeNull()
     expect(mock.calls.some((call) => call.method === 'GET' && call.path === `/api/daily-sheets/${IDS.sheetReturned}/approval`)).toBe(true)
+  })
+
+  it('warns about an unstaffed client station ahead in the forwarding path', async () => {
+    const mock = installMock({
+      detailPatch: {
+        unstaffed_client_station_ids: [IDS.clientStation],
+      } as Partial<DailySheetApprovalResponse>,
+    })
+    mount(`${T16.path}?sheet_id=${IDS.sheetReturned}`)
+
+    const warning = await screen.findByTestId(TESTIDS.t16.unstaffedClientStationWarning)
+    expect(warning.textContent).toContain('مهندس العميل')
+    expect(mock.validationFailures).toEqual([])
   })
 
   it('shows returned sheets first, shows server waiting details, and pages by the server total', async () => {

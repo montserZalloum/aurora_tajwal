@@ -333,6 +333,7 @@ const DAILY_SHEET_READINESS: DailySheetReadinessResponse = {
 
 const PREPARER_STATION_ID = '01STATION000000000000T2PREP'
 const NEXT_STATION_ID = '01STATION000000000000T2NEXT'
+const UNSTAFFED_CLIENT_STATION_ID = '01STATION00000000000T2CLIENT'
 const PREPARER_ROLE_ID = '01ROLE000000000000000T2PREP'
 const NEXT_ROLE_ID = '01ROLE000000000000000T2NEXT'
 
@@ -353,6 +354,7 @@ const DAILY_SHEET_APPROVAL: DailySheetApprovalResponse = {
   state: 'unsigned',
   chain_status: 'available',
   chain_id: '01CHAIN00000000000000T2TEST',
+  unstaffed_client_station_ids: [],
   chain_stations: [
     { station_id: PREPARER_STATION_ID, role_id: PREPARER_ROLE_ID, role_name_ar: 'المُعِدّ', station_kind: 'preparer', required: true, allows_dual: false, sequence: 1, turnaround_sla_hours: null },
     { station_id: NEXT_STATION_ID, role_id: NEXT_ROLE_ID, role_name_ar: 'المشرف', station_kind: 'supervisor', required: true, allows_dual: false, sequence: 2, turnaround_sla_hours: 24 },
@@ -1163,6 +1165,67 @@ describe('T-2 signs through the server, not a local flag', () => {
     expect(screen.getAllByRole('link', { name: 'إعداد سلسلة الاعتماد' })).toHaveLength(2)
   })
 
+  it('warns about an unstaffed client station on the page and send dialog without disabling send', async () => {
+    approvalReply = {
+      ...DAILY_SHEET_APPROVAL,
+      chain_stations: [
+        ...DAILY_SHEET_APPROVAL.chain_stations,
+        {
+          station_id: UNSTAFFED_CLIENT_STATION_ID,
+          role_id: '01ROLE0000000000000T2CLIENT',
+          role_name_ar: 'ممثل العميل',
+          station_kind: 'client_rep',
+          required: true,
+          allows_dual: false,
+          sequence: 3,
+          turnaround_sla_hours: 24,
+        },
+      ],
+      unstaffed_client_station_ids: [UNSTAFFED_CLIENT_STATION_ID],
+    }
+    mount()
+
+    const pageWarning = await screen.findByTestId(TESTIDS.t2.unstaffedClientStationWarning)
+    expect(pageWarning.textContent).toContain('ممثل العميل')
+    const send = await waitFor(() => {
+      const button = screen.getByTestId(TESTIDS.t2.signOff) as HTMLButtonElement
+      if (button.disabled) throw new Error('the warning disabled sending')
+      return button
+    })
+    fireEvent.click(send)
+
+    const dialogWarning = await screen.findByTestId(TESTIDS.t2.signUnstaffedClientStationWarning)
+    expect(dialogWarning.textContent).toContain('ممثل العميل')
+    expect((screen.getByTestId(TESTIDS.t2.confirmSignOff) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('shows the unstaffed-station warning inside the send dialog without disabling its confirmation', async () => {
+    approvalReply = {
+      ...DAILY_SHEET_APPROVAL,
+      chain_stations: [
+        ...DAILY_SHEET_APPROVAL.chain_stations,
+        {
+          station_id: UNSTAFFED_CLIENT_STATION_ID,
+          role_id: '01ROLE0000000000000T2CLIENT',
+          role_name_ar: 'ممثل العميل',
+          station_kind: 'client_rep',
+          required: true,
+          allows_dual: false,
+          sequence: 3,
+          turnaround_sla_hours: 24,
+        },
+      ],
+      unstaffed_client_station_ids: [UNSTAFFED_CLIENT_STATION_ID],
+    }
+    mount()
+
+    await screen.findByTestId(TESTIDS.t2.approvalPath)
+    fireEvent.click(await screen.findByTestId(TESTIDS.t2.signOff))
+    const warning = await screen.findByTestId(TESTIDS.t2.signUnstaffedClientStationWarning)
+    expect(warning.textContent).toContain('ممثل العميل')
+    expect((screen.getByTestId(TESTIDS.t2.confirmSignOff) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('hides the chain setup link when the caller lacks chain-read permission', async () => {
     approvalReply = { ...DAILY_SHEET_APPROVAL, chain_status: 'missing', chain_id: null, chain_stations: [], allowed_next: [], route_options: [] }
     mount()
@@ -1177,6 +1240,7 @@ describe('T-2 signs through the server, not a local flag', () => {
     expect(await screen.findByText('الكشف في مسار الاعتماد')).toBeTruthy()
     expect(screen.getByText('أُرسل الكشف إلى محطة الاعتماد؛ يمكن متابعة حالته من مساره أدناه.')).toBeTruthy()
     expect(screen.queryByTestId(TESTIDS.t2.completedApproval)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t2.unstaffedClientStationWarning)).toBeNull()
   })
 
   it('identifies a returned sheet at an earlier approval station', async () => {
