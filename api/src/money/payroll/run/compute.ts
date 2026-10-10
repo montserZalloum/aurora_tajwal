@@ -185,9 +185,10 @@ type CarriedSettlementComponent = {
 
 /**
  * P-7 writes a signed component onto the current payslip. A replacement payment run
- * writes new payslip ids, so carry the immediately preceding completed, unfrozen run's
- * P-7 lines onto their matching new slips before final-net checks. Frozen runs remain a
- * closed history boundary (PD-374).
+ * writes new payslip ids, so carry the latest preceding completed, unfrozen run's P-7
+ * lines onto their matching new slips before final-net checks. Interrupted versions do
+ * not replace the last completed payment measurement. Frozen runs remain a closed
+ * history boundary (PD-374).
  */
 async function carryForwardUnfrozenSettlementComponents(
   tx: Tx,
@@ -206,6 +207,7 @@ async function carryForwardUnfrozenSettlementComponents(
             AND candidate.pay_cycle_id IS NOT DISTINCT FROM current_run.pay_cycle_id
             AND candidate.version_kind = 'payment'
             AND candidate.sequence < current_run.sequence
+            AND candidate.status IN ('completed', 'frozen')
           ORDER BY candidate.sequence DESC
           LIMIT 1
        ) previous ON true
@@ -213,7 +215,7 @@ async function carryForwardUnfrozenSettlementComponents(
     [runId],
   )
   const previous = previousResult.rows[0]
-  if (!previous || previous.status !== 'completed' || previous.frozen) return
+  if (!previous || previous.status === 'frozen' || previous.frozen) return
 
   const { rows: components } = await tx.query<CarriedSettlementComponent>(
     `SELECT l.id AS "sourceLineId", p.person_id AS "personId",
@@ -263,7 +265,7 @@ async function carryForwardUnfrozenSettlementComponents(
               kind: 'input',
               label: 'source_payment_run_sequence',
               value: String(previous.sequence),
-              from: 'the immediately preceding completed, unfrozen payment run',
+              from: 'the latest preceding completed, unfrozen payment run',
             },
           ],
           ruleSetId: sourceTrace.ruleSetId,
