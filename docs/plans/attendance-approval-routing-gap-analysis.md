@@ -63,7 +63,7 @@ The work is mostly re-pinning phase-6 invariants on purpose. No legacy behaviour
 
 | ID | Rule |
 |---|---|
-| CR-1 | A chain is configured per client. All of the client's departments follow it. Chains differ between clients. |
+| CR-1 | **[Superseded by PD-720, 10 Oct 2026: chains may be set per department, site or client; the most specific wins.]** A chain is configured per client. All of the client's departments follow it. Chains differ between clients. |
 | CR-2 | The chain is ordered. Intermediate stations may be skippable; the origin and the final station are mandatory. Station roles are data, not code. |
 | CR-3 | At each hop the sender picks one valid next station; nothing is ever sent to several stations at once. The receiving station must approve or reject. |
 | CR-4 | Approval moves forward. Approval by the last required station completes the chain. |
