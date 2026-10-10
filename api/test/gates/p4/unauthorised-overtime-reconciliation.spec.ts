@@ -90,6 +90,7 @@ type QueueRow = {
   resolution_note: string | null
   resolved_by: string | null
   resolved_at: Date | null
+  evidence: Record<string, unknown> | null
 }
 
 type RunRow = {
@@ -181,7 +182,8 @@ async function queueItemsFor(
   entryDate: string,
 ): Promise<QueueRow[]> {
   const { rows } = await ownerPool().query<QueueRow>(
-    `SELECT id, status, resolution_kind, resolution_ref, resolution_note, resolved_by, resolved_at
+    `SELECT id, status, resolution_kind, resolution_ref, resolution_note, resolved_by, resolved_at,
+            evidence
        FROM review_queue_item
       WHERE kind = 'unauthorised_overtime'
         AND subject_ref->>'employment_contract_id' = $1
@@ -452,6 +454,78 @@ describe('unauthorised-overtime-reconciliation · retroactive cover closes the o
 
       // The unchanged path wrote no new day-classification trace.
       expect(await traceCount(), 'no new resolution_trace on an unchanged hash').toBe(tracesBefore)
+    })
+  })
+
+  it('refreshes open quantity evidence and preserves resolved history', async () => {
+    await withAttendanceSettings({ otAuthorizationGateFrom: GATE_FROM }, async () => {
+      const world = await seedWorld()
+      const historical = await seedReviewQueueItemFixture({
+        kind: 'unauthorised_overtime',
+        subjectRef: {
+          employment_contract_id: world.targetContractId,
+          entry_date: ENTRY_DATE,
+        },
+        evidence: { attendance_record_id: world.targetRecordId, unauthorised_seconds: 777 },
+        departmentId: world.departmentId,
+        status: 'resolved',
+        resolutionKind: 'accepted_unauthorised',
+      })
+      const runner = createClassificationRunner()
+      const query: RunClassificationQuery = {
+        scope: 'contract',
+        ref: world.targetContractId,
+        period: PERIOD,
+      }
+
+      await runner.run(query, CTX)
+      const first = await queueItemsFor(world.targetContractId, ENTRY_DATE)
+      expect(first, 'history plus one current unresolved item').toHaveLength(2)
+      const unresolved = first.find((item) => item.status === 'open')
+      expect(unresolved?.evidence?.unauthorised_seconds, 'initially all 5 h are unauthorised').toBe(
+        OVERTIME_SECONDS,
+      )
+
+      // A real 2 h cover leaves 3 h unauthorised, so the same unresolved subject must refresh.
+      const cover = await seedOvertimeAuthorizationFixture({
+        departmentId: world.departmentId,
+        fromDate: ENTRY_DATE,
+        toDate: ENTRY_DATE,
+        hoursCeiling: '2.0000',
+        consumedSeconds: 0,
+        authorisedAt: '2026-05-15T09:00:00+03:00',
+      })
+      const dispatch = await createClassificationTriggerDispatcher().dispatch(
+        {
+          kind: 'authorisation_change',
+          authorisationId: cover.id,
+          scope: { kind: 'department_period', ref: world.departmentId },
+          fromDate: ENTRY_DATE,
+          toDate: ENTRY_DATE,
+        },
+        CTX,
+      )
+      expect(dispatch.runs, 'the partial cover re-derives this department/date').toHaveLength(1)
+
+      const after = await queueItemsFor(world.targetContractId, ENTRY_DATE)
+      expect(after, 'history plus the same current unresolved item').toHaveLength(2)
+      const stillOpen = after.find((item) => item.status === 'open')
+      const closedHistory = after.find((item) => item.id === historical.id)
+      expect(stillOpen?.id, 'the current review remains on the same queue row').toBe(unresolved?.id)
+      expect(
+        stillOpen?.evidence,
+        'the reviewer sees the current 3 h unauthorised quantity',
+      ).toMatchObject({
+          attendance_record_id: world.targetRecordId,
+          unauthorised_seconds: 3 * HOUR,
+          authorised_seconds: 2 * HOUR,
+          authorization_id: cover.id,
+        })
+      expect(closedHistory?.status, 'resolved rows remain closed history').toBe('resolved')
+      expect(closedHistory?.evidence, 'resolved evidence is immutable').toMatchObject({
+        attendance_record_id: world.targetRecordId,
+        unauthorised_seconds: 777,
+      })
     })
   })
 })

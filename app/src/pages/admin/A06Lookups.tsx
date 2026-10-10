@@ -476,16 +476,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             {dialog?.mode === 'edit'
               ? <Input value={form.code} readOnly className="ltr text-left bg-slate-100 text-slate-500" />
-              : <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />}
+              : <Input data-testid="a6-create-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="ltr text-left" />}
           </Field>
 
           <Field label={domain.nameLabel} required>
-            <Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
+            <Input data-testid="a6-create-name" value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} />
           </Field>
 
           {domain.hasNameEn && (
             <Field label="التسمية بالإنجليزية">
-              <Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
+              <Input data-testid="a6-create-name-en" value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value })} className="ltr text-left" />
             </Field>
           )}
 
@@ -524,7 +524,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
           {domain.kind === 'settlement-categories' && (
             <Field label="اتجاه السطر" required hint="إشارة موجبة تُضاف إلى المخالصة وسالبة تُخصم منها">
-              <Select value={form.sign} onChange={(e) => setForm({ ...form, sign: e.target.value === '-1' ? '-1' : '1' })}>
+              <Select data-testid="a6-create-sign" value={form.sign} onChange={(e) => setForm({ ...form, sign: e.target.value === '-1' ? '-1' : '1' })}>
                 <option value="1">يُضاف</option>
                 <option value="-1">يُخصم</option>
               </Select>
