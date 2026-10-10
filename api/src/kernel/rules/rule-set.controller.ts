@@ -70,6 +70,15 @@ type RuleSetListRow = {
 
 @Controller('rule-sets')
 export class RuleSetController {
+  @RequirePermission('rules.rule.create')
+  @Get('staff-role-options')
+  async staffRoleOptions(): Promise<Array<{ id: string; code: string; name_ar: string }>> {
+    const { rows } = await appPool().query<{ id: string; code: string; name_ar: string }>(
+      "SELECT id, code, name_ar FROM role WHERE realm = 'staff' ORDER BY name_ar, code, id",
+    )
+    return rows
+  }
+
   @RequirePermission('rules.rule_set.read')
   @Get()
   async list(@Query() query: Record<string, string>): Promise<ListResponse<RuleSetListRow>> {

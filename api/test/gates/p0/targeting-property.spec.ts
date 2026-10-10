@@ -73,7 +73,9 @@ const ATTENDANCE_TYPES = ['shift', 'daily', 'flat_cycle'] as const
 const JOB_TITLES = ['fitter', 'electrician', 'driver'] as const
 const GRADES = ['A', 'B', 'C'] as const
 const NATIONALITIES = ['JO', 'EG', 'BD'] as const
-const TAGS = ['TAG-NIGHT', 'TAG-EXEMPT', 'TAG-ACTING'] as const
+const TAGS = ['01JTAGNIGHT000000000000000001', '01JTAGEXEMPT0000000000000001', '01JTAGACTING0000000000000001'] as const
+const TAG_NIGHT_ID = TAGS[0]
+const TAG_EXEMPT_ID = TAGS[1]
 
 /**
  * FR-EMP-11, the vector's one boolean. `undefined` is a member for the same reason it
@@ -272,7 +274,7 @@ const EVERYTHING: Targeting = {
     {
       not: {
         any: [
-          condition('tag', 'has', 'TAG-EXEMPT'),
+          condition('tag', 'has', TAG_EXEMPT_ID),
           condition('attendance_type', 'eq', 'flat_cycle'),
         ],
       },
@@ -326,14 +328,14 @@ const TREES: TargetingCase[] = [
   },
   {
     name: 'has · tag',
-    targeting: target('tag', 'has', 'TAG-NIGHT'),
+    targeting: target('tag', 'has', TAG_NIGHT_ID),
   },
   {
     // `lacks` over an empty tag array: the cohorts with no tags at all must match, in
     // both halves. `NOT (tags @> ...)` and `!tags.includes(...)` agree here only if
     // the SQL side never lets the array be NULL.
     name: 'lacks · tag',
-    targeting: target('tag', 'lacks', 'TAG-EXEMPT'),
+    targeting: target('tag', 'lacks', TAG_EXEMPT_ID),
   },
   {
     // Half-open [from, to), the house convention for every dated range (CONVENTIONS
@@ -358,7 +360,7 @@ const TREES: TargetingCase[] = [
             condition('site', 'eq', 'SITE-CEMENTRA'),
           ],
         },
-        { not: condition('tag', 'has', 'TAG-EXEMPT') },
+        { not: condition('tag', 'has', TAG_EXEMPT_ID) },
         condition('contract_type', 'in', ['full_time', 'seasonal']),
       ],
     },
@@ -450,7 +452,7 @@ describe('phase-0 gate · matches() and toSql() are one predicate', () => {
     }>(
       `SELECT count(*)::text                                                AS total,
               count(client)::text                                           AS with_client,
-              (count(*) FILTER (WHERE tags @> ARRAY['TAG-NIGHT']))::text    AS night_tagged,
+              (count(*) FILTER (WHERE tags @> ARRAY['${TAG_NIGHT_ID}']))::text AS night_tagged,
               count(DISTINCT "date")::text                                  AS distinct_dates
          FROM ${COHORT}`,
     )
@@ -572,11 +574,11 @@ describe('phase-0 · scopeLevelOf, the scope a targeting tree declares', () => {
     // Third meeting §5.4 settled that a tag describes a contract; it does not make a
     // rule more specific. A site rule must still beat a system-wide "all night-shift
     // workers" rule, or every tag anyone adds silently outranks the org chart.
-    expect(scopeLevelOf(target('tag', 'has', 'TAG-NIGHT'))).toBe(SCOPE_LEVELS.system)
-    expect(scopeLevelOf(target('tag', 'lacks', 'TAG-EXEMPT'))).toBe(SCOPE_LEVELS.system)
+    expect(scopeLevelOf(target('tag', 'has', TAG_NIGHT_ID))).toBe(SCOPE_LEVELS.system)
+    expect(scopeLevelOf(target('tag', 'lacks', TAG_EXEMPT_ID))).toBe(SCOPE_LEVELS.system)
     expect(
       scopeLevelOf({
-        all: [condition('site', 'eq', 'SITE-JPMC'), condition('tag', 'has', 'TAG-NIGHT')],
+        all: [condition('site', 'eq', 'SITE-JPMC'), condition('tag', 'has', TAG_NIGHT_ID)],
       }),
       'a tag beside a site condition leaves the rule at site',
     ).toBe(SCOPE_LEVELS.site)
@@ -608,7 +610,7 @@ describe('phase-0 · scopeLevelOf, the scope a targeting tree declares', () => {
             condition('commercial_contract', 'eq', 'CC-JPMC-2026'),
           ],
         },
-        { not: condition('tag', 'has', 'TAG-EXEMPT') },
+        { not: condition('tag', 'has', TAG_EXEMPT_ID) },
         {
           all: [
             condition('site', 'eq', 'SITE-JPMC'),

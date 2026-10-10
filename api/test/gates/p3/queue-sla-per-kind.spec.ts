@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createRuleSetService } from '../../../src/kernel/rules/index.js'
 import { seedRuleTemplates } from '../../../db/seed/templates.js'
+import { seedRoles } from '../../../db/seed/access-control.js'
 import { seedSiteProfiles } from '../../../db/seed/site-profiles.js'
 import { seedSystemRuleSet } from '../../../db/seed/system-rule-set.js'
 import { ownerPool } from '../../setup.js'
@@ -52,6 +53,7 @@ const BLOCKING = new Set<string>(QUEUE_KINDS_BLOCKING_CLOSE)
  * for the second, which is a failure that reads like a bug in the code under test.
  */
 async function seedRuleLayer(): Promise<void> {
+  await seedRoles()
   await seedRuleTemplates()
   await seedSystemRuleSet()
   await seedSiteProfiles()

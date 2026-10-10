@@ -23,6 +23,7 @@ import { placeholderSha256 } from '../../../db/seed/p3/placeholders.js'
 import { seedRuleTemplates } from '../../../db/seed/templates.js'
 import { seedSiteProfiles } from '../../../db/seed/site-profiles.js'
 import { seedSystemRuleSet } from '../../../db/seed/system-rule-set.js'
+import { seedId } from '../../../db/seed/ids.js'
 import {
   activateSeededRuleSet,
   seedDraftRuleSet,
@@ -333,6 +334,14 @@ function corpusDeviceName(serial: string): string {
  * by p0's draft builders directly.
  */
 export async function seedAttendanceRuleLayer(): Promise<void> {
+  // A queue-SLA seed needs its default role code to exist. Preserve a fixture row
+  // with the same code rather than colliding with its test-specific role id.
+  await ownerPool().query(
+    `INSERT INTO role (id, code, name_ar, realm, is_system)
+     VALUES ($1, 'department_head', 'رئيس القسم', 'staff', true)
+     ON CONFLICT (code) DO NOTHING`,
+    [seedId('role', 'department_head')],
+  )
   await seedRuleTemplates()
   await seedSystemRuleSet()
   await seedSiteProfiles()

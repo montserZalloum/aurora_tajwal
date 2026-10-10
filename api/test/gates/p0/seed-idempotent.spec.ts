@@ -266,8 +266,8 @@ describe('phase-0 gate · what the seed loads (spec §6)', () => {
   })
 
   it('loads the tag catalog, including the contract-scoped tags', async () => {
-    const { rows } = await ownerPool().query<{ code: string; applies_to: string[] }>(
-      'SELECT code, applies_to FROM tag',
+    const { rows } = await ownerPool().query<{ id: string; applies_to: string[] }>(
+      'SELECT id, applies_to FROM tag',
     )
     expect(rows).toHaveLength(TAGS.length)
 

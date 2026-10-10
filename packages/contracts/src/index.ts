@@ -234,15 +234,19 @@ export type {
 
 export {
   TAG_SUBJECT_KINDS,
+  TAG_SYSTEM_KINDS,
   closeTagMembershipSchema,
   createTagMembershipSchema,
   createTagSchema,
+  updateTagSystemKindSchema,
 } from './rules/tags.js'
 export type {
   CloseTagMembershipInput,
   CreateTagInput,
   CreateTagMembershipInput,
   TagSubjectKind,
+  TagSystemKind,
+  UpdateTagSystemKindInput,
 } from './rules/tags.js'
 export { TRACE_LAYER_BY_KIND, TRACE_STEP_KINDS, toDisplayTrace } from './rules/trace.js'
 export type { ResolutionTrace, ResolutionTraceStep, TraceStepKind } from './rules/trace.js'

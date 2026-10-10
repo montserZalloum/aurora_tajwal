@@ -21,15 +21,26 @@ import { nameAr, reasonText } from '../common.js'
 export const TAG_SUBJECT_KINDS = ['person', 'contract', 'record', 'department'] as const
 export type TagSubjectKind = (typeof TAG_SUBJECT_KINDS)[number]
 
+export const TAG_SYSTEM_KINDS = ['ready_medical', 'ready_safety', 'ready_equipment'] as const
+export type TagSystemKind = (typeof TAG_SYSTEM_KINDS)[number]
+
 export const createTagSchema = z.object({
-  /** Stable and readable: a rule's targeting names the CODE, and a trace naming «TG-BASMA» is worth more than one naming a ULID. */
-  code: z.string().min(2).max(40),
   name_ar: nameAr,
   description: z.string().max(500).nullable().default(null),
+  system_kind: z.enum(TAG_SYSTEM_KINDS).nullable().default(null),
   /** At least one, because a tag that applies to nothing can be granted to nobody. */
   applies_to: z.array(z.enum(TAG_SUBJECT_KINDS)).min(1),
+}).superRefine((tag, ctx) => {
+  if (tag.system_kind !== null && !tag.applies_to.includes('contract')) {
+    ctx.addIssue({ code: 'custom', path: ['system_kind'], message: 'readiness tags must apply to contracts' })
+  }
 })
 export type CreateTagInput = z.infer<typeof createTagSchema>
+
+export const updateTagSystemKindSchema = z.object({
+  system_kind: z.enum(TAG_SYSTEM_KINDS).nullable(),
+})
+export type UpdateTagSystemKindInput = z.infer<typeof updateTagSystemKindSchema>
 
 /**
  * A membership is DATED, and `valid_from` is required for the reason `tag_membership`

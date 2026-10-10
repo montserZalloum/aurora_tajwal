@@ -300,7 +300,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       : current)
   }, [addForm?.work_package_id, addPackages.data])
   const tagNames = useMemo(
-    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.id, tag.name_ar])),
     [tags.data],
   )
 
@@ -685,7 +685,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
           {c.tags.map((t) => (
             <Badge key={t} tone="slate">
-              <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+              <span>{tagNames.get(t) ?? '—'}</span>
             </Badge>
           ))}
         </span>

@@ -48,6 +48,16 @@ import type { ListResponse } from './query-plumbing'
 export type { ListResponse }
 
 export type RuleSetKind = 'system' | 'site_profile'
+export type StaffRoleOption = { id: string; code: string; name_ar: string }
+
+export function useStaffRoleOptions() {
+  const { client, hasProvider } = useAmbientClient()
+  return useQuery({
+    queryKey: ['rules', 'staff-role-options'],
+    queryFn: () => api.get<StaffRoleOption[]>('/rule-sets/staff-role-options'),
+    enabled: hasProvider,
+  }, client)
+}
 export type RuleSetStatus = 'draft' | 'dry_run_ready' | 'active' | 'superseded' | 'retired'
 
 /** Rule-set status → Arabic label — A-9/A-10's one shared map. */

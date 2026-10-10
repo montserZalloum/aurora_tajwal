@@ -1,5 +1,5 @@
 import type { Control, FieldValues, UseFormRegister, UseFormSetValue } from 'react-hook-form'
-import { useWatch } from 'react-hook-form'
+import { Controller, useWatch } from 'react-hook-form'
 import { Plus, Trash2, AlertTriangle } from 'lucide-react'
 import { HOUR_CLASS_LABEL_AR } from '@tajwal/contracts'
 import { Field, Input, Checkbox, Select } from '../../../ui/Field'
@@ -8,6 +8,7 @@ import { TESTIDS } from '../../../testids'
 import { Callout } from '../../../ui/Card'
 import type { RuleKind } from '@tajwal/contracts'
 import type { TemplateRow } from '../../../api/rules'
+import { useStaffRoleOptions } from '../../../api/rules'
 import { fieldKind, fieldLabel, flattenParameterErrors, isRequiredParam, registerRulesFor, schemaProperties, type JsonSchemaObject, type JsonSchemaProperty } from './paramSchema'
 
 type ArrayParamProps = {
@@ -239,6 +240,8 @@ export function ParamsForm({
   control?: Control<FieldValues>
   setValue?: UseFormSetValue<FieldValues>
 }) {
+  const rolesQuery = useStaffRoleOptions()
+  const staffRoles = rolesQuery.data ?? []
   if (!template) {
     return <p className="text-[11px] text-slate-500">اختر قالب احتساب لعرض معاملاته.</p>
   }
@@ -324,6 +327,20 @@ export function ParamsForm({
                   <Input
                     type="number" numeric {...common}
                     {...register(path, registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind))}
+                  />
+                </Field>
+              ) : template.kind === 'queue_sla' && name === 'escalates_to_role' ? (
+                <Field label={label}>
+                  <Controller
+                    control={control}
+                    name={path}
+                    rules={registerRulesFor(name, prop, isRequiredParam(template.parameterSchema, name), template.kind)}
+                    render={({ field }) => (
+                      <Select {...common} {...field} value={String(field.value ?? '')}>
+                        <option value="">— اختر الدور —</option>
+                        {staffRoles.map((role) => <option key={role.id} value={role.code}>{role.name_ar}</option>)}
+                      </Select>
+                    )}
                   />
                 </Field>
               ) : (

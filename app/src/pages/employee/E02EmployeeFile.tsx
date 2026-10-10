@@ -231,11 +231,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return byId
   }, [sites.data])
   const tagNames = useMemo(
-    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag.name_ar])),
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.id, tag.name_ar])),
     [tags.data],
   )
-  const tagsByCode = useMemo(
-    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.code, tag])),
+  const tagsById = useMemo(
+    () => new Map((tags.data?.rows ?? []).map((tag) => [tag.id, tag])),
     [tags.data],
   )
 
@@ -257,7 +257,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const endMemberId = endLookup.data?.rows[0]?.id
   const contractTagOptions = (contract: EmploymentContractRow) =>
     (tags.data?.rows ?? []).filter(
-      (tag) => tag.applies_to.includes('contract') && !tag.retired_at && !contract.tags.includes(tag.code),
+      (tag) => tag.applies_to.includes('contract') && !tag.retired_at && !contract.tags.includes(tag.id),
     )
   function openAddTag(contract: EmploymentContractRow) {
     setAddTagId('')
@@ -466,10 +466,10 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         <span className="flex flex-wrap items-center gap-1">
           {c.tags.length === 0 && <span className="text-slate-300">—</span>}
           {c.tags.map((t) => {
-            const tag = tagsByCode.get(t)
+    const tag = tagsById.get(t)
             return (
               <Badge key={t} tone="slate">
-                <span>{tagNames.get(t) ?? '—'}</span> <Code className="text-[9px] text-slate-400">{t}</Code>
+                <span>{tagNames.get(t) ?? '—'}</span>
                 {canEndTags && tag && (
                   <button
                     data-testid={TESTIDS.e2.endTag}

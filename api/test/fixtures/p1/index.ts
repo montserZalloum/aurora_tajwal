@@ -1331,10 +1331,10 @@ export async function seedTagFixture(options: SeedTagOptions = {}): Promise<TagF
   const legalEntityId = await defaultLegalEntityId()
 
   await ownerPool().query(
-    `INSERT INTO tag (id, legal_entity_id, code, name_ar, applies_to)
-     VALUES ($1, $2, $3, $4, $5::text[])
-     ON CONFLICT (code) DO NOTHING`,
-    [tagId, legalEntityId, code, nameAr, options.appliesTo ?? ['contract']],
+    `INSERT INTO tag (id, legal_entity_id, name_ar, applies_to)
+     VALUES ($1, $2, $3, $4::text[])
+     ON CONFLICT (id) DO NOTHING`,
+    [tagId, legalEntityId, nameAr, options.appliesTo ?? ['contract']],
   )
 
   let membershipId: string | null = null

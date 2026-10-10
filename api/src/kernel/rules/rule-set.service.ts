@@ -493,6 +493,27 @@ export class PgRuleSetService implements RuleSetService {
         : undefined
 
       const targeting = assertRuleSaveable(set, rule, template, reasonCodeId)
+      if (rule.kind === 'queue_sla' && template) {
+        const property = template.parameterSchema.properties &&
+          typeof template.parameterSchema.properties === 'object'
+          ? (template.parameterSchema.properties as Record<string, { default?: unknown }>).escalates_to_role
+          : undefined
+        const roleCode = (rule.parameters as Record<string, unknown>).escalates_to_role ?? property?.default
+        if (typeof roleCode === 'string') {
+          const { rows: roles } = await tx.query<{ id: string }>(
+            "SELECT id FROM role WHERE code = $1 AND realm = 'staff' LIMIT 1", [roleCode],
+          )
+          if (!roles[0]) {
+            throw new DomainError({
+              code: DOMAIN_ERROR_CODES.ValidationFailed,
+              status: 400,
+              messageAr: 'الدور المحدد غير موجود ضمن أدوار الموظفين',
+              messageEn: 'escalates_to_role must name an existing staff role',
+              details: { fields: [{ path: 'parameters.escalates_to_role', code: 'unknown_role', message_ar: 'الدور المحدد غير موجود', message_en: 'unknown staff role' }] },
+            })
+          }
+        }
+      }
       // PD-673 R9 / §12.0b A-9/A-10: the reason a `standard` exempt-cohort policy was
       // saved against must be a real `rules-reasons` row, not a free-text note — the
       // same discipline as the SS pot warning's `assertReferenceable('ss-reasons', …)`.

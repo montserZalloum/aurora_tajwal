@@ -37,12 +37,12 @@ export type TagAppliesTo = 'person' | 'contract' | 'record' | 'department'
 /** `GET /tags` row. */
 export type TagRow = {
   id: string
-  code: string
   name_ar: string
   description: string | null
   applies_to: TagAppliesTo[]
   created_at: string
   retired_at: string | null
+  system_kind: 'ready_medical' | 'ready_safety' | 'ready_equipment' | null
 }
 
 /** `tag_membership` row (migration 0006) — DATED: `valid_to: null` means open-ended,
@@ -134,18 +134,18 @@ export function usePersonTagMemberships(tagIds: string[], personId: string, asOf
   })
 }
 
-/** `POST /tags` — the server assigns `code`; the catalogue is re-read on success
+/** `POST /tags` — the catalogue is re-read on success
  *  (CONVENTIONS §6) rather than spliced in locally, so a rename or a dedup the
  *  server applied is what the next render shows. */
 export function useCreateTag(): UseMutationResult<
   TagRow,
   ApiError,
-  { name_ar: string; applies_to: TagAppliesTo[]; description?: string }
+  { name_ar: string; applies_to: TagAppliesTo[]; description?: string; system_kind?: TagRow['system_kind'] }
 > {
   const { client } = useAmbientClient()
   return useMutation(
     {
-      mutationFn: (body: { name_ar: string; applies_to: TagAppliesTo[]; description?: string }) =>
+      mutationFn: (body: { name_ar: string; applies_to: TagAppliesTo[]; description?: string; system_kind?: TagRow['system_kind'] }) =>
         api.post<TagRow>('/tags', body),
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: ['tags', 'list'] })
@@ -153,6 +153,18 @@ export function useCreateTag(): UseMutationResult<
     },
     client,
   )
+}
+
+export function useSetTagSystemKind(tagId: string | undefined): UseMutationResult<
+  Pick<TagRow, 'id' | 'system_kind'>,
+  ApiError,
+  TagRow['system_kind']
+> {
+  const { client } = useAmbientClient()
+  return useMutation({
+    mutationFn: (systemKind) => api.patch(`/tags/${tagId}/system-kind`, { system_kind: systemKind }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ['tags', 'list'] }),
+  }, client)
 }
 
 /** A membership moves the tag's member list AND every person read that joins tags in

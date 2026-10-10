@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useForm, type FieldValues } from 'react-hook-form'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +7,9 @@ import { SCOPE_LEVELS, TARGETING_ATTRS, conditionsOf, scopeLevelOf } from '@tajw
 import type { Targeting } from '@tajwal/contracts'
 import { SCREENS } from '../../src/nav/screens'
 import A10RuleEditor from '../../src/pages/admin/A10RuleEditor'
+import { ParamsForm } from '../../src/pages/admin/rule-editor/ParamsForm'
+import type { TemplateRow } from '../../src/api/rules'
+import { useMe } from '../../src/api/auth'
 import { KIND_LABEL_AR } from '../../src/pages/admin/rule-editor/vocab'
 
 /**
@@ -238,6 +242,9 @@ beforeEach(() => {
     if (url.startsWith('/api/rule-templates')) {
       return json({ rows: TEMPLATES, total_row_count: TEMPLATES.length })
     }
+    if (url.startsWith('/api/rule-sets/staff-role-options')) {
+      return json([{ id: 'ROLE-DH', code: 'department_head', name_ar: 'رئيس القسم' }])
+    }
     // RE-003: the person picker's live cohort. Every OTHER mapped attribute
     // (site/department/client/job_title/nationality/tag) has no route here on
     // purpose — `ConditionBuilder.tsx` falls back to a freeform input when its
@@ -280,6 +287,24 @@ function renderEditor(search: string) {
 
 const getUrls = () =>
   fetchMock.mock.calls.map((call) => String(call[0]))
+
+function SavedRoleParameter() {
+  const me = useMe()
+  const form = useForm<FieldValues>({ defaultValues: { parameters: { escalates_to_role: 'department_head' } } })
+  const template: TemplateRow = {
+    id: 'TPL-QUEUE-SLA', kind: 'queue_sla', code: 'queue', templateVersion: 1,
+    implementationKey: 'QueueSla',
+    parameterSchema: {
+      type: 'object', required: ['escalates_to_role'], properties: {
+        escalates_to_role: { type: 'string', title: 'الدور الذي يستلم التصعيد', default: 'department_head' },
+      },
+    },
+  }
+  return <>
+    <span>{JSON.stringify(me.data?.permissions ?? [])}</span>
+    <ParamsForm template={template} disabled={false} register={form.register} control={form.control} setValue={form.setValue} errors={{}} />
+  </>
+}
 
 /**
  * What the control labelled «مستوى النطاق» is telling the author. The screen may
@@ -401,8 +426,8 @@ describe('the targeting value pickers read the live catalogue', () => {
   const CLIENT_REAL = { id: 'CL-REAL-01', name_ar: 'شركة سمنترا' }
   const JOB_TITLE_REAL = { id: 'JT-REAL-01', name_ar: 'مشغّل رافعة' }
   const NATIONALITY_REAL = { id: 'NAT-REAL-01', name_ar: 'أردني' }
-  const TAG_REAL = { id: 'TAG-REAL-01', code: 'night-shift', name_ar: 'دوام ليلي', retired_at: null }
-  const TAG_RETIRED = { id: 'TAG-RETIRED-01', code: 'old-tag', name_ar: 'تاغ مسحوب', retired_at: '2025-01-01T00:00:00Z' }
+  const TAG_REAL = { id: 'TAG-REAL-01', name_ar: 'دوام ليلي', retired_at: null }
+  const TAG_RETIRED = { id: 'TAG-RETIRED-01', name_ar: 'تاغ مسحوب', retired_at: '2025-01-01T00:00:00Z' }
 
   async function openValuePicker(attr: string) {
     renderEditor('?set=RS-V2')
@@ -464,16 +489,31 @@ describe('the targeting value pickers read the live catalogue', () => {
     }
   })
 
-  it('tag: offers the live CODE (what the resolver actually compares), and excludes a retired one', async () => {
+  it('tag: offers the live id (what the resolver actually compares), and excludes a retired one', async () => {
     serveExtra(/^\/api\/tags/, { rows: [TAG_REAL, TAG_RETIRED], total_row_count: 2 })
     const picker = await openValuePicker('tag')
 
     expect(picker.tagName).toBe('SELECT')
     const options = [...picker.options]
-    // `tagCodesLateralSql` (api/src/kernel/identity/subject-vector.ts) resolves a tag
-    // condition against `t.code`, never `t.id` or its display name.
-    expect(options.some((o) => o.value === TAG_REAL.code && o.textContent === TAG_REAL.name_ar)).toBe(true)
-    expect(options.some((o) => o.value === TAG_RETIRED.code), 'a retired tag must not still be offered').toBe(false)
+    // The rule subject vector resolves tag conditions against tag ids.
+    expect(options.some((o) => o.value === TAG_REAL.id && o.textContent === TAG_REAL.name_ar)).toBe(true)
+    expect(options.some((o) => o.value === TAG_RETIRED.id), 'a retired tag must not still be offered').toBe(false)
+  })
+
+  it('grade: offers archived title-scoped grade ids labelled with the title and grade code', async () => {
+    const title = { id: 'JT-GRADE-01', name_ar: 'مشغّل رافعة', archived_at: '2026-01-01' }
+    const grade = { id: 'GRADE-REAL-01', job_title_id: title.id, code: 'B', name_ar: 'خبير', archived_at: '2026-01-01' }
+    serveExtra(/^\/api\/job-titles(\?|$)/, { rows: [title], total_row_count: 1 })
+    serveExtra(new RegExp(`^/api/job-titles/${title.id}/grades(?:\\?|$)`), {
+      rows: [grade], total_row_count: 1,
+    })
+    await openValuePicker('grade')
+    await waitFor(() => expect(screen.getByLabelText('القيمة').tagName).toBe('SELECT'))
+    const picker = screen.getByLabelText('القيمة') as HTMLSelectElement
+
+    expect(picker.tagName).toBe('SELECT')
+    expect([...picker.options].some((option) => option.value === grade.id && option.textContent === 'مشغّل رافعة · B')).toBe(true)
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes(`/job-titles/${title.id}/grades?`) && String(url).includes('include_archived=true'))).toBe(true)
   })
 })
 
@@ -866,6 +906,28 @@ describe('RE-005 — a rule can be archived from a draft', () => {
     await screen.findByLabelText('المضاعف')
 
     expect(screen.queryByRole('button', { name: /أرشفة القاعدة/ })).toBeNull()
+  })
+})
+
+describe('A-10 queue SLA role parameter', () => {
+  it('keeps the saved staff role selected after rule-authoring options load', async () => {
+    serveExtra(/^\/api\/auth\/me$/, {
+      user: { id: 'PAYROLL-USER', login: 'payroll@example.test', display_name: 'محاسب رواتب' },
+      realm: 'staff', roles: ['payroll_accountant'], permissions: ['rules.rule.create'],
+      scopes: [], field_visibility: {},
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    render(
+      <QueryClientProvider client={client}>
+        <SavedRoleParameter />
+      </QueryClientProvider>,
+    )
+    const picker = await screen.findByLabelText('الدور الذي يستلم التصعيد') as HTMLSelectElement
+    await waitFor(() => expect(picker.options.length).toBeGreaterThan(1))
+    expect(picker.value).toBe('department_head')
+    expect(picker.selectedOptions[0]?.textContent).toBe('رئيس القسم')
+    expect(await screen.findByText('["rules.rule.create"]')).toBeTruthy()
+    expect(getUrls().some((url) => url.startsWith('/api/rule-sets/staff-role-options'))).toBe(true)
   })
 })
 

@@ -21,6 +21,9 @@ import {
   useWorkPackages,
 } from './org'
 import { useJobTitles } from './lookups'
+import { useLookup } from './lookups'
+import { useGradesOfTitles } from './org'
+import { useTags } from './tags'
 import { useFanOut } from './query-plumbing'
 import { useShiftTypes } from './rostering'
 import { useRoles, useUsers } from './users'
@@ -172,4 +175,40 @@ export function useJobTitleNames(ids?: readonly string[]): NameLookup {
     byId: mapRowsByName<JobTitleRow>(query.data?.rows, ids, (row) => [row.id, row.code], (row) => row.name_ar),
     isPending: query.isPending,
   }
+}
+
+export function useContractTypeNames(ids?: readonly string[]): NameLookup {
+  const query = useLookup('contract-types')
+  return {
+    byId: mapRowsByName(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
+    isPending: query.isPending,
+  }
+}
+
+export function useNationalityNames(ids?: readonly string[]): NameLookup {
+  const query = useLookup('nationalities')
+  return {
+    byId: mapRowsByName(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
+    isPending: query.isPending,
+  }
+}
+
+export function useTagNames(ids?: readonly string[]): NameLookup {
+  const query = useTags()
+  return {
+    byId: mapRowsByName(query.data?.rows, ids, (row) => [row.id], (row) => row.name_ar),
+    isPending: query.isPending,
+  }
+}
+
+export function useGradeNames(ids?: readonly string[]): NameLookup {
+  const titles = useJobTitles({ includeArchived: true })
+  const grades = useGradesOfTitles((titles.data?.rows ?? []).map((row) => row.id))
+  const byId = new Map<string, string>()
+  for (const grade of grades.byId.values()) {
+    if (ids && !ids.includes(grade.id)) continue
+    const title = titles.data?.rows.find((row) => row.id === grade.job_title_id)?.name_ar
+    byId.set(grade.id, `${title ? `${title} · ` : ''}${grade.name_ar || grade.code}`)
+  }
+  return { byId, isPending: titles.isPending || grades.isPending }
 }

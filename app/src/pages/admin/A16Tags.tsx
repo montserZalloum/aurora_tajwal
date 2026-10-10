@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TESTIDS } from '../../testids'
 import { Tag as TagIcon, Plus, Users2, Info, ListChecks, AlertTriangle, CalendarClock, UserMinus } from 'lucide-react'
 import { Page } from '../../ui/Page'
 import { Card, KpiCard, Callout } from '../../ui/Card'
@@ -14,7 +15,7 @@ import { TagMembershipModal } from '../../ui/TagMembershipModal'
 import type { ScreenDef } from '../../nav/screens'
 import { fmtDate } from '../../lib/format'
 import { todayIso } from '../../lib/iso-date'
-import { useCreateTag, useTagMembers, useTags } from '../../api/tags'
+import { useCreateTag, useSetTagSystemKind, useTagMembers, useTags } from '../../api/tags'
 import type { TagAppliesTo, TagMembershipRow, TagRow } from '../../api/tags'
 import { usePage } from '../../api/query-plumbing'
 import { useDepartmentNames, usePersonNames } from '../../api/name-resolvers'
@@ -47,8 +48,12 @@ function subjectKindLabel(kind: string): string {
   return APPLIES_LABEL[kind as TagAppliesTo] ?? '—'
 }
 
-type AddTagForm = { name: string; appliesTo: TagAppliesTo; description: string }
-const emptyAddTag = (): AddTagForm => ({ name: '', appliesTo: 'person', description: '' })
+type TagSystemKind = TagRow['system_kind']
+const SYSTEM_KIND_LABEL: Record<Exclude<TagSystemKind, null>, string> = {
+  ready_medical: 'جاهزية طبية', ready_safety: 'جاهزية السلامة', ready_equipment: 'جاهزية المعدات',
+}
+type AddTagForm = { name: string; appliesTo: TagAppliesTo; description: string; systemKind: TagSystemKind }
+const emptyAddTag = (): AddTagForm => ({ name: '', appliesTo: 'person', description: '', systemKind: null })
 
 type MembershipModal = { mode: 'add' } | { mode: 'end'; member: TagMembershipRow } | null
 
@@ -77,6 +82,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentNames = useDepartmentNames(departmentIds)
 
   const createTag = useCreateTag()
+  const setSystemKind = useSetTagSystemKind(selectedTag?.id)
 
   const [addTagOpen, setAddTagOpen] = useState(false)
   const [addTagForm, setAddTagForm] = useState<AddTagForm>(emptyAddTag())
@@ -99,6 +105,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         name_ar: addTagForm.name.trim(),
         applies_to: [addTagForm.appliesTo],
         description: addTagForm.description.trim() || undefined,
+        system_kind: addTagForm.appliesTo === 'contract' ? addTagForm.systemKind : null,
       },
       { onSuccess: () => setAddTagOpen(false) },
     )
@@ -130,7 +137,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const catalogCols: Col<TagRow>[] = [
     { key: 'name', header: 'التاغ', render: (t) => <span className="font-bold text-slate-800">{t.name_ar}</span> },
-    { key: 'code', header: 'الرمز', render: (t) => <Code>{t.code}</Code> },
     {
       key: 'applies', header: 'ينطبق على', align: 'center',
       render: (t) => (
@@ -176,6 +182,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           {createTag.error.messageAr || createTag.error.messageEn}
         </Callout>
       )}
+      {setSystemKind.isError && (
+        <Callout tone="red" icon={<AlertTriangle className="w-4 h-4" />} title="لم يتم تحديث الجاهزية">
+          {setSystemKind.error.messageAr || setSystemKind.error.messageEn}
+        </Callout>
+      )}
 
       <div className="shrink-0 grid grid-cols-4 gap-3">
         <KpiCard label="عدد التاغات" value={<Num kind="int" bold value={tagsQuery.data?.total_row_count ?? 0} />} icon={<TagIcon className="w-4 h-4" />} tone="blue" context="مفردات الطبقة 1 المنشورة" />
@@ -205,6 +216,20 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           className="col-span-2"
           dense
         >
+          {selectedTag?.applies_to.includes('contract') && (
+            <Field label="نوع الجاهزية" hint="اختياري — يضيف هذه الجاهزية إلى العقد عند التجهيز">
+              <Select
+                data-testid={TESTIDS.tagSystemKind}
+                aria-label="نوع الجاهزية"
+                value={selectedTag.system_kind ?? ''}
+                disabled={setSystemKind.isPending}
+                onChange={(event) => setSystemKind.mutate((event.target.value || null) as TagSystemKind)}
+              >
+                <option value="">بدون جاهزية</option>
+                {Object.entries(SYSTEM_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </Field>
+          )}
           <DataTable
             cols={catalogCols}
             rows={tags}
@@ -288,6 +313,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Field label="ينطبق على" required hint="مجموعة مغلقة — نوع الدوام ليس تاغاً أبداً (third meeting §5.4)">
             <Select aria-label="ينطبق على" value={addTagForm.appliesTo} onChange={(e) => setAddTagForm({ ...addTagForm, appliesTo: e.target.value as TagAppliesTo })}>
               {APPLIES_OPTIONS.map((a) => <option key={a} value={a}>{APPLIES_LABEL[a]}</option>)}
+            </Select>
+          </Field>
+          <Field label="نوع الجاهزية" hint="اختياري — متاح للتاغات التي تنطبق على العقود">
+            <Select
+              aria-label="نوع الجاهزية عند الإنشاء"
+              value={addTagForm.appliesTo === 'contract' ? addTagForm.systemKind ?? '' : ''}
+              disabled={addTagForm.appliesTo !== 'contract'}
+              onChange={(e) => setAddTagForm({ ...addTagForm, systemKind: (e.target.value || null) as TagSystemKind })}
+            >
+              <option value="">بدون جاهزية</option>
+              {Object.entries(SYSTEM_KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
           </Field>
           <Field label="وصف (اختياري)" className="col-span-2" hint="يظهر في الكتالوج ويوضّح دور التاغ للمستخدمين الآخرين">

@@ -2,7 +2,7 @@ import type { AttendanceType, TargetingSubject } from '@tajwal/contracts'
 import { appPool } from '../../platform/db/pool.js'
 import type { CohortSource } from '../rules/index.js'
 import type { Queryable } from './person.repository.js'
-import { commercialContractSql, tagCodesLateralSql } from './subject-vector.js'
+import { commercialContractSql, tagIdsLateralSql } from './subject-vector.js'
 
 /**
  * `ContractCohortSource` — phase-1 spec §2.6, replacing phase 0's `SeedCohortSource`
@@ -135,7 +135,7 @@ const COHORTS_SQL = `
          p.nationality_id                                   AS nationality,
          p.fingerprint_exempt                               AS fingerprint_exempt,
          p.id                                               AS person_id,
-         tg.codes                                           AS tags,
+         tg.ids                                             AS tags,
          d.on_date::text                                    AS observed_date
     FROM employment_contract c
     CROSS JOIN days d
@@ -143,7 +143,7 @@ const COHORTS_SQL = `
     JOIN site s ON s.id = c.site_id
     JOIN legal_entity le ON le.id = c.legal_entity_id
     LEFT JOIN work_package wp ON wp.id = c.work_package_id
-    ${tagCodesLateralSql('tg', 'c.id', 'p.id', 'd.on_date', '(d.on_date + 1)')}
+    ${tagIdsLateralSql('tg', 'c.id', 'p.id', 'd.on_date', '(d.on_date + 1)')}
    WHERE p.status NOT IN ('draft', 'archived')
      AND c.effective_from <= d.on_date
      AND (c.effective_to IS NULL OR c.effective_to > d.on_date)

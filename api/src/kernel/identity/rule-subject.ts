@@ -1,6 +1,6 @@
 import type { AttendanceType, TargetingSubject } from '@tajwal/contracts'
 import type { Queryable } from './person.repository.js'
-import { commercialContractSql, tagCodesLateralSql } from './subject-vector.js'
+import { commercialContractSql, tagIdsLateralSql } from './subject-vector.js'
 
 /**
  * The runtime targeting subject — ONE builder for every resolution made about an
@@ -82,7 +82,7 @@ const SUBJECTS_SQL = `
          p.nationality_id                                                  AS nationality,
          p.fingerprint_exempt                                              AS fingerprint_exempt,
          p.id                                                              AS person_id,
-         tg.codes                                                          AS tags
+         tg.ids                                                            AS tags
     FROM k
     JOIN employment_contract c ON c.id = k.contract_id
     JOIN person p ON p.id = c.person_id
@@ -91,7 +91,7 @@ const SUBJECTS_SQL = `
     LEFT JOIN work_package wp
       ON wp.id = CASE WHEN k.placed THEN k.work_package_id ELSE c.work_package_id END
     LEFT JOIN commercial_contract named_cc ON named_cc.id = k.commercial_contract_id
-    ${tagCodesLateralSql('tg', 'c.id', 'p.id', 'k.on_date', '(k.on_date + 1)')}
+${tagIdsLateralSql('tg', 'c.id', 'p.id', 'k.on_date', '(k.on_date + 1)')}
 `
 
 function subjectOf(row: SubjectDbRow, date: string): TargetingSubject {

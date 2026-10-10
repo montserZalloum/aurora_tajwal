@@ -22,7 +22,7 @@ import { useArchiveRule, useRuleSet, useRuleTemplates, useSaveRule, RULE_SET_STA
 import type { RuleRow } from '../../api/rules'
 import { ApiError } from '../../api/client'
 import { useMe } from '../../api/auth'
-import { useAllDepartments, useClients, useSites } from '../../api/org'
+import { useAllDepartments, useClients, useGradesOfTitles, useSites } from '../../api/org'
 import { useJobTitles, useLookup } from '../../api/lookups'
 import { useTags } from '../../api/tags'
 import { usePersons, useReasonCodes } from '../../api/identity'
@@ -111,7 +111,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // RE-003: the targeting builder's value pickers, live rather than
   // `@tajwal/seed-data` — see `ConditionBuilder.tsx`'s own note on why each maps to
-  // the id (or, for `tag`, the code) the resolver's subject vector actually carries,
+  // the id (including tags and grades) the resolver's subject vector actually carries,
   // and why `grade` is the one attribute still excepted. Every list here is the
   // catalogue a picker reads (`useSites()` etc. with no page window default to the
   // same 500-row `OPTION_PAGE` A-2/A-11's own pickers use), fetched regardless of
@@ -121,7 +121,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const sitesQuery = useSites()
   const departmentsQuery = useAllDepartments()
   const clientsQuery = useClients()
-  const jobTitlesQuery = useJobTitles()
+  const jobTitlesQuery = useJobTitles({ includeArchived: true })
+  const gradesQuery = useGradesOfTitles((jobTitlesQuery.data?.rows ?? []).map((title) => title.id), true)
   const nationalitiesQuery = useLookup('nationalities')
   const tagsQuery = useTags()
   const personsQuery = usePersons()
@@ -132,12 +133,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       client: clientsQuery.data?.rows.map((c) => ({ value: c.id, label: c.name_ar })),
       job_title: jobTitlesQuery.data?.rows.map((j) => ({ value: j.id, label: j.name_ar })),
       nationality: nationalitiesQuery.data?.rows.map((n) => ({ value: n.id, label: n.name_ar })),
+      grade: gradesQuery.isPending ? undefined : [...gradesQuery.byId.values()].map((grade) => ({
+        value: grade.id,
+        label: `${jobTitlesQuery.data?.rows.find((title) => title.id === grade.job_title_id)?.name_ar ?? 'مسمى غير متاح'} · ${grade.code}`,
+      })),
       // A retired tag (`retired_at`) is not a value a NEW condition should still bind
       // to — the same "the default list is what a picker may still offer" rule A-1/
       // A-6's own archived rows follow.
       tag: tagsQuery.data?.rows
         .filter((t) => !t.retired_at)
-        .map((t) => ({ value: t.code, label: t.name_ar })),
+        .map((t) => ({ value: t.id, label: t.name_ar })),
     },
     persons: (personsQuery.data?.rows ?? []).map((p) => ({
       value: p.id,
@@ -145,7 +150,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     })),
   }), [
     sitesQuery.data, departmentsQuery.data, clientsQuery.data,
-    jobTitlesQuery.data, nationalitiesQuery.data, tagsQuery.data, personsQuery.data,
+    jobTitlesQuery.data, gradesQuery.byId, gradesQuery.isPending, nationalitiesQuery.data, tagsQuery.data, personsQuery.data,
   ])
   // Review finding (RE-003, item 7 of the RE-fix review): every one of these
   // catalogues is capped at `OPTION_PAGE` (500 rows) with no truncation signal

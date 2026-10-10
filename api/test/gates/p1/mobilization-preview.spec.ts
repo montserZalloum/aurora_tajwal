@@ -16,6 +16,7 @@ import {
   seedLookupsFixture,
   seedOrgFixture,
   seedPersonFixture,
+  seedTagFixture,
   type LookupsFixture,
   type OrgFixture,
 } from '../../fixtures/p1/index.js'
@@ -559,6 +560,37 @@ describe('commit applies exactly the previewed outcomes, row by row', () => {
       // and never rounded on the way through a commit.
       expect(row.pay_rate).toBe(DAILY_RATE)
     }
+  })
+
+  it('attaches only readiness tags selected on the row, by system kind', async () => {
+    const medical = await seedTagFixture({ n: 901, nameAr: 'جاهزية طبية اختبارية', appliesTo: ['contract'] })
+    const safety = await seedTagFixture({ n: 902, nameAr: 'جاهزية السلامة اختبارية', appliesTo: ['contract'] })
+    const equipment = await seedTagFixture({ n: 903, nameAr: 'جاهزية المعدات اختبارية', appliesTo: ['contract'] })
+    await ownerPool().query(
+      `UPDATE tag SET system_kind = CASE id WHEN $1 THEN 'ready_medical'
+        WHEN $2 THEN 'ready_safety' WHEN $3 THEN 'ready_equipment' END
+       WHERE id = ANY($4::text[])`,
+      [medical.tagId, safety.tagId, equipment.tagId, [medical.tagId, safety.tagId, equipment.tagId]],
+    )
+
+    const input = sheet(fixture)
+    input.rows[0]!.readiness = { medical: true, safety: false, equipment: false }
+    const mobilization = createMobilizationService()
+    const preview = await mobilization.create(input, ACTOR, AS_OF)
+    const result = await mobilization.commit(
+      preview.batch_id,
+      { preview_hash: preview.preview_hash },
+      ACTOR,
+    )
+    const firstContract = result.rows.find((row) => row.row_no === 1)?.contract_id
+    expect(firstContract).toBeTruthy()
+
+    const { rows: attached } = await ownerPool().query<{ tag_id: string }>(
+      `SELECT tag_id FROM tag_membership
+       WHERE subject_kind = 'contract' AND subject_ref = $1 ORDER BY tag_id`,
+      [firstContract],
+    )
+    expect(attached.map((row) => row.tag_id)).toEqual([medical.tagId])
   })
 
   it('records the previewed outcome on every mobilization_row', async () => {
