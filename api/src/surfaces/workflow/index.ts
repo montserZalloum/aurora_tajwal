@@ -126,8 +126,9 @@ export interface ChainService {
   end(id: string, input: EndApprovalChainInput, by: WriteContext): Promise<ApprovalChainWithStations>
 
   /**
-   * `DELETE /approval-chains/{id}` (PD-720 §3). Removes a site or department chain and its
-   * stations, but only while no approval instance (or delegation or view receipt) names it.
+   * `DELETE /approval-chains/{id}` (PD-720 §3). Archives a site or department chain: it stops
+   * resolving and its dates are free, but the row stays (no hard delete). Refused while an
+   * approval instance (or delegation or view receipt) names it, and for a client chain.
    */
   remove(id: string, by: WriteContext): Promise<void>
 

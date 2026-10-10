@@ -47,8 +47,6 @@ type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>
 
 // pg's `exclusion_violation` — `approval_chain_no_overlap` (0601, PD-461).
 const EXCLUSION_VIOLATION = '23P01'
-// pg's `foreign_key_violation` — a station or chain a delegation, a view receipt or an instance names.
-const FOREIGN_KEY_VIOLATION = '23503'
 
 function pgErrorCode(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
@@ -60,10 +58,10 @@ function fieldError(path: string, code: string, messageEn: string, messageAr: st
   return { path, code, message_en: messageEn, message_ar: messageAr }
 }
 
-/** The refusal `remove` gives both for a known reference and for a reference a concurrent write
- *  created after the check (PD-720 §3). */
+/** The refusal `remove` (archive) gives for a chain an approval, a delegation or a view receipt names
+ *  (PD-720 §3). */
 function chainInUseError(): DomainError {
-  return validationFailed([fieldError('chain_id', 'chain_in_use', 'a chain that an approval has used cannot be removed; end it instead', 'السلسلة استُخدمت في اعتماد سابق؛ يمكن إنهاؤها فقط')])
+  return validationFailed([fieldError('chain_id', 'chain_in_use', 'a chain that an approval has used cannot be archived; end it instead', 'السلسلة استُخدمت في اعتماد سابق؛ يمكن إنهاؤها فقط')])
 }
 
 function validationFailed(fields: FieldError[]): DomainError {
@@ -176,8 +174,13 @@ export async function loadStationById(
   return row ? mapStationRow(row) : undefined
 }
 
+/** A live chain by id. An archived chain answers as not found (PD-720 §3). Callers that read a
+ *  chain an instance pinned never reach here with an archived one: archiving refuses a referenced chain. */
 async function loadChainDbRow(runner: Queryable, id: string): Promise<ChainDbRow | undefined> {
-  const { rows } = await runner.query(`SELECT ${CHAIN_COLUMNS} FROM approval_chain WHERE id = $1`, [id])
+  const { rows } = await runner.query(
+    `SELECT ${CHAIN_COLUMNS} FROM approval_chain WHERE id = $1 AND archived_at IS NULL`,
+    [id],
+  )
   return (rows as ChainDbRow[])[0]
 }
 
@@ -356,7 +359,8 @@ async function loadChainWithStations(runner: Queryable, id: string): Promise<App
 
 /**
  * The reference a daily-sheet read names its chain by (PD-720 §5): the chain's name and the
- * scope it is set on. Undefined when the chain is not in the entity.
+ * scope it is set on. Undefined when the chain is not in the entity. The chain is always one an
+ * instance pinned, which archiving never touches, so an archived row needs no filter here.
  */
 export async function loadChainRef(
   runner: Queryable,
@@ -444,6 +448,7 @@ async function findStandingChain(
   const { rows } = await runner.query(
     `SELECT id FROM approval_chain
       WHERE legal_entity_id = $1 AND scope_kind = $2 AND scope_ref = $3
+        AND archived_at IS NULL
         AND daterange(valid_from, valid_to, '[)') && daterange($4::date, $5::date, '[)')
       ORDER BY valid_from
       LIMIT 1`,
@@ -746,12 +751,16 @@ export function createPgChainService(): ChainService {
     async resolve(subject, tx) {
       const runner: Queryable = tx ?? appPool()
       // The level walk (department, site, client) lives in attendance_effective_chain_id
-      // (1191, PD-720). An invalid chain is refused here and never falls back.
+      // (1191, PD-720). An invalid chain is refused here and never falls back. The row lock
+      // (FOR SHARE) makes an archive wait for a sign that is pinning this chain; a sign that
+      // starts after an archive commits finds no chain (PD-720 §3).
       const { rows } = await runner.query(
         `SELECT ${CHAIN_COLUMNS}
            FROM approval_chain
           WHERE legal_entity_id = $1
-            AND id = attendance_effective_chain_id($1, $2, $3::date)`,
+            AND id = attendance_effective_chain_id($1, $2, $3::date)
+            AND archived_at IS NULL
+          FOR SHARE`,
         [subject.legalEntityId, subject.departmentId, subject.entryDate],
       )
       const chainRow = (rows as ChainDbRow[])[0]
@@ -820,6 +829,7 @@ export function createPgChainService(): ChainService {
                  ${CHAIN_SCOPE_SELECT}
             FROM approval_chain ch
             ${CHAIN_SCOPE_JOINS}
+           WHERE ch.archived_at IS NULL
         ) chains`,
         where: filters.join(' AND '),
         values,
@@ -935,7 +945,7 @@ export function createPgChainService(): ChainService {
                 ch.valid_from::text AS valid_from, ch.valid_to::text AS valid_to,
                 (SELECT count(*)::int FROM approval_station st WHERE st.chain_id = ch.id) AS station_count
            FROM approval_chain ch
-          WHERE ch.legal_entity_id = $1
+          WHERE ch.legal_entity_id = $1 AND ch.archived_at IS NULL
             AND ch.valid_from <= $2::date AND (ch.valid_to IS NULL OR $2::date < ch.valid_to)
             AND ((ch.scope_kind = 'client' AND ch.scope_ref = $3)
               OR (ch.scope_kind = 'site' AND ch.scope_ref = ANY($4::text[]))
@@ -1253,19 +1263,18 @@ export function createPgChainService(): ChainService {
       })
     },
 
-    // PD-720 §3. Only a scope's chain that no approval instance has ever pinned can go; a
-    // referenced chain can only be ended. The check, the lock that stops a sign from pinning the
-    // chain in between, and the delete share one transaction. Stations that a delegation or a
-    // view receipt names count as references too, and a foreign-key refusal on the delete is the
-    // same answer, not a server error.
+    // PD-720 §3. Removing a chain archives it: the row stays (INV-10: no hard delete), it stops
+    // resolving, and its dates are free again. A chain that an approval, a delegation or a view
+    // receipt names is never archived; a referenced chain can only be ended. The lock, the check
+    // and the archive share one transaction, so a sign that pins the chain waits here.
     async remove(id: string, by: WriteContext): Promise<void> {
       await inTransaction(async (tx) => {
-        const { rows } = await tx.query<ChainDbRow>(
-          `SELECT ${CHAIN_COLUMNS} FROM approval_chain WHERE id = $1 FOR UPDATE`,
+        const { rows } = await tx.query<ChainDbRow & { archived: boolean }>(
+          `SELECT ${CHAIN_COLUMNS}, archived_at IS NOT NULL AS archived FROM approval_chain WHERE id = $1 FOR UPDATE`,
           [id],
         )
         const chain = rows[0]
-        if (!chain || (by.legalEntityId !== undefined && chain.legal_entity_id !== by.legalEntityId)) {
+        if (!chain || chain.archived || (by.legalEntityId !== undefined && chain.legal_entity_id !== by.legalEntityId)) {
           throw new Error(`approval_chain ${id} does not exist`)
         }
         if (chain.scope_kind === 'client') {
@@ -1284,13 +1293,14 @@ export function createPgChainService(): ChainService {
         )
         if (usage[0]?.in_use) throw chainInUseError()
 
-        try {
-          await tx.query('DELETE FROM approval_station WHERE chain_id = $1 AND legal_entity_id = $2', [id, chain.legal_entity_id])
-          await tx.query('DELETE FROM approval_chain WHERE id = $1 AND legal_entity_id = $2', [id, chain.legal_entity_id])
-        } catch (error) {
-          if (pgErrorCode(error) === FOREIGN_KEY_VIOLATION) throw chainInUseError()
-          throw error
-        }
+        const { rows: archivedRows } = await tx.query<{ archived_at: string }>(
+          `UPDATE approval_chain SET archived_at = now(), archived_by = $3
+            WHERE id = $1 AND legal_entity_id = $2
+            RETURNING archived_at::text AS archived_at`,
+          [id, chain.legal_entity_id, by.actorId],
+        )
+        const archivedAt = archivedRows[0]?.archived_at
+        if (!archivedAt) throw new Error(`approval_chain ${id} UPDATE returned no row`)
 
         await createAuditWriter().write({
           actorId: by.actorId,
@@ -1299,9 +1309,9 @@ export function createPgChainService(): ChainService {
           realm: by.realm,
           entityType: 'approval_chain',
           entityId: id,
-          action: 'delete',
+          action: 'archive',
           before: { ...mapChainRow(chain), stations } as unknown as Record<string, unknown>,
-          after: null,
+          after: { ...mapChainRow(chain), archived_at: archivedAt, archived_by: by.actorId } as unknown as Record<string, unknown>,
           reason: by.reason ?? null,
           reasonCodeId: null,
           ip: by.ip ?? null,

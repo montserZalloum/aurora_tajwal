@@ -23,10 +23,27 @@ ALTER TABLE approval_chain DROP CONSTRAINT approval_chain_scope_kind_check;
 ALTER TABLE approval_chain ADD CONSTRAINT approval_chain_scope_kind_check
   CHECK (scope_kind IN ('client', 'site', 'department'));
 
+-- Removing a chain is archiving it (PD-720 §3; no hard delete anywhere, INV-10). An archived
+-- version stops resolving and frees its dates, so the overlap rule below ignores it.
+ALTER TABLE approval_chain
+  ADD COLUMN archived_at TIMESTAMPTZ NULL,
+  ADD COLUMN archived_by TEXT NULL,
+  ADD CONSTRAINT approval_chain_archive_stamp_check CHECK ((archived_at IS NULL) = (archived_by IS NULL));
+
+ALTER TABLE approval_chain DROP CONSTRAINT approval_chain_no_overlap;
+ALTER TABLE approval_chain ADD CONSTRAINT approval_chain_no_overlap
+  EXCLUDE USING gist (
+    legal_entity_id WITH =,
+    scope_kind WITH =,
+    scope_ref WITH =,
+    daterange(valid_from, valid_to, '[)') WITH &&
+  ) WHERE (archived_at IS NULL);
+
 -- The chain valid on p_date for one department: its own department chain, else its site's,
--- else its client's. Each level is a dated, half-open [valid_from, valid_to) match. Two
--- versions of one scope never overlap (approval_chain_no_overlap), so ORDER BY only breaks
--- ties deterministically. Returns NULL when no level has a chain.
+-- else its client's. Each level is a dated, half-open [valid_from, valid_to) match over the
+-- live (not archived) chains. Two live versions of one scope never overlap
+-- (approval_chain_no_overlap), so ORDER BY only breaks ties deterministically. Returns NULL
+-- when no level has a chain.
 CREATE OR REPLACE FUNCTION attendance_effective_chain_id(p_legal_entity_id TEXT, p_department_id TEXT, p_date DATE)
 RETURNS TEXT
 LANGUAGE sql STABLE
@@ -41,6 +58,7 @@ AS $$
       ON s.id = d.site_id
      AND s.legal_entity_id = p_legal_entity_id
    WHERE ac.legal_entity_id = p_legal_entity_id
+     AND ac.archived_at IS NULL
      AND ac.valid_from <= p_date
      AND (ac.valid_to IS NULL OR p_date < ac.valid_to)
      AND (

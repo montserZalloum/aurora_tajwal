@@ -460,7 +460,7 @@ describe('S · department and site chain overrides (PD-720)', () => {
     expect((await resolveFor(world, world.org.openDepartmentId, '2026-08-01')).chain.id).toBe(world.chain.chainId)
   })
 
-  it('7d · removes an unused override with its stations and audits it, and refuses once an approval names it', async () => {
+  it('7d · archives an unused override: it stops resolving, its dates are free, the reads drop it, and an approval-named chain is refused', async () => {
     const world = await seedRoutingWorld(app, [SHEET_DATE], { n: 8711 })
     const by = { actorId: world.preparer.userAccountId, actorRole: 'super_admin', realm: 'staff' as const, requestId: 's-7d', legalEntityId: world.org.legalEntityId }
     const stations = [
@@ -470,27 +470,58 @@ describe('S · department and site chain overrides (PD-720)', () => {
     const unused = await createChainService().create({
       scope_kind: 'department', scope_ref: world.org.openDepartmentId, name_ar: 'سلسلة تجريبية', valid_from: '2026-01-01', stations,
     }, by)
-    // Tenancy: a removal written for another legal entity finds no chain and removes nothing.
+    expect((await resolveFor(world)).chain.id).toBe(unused.id)
+
+    // Tenancy: an archive written for another legal entity finds no chain and archives nothing.
     await expect(createChainService().remove(unused.id, { ...by, legalEntityId: 'LE-OTHER-ENTITY' }))
       .rejects.toThrow('does not exist')
-    const { rows: stillThere } = await ownerPool().query('SELECT 1 FROM approval_chain WHERE id = $1', [unused.id])
-    expect(stillThere).toHaveLength(1)
+    const { rows: stillLive } = await ownerPool().query('SELECT 1 FROM approval_chain WHERE id = $1 AND archived_at IS NULL', [unused.id])
+    expect(stillLive).toHaveLength(1)
+
     await createChainService().remove(unused.id, by)
-    const { rows: gone } = await ownerPool().query('SELECT 1 FROM approval_chain WHERE id = $1 UNION ALL SELECT 1 FROM approval_station WHERE chain_id = $1', [unused.id])
-    expect(gone).toEqual([])
-    const { rows: deleteAudit } = await ownerPool().query<{ action: string }>(
+    // The row and its stations stay (no hard delete, INV-10); the archive stamps who did it.
+    const { rows: kept } = await ownerPool().query<{ archived_at: Date | null; archived_by: string | null }>(
+      'SELECT archived_at, archived_by FROM approval_chain WHERE id = $1', [unused.id])
+    expect(kept).toEqual([{ archived_at: expect.any(Date), archived_by: by.actorId }])
+    const { rows: stationRows } = await ownerPool().query('SELECT 1 FROM approval_station WHERE chain_id = $1', [unused.id])
+    expect(stationRows).toHaveLength(2)
+    const { rows: archiveAudit } = await ownerPool().query<{ action: string }>(
       `SELECT action FROM audit_event WHERE entity_type = 'approval_chain' AND entity_id = $1`,
       [unused.id],
     )
-    expect(deleteAudit).toEqual([{ action: 'delete' }])
+    expect(archiveAudit).toEqual([{ action: 'archive' }])
 
-    const used = await createChainService().create({
-      scope_kind: 'department', scope_ref: world.org.openDepartmentId, name_ar: 'سلسلة مستخدمة', valid_from: '2026-01-01', stations,
+    // The archived override stops resolving: the department falls back to the client chain.
+    expect((await resolveFor(world)).chain.id).toBe(world.chain.chainId)
+    // An archived chain answers as not found to every address by id, including a second archive.
+    await expect(createChainService().get(unused.id)).rejects.toThrow('does not exist')
+    await expect(createChainService().end(unused.id, { valid_to: '2026-09-02' }, by)).rejects.toThrow('does not exist')
+    await expect(createChainService().remove(unused.id, by)).rejects.toThrow('does not exist')
+    // The list and the tree no longer show it; the department inherits the client chain in the tree.
+    const listed = await createChainService().list({ client_id: world.org.clientId, page: 1, limit: 50 }, world.org.legalEntityId)
+    expect(listed.rows.map((row) => row.id)).not.toContain(unused.id)
+    const tree = await createChainService().tree({ client_id: world.org.clientId, date: SHEET_DATE }, world.org.legalEntityId)
+    const treeDepartment = tree!.sites.flatMap((site) => site.departments).find((department) => department.id === world.org.openDepartmentId)
+    expect(treeDepartment).toMatchObject({
+      own_chain: null,
+      effective: { source: 'client', chain: { id: world.chain.chainId } },
+    })
+
+    // Its dates are free again: a new version on the same scope and start is accepted (the EXCLUDE
+    // ignores archived rows), and it is the one that resolves.
+    const again = await createChainService().create({
+      scope_kind: 'department', scope_ref: world.org.openDepartmentId, name_ar: 'سلسلة جديدة', valid_from: '2026-01-01', stations,
     }, by)
-    expect((await sign(world.preparer.agent, world.sheets[0]!.id, [used.stations[1]!.id])).status).toBe(200)
-    const refusal = await captureError(() => createChainService().remove(used.id, by))
+    expect(again.id).not.toBe(unused.id)
+    expect((await resolveFor(world)).chain.id).toBe(again.id)
+
+    // An approval names the new chain: it cannot be archived, and the client chain cannot either.
+    expect((await sign(world.preparer.agent, world.sheets[0]!.id, [again.stations[1]!.id])).status).toBe(200)
+    const refusal = await captureError(() => createChainService().remove(again.id, by))
     expect(fieldPaths(refusal)).toContainEqual({ path: 'chain_id', code: 'chain_in_use' })
-    const ended = await createChainService().end(used.id, { valid_to: '2026-09-02' }, by)
+    const clientRefusal = await captureError(() => createChainService().remove(world.chain.chainId, by))
+    expect(fieldPaths(clientRefusal)).toContainEqual({ path: 'scope_kind', code: 'client_chain_cannot_end' })
+    const ended = await createChainService().end(again.id, { valid_to: '2026-09-02' }, by)
     expect(ended.valid_to).toBe('2026-09-02')
   })
 

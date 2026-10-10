@@ -357,6 +357,7 @@ async function stats(query: { department_id?: string }, legalEntityId: string): 
             WHERE scoped_sheet.id = ai.daily_sheet_id AND scoped_sheet.department_id = $1
          ))
       WHERE ch.legal_entity_id = $2
+        AND ch.archived_at IS NULL
         AND ch.valid_from <= CURRENT_DATE
         AND (ch.valid_to IS NULL OR ch.valid_to > CURRENT_DATE)
         AND ($1::text IS NULL OR ch.id = attendance_effective_chain_id($2, $1, CURRENT_DATE)
