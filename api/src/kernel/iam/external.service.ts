@@ -22,6 +22,7 @@ import { appPool } from '../../platform/db/pool.js'
 import { currentTx, inTransaction, withTransaction, type Tx } from '../../platform/db/tx.js'
 import { toBusinessDate, type BusinessDate } from '../../platform/time.js'
 import { pagedList, type PageWindow } from '../../platform/http/pagination.js'
+import { commercialContractLabelSql } from '../org/contract-label.js'
 import type { Principal, Realm } from './index.js'
 import type {
   Clock,
@@ -901,10 +902,12 @@ class PgExternalUserService implements ExternalUserService {
 
     const { rows: contracts } = await tx.query<{
       client_id: string
-      code: string
+      contract_label: string
       client_name_ar: string
     }>(
-      `SELECT cc.client_id, cc.code, cl.name_ar AS client_name_ar
+      `SELECT cc.client_id,
+              ${commercialContractLabelSql('cc', 'cl')} AS contract_label,
+              cl.name_ar AS client_name_ar
          FROM commercial_contract cc JOIN client cl ON cl.id = cc.client_id
         WHERE cc.id = $1`,
       [commercialContractId],
@@ -935,7 +938,7 @@ class PgExternalUserService implements ExternalUserService {
       [contract.client_id],
     )
 
-    const reason = `انتهاء العقد التجاري ${contract.code}`
+    const reason = `انتهاء العقد التجاري ${contract.contract_label}`
     const suspended: string[] = []
     for (const account of accounts) {
       await suspendAccount(tx, {
@@ -944,7 +947,7 @@ class PgExternalUserService implements ExternalUserService {
         reason,
         after: {
           commercial_contract_id: commercialContractId,
-          commercial_contract_code: contract.code,
+          commercial_contract_code: contract.contract_label,
         },
       })
       suspended.push(account.id)
@@ -964,7 +967,7 @@ class PgExternalUserService implements ExternalUserService {
           severity: 'warning',
           titleAr: `انتهاء عقد ${contract.client_name_ar}`,
           bodyAr:
-            `انتهى العقد التجاري ${contract.code} الخاص بـ ${contract.client_name_ar}، ` +
+            `انتهى العقد التجاري ${contract.contract_label} الخاص بـ ${contract.client_name_ar}، ` +
             `وتم تعليق ${suspended.length} حساباً خارجياً تبعاً لذلك.`,
           entityType: 'commercial_contract',
           entityId: commercialContractId,

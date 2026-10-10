@@ -23,7 +23,8 @@ import {
   useRequestInvoiceSupersede,
 } from '../../api/invoices'
 import { useReasonCodes } from '../../api/identity'
-import { useAllCommercialContracts, useWorkPackages } from '../../api/org'
+import { useAllCommercialContracts, useClients, useWorkPackages } from '../../api/org'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { currentPeriod } from '../../lib/business-date'
 import { Badge, RefTag } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
@@ -124,6 +125,8 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
   const [actionError, setActionError] = useState('')
 
   const contracts = useAllCommercialContracts({ page: 1, limit: 500, as_of: `${period}-01` })
+  const clients = useClients({ page: 1, limit: 500 })
+  const clientNames = new Map((clients.data?.rows ?? []).map((row) => [row.id, row.name_ar]))
   const selectedContract = contracts.data?.rows.find((contract) => contract.id === contractId)
   const packages = useWorkPackages({ contract: contractId || undefined, page: 1, limit: 500 })
   const templates = useInvoiceTemplates(contractId || undefined)
@@ -322,7 +325,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
           <Field label="العقد" required>
             <Select data-testid="b2-contract" value={contractId} onChange={(event) => setContractId(event.target.value)} disabled={contracts.isPending}>
               <option value="">اختر عقداً</option>
-              {(contracts.data?.rows ?? []).map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
+              {(contracts.data?.rows ?? []).map((contract) => <option key={contract.id} value={contract.id}>{commercialContractLabel(contract, clientNames.get(contract.client_id) ?? 'عقد تجاري', contracts.data?.rows ?? [])}</option>)}
             </Select>
           </Field>
           <Field label="حزمة العمل">
@@ -434,7 +437,7 @@ export default function B02InvoiceBuilder({ screen }: { screen: ScreenDef }) {
           )}
         </div>
 
-        <TemplatePreview template={templates.data && !templates.error ? selectedTemplate : undefined} contractCode={selectedContract?.code} />
+        <TemplatePreview template={templates.data && !templates.error ? selectedTemplate : undefined} contractCode={selectedContract ? commercialContractLabel(selectedContract, clientNames.get(selectedContract.client_id) ?? 'عقد تجاري') : undefined} />
       </div>
 
       {issuedNumber && <Callout tone="emerald" title="تم إصدار الفاتورة">الرقم المعتمد: <Code>{issuedNumber}</Code></Callout>}

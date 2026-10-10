@@ -182,19 +182,18 @@ export async function notFoundOn404<T>(attempt: () => Promise<T>): Promise<T> {
 
 /** The overlapping `commercial_contract` row's id, by the same key the EXCLUDE constraint uses. */
 export async function findOverlappingContract(args: {
-  clientId: string
-  code: string
+  seriesId: string
   validFrom: string
   validTo: string | null
   excludeId?: string
 }): Promise<string | undefined> {
   const { rows } = await appPool().query<{ id: string }>(
     `SELECT id FROM commercial_contract
-      WHERE client_id = $1 AND code = $2
-        AND daterange(valid_from, valid_to, '[)') && daterange($3::date, $4::date, '[)')
-        AND ($5::text IS NULL OR id <> $5)
+      WHERE series_id = $1
+        AND daterange(valid_from, valid_to, '[)') && daterange($2::date, $3::date, '[)')
+        AND ($4::text IS NULL OR id <> $4)
       LIMIT 1`,
-    [args.clientId, args.code, args.validFrom, args.validTo, args.excludeId ?? null],
+    [args.seriesId, args.validFrom, args.validTo, args.excludeId ?? null],
   )
   return rows[0]?.id
 }

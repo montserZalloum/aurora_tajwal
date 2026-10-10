@@ -117,8 +117,8 @@ async function seedForeignContract(): Promise<string> {
   )
   await ownerPool().query(
     `INSERT INTO commercial_contract
-       (id, legal_entity_id, client_id, code, valid_from, status, created_by)
-     VALUES ($1, $2, $3, 'P7-T16A-FOREIGN', '2026-01-01', 'active', 'p7-t16a')
+       (id, legal_entity_id, client_id, series_id, contract_number, valid_from, status, created_by)
+     VALUES ($1, $2, $3, $1, 'P7-T16A-FOREIGN', '2026-01-01', 'active', 'p7-t16a')
      ON CONFLICT DO NOTHING`,
     [FOREIGN_CONTRACT_ID, FOREIGN_ENTITY_ID, FOREIGN_CLIENT_ID],
   )

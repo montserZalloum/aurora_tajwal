@@ -526,7 +526,7 @@ async function loadSnapshotInputs(
       : tx
           .query(
             `WITH RECURSIVE ${priceListOwnersInContractChainCteSql('$2', '$1')}
-             SELECT pl.id, pl.commercial_contract_id, pl.code, pl.status,
+             SELECT pl.id, pl.commercial_contract_id, pl.series_id, pl.status,
                     pl.valid_from::text AS valid_from, pl.valid_to::text AS valid_to,
                     pli.id AS item_id, pli.billing_title_id, pli.grade_id, pli.person_id,
                     pli.hour_class, pli.uom, pli.unit_rate::text AS unit_rate,
@@ -2516,7 +2516,7 @@ async function createAdditionalLines(
          JOIN price_list pl
            ON pl.legal_entity_id = cc.legal_entity_id
           AND pl.commercial_contract_id = pointer.commercial_contract_id
-          AND pl.code = pointer.code
+          AND pl.series_id = pointer.series_id
           AND pl.status <> 'draft'
           AND pl.valid_from <= $3::date
           AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)
@@ -2545,13 +2545,13 @@ async function createAdditionalLines(
       price_list_item_id: string
       hour_class: BillingLineDraft['hour_class']
       unit_rate: string
-      lineage_code: string
+      lineage_series_id: string
     }>(
       `SELECT cc.legal_entity_id, NULL::text AS employment_contract_id, NULL::text AS person_id,
               CASE WHEN $4 = 'work_package' THEN $5::text ELSE NULL::text END AS work_package_id,
               cc.id AS commercial_contract_id, NULL::text AS department_id,
               pli.billing_title_id, pli.grade_id, pl.id AS price_list_id, NULL::text AS entry_date,
-              pointer.code AS lineage_code,
+              pointer.series_id AS lineage_series_id,
               pli.id AS price_list_item_id, pli.hour_class, pli.unit_rate::text AS unit_rate
          FROM commercial_contract cc
          JOIN price_list pointer
@@ -2561,7 +2561,7 @@ async function createAdditionalLines(
          JOIN price_list pl
            ON pl.legal_entity_id = cc.legal_entity_id
           AND pl.commercial_contract_id = pointer.commercial_contract_id
-          AND pl.code = pointer.code
+          AND pl.series_id = pointer.series_id
           AND pl.status <> 'draft'
           AND pl.valid_from <= $3::date
           AND (pl.valid_to IS NULL OR $3::date < pl.valid_to)

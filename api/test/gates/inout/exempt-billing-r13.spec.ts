@@ -246,9 +246,9 @@ describe('PD-673 R13 · the lump_sum branch: a monthly price has never been prov
     const { rows: pointerRows } = await ownerPool().query<{
       legal_entity_id: string
       commercial_contract_id: string
-      code: string
+      series_id: string
     }>(
-      `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id, pl.code
+      `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id, pl.series_id
          FROM employment_contract ec
          JOIN work_package wp ON wp.id = ec.work_package_id
          JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
@@ -260,9 +260,9 @@ describe('PD-673 R13 · the lump_sum branch: a monthly price has never been prov
     if (pointer === undefined) throw new Error('lump_sum proof: the contract has no price-list pointer')
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, status, valid_from, created_by)
-       VALUES ('r13-lump-list', $1, $2, $3, 'active', $4::date, 'r13-spec')`,
-      [pointer.legal_entity_id, pointer.commercial_contract_id, pointer.code, `${PERIOD}-01`],
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, status, valid_from, created_by)
+       VALUES ('r13-lump-list', $3, $1, $2, 'قائمة شهرية', 'active', $4::date, 'r13-spec')`,
+      [pointer.legal_entity_id, pointer.commercial_contract_id, pointer.series_id, `${PERIOD}-01`],
     )
     const { rows: titleRows } = await ownerPool().query<{
       billing_title_id: string | null
@@ -358,10 +358,10 @@ async function priceRegularHour(
     legal_entity_id: string
     commercial_contract_id: string
     list_owner_id: string
-    code: string
+    series_id: string
   }>(
     `SELECT cc.legal_entity_id, cc.id AS commercial_contract_id,
-            pl.commercial_contract_id AS list_owner_id, pl.code
+            pl.commercial_contract_id AS list_owner_id, pl.series_id
        FROM employment_contract ec
        JOIN work_package wp ON wp.id = ec.work_package_id
        JOIN commercial_contract cc ON cc.id = wp.commercial_contract_id
@@ -379,22 +379,22 @@ async function priceRegularHour(
   const { rows: versionRows } = await ownerPool().query<{ id: string }>(
     `SELECT pl.id
        FROM price_list pl
-      WHERE pl.legal_entity_id = $1 AND pl.commercial_contract_id = $2 AND pl.code = $3
+      WHERE pl.legal_entity_id = $1 AND pl.commercial_contract_id = $2 AND pl.series_id = $3
         AND pl.status <> 'draft'
         AND pl.valid_from <= $4::date
         AND (pl.valid_to IS NULL OR $4::date < pl.valid_to)
       ORDER BY pl.valid_from DESC
       LIMIT 1`,
-    [pointer.legal_entity_id, pointer.list_owner_id, pointer.code, `${PERIOD}-01`],
+    [pointer.legal_entity_id, pointer.list_owner_id, pointer.series_id, `${PERIOD}-01`],
   );
   const priceListId = versionRows[0]?.id ?? `r13-list-${world.contractId}`
   if (versionRows[0] === undefined) {
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, status, valid_from, created_by)
-       VALUES ($1, $2, $3, $4, 'active', $5::date, 'r13-spec')
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, status, valid_from, created_by)
+       VALUES ($1, $4, $2, $3, 'قائمة شهرية', 'active', $5::date, 'r13-spec')
        ON CONFLICT (id) DO NOTHING`,
-      [priceListId, pointer.legal_entity_id, pointer.list_owner_id, pointer.code, `${PERIOD}-01`],
+      [priceListId, pointer.legal_entity_id, pointer.list_owner_id, pointer.series_id, `${PERIOD}-01`],
     )
   }
 

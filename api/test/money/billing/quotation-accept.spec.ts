@@ -137,7 +137,8 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
     await insertRow('commercial_contract', {
       id: secondContractId,
       client_id: world.org.clientId,
-      code: 'CMC-SECOND',
+      series_id: secondContractId,
+      contract_number: 'CMC-SECOND',
       valid_from: SOURCE_VALID_FROM,
       status: 'active',
     })
@@ -169,16 +170,18 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
       id: secondContractId,
       legal_entity_id: world.org.legalEntityId,
       client_id: world.org.clientId,
-      code: 'CMC-SECOND-NAMED',
+      series_id: secondContractId,
+      contract_number: 'CMC-SECOND-NAMED',
       valid_from: SOURCE_VALID_FROM,
       status: 'active',
       created_by: world.readerUserId,
     })
     await insertRow('price_list', {
       id: secondPriceListId,
+      series_id: secondPriceListId,
       legal_entity_id: world.org.legalEntityId,
       commercial_contract_id: secondContractId,
-      code: 'PL-SECOND-NAMED',
+      name_ar: 'قائمة الأسعار الثانية',
       valid_from: SOURCE_VALID_FROM,
       status: 'active',
       created_by: world.readerUserId,
@@ -232,7 +235,8 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
       id: otherContractId,
       legal_entity_id: world.org.legalEntityId,
       client_id: otherClientId,
-      code: 'CMC-OTHER-QUOTATION',
+      series_id: otherContractId,
+      contract_number: 'CMC-OTHER-QUOTATION',
       valid_from: SOURCE_VALID_FROM,
       status: 'active',
       created_by: world.readerUserId,
@@ -299,8 +303,7 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
     const activated = await service.update(
       clone.id,
       updatePriceListSchema.parse({
-        commercial_contract_id: world.org.commercialContractId,
-        code: clone.code,
+        name_ar: clone.name_ar,
         valid_from: ACCEPT_VALID_FROM,
         valid_to: null,
         status: 'active',
@@ -314,5 +317,48 @@ describe('quotation acceptance Delta 2 — R-24 dated versions and A-4 activatio
       [world.lookups.priceListId],
     )
     expect(rows[0]).toEqual({ status: 'superseded', valid_to: ACCEPT_VALID_FROM })
+  })
+
+  it('refuses quotation acceptance when its active version overlaps a later live series version', async () => {
+    const world = await seedDocumentsWorld()
+    await ownerPool().query(
+      `UPDATE price_list
+          SET valid_from = $2::date, valid_to = $3::date, status = 'active'
+        WHERE id = $1`,
+      [world.lookups.priceListId, SOURCE_VALID_FROM, SOURCE_VALID_TO],
+    )
+    const laterId = nextDocId('PLQALATER')
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       SELECT $1, series_id, legal_entity_id, commercial_contract_id, 'إصدار لاحق', '2026-08-01', 'active', $3
+         FROM price_list WHERE id = $2`,
+      [laterId, world.lookups.priceListId, world.readerUserId],
+    )
+    const quotationId = await seedSentQuotation(world, {
+      commercialContractId: world.org.commercialContractId,
+    })
+
+    const error = await expectDomainStatus(
+      createQuotationService().accept(
+        quotationId,
+        { accepted_evidence_key: 'objects/signed-quotation.pdf', accepted_by_contact: 'مدير العميل' },
+        writeContext(world.readerUserId, 'accept overlapping quotation version'),
+      ),
+      409,
+    )
+
+    expect(error.messageAr).toContain('تتداخل')
+    expect(await quoteStatus(quotationId)).toBe('sent')
+    const { rows } = await ownerPool().query<{ id: string; status: string; valid_to: string | null }>(
+      'SELECT id, status, valid_to::text AS valid_to FROM price_list WHERE id = ANY($1::text[]) ORDER BY id',
+      [[world.lookups.priceListId, laterId]],
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows.find((row) => row.id === world.lookups.priceListId)).toMatchObject({
+      status: 'active',
+      valid_to: SOURCE_VALID_TO,
+    })
+    expect(rows.find((row) => row.id === laterId)).toMatchObject({ status: 'active', valid_to: null })
   })
 })

@@ -53,7 +53,7 @@ export async function createClient(page: ActionPage, input: { code: string; name
 }
 
 export async function createCommercialContract(page: ActionPage, input: {
-  clientCode: string; code: string; validFrom: string; validTo?: string; priceList?: string
+  clientCode: string; contractNumber?: string; validFrom: string; validTo?: string; priceList?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-1', 'createCommercialContract', opts, async () => {
     const search = page.getByTestId('a1-client-search')
@@ -63,7 +63,7 @@ export async function createCommercialContract(page: ActionPage, input: {
     await byTestIdOrText(page, 'a1-create-contract', 'button', 'إنشاء عقد').click()
     const dialog = a1Modal(page, 'dialog-a1-contract', 'إنشاء عقد')
     await dialog.waitFor({ state: 'visible' })
-    await a1Control(dialog, 'a1-contract-code', 'رقم العقد').fill(input.code)
+    if (input.contractNumber) await a1Control(dialog, 'a1-contract-code', 'رقم العقد').fill(input.contractNumber)
     await a1Control(dialog, 'a1-contract-valid-from', 'ساري من تاريخ').fill(input.validFrom)
     if (input.validTo) await a1Control(dialog, 'a1-contract-valid-to', 'حتى تاريخ').fill(input.validTo)
     if (input.priceList) await choose(a1Control(dialog, 'a1-contract-price-list', 'قائمة الأسعار'), input.priceList)
@@ -73,11 +73,11 @@ export async function createCommercialContract(page: ActionPage, input: {
   })
 }
 
-/** Create a dated successor for an already-started commercial contract. `priceListCode`
- *  is a business key shown in the searchable option hint; the action resolves its visible
+/** Create a dated successor for an already-started commercial contract. `priceListName`
+ *  is a business label shown in the searchable option hint; the action resolves its visible
  *  option and never needs the internal list id from the scenario. */
 export async function createCommercialContractSuccessor(page: ActionPage, input: {
-  clientCode: string; contractCode: string; effectiveFrom: string; validTo?: string; priceListCode?: string
+  clientCode: string; contractNumber: string; effectiveFrom: string; validTo?: string; priceListName?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-1', 'createCommercialContractSuccessor', opts, async () => {
     const search = page.getByTestId('a1-client-search')
@@ -85,8 +85,8 @@ export async function createCommercialContractSuccessor(page: ActionPage, input:
     const clientRow = await a1ClientRow(page, input.clientCode)
     await clientRow.click()
 
-    const contractCode = page.getByText(input.contractCode, { exact: true }).first()
-    await contractCode.waitFor({ state: 'visible' })
+    const contractLabel = page.getByText(input.contractNumber, { exact: true }).first()
+    await contractLabel.waitFor({ state: 'visible' })
     await byTestIdOrText(page, 'a1-create-successor', 'button', 'إصدار جديد للعقد').click()
     const modal = page.getByTestId('dialog-a1-successor')
       .or(page.locator('div.fixed.inset-0.z-50 > div').filter({ hasText: 'إصدار جديد للعقد' }).last()).first()
@@ -95,15 +95,15 @@ export async function createCommercialContractSuccessor(page: ActionPage, input:
     const effectiveFrom = a1Control(modal, 'a1-successor-effective-from', 'ساري اعتباراً من')
     await effectiveFrom.fill(input.effectiveFrom)
     if (input.validTo) await a1Control(modal, 'a1-contract-valid-to', 'حتى تاريخ').fill(input.validTo)
-    if (input.priceListCode) {
+    if (input.priceListName) {
       const picker = a1Control(modal, 'a1-contract-price-list', 'قائمة الأسعار')
       const combo = picker.locator('input[role="combobox"]').first()
-      await combo.fill(input.priceListCode)
-      const options = picker.getByRole('option').filter({ hasText: input.priceListCode })
+      await combo.fill(input.priceListName)
+      const options = picker.getByRole('option').filter({ hasText: input.priceListName })
       await options.first().waitFor({ state: 'visible' })
       const optionCount = await options.count()
       if (optionCount !== 1) {
-        throw new HarnessError(optionCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-1 price-list option for ${input.priceListCode}.`)
+        throw new HarnessError(optionCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one A-1 price-list option for ${input.priceListName}.`)
       }
       await options.first().click()
     }

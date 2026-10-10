@@ -17,6 +17,7 @@ import { Button } from '../../ui/Button'
 import { Field, Input, Select } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { fmtDate } from '../../lib/format'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { cn } from '../../lib/utils'
 import { normalizeDecimalInput } from '../../lib/numeric-input'
 import {
@@ -124,6 +125,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const listsQuery = usePriceLists(contract?.id, { page, limit })
   const lists = listsQuery.data?.rows ?? []
+  const seriesListsQuery = usePriceLists(contract?.id)
+  const seriesLists = seriesListsQuery.data?.rows ?? []
   const selectedList: PriceListRow | undefined = lists.find((l) => l.id === selectedListId) ?? lists[0]
   const locked = selectedList !== undefined && selectedList.status !== 'draft'
 
@@ -274,11 +277,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   // ── a contract's FIRST list (everything after it is a clone) ───────────────
   const createPriceList = useCreatePriceList()
   const [createOpen, setCreateOpen] = useState(false)
-  const [createForm, setCreateForm] = useState({ code: '', nameAr: '', validFrom: '', validTo: '' })
+  const [createForm, setCreateForm] = useState({ seriesId: '', nameAr: '', validFrom: '', validTo: '' })
   const [createError, setCreateError] = useState<string>()
 
   function openCreate() {
-    setCreateForm({ code: '', nameAr: '', validFrom: '', validTo: '' })
+    setCreateForm({ seriesId: '', nameAr: '', validFrom: '', validTo: '' })
     setCreateError(undefined)
     createPriceList.reset()
     setCreateOpen(true)
@@ -288,14 +291,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!contract) return
     const parsed = createPriceListSchema.safeParse({
       commercial_contract_id: contract.id,
-      code: createForm.code.trim(),
+      ...(createForm.seriesId ? { series_id: createForm.seriesId } : {}),
       name_ar: createForm.nameAr.trim(),
       valid_from: createForm.validFrom,
       valid_to: createForm.validTo === '' ? null : createForm.validTo,
       status: 'draft',
     })
     if (!parsed.success) {
-      setCreateError('راجع الحقول: الاسم والرمز وتاريخ السريان مطلوبة، ويجب أن يسبق تاريخ السريان تاريخ الانتهاء إن وُجد')
+      setCreateError('راجع الاسم وتاريخ السريان، ويجب أن يسبق تاريخ السريان تاريخ الانتهاء إن وُجد')
       return
     }
     setCreateError(undefined)
@@ -323,8 +326,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     // A full-body PUT (`updatePriceListSchema`): the header exactly as the server has it,
     // with only the status moved. Anything else on the row is not this button's to change.
     const parsed = updatePriceListSchema.safeParse({
-      commercial_contract_id: selectedList.commercial_contract_id,
-      code: selectedList.code,
       name_ar: selectedList.name_ar,
       valid_from: selectedList.valid_from,
       valid_to: selectedList.valid_to,
@@ -374,11 +375,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   const listCols: Col<PriceListRow>[] = [
     {
-      key: 'code', header: 'قائمة الأسعار', sticky: true,
+      key: 'name_ar', header: 'قائمة الأسعار', sticky: true,
       render: (list) => (
         <div className="min-w-0">
           <div className="font-bold text-slate-800">{list.name_ar}</div>
-          <Code className="text-slate-500">{list.code}</Code>
+          <div className="text-[10px] text-slate-500">{fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}</div>
           {list.cloned_from_id && <div className="text-[10px] text-slate-400">منسوخة عن نسخة سابقة</div>}
         </div>
       ),
@@ -493,7 +494,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               value={contract?.id ?? ''}
               onChange={(e) => { setContractId(e.target.value); setSelectedListId(undefined); resetMatrix(); resetPage() }}
             >
-              {contracts.map((c) => <option key={c.id} value={c.id}>{client?.name_ar ?? 'عقد تجاري'} — {c.code}</option>)}
+              {contracts.map((c) => <option key={c.id} value={c.id}>{commercialContractLabel(c, client?.name_ar ?? 'عقد تجاري', contracts)}</option>)}
             </ControlSelect>
           </Control>
           {(clientsQuery.truncated || contractsQuery.truncated || jobTitlesQuery.truncated) && (
@@ -547,7 +548,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Card
             title={
               <span className="flex items-center gap-2">
-                مصفوفة الأسعار — {selectedList?.name_ar ?? 'قائمة أسعار'} <Code>{selectedList?.code ?? '—'}</Code>
+                مصفوفة الأسعار — {selectedList?.name_ar ?? 'قائمة أسعار'}
                 <Badge tone="slate">مؤرَّخ بالسريان</Badge>
                 {locked && <Badge tone="slate"><Lock className="w-2.5 h-2.5" />مقفل</Badge>}
               </span>
@@ -597,7 +598,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 label="خلايا سعرية"
                 value={<Num value={itemsQuery.data?.total_row_count ?? 0} kind="int" />}
                 icon={<ListChecks className="w-4 h-4" />} tone="blue"
-                context={contract ? `للعقد ${contract.code}` : '—'}
+                context={contract ? `للعقد ${commercialContractLabel(contract, client?.name_ar ?? 'عقد تجاري', contracts)}` : '—'}
               />
               <KpiCard
                 label="أصناف الساعات"
@@ -696,7 +697,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         onClose={() => setDiffOpen(false)}
         title="مراجعة تغييرات المصفوفة قبل الحفظ"
         icon={<GitCompare className="w-4 h-4" />}
-        refId={selectedList?.code}
+        refId={selectedList?.name_ar}
         width="max-w-4xl"
         footer={
           <>
@@ -737,7 +738,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="قائمة أسعار جديدة" icon={<Plus className="w-4 h-4" />}
-        refId={contract?.code}
+        refId={contract ? commercialContractLabel(contract, client?.name_ar ?? 'عقد تجاري', contracts) : undefined}
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>إلغاء</Button>
@@ -752,15 +753,18 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         )}
         {lists.length > 0 && (
           <Callout tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="هذا العقد له قوائم بالفعل">
-            القائمة الجديدة تفتح فارغة. لتغيير أسعار قائمة قائمة، استخدم «نسخ إلى قائمة جديدة بتاريخ سريان» فتنتقل كل البنود معها.
+            القائمة الجديدة تفتح فارغة. لنسخ أسعار قائمة موجودة إلى إصدار جديد، استخدم «نسخ إلى قائمة جديدة بتاريخ سريان» فتنتقل كل البنود معها.
           </Callout>
         )}
         <Field label="اسم القائمة" required error={createError} hint="اسم واضح يميّز هذه القائمة عند إسنادها للعقد أو القسم">
           <Input value={createForm.nameAr} onChange={(e) => setCreateForm({ ...createForm, nameAr: e.target.value })} placeholder="مثال: أسعار موقع عمّان ٢٠٢٦" />
         </Field>
-        <Field label="رمز القائمة" required hint="حروف لاتينية وأرقام ونقطة وشرطة — مثل PL-CL-02">
-          <Input dir="ltr" value={createForm.code} onChange={(e) => setCreateForm({ ...createForm, code: e.target.value })} placeholder="PL-…" />
-        </Field>
+        {seriesLists.length > 0 && <Field label="إصدار جديد من قائمة" hint="اختر قائمة لمتابعة سريان الأسعار ضمن المجموعة نفسها">
+          <Select data-testid={TESTIDS.a4.seriesSource} value={createForm.seriesId} onChange={(e) => setCreateForm({ ...createForm, seriesId: e.target.value })}>
+            <option value="">مجموعة جديدة</option>
+            {[...new Map(seriesLists.map((list) => [list.series_id, list])).values()].map((list) => <option key={list.series_id} value={list.series_id}>{list.name_ar} · {fmtDate(list.valid_from)}</option>)}
+          </Select>
+        </Field>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="ساري اعتباراً من" required>
             <Input type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
@@ -770,7 +774,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Field>
         </div>
         <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
-          تُفتح القائمة مسودةً بلا بنود على العقد <Code>{contract?.code ?? '—'}</Code>. أضف صفوف (المسمى × الدرجة) في المصفوفة، أدخل الأسعار، راجعها وأكّدها، ثم اعتمد القائمة. كل خلية تُترك فارغة فجوة فوترة تُبلَّغ في المرحلة السابعة.
+          تُفتح القائمة مسودةً بلا بنود على العقد {contract ? commercialContractLabel(contract, client?.name_ar ?? 'عقد تجاري', contracts) : '—'}. أضف صفوف (المسمى × الدرجة) في المصفوفة، أدخل الأسعار، راجعها وأكّدها، ثم اعتمد القائمة. كل خلية تُترك فارغة فجوة فوترة تُبلَّغ في المرحلة السابعة.
         </div>
       </Modal>
 
@@ -779,7 +783,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         open={activateOpen} onClose={() => setActivateOpen(false)}
         data-testid={TESTIDS.a4.activationDialog}
         title="اعتماد قائمة الأسعار" icon={<BadgeCheck className="w-4 h-4" />}
-        refId={selectedList?.code}
+        refId={selectedList?.name_ar}
         footer={
           <>
             <Button variant="ghost" onClick={() => setActivateOpen(false)}>إلغاء</Button>
@@ -803,7 +807,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="بعد الاعتماد لا تعديل" right={<RefTag>INV-15</RefTag>}>
-          تصبح القائمة <Code>{selectedList?.code ?? '—'}</Code> السارية اعتباراً من <Code>{selectedList ? fmtDate(selectedList.valid_from) : '—'}</Code> مقفلة: <Num value={items.length} kind="int" bold /> خلية سعرية لا تُعدَّل بعدها إلا بنسخ القائمة إلى مسودة جديدة بتاريخ سريان.
+          تصبح قائمة {selectedList?.name_ar ?? 'الأسعار'} السارية اعتباراً من <Code>{selectedList ? fmtDate(selectedList.valid_from) : '—'}</Code> مقفلة: <Num value={items.length} kind="int" bold /> خلية سعرية لا تُعدَّل بعدها إلا بنسخ القائمة إلى مسودة جديدة بتاريخ سريان.
         </Callout>
         <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
           الاعتماد لا يُسند القائمة إلى العقد تلقائياً؛ إسنادها للعقد أو للقسم يبقى من شاشة العملاء والعقود.
@@ -814,7 +818,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       <Modal
         open={cloneOpen} onClose={() => setCloneOpen(false)}
         title="نسخ إلى قائمة جديدة بتاريخ سريان" icon={<Copy className="w-4 h-4" />}
-        refId={selectedList?.code}
+        refId={selectedList?.name_ar}
         footer={
           <>
             <Button variant="ghost" onClick={() => setCloneOpen(false)}>إلغاء</Button>
@@ -831,7 +835,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Input type="date" numeric value={cloneFrom} onChange={(e) => setCloneFrom(e.target.value)} />
         </Field>
         <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
-          النسخة تحتفظ برمز القائمة المصدر؛ الزوج (الرمز، تاريخ السريان) هو ما يفرّق بين النسختين. إنشاء قائمة جديدة فارغة شيء آخر تماماً: كل خلية فيها فجوة فوترة.
+          تبقى النسخة ضمن مجموعة القائمة المصدر، ويحدد تاريخ السريان النسخة المناسبة لكل فترة. إنشاء مجموعة جديدة فارغة شيء آخر تماماً: كل خلية فيها فجوة فوترة.
         </div>
       </Modal>
     </Page>

@@ -390,12 +390,12 @@ async function subjectForRule(
 // R-42: a correction keeps its original contract id, but policy follows its successor chain.
 // The path guard also keeps a malformed cycle from recursing indefinitely.
 const CONTRACT_LINEAGE_CTE = `WITH RECURSIVE contract_lineage AS (
-  SELECT cc.id, cc.legal_entity_id, cc.client_id, cc.code, cc.valid_from, cc.valid_to,
+  SELECT cc.id, cc.legal_entity_id, cc.client_id, cc.series_id, cc.valid_from, cc.valid_to,
          cc.correction_policy, ARRAY[cc.id]::text[] AS lineage_path
     FROM commercial_contract cc
    WHERE cc.id = $1 AND cc.legal_entity_id = $2
   UNION ALL
-  SELECT successor.id, successor.legal_entity_id, successor.client_id, successor.code,
+  SELECT successor.id, successor.legal_entity_id, successor.client_id, successor.series_id,
          successor.valid_from, successor.valid_to, successor.correction_policy,
          predecessor.lineage_path || successor.id
     FROM commercial_contract successor
@@ -403,7 +403,7 @@ const CONTRACT_LINEAGE_CTE = `WITH RECURSIVE contract_lineage AS (
       ON successor.supersedes_commercial_contract_id = predecessor.id
    WHERE successor.legal_entity_id = $2
      AND successor.client_id = predecessor.client_id
-     AND successor.code = predecessor.code
+     AND successor.series_id = predecessor.series_id
      AND NOT successor.id = ANY(predecessor.lineage_path)
 )`
 

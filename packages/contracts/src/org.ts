@@ -8,14 +8,13 @@
  * PD-23 fixed it for targeting — a closed upper bound is how two "current" rows both
  * match on the same day:
  *
- *   **commercial_contract versions by SUCCESSOR ROWS.** A renewal or an effective-dated
- *   change is a NEW row with the same code, linked by `supersedes_commercial_contract_id`
+ *   **commercial_contract versions by SERIES.** A renewal or an effective-dated change is
+ *   a NEW row with the same `series_id`, linked by `supersedes_commercial_contract_id`
  *   — never an edit, because the July invoice must still be explicable by the contract
  *   version that was live in July, and A-1's version timeline is a walk down that chain.
  *   So `commercialContractSuccessorSchema` is its own schema rather than a partial of the
- *   create payload: it carries `effective_from`, it may not touch `client_id` or `code`
- *   (the exclusion constraint keys on them, and a successor is by definition the same
- *   contract), and it is meaningless with no changed field at all.
+ *   create payload: it carries `effective_from`; the client is inherited, and the optional
+ *   contract number stays an editable label, not a lineage key.
  *
  *   **department is dated in place**, `opened_on`/`closed_on`, and a department that
  *   closes and comes back is a NEW row with the same code — case A2's Cementra
@@ -49,6 +48,8 @@
  */
 
 import { z } from 'zod'
+
+const optionalContractNumber = z.string().trim().max(100).transform((value) => value || null).nullable().optional()
 import {
   code,
   dateString,
@@ -202,7 +203,7 @@ export type ClientListQuery = z.infer<typeof clientListQuerySchema>
 export const createCommercialContractSchema = z
   .object({
     client_id: id,
-    code,
+    contract_number: optionalContractNumber,
     ...validitySchema.shape,
     price_list_id: id.nullable().default(null),
     invoice_template_id: id.nullable().default(null),
@@ -221,9 +222,9 @@ export const createCommercialContractSchema = z
 export type CreateCommercialContractInput = z.infer<typeof createCommercialContractSchema>
 
 /**
- * In-place `PUT` is legal only while `valid_from` is still in the future — a contract that
- * has begun is amended by a successor, never edited. The service owns that clock; the
- * schema owns the shape.
+ * In-place `PUT` may change dated terms only while `valid_from` is still in the future.
+ * After a contract starts, its optional contract-number label may still change; other
+ * terms use a successor. The service owns that clock; the schema owns the shape.
  */
 export const updateCommercialContractSchema = createCommercialContractSchema
 export type UpdateCommercialContractInput = z.infer<typeof updateCommercialContractSchema>
@@ -231,15 +232,15 @@ export type UpdateCommercialContractInput = z.infer<typeof updateCommercialContr
 /**
  * `POST /commercial-contracts/{id}/successor`: the CHANGED fields plus `effective_from`.
  *
- * Deliberately not a partial of the create payload. `client_id` and `code` are absent
- * because a successor is the same contract under the same code (the exclusion constraint
- * keys on the pair), and `effective_from` is required because it does two things at once
+ * Deliberately not a partial of the create payload. `client_id` is absent because a
+ * successor inherits its owner and series, and `effective_from` is required because it does two things at once
  * — it closes the predecessor and opens this row.
  */
 export const commercialContractSuccessorSchema = z
   .object({
     /** Closes the predecessor at this date and opens the successor on it. */
     effective_from: dateString,
+    contract_number: optionalContractNumber,
     valid_to: dateString.nullable().optional(),
     price_list_id: id.nullable().optional(),
     invoice_template_id: id.nullable().optional(),
@@ -279,7 +280,8 @@ export type CommercialContractRow = {
   id: string
   legal_entity_id: string
   client_id: string
-  code: string
+  series_id: string
+  contract_number: string | null
   valid_from: string
   valid_to: string | null
   price_list_id: string | null
@@ -520,7 +522,7 @@ export type WorkPackageRow = {
 export const createPriceListSchema = z
   .object({
     commercial_contract_id: id,
-    code,
+    series_id: id.optional(),
     name_ar: nameAr.trim().min(1).optional(),
     ...validitySchema.shape,
     status: z.enum(PRICE_LIST_STATUSES).default('draft'),
@@ -528,19 +530,21 @@ export const createPriceListSchema = z
   .superRefine(refineValidRange)
 export type CreatePriceListInput = z.infer<typeof createPriceListSchema>
 
-/** Draft lists only: an active list is cloned, never edited (A-4). */
-export const updatePriceListSchema = createPriceListSchema
+/** Draft lists only: series and owner are fixed when the list is created. */
+export const updatePriceListSchema = z.object({
+  name_ar: nameAr.trim().min(1),
+  ...validitySchema.shape,
+  status: z.enum(PRICE_LIST_STATUSES),
+}).superRefine(refineValidRange)
 export type UpdatePriceListInput = z.infer<typeof updatePriceListSchema>
 
 /**
  * `POST /price-lists/{id}/clone`. The only way to change an active list: the clone opens
- * as a `draft` at `valid_from` and the source is superseded when it activates. `code` is
- * optional because a clone normally keeps the code of the list it came from — the pair
- * (code, valid_from) is what tells the two versions apart.
+ * as a `draft` at `valid_from` and the source is superseded when it activates. The clone
+ * stays in its source's series.
  */
 export const clonePriceListSchema = z.object({
   valid_from: dateString,
-  code: code.optional(),
   name_ar: nameAr.trim().min(1).optional(),
 })
 export type ClonePriceListInput = z.infer<typeof clonePriceListSchema>
@@ -549,7 +553,7 @@ export type PriceListRow = {
   id: string
   legal_entity_id: string
   commercial_contract_id: string
-  code: string
+  series_id: string
   name_ar: string
   valid_from: string
   valid_to: string | null

@@ -576,18 +576,18 @@ describe('phase-1 gate · ContractCohortSource · the period window', () => {
       effectiveTo: PERIOD_END,
       // No work package: the runtime's dated client-contract fallback chooses the version.
     })
-    const { rows: earlier } = await ownerPool().query<{ code: string }>(
-      'UPDATE commercial_contract SET valid_to = $2::date WHERE id = $1 RETURNING code',
+    const { rows: earlier } = await ownerPool().query<{ contract_number: string | null; series_id: string }>(
+      'UPDATE commercial_contract SET valid_to = $2::date WHERE id = $1 RETURNING contract_number, series_id',
       [world.org.commercialContractId, splitOn],
     )
     await ownerPool().query(
       `INSERT INTO commercial_contract
-         (id, legal_entity_id, client_id, code, valid_from, price_list_id,
+         (id, legal_entity_id, client_id, series_id, contract_number, valid_from, price_list_id,
           supersedes_commercial_contract_id, status, created_by)
-       SELECT $1, legal_entity_id, client_id, $3, $4::date, price_list_id,
+       SELECT $1, legal_entity_id, client_id, series_id, $3, $4::date, price_list_id,
               id, 'active', created_by
          FROM commercial_contract WHERE id = $2`,
-      [laterId, world.org.commercialContractId, earlier[0]!.code, splitOn],
+      [laterId, world.org.commercialContractId, earlier[0]!.contract_number, splitOn],
     )
 
     const templates = await seedTemplates()

@@ -31,11 +31,12 @@ import {
 } from '../../fixtures/p1/index.js'
 import { ownerPool } from '../../setup.js'
 import { createTestApp, seedSecondLegalEntity } from '../../support/app.js'
+import { commercialContractLabelSql } from '../../../src/kernel/org/contract-label.js'
 
 /**
  * Phase-1 exit gate — gate.md §2, row `gates/p1/org-crud-dated.spec.ts` (PRD §3.2.1):
  * "department close sets `closed_on` and keeps the row; a reopened department is a new
- * row with the same code; contract successor rows do not overlap; in-place edit of a
+ * row with the same code; contract successors in one explicit series do not overlap; in-place edit of a
  * started contract → 409".
  *
  * Both halves of this row come from one sentence in the corpus (requirements.md §67):
@@ -166,14 +167,14 @@ async function countOf(sql: string, params: unknown[]): Promise<number> {
   return Number(rows[0]?.count ?? '0')
 }
 
-/** The versions of one contract code live on a date — at most one, by the exclusion constraint. */
-async function contractsLiveOn(clientId: string, code: string, on: string): Promise<string[]> {
+/** The versions of one contract series live on a date — at most one, by the exclusion constraint. */
+async function contractsLiveOn(clientId: string, seriesId: string, on: string): Promise<string[]> {
   const { rows } = await ownerPool().query<{ id: string }>(
     `SELECT id FROM commercial_contract
-      WHERE client_id = $1 AND code = $2
+      WHERE client_id = $1 AND series_id = $2
         AND daterange(valid_from, valid_to, '[)') @> $3::date
       ORDER BY valid_from`,
-    [clientId, code, on],
+    [clientId, seriesId, on],
   )
   return rows.map((row) => row.id)
 }
@@ -196,13 +197,13 @@ it('BD-B16: entity-B org creates keep B and its lists and by-id reads exclude A'
       site_id: site.id, code: 'BD-B16-B-DEPT', name_ar: 'قسم الشركة الثانية', opened_on: '2026-05-01',
     }), ctx)
     const commercial = await createCommercialContractService().create(createCommercialContractSchema.parse({
-      client_id: client.id, code: 'BD-B16-B-CONTRACT', valid_from: '2026-05-01',
+      client_id: client.id, contract_number: 'BD-B16-B-CONTRACT', valid_from: '2026-05-01',
     }), ctx)
     const workPackage = await createWorkPackageService().create(createWorkPackageSchema.parse({
       client_id: client.id, code: 'BD-B16-B-WP', name: 'حزمة الشركة الثانية', valid_from: '2026-05-01',
     }), ctx)
     const priceList = await createPriceListService().create(createPriceListSchema.parse({
-      commercial_contract_id: commercial.id, code: 'BD-B16-B-PRICE', valid_from: '2026-05-01',
+      commercial_contract_id: commercial.id, valid_from: '2026-05-01',
     }), ctx)
     for (const row of [client, site, department, commercial, workPackage, priceList]) {
       expect.soft(row.legal_entity_id, row.id).toBe(second.id)
@@ -486,9 +487,8 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
     expect(predecessor.valid_to).toBe(renewalOn)
     expect(successor.valid_from).toBe(renewalOn)
     expect(successor.id).not.toBe(predecessor.id)
-    expect(successor.code, 'a successor is the same contract under the same code').toBe(
-      predecessor.code,
-    )
+    expect(successor.series_id, 'a successor stays in the same contract series').toBe(predecessor.series_id)
+    expect(successor.contract_number).toBe(predecessor.contract_number)
     expect(successor.client_id).toBe(predecessor.client_id)
     expect(successor.supersedes_commercial_contract_id).toBe(predecessor.id)
     expect(successor.billable_default, 'the changed field is on the NEW row').toBe(false)
@@ -507,6 +507,131 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
       [predecessor.id, successor.id],
     )
     expect(only(rows, 'overlap probe').overlaps, 'zero overlapping days').toBe(false)
+  })
+
+  it('allows a successor to clear the optional contract number explicitly', async () => {
+    const service = createCommercialContractService()
+    const input = commercialContractSuccessorSchema.parse({
+      effective_from: renewalOn,
+      contract_number: '   ',
+    })
+    expect(input.contract_number).toBeNull()
+    const { successor } = await service.createSuccessor(org.commercialContractId, input, CTX)
+    expect(successor.contract_number).toBeNull()
+  })
+
+  it('leaves the optional contract number unchanged when an update body omits it', async () => {
+    const service = createCommercialContractService()
+    const before = await service.get(org.commercialContractId)
+    const updated = await service.update(
+      before.id,
+      updateCommercialContractSchema.parse({
+        client_id: before.client_id,
+        valid_from: before.valid_from,
+        valid_to: before.valid_to,
+        price_list_id: before.price_list_id,
+        invoice_template_id: before.invoice_template_id,
+        special_month_billing_face: before.special_month_billing_face,
+        billable_default: before.billable_default,
+        external_reverify_days: before.external_reverify_days,
+        correction_policy: before.correction_policy,
+        status: before.status,
+      }),
+      CTX,
+    )
+    expect(updated.contract_number).toBe(before.contract_number)
+  })
+
+  it('keeps parallel contracts for one client in separate series', async () => {
+    await ownerPool().query('UPDATE commercial_contract SET contract_number = $2 WHERE id = $1', [
+      org.commercialContractId,
+      'Parallel contract label',
+    ])
+    const parallel = await createCommercialContractService().create(
+      createCommercialContractSchema.parse({
+        client_id: org.clientId,
+        contract_number: 'Parallel contract label',
+        valid_from: '2026-01-01',
+      }),
+      CTX,
+    )
+    const original = await createCommercialContractService().get(org.commercialContractId)
+    expect(parallel.series_id).not.toBe(original.series_id)
+    expect(parallel.client_id).toBe(original.client_id)
+    expect(parallel.contract_number).toBe('Parallel contract label')
+    const { rows: labels } = await ownerPool().query<{ id: string; label: string }>(
+      `SELECT cc.id, ${commercialContractLabelSql('cc', 'cl')} AS label
+         FROM commercial_contract cc JOIN client cl ON cl.id = cc.client_id
+        WHERE cc.id = ANY($1::text[]) ORDER BY cc.id`,
+      [[org.commercialContractId, parallel.id]],
+    )
+    expect(labels, 'both live series are returned').toHaveLength(2)
+    expect(labels.every(({ label }) => label.startsWith('Parallel contract label ('))).toBe(true)
+  })
+
+  it('labels SQL compare rendered bases and append periods only for equal bases that overlap', async () => {
+    const service = createCommercialContractService()
+    const scenarios = [
+      { key: 'same-number-overlap', numbers: ['CNT-MATRIX-1', 'CNT-MATRIX-1'], starts: ['2026-01-01', '2026-01-01'], ends: [null, null], expected: ['CNT-MATRIX-1 (', 'CNT-MATRIX-1 ('] },
+      { key: 'numberless-different-starts', numbers: [null, null], starts: ['2026-01-01', '2026-02-01'], ends: [null, null], expected: ['— من 2026-01-01', '— من 2026-02-01'] },
+      { key: 'same-number-non-overlap', numbers: ['CNT-MATRIX-2', 'CNT-MATRIX-2'], starts: ['2026-01-01', '2026-02-01'], ends: ['2026-02-01', null], expected: ['CNT-MATRIX-2', 'CNT-MATRIX-2'] },
+    ] as const
+
+    for (const [index, scenario] of scenarios.entries()) {
+      const client = await createClientService().create(
+        createClientSchema.parse({
+          code: `LABEL-MATRIX-${index}`,
+          name_ar: `عميل اختبار ${index}`,
+          name_en: null,
+          tags: [],
+          status: 'active',
+        }),
+        CTX,
+      )
+      const ids = await Promise.all([0, 1].map(async (part) => {
+        const contract = await service.create(createCommercialContractSchema.parse({
+          client_id: client.id,
+          contract_number: scenario.numbers[part],
+          valid_from: scenario.starts[part],
+          valid_to: scenario.ends[part],
+        }), CTX)
+        return contract.id
+      }))
+      const { rows } = await ownerPool().query<{ id: string; label: string }>(
+        `SELECT cc.id, ${commercialContractLabelSql('cc', 'cl')} AS label
+           FROM commercial_contract cc JOIN client cl ON cl.id = cc.client_id
+          WHERE cc.id = ANY($1::text[]) ORDER BY cc.id`,
+        [ids],
+      )
+      expect(rows, scenario.key).toHaveLength(2)
+      const labels = ids.map((id) => rows.find((row) => row.id === id)?.label ?? '')
+      if (scenario.key === 'same-number-overlap') {
+        expect(labels.every((label) => label.startsWith(scenario.expected[0]))).toBe(true)
+      } else if (scenario.key === 'numberless-different-starts') {
+        expect(labels[0]).toContain(scenario.expected[0])
+        expect(labels[1]).toContain(scenario.expected[1])
+        expect(labels.every((label) => !label.includes(' ('))).toBe(true)
+      } else {
+        expect(labels).toEqual([...scenario.expected])
+      }
+    }
+  })
+
+  it('rejects moving a contract into another client’s series at the database', async () => {
+    const otherClient = await createClientService().create(
+      { code: 'BD-B16-OTHER-SERIES', name_ar: 'عميل سلسلة أخرى', name_en: null, tags: [], status: 'active' },
+      CTX,
+    )
+    const otherContract = await createCommercialContractService().create(
+      createCommercialContractSchema.parse({ client_id: otherClient.id, valid_from: '2026-01-01' }),
+      CTX,
+    )
+    await expect(
+      ownerPool().query('UPDATE commercial_contract SET series_id = $2 WHERE id = $1', [
+        org.commercialContractId,
+        otherContract.series_id,
+      ]),
+    ).rejects.toThrow(/must share client_id and legal_entity_id/)
   })
 
   it('E16: carries the seven phase-7 commercial parameters onto the successor', async () => {
@@ -569,14 +694,14 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
       CTX,
     )
 
-    expect(await contractsLiveOn(org.clientId, predecessor.code, ORG_VALID_FROM)).toEqual([
+    expect(await contractsLiveOn(org.clientId, predecessor.series_id, ORG_VALID_FROM)).toEqual([
       predecessor.id,
     ])
-    expect(await contractsLiveOn(org.clientId, predecessor.code, dayBeforeRenewal)).toEqual([
+    expect(await contractsLiveOn(org.clientId, predecessor.series_id, dayBeforeRenewal)).toEqual([
       predecessor.id,
     ])
     expect(
-      await contractsLiveOn(org.clientId, predecessor.code, renewalOn),
+      await contractsLiveOn(org.clientId, predecessor.series_id, renewalOn),
       'the effective day belongs to the successor alone',
     ).toEqual([successor.id])
 
@@ -589,25 +714,24 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
       { page: 1, limit: 500, offset: 0 },
     )).rows
     expect(
-      asOfRenewal.filter((row) => row.code === predecessor.code).map((row) => row.id),
-      'an as-of list of one code is one row, by construction',
+      asOfRenewal.filter((row) => row.series_id === predecessor.series_id).map((row) => row.id),
+      'an as-of list of one series is one row, by construction',
     ).toEqual([successor.id])
   })
 
   it('refuses an overlapping version at the database with SQLSTATE 23P01', async () => {
     // GREEN TODAY: `commercial_contract_no_overlap` shipped with 0101. It is the backstop
     // under `createSuccessor` — a service bug that opened the successor a month early
-    // would be a second live contract for one code, i.e. two prices for one hour of work.
+    // would be a second live contract in one series, i.e. two prices for one hour of work.
     await expect(
       ownerPool().query(
         `INSERT INTO commercial_contract
-           (id, legal_entity_id, client_id, code, valid_from, valid_to, created_by)
-         VALUES ($1, $2, $3, (SELECT code FROM commercial_contract WHERE id = $4),
-                 $5::date, NULL, 'gate')`,
+           (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to, created_by)
+         SELECT $1, legal_entity_id, client_id, series_id, contract_number,
+                $3::date, NULL, 'gate'
+           FROM commercial_contract WHERE id = $2`,
         [
           fixtureId('CMCCLASH', 1),
-          org.legalEntityId,
-          org.clientId,
           org.commercialContractId,
           renewalOn,
         ],
@@ -616,7 +740,7 @@ describe('A-1 · commercial contract successor rows do not overlap', () => {
   })
 })
 
-describe('A-1 · a STARTED contract is amended, never edited in place', () => {
+describe('A-1 · a STARTED contract keeps dated terms fixed, while its label remains editable', () => {
   let org: OrgFixture
 
   beforeEach(async () => {
@@ -632,7 +756,7 @@ describe('A-1 · a STARTED contract is amended, never edited in place', () => {
         org.commercialContractId,
         updateCommercialContractSchema.parse({
           client_id: org.clientId,
-          code: 'CMC-01',
+          contract_number: 'CMC-01',
           valid_from: ORG_VALID_FROM,
           special_month_billing_face: 'ratio',
           billable_default: false,
@@ -667,6 +791,31 @@ describe('A-1 · a STARTED contract is amended, never edited in place', () => {
     ).toBe(1)
   })
 
+  it('updates the optional contract number on a started row without changing its terms', async () => {
+    const service = createCommercialContractService()
+    const before = await service.get(org.commercialContractId)
+    const updated = await service.update(org.commercialContractId, updateCommercialContractSchema.parse({
+      client_id: before.client_id,
+      contract_number: 'رقم مُحدّث',
+      valid_from: before.valid_from,
+      valid_to: before.valid_to,
+      price_list_id: before.price_list_id,
+      invoice_template_id: before.invoice_template_id,
+      special_month_billing_face: before.special_month_billing_face,
+      billable_default: before.billable_default,
+      external_reverify_days: before.external_reverify_days,
+      correction_policy: before.correction_policy,
+      status: before.status,
+    }), CTX)
+
+    expect(updated.contract_number).toBe('رقم مُحدّث')
+    expect(updated.series_id).toBe(before.series_id)
+    expect(updated.valid_from).toBe(before.valid_from)
+    expect(updated.valid_to).toBe(before.valid_to)
+    expect(updated.billable_default).toBe(before.billable_default)
+    expect(updated.special_month_billing_face).toBe(before.special_month_billing_face)
+  })
+
   it('ALLOWS an in-place PUT while valid_from is still in the future', async () => {
     // The mirror image, and the reason it is here: a service that refused every `PUT`
     // would pass the case above while making A-1 unusable — a contract signed for next
@@ -684,7 +833,7 @@ describe('A-1 · a STARTED contract is amended, never edited in place', () => {
       future.commercialContractId,
       updateCommercialContractSchema.parse({
         client_id: future.clientId,
-        code: 'CMC-02',
+        contract_number: 'CMC-02',
         valid_from: futureFrom,
         special_month_billing_face: 'ratio',
         billable_default: false,

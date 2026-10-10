@@ -147,8 +147,8 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
     const gradeId = subject.lookups.gradeIds[2]
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ('PL-P7T04A-DEPT', $1, $2, 'PL-DEPT', '2026-01-01'::date, 'active', 'p7-t04a')`,
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ('PL-P7T04A-DEPT', 'SERIES-PL-DEPT', $1, $2, 'قائمة القسم', '2026-01-01'::date, 'active', 'p7-t04a')`,
       [subject.org.legalEntityId, subject.org.commercialContractId],
     )
     await insertPriceItem({
@@ -418,8 +418,8 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
     const ownListId = 'PL-P7-SUCCESSOR-OWN'
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ($1, $2, $3, 'SUCCESSOR-OWN', '2026-01-01', 'active', 'p7-successor')`,
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ($1, 'SERIES-SUCCESSOR-OWN', $2, $3, 'قائمة العقد الجديد', '2026-01-01', 'active', 'p7-successor')`,
       [ownListId, subject.org.legalEntityId, successor.id],
     )
     await insertPriceItem({
@@ -503,8 +503,8 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
     const overrideId = 'PL-P7-SUCCESSOR-DEPT'
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ($1, $2, $3, 'SUCCESSOR-DEPT', '2026-01-01', 'active', 'p7-successor')`,
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ($1, 'SERIES-SUCCESSOR-DEPT', $2, $3, 'قائمة القسم', '2026-01-01', 'active', 'p7-successor')`,
       [overrideId, subject.org.legalEntityId, subject.org.commercialContractId],
     )
     await insertPriceItem({
@@ -543,14 +543,76 @@ describe('P7 gate · sale-rate precedence (gate.md:28, spec §2.2)', () => {
     })
   })
 
+  it('keeps the predecessor override eligible when a successor has its own unpointed list', async () => {
+    const resolver = createRateResolver()
+    const subject = await seedEngineSubject({ n: 787 })
+    const gradeId = subject.lookups.gradeIds[2]!
+    const predecessorOverrideId = 'PL-P7-CROSS-CONTRACT-DEPT'
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ($1, 'SERIES-PREDECESSOR-DEPT', $2, $3, 'قائمة القسم السابقة', '2026-01-01', 'active', 'p7-successor')`,
+      [predecessorOverrideId, subject.org.legalEntityId, subject.org.commercialContractId],
+    )
+    await insertPriceItem({
+      id: 'PLIT-P7-CROSS-CONTRACT-DEPT',
+      priceListId: predecessorOverrideId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      unitRate: '7.2500',
+    })
+    await ownerPool().query('UPDATE department SET price_list_override_id = $2 WHERE id = $1', [
+      subject.org.openDepartmentId,
+      predecessorOverrideId,
+    ])
+    const { successor } = await createSuccessor(
+      subject,
+      subject.org.commercialContractId,
+      '2026-07-01',
+      false,
+    )
+    const successorListId = 'PL-P7-CROSS-CONTRACT-OWN'
+    await ownerPool().query(
+      `INSERT INTO price_list
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ($1, 'SERIES-SUCCESSOR-OWN-UNPOINTED', $2, $3, 'قائمة العقد الجديد', '2026-01-01', 'active', 'p7-successor')`,
+      [successorListId, subject.org.legalEntityId, successor.id],
+    )
+    await insertPriceItem({
+      id: 'PLIT-P7-CROSS-CONTRACT-OWN',
+      priceListId: successorListId,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      unitRate: '9.2500',
+    })
+
+    const resolved = await resolver.resolve({
+      commercialContractId: successor.id,
+      priceListId: null,
+      departmentId: subject.org.openDepartmentId,
+      personId: null,
+      billingTitleId: subject.lookups.billingTitleId,
+      gradeId,
+      hourClass: 'regular',
+      workDate: WORK_DATE,
+    })
+    expect(resolved).toMatchObject({
+      rate_source: 'department',
+      unit_rate: '7.2500',
+      price_list_item_id: 'PLIT-P7-CROSS-CONTRACT-DEPT',
+    })
+  })
+
   it('uses the same all-grades fallback for a department override', async () => {
     const resolver = createRateResolver()
     const subject = await seedEngineSubject({ n: 74 })
     const gradeId = subject.lookups.gradeIds[2]!
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ('PL-PD677-DEPT', $1, $2, 'PL-PD677-DEPT', '2026-01-01'::date, 'active', 'pd677')`,
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ('PL-PD677-DEPT', 'SERIES-PL-PD677-DEPT', $1, $2, 'قائمة القسم', '2026-01-01'::date, 'active', 'pd677')`,
       [subject.org.legalEntityId, subject.org.commercialContractId],
     )
     await insertPriceItem({

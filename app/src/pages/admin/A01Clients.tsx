@@ -30,6 +30,7 @@ import { Field, Input, Select, Checkbox, Stat, ReadOnly } from '../../ui/Field'
 import { Modal } from '../../ui/Modal'
 import { SearchSelect, type SearchSelectOption } from '../../ui/SearchSelect'
 import { fmtDate } from '../../lib/format'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import { parseIntegerInput } from '../../lib/integer-input'
 import { businessToday } from '../../lib/business-date'
 import {
@@ -47,22 +48,20 @@ import { TESTIDS } from '../../testids'
 /**
  * A-1 «العملاء والعقود التجارية» (spec §4 · §5, gate.md §3 check 8).
  *
- * One idea holds the screen together: **a commercial contract that has started is never
- * edited.** A renewal or an effective-dated change is a NEW ROW under the same
- * `(client_id, code)`, linked by `supersedes_commercial_contract_id`, and the version
+ * One idea holds the screen together: **a commercial contract's dated terms stay fixed
+ * after it starts, while its optional number remains an editable label.** A renewal or an effective-dated change is a NEW ROW in the same `series_id`,
+ * linked by `supersedes_commercial_contract_id`, and the version
  * card below is a walk down that chain — July's invoice has to stay explicable by the
- * contract version that was live in July. So an in-place `PUT` is offered only while
- * `valid_from` is still in the future; once it has passed the record is LOCKED (DS-59 —
- * read-only fields and a «مقفل» badge, never an error message after the click) and
- * «إصدار جديد للعقد» is the way through.
+ * contract version that was live in July. So a started row exposes only its number for
+ * in-place editing; changes to dates and terms use «إصدار جديد للعقد».
  *
  * The chain has to START somewhere: a client whose contract list is empty gets «إنشاء
- * عقد» instead (`POST /commercial-contracts`, the first version under a new code —
+ * عقد» instead (`POST /commercial-contracts`, the first version under a new series —
  * `supersedes_commercial_contract_id` NULL, nothing to overlap with). It is offered only
  * while the chain is empty: once any version exists, a renewal is a successor and a
- * second code would be a second contract, and this screen keys everything on the chain.
+ * second series would be a separate contract, and this screen keys everything on the chain.
  * The create body IS the edit body (`updateCommercialContractSchema` is the create
- * schema) plus `client_id` and `code`, so the three dialogues share one terms block.
+ * schema) plus `client_id` and the optional `contract_number`, so the dialogues share one terms block.
  *
  * Two faces on this screen belong to later phases and are rendered `ReadOnly` with the
  * phase said out loud (§5): `holiday_recognition_policy_id` is written by phase 2
@@ -104,7 +103,14 @@ function chainOf(rows: readonly CommercialContractRow[]): CommercialContractRow[
   return [...rows].sort((a, b) => (a.valid_from < b.valid_from ? -1 : a.valid_from > b.valid_from ? 1 : 0))
 }
 
+function chainsOf(rows: readonly CommercialContractRow[]): CommercialContractRow[][] {
+  const groups = new Map<string, CommercialContractRow[]>()
+  for (const row of rows) groups.set(row.series_id, [...(groups.get(row.series_id) ?? []), row])
+  return [...groups.values()].map(chainOf)
+}
+
 type ContractForm = {
+  contractNumber: string
   validFrom: string
   validTo: string
   priceListId: string
@@ -118,6 +124,7 @@ type ContractForm = {
 
 function formOf(row: CommercialContractRow): ContractForm {
   return {
+    contractNumber: row.contract_number ?? '',
     validFrom: row.valid_from,
     validTo: row.valid_to ?? '',
     priceListId: row.price_list_id ?? '',
@@ -137,6 +144,7 @@ function formOf(row: CommercialContractRow): ContractForm {
  * required field with no default — the date is the whole decision.
  */
 const FIRST_CONTRACT_FORM: ContractForm = {
+  contractNumber: '',
   validFrom: '',
   validTo: '',
   priceListId: '',
@@ -179,13 +187,13 @@ type PriceListChoices = {
   unavailable?: string
 }
 
-function priceListOptionsOf(rows: readonly PriceListRow[], codeOfContract: Map<string, string>): SearchSelectOption[] {
+function priceListOptionsOf(rows: readonly PriceListRow[], contractLabelOf: Map<string, string>): SearchSelectOption[] {
   return rows.map((list) => ({
     value: list.id,
     label: list.name_ar,
-    hint: `${list.code} · ${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
-      (codeOfContract.get(list.commercial_contract_id) ? ` · عقد ${codeOfContract.get(list.commercial_contract_id)}` : ''),
-    keywords: `${list.id} ${list.code}`,
+    hint: `${PRICE_LIST_STATUS_LABEL_AR[list.status]} · ${fmtDate(list.valid_from)} → ${list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}` +
+      (contractLabelOf.get(list.commercial_contract_id) ? ` · عقد ${contractLabelOf.get(list.commercial_contract_id)}` : ''),
+    keywords: `${list.id} ${list.name_ar}`,
   }))
 }
 
@@ -291,6 +299,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   /** PD-43: archived clients leave the default list; this is the opt-in that shows them. */
   const [includeArchived, setIncludeArchived] = useState(false)
   const [selectedId, setSelectedId] = useState<string>()
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string>()
   const { page, limit, setPage, resetPage } = usePage()
 
   const clientsQuery = useClients({ page, limit, status, q: query, ...(includeArchived ? { includeArchived: true } : {}) })
@@ -298,7 +307,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const selected = clients.find((c) => c.id === selectedId) ?? clients[0]
 
   const contractsQuery = useCommercialContracts(selected?.id, undefined, { page: 1, limit: 500 })
-  const chain = chainOf(contractsQuery.data?.rows ?? [])
+  const allContracts = chainOf(contractsQuery.data?.rows ?? [])
+  const contractChains = chainsOf(allContracts)
+  const liveContract = allContracts.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
+  const preferredSeriesId = selectedSeriesId && contractChains.some((versions) => versions[0]?.series_id === selectedSeriesId)
+    ? selectedSeriesId
+    : liveContract?.series_id ?? contractChains.at(-1)?.[0]?.series_id
+  const chain = contractChains.find((versions) => versions[0]?.series_id === preferredSeriesId) ?? []
   const live = chain.find((c) => c.valid_from <= today && (c.valid_to === null || today < c.valid_to))
   const current = live ?? chain[chain.length - 1]
   const invoiceTemplates = useInvoiceTemplates(current?.id)
@@ -314,7 +329,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
    * While the list is still loading `current` is undefined too, and a create button
    * shown then would invite a second contract for a client whose first is on its way.
    */
-  const needsFirstContract = !!selected && contractsQuery.isSuccess && !contractsQuery.isFetching && chain.length === 0
+  const needsFirstContract = !!selected && contractsQuery.isSuccess && !contractsQuery.isFetching && allContracts.length === 0
 
   const sitesQuery = useSites(selected?.id, { page: 1, limit: 500 })
 
@@ -322,14 +337,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const chainIds = useMemo(() => chain.map((version) => version.id), [chain])
   const chainLists = usePriceListsOfContracts(chainIds)
   const priceLists: PriceListChoices = useMemo(() => {
-    const codeOfContract = new Map(chain.map((version) => [version.id, version.code] as const))
+    const contractLabelOf = new Map(chain.map((version) => [version.id, commercialContractLabel(version, selected?.name_ar ?? '')] as const))
     return {
-      options: priceListOptionsOf(chainLists.rows, codeOfContract),
+      options: priceListOptionsOf(chainLists.rows, contractLabelOf),
       isPending: chainIds.length > 0 && chainLists.isPending,
       error: chainLists.error,
       truncated: chainLists.truncated,
     }
-  }, [chain, chainIds.length, chainLists.rows, chainLists.isPending, chainLists.error, chainLists.truncated])
+  }, [chain, chainIds.length, chainLists.rows, chainLists.isPending, chainLists.error, chainLists.truncated, selected?.name_ar])
   /** A first contract has no lists yet: they hang under a version row that does not exist. */
   const firstContractPriceLists: PriceListChoices = {
     options: [],
@@ -343,7 +358,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!id) return <span className="text-slate-400">— غير مسندة</span>
     const list = chainLists.rows.find((row) => row.id === id)
     return list
-      ? <span>{list.name_ar} <Code>{list.code}</Code></span>
+      ? <span>{list.name_ar} · {fmtDate(list.valid_from)} → {list.valid_to ? fmtDate(list.valid_to) : 'مفتوحة'}</span>
       : <span>قائمة أسعار محفوظة <Code>معرّف القائمة: {id}</Code></span>
   }
 
@@ -480,7 +495,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!needsFirstContract || !selected) return
     const parsed = createCommercialContractSchema.safeParse({
       client_id: selected.id,
-      code: createCode.trim(),
+      contract_number: createCode.trim() || null,
       valid_from: createForm.validFrom,
       valid_to: createForm.validTo === '' ? null : createForm.validTo,
       price_list_id: createForm.priceListId === '' ? null : createForm.priceListId,
@@ -514,7 +529,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!current || !editForm) return
     const parsed = updateCommercialContractSchema.safeParse({
       client_id: current.client_id,
-      code: current.code,
+      contract_number: editForm.contractNumber.trim() || null,
       valid_from: editForm.validFrom,
       valid_to: editForm.validTo === '' ? null : editForm.validTo,
       price_list_id: editForm.priceListId === '' ? null : editForm.priceListId,
@@ -555,6 +570,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   function submitSuccessor() {
     if (!current || !successorForm) return
     const changed: Partial<CommercialContractSuccessorInput> = {}
+    const nextContractNumber = successorForm.contractNumber.trim() || null
+    if (nextContractNumber !== current.contract_number) changed.contract_number = nextContractNumber
     const nextValidTo = successorForm.validTo === '' ? null : successorForm.validTo
     if (nextValidTo !== current.valid_to) changed.valid_to = nextValidTo
     const nextPriceList = successorForm.priceListId === '' ? null : successorForm.priceListId
@@ -709,7 +726,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                 )}
                 <Button
                   variant="secondary" icon={<Pencil className="w-3.5 h-3.5" />}
-                  disabled={!current || started} onClick={openEdit}
+                  disabled={!current} onClick={openEdit}
                 >
                   تعديل العقد
                 </Button>
@@ -744,15 +761,23 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               </span>
             }
           >
+            {contractChains.length > 1 && <Field label="العقد">
+              <Select data-testid={TESTIDS.a1.contractSeries} value={preferredSeriesId ?? ''} onChange={(event) => setSelectedSeriesId(event.target.value)}>
+                {contractChains.map((versions) => {
+                  const latest = versions.at(-1)!
+                  return <option key={latest.series_id} value={latest.series_id}>{commercialContractLabel(latest, selected?.name_ar ?? 'عقد تجاري', allContracts)}</option>
+                })}
+              </Select>
+            </Field>}
             {current ? (
               <>
                 {started && (
-                  <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="هذا الإصدار بدأ سريانه — للاطلاع فقط" right={<RefTag>PD-23</RefTag>} className="mb-3">
-                    لا يُعدَّل عقد بدأ سريانه في مكانه؛ أي تغيير يُنشأ كإصدار جديد للعقد بتاريخ سريان جديد، فتبقى فاتورة الشهر الماضي مفسَّرة بالإصدار الذي كان سارياً حينها.
+                  <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="بدأ سريان هذا الإصدار" right={<RefTag>PD-23</RefTag>} className="mb-3">
+                    الشروط والتواريخ مقفلة بعد بدء السريان. يمكن تعديل رقم العقد، أما الشروط فتتغير بإصدار جديد حتى تبقى الفواتير السابقة مرتبطة بما سَرَى وقتها.
                   </Callout>
                 )}
                 <div className="grid grid-cols-4 gap-3">
-                  <Stat label="رقم العقد" value={<Code>{current.code}</Code>} />
+                  <Stat label="رقم العقد" value={current.contract_number ? <Code>{current.contract_number}</Code> : <span className="text-slate-500">غير محدد</span>} />
                   <Stat label="ساري من" value={<Code>{fmtDate(current.valid_from)}</Code>} />
                   <Stat
                     label="ينتهي في"
@@ -797,22 +822,22 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر تحميل سلسلة الإصدارات">
                 {contractsQuery.error.messageAr || contractsQuery.error.messageEn}
               </Callout>
-            ) : chain.length === 0 ? (
+            ) : allContracts.length === 0 ? (
               <EmptyState title="لا توجد إصدارات" hint={contractsQuery.isPending ? 'جارٍ التحميل…' : undefined} />
             ) : (
-              <Timeline
-                items={chain.map((version, idx) => ({
-                  time: `${fmtDate(version.valid_from)} → ${version.valid_to ? fmtDate(version.valid_to) : 'ساري'}`,
-                  title: <span>إصدار <span className="num">{idx + 1}</span></span>,
-                  body: (
-                    <span>
-                      {version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'الإصدار الأول تحت هذا الرمز'}
-                      {' · '}وجه الشهر الخاص: {SPECIAL_MONTH_BILLING_FACE_LABEL_AR[version.special_month_billing_face]}
-                    </span>
-                  ),
-                  tone: (version.id === current?.id ? 'blue' : 'slate') as 'blue' | 'slate',
-                }))}
-              />
+              <div className="space-y-3">
+                {contractChains.map((versions) => (
+                  <div key={versions[0]!.series_id}>
+                    <div className="font-semibold text-xs mb-1">{commercialContractLabel(versions.at(-1)!, selected?.name_ar ?? 'عقد تجاري', allContracts)}</div>
+                    <Timeline items={versions.map((version, idx) => ({
+                      time: `${fmtDate(version.valid_from)} → ${version.valid_to ? fmtDate(version.valid_to) : 'ساري'}`,
+                      title: <span>إصدار <span className="num">{idx + 1}</span></span>,
+                      body: <span>{version.supersedes_commercial_contract_id ? 'يلي الإصدار السابق' : 'بداية مجموعة العقد'}{' · '}وجه الشهر الخاص: {SPECIAL_MONTH_BILLING_FACE_LABEL_AR[version.special_month_billing_face]}</span>,
+                      tone: (version.id === current?.id ? 'blue' : 'slate') as 'blue' | 'slate',
+                    }))} />
+                  </div>
+                ))}
+              </div>
             )}
           </Card>
 
@@ -1025,11 +1050,11 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <Callout tone="blue" title="الإصدار الأول للعقد" right={<RefTag>FR-BIL-4</RefTag>} className="mb-3">
-          العقد يبدأ سريانه في تاريخ البداية: إن كان التاريخ قد حلّ يصبح العقد سارياً ومقفلاً فوراً، وأي تغيير لاحق يكون بإصدار جديد للعقد؛ وإن كان في المستقبل يبقى قابلاً للتعديل في مكانه حتى يحلّ.
+          رقم العقد اختياري ويمكن تعديله لاحقاً. تبدأ الشروط والتواريخ من تاريخ السريان، وأي تغيير عليها بعد ذلك يكون بإصدار جديد يحافظ على سجل الفواتير السابقة.
         </Callout>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="رقم العقد" required error={createError?.path === 'code' ? createError.message : undefined}>
-            <Input data-testid={TESTIDS.a1.contractCode} value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="CNT-2026-052" />
+          <Field label="رقم العقد (اختياري)">
+            <Input data-testid={TESTIDS.a1.contractCode} value={createCode} onChange={(e) => setCreateCode(e.target.value)} placeholder="رقم العقد إن وجد" />
           </Field>
           <Field
             label="ساري من تاريخ"
@@ -1038,7 +1063,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           >
             <Input data-testid={TESTIDS.a1.contractValidFrom} type="date" numeric value={createForm.validFrom} onChange={(e) => setCreateForm({ ...createForm, validFrom: e.target.value })} />
           </Field>
-          {createError && createError.path !== 'code' && createError.path !== 'valid_from' && (
+          {createError && createError.path !== 'valid_from' && (
             <div className="col-span-2 text-[11px] text-red-600">{createError.message}</div>
           )}
           <ContractTermsFields form={createForm} setForm={setCreateForm} priceLists={firstContractPriceLists} invoiceTemplateName={invoiceTemplateName} />
@@ -1048,8 +1073,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       {/* ── in-place edit, while valid_from is still in the future ────────── */}
       <Modal
         open={editOpen} onClose={() => setEditOpen(false)}
-        title={`تعديل العقد — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
-        refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
+        title={`${started ? 'تعديل رقم العقد' : 'تعديل العقد'} — ${selected?.name_ar ?? ''}`} icon={<Pencil className="w-4 h-4" />}
+        refId={current ? commercialContractLabel(current, selected?.name_ar ?? '') : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditOpen(false)}>إلغاء</Button>
@@ -1059,14 +1084,24 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       >
         {editForm && (
           <div className="grid grid-cols-2 gap-3">
-            <Field
-              label="ساري من تاريخ"
-              required
-              error={updateContract.isError ? (updateContract.error.messageAr || updateContract.error.messageEn) : editError}
-            >
-              <Input type="date" numeric value={editForm.validFrom} onChange={(e) => setEditForm({ ...editForm, validFrom: e.target.value })} />
+            {started && updateContract.isError && (
+              <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ رقم العقد" className="col-span-2">
+                {updateContract.error.messageAr || updateContract.error.messageEn}
+              </Callout>
+            )}
+            <Field label="رقم العقد (اختياري)">
+              <Input data-testid={TESTIDS.a1.contractCode} value={editForm.contractNumber} onChange={(e) => setEditForm({ ...editForm, contractNumber: e.target.value })} placeholder="رقم العقد إن وجد" />
             </Field>
-            <ContractTermsFields form={editForm} setForm={setEditForm} priceLists={priceLists} invoiceTemplateName={invoiceTemplateName} />
+            {!started && <>
+              <Field
+                label="ساري من تاريخ"
+                required
+                error={updateContract.isError ? (updateContract.error.messageAr || updateContract.error.messageEn) : editError}
+              >
+                <Input type="date" numeric value={editForm.validFrom} onChange={(e) => setEditForm({ ...editForm, validFrom: e.target.value })} />
+              </Field>
+              <ContractTermsFields form={editForm} setForm={setEditForm} priceLists={priceLists} invoiceTemplateName={invoiceTemplateName} />
+            </>}
           </div>
         )}
       </Modal>
@@ -1076,7 +1111,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         open={successorOpen} onClose={() => setSuccessorOpen(false)}
         data-testid={TESTIDS.a1.successorDialog}
         title={`إصدار جديد للعقد — ${selected?.name_ar ?? ''}`} icon={<GitBranch className="w-4 h-4" />}
-        refId={current ? `${current.code} · ${fmtDate(current.valid_from)}` : undefined} width="max-w-3xl"
+        refId={current ? commercialContractLabel(current, selected?.name_ar ?? '') : undefined} width="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setSuccessorOpen(false)}>إلغاء</Button>
@@ -1087,9 +1122,12 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         {successorForm && (
           <>
             <Callout tone="blue" title="الإصدار الجديد يُغلق الإصدار الحالي ويفتح التالي في اليوم نفسه" right={<RefTag>PD-23</RefTag>}>
-              المدى نصف مفتوح: الإصدار السابق يُغلق في تاريخ السريان نفسه الذي يفتح فيه الإصدار الجديد، فلا يوجد يوم واحد يسري فيه إصداران ولا يوم لا يسري فيه أيّهما. الرمز والعميل لا يُعادان في الطلب — الإصدار الجديد هو العقد نفسه تحت الرمز نفسه.
+              المدى نصف مفتوح: الإصدار السابق يُغلق في تاريخ السريان نفسه الذي يفتح فيه الإصدار الجديد، فلا يوجد يوم واحد يسري فيه إصداران ولا يوم لا يسري فيه أيّهما. رقم العقد اختياري ويمكن تعديله، بينما يبقى الإصدار ضمن مجموعة العقد نفسها.
             </Callout>
             <div className="grid grid-cols-2 gap-3">
+              <Field label="رقم العقد (اختياري)">
+                <Input data-testid={TESTIDS.a1.contractCode} value={successorForm.contractNumber} onChange={(e) => setSuccessorForm({ ...successorForm, contractNumber: e.target.value })} placeholder="رقم العقد إن وجد" />
+              </Field>
               <Field
                 label="ساري اعتباراً من"
                 required

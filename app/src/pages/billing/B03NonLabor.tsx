@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Boxes, Pencil, Plus, ReceiptText } from 'lucide-react'
 import { useMe } from '../../api/auth'
 import { useLookup } from '../../api/lookups'
-import { useAllCommercialContracts, useWorkPackages } from '../../api/org'
+import { useAllCommercialContracts, useClients, useWorkPackages } from '../../api/org'
+import { commercialContractLabel } from '../../lib/commercial-contract-label'
 import {
   useCreateNonLaborItem,
   useNonLaborItems,
@@ -92,6 +93,8 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const asOf = period ? `${period}-01` : businessToday()
   const contractsQuery = useAllCommercialContracts({ as_of: asOf, page: 1, limit: 50 })
   const contracts = contractsQuery.data?.rows ?? []
+  const clientsQuery = useClients({ page: 1, limit: 500 })
+  const clientNames = new Map((clientsQuery.data?.rows ?? []).map((row) => [row.id, row.name_ar]))
   const selectedContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
   const controlContractId = contractChoice === null ? contracts[0]?.id ?? '' : contractChoice
 
@@ -256,7 +259,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           <Control label="العقد">
             <ControlSelect value={controlContractId} onChange={(event) => setContractChoice(event.target.value)}>
               <option value="">اختر عقداً</option>
-              {contracts.map((contract) => <option key={contract.id} value={contract.id}>{contract.code}</option>)}
+              {contracts.map((contract) => <option key={contract.id} value={contract.id}>{commercialContractLabel(contract, clientNames.get(contract.client_id) ?? 'عقد تجاري', contracts)}</option>)}
             </ControlSelect>
           </Control>
           <Control label="الفترة"><MonthPicker value={period} onChange={setPeriod} /></Control>

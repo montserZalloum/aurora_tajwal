@@ -216,8 +216,8 @@ export function useClients(
 }
 
 /**
- * `GET /clients/{id}/commercial-contracts` — the WHOLE chain of every code the client
- * has, ordered by `(code, valid_from)`. `asOf` is deliberately optional and left unset by
+ * `GET /clients/{id}/commercial-contracts` — the WHOLE chain of every contract series the client
+ * has, ordered by series and date. `asOf` is deliberately optional and left unset by
  * A-1: a timeline built from an as-of query is a timeline with one entry in it.
  */
 export function useCommercialContracts(
@@ -270,8 +270,8 @@ export function useAllCommercialContracts(
 
 /**
  * The same read for SEVERAL clients at once (A-3): a work package row carries
- * `commercial_contract_id` and nothing else about the contract, and the code a billing
- * clerk matches against the client's paperwork lives on the contract. The root
+ * `commercial_contract_id` and nothing else about the contract, and the optional label a
+ * billing clerk matches against the client's paperwork lives on the contract. The root
  * `GET /commercial-contracts` serves cross-client billing pickers; this A-3 fan-out keeps
  * each work-package row's chain scoped to its client and makes one request per client.
  */
@@ -421,8 +421,8 @@ export function useUpdateCommercialContract(): UseMutationResult<
 /**
  * `POST /commercial-contracts/{id}/successor` — the changed fields plus `effective_from`,
  * which closes the predecessor and opens the successor in one transaction. `client_id`
- * and `code` are absent from the payload by design: a successor is the same contract
- * under the same code, and the exclusion constraint keys on the pair.
+ * is absent from the payload by design: a successor inherits its contract series, while
+ * the optional contract number remains an editable label.
  */
 export function useCreateContractSuccessor(): UseMutationResult<
   ContractSuccession,

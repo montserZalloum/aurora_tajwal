@@ -152,6 +152,7 @@ async function insertPriceListVersion(options: {
   id: string
   legalEntityId: string
   commercialContractId: string
+  seriesId?: string
   code: string
   validFrom: string
   validTo?: string | null
@@ -159,8 +160,8 @@ async function insertPriceListVersion(options: {
 }): Promise<void> {
   await ownerPool().query(
     `INSERT INTO price_list
-       (id, legal_entity_id, commercial_contract_id, code, valid_from, valid_to, status, created_by)
-     VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, 'p7-t05-line-pricer')`,
+       (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, valid_to, status, created_by)
+     VALUES ($1, $8, $2, $3, $4, $5::date, $6::date, $7, 'p7-t05-line-pricer')`,
     [
       options.id,
       options.legalEntityId,
@@ -169,6 +170,7 @@ async function insertPriceListVersion(options: {
       options.validFrom,
       options.validTo ?? null,
       options.status ?? 'active',
+      options.seriesId ?? options.code,
     ],
   )
 }
@@ -374,13 +376,13 @@ describe('P7-T05 · billing line pricer delta', () => {
   it('resolves the contract pointer through the dated list lineage', async () => {
     const subject = await seedEngineSubject({ n: 36 })
     const versionOneId = subject.lookups.priceListId
-    const code = (
-      await ownerPool().query<{ code: string }>(
-        'SELECT code FROM price_list WHERE id = $1',
+    const seriesId = (
+      await ownerPool().query<{ series_id: string }>(
+        'SELECT series_id FROM price_list WHERE id = $1',
         [versionOneId],
       )
-    ).rows[0]?.code
-    if (!code) throw new Error('line-pricer fixture did not find the contract list code')
+    ).rows[0]?.series_id
+    if (!seriesId) throw new Error('line-pricer fixture did not find the contract list series')
 
     await ownerPool().query(
       `UPDATE price_list
@@ -393,7 +395,8 @@ describe('P7-T05 · billing line pricer delta', () => {
       id: versionTwoId,
       legalEntityId: subject.org.legalEntityId,
       commercialContractId: subject.org.commercialContractId,
-      code,
+      code: 'قائمة سنوية',
+      seriesId,
       validFrom: '2026-07-15',
     })
     await insertPriceListItem({
@@ -466,17 +469,18 @@ describe('P7-T05 · billing line pricer delta', () => {
     const subject = await seedEngineSubject({ n: 38 })
     const versionOneId = subject.lookups.priceListId
     const code = (
-      await ownerPool().query<{ code: string }>('SELECT code FROM price_list WHERE id = $1', [
+      await ownerPool().query<{ series_id: string }>('SELECT series_id FROM price_list WHERE id = $1', [
         versionOneId,
       ])
-    ).rows[0]?.code
-    if (!code) throw new Error('line-pricer fixture did not find the ambiguous list code')
+    ).rows[0]?.series_id
+    if (!code) throw new Error('line-pricer fixture did not find the ambiguous list series')
     const versionTwoId = 'PL-P7T05-LINE-38-V2'
     await insertPriceListVersion({
       id: versionTwoId,
       legalEntityId: subject.org.legalEntityId,
       commercialContractId: subject.org.commercialContractId,
       code,
+      seriesId: code,
       validFrom: '2026-07-01',
     })
 

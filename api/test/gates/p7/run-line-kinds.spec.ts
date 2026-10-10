@@ -494,12 +494,12 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
 
   it('uses the first-day lump version when a successor starts mid-month', async () => {
     const subject = await seedEngineSubject({ n: 125, billingReady: false })
-    const { rows: source } = await ownerPool().query<{ code: string }>(
-      'SELECT code FROM price_list WHERE id = $1',
+    const { rows: source } = await ownerPool().query<{ series_id: string }>(
+      'SELECT series_id FROM price_list WHERE id = $1',
       [subject.lookups.priceListId],
     )
-    const code = source[0]?.code
-    if (!code) throw new Error('run-line-kinds: missing mid-month source code')
+    const seriesId = source[0]?.series_id
+    if (!seriesId) throw new Error('run-line-kinds: missing mid-month source series')
     await priceItem({
       id: 'PLIT-P7T09-MIDMONTH-SOURCE',
       priceListId: subject.lookups.priceListId,
@@ -516,9 +516,9 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
     )
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ($1, $2, $3, $4, $5::date, 'active', 'p7-t09')`,
-      [successorId, subject.org.legalEntityId, subject.org.commercialContractId, code, `${PERIOD}-15`],
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ($1, $2, $3, $4, 'قائمة شهرية', $5::date, 'active', 'p7-t09')`,
+      [successorId, subject.lookups.priceListId, subject.org.legalEntityId, subject.org.commercialContractId, `${PERIOD}-15`],
     )
     await priceItem({
       id: 'PLIT-P7T09-MIDMONTH-SUCCESSOR',
@@ -686,19 +686,19 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
 
   it('prices a lump sum from the in-force version of the selected price-list lineage', async () => {
     const subject = await seedEngineSubject({ n: 104 })
-    const { rows: source } = await ownerPool().query<{ code: string }>(
-      'SELECT code FROM price_list WHERE id = $1',
+    const { rows: source } = await ownerPool().query<{ series_id: string }>(
+      'SELECT series_id FROM price_list WHERE id = $1',
       [subject.lookups.priceListId],
     )
-    const code = source[0]?.code
-    if (!code) throw new Error('run-line-kinds: missing source price-list code')
+    const seriesId = source[0]?.series_id
+    if (!seriesId) throw new Error('run-line-kinds: missing source series')
     await ownerPool().query('UPDATE price_list SET valid_to = $2::date WHERE id = $1', [subject.lookups.priceListId, `${PERIOD}-01`])
     const successorId = 'PRCE-P7T09-SUCCESSOR'
     await ownerPool().query(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status, created_by)
-       VALUES ($1, $2, $3, $4, $5::date, 'active', 'p7-t09')`,
-      [successorId, subject.org.legalEntityId, subject.org.commercialContractId, code, `${PERIOD}-01`],
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status, created_by)
+       VALUES ($1, $2, $3, $4, 'قائمة شهرية', $5::date, 'active', 'p7-t09')`,
+      [successorId, seriesId, subject.org.legalEntityId, subject.org.commercialContractId, `${PERIOD}-01`],
     )
     await priceItem({
       id: 'PLIT-P7T09-MONTH',
@@ -728,11 +728,11 @@ describe('P7-T09 · billing run line kinds and re-run safety', () => {
   it('prices a successor lump sum from its inherited predecessor list', async () => {
     const subject = await seedEngineSubject({ n: 126 })
     const inheritedListId = subject.lookups.priceListId
-    const { rows: source } = await ownerPool().query<{ code: string }>(
-      'SELECT code FROM price_list WHERE id = $1',
+    const { rows: source } = await ownerPool().query<{ series_id: string }>(
+      'SELECT series_id FROM price_list WHERE id = $1',
       [inheritedListId],
     )
-    if (!source[0]?.code) throw new Error('run-line-kinds: missing inherited price-list code')
+    if (!source[0]?.series_id) throw new Error('run-line-kinds: missing inherited price-list series')
     await priceItem({
       id: 'PLIT-P7T09-SUCCESSOR-MONTH',
       priceListId: inheritedListId,

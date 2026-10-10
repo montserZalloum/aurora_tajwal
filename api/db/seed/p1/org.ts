@@ -122,10 +122,10 @@ async function seedClients(): Promise<void> {
 
     await pool.query(
       `INSERT INTO commercial_contract
-         (id, legal_entity_id, client_id, code, valid_from, valid_to,
+         (id, legal_entity_id, client_id, series_id, contract_number, valid_from, valid_to,
           special_month_billing_face, billable_default,
           status, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4::date, $5::date, $6, $7, $8, $9)
+       VALUES ($1, default_legal_entity_id(), $2, $1, $3, $4::date, $5::date, $6, $7, $8, $9)
        ON CONFLICT DO NOTHING`,
       [
         commercialContractId(client.contractNo),

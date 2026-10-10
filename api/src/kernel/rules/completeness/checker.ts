@@ -247,10 +247,10 @@ async function missingPriceListFindings(
                 WHEN billing_job_title.is_billing_title THEN ec.job_title_id
                 ELSE NULL
               END IS NOT NULL
-     ), contract_lineage_codes AS (
+     ), contract_lineage_series AS (
        -- A pointer may name a list owned by this contract or any predecessor in its chain.
        SELECT cc.id AS commercial_contract_id,
-              pointer.commercial_contract_id AS lineage_owner_id, pointer.code
+              pointer.commercial_contract_id AS lineage_owner_id, pointer.series_id
          FROM commercial_contract cc
          JOIN scoped_contracts scoped ON scoped.commercial_contract_id = cc.id
          JOIN price_list pointer
@@ -260,8 +260,8 @@ async function missingPriceListFindings(
         WHERE cc.price_list_id IS NOT NULL
        UNION
        -- rate-resolver.ts:190-232 — with no contract pointer, use the one active
-       -- contract lineage whose code is not claimed by a department override.
-       SELECT cc.id AS commercial_contract_id, cc.id AS lineage_owner_id, available.code
+       -- contract series not claimed by a department override.
+       SELECT cc.id AS commercial_contract_id, cc.id AS lineage_owner_id, available.series_id
          FROM commercial_contract cc
          JOIN scoped_contracts scoped ON scoped.commercial_contract_id = cc.id
          JOIN price_list available
@@ -279,22 +279,22 @@ async function missingPriceListFindings(
                AND department_pointer.legal_entity_id = cc.legal_entity_id
                AND ${priceListOwnerInContractChainSql('cc.id', 'cc.legal_entity_id', 'department_pointer.commercial_contract_id')}
              WHERE d.legal_entity_id = cc.legal_entity_id
-               AND department_pointer.code = available.code
+               AND department_pointer.series_id = available.series_id
           )
      ), current_contract_lists AS (
        -- rate-resolver.ts:123-152 — use a list only when its dated lineage has one version.
        SELECT lineage.commercial_contract_id, lineage.lineage_owner_id,
-              lineage.code, min(pl.id) AS price_list_id
-         FROM contract_lineage_codes lineage
+              lineage.series_id, min(pl.id) AS price_list_id
+         FROM contract_lineage_series lineage
          JOIN commercial_contract cc ON cc.id = lineage.commercial_contract_id
          JOIN price_list pl
            ON pl.legal_entity_id = cc.legal_entity_id
           AND pl.commercial_contract_id = lineage.lineage_owner_id
-          AND pl.code = lineage.code
+          AND pl.series_id = lineage.series_id
           AND pl.status <> 'draft'
           AND pl.valid_from <= $2::date
           AND (pl.valid_to IS NULL OR $2::date < pl.valid_to)
-        GROUP BY lineage.commercial_contract_id, lineage.lineage_owner_id, lineage.code
+        GROUP BY lineage.commercial_contract_id, lineage.lineage_owner_id, lineage.series_id
        HAVING count(*) = 1
      ), department_override_lists AS (
        -- rate-resolver.ts:154-172,293-301 — validate the department pointer's lineage,
@@ -312,11 +312,11 @@ async function missingPriceListFindings(
          JOIN price_list current_override
            ON current_override.legal_entity_id = cell.legal_entity_id
           AND current_override.commercial_contract_id = pointer.commercial_contract_id
-          AND current_override.code = pointer.code
+          AND current_override.series_id = pointer.series_id
           AND current_override.status <> 'draft'
           AND current_override.valid_from <= $2::date
           AND (current_override.valid_to IS NULL OR $2::date < current_override.valid_to)
-        GROUP BY cell.employment_contract_id, pointer.commercial_contract_id, pointer.code
+        GROUP BY cell.employment_contract_id, pointer.commercial_contract_id, pointer.series_id
        HAVING count(*) = 1
      ), classes AS (
        SELECT cell.*, class.hour_class

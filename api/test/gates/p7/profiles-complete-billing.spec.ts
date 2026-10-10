@@ -206,7 +206,7 @@ describe('phase-7 gate · the seeded contracts pass the billing completeness ass
              FROM price_list pl
             WHERE pl.legal_entity_id = cc.legal_entity_id
               AND pl.commercial_contract_id = cc.id
-              AND pl.code = pointer.code
+              AND pl.series_id = pointer.series_id
               AND pl.status <> 'draft'
               AND pl.valid_from <= $1::date
               AND (pl.valid_to IS NULL OR $1::date < pl.valid_to)
@@ -305,10 +305,11 @@ describe('phase-7 gate · the seeded contracts pass the billing completeness ass
 
     const { rows: overrideListRows } = await ownerPool().query<{ id: string }>(
       `INSERT INTO price_list
-         (id, legal_entity_id, commercial_contract_id, code, valid_from, status)
+         (id, series_id, legal_entity_id, commercial_contract_id, name_ar, valid_from, status)
        VALUES (
          md5('p7-t17-department:' || $1 || ':' || $2),
-         $3, $1, 'p7-t17-department-' || $2, DATE '2026-01-01', 'active'
+         md5('p7-t17-department:' || $1 || ':' || $2), $3, $1,
+         'قائمة القسم ' || $2, DATE '2026-01-01', 'active'
        )
        RETURNING id`,
       [overrideOnly.commercial_contract_id, overrideOnly.department_id, overrideOnly.legal_entity_id],

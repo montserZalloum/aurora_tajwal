@@ -48,12 +48,13 @@ import { PgPriceListService } from './price-list.service.js'
  * Nothing here is a lookup list. All five entities are DATED, in one of the two
  * conventions 0101 puts side by side, both half-open `[from, to)`:
  *
- *   **commercial_contract versions by SUCCESSOR ROWS.** A renewal or an effective-dated
- *   change is a new row with the same code, linked by
+ *   **commercial_contract versions by SERIES.** A renewal or an effective-dated change
+ *   is a new row in the same `series_id`, linked by
  *   `supersedes_commercial_contract_id` — never an edit, because the July invoice must
  *   still be explicable by the contract version that was live in July, and A-1's version
- *   timeline is a walk down that chain. So `update()` is refused once `valid_from` has
- *   passed, and `createSuccessor()` returns BOTH rows (`ContractSuccession`).
+ *   timeline is a walk down that chain. Once `valid_from` has passed, `update()` may
+ *   change only the optional contract-number label; dated terms use `createSuccessor()`,
+ *   which returns BOTH rows (`ContractSuccession`).
  *
  *   **department is dated in place**, `opened_on`/`closed_on`. `close()` sets `closed_on`
  *   and KEEPS the row, with every reference that ever pointed at it still resolving;
@@ -188,7 +189,7 @@ export interface CommercialContractService {
   }>
   get(id: string, legalEntityId?: string): Promise<CommercialContractRow>
   /**
-   * A-1's version timeline: every row sharing this row's `(client_id, code)`, oldest
+   * A-1's version timeline: every row sharing this row's `series_id`, oldest
    * first, walked through `supersedes_commercial_contract_id`.
    */
   versions(id: string, legalEntityId?: string): Promise<CommercialContractRow[]>
@@ -199,11 +200,9 @@ export interface CommercialContractService {
   }>
   create(input: CreateCommercialContractInput, ctx: WriteContext): Promise<CommercialContractRow>
   /**
-   * In-place `PUT`, legal ONLY while `valid_from` is still in the future. A contract
-   * that has STARTED is amended by `createSuccessor`, never edited, and the attempt is
-   * refused with a 409 (`org-crud-dated.spec.ts`). The service owns that clock; the
-   * schema owns the shape. The error code lands with P1-T03 — phase 0 shipped only the
-   * rule-engine halts in `DOMAIN_ERROR_CODES`.
+   * In-place `PUT` may change terms only while `valid_from` is in the future. Once a
+   * contract has started, only its optional contract-number label may change; dated terms
+   * use `createSuccessor`. The service owns that clock; the schema owns the shape.
    */
   update(
     id: string,
@@ -212,8 +211,8 @@ export interface CommercialContractService {
   ): Promise<CommercialContractRow>
   /**
    * Closes the predecessor at `effective_from` and opens the successor on it, in one
-   * transaction. 0101's `EXCLUDE USING gist` on (client_id, code, daterange) is the
-   * backstop: a successor that would overlap is a 409 naming the row it collides with,
+   * transaction. The `EXCLUDE USING gist` on (series_id, daterange) is the backstop: a
+   * successor that would overlap is a 409 naming the row it collides with,
    * not a second live version of one contract.
    */
   createSuccessor(
@@ -332,8 +331,8 @@ export type PriceListAcceptanceInput = {
   items: readonly PriceListAcceptanceItem[]
   /** Required only when an acceptance creates a contract's first list. */
   commercial_contract_id?: string
-  /** The lineage code for a first list; existing versions keep the source code. */
-  code?: string
+  /** Existing series for a first list when the accepted quotation is tied to one. */
+  series_id?: string
 }
 
 export interface PriceListService {
@@ -361,8 +360,7 @@ export interface PriceListService {
   /**
    * The only way to change an active list. The clone opens as a `draft` carrying the
    * requested `valid_from` and `cloned_from_id`, with every item copied; the source is
-   * superseded when the clone activates. `code` is optional because a clone normally
-   * keeps the code it came from — `(code, valid_from)` is what tells two versions apart.
+   * superseded when the clone activates. The clone keeps the source `series_id` and name.
    */
   clone(id: string, input: ClonePriceListInput, ctx: WriteContext): Promise<PriceListRow>
   /** Clone a dated source (or create the first version) and apply quotation rows. */
