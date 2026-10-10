@@ -104,7 +104,6 @@ const T1 = '01GRADE0000000000TRAING1'
 /** `JobTitleRow` — `jobTitleRowSchema`, as `PgJobTitleService.list()` maps it. */
 type ApiJobTitleRow = {
   id: string
-  code: string
   name_ar: string
   name_en: string | null
   is_billing_title: boolean
@@ -144,7 +143,6 @@ type ApiRateRow = {
 
 const mechanic: ApiJobTitleRow = {
   id: MECH,
-  code: 'MECH',
   name_ar: 'فني ميكانيك',
   name_en: 'Mechanic',
   is_billing_title: true,
@@ -158,7 +156,6 @@ const mechanic: ApiJobTitleRow = {
 
 const scaffolder: ApiJobTitleRow = {
   id: SCAF,
-  code: 'SCAF',
   name_ar: 'فني سقالات',
   name_en: 'Scaffolder',
   is_billing_title: true,
@@ -174,7 +171,6 @@ const scaffolder: ApiJobTitleRow = {
  */
 const packingTraining: ApiJobTitleRow = {
   id: TRAIN,
-  code: 'TRN-PACK',
   name_ar: 'تدريب التعبئة',
   name_en: null,
   is_billing_title: false,
@@ -186,7 +182,6 @@ const packingTraining: ApiJobTitleRow = {
 /** Nobody holds it today, which is exactly when a title becomes archivable. */
 const storekeeper: ApiJobTitleRow = {
   id: STORE,
-  code: 'STORE',
   name_ar: 'أمين مستودع',
   name_en: 'Storekeeper',
   is_billing_title: false,
@@ -491,17 +486,15 @@ function pageText(): string {
 }
 
 /**
- * A title's row, located by its CODE. Not by its name: three of the four fixture names
- * also exist in the prototype's `JOB_TITLES`, and a test that finds «فني ميكانيك» has
- * learned nothing about where the row came from. The codes are the server's.
+ * A title's row, located by its displayed Arabic name.
  */
-function titleRow(code: string): HTMLElement {
+function titleRow(name: string): HTMLElement {
   const row = screen
     .getAllByRole('row')
-    .find((candidate) => (candidate.textContent ?? '').includes(code))
+    .find((candidate) => (candidate.textContent ?? '').includes(name))
   if (!row) {
     throw new Error(
-      `A-5 shows no row for «${code}» — the catalogue is not reading GET /api/job-titles`,
+      `A-5 shows no row for «${name}» — the catalogue is not reading GET /api/job-titles`,
     )
   }
   return row
@@ -552,13 +545,13 @@ function openTable() {
  * matrix that never asks for the selected title's own grades is showing somebody
  * else's scale.
  */
-async function selectTitle(code: string, id: string) {
+async function selectTitle(name: string, id: string) {
   openTable()
-  fireEvent.click(titleRow(code))
+  fireEvent.click(titleRow(name))
   await waitFor(() =>
     expect(
       callsTo('GET', new RegExp(`^/api/job-titles/${id}/(grades|rates)`)).length,
-      `selecting «${code}» sent no request for its own grades or rates — the matrix is ` +
+      `selecting «${name}» sent no request for its own grades or rates — the matrix is ` +
         'still projecting a global scale rather than reading the title it was told to show',
     ).toBeGreaterThan(0),
   )
@@ -657,12 +650,12 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
       ).toBeGreaterThan(0),
     )
 
-    const row = await waitFor(() => titleRow('MECH'))
+    const row = await waitFor(() => titleRow('فني ميكانيك'))
     expect(within(row).getByText('فني ميكانيك')).toBeTruthy()
     // `is_billing_title` is FR-BIL-1: what the client is billed for is not always what
     // the man is called, and A-4's price lists offer only the billing titles. The flag
     // is the server's, per row — «تدريب التعبئة» is not billed for and says so.
-    expect(within(titleRow('TRN-PACK')).getByText(/داخلي|غير فوتري/)).toBeTruthy()
+    expect(within(titleRow('تدريب التعبئة')).getByText(/داخلي|غير فوتري/)).toBeTruthy()
     expect(within(row).getByText(/فوتري/)).toBeTruthy()
   })
 
@@ -670,7 +663,7 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
     serveCatalogue()
     mount()
 
-    const row = await waitFor(() => titleRow('MECH'))
+    const row = await waitFor(() => titleRow('فني ميكانيك'))
     // spec §4: "headcount per title computed from live contracts". The prototype counts
     // `EMPLOYEES.filter(e => e.jobCode === code)` over a 240-row fixture that has no
     // relationship to the contracts in the database — a number that looks like a
@@ -679,14 +672,14 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
     expect(within(row).getByText('34')).toBeTruthy()
     // Zero is the interesting one: it is what makes a title archivable, and it is the
     // value a page-side `?? 0` fallback also produces, so it has to be the server's.
-    expect(within(titleRow('STORE')).getByText('0')).toBeTruthy()
-    expect(within(titleRow('SCAF')).getByText('12')).toBeTruthy()
+    expect(within(titleRow('أمين مستودع')).getByText('0')).toBeTruthy()
+    expect(within(titleRow('فني سقالات')).getByText('12')).toBeTruthy()
   })
 
   it('states the row count the server declared, not the number of rows it drew', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
+    await waitFor(() => titleRow('فني ميكانيك'))
 
     // INV-9, and gate.md §2's last row for the page specs («shows total_row_count»).
     // The envelope says 27; four rows are in front of the reader. The two are allowed
@@ -708,17 +701,18 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
   it('sends the search to the server instead of filtering the rows it already holds', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
+    await waitFor(() => titleRow('فني ميكانيك'))
 
     serve('GET', /^\/api\/job-titles\?[^#]*q=/, () => ({ body: listOf([mechanic], 1) }))
 
+    expect(screen.getByPlaceholderText('بحث بالاسم…')).toBeTruthy()
     const [box] = screen.queryAllByPlaceholderText(/بحث/)
     const search = box ?? screen.queryAllByRole('textbox')[0]
     expect(search, 'A-5 has no search control at all').toBeTruthy()
     fireEvent.change(search as HTMLElement, { target: { value: 'ميكانيك' } })
 
-    // `JobTitleListQuery.q` is a server-side filter (`job-title.service.ts`: `code ILIKE
-    // $n OR name_ar ILIKE $n`), and it has to stay one. A client that filters the page
+    // `JobTitleListQuery.q` is a server-side name filter (`job-title.service.ts`: Arabic
+    // or English name), and it has to stay one. A client that filters the page
     // it happens to be holding can only ever search what the last response contained,
     // and it cannot state a count for the rows it never received — which is the
     // previous assertion's failure mode, one filter later.
@@ -729,9 +723,9 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
       ).toBeGreaterThan(0),
     )
     await waitFor(() => {
-      expect(() => titleRow('SCAF'), 'the server’s answer to the search was not rendered').toThrow()
+      expect(() => titleRow('فني سقالات'), 'the server’s answer to the search was not rendered').toThrow()
     })
-    expect(titleRow('MECH')).toBeTruthy()
+    expect(titleRow('فني ميكانيك')).toBeTruthy()
   })
 
   it('keeps nothing of the prototype catalogue when the request fails', async () => {
@@ -774,7 +768,7 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
     serveCatalogue()
     mount()
 
-    const row = await waitFor(() => titleRow('TRN-PACK'))
+    const row = await waitFor(() => titleRow('تدريب التعبئة'))
     // Case A7: سامر and علاء فواز are on «تدريب التعبئة», and the corpus' answer is that
     // a trainee is a person on a title — not a trainee record, not a flag on the person,
     // not a second table. The row therefore sits in the same table as every other title,
@@ -787,7 +781,7 @@ describe('the title catalogue comes from GET /api/job-titles', () => {
       'A-5 has grown a trainee section; «تدريب التعبئة» is a job title like any other',
     ).toHaveLength(0)
 
-    await selectTitle('TRN-PACK', TRAIN)
+    await selectTitle('تدريب التعبئة', TRAIN)
     expect(callsTo('GET', new RegExp(`^/api/job-titles/${TRAIN}/`)).length).toBeGreaterThan(0)
   })
 })
@@ -798,8 +792,8 @@ describe('grades belong to a title, not to a global scale', () => {
   it('loads the selected title’s grades, with each grade’s live headcount', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
 
     await waitFor(() =>
       expect(
@@ -818,7 +812,7 @@ describe('grades belong to a title, not to a global scale', () => {
       .getAllByText(/درجات المسمى/)
       .find((element) => (element.textContent ?? '').includes('فني ميكانيك'))
     expect(gradeCardTitle?.textContent).toContain('فني ميكانيك')
-    expect(gradeCardTitle?.textContent).toContain('MECH')
+    expect(gradeCardTitle?.textContent).not.toContain('MECH')
     await waitFor(() =>
       expect(
         datedRows().some((row) => (row.textContent ?? '').includes('ضغط عالٍ')),
@@ -830,8 +824,8 @@ describe('grades belong to a title, not to a global scale', () => {
   it('builds the matrix from that title’s grades, not from A+ … D', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     openMatrix()
 
     // `GRADES = ['A+', 'A', 'B', 'C', 'D']` is a prototype constant with no table behind
@@ -868,8 +862,8 @@ describe('grades belong to a title, not to a global scale', () => {
       }
     })
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
 
     const fields = fieldsOpenedBy(() => {
       const [add] = screen.queryAllByRole('button', { name: /(إضافة|إنشاء)\s*(ال)?درجة/ })
@@ -904,8 +898,8 @@ describe('the rates matrix reads job_title_grade_rate', () => {
   it('asks for the title’s rates and renders the exact strings the server sent', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     setAsOf('2026-05-01')
     openMatrix()
 
@@ -937,8 +931,8 @@ describe('the rates matrix reads job_title_grade_rate', () => {
   it('gives one mechanic four different rates, one per grade', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     setAsOf('2026-05-01')
     openMatrix()
 
@@ -961,7 +955,7 @@ describe('the rates matrix reads job_title_grade_rate', () => {
     // grade columns, and a matrix that keeps the last title's numbers under the new
     // title's name is worse than one that shows nothing.
     expect(screen.queryAllByText('55.0000')).toHaveLength(0)
-    await selectTitle('SCAF', SCAF)
+    await selectTitle('فني سقالات', SCAF)
     openMatrix()
     await waitFor(() => expect(screen.getAllByText('55.0000').length).toBeGreaterThan(0))
     expect(screen.queryAllByText('48.0000')).toHaveLength(0)
@@ -970,8 +964,8 @@ describe('the rates matrix reads job_title_grade_rate', () => {
   it('shows no rate at all for a grade that has none, rather than a zero', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     setAsOf('2026-05-01')
     openMatrix()
 
@@ -991,8 +985,8 @@ describe('the rates matrix reads job_title_grade_rate', () => {
   it('says on the matrix that these are defaults and the contract’s rate is the one that pays', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     setAsOf('2026-05-01')
     openMatrix()
     await waitFor(() => expect(screen.getAllByText('48.0000').length).toBeGreaterThan(0))
@@ -1018,8 +1012,8 @@ describe('the as-of control chooses which rates the matrix shows', () => {
   it('sends as_of on the rates request when the date changes', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     openMatrix()
 
     setAsOf('2026-04-29')
@@ -1045,8 +1039,8 @@ describe('the as-of control chooses which rates the matrix shows', () => {
   it('shows the rate that was live on the as-of date, not today’s', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     openMatrix()
 
     // Case A8. The memo of 29-4 raised the HP mechanic from 40.0000 to 48.0000 with
@@ -1079,8 +1073,8 @@ describe('the as-of control chooses which rates the matrix shows', () => {
   it('renders a closed rate and its successor as two dated rows, one of them current', async () => {
     serveCatalogue()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
 
     // The history — `GET /rates` with no `as_of`, the service's own behaviour — is where
     // the pair is visible at once, and the pair IS the assertion: a rate change that
@@ -1119,8 +1113,8 @@ describe('a new rate is a succession, never an edit', () => {
     serveCatalogue()
     serveRateSuccession()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     openMatrix()
 
     submitRate({ gradeId: G1, from: '2026-07-01', amount: '52.5000' })
@@ -1165,8 +1159,8 @@ describe('a new rate is a succession, never an edit', () => {
     serveCatalogue()
     serveRateSuccession()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     openMatrix()
     setAsOf('2026-05-01')
     await waitFor(() => expect(screen.getAllByText('48.0000').length).toBeGreaterThan(0))
@@ -1203,8 +1197,8 @@ describe('a new rate is a succession, never an edit', () => {
     serveCatalogue()
     serve('POST', /^\/api\/job-titles\/([^/?]+)\/rates$/, { status: 409, body: DATED_ROW_STARTED })
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     openMatrix()
     setAsOf('2026-05-01')
     await waitFor(() => expect(screen.getAllByText('48.0000').length).toBeGreaterThan(0))
@@ -1238,7 +1232,6 @@ describe('creating and renaming a title', () => {
       return {
         body: {
           id: '01JOBTITLE00000000000NEW1',
-          code: input.code ?? '',
           name_ar: input.name_ar ?? '',
           name_en: input.name_en ?? null,
           is_billing_title: input.is_billing_title ?? false,
@@ -1249,16 +1242,16 @@ describe('creating and renaming a title', () => {
       }
     })
     mount()
-    await waitFor(() => titleRow('MECH'))
+    await waitFor(() => titleRow('فني ميكانيك'))
 
-    // Every text field the dialogue opened gets the Arabic name, and the first of them
-    // (the prototype's «رمز المسمى») gets the code, so the assertions below are about
-    // the SHAPE of what went out rather than about which box is where.
+    // The code field no longer exists; the form collects the title name and optional
+    // English name only.
     const fields = fieldsOpenedBy(() =>
       fireEvent.click(screen.getByRole('button', { name: /إضافة مسمى/ })),
     )
-    for (const field of fields) fireEvent.change(field, { target: { value: 'فني تبريد وتكييف' } })
-    if (fields[0]) fireEvent.change(fields[0], { target: { value: 'HVAC' } })
+    expect(screen.queryAllByLabelText(/رمز المسمى/)).toHaveLength(0)
+    if (fields[0]) fireEvent.change(fields[0], { target: { value: 'فني تبريد وتكييف' } })
+    if (fields[1]) fireEvent.change(fields[1], { target: { value: 'HVAC' } })
     const [save] = screen.queryAllByRole('button', { name: /حفظ|تأكيد/ })
     if (save) fireEvent.click(save)
 
@@ -1270,7 +1263,7 @@ describe('creating and renaming a title', () => {
 
     const body = bodyOf(post)
     expect(String(post?.init.body ?? '')).toContain('فني تبريد وتكييف')
-    expect(Object.keys(body)).toContain('code')
+    expect(Object.keys(body)).not.toContain('code')
     expect(Object.keys(body)).toContain('name_ar')
     expect(Object.keys(body)).toContain('is_billing_title')
 
@@ -1297,8 +1290,8 @@ describe('creating and renaming a title', () => {
       return { body: { ...mechanic, ...input } }
     })
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
 
     const fields = fieldsOpenedBy(() => {
       const [edit] = screen.queryAllByRole('button', { name: /(تعديل|تحرير)\s*(ال)?مسمى/ })
@@ -1385,8 +1378,8 @@ describe('archive and unarchive a title or a grade', () => {
     serveCatalogue()
     serveLifecycle()
     mount()
-    await waitFor(() => titleRow('STORE'))
-    await selectTitle('STORE', STORE)
+    await waitFor(() => titleRow('أمين مستودع'))
+    await selectTitle('أمين مستودع', STORE)
 
     const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
     expect(archive, 'A-5 offers no archive button for the selected title').toBeDefined()
@@ -1407,7 +1400,7 @@ describe('archive and unarchive a title or a grade', () => {
 
     // PD-43: the list is re-read and the archived row is gone from the DEFAULT view.
     await waitFor(() =>
-      expect(screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('STORE'))).toBe(false),
+      expect(screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('أمين مستودع'))).toBe(false),
     )
   })
 
@@ -1415,8 +1408,8 @@ describe('archive and unarchive a title or a grade', () => {
     serveCatalogue()
     serveLifecycle()
     mount()
-    await waitFor(() => titleRow('STORE'))
-    await selectTitle('STORE', STORE)
+    await waitFor(() => titleRow('أمين مستودع'))
+    await selectTitle('أمين مستودع', STORE)
 
     const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
     fireEvent.click(archive as HTMLElement)
@@ -1434,8 +1427,8 @@ describe('archive and unarchive a title or a grade', () => {
     serveCatalogue()
     serveLifecycle()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
 
     const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
     fireEvent.click(archive as HTMLElement)
@@ -1454,10 +1447,10 @@ describe('archive and unarchive a title or a grade', () => {
     serveLifecycle()
     archivedIds.add(STORE)
     mount()
-    await waitFor(() => titleRow('MECH'))
+    await waitFor(() => titleRow('فني ميكانيك'))
 
     expect(
-      screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('STORE')),
+      screen.getAllByRole('row').some((r) => (r.textContent ?? '').includes('أمين مستودع')),
       'an archived title is on the DEFAULT list',
     ).toBe(false)
     expect(callsTo('GET', /include_archived=true/).length, 'the default list asked for archived rows').toBe(0)
@@ -1466,7 +1459,7 @@ describe('archive and unarchive a title or a grade', () => {
     fireEvent.click(toggle)
 
     await waitFor(() => expect(callsTo('GET', /\/api\/job-titles\?[^#]*include_archived=true/).length).toBeGreaterThan(0))
-    const row = await waitFor(() => titleRow('STORE'))
+    const row = await waitFor(() => titleRow('أمين مستودع'))
     expect(row.textContent).toContain('مؤرشف')
   })
 
@@ -1475,10 +1468,10 @@ describe('archive and unarchive a title or a grade', () => {
     serveLifecycle()
     archivedIds.add(STORE)
     mount()
-    await waitFor(() => titleRow('MECH'))
+    await waitFor(() => titleRow('فني ميكانيك'))
     fireEvent.click(screen.getByLabelText(/إظهار المؤرشفة/))
-    await waitFor(() => titleRow('STORE'))
-    await selectTitle('STORE', STORE)
+    await waitFor(() => titleRow('أمين مستودع'))
+    await selectTitle('أمين مستودع', STORE)
 
     expect(screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ }), 'an archived title must not offer archive again').toHaveLength(0)
     const [restore] = screen.queryAllByRole('button', { name: /إلغاء أرشفة\s*(ال)?مسمى/ })
@@ -1498,15 +1491,15 @@ describe('archive and unarchive a title or a grade', () => {
     expect(bodyOf(post)['reason']).toBe('عاد التعاقد عليه')
 
     // Back on the list without the badge, from a re-read of the server.
-    await waitFor(() => expect(titleRow('STORE').textContent).not.toContain('مؤرشف'))
+    await waitFor(() => expect(titleRow('أمين مستودع').textContent).not.toContain('مؤرشف'))
   })
 
   it('archives a grade under its title’s path, and unarchives it from the widened list', async () => {
     serveCatalogue()
     serveLifecycle()
     mount()
-    await waitFor(() => titleRow('MECH'))
-    await selectTitle('MECH', MECH)
+    await waitFor(() => titleRow('فني ميكانيك'))
+    await selectTitle('فني ميكانيك', MECH)
     await waitFor(() => rowContaining('ASST'))
 
     fireEvent.click(screen.getByRole('button', { name: /أرشفة الدرجة ASST/ }))
@@ -1547,8 +1540,8 @@ describe('archive and unarchive a title or a grade', () => {
       },
     })
     mount()
-    await waitFor(() => titleRow('STORE'))
-    await selectTitle('STORE', STORE)
+    await waitFor(() => titleRow('أمين مستودع'))
+    await selectTitle('أمين مستودع', STORE)
 
     const [archive] = screen.queryAllByRole('button', { name: /^أرشفة\s*(ال)?مسمى/ })
     fireEvent.click(archive as HTMLElement)

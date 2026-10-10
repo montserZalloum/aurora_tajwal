@@ -60,14 +60,13 @@ export async function loadShiftTypes(): Promise<void> {
 
     await pool.query(
       `INSERT INTO shift_type
-         (id, legal_entity_id, site_id, code, name_ar, window_start, window_end,
+         (id, legal_entity_id, site_id, name_ar, window_start, window_end,
           crosses_midnight, nominal_seconds, handover_moment, created_by)
-       VALUES ($1, default_legal_entity_id(), $2, $3, $4, $5::time, $6::time, $7, $8, $9::time, $10)
+       VALUES ($1, default_legal_entity_id(), $2, $3, $4::time, $5::time, $6, $7, $8::time, $9)
        ON CONFLICT (id) DO NOTHING`,
       [
         shiftTypeId(shift.code, shift.siteId),
         shift.siteId ? siteId(shift.siteId) : null,
-        shift.code,
         shift.name,
         shift.start,
         shift.end,

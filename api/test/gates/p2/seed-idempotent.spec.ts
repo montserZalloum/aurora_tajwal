@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seedThrough } from '../../../db/seed/index.js'
+import { shiftTypeId } from '../../../db/seed/p2/keys.js'
 import { RAMADAN_FROM, RAMADAN_TO } from '../../fixtures/p2/index.js'
 import { ownerPool, truncateAll } from '../../setup.js'
 
@@ -631,7 +632,7 @@ describe('phase-2 gate · the unconfirmed tags and what the rostering seed loads
       await runSeed()
 
       const { rows } = await ownerPool().query<{
-        code: string
+        id: string
         window_start: string
         window_end: string
         handover: string | null
@@ -639,7 +640,7 @@ describe('phase-2 gate · the unconfirmed tags and what the rostering seed loads
         nominal_seconds: number
         outgoing_seconds: number | null
       }>(
-        `SELECT code,
+        `SELECT id,
                 to_char(window_start, 'HH24:MI')    AS window_start,
                 to_char(window_end, 'HH24:MI')      AS window_end,
                 to_char(handover_moment, 'HH24:MI') AS handover,
@@ -647,22 +648,21 @@ describe('phase-2 gate · the unconfirmed tags and what the rostering seed loads
                 nominal_seconds,
                 shift_offset_seconds(window_start, handover_moment) AS outgoing_seconds
            FROM shift_type
-          WHERE code = ANY ($1) AND retired_at IS NULL
-          ORDER BY code`,
-        [[PHOSPHATE_MORNING, PHOSPHATE_EVENING]],
+          WHERE id = ANY ($1) AND retired_at IS NULL
+          ORDER BY id`,
+        [[shiftTypeId(PHOSPHATE_MORNING, 'JPMC'), shiftTypeId(PHOSPHATE_EVENING, 'JPMC')]],
       )
 
-      const morning = rows.filter((row) => row.code === PHOSPHATE_MORNING)
-      const evening = rows.filter((row) => row.code === PHOSPHATE_EVENING)
+      const morning = rows.filter((row) => row.id === shiftTypeId(PHOSPHATE_MORNING, 'JPMC'))
+      const evening = rows.filter((row) => row.id === shiftTypeId(PHOSPHATE_EVENING, 'JPMC'))
 
       expect(morning.length, `spec §6 seeds ${PHOSPHATE_MORNING}, Phosphate's morning shift`)
         .toBeGreaterThan(0)
       expect(evening.length, `spec §6 seeds ${PHOSPHATE_EVENING}, Phosphate's evening shift`)
         .toBeGreaterThan(0)
 
-      // Every live row under the code, not the first one found: the live-uniqueness index
-      // is per site, so a second `SH-D12` seeded for another site is legitimate — and would
-      // be exactly the copy that kept the prototype's 06:00.
+      // The seed's stable IDs include the source site key. Check those exact rows: this is
+      // Phosphate's pair, while another site's same seed key is an independent catalogue.
       for (const row of morning) {
         expect(
           {

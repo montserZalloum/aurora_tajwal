@@ -259,7 +259,7 @@ const DEPARTMENT_ROWS: DepartmentRow[] = [
 ]
 
 const shift = (
-  over: Partial<ShiftTypeRow> & Pick<ShiftTypeRow, 'id' | 'code' | 'name_ar' | 'window_start' | 'window_end' | 'nominal_seconds'>,
+  over: Partial<ShiftTypeRow> & Pick<ShiftTypeRow, 'id' | 'name_ar' | 'window_start' | 'window_end' | 'nominal_seconds'>,
 ): ShiftTypeRow => ({
   legal_entity_id: 'TAJWAL',
   site_id: null,
@@ -284,7 +284,6 @@ const SHIFT_ROWS: ShiftTypeRow[] = [
   shift({
     id: SH_MORNING,
     site_id: PHOS_SITE,
-    code: 'SH-PH-M',
     name_ar: 'صباحي الفوسفات',
     window_start: '06:00',
     window_end: '18:00',
@@ -295,7 +294,6 @@ const SHIFT_ROWS: ShiftTypeRow[] = [
   shift({
     id: SH_EVENING,
     site_id: PHOS_SITE,
-    code: 'SH-PH-E',
     name_ar: 'مسائي الفوسفات',
     window_start: '18:00',
     window_end: '06:00',
@@ -307,7 +305,6 @@ const SHIFT_ROWS: ShiftTypeRow[] = [
   shift({
     id: SH_CEM_DAY,
     site_id: CEM_SITE,
-    code: 'SH-CEM-D',
     name_ar: 'نهاري سمنترا',
     window_start: '07:00',
     window_end: '15:00',
@@ -318,7 +315,6 @@ const SHIFT_ROWS: ShiftTypeRow[] = [
   shift({
     id: SH_NUR_D12,
     site_id: CEM_SITE,
-    code: 'NUR-D12',
     name_ar: 'نهاري تمريض 12',
     window_start: '07:00',
     window_end: '19:00',
@@ -1128,6 +1124,9 @@ describe('the cycle list comes from GET /api/cycles', () => {
       SH_CEM_DAY,
     )
     expect(selectedText(shifts[0]!), 'the shift is not named to the user at all').toContain('نهاري سمنترا')
+    fireEvent.click(shifts[0]!)
+    expect(screen.getAllByText('07:00–15:00').length, 'the picker omits the shift window').toBeGreaterThan(0)
+    fireEvent.keyDown(shifts[0]!, { key: 'Escape' })
     expect(controlValue(days[0]!), 'the first segment does not cover the days the server sent').toBe('6')
     // `shift_type_id: null` is rest — stated explicitly rather than by omitting the segment,
     // because a cycle whose days do not add up to its length is a cycle with a hole in it,
@@ -1285,6 +1284,8 @@ describe('the projection is the cycle, not a drawing of one', () => {
       'the day after the rest day is not showing the shift’s eight hours',
     ).toBe(true)
     expect(cells[1].textContent).toContain('نهاري سمنترا')
+    expect(cells[1].textContent).toContain('07:00–15:00')
+    expect(cells[1].textContent?.match(/07:00–15:00/g)).toHaveLength(1)
 
     // Four rest days and twenty-four eight-hour days in twenty-eight — and not one twelve.
     // Twelve is `projectDays()`'s constant, and on a Cementra cycle it is a lie told in a
@@ -1315,9 +1316,11 @@ describe('the projection shows the generator’s boundary days, not a plain 12 h
     // 2026-09-13 is 252 = 18 × 14 days after the anchor: cycle position 0.
     const cells = await projectFromDate(PHOSPHATE_MORNING, '2026-09-13')
 
-    expect(statesHours(cellHours(cells[0]), 21_600), 'the entry Sunday is not 6 h').toBe(true)
+    expect(statesHours(cellHours(cells[0]), 21_600), `the entry Sunday is not 6 h: ${cellHours(cells[0])} ${cells[0]!.textContent}`).toBe(true)
     expect(cells[0]!.getAttribute('data-boundary-role')).toBe('incoming')
     expect(cells[0]!.textContent).toContain('12:00–18:00')
+    expect(cells[0]!.textContent?.match(/12:00–18:00/g)).toHaveLength(1)
+    expect(cells[0]!.textContent).toContain('صباحي الفوسفات')
     expect(cells[0]!.textContent).toContain('دخول')
 
     for (let i = 1; i <= 6; i++) {
@@ -1328,6 +1331,7 @@ describe('the projection shows the generator’s boundary days, not a plain 12 h
     expect(statesHours(cellHours(cells[7]), 21_600), 'the exit Sunday is shown as rest instead of the leaving 6 h').toBe(true)
     expect(cells[7]!.getAttribute('data-boundary-role')).toBe('outgoing')
     expect(cells[7]!.textContent).toContain('06:00–12:00')
+    expect(cells[7]!.textContent?.match(/06:00–12:00/g)).toHaveLength(1)
     expect(cells[7]!.textContent).toContain('خروج')
 
     for (let i = 8; i <= 13; i++) {

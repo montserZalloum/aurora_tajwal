@@ -338,13 +338,13 @@ const BANK_NOBIC = '01BANK00000000000000NOBIC'
 const HOUSE_ALAWNEH = '01EXCH00000000000000ALAWN'
 
 const banksCatalogue = [
-  { id: BANK_AHLI, code: 'AHLI', name_ar: 'البنك الأهلي الأردني', name_en: 'Jordan Ahli Bank', swift: 'JONBJOAX', archived_at: null, usage_count: 3 },
-  { id: BANK_NOBIC, code: 'JOPB', name_ar: 'بنك بلا سويفت', name_en: null, swift: null, archived_at: null, usage_count: 0 },
+  { id: BANK_AHLI, name_ar: 'البنك الأهلي الأردني', name_en: 'Jordan Ahli Bank', swift: 'JONBJOAX', archived_at: null, usage_count: 3 },
+  { id: BANK_NOBIC, name_ar: 'بنك بلا سويفت', name_en: null, swift: null, archived_at: null, usage_count: 0 },
 ]
 
 const exchangeHousesCatalogue = [
-  { id: HOUSE_ALAWNEH, code: 'EXH-ALW', name_ar: 'العلاونة للصرافة', name_en: null, archived_at: null, usage_count: 12 },
-  { id: '01EXCH0000000000000KHALDI', code: 'EXH-KHL', name_ar: 'الخالدي للصرافة', name_en: null, archived_at: null, usage_count: 0 },
+  { id: HOUSE_ALAWNEH, name_ar: 'العلاونة للصرافة', name_en: null, archived_at: null, usage_count: 12 },
+  { id: '01EXCH0000000000000KHALDI', name_ar: 'الخالدي للصرافة', name_en: null, archived_at: null, usage_count: 0 },
 ]
 
 const nationalitiesCatalogue = [

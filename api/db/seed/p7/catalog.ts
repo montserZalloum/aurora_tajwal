@@ -23,9 +23,9 @@ export async function seedNonLaborCatalogue(): Promise<void> {
   const pool = appPool()
   for (const [nameAr, code] of Object.entries(NON_LABOR_KIND_CODE)) {
     await pool.query(
-      `INSERT INTO non_labor_kind (id, code, name_ar)
-       VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
-      [nonLaborKindId(code), code, nameAr],
+      `INSERT INTO non_labor_kind (id, name_ar)
+       VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`,
+      [nonLaborKindId(code), nameAr],
     )
   }
 
@@ -144,8 +144,8 @@ export async function seedSvUnconfirmedRate(): Promise<void> {
   const svTitleId = jobTitleId('JT-SV')
   const svGradeId = gradeId('JT-SV', 'D')
   await pool.query(
-    `INSERT INTO job_title (id, legal_entity_id, code, name_ar, is_billing_title, created_by)
-     VALUES ($1, default_legal_entity_id(), 'JT-SV', 'عامل خدمة', true, 'seed')
+    `INSERT INTO job_title (id, legal_entity_id, name_ar, is_billing_title, created_by)
+     VALUES ($1, default_legal_entity_id(), 'عامل خدمة', true, 'seed')
      ON CONFLICT (id) DO NOTHING`,
     [svTitleId],
   )

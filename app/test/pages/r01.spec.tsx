@@ -193,7 +193,6 @@ const MORNING_SHIFT: ShiftTypeRow = {
   id: MORNING,
   legal_entity_id: 'TAJWAL',
   site_id: JPMC_SITE,
-  code: 'SH-D12',
   name_ar: MORNING_NAME,
   name_en: 'Phosphate morning',
   window_start: '06:00:00',
@@ -219,7 +218,6 @@ const MORNING_SHIFT: ShiftTypeRow = {
 const EVENING_SHIFT: ShiftTypeRow = {
   ...MORNING_SHIFT,
   id: EVENING,
-  code: 'SH-N12',
   name_ar: EVENING_NAME,
   name_en: 'Phosphate evening',
   window_start: '18:00:00',
@@ -234,7 +232,6 @@ const OFFICE_SHIFT: ShiftTypeRow = {
   ...MORNING_SHIFT,
   id: OFFICE,
   site_id: null,
-  code: 'SH-D8',
   name_ar: OFFICE_NAME,
   name_en: 'Office day',
   window_start: '07:00:00',
@@ -261,7 +258,6 @@ const GUARD_SHIFT: ShiftTypeRow = {
   ...MORNING_SHIFT,
   id: GUARD,
   site_id: GOLD_SITE,
-  code: 'SH-GRD',
   name_ar: GUARD_NAME,
   name_en: 'Continuous guard',
   window_start: '08:00:00',
@@ -277,7 +273,6 @@ const RETIRED_SHIFT: ShiftTypeRow = {
   ...MORNING_SHIFT,
   id: RETIRED,
   site_id: GOLD_SITE,
-  code: 'SH-A8',
   name_ar: RETIRED_NAME,
   name_en: 'Afternoon',
   window_start: '15:00:00',
@@ -297,9 +292,9 @@ const SEEDED_CATALOGUE = [MORNING_SHIFT, EVENING_SHIFT, OFFICE_SHIFT, GUARD_SHIF
  * مستمرة», which `src/data` has never heard of, and DROPS three shift types it has.
  */
 const PROTOTYPE_ONLY = [
-  { code: 'SH-D10', name: 'يوميات 10 ساعات' },
-  { code: 'SH-HK', name: 'خدمات فندقية' },
-  { code: 'SH-N8', name: 'ليلي 8 ساعات' },
+  { name: 'يوميات 10 ساعات' },
+  { name: 'خدمات فندقية' },
+  { name: 'ليلي 8 ساعات' },
 ]
 
 /**
@@ -584,7 +579,6 @@ function storedShiftType(body: Record<string, unknown>, base: ShiftTypeRow): Shi
   return {
     ...base,
     site_id: (body['site_id'] as string | null | undefined) ?? null,
-    code: String(body['code'] ?? ''),
     name_ar: String(body['name_ar'] ?? ''),
     name_en: (body['name_en'] as string | null | undefined) ?? null,
     window_start: `${windowStart}:00`,
@@ -850,7 +844,6 @@ describe('the catalogue comes from GET /api/shift-types', () => {
         screen.queryAllByText(absent.name),
         `«${absent.name}» is on screen and the server never sent it — the list is reading SHIFT_TYPES`,
       ).toHaveLength(0)
-      expect(screen.queryAllByText(absent.code)).toHaveLength(0)
     }
 
     // The retired one is not in the default answer, so it is not on screen either.
@@ -859,9 +852,7 @@ describe('the catalogue comes from GET /api/shift-types', () => {
       'a retired shift type is being offered as though it were live',
     ).toHaveLength(0)
 
-    // `code` is what a shift type is called in every cycle's `shift_sequence`; a list that
-    // shows only a name cannot be reconciled against a cycle definition.
-    expect(screen.getAllByText('SH-GRD').length).toBeGreaterThan(0)
+    expect(screen.queryAllByText('SH-GRD'), 'shift codes are no longer shown to operators').toHaveLength(0)
 
     // Every site id in this fixture is a ULID `siteById` does not know, and it answers
     // `SITES[0]` for anything it does not know rather than failing.
@@ -990,7 +981,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     serveSeededState()
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
 
     // 06:00–18:00 @ 12:00 — the Phosphate morning shift, and the reading spec §1.1 and
     // migration 0200's table comment both write out. POSITIVE CONTROL: this case alone
@@ -1011,7 +1002,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     serveSeededState()
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
 
     // gate.md §3 check 2, first half, verbatim: *set the morning shift's handover to 10:00;
     // the live hint reads 4 + 8*. This is FR-ROS-1's «maximally configurable» made
@@ -1034,7 +1025,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     serveSeededState()
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
 
     // gate.md §3 check 2, second half: *set it to 06:00 (edge) and the hint reads «تحويل
     // كامل»*. 06:00 is this window's own START — nothing is left behind, and the crew
@@ -1058,7 +1049,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     serveSeededState()
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
 
     // 18:00 on a 06:00–18:00 window is the window's own END: nobody arrives inside it at
     // all, so the whole day belongs to the crew that has been working it. This is the
@@ -1087,7 +1078,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     // zero six-hour days across the whole 403-day plan while A1 and B1 have all 58. A hint
     // that keys on the time rather than on the window it sits inside gives one answer to
     // both, and the plan it describes is a plan the corpus does not contain.
-    const evening = openEditForm('SH-N12')
+    const evening = openEditForm(EVENING_NAME)
     const eveningHint = setHandover(evening, '18:00')
     expect(eveningHint, 'the evening shift’s own start is an edge too').toMatch(/تحويل كامل/)
     expectHalves(
@@ -1099,7 +1090,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
 
     fireEvent.click(within(evening).getByRole('button', { name: /إلغاء/ }))
 
-    const morning = openEditForm('SH-D12')
+    const morning = openEditForm(MORNING_NAME)
     const morningHint = setHandover(morning, '18:00')
     expectHalves(
       morningHint,
@@ -1113,7 +1104,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     serveSeededState()
     mount()
     await waitFor(() => shiftRow(OFFICE_NAME))
-    const form = openEditForm('SH-D8')
+    const form = openEditForm(OFFICE_NAME)
 
     // `handover_moment` NULL means «this shift always transfers whole», and the contracts
     // say why the field is nullable rather than defaulted to the window's start: the two
@@ -1143,7 +1134,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     // nominal length from the window with a bare `offsetSeconds` gets 0 here, and then
     // `outgoing >= nominal` sends it down the whole-transfer branch and it reports `0 + 0`
     // — a day nobody worked, stated with confidence, on a shift somebody is standing.
-    const form = openEditForm('SH-GRD')
+    const form = openEditForm(GUARD_NAME)
     const hint = splitHint(form)
     expectHalves(hint, 12, 12, 'a 20:00 handover splits a 24-hour window in half')
     expect(hint, 'a 24-hour window split in half is not a whole transfer').not.toMatch(
@@ -1155,7 +1146,7 @@ describe('the live split hint states which crew is credited (PD-92)', () => {
     serveSeededState()
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
     const before = calls.length
 
     // LIVE is the requirement in §5's R-1 row — *«shows the resulting split live»* — and it
@@ -1186,7 +1177,7 @@ describe('a shift type is created and replaced through the API', () => {
 
     fireEvent.click(actionButton(/إضافة نوع شفت/, '§4 gives R-1 POST /shift-types'))
     const form = openDialog()
-    fireEvent.change(fieldControl(/الكود/, form), { target: { value: 'SH-E10' } })
+    expect(within(form).queryAllByLabelText(/الكود/)).toHaveLength(0)
     fireEvent.change(fieldControl(/الاسم(?!ية)/, form), { target: { value: 'مسائي 10 ساعات' } })
     fireEvent.change(fieldControl(/بداية النافذة/, form), { target: { value: '06:00' } })
     fireEvent.change(fieldControl(/نهاية النافذة/, form), { target: { value: '18:00' } })
@@ -1210,7 +1201,7 @@ describe('a shift type is created and replaced through the API', () => {
       return posts
     })
 
-    expect(post?.body?.['code']).toBe('SH-E10')
+    expect(post?.body).not.toHaveProperty('code')
     expect(post?.body?.['name_ar']).toBe('مسائي 10 ساعات')
     // `timeString` is `HH:mm` and refuses anything longer, so the form must send the shape
     // the schema accepts even though the row it was opened from arrived as `HH:MM:SS`.
@@ -1260,7 +1251,7 @@ describe('a shift type is created and replaced through the API', () => {
     expect(within(created).queryByTestId('r1-handover-clear')).toBeNull()
     fireEvent.click(within(created).getByRole('button', { name: /إلغاء/ }))
 
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
     fireEvent.click(within(form).getByTestId('r1-handover-clear'))
     expect((fieldControl(/لحظة التسليم/, form) as HTMLInputElement).value).toBe('')
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
@@ -1278,7 +1269,7 @@ describe('a shift type is created and replaced through the API', () => {
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
 
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
     setHandover(form, '10:00')
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 
@@ -1299,7 +1290,7 @@ describe('a shift type is created and replaced through the API', () => {
     // `site_id` unscopes a shift type that belonged to one site, and the service's `UPDATE`
     // writes every column unconditionally. A form that submits only what the user touched
     // quietly rewrites the rest.
-    expect(put?.body?.['code'], 'the PUT omitted the code and would blank it').toBe('SH-D12')
+    expect(put?.body).not.toHaveProperty('code')
     expect(put?.body?.['name_ar']).toBe(MORNING_NAME)
     expect(put?.body?.['site_id'], 'the PUT omitted the site and would unscope the shift').toBe(
       JPMC_SITE,
@@ -1314,7 +1305,7 @@ describe('a shift type is created and replaced through the API', () => {
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
 
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
     // 20:00 is two hours past the end of a 06:00–18:00 window: `createShiftTypeSchema`'s
     // `superRefine` calls it «a shift handed over to a crew that is not there yet», and
     // migration 0200's `shift_type_handover_inside_window` refuses the row outright.
@@ -1351,7 +1342,7 @@ describe('a shift type is created and replaced through the API', () => {
     mount()
     await waitFor(() => shiftRow(MORNING_NAME))
 
-    const form = openEditForm('SH-D12')
+    const form = openEditForm(MORNING_NAME)
     setHandover(form, '10:00')
     fireEvent.click(within(form).getByRole('button', { name: /حفظ/ }))
 

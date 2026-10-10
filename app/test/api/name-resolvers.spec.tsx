@@ -10,7 +10,7 @@ function UserProbe() {
 
 function PatternProbe() {
   const lookup = usePatternNames(['pattern-1'])
-  return <output data-testid="pattern">{lookup.isPending ? 'pending' : lookup.byId.get('pattern-code') ?? 'missing'}</output>
+  return <output data-testid="pattern">{lookup.isPending ? 'pending' : lookup.byId.get('pattern-1') ?? 'missing'}|{lookup.byId.has('pattern-code') ? 'alias' : 'no-alias'}</output>
 }
 
 function renderProbe(kind: 'user' | 'pattern') {
@@ -43,17 +43,23 @@ describe('name resolvers', () => {
     await waitFor(() => expect(screen.getByTestId('user').textContent).toContain('سامي العموش'))
   })
 
-  it('uses one existing pattern detail read and indexes both id and code', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () =>
+  it('uses the pattern id for its request and never adds a code alias', async () => {
+    const fetchStub = vi.fn(async () =>
       new Response(JSON.stringify({
         id: 'pattern-1',
         code: 'pattern-code',
         name_ar: 'روستر الصباح',
       }), { status: 200, headers: { 'content-type': 'application/json' } }),
-    ))
+    )
+    vi.stubGlobal('fetch', fetchStub)
 
     renderProbe('pattern')
 
     await waitFor(() => expect(screen.getByTestId('pattern').textContent).toContain('روستر الصباح'))
+    expect(screen.getByTestId('pattern').textContent).toContain('no-alias')
+    const requestUrl = (fetchStub.mock.calls as unknown as Array<[RequestInfo | URL]>)[0]?.[0]
+    expect(String(requestUrl)).toContain('/patterns/pattern-1')
+    const urls = fetchStub.mock.calls as unknown as Array<[RequestInfo | URL]>
+    expect(urls.some(([url]) => String(url).includes('/patterns/pattern-code'))).toBe(false)
   })
 })

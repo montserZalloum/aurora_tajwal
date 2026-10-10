@@ -73,7 +73,6 @@ import { addDaysIso, ym, dayOfMonth } from '../../lib/iso-date'
 import { useRememberedDay } from '../../lib/remembered-choice'
 import { useSiteDepartmentScope } from './site-department-scope'
 import { useFlash } from '../../lib/use-flash'
-import { usePatternNames } from '../../api/name-resolvers'
 import { manualWriteErrorMessage } from './manual-write-messages'
 import { useMe } from '../../api/auth'
 
@@ -258,11 +257,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     }
     return out
   }, [grid])
-  const patternCodes = useMemo(
-    () => [...new Set(flatRows.flatMap(({ row }) => row.pattern_code && !row.pattern_name_ar ? [row.pattern_code] : []))],
-    [flatRows],
-  )
-  const patternNames = usePatternNames(patternCodes)
 
   // ── the writes ──────────────────────────────────────────────────────────────
   const manualEntry = useManualEntry()
@@ -967,7 +961,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       <td className="px-3 py-3 align-middle text-center">
                         {row.pattern_code !== null
                           ? <span className="flex items-center justify-center gap-1.5">
-                            <Badge tone="blue">{row.pattern_name_ar ?? patternNames.byId.get(row.pattern_code) ?? '—'}</Badge>
+                            <Badge tone="blue">{row.pattern_name_ar ?? '—'}</Badge>
                             <Code className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-bold">{row.pattern_code}</Code>
                           </span>
                           : <span className="text-slate-300">—</span>}

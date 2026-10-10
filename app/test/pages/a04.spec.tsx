@@ -331,9 +331,9 @@ const DATED_ROW_STARTED = {
 // the price-list request carried a contract, never which route found it.
 
 const jobTitles: JobTitleRow[] = [
-  { id: MECH, code: 'JT-03', name_ar: MECH_NAME, name_en: 'Mechanical technician', is_billing_title: true, archived_at: null, headcount: 34, grade_count: 1 },
-  { id: GENERAL, code: 'JT-01', name_ar: GENERAL_NAME, name_en: 'General worker', is_billing_title: true, archived_at: null, headcount: 212, grade_count: 1 },
-  { id: SUPERVISOR, code: 'JT-08', name_ar: SUPERVISOR_NAME, name_en: 'Site supervisor', is_billing_title: true, archived_at: null, headcount: 11, grade_count: 1 },
+  { id: MECH, name_ar: MECH_NAME, name_en: 'Mechanical technician', is_billing_title: true, archived_at: null, headcount: 34, grade_count: 1 },
+  { id: GENERAL, name_ar: GENERAL_NAME, name_en: 'General worker', is_billing_title: true, archived_at: null, headcount: 212, grade_count: 1 },
+  { id: SUPERVISOR, name_ar: SUPERVISOR_NAME, name_en: 'Site supervisor', is_billing_title: true, archived_at: null, headcount: 11, grade_count: 1 },
 ]
 
 const grades: Record<string, GradeRow[]> = {

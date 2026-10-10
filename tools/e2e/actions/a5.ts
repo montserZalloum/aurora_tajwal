@@ -31,12 +31,11 @@ export async function readJobTitles(page: ActionPage, opts: ActionOptions = {}) 
   })
 }
 
-export async function createJobTitle(page: ActionPage, input: { code: string; nameAr: string; nameEn?: string; billing?: boolean }, opts: ActionOptions = {}) {
+export async function createJobTitle(page: ActionPage, input: { nameAr: string; nameEn?: string; billing?: boolean }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-5', 'createJobTitle', opts, async () => {
     await page.getByRole('button', { name: 'إضافة مسمى', exact: true }).click()
     const dialog = a5Modal(page, 'إضافة مسمى وظيفي')
     await dialog.waitFor({ state: 'visible' })
-    await a5Control(dialog, 'رمز المسمى').fill(input.code)
     await a5Control(dialog, 'الاسم بالعربية').fill(input.nameAr)
     if (input.nameEn) await a5Control(dialog, 'التسمية بالإنجليزية').fill(input.nameEn)
     if (input.billing !== undefined) {
@@ -47,9 +46,9 @@ export async function createJobTitle(page: ActionPage, input: { code: string; na
   })
 }
 
-export async function createGrade(page: ActionPage, input: { titleCode: string; code: string; nameAr?: string }, opts: ActionOptions = {}) {
+export async function createGrade(page: ActionPage, input: { titleName: string; code: string; nameAr?: string }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-5', 'createGrade', opts, async () => {
-    const row = page.getByRole('row').filter({ hasText: input.titleCode }).first()
+    const row = page.getByRole('row').filter({ hasText: input.titleName }).first()
     await row.waitFor({ state: 'visible' })
     await row.click()
     await page.getByRole('button', { name: 'إضافة درجة', exact: true }).click()
@@ -62,13 +61,13 @@ export async function createGrade(page: ActionPage, input: { titleCode: string; 
 }
 
 export async function createDefaultRate(page: ActionPage, input: {
-  titleCode: string; grade: string; payRateKind: 'daily' | 'monthly' | 'hourly'; validFrom: string; costRate: string; billingRate?: string
+  titleName: string; grade: string; payRateKind: 'daily' | 'monthly' | 'hourly'; validFrom: string; costRate: string; billingRate?: string
 }, opts: ActionOptions = {}) {
   return onScreen(page, 'A-5', 'createDefaultRate', opts, async () => {
-    const row = page.getByRole('row').filter({ hasText: input.titleCode }).first()
+    const row = page.getByRole('row').filter({ hasText: input.titleName }).first()
     await row.waitFor({ state: 'visible' })
     const titleId = await row.getAttribute('data-row-key')
-    if (!titleId) throw new Error(`A-5 title row has no key for ${input.titleCode}`)
+    if (!titleId) throw new Error(`A-5 title row has no key for ${input.titleName}`)
     await row.click()
     await page.getByRole('button', { name: 'مصفوفة الدرجات والأسعار', exact: true }).click()
     await page.getByRole('button', { name: 'إضافة سعر', exact: true }).click()

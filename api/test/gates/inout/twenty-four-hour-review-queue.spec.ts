@@ -61,8 +61,8 @@ const COVERAGE_SHIFT_ID = 'WSE5-COVERAGE-24H'
 async function rosterTheDayAsCoverage24h(contractId: string, entryDate: string): Promise<void> {
   await ownerPool().query(
     `INSERT INTO shift_type
-       (id, code, name_ar, window_start, window_end, crosses_midnight, nominal_seconds, created_by)
-     VALUES ($1, 'SH-COVERAGE-24H', 'مناوبة ٢٤ ساعة', '06:00', '06:00', true, 86400, 'wse5-fixture')
+       (id, name_ar, window_start, window_end, crosses_midnight, nominal_seconds, created_by)
+     VALUES ($1, 'مناوبة ٢٤ ساعة', '06:00', '06:00', true, 86400, 'wse5-fixture')
      ON CONFLICT (id) DO NOTHING`,
     [COVERAGE_SHIFT_ID],
   )

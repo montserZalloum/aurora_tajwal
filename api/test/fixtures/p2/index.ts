@@ -349,15 +349,15 @@ export async function seedShiftTypesFixture(
   ]
 
   const fixture = {} as ShiftTypesFixture
-  for (const [key, n, code, nameAr, start, end, crosses, seconds, handover] of rows) {
+  for (const [key, n, _seedCode, nameAr, start, end, crosses, seconds, handover] of rows) {
     const id = fixtureId('SHFT', n)
     await ownerPool().query(
       `INSERT INTO shift_type
-         (id, site_id, code, name_ar, window_start, window_end, crosses_midnight,
+         (id, site_id, name_ar, window_start, window_end, crosses_midnight,
           nominal_seconds, handover_moment, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'fixture')
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'fixture')
        ON CONFLICT (id) DO NOTHING`,
-      [id, siteId, code, nameAr, start, end, crosses, seconds, handover],
+      [id, siteId, nameAr, start, end, crosses, seconds, handover],
     )
     fixture[key] = id
   }

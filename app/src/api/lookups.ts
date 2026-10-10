@@ -133,8 +133,8 @@ export type LookupRowByKind = {
  * operator types a value, watches it be accepted, and finds it was never stored.
  */
 export type LookupCreateInput = {
-  code: string
   name_ar: string
+  code?: string
   name_en?: string | null
   swift?: string | null
   kind?: AllowanceTypeKind
@@ -143,7 +143,7 @@ export type LookupCreateInput = {
   sign?: SettlementSign
 }
 
-/** `code` is absent from all six UPDATE schemas on purpose — see `archiveLookupSchema`'s note. */
+/** Nationality's ISO code is omitted on update; label-only lookups have no code field. */
 export type LookupUpdateInput = Omit<LookupCreateInput, 'code'>
 
 /**

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { code, id, nameAr, nameEn, timeString } from '../common.js'
+import { id, nameAr, nameEn, timeString } from '../common.js'
 import { pageQuerySchema } from '../pagination.js'
 
 export const listShiftTypesQuerySchema = z.strictObject({
@@ -36,7 +36,6 @@ export type ListShiftTypesQuery = z.infer<typeof listShiftTypesQuerySchema>
 export const createShiftTypeSchema = z
   .object({
     site_id: id.nullable().default(null),
-    code,
     name_ar: nameAr,
     name_en: nameEn,
     window_start: timeString,
@@ -148,7 +147,6 @@ export type ShiftTypeRow = {
   id: string
   legal_entity_id: string
   site_id: string | null
-  code: string
   name_ar: string
   name_en: string | null
   window_start: string

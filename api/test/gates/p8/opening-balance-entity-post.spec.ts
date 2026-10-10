@@ -57,8 +57,8 @@ async function seedSubject(legalEntityId: string): Promise<MigrationSubject> {
     [departmentId, legalEntityId, siteId],
   )
   await ownerPool().query(
-    `INSERT INTO job_title (id, legal_entity_id, code, name_ar, created_by)
-     VALUES ($1, $2, 'OB-F01-TITLE', 'عامل اختبار الرصيد الافتتاحي', 'fixture')`,
+    `INSERT INTO job_title (id, legal_entity_id, name_ar, created_by)
+     VALUES ($1, $2, 'عامل اختبار الرصيد الافتتاحي', 'fixture')`,
     [jobTitleId, legalEntityId],
   )
   await ownerPool().query(

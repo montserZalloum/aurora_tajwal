@@ -257,7 +257,7 @@ export const TESTIDS = {
     reviewPanel: 'e7-review', resume: 'e7-resume', previousStep: 'e7-previous-step',
   },
   r1: {
-    addShiftType: 'r1-add-shift-type', row: 'r1-row', name: 'r1-name', code: 'r1-code', save: 'r1-save',
+    addShiftType: 'r1-add-shift-type', row: 'r1-row', name: 'r1-name', save: 'r1-save',
     edit: 'r1-edit', archive: 'r1-archive', siteFilter: 'r1-site-filter', includeRetired: 'r1-include-retired',
     retire: 'r1-retire', reinstate: 'r1-reinstate', start: 'r1-start', end: 'r1-end', handover: 'r1-handover', handoverClear: 'r1-handover-clear',
     scopeSite: 'r1-scope-site', addDialog: 'dialog-add-shift-type', editDialog: 'dialog-edit-shift-type', reinstateDialog: 'dialog-reinstate-shift-type',

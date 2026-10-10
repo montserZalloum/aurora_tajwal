@@ -89,10 +89,9 @@ describe('A7 · a trainee is a man on a job title', () => {
 
   it('carries «تدريب التعبئة» as an ordinary job title', async () => {
     const { rows } = await ownerPool().query<{
-      code: string
       name_ar: string
       is_billing_title: boolean
-    }>('SELECT code, name_ar, is_billing_title FROM job_title WHERE id = $1', [
+    }>('SELECT name_ar, is_billing_title FROM job_title WHERE id = $1', [
       trainees.trainingTitleId,
     ])
 
@@ -121,10 +120,10 @@ describe('A7 · a trainee is a man on a job title', () => {
       channel: string
       bank_id: string | null
       iban: string | null
-      contract_type_code: string | null
+      contract_type_name_ar: string | null
     }>(
       `SELECT c.person_id, c.job_title_id, c.attendance_type, c.pay_rate_kind,
-              p.ss_enrolled, d.channel, d.bank_id, d.iban, ct.code AS contract_type_code
+              p.ss_enrolled, d.channel, d.bank_id, d.iban, ct.name_ar AS contract_type_name_ar
          FROM employment_contract c
          JOIN person p ON p.id = c.person_id
          JOIN person_disbursement_profile d ON d.person_id = c.person_id
@@ -153,7 +152,7 @@ describe('A7 · a trainee is a man on a job title', () => {
       expect(row.iban).toBeNull()
       // The nearest thing to a marker in the whole world of A7, and it is a LOOKUP row
       // (`contract_type`) — data an administrator can add and archive, not a branch.
-      expect(row.contract_type_code).toBe('TRAIN')
+      expect(row.contract_type_name_ar).toBe('تدريب')
     }
   })
 

@@ -13,9 +13,11 @@ import {
   createSettlementService,
 } from '../../../src/money/disbursement/index.js'
 import { ownerPool } from '../owner-pool.js'
+import { SHIFT_TYPES } from '@tajwal/seed-data'
 import { ensureReservedReasons } from '../../../src/kernel/audit/reserved-reasons.js'
 import { payrollQueueSlaFor } from '../../../src/money/payroll/queue-sla.js'
 import { departmentId as seedDepartmentId, employmentContractId, personId, workPackageId } from '../p1/keys.js'
+import { shiftTypeId as seedShiftTypeId } from '../p2/keys.js'
 import { loadChains } from '../p6/chains.js'
 import {
   approveDepartmentMonthForPayroll,
@@ -259,7 +261,10 @@ async function ensureWalkDepartment(id: string, legalEntityId: string | null, si
 }
 
 async function shiftTypeId(): Promise<string> {
-  const row = await one<{ id: string }>(`SELECT id FROM shift_type WHERE code = 'SH-D10' ORDER BY id LIMIT 1`)
+  const seedType = SHIFT_TYPES.find((shift) => shift.code === 'SH-D10')
+  if (!seedType) throw new Error('walk: SH-D10 seed identity is missing')
+  const id = seedShiftTypeId(seedType.code, seedType.siteId)
+  const row = await one<{ id: string }>('SELECT id FROM shift_type WHERE id = $1', [id])
   if (!row) throw new Error('walk: no SH-D10 shift type — did phase 2 run?')
   return row.id
 }

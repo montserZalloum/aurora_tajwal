@@ -169,6 +169,10 @@ export const DOMAIN_ERROR_CODES = {
    * shape. Before PD-571 the raw `23505` reached A-6 as the generic server error.
    */
   LookupCodeExists: 'LookupCodeExists',
+  /** A normalized live lookup name already exists. 409, details = { kind, name_ar }. */
+  LookupNameExists: 'LookupNameExists',
+  /** A live shift type name conflicts with a catalogue or site entry. 409. */
+  ShiftTypeNameExists: 'ShiftTypeNameExists',
   /** A leave type kind already belongs to another live type in the legal entity. 409. */
   LeaveTypeKindExists: 'LeaveTypeKindExists',
   /** A normalized Arabic leave type name already belongs to another live type. 409. */

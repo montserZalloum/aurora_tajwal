@@ -161,11 +161,11 @@ async function morningHandedOverAt(hour: number): Promise<{ id: string; nominalS
   const label = `${String(hour).padStart(2, '0')}:00`
   const { rows } = await ownerPool().query<{ nominal_seconds: number }>(
     `INSERT INTO shift_type
-       (id, site_id, code, name_ar, window_start, window_end, crosses_midnight,
+       (id, site_id, name_ar, window_start, window_end, crosses_midnight,
         nominal_seconds, handover_moment, created_by)
-     VALUES ($1, NULL, $2, $3, '06:00', '18:00', false, 43200, $4::time, 'fixture')
+     VALUES ($1, NULL, $2, '06:00', '18:00', false, 43200, $3::time, 'fixture')
      RETURNING nominal_seconds`,
-    [id, `SH-H${String(hour).padStart(2, '0')}`, `صباحي — تسليم ${label}`, label],
+    [id, `صباحي — تسليم ${label}`, label],
   )
   return { id, nominalSeconds: rows[0]!.nominal_seconds }
 }

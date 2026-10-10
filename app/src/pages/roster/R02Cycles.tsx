@@ -279,7 +279,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const shiftTypesTruncated = (shiftTypesQuery.data?.total_row_count ?? 0) > shiftTypes.length
   const shiftById = useMemo(() => new Map(shiftTypes.map((s) => [s.id, s])), [shiftTypes])
   const shiftOptions = useMemo(
-    () => [REST_OPTION, ...shiftTypes.map((s) => ({ value: s.id, label: s.name_ar, hint: s.code, keywords: s.code }))],
+    () => [REST_OPTION, ...shiftTypes.map((s) => ({ value: s.id, label: s.name_ar, hint: `${s.window_start.slice(0, 5)}–${s.window_end.slice(0, 5)}`, keywords: `${s.name_ar} ${s.name_en ?? ''}` }))],
     [shiftTypes],
   )
   const shiftLabel = (id: string | null) => (id ? shiftById.get(id)?.name_ar ?? '—' : 'راحة')
@@ -352,13 +352,16 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     return days.map((day, i) => {
       const shift = day.shift_type_id ? shiftById.get(day.shift_type_id) : undefined
       const role = day.boundary_role
-      const window = shift && role ? boundaryDayWindow(shift, role) : null
+      const window = shift
+        ? role
+          ? boundaryDayWindow(shift, role)
+          : { start: shift.window_start, end: shift.window_end }
+        : null
       return {
         i,
         iso: day.date,
         weekday: DAYS_AR[new Date(atUTC(day.date)).getUTCDay()],
         name: shift?.name_ar ?? null,
-        code: shift?.code ?? null,
         hours: day.seconds / 3600,
         rest: day.day_kind === 'rest',
         role,
@@ -663,14 +666,13 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
                       {d.rest
                         ? '·'
                         : d.name
-                          ? <>{d.name}</>
+                          ? <>{d.name}{d.window && <>{' '}<Code className="mr-1 text-[8px]">{d.window}</Code>{' '}</>}</>
                           : '—'}
                     </div>
                     <div className="num text-[10px] font-semibold">{d.rest ? '—' : <Num value={d.hours} kind="hours" dp={0} />}</div>
                     {d.role && d.role !== 'both' && (
                       <div className="text-[9px] opacity-80">
                         <span className="font-semibold">{d.role === 'incoming' ? 'دخول' : 'خروج'}</span>
-                        {d.window && <span className="num mr-1">{d.window}</span>}
                       </div>
                     )}
                   </div>
