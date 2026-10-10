@@ -35,10 +35,9 @@ import type { ScreenDef } from '../../nav/screens'
  * The screen turns on one sentence: **a department is a DATED entity.** It is never
  * deleted (INV-10) — closing sets `closed_on` and KEEPS the row, because rostering needs
  * the department that was live on the day and not the one that is live now — and a
- * department that closes and comes back is a NEW row under the SAME code, which is
- * exactly what `department_no_overlap` is shaped to allow. So the as-of list holds one of
- * that pair or the other and never both, the rows are keyed on `id` rather than folded
- * together by their code, and «الكل» asks the SERVER for the closed rows rather than
+ * department that closes and comes back is a NEW row in the same explicit series. So
+ * the as-of list holds one of that pair or the other and never both, the rows are keyed
+ * on `id`, and «الكل» asks the SERVER for the closed rows rather than
  * filtering an array the page already had.
  *
  * Closing is sensitive (§5.8): the reason lands in the audit event with the actor, and
@@ -276,16 +275,17 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
 
   // ── new department ─────────────────────────────────────────────────────────
   const [newOpen, setNewOpen] = useState(false)
-  const [dCode, setDCode] = useState('')
   const [dNameAr, setDNameAr] = useState('')
   const [dNameEn, setDNameEn] = useState('')
   const [dCostCentre, setDCostCentre] = useState('')
   const [dOpenedOn, setDOpenedOn] = useState('')
   const [dOutside, setDOutside] = useState(false)
   const [dFormError, setDFormError] = useState<string>()
+  const [reopenOpen, setReopenOpen] = useState(false)
+  const [reopenOpenedOn, setReopenOpenedOn] = useState('')
 
   function openNewDepartment() {
-    setDCode(''); setDNameAr(''); setDNameEn(''); setDCostCentre(''); setDOpenedOn('')
+    setDNameAr(''); setDNameEn(''); setDCostCentre(''); setDOpenedOn('')
     setDOutside(false); setDFormError(undefined)
     createDepartment.reset()
     setNewOpen(true)
@@ -295,7 +295,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
     if (!selectedSite) return
     const parsed = createDepartmentSchema.safeParse({
       site_id: selectedSite.id,
-      code: dCode,
       name_ar: dNameAr,
       name_en: dNameEn === '' ? null : dNameEn,
       opened_on: dOpenedOn,
@@ -307,7 +306,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
       cost_centre: dCostCentre === '' ? null : dCostCentre,
     })
     if (!parsed.success) {
-      setDFormError('الرمز واسم القسم وتاريخ الفتح مطلوبة — الرمز بحروف وأرقام لاتينية')
+      setDFormError('اسم القسم وتاريخ الفتح مطلوبان')
       return
     }
     setDFormError(undefined)
@@ -385,8 +384,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         </div>
       ),
     },
-    { key: 'code', header: 'الرمز', render: (d) => <Code>{d.code}</Code> },
-    { key: 'open', header: 'فتح القسم', render: (d) => <Code>{fmtDate(d.opened_on)}</Code> },
+    { key: 'period', header: 'الفترة', render: (d) => <span><Code>{fmtDate(d.opened_on)}</Code> → <Code>{d.closed_on ? fmtDate(d.closed_on) : 'مفتوحة'}</Code></span> },
     {
       key: 'close', header: 'إغلاق القسم',
       render: (d) => d.closed_on
@@ -616,6 +614,14 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
         icon={<Building2 className="w-4 h-4" />}
       >
         {drawerDept && (
+          <>
+          {drawerDept.closed_on !== null && (
+            <Button
+              data-testid={TESTIDS.a2.departmentReopen}
+              variant="primary"
+              onClick={() => { createDepartment.reset(); setReopenOpenedOn(''); setReopenOpen(true) }}
+            >إعادة فتح القسم</Button>
+          )}
           <DeptDetail
             key={drawerDept.id}
             dept={drawerDept}
@@ -630,7 +636,6 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               if (drawerDept.closed_on !== null) return
               const parsed = updateDepartmentSchema.safeParse({
                 site_id: drawerDept.site_id,
-                code: drawerDept.code,
                 name_ar: drawerDept.name_ar,
                 name_en: drawerDept.name_en,
                 opened_on: drawerDept.opened_on,
@@ -653,8 +658,42 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
               )
             }}
           />
+          </>
         )}
       </Drawer>
+
+      <Modal
+        data-testid={TESTIDS.a2.departmentReopenDialog}
+        open={reopenOpen}
+        onClose={() => setReopenOpen(false)}
+        title={`إعادة فتح القسم «${drawerDept?.name_ar ?? ''}»`}
+        footer={<>
+          <Button variant="ghost" onClick={() => setReopenOpen(false)}>إلغاء</Button>
+          <Button
+            data-testid={TESTIDS.a2.departmentReopenSave}
+            variant="primary"
+            disabled={!drawerDept || !reopenOpenedOn || createDepartment.isPending}
+            onClick={() => {
+              if (!drawerDept || drawerDept.closed_on === null) return
+              createDepartment.mutate({
+                site_id: drawerDept.site_id,
+                name_ar: drawerDept.name_ar,
+                name_en: drawerDept.name_en,
+                opened_on: reopenOpenedOn,
+                reopens_department_id: drawerDept.id,
+                outside_base_contract: drawerDept.outside_base_contract,
+                price_list_override_id: null,
+                cost_centre: drawerDept.cost_centre,
+              }, { onSuccess: () => { setReopenOpen(false); setDrawerDeptId(undefined) } })
+            }}
+          >حفظ</Button>
+        </>}
+      >
+        <Field label="تاريخ الفتح الجديد" required>
+          <Input data-testid={TESTIDS.a2.departmentReopenDate} type="date" numeric value={reopenOpenedOn} onChange={(event) => setReopenOpenedOn(event.target.value)} />
+        </Field>
+        {createDepartment.isError && <Callout tone="red" title="تعذّرت إعادة فتح القسم">{createDepartment.error.messageAr || createDepartment.error.messageEn}</Callout>}
+      </Modal>
 
       {/* ── closing is sensitive (§5.8): the reason is part of the action ──── */}
       <Modal
@@ -675,7 +714,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <Callout tone="amber" title="إجراء حسّاس — يُسجَّل مع المنفّذ في سجل التدقيق">
-          الإغلاق لا يحذف القسم: يُضبط تاريخ الإغلاق ويبقى السجل، فيظل كل ما أشار إلى هذا القسم قابلاً للحل. والقسم الذي يعود لاحقاً يُفتح كسجل جديد بالرمز نفسه.
+          الإغلاق لا يحذف القسم: يُضبط تاريخ الإغلاق ويبقى السجل، فيظل كل ما أشار إلى هذا القسم قابلاً للحل. وعند عودته يُفتح سجل جديد مرتبط بالسجل المغلق.
         </Callout>
         <Field label="تاريخ الإغلاق" required>
           <Input data-testid={TESTIDS.a2.departmentCloseDate} type="date" numeric value={closedOn} onChange={(e) => setClosedOn(e.target.value)} />
@@ -831,10 +870,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
           </Callout>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="رمز القسم" required error={dFormError} hint="الرمز هو ما يُعاد فتح القسم به لاحقاً">
-            <Input data-testid={TESTIDS.a2.departmentCode} value={dCode} onChange={(e) => setDCode(e.target.value)} />
-          </Field>
-          <Field label="اسم القسم" required>
+          <Field label="اسم القسم" required error={dFormError}>
             <Input data-testid={TESTIDS.a2.departmentName} value={dNameAr} onChange={(e) => setDNameAr(e.target.value)} />
           </Field>
           <Field label="الاسم بالإنجليزية">
@@ -906,14 +942,13 @@ function DeptDetail({
     <>
       {locked && (
         <Callout tone="slate" icon={<Lock className="w-3.5 h-3.5" />} title="قسم مغلق — للاطلاع فقط" right={<Badge tone="slate">مقفل</Badge>}>
-          هذا السجل يصف نافذة زمنية انتهت. لا يُغلق مرتين ولا تُعدَّل بنوده، لأن أشهراً كاملة من الجدولة والفوترة مرتبطة به كما كان. القسم الذي عاد للعمل هو سجل آخر بالرمز نفسه.
+          هذا السجل يصف نافذة زمنية انتهت. لا يُغلق مرتين ولا تُعدَّل بنوده، لأن أشهراً كاملة من الجدولة والفوترة مرتبطة به كما كان. وعند عودة القسم يُنشأ سجل جديد مرتبط بهذا السجل.
         </Callout>
       )}
       {error && (
         <Callout tone="red" icon={<AlertTriangle className="w-3.5 h-3.5" />} title="تعذّر حفظ التغييرات">{error}</Callout>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <ReadOnly label="رمز القسم" value={<Code>{dept.code}</Code>} />
         <ReadOnly label="مركز التكلفة" value={dept.cost_centre ? <Code>{dept.cost_centre}</Code> : <span className="text-slate-400">— بلا مركز تكلفة</span>} />
         <ReadOnly label="تاريخ الفتح" value={<Code>{fmtDate(dept.opened_on)}</Code>} />
         <ReadOnly

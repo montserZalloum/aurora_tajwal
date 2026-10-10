@@ -263,7 +263,7 @@ export default function Screen({ screen }: { screen: ScreenDef }) {
   const departmentOptions = useMemo<SearchSelectOption[]>(
     () => (departments.data?.rows ?? [])
       .filter((department) => !addForm?.site_id || department.site_id === addForm.site_id)
-      .map((department) => ({ value: department.id, label: department.name_ar, hint: department.code })),
+      .map((department) => ({ value: department.id, label: department.name_ar, hint: `${department.opened_on}${department.closed_on ? `–${department.closed_on}` : ''}` })),
     [addForm, departments.data],
   )
   const jobTitleOptions = useMemo<SearchSelectOption[]>(

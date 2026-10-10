@@ -283,7 +283,7 @@ const DEPARTMENT_ROW: DepartmentRow = {
   id: 'DEPT-JPMC-A',
   legal_entity_id: LEGAL_ENTITY_ID,
   site_id: 'SITE-JPMC',
-  code: 'JPMC-A',
+  series_id: 'SERIES-JPMC-A',
   name_ar: 'التعدين — شفت A',
   name_en: null,
   opened_on: '2026-01-01',

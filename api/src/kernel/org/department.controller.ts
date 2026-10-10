@@ -47,7 +47,7 @@ export class DepartmentController {
     return await notFoundOn404(() => createDepartmentService().get(id, requestScope(req)))
   }
 
-  /** Also the way a department REOPENS: same `site_id` and `code`, a later `opened_on`. */
+  /** Also the way a department reopens: pass the closed row's id and a later `opened_on`. */
   @RequirePermission('org.department.create')
   @Post()
   async create(

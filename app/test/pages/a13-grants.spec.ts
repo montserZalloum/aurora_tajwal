@@ -68,7 +68,7 @@ const department: DepartmentRow = {
   id: '01DEPT000000000000000000001',
   legal_entity_id: '00000000000000000000000000',
   site_id: site.id,
-  code: 'D-MAINT',
+  series_id: 'SERIES-MAINT',
   name_ar: 'قسم الصيانة',
   name_en: null,
   opened_on: '2026-01-01',
@@ -260,15 +260,15 @@ describe('scopeRefOptionsFor', () => {
     workPackages: [workPackage],
   }
 
-  it("department options name the owning site in the hint: 'CODE · <site name_ar>'", () => {
+  it('department options show the owning site and opening date in the hint', () => {
     expect(scopeRefOptionsFor('department', catalogues)).toEqual([
-      { value: department.id, label: 'قسم الصيانة', hint: 'D-MAINT · موقع سمنترا', keywords: undefined },
+      { value: department.id, label: 'قسم الصيانة', hint: 'موقع سمنترا · 2026-01-01', keywords: undefined },
     ])
   })
 
-  it('department options fall back to the bare code when the site is unknown', () => {
+  it('department options keep the opening date when the site is unknown', () => {
     expect(scopeRefOptionsFor('department', { ...catalogues, sites: [] })).toEqual([
-      { value: department.id, label: 'قسم الصيانة', hint: 'D-MAINT', keywords: undefined },
+      { value: department.id, label: 'قسم الصيانة', hint: '2026-01-01', keywords: undefined },
     ])
   })
 

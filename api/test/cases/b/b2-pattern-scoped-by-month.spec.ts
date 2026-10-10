@@ -211,7 +211,7 @@ async function buildWorld(): Promise<World> {
   // component of that key is clearer when the other three read as the workbook reads.
   const departmentId = fixtureId('DEPTB2', 1)
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, $4, $5, $6::date, 'fixture')
      ON CONFLICT DO NOTHING`,
     [departmentId, org.legalEntityId, org.siteId, DEPARTMENT_CODE, DEPARTMENT_NAME_AR, org.validFrom],

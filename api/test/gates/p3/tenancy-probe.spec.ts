@@ -581,7 +581,7 @@ describe('tenancy probes — a session in a SECOND legal entity, against the FIR
           [siteId, second.id, clientId],
         )
         await ownerPool().query(
-          `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+          `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
            VALUES ($1, $2, $3, 'T29-E2-DEPT', 'قسم الكيان الثاني', DATE '2020-01-01', 'p3-t29-fixture')`,
           [departmentId, second.id, siteId],
         )

@@ -40,7 +40,7 @@ export const clientId = (code: string): string => seedId('client', code)
 export const commercialContractId = (contractNo: string): string =>
   seedId('commercial_contract', contractNo)
 export const siteId = (code: string): string => seedId('site', code)
-/** Departments are dated per site, so the key is (site, department code). */
+/** Departments are dated per site; the historic code string remains a seed-local key. */
 export const departmentId = (site: string, code: string): string =>
   seedId('department', `${site}:${code}`)
 export const workPackageId = (code: string): string => seedId('work_package', code)

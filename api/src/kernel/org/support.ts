@@ -90,6 +90,13 @@ function isExcludeViolation(error: unknown): error is { code: string } {
   )
 }
 
+function violatedConstraint(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'constraint' in error &&
+    typeof (error as { constraint: unknown }).constraint === 'string'
+    ? (error as { constraint: string }).constraint
+    : undefined
+}
+
 /**
  * True when `error` is a `23505` on EXACTLY the named UNIQUE constraint — never a bare
  * SQLSTATE check, which would misreport an unrelated collision (a minted ulid's primary
@@ -110,7 +117,7 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
 }
 
 /**
- * Runs a write that may collide with a `gist EXCLUDE` constraint (`department_no_overlap`,
+ * Runs a write that may collide with a `gist EXCLUDE` constraint (department series/name,
  * `commercial_contract_no_overlap`, migration 0101) and, on SQLSTATE 23P01, converts the
  * raw Postgres error into the ONE envelope CONVENTIONS §4 promises — a 409 carrying the
  * overlapping row's id in `details`, never a bubbled-up `DatabaseError` (P1-T03 brief).
@@ -135,31 +142,38 @@ export async function withOverlapMapped<T>(
   } catch (error) {
     if (!isExcludeViolation(error)) throw error
     const overlappingId = await findOverlap().catch(() => undefined)
+    const departmentNameConflict = entity === 'department' &&
+      violatedConstraint(error) === 'department_live_name_no_overlap'
     throw new DomainError({
       code: DOMAIN_ERROR_CODES.DatedRowStarted,
       status: 409,
-      messageAr: `الفترة الزمنية المطلوبة لـ ${OVERLAP_ENTITY_LABEL_AR[entity]} تتعارض مع سجل موجود`,
-      messageEn: `the requested period for ${entity} overlaps a row already on file`,
+      messageAr: departmentNameConflict
+        ? 'اسم القسم مستخدم في هذا الموقع خلال الفترة نفسها'
+        : `الفترة الزمنية المطلوبة لـ ${OVERLAP_ENTITY_LABEL_AR[entity]} تتعارض مع سجل موجود`,
+      messageEn: departmentNameConflict
+        ? 'the department name is already used at this site during the same period'
+        : `the requested period for ${entity} overlaps a row already on file`,
       details: overlappingId ? { overlapping_id: overlappingId } : {},
     })
   }
 }
 
-/** The overlapping `department` row's id, by the same key the EXCLUDE constraint uses. */
+/** The overlapping `department` row's id, by the same series or live-name key as the exclusions. */
 export async function findOverlappingDepartment(args: {
+  seriesId: string
   siteId: string
-  code: string
+  nameAr: string
   openedOn: string
   closedOn: string | null
   excludeId?: string
 }): Promise<string | undefined> {
   const { rows } = await appPool().query<{ id: string }>(
     `SELECT id FROM department
-      WHERE site_id = $1 AND code = $2
-        AND daterange(opened_on, closed_on, '[)') && daterange($3::date, $4::date, '[)')
-        AND ($5::text IS NULL OR id <> $5)
+      WHERE (series_id = $1 OR (site_id = $2 AND lower(btrim(name_ar)) = lower(btrim($3))))
+        AND daterange(opened_on, closed_on, '[)') && daterange($4::date, $5::date, '[)')
+        AND ($6::text IS NULL OR id <> $6)
       LIMIT 1`,
-    [args.siteId, args.code, args.openedOn, args.closedOn, args.excludeId ?? null],
+    [args.seriesId, args.siteId, args.nameAr, args.openedOn, args.closedOn, args.excludeId ?? null],
   )
   return rows[0]?.id
 }

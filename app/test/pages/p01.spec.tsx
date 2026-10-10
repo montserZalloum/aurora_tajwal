@@ -88,12 +88,12 @@ const SITE_ROW: SiteRow = {
   created_at: LEDGER,
 }
 
-function department(id: string, code: string, name: string): DepartmentRow {
+function department(id: string, name: string): DepartmentRow {
   return {
     id,
     legal_entity_id: 'TAJWAL',
     site_id: SITE_ID,
-    code,
+    series_id: `series-${id}`,
     name_ar: name,
     name_en: null,
     opened_on: '2026-01-01',
@@ -205,7 +205,7 @@ function serveP1() {
   })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
     body: {
-      rows: [department(DEP_A_ID, 'P1A', DEP_A_NAME), department(DEP_B_ID, 'P1B', DEP_B_NAME)],
+      rows: [department(DEP_A_ID, DEP_A_NAME), department(DEP_B_ID, DEP_B_NAME)],
       total_row_count: 2,
       totals: {},
     },
@@ -321,10 +321,10 @@ describe('P-1 reads /payroll/periods?site=&from=&to= and draws the served matrix
       body: { rows: [SITE_ROW, { ...SITE_ROW, id: SITE_2, code: 'P1U', name_ar: 'موقع اختبار P1 الثاني' }], total_row_count: 2, totals: {} },
     })
     serve('GET', new RegExp(`^/api/sites/${SITE_ID}/departments(\\?.*)?$`), {
-      body: { rows: [department(DEP_A_ID, 'P1A', DEP_A_NAME), department(DEP_B_ID, 'P1B', DEP_B_NAME)], total_row_count: 2, totals: {} },
+      body: { rows: [department(DEP_A_ID, DEP_A_NAME), department(DEP_B_ID, DEP_B_NAME)], total_row_count: 2, totals: {} },
     })
     serve('GET', new RegExp(`^/api/sites/${SITE_2}/departments(\\?.*)?$`), {
-      body: { rows: [{ ...department(DEP_C_ID, 'P1C', DEP_C_NAME), site_id: SITE_2 }], total_row_count: 1, totals: {} },
+      body: { rows: [{ ...department(DEP_C_ID, DEP_C_NAME), site_id: SITE_2 }], total_row_count: 1, totals: {} },
     })
     mount()
     await awaitMatrix()

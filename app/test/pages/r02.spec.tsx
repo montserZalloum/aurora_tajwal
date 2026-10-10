@@ -238,8 +238,9 @@ const SITE_ROWS: SiteRow[] = [
 const CEM_MAINT_DEPT = '01JDEPT0000000000CEMMAINT'
 const CEM_OPS_DEPT = '01JDEPT00000000000CEMOPS1'
 const PHOS_OPS_DEPT = '01JDEPT0000000000PHOSOPS1'
-const department = (over: Pick<DepartmentRow, 'id' | 'site_id' | 'code' | 'name_ar'>): DepartmentRow => ({
+const department = (over: Pick<DepartmentRow, 'id' | 'site_id' | 'name_ar'>): DepartmentRow => ({
   legal_entity_id: 'TAJWAL',
+  series_id: `series-${over.id}`,
   name_en: null,
   opened_on: '2026-01-01',
   closed_on: null,
@@ -252,9 +253,9 @@ const department = (over: Pick<DepartmentRow, 'id' | 'site_id' | 'code' | 'name_
   ...over,
 })
 const DEPARTMENT_ROWS: DepartmentRow[] = [
-  department({ id: CEM_MAINT_DEPT, site_id: CEM_SITE, code: 'CEM-MNT', name_ar: 'صيانة سمنترا' }),
-  department({ id: CEM_OPS_DEPT, site_id: CEM_SITE, code: 'CEM-OPS', name_ar: 'تشغيل سمنترا' }),
-  department({ id: PHOS_OPS_DEPT, site_id: PHOS_SITE, code: 'JPMC-OPS', name_ar: 'تشغيل الشيدية' }),
+  department({ id: CEM_MAINT_DEPT, site_id: CEM_SITE, name_ar: 'صيانة سمنترا' }),
+  department({ id: CEM_OPS_DEPT, site_id: CEM_SITE, name_ar: 'تشغيل سمنترا' }),
+  department({ id: PHOS_OPS_DEPT, site_id: PHOS_SITE, name_ar: 'تشغيل الشيدية' }),
 ]
 
 const shift = (

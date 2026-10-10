@@ -250,9 +250,9 @@ export interface DepartmentService {
   }>
   get(id: string, scope?: ScopeContext): Promise<DepartmentRow>
   /**
-   * Also the way a department REOPENS: same `site_id` and `code`, a later `opened_on`.
-   * The exclusion constraint accepts it precisely because the earlier row is closed, and
-   * the two rows are distinct history rather than one row edited back to life.
+   * Also the way a department reopens: set `reopens_department_id` to the closed row.
+   * The exclusion constraint accepts it because the new row shares the previous row's
+   * series and the two periods do not overlap.
    */
   create(input: CreateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow>
   update(id: string, input: UpdateDepartmentInput, ctx: WriteContext): Promise<DepartmentRow>

@@ -1299,7 +1299,7 @@ export async function seedDepartmentFixture(options: {
   const id = fixtureId('DEPTP2', options.n)
   const code = options.code ?? `P2D-${String(options.n).padStart(2, '0')}`
   await ownerPool().query(
-    `INSERT INTO department (id, site_id, code, name_ar, opened_on, closed_on, created_by)
+    `INSERT INTO department (id, site_id, series_id, name_ar, opened_on, closed_on, created_by)
      VALUES ($1, $2, $3, $4, $5::date, $6::date, 'fixture')
      ON CONFLICT (id) DO NOTHING`,
     [

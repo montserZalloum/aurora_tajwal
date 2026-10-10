@@ -199,7 +199,7 @@ const DEPARTMENT_ROW: DepartmentRow = {
   id: DEPARTMENT_ID,
   legal_entity_id: LEGAL_ENTITY_ID,
   site_id: SITE_ID,
-  code: 'MAINT-C',
+  series_id: 'SERIES-MAINT-C',
   name_ar: DEPARTMENT_NAME,
   name_en: null,
   opened_on: '2026-01-01',

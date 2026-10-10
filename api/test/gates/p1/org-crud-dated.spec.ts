@@ -20,7 +20,7 @@ import {
   createWorkPackageService,
 } from '../../../src/kernel/org/index.js'
 import type { WriteContext } from '../../../src/platform/db/repository.js'
-import { fixtureId } from '../../fixtures/p0/index.js'
+import { fixtureId, seedUser } from '../../fixtures/p0/index.js'
 import {
   DEPARTMENT_CLOSED_ON,
   ORG_VALID_FROM,
@@ -65,7 +65,7 @@ import { commercialContractLabelSql } from '../../../src/kernel/org/contract-lab
  *
  * Red until P1-T03, which replaces the throwing factories in `api/src/kernel/org/index.ts`
  * with the five entity services. The three DATABASE cases below are GREEN TODAY on
- * purpose — `department_no_overlap` and `commercial_contract_no_overlap` landed with
+ * purpose — the department-series and `commercial_contract_no_overlap` constraints landed with
  * migration 0101 — and they are what makes the service assertions meaningful: the gate
  * claims the exclusion constraint PERMITS a non-overlapping reopen and REFUSES an
  * overlapping one, and neither claim may rest on a service that has not been written.
@@ -128,26 +128,29 @@ async function refused(attempt: () => Promise<unknown>): Promise<DomainError> {
 
 /** The department's own row, read as text — pg parses DATE into a JS `Date` otherwise. */
 async function departmentRow(id: string): Promise<{
-  code: string
+  id: string
+  site_id: string
+  series_id: string
   opened_on: string
   closed_on: string | null
 }> {
   const { rows } = await ownerPool().query<{
-    code: string
+    id: string
+    site_id: string
+    series_id: string
     opened_on: string
     closed_on: string | null
   }>(
-    `SELECT code, opened_on::text AS opened_on, closed_on::text AS closed_on
+    `SELECT id, site_id, series_id, opened_on::text AS opened_on, closed_on::text AS closed_on
        FROM department WHERE id = $1`,
     [id],
   )
   return only(rows, 'department')
 }
 
-/** Every row a site ever had under one code, oldest first — closed ones included. */
-async function departmentsUnderCode(
-  siteId: string,
-  code: string,
+/** Every row in one department series, oldest first — closed ones included. */
+async function departmentsInSeries(
+  seriesId: string,
 ): Promise<Array<{ id: string; opened_on: string; closed_on: string | null }>> {
   const { rows } = await ownerPool().query<{
     id: string
@@ -155,8 +158,8 @@ async function departmentsUnderCode(
     closed_on: string | null
   }>(
     `SELECT id, opened_on::text AS opened_on, closed_on::text AS closed_on
-       FROM department WHERE site_id = $1 AND code = $2 ORDER BY opened_on`,
-    [siteId, code],
+       FROM department WHERE series_id = $1 ORDER BY opened_on`,
+    [seriesId],
   )
   return rows
 }
@@ -310,7 +313,7 @@ describe('A-2 · closing a department sets closed_on and KEEPS the row (§3.2.1)
   })
 })
 
-describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
+describe('A-2 · a reopened department is a new row in the same series', () => {
   let org: OrgFixture
 
   beforeEach(async () => {
@@ -319,8 +322,7 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
 
   it('opens a second row on the day the first closed, and both rows exist', async () => {
     // «one activity lived 1.5 years, closed, may return» (requirements.md §67). There is
-    // deliberately no `reopen()`: reopening is `create()` again, which is why the schema
-    // carries an EXCLUDE over (site_id, code, period) and not a UNIQUE on (site_id, code).
+    // reopening is an explicit create linked to the previous dated row.
     const service = createDepartmentService()
     const original = await departmentRow(org.openDepartmentId)
 
@@ -333,11 +335,11 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
     const reopened = await service.create(
       createDepartmentSchema.parse({
         site_id: org.siteId,
-        code: original.code,
         name_ar: 'التعبئة',
         // The very day it closed. `[from, to)` is half-open, so the two periods share
         // zero days at the tightest boundary the constraint can be given.
         opened_on: CLOSED_ON,
+        reopens_department_id: org.openDepartmentId,
       }),
       CTX,
     )
@@ -345,11 +347,12 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
     expect(reopened.id, 'a reopen is a NEW row, never the old one edited back to life').not.toBe(
       org.openDepartmentId,
     )
-    expect(reopened.code, 'under the same code the customer has always used').toBe(original.code)
+    expect(reopened.site_id).toBe(original.site_id)
+    expect(reopened.series_id, 'the return belongs to the original series').toBe(original.series_id)
     expect(reopened.opened_on).toBe(CLOSED_ON)
     expect(reopened.closed_on).toBeNull()
 
-    const both = await departmentsUnderCode(org.siteId, original.code)
+    const both = await departmentsInSeries(original.series_id)
     expect(both.map((row) => row.id), 'both rows exist, oldest first').toEqual([
       org.openDepartmentId,
       reopened.id,
@@ -374,9 +377,9 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
     const reopened = await service.create(
       createDepartmentSchema.parse({
         site_id: org.siteId,
-        code: original.code,
         name_ar: 'التعبئة',
         opened_on: CLOSED_ON,
+        reopens_department_id: org.openDepartmentId,
       }),
       CTX,
     )
@@ -386,7 +389,7 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
       { page: 1, limit: 500, offset: 0 },
     )).rows
     expect(
-      everything.filter((row) => row.code === original.code).map((row) => row.id).sort(),
+      everything.filter((row) => row.series_id === original.series_id).map((row) => row.id).sort(),
       'the closed row stays listed — it is a badge, not a disappearance',
     ).toEqual([org.openDepartmentId, reopened.id].sort())
 
@@ -409,9 +412,7 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
   })
 
   it('the exclusion constraint PERMITS the pair, because the periods do not overlap', async () => {
-    // GREEN TODAY: `department_no_overlap` shipped with migration 0101, and this is the
-    // half of the constraint that is easy to get wrong in the other direction — a UNIQUE
-    // on (site_id, code) would make the corpus's returning activity unrepresentable.
+    // The series exclusion permits non-overlapping dated incarnations.
     // The fixture's second department is already CLOSED at DEPARTMENT_CLOSED_ON.
     const closed = await departmentRow(org.closedDepartmentId)
     expect(closed.closed_on, 'the fixture ships a closed department for exactly this').toBe(
@@ -420,22 +421,22 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
 
     await ownerPool().query(
       `INSERT INTO department
-         (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+         (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
        VALUES ($1, $2, $3, $4, 'الغسيل', $5::date, 'gate')`,
       [
         fixtureId('DEPTREOPEN', 1),
         org.legalEntityId,
         org.siteId,
-        closed.code,
+        closed.series_id,
         DEPARTMENT_CLOSED_ON,
       ],
     )
 
-    const both = await departmentsUnderCode(org.siteId, closed.code)
-    expect(both, 'one code, two dated rows, no complaint from the database').toHaveLength(2)
+    const both = await departmentsInSeries(closed.series_id)
+    expect(both, 'one series, two dated rows, no complaint from the database').toHaveLength(2)
   })
 
-  it('refuses an OVERLAPPING row under the same code with SQLSTATE 23P01', async () => {
+  it('refuses an OVERLAPPING row in the same series with SQLSTATE 23P01', async () => {
     // The other half, and the reason the constraint exists: two rows claiming «الغسيل»
     // on one day at one site make "the department live on D" a question with two answers,
     // which surfaces months later as a roster assigned to the wrong cost centre.
@@ -444,18 +445,215 @@ describe('A-2 · a REOPENED department is a NEW row with the same code', () => {
     await expect(
       ownerPool().query(
         `INSERT INTO department
-           (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+           (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
          VALUES ($1, $2, $3, $4, 'الغسيل', $5::date, 'gate')`,
         [
           fixtureId('DEPTCLASH', 1),
           org.legalEntityId,
           org.siteId,
-          closed.code,
+          closed.series_id,
           // One month INSIDE [2026-01-01, 2026-03-01).
           '2026-02-01',
         ],
       ),
     ).rejects.toMatchObject({ code: '23P01' })
+  })
+})
+
+describe('A-2 · explicit department reopen and immutable site', () => {
+  let org: OrgFixture
+
+  beforeEach(async () => {
+    org = await seedOrgFixture()
+  })
+
+  it('reopens a closed row into its series and copies its site', async () => {
+    const service = createDepartmentService()
+    await service.close(org.openDepartmentId, { closed_on: CLOSED_ON, reason: CLOSE_REASON }, {
+      ...CTX, reason: CLOSE_REASON,
+    })
+    const original = await departmentRow(org.openDepartmentId)
+    const reopened = await service.create(createDepartmentSchema.parse({
+      site_id: org.siteId,
+      name_ar: 'التعبئة',
+      opened_on: CLOSED_ON,
+      reopens_department_id: org.openDepartmentId,
+    } as never), CTX)
+
+    expect(reopened.id).not.toBe(original.id)
+    expect(reopened.site_id).toBe(original.site_id)
+    expect(reopened.series_id).toBe(original.series_id)
+    expect(reopened.opened_on).toBe(CLOSED_ON)
+    expect(reopened.closed_on).toBeNull()
+  })
+
+  it('refuses a reopen body that names a different site', async () => {
+    const other = await seedOrgFixture({ n: 2 })
+    const service = createDepartmentService()
+    await service.close(org.openDepartmentId, { closed_on: CLOSED_ON, reason: CLOSE_REASON }, {
+      ...CTX, reason: CLOSE_REASON,
+    })
+    const error = await refused(() => service.create(createDepartmentSchema.parse({
+      site_id: other.siteId,
+      name_ar: 'التعبئة',
+      opened_on: CLOSED_ON,
+      reopens_department_id: org.openDepartmentId,
+    }), CTX))
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toBe('لا يمكن إعادة فتح القسم في موقع مختلف عن موقعه السابق')
+    expect((await departmentRow(org.openDepartmentId)).site_id).toBe(org.siteId)
+  })
+
+  it('refuses changing site_id on update and leaves the row unchanged', async () => {
+    const other = await seedOrgFixture({ n: 2 })
+    const service = createDepartmentService()
+    await expect(service.update(org.openDepartmentId, createDepartmentSchema.parse({
+      site_id: other.siteId,
+      name_ar: 'التعبئة',
+      opened_on: ORG_VALID_FROM,
+    } as never), CTX)).rejects.toMatchObject({ status: 409 })
+
+    const persisted = await departmentRow(org.openDepartmentId)
+    expect(persisted.site_id).toBe(org.siteId)
+  })
+
+  it('refuses reopening a row that is still open with an Arabic 409', async () => {
+    const service = createDepartmentService()
+    const error = await refused(() => service.create(createDepartmentSchema.parse({
+      site_id: org.siteId,
+      name_ar: 'التعبئة',
+      opened_on: CLOSED_ON,
+      reopens_department_id: org.openDepartmentId,
+    }), CTX))
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toBe('لا يمكن إعادة فتح القسم قبل إغلاقه')
+    expect(await countOf('SELECT count(*)::text AS count FROM department WHERE site_id = $1', [org.siteId])).toBe(2)
+  })
+
+  it('refuses an explicit reopen date that overlaps the previous row with an Arabic 409', async () => {
+    const service = createDepartmentService()
+    await service.close(org.openDepartmentId, { closed_on: CLOSED_ON, reason: CLOSE_REASON }, {
+      ...CTX, reason: CLOSE_REASON,
+    })
+    const error = await refused(() => service.create(createDepartmentSchema.parse({
+      site_id: org.siteId,
+      name_ar: 'التعبئة',
+      opened_on: '2026-05-31',
+      reopens_department_id: org.openDepartmentId,
+    }), CTX))
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toBe('لا يمكن إعادة فتح القسم قبل إغلاقه')
+    expect(await countOf('SELECT count(*)::text AS count FROM department WHERE site_id = $1', [org.siteId])).toBe(2)
+  })
+
+  it('allows the same name in a new series after closure, then refuses overlapping live names', async () => {
+    const service = createDepartmentService()
+    await service.close(org.openDepartmentId, { closed_on: CLOSED_ON, reason: CLOSE_REASON }, {
+      ...CTX, reason: CLOSE_REASON,
+    })
+    const first = await service.create(createDepartmentSchema.parse({
+      site_id: org.siteId,
+      name_ar: 'التعبئة',
+      opened_on: CLOSED_ON,
+    }), CTX)
+    expect(first.series_id).not.toBe((await departmentRow(org.openDepartmentId)).series_id)
+    const error = await refused(() => service.create(createDepartmentSchema.parse({
+      site_id: org.siteId,
+      name_ar: ' التعبئة ',
+      opened_on: CLOSED_ON,
+    }), CTX))
+    expect(error.status).toBe(409)
+    expect(error.messageAr).toBe('اسم القسم مستخدم في هذا الموقع خلال الفترة نفسها')
+    expect(error.details).toMatchObject({ overlapping_id: first.id })
+  })
+
+  it('starts a reopened row without id-keyed references from its predecessor', async () => {
+    const service = createDepartmentService()
+    const contract = await seedContractFixture({
+      n: 97,
+      siteId: org.siteId,
+      departmentId: org.openDepartmentId,
+      effectiveFrom: ORG_VALID_FROM,
+      effectiveTo: CLOSED_ON,
+    })
+    const lookups = await seedLookupsFixture({ n: 97, commercialContractId: org.commercialContractId })
+    const patternId = fixtureId('REOPENREFPATTERN', 1)
+    await ownerPool().query(
+      `INSERT INTO roster_pattern
+         (id, scope_site_id, scope_department_id, code, name_ar, period_kind, period_start, period_end, created_by)
+       VALUES ($1, $2, $3, 'REOPEN-REF', 'نمط مرجعي', 'monthly_slice', $4::date, $5::date, 'gate')`,
+      [patternId, org.siteId, org.openDepartmentId, ORG_VALID_FROM, CLOSED_ON],
+    )
+    await ownerPool().query(
+      `INSERT INTO pattern_assignment
+         (id, person_id, employment_contract_id, department_id, roster_pattern_id, valid_from, valid_to, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, 'gate')`,
+      [fixtureId('REOPENREFASSIGN', 1), contract.personId, contract.id, org.openDepartmentId, patternId, ORG_VALID_FROM, CLOSED_ON],
+    )
+    const user = await seedUser({ id: fixtureId('USERREOPENREF', 1) })
+    await ownerPool().query(
+      `INSERT INTO data_scope (id, user_account_id, scope_kind, scope_ref, granted_by, valid_from)
+       VALUES ($1, $2, 'department', $3, $4, $5::date)`,
+      [fixtureId('REOPENREFSCOPE', 1), user.id, org.openDepartmentId, CTX.actorId, ORG_VALID_FROM],
+    )
+    await ownerPool().query(
+      `INSERT INTO accounting_period (id, department_id, year_month, status)
+       VALUES ($1, $2, '2026-05', 'open')`,
+      [fixtureId('REOPENREFPERIOD', 1), org.openDepartmentId],
+    )
+    const priceListOverrideId = lookups.priceListId
+    await ownerPool().query('UPDATE department SET price_list_override_id = $2 WHERE id = $1', [
+      org.openDepartmentId,
+      priceListOverrideId,
+    ])
+    const before = await ownerPool().query<{
+      scoped_patterns: string
+      assignments: string
+      data_scopes: string
+      accounting_periods: string
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM roster_pattern WHERE scope_department_id = $1) AS scoped_patterns,
+         (SELECT count(*)::text FROM pattern_assignment WHERE department_id = $1) AS assignments,
+         (SELECT count(*)::text FROM data_scope WHERE scope_kind = 'department' AND scope_ref = $1) AS data_scopes,
+         (SELECT count(*)::text FROM accounting_period WHERE department_id = $1) AS accounting_periods`,
+      [org.openDepartmentId],
+    )
+    expect(before.rows).toHaveLength(1)
+    expect(Number(before.rows[0]!.scoped_patterns), 'the predecessor has a scoped pattern').toBeGreaterThan(0)
+    expect(Number(before.rows[0]!.assignments), 'the predecessor has a pattern assignment').toBeGreaterThan(0)
+    expect(Number(before.rows[0]!.data_scopes), 'the predecessor has a data scope').toBeGreaterThan(0)
+    expect(Number(before.rows[0]!.accounting_periods), 'the predecessor has an accounting period').toBeGreaterThan(0)
+
+    await service.close(org.openDepartmentId, { closed_on: CLOSED_ON, reason: CLOSE_REASON }, {
+      ...CTX, reason: CLOSE_REASON,
+    })
+    const reopened = await service.create(createDepartmentSchema.parse({
+      site_id: org.siteId,
+      name_ar: 'التعبئة',
+      opened_on: CLOSED_ON,
+      reopens_department_id: org.openDepartmentId,
+    }), CTX)
+    const { rows } = await ownerPool().query<{
+      scoped_patterns: string
+      assignments: string
+      data_scopes: string
+      accounting_periods: string
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM roster_pattern WHERE scope_department_id = $1) AS scoped_patterns,
+         (SELECT count(*)::text FROM pattern_assignment WHERE department_id = $1) AS assignments,
+         (SELECT count(*)::text FROM data_scope WHERE scope_kind = 'department' AND scope_ref = $1) AS data_scopes,
+         (SELECT count(*)::text FROM accounting_period WHERE department_id = $1) AS accounting_periods`,
+      [reopened.id],
+    )
+    expect(rows[0]).toEqual({ scoped_patterns: '0', assignments: '0', data_scopes: '0', accounting_periods: '0' })
+    const predecessor = await ownerPool().query<{ price_list_override_id: string | null }>(
+      'SELECT price_list_override_id FROM department WHERE id = $1',
+      [org.openDepartmentId],
+    )
+    expect(predecessor.rows[0]?.price_list_override_id).toBe(priceListOverrideId)
+    expect(reopened.price_list_override_id).toBeNull()
   })
 })
 

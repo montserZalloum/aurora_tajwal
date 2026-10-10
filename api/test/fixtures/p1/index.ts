@@ -292,11 +292,10 @@ export async function seedOrgFixture(options: SeedOrgOptions = {}): Promise<OrgF
     ],
   )
 
-  // Distinct codes, because the exclusion constraint is on (site_id, code, period): two
-  // rows with one code would have to be consecutive, and these two overlap on purpose.
+  // Separate series, because these two fixture departments overlap on purpose.
   await ownerPool().query(
     `INSERT INTO department
-       (id, legal_entity_id, site_id, code, name_ar, opened_on, closed_on, created_by)
+       (id, legal_entity_id, site_id, series_id, name_ar, opened_on, closed_on, created_by)
      VALUES ($1, $2, $3, $4, 'التعبئة', $5::date, NULL, $9),
             ($6, $2, $3, $7, 'الغسيل',  $5::date, $8::date, $9)
      ON CONFLICT DO NOTHING`,
@@ -1781,7 +1780,7 @@ export async function witnessMashaqbeh(options: WitnessOptions = {}): Promise<Ma
 
   await ownerPool().query(
     `INSERT INTO department
-       (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+       (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, $4, 'الشافطة', $5::date, $6)
      ON CONFLICT DO NOTHING`,
     [

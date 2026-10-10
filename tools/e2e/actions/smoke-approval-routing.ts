@@ -94,7 +94,9 @@ function openDates(count: number): string[] {
   const json = oneValue(`SELECT COALESCE(json_agg(to_char(ds.sheet_date, 'YYYY-MM-DD') ORDER BY ds.sheet_date), '[]'::json)::text
     FROM (
       SELECT DISTINCT sheet_date FROM daily_sheet
-      WHERE department_id=(SELECT id FROM department WHERE code='CEM-D03')
+      WHERE department_id=(SELECT d.id FROM department d JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
+        WHERE c.code='CL-01' AND d.name_ar='الصيانة الكهربائية'
+          AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-06' ORDER BY d.opened_on DESC,d.id LIMIT 1)
         AND sheet_date >= DATE '2026-08-06' AND sheet_date < DATE '2026-09-01'
         AND status='open' AND supervisor_signed_at IS NULL
       ORDER BY sheet_date LIMIT ${count}
@@ -109,23 +111,29 @@ function workflowReason(): { label: string } {
   return { label }
 }
 
-function ensureDerivedOpenPeriod(clientCode: string, departmentCode: string, month: string): void {
+function ensureDerivedOpenPeriod(clientCode: string, departmentName: string, month: string): void {
   const existing = guardedQuery(`SELECT ap.status FROM accounting_period ap
     JOIN department d ON d.id=ap.department_id JOIN site s ON s.id=d.site_id
     JOIN client c ON c.id=s.client_id
-    WHERE c.code='${clientCode}' AND d.code='${departmentCode}' AND ap.year_month='${month}'`)
+    WHERE c.code='${clientCode}' AND s.code='CEM' AND d.name_ar='${departmentName}'
+      AND daterange(d.opened_on,d.closed_on,'[)') @> to_date('${month}-01','YYYY-MM-DD') AND ap.year_month='${month}'
+    ORDER BY d.opened_on DESC,d.id LIMIT 1`)
   if (!existing) {
     guardedSetup(`INSERT INTO accounting_period (id, legal_entity_id, department_id, year_month, status, reopened_count)
       SELECT gen_random_uuid()::text, d.legal_entity_id, d.id, '${month}', 'open', 0
       FROM department d JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
-      WHERE c.code='${clientCode}' AND d.code='${departmentCode}'
+      WHERE c.code='${clientCode}' AND s.code='CEM' AND d.name_ar='${departmentName}'
+        AND daterange(d.opened_on,d.closed_on,'[)') @> to_date('${month}-01','YYYY-MM-DD')
+      ORDER BY d.opened_on DESC,d.id LIMIT 1
       ON CONFLICT (department_id, year_month) DO NOTHING`)
   }
   const status = guardedQuery(`SELECT ap.status FROM accounting_period ap
     JOIN department d ON d.id=ap.department_id JOIN site s ON s.id=d.site_id
     JOIN client c ON c.id=s.client_id
-    WHERE c.code='${clientCode}' AND d.code='${departmentCode}' AND ap.year_month='${month}'`)
-  if (status !== 'open') throw new HarnessError('CONFIGURATION', `The derived payroll period for ${clientCode}/${departmentCode}/${month} is not open.`)
+    WHERE c.code='${clientCode}' AND s.code='CEM' AND d.name_ar='${departmentName}'
+      AND daterange(d.opened_on,d.closed_on,'[)') @> to_date('${month}-01','YYYY-MM-DD') AND ap.year_month='${month}'
+    ORDER BY d.opened_on DESC,d.id LIMIT 1`)
+  if (status !== 'open') throw new HarnessError('CONFIGURATION', `The derived payroll period for ${clientCode}/${departmentName}/${month} is not open.`)
 }
 
 function noChainT2Scope(): { date: string; site: string; department: string } {
@@ -157,6 +165,7 @@ function ensureNoChainDailySheet(clientCode: string, input: { date: string; site
     JOIN site s ON s.id=d.site_id
     JOIN client c ON c.id=s.client_id
     WHERE c.code='${clientCode}' AND s.name_ar='${input.site}' AND d.name_ar='${input.department}'
+      AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '${input.date}'
       AND NOT EXISTS (SELECT 1 FROM daily_sheet existing WHERE existing.department_id=d.id AND existing.sheet_date=DATE '${input.date}')
       AND EXISTS (SELECT 1 FROM attendance_record ar WHERE ar.department_id=d.id AND ar.entry_date=DATE '${input.date}')
     ON CONFLICT (department_id, sheet_date) DO NOTHING`)
@@ -164,6 +173,7 @@ function ensureNoChainDailySheet(clientCode: string, input: { date: string; site
     JOIN department d ON d.id=ds.department_id
     JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
     WHERE c.code='${clientCode}' AND s.name_ar='${input.site}' AND d.name_ar='${input.department}'
+      AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '${input.date}'
       AND ds.sheet_date=DATE '${input.date}' AND ds.status='open'`)
   if (count !== '1') throw new HarnessError('CONFIGURATION', `Could not materialise the derived no-chain T-2 sheet for ${clientCode}.`)
 }
@@ -190,7 +200,10 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
 
   try {
     const c01Labels = safePipeValues(`SELECT s.name_ar || E'\\t' || d.name_ar
-      FROM department d JOIN site s ON s.id=d.site_id WHERE d.code='CEM-D03'`, 'C01 site and department labels')
+      FROM department d JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
+      WHERE c.code='CL-01' AND s.code='CEM' AND d.name_ar='الصيانة الكهربائية'
+        AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '2026-08-01'
+      ORDER BY d.opened_on DESC,d.id LIMIT 1`, 'C01 site and department labels')
     const [c01Site, c01Department] = c01Labels as [string, string]
     const managerRole = oneValue(`SELECT r.name_ar
       FROM approval_chain ac JOIN approval_station ast ON ast.chain_id=ac.id JOIN role r ON r.id=ast.role_id
@@ -208,7 +221,10 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
     if (token === 'n1') {
       const [departmentId, sheetId] = safePipeValues(`SELECT d.id || E'\\t' || ds.id
         FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-        WHERE d.code='CEM-D03' AND ds.sheet_date=DATE '2026-08-05'`, 'N-1 staff arrival destination')
+        JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
+        WHERE c.code='CL-01' AND s.code='CEM' AND d.name_ar='الصيانة الكهربائية'
+          AND daterange(d.opened_on,d.closed_on,'[)') @> ds.sheet_date
+          AND ds.sheet_date=DATE '2026-08-05' ORDER BY ds.id LIMIT 1`, 'N-1 staff arrival destination')
       const staff = await pageFor('U-140')
       const opened = await n1.followApprovalNotification(staff, {
         date: '2026-08-05', department: c01Department!, recipientRealm: 'staff',
@@ -233,7 +249,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       if (!clients.some((row) => Object.values(row).includes(code))) throw new Error('A-1 smoke client is absent from the visible client list')
     } else if (token === 'a2') {
       const admin = await pageFor('U-152')
-      const [client, site, department] = ['C2-SMOKE-CLIENT', 'C2-SMOKE-SITE', 'C2-SMOKE-DEPT']
+      const [client, site, department] = ['C2-SMOKE-CLIENT', 'C2-SMOKE-SITE', 'قسم فحص QP8 C2']
       const clientName = oneValue(`SELECT name_ar FROM client WHERE code='${client}'`, 'A-2 smoke client')
       if (guardedQuery(`SELECT count(*) FROM site WHERE code='${site}'`) === '0') {
         const created = await a2.createSite(admin, { client: clientName, code: site, nameAr: 'موقع فحص QP8 C2' }, { config })
@@ -242,8 +258,8 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const siteName = oneValue(`SELECT name_ar FROM site WHERE code='${site}'`, 'A-2 smoke site')
       const sites = await a2.readSites(admin, { config })
       if (!sites.some((row) => Object.values(row).includes(site))) throw new Error('A-2 smoke site is absent from the visible site list')
-      if (guardedQuery(`SELECT count(*) FROM department WHERE code='${department}'`) === '0') {
-        const created = await a2.createDepartment(admin, { site: siteName, code: department, nameAr: 'قسم فحص QP8 C2', openedOn: '2026-01-01' }, { config })
+      if (guardedQuery(`SELECT count(*) FROM department WHERE site_id=(SELECT id FROM site WHERE code='${site}') AND name_ar='${department}'`) === '0') {
+        const created = await a2.createDepartment(admin, { site: siteName, nameAr: department, openedOn: '2026-01-01' }, { config })
         if (created.status < 200 || created.status >= 300) throw new Error('A-2 create department action failed')
       }
       const departments = await a2.readDepartments(admin, { site: siteName }, { config })
@@ -316,28 +332,28 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
     } else if (token === 't2-manual') {
       const [site, department] = safePipeValues(`SELECT s.name_ar || E'\\t' || d.name_ar
         FROM site s JOIN department d ON d.site_id=s.id
-        WHERE s.code='QP8-C2-NC-SITE' AND d.code='QP8-C2-NC-DEPT'`, 'C2 U4 T-2 scope')
+        WHERE s.code='QP8-C2-NC-SITE' AND d.name_ar='قسم فحص QP8 C2'`, 'C2 U4 T-2 scope')
       const date = '2026-08-03'
       const worker = oneValue(`SELECT p.name_ar FROM employment_contract ec
         JOIN person p ON p.id=ec.person_id JOIN department d ON d.id=ec.department_id
-        WHERE d.code='QP8-C2-NC-DEPT' AND ec.effective_from<=DATE '2026-08-03'
+        WHERE d.name_ar='قسم فحص QP8 C2' AND ec.effective_from<=DATE '2026-08-03'
           AND (ec.effective_to IS NULL OR ec.effective_to>=DATE '2026-08-03')
         ORDER BY p.name_ar LIMIT 1`, 'C2 U4 employee with an active department contract')
       const reason = oneValue("SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY name_ar LIMIT 1", 'C2 U4 manual-entry reason')
       const preparer = await pageFor('U-121')
       const sheetRowsBeforeManual = guardedQuery(`SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-        WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '2026-08-03'`)
+        WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '2026-08-03'`)
       // PD-673 R1: the day is typed as SEGMENT CLOCKS (08:00–09:30 — the same 1.5 h the
       // retired `seconds` body carried), because `POST /attendance/manual` no longer takes
       // a total and the T-2 row is the shared segment row.
       const created = await t2.createManualWorkerDay(preparer, { date, site: site!, department: department!, worker, clockIn: '08:00', clockOut: '09:30', reason }, { config, evidence: 'shot', evidenceKey: 'c2-u4-t2-manual' })
       if (created.status < 200 || created.status >= 300) throw new Error('T-2 preparer could not create the U4 manual worker-day')
       const sheetRowsAfterManual = guardedQuery(`SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-        WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '2026-08-03'`)
+        WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '2026-08-03'`)
       const materialised = await t2.materialiseDailySheetFromT2(preparer, { date, site: site!, department: department! }, { config, evidence: 'full', evidenceKey: 'c2-u4-materialised-sheet' })
       if (materialised.rowCount !== 1) throw new Error('T-2 did not materialise one U4 daily-sheet row')
       const sheetRowsAfterT2Get = guardedQuery(`SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-        WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '2026-08-03'`)
+        WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '2026-08-03'`)
       if (sheetRowsAfterT2Get !== '1') throw new Error('Exact T-2 department/day GET did not leave one U4 daily-sheet row')
       process.stdout.write(`ASSERT U4 daily-sheet rows before manual=${sheetRowsBeforeManual}, after manual=${sheetRowsAfterManual}, after exact T-2 GET=${sheetRowsAfterT2Get}\n`)
       const refused = await t2.expectApprovalChainMissing(preparer, { date, site: site!, department: department! }, { config, evidence: 'shot', evidenceKey: 'c2-u4-no-chain-refusal' })
@@ -345,13 +361,13 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
     } else if (token === 't2-u4-refusal') {
       const [site, department] = safePipeValues(`SELECT s.name_ar || E'\\t' || d.name_ar
         FROM site s JOIN department d ON d.site_id=s.id
-        WHERE s.code='QP8-C2-NC-SITE' AND d.code='QP8-C2-NC-DEPT'`, 'C2 U4 T-2 scope')
+        WHERE s.code='QP8-C2-NC-SITE' AND d.name_ar='قسم فحص QP8 C2'`, 'C2 U4 T-2 scope')
       const date = '2026-08-03'
       const before = guardedQuery(`SELECT
         (SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-          WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '${date}')::text || E'\\t' ||
+          WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '${date}')::text || E'\\t' ||
         (SELECT count(*) FROM approval_instance ai JOIN daily_sheet ds ON ds.id=ai.daily_sheet_id
-          JOIN department d ON d.id=ds.department_id WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '${date}')::text`)
+          JOIN department d ON d.id=ds.department_id WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '${date}')::text`)
       if (before !== '1\t0') throw new Error(`T-2 U4 requires one prepared daily sheet and no approval instance; got ${before}`)
       const preparer = await pageFor('U-121')
       const rows = await t2.readDailySheet(preparer, { date, site: site!, department: department! }, { config })
@@ -359,16 +375,16 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       const refused = await t2.expectApprovalChainMissing(preparer, { date, site: site!, department: department! }, { config, evidence: 'shot', evidenceKey: 'c2-u4-no-chain-refusal' })
       const after = guardedQuery(`SELECT
         (SELECT count(*) FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-          WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '${date}')::text || E'\\t' ||
+          WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '${date}')::text || E'\\t' ||
         (SELECT count(*) FROM approval_instance ai JOIN daily_sheet ds ON ds.id=ai.daily_sheet_id
-          JOIN department d ON d.id=ds.department_id WHERE d.code='QP8-C2-NC-DEPT' AND ds.sheet_date=DATE '${date}')::text`)
+          JOIN department d ON d.id=ds.department_id WHERE d.name_ar='قسم فحص QP8 C2' AND ds.sheet_date=DATE '${date}')::text`)
       if (refused.code !== 'ApprovalChainMissing' || !/[\u0600-\u06FF]/.test(refused.message)) throw new Error('T-2 U4 sign did not return the served Arabic no-chain refusal')
       if (after !== before) throw new Error(`T-2 U4 refusal changed the daily sheet or created an approval instance: before=${before} after=${after}`)
       process.stdout.write(JSON.stringify({ case: 'U4 prepared T-2 refusal', code: refused.code, message: refused.message, dailySheetsAndApprovalInstances: { before, after } }) + '\n')
     } else if (token === 't2-route-probe') {
       const [site, department] = safePipeValues(`SELECT s.name_ar || E'\\t' || d.name_ar
         FROM site s JOIN department d ON d.site_id=s.id JOIN client c ON c.id=s.client_id
-        WHERE c.code='CL-03' AND d.code='GLD-D02'`, 'C2 required-station skip T-2 scope')
+        WHERE c.code='CL-03' AND d.name_ar='المناولة'`, 'C2 required-station skip T-2 scope')
       const preparer = await pageFor('U-121')
       const opened = await t2.readDailySheet(preparer, { date: '2026-08-05', site: site!, department: department! }, { config, evidence: 'shot', evidenceKey: 'c2-required-skip-sheet' })
       if (!opened.rows.length) throw new Error('C2 required-station skip sheet has no visible attendance rows')
@@ -380,7 +396,7 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
         JOIN approval_chain ac ON ac.scope_kind='client' AND ac.scope_ref=c.id AND ac.valid_to IS NULL
         JOIN approval_station ast ON ast.chain_id=ac.id AND ast.station_kind='custom'
         JOIN role r ON r.id=ast.role_id
-        WHERE c.code='CL-03' AND d.code='GLD-D02' AND ast.sequence=3`, 'C2 required-station skip fixture')
+        WHERE c.code='CL-03' AND d.name_ar='المناولة' AND ast.sequence=3`, 'C2 required-station skip fixture')
       const probe = await t2.probeDirectInvalidNextStation(preparer, {
         date: '2026-08-05', site: site!, department: department!, sheetId: sheetId!,
         destinationStationId: destinationStationId!, destinationRole: destinationRole!,
@@ -482,7 +498,9 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       // the fixture no longer has to hand the action an hours figure.
       const [recordId, versionText, reasonCodeId] = safePipeValues(`SELECT ar.id || E'\\t' || ar.version || E'\\t' || (SELECT id FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL ORDER BY name_ar LIMIT 1)
         FROM attendance_record ar
-        WHERE ar.department_id=(SELECT id FROM department WHERE code='CEM-D03') AND ar.entry_date=DATE '${approveDate}'
+        WHERE ar.department_id=(SELECT d.id FROM department d JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
+          WHERE c.code='CL-01' AND d.name_ar='الصيانة الكهربائية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '${approveDate}'
+          ORDER BY d.opened_on DESC,d.id LIMIT 1) AND ar.entry_date=DATE '${approveDate}'
         ORDER BY ar.id LIMIT 1`, 'C-1 external edit permission probe fixture')
       const editRefusal = await c1.probeEditApiForbidden(clientRep, {
         date: approveDate,
@@ -496,14 +514,14 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       if (editRefusal.status !== 403) throw new Error('External C-1 edit API was not refused with HTTP 403')
       process.stdout.write('ASSERT c1 external edit API HTTP 403; no attendance write accepted\n')
     } else if (token === 'p11') {
-      ensureDerivedOpenPeriod('CL-01', 'CEM-D03', '2026-08')
+      ensureDerivedOpenPeriod('CL-01', 'الصيانة الكهربائية', '2026-08')
       const payroll = await pageFor('U-104')
       const readiness = await p11.readReadiness(payroll, { month: '2026-08', scope: c01Department }, { config })
       if (!readiness.status || !Array.isArray(readiness.approvalBlockers) || readiness.approvalBlockers.length === 0) throw new Error('P-11 readiness lacks approval blocker rows')
       if (readiness.approvalBlockers.some((row) => row.state === 'unknown' || row.workerCount === null)) throw new Error('P-11 approval blocker rows lack parsed state or worker count')
       if (readiness.approvalBlockers.some((row) => !row.entryDate || !row.clientNameAr || !row.departmentNameAr || !row.structuralReason)) throw new Error('P-11 approval blocker rows lack day, client, department or structural reason')
     } else if (token === 'p2') {
-      ensureDerivedOpenPeriod('CL-01', 'CEM-D03', '2026-08')
+      ensureDerivedOpenPeriod('CL-01', 'الصيانة الكهربائية', '2026-08')
       const payroll = await pageFor('U-104')
       const refusal = await p2.startPayment(payroll, { month: '2026-08', scope: c01Department }, { config })
       if (!refusal.refused || refusal.code !== 'BlockingItems' || refusal.status !== 409) throw new Error('P-2 payment did not return the BlockingItems refusal')
@@ -529,8 +547,10 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       if (typeof issue.refused !== 'boolean' || (issue.refused && !issue.message)) throw new Error('B-2 invoice issue did not return a refusal or issue result')
     } else {
       const date = oneValue(`SELECT to_char(min(ds.sheet_date), 'YYYY-MM-DD')
-        FROM daily_sheet ds JOIN department d ON d.id=ds.department_id
-        WHERE d.code='CEM-D03' AND ds.status='open' AND ds.sheet_date>=DATE '2026-08-12'
+        FROM daily_sheet ds JOIN department d ON d.id=ds.department_id JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
+        WHERE c.code='CL-01' AND s.code='CEM' AND d.name_ar='الصيانة الكهربائية'
+          AND daterange(d.opened_on,d.closed_on,'[)') @> ds.sheet_date
+          AND ds.status='open' AND ds.sheet_date>=DATE '2026-08-12'
           AND EXISTS (SELECT 1 FROM attendance_record ar WHERE ar.department_id=d.id AND ar.entry_date=ds.sheet_date
             AND NOT EXISTS (SELECT 1 FROM attendance_adjustment aa WHERE aa.attendance_record_id=ar.id))`, 'T8 empty-history smoke date')
       // PD-673 R8: the target below the day's own hours is a CUT, so the surviving kind is
@@ -540,7 +560,9 @@ export async function runApprovalRoutingSmoke(token: SmokeToken): Promise<void> 
       // the server's own rule; that refusal is a product answer, not a harness gap.
       const [alias, targetHours] = safePipeValues(`SELECT p.name_ar || E'\\t' || to_char((floor(GREATEST(COALESCE(ar.device_seconds,0)-900,0)::numeric/900)*900)/3600,'FM999990.00')
         FROM attendance_record ar JOIN person p ON p.id=ar.person_id
-        WHERE ar.department_id=(SELECT id FROM department WHERE code='CEM-D03') AND ar.entry_date=DATE '${date}'
+        WHERE ar.department_id=(SELECT d.id FROM department d JOIN site s ON s.id=d.site_id JOIN client c ON c.id=s.client_id
+          WHERE c.code='CL-01' AND d.name_ar='الصيانة الكهربائية' AND daterange(d.opened_on,d.closed_on,'[)') @> DATE '${date}'
+          ORDER BY d.opened_on DESC,d.id LIMIT 1) AND ar.entry_date=DATE '${date}'
           AND NOT EXISTS (SELECT 1 FROM attendance_adjustment aa WHERE aa.attendance_record_id=ar.id)
         ORDER BY p.name_ar LIMIT 1`, 'T8 worker and reduction target hours')
       const adjustmentReason = oneValue(`SELECT name_ar FROM reason_code WHERE domain='attendance_correction' AND retired_at IS NULL AND requires_note=false ORDER BY name_ar LIMIT 1`, 'T8 correction reason')

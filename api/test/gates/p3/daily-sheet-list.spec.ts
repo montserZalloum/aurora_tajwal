@@ -57,8 +57,8 @@ import { expectPagedList } from '../../support/paging.js'
  *      org site's while its id sorts after (`بوابة الجنوب` < `موقع 0001`; `STEG…` > `STE0…`),
  *      and two departments whose name order is the REVERSE of their id order (`T27LDEPA…`
  *      «مكتب الموقع» after `T27LDEPB…` «بوابة الحفر»), so an implementation ordering by id,
- *      site_id or department_id fails by name. A third department shares B's NAME with a
- *      larger id, so the final `id` tiebreak is reachable. Collation checked on the lane
+ *      site_id or department_id fails by name. A third department has a distinct name with
+ *      the same prefix. Collation checked on the lane
  *      database (`en_US.utf8`): `أ < التعبئة < الغسيل < ب < بوابة < مكتب`.
  *   3. **The read-time numbers (PD-324), with a fixture that breaks every tie.** `headcount` =
  *      contracts of the department EFFECTIVE on the day (a contract ended on the day and one
@@ -168,6 +168,7 @@ const DEPT_B2_ID = 'T27LDEPB00000000000000002'
 const DEPT_C_ID = 'T27LDEPC00000000000000001'
 const DEPT_A_NAME = 'مكتب الموقع'
 const DEPT_B_NAME = 'بوابة الحفر'
+const DEPT_B2_NAME = 'بوابة الحفر الثانوية'
 const DEPT_C_NAME = 'المستودع'
 
 async function countSheets(): Promise<number> {
@@ -177,11 +178,10 @@ async function countSheets(): Promise<number> {
 
 async function insertDepartment(id: string, siteId: string, nameAr: string): Promise<void> {
   await ownerPool().query(
-    `INSERT INTO department (id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, $4, '2026-01-01'::date, 'fixture')
      ON CONFLICT (id) DO NOTHING`,
-    // `department_no_overlap` (0101:152-156) excludes on (site_id, code, open range): the code is
-    // the whole id, so four departments on one site never collide.
+    // Each fixture row gets its own series, so four departments on one site never collide.
     [id, siteId, `T27L-${id}`, nameAr],
   )
 }
@@ -197,7 +197,7 @@ async function seedOrderWorld(): Promise<OrderWorld> {
   if (!siteANameAr) throw new Error('seedOrderWorld: the org site has no name_ar')
   await insertDepartment(DEPT_A_ID, org.siteId, DEPT_A_NAME)
   await insertDepartment(DEPT_B_ID, org.siteId, DEPT_B_NAME)
-  await insertDepartment(DEPT_B2_ID, org.siteId, DEPT_B_NAME)
+  await insertDepartment(DEPT_B2_ID, org.siteId, DEPT_B2_NAME)
   await insertDepartment(DEPT_C_ID, siteB.id, DEPT_C_NAME)
   return { org, siteB: siteB.id, siteANameAr }
 }
@@ -211,8 +211,9 @@ async function seedOrderWorld(): Promise<OrderWorld> {
  *   OUTSIDE:    A open
  *
  * PD-324's order for `?from_date=2026-08-16` (everything but OUTSIDE): DAY first (site B's C,
- * then site A's B and B2 — same name, id tiebreak — then A), then DAY_BEFORE's A, then
- * RANGE_START's B. Derived by hand; the id tiebreak between B's and B2's sheets is read off the
+ * then site A's B and B2, then A), then DAY_BEFORE's A, then RANGE_START's B. B and B2 now have
+ * distinct names because the live-name guard makes a same-name id tiebreak unreachable. Derived by
+ * hand; any id tiebreak between sheets is read off the
  * seeded ids inside the test, never sorted by the code under test.
  */
 async function seedOrderSheets(world: OrderWorld): Promise<Map<string, string>> {
@@ -599,13 +600,10 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       assertSanity(response, [200])
       const body = response.body as ListDailySheetsResponse
 
-      // B and B2 share a NAME on DAY in site A: the last key, `id`, decides — read off the
-      // seeded ids, never off the response.
-      const [bFirst, bSecond] = [ids.get('B@DAY') ?? '', ids.get('B2@DAY') ?? ''].toSorted()
       expect(idsOf(body)).toEqual([
         ids.get('C@DAY'), // DAY · site B «بوابة الجنوب» sorts before «موقع 0001»
-        bFirst, // DAY · site A · «بوابة الحفر» (B / B2 — id tiebreak)
-        bSecond,
+        ids.get('B@DAY'), // DAY · site A · «بوابة الحفر»
+        ids.get('B2@DAY'), // DAY · site A · «بوابة الحفر الثانوية»
         ids.get('A@DAY'), // DAY · site A · «مكتب الموقع»
         ids.get('A@BEFORE'), // DAY_BEFORE
         ids.get('B@START'), // DAY_RANGE_START
@@ -671,7 +669,7 @@ describe('GET /api/daily-sheets — P3-T27 (PD-179; sync.ts:727-812; PD-322, PD-
       const open = await agent.get(`/api/daily-sheets?date=${DAY}&status=open`)
       assertSanity(open, [200])
       const openBody = open.body as ListDailySheetsResponse
-      // `B@DAY` is supervisor_signed, so only B2's open sheet remains of the pair.
+      // `B@DAY` is supervisor_signed, so only B2's open sheet remains.
       expect(idsOf(openBody)).toEqual([ids.get('C@DAY'), ids.get('B2@DAY'), ids.get('A@DAY')])
       expect(openBody.totals.by_status).toEqual({ open: 3, supervisor_signed: 0, client_signed: 0, locked: 0 })
 

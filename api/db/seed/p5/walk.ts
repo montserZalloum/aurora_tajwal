@@ -15,7 +15,7 @@ import {
 import { ownerPool } from '../owner-pool.js'
 import { ensureReservedReasons } from '../../../src/kernel/audit/reserved-reasons.js'
 import { payrollQueueSlaFor } from '../../../src/money/payroll/queue-sla.js'
-import { employmentContractId, personId, workPackageId } from '../p1/keys.js'
+import { departmentId as seedDepartmentId, employmentContractId, personId, workPackageId } from '../p1/keys.js'
 import { loadChains } from '../p6/chains.js'
 import {
   approveDepartmentMonthForPayroll,
@@ -181,13 +181,13 @@ async function staffActors(): Promise<[string, string]> {
   return [first, second]
 }
 
-/** A department's id by its `(site code, department code)` pair — the codes `p1/org.ts` derived. */
-async function departmentIdByCode(siteCode: string, code: string): Promise<string> {
+/** Resolve a seeded department by its preserved seed-local key, never a dropped DB label. */
+async function departmentIdBySeedKey(siteCode: string, key: string): Promise<string> {
   const row = await one<{ id: string }>(
-    `SELECT d.id FROM department d JOIN site s ON s.id = d.site_id WHERE s.code = $1 AND d.code = $2 LIMIT 1`,
-    [siteCode, code],
+    `SELECT id FROM department WHERE id = $1`,
+    [seedDepartmentId(siteCode, key)],
   )
-  if (!row) throw new Error(`walk: no department ${siteCode}/${code} — did phase 1 run?`)
+  if (!row) throw new Error(`walk: no department ${siteCode}/${key} — did phase 1 run?`)
   return row.id
 }
 
@@ -210,7 +210,7 @@ const PERIOD_DEPARTMENTS: ReadonlyArray<{ site: string; code: string; state: 'op
 async function loadAccountingPeriods(): Promise<void> {
   const [proposer, approver] = await staffActors()
   for (const department of PERIOD_DEPARTMENTS) {
-    const departmentId = await departmentIdByCode(department.site, department.code)
+    const departmentId = await departmentIdBySeedKey(department.site, department.code)
     for (const month of [...PREV_MONTHS, PERIOD]) {
       const state = month === PERIOD ? department.state : 'open'
       const id = walkAccountingPeriodId(department.code, month)
@@ -248,13 +248,13 @@ async function loadAccountingPeriods(): Promise<void> {
 
 // ========================================================================= item 2
 
-async function ensureWalkDepartment(id: string, legalEntityId: string | null, siteCode: string, code: string, nameAr: string): Promise<void> {
+async function ensureWalkDepartment(id: string, legalEntityId: string | null, siteCode: string, nameAr: string): Promise<void> {
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
-     SELECT $1, COALESCE($2, default_legal_entity_id()), s.id, $3, $4, '2026-01-01'::date, 'seed'
-       FROM site s WHERE s.code = $5
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
+     SELECT $1, COALESCE($2, default_legal_entity_id()), s.id, $1, $3, '2026-01-01'::date, 'seed'
+       FROM site s WHERE s.code = $4
      ON CONFLICT (id) DO NOTHING`,
-    [id, legalEntityId, code, nameAr, siteCode],
+    [id, legalEntityId, nameAr, siteCode],
   )
 }
 
@@ -570,7 +570,7 @@ async function reopenClosedPeriodForApprovalRebuild(
 async function loadDepartmentRuns(): Promise<void> {
   await loadChains()
   for (const department of RUN_DEPARTMENTS) {
-    const departmentId = await departmentIdByCode(department.site, department.code)
+    const departmentId = await departmentIdBySeedKey(department.site, department.code)
     const periodId = walkAccountingPeriodId(department.code, PERIOD)
     await reopenClosedPeriodForApprovalRebuild(departmentId, periodId, PERIOD)
     // approveDepartmentMonthForPayroll classifies after seeding any explicit legacy
@@ -626,7 +626,7 @@ async function loadDepartmentRuns(): Promise<void> {
 export async function restorePayrollApprovalState(): Promise<void> {
   await loadChains()
   for (const department of RUN_DEPARTMENTS) {
-    const departmentId = await departmentIdByCode(department.site, department.code)
+    const departmentId = await departmentIdBySeedKey(department.site, department.code)
     // P6 resets approval instances. Rebuild their evidence through the engine without
     // reopening TAD unless the reset actually removed its approvals; no new run starts here.
     await reopenClosedPeriodForApprovalRebuild(
@@ -853,7 +853,7 @@ async function ensureHeldInstruction(): Promise<void> {
 // ========================================================================= item 9
 
 async function loadOvertimeQueueItem(): Promise<void> {
-  const departmentId = await departmentIdByCode('GAS', 'GAS-D02')
+  const departmentId = await departmentIdBySeedKey('GAS', 'GAS-D02')
   // The SLA the item carries is the entity's `queue_sla` rule's answer for the kind (PD-122,
   // P5-FIX-19 / PD-426) — the phase-3 gate `seed-idempotent` refuses a seeded item with a
   // literal null rule id.
@@ -949,8 +949,8 @@ async function loadEosSubject(): Promise<void> {
 export async function loadWalk(): Promise<void> {
   await loadAccountingPeriods()
 
-  await ensureWalkDepartment(WALK_SHUTDOWN_DEPARTMENT_ID, null, 'SHD', 'SHD-WALK', 'الشت داون — البوابة')
-  await ensureWalkDepartment(WALK_REFERENCE_DEPARTMENT_ID, null, 'CEM', 'CEM-WALK', 'بوابة المراجعة')
+  await ensureWalkDepartment(WALK_SHUTDOWN_DEPARTMENT_ID, null, 'SHD', 'الشت داون — البوابة')
+  await ensureWalkDepartment(WALK_REFERENCE_DEPARTMENT_ID, null, 'CEM', 'بوابة المراجعة')
   const patternId = await ensureShutdownPattern(WALK_SHUTDOWN_DEPARTMENT_ID, await shiftTypeId())
   await ensureShutdownCohort(WALK_SHUTDOWN_DEPARTMENT_ID, patternId)
   await ensureClassification(WALK_SHUTDOWN_DEPARTMENT_ID, '2026-04')

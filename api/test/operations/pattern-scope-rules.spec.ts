@@ -67,7 +67,7 @@ type World = {
 async function seedDepartment(siteId: string, code: string, nameAr: string): Promise<string> {
   const id = ulid()
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      SELECT $1, s.legal_entity_id, s.id, $3, $4, '2026-01-01', 'fixture' FROM site s WHERE s.id = $2`,
     [id, siteId, code, nameAr],
   )

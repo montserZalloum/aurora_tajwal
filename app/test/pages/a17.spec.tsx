@@ -199,7 +199,7 @@ function serveLiveOrgFixtures() {
   serve('GET', /^\/api\/departments(\?|$)/, {
     body: {
       rows: [{
-        id: LIVE_DEPARTMENT_ID, legal_entity_id: 'TAJWAL', site_id: LIVE_SITE_ID, code: 'LIVE-DEPT',
+        id: LIVE_DEPARTMENT_ID, legal_entity_id: 'TAJWAL', site_id: LIVE_SITE_ID, series_id: LIVE_DEPARTMENT_ID,
         name_ar: LIVE_DEPARTMENT_NAME, name_en: null, opened_on: '2026-01-01', closed_on: null,
         outside_base_contract: false, price_list_override_id: null, cost_centre: null,
         headcount: 1, created_by: null, created_at: '2026-01-01T00:00:00.000Z',

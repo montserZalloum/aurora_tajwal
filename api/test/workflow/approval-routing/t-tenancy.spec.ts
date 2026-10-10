@@ -118,7 +118,7 @@ describe('T · daily-sheet approval routing tenancy', () => {
       [siteId, second.id, clientId],
     )
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on)
        VALUES ($1, $2, $3, 'TENANCY-DEPT', 'قسم الكيان الثاني', DATE '2026-01-01')`,
       [departmentId, second.id, siteId],
     )
@@ -156,7 +156,7 @@ describe('T · daily-sheet approval routing tenancy', () => {
       [siteId, second.id, clientId],
     )
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on)
        VALUES ($1, $2, $3, 'RESOLVE-DEPT', 'قسم أجنبي', DATE '2026-01-01')`,
       [departmentId, second.id, siteId],
     )

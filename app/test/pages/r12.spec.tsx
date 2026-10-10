@@ -54,7 +54,7 @@ const SITE = {
 } as unknown as SiteRow
 
 const DEPARTMENT = {
-  id: DEPT_ID, legal_entity_id: LE, site_id: SITE_ID, code: 'MINE-A', name_ar: 'التعدين — شفت A',
+  id: DEPT_ID, legal_entity_id: LE, site_id: SITE_ID, series_id: DEPT_ID, name_ar: 'التعدين — شفت A',
   name_en: null, opened_on: '2026-01-01', closed_on: null, outside_base_contract: false,
   price_list_override_id: null, cost_centre: null, headcount: 2, created_by: 'seed',
   created_at: '2026-01-04T07:00:00.000Z',

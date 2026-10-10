@@ -138,7 +138,7 @@ async function seedCohort(): Promise<Cohort> {
   const org = await seedOrgFixture()
   const otherDepartmentId = fixtureId('DEPT26X')
   await ownerPool().query(
-    `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+    `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, 'DEP-T26-X', 'الصيانة', $4::date, 'p3-t26')
      ON CONFLICT DO NOTHING`,
     [otherDepartmentId, org.legalEntityId, org.siteId, org.validFrom],

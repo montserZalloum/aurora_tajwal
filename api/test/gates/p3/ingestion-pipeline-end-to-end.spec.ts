@@ -353,7 +353,7 @@ describe('ingestion-pipeline-end-to-end — the falsifier for P3-T24 / T24b / T2
       [siteId, second.id, clientId],
     )
     await ownerPool().query(
-      `INSERT INTO department (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+      `INSERT INTO department (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
        VALUES ($1, $2, $3, 'E2E-E2-DEPT', 'قسم الكيان الثاني', DATE '2020-01-01', 'fixture')`,
       [departmentId, second.id, siteId],
     )

@@ -400,7 +400,6 @@ export type SiteRow = {
 
 export const createDepartmentSchema = z.object({
   site_id: id,
-  code,
   name_ar: nameAr,
   name_en: nameEn,
   /**
@@ -408,6 +407,7 @@ export const createDepartmentSchema = z.object({
    * `closeDepartmentSchema`, which is a sensitive action with a reason attached to it.
    */
   opened_on: dateString,
+  reopens_department_id: id.optional(),
   /**
    * The work in this department is not covered by the client's base commercial contract —
    * it bills against a work package instead (FR-BIL-9).
@@ -419,14 +419,14 @@ export const createDepartmentSchema = z.object({
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>
 
 /** A full-body replacement — see the note on `PUT` at the top of this file. */
-export const updateDepartmentSchema = createDepartmentSchema
+export const updateDepartmentSchema = createDepartmentSchema.omit({ reopens_department_id: true })
 export type UpdateDepartmentInput = z.infer<typeof updateDepartmentSchema>
 
 /**
  * `POST /departments/{id}/close`. Sensitive (§5.8): the reason is mandatory and lands in
  * the audit event with the actor. Closing keeps every row that ever pointed at the
  * department — rostering needs the department that was live on the day, not the one that
- * is live now — and a department that reopens is a NEW row with the same code.
+ * is live now — and a department that reopens is a NEW row in the same explicit series.
  */
 export const closeDepartmentSchema = z.object({
   closed_on: dateString,
@@ -439,7 +439,7 @@ export type DepartmentRow = {
   id: string
   legal_entity_id: string
   site_id: string
-  code: string
+  series_id: string
   name_ar: string
   name_en: string | null
   opened_on: string

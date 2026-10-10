@@ -142,7 +142,7 @@ async function seedTwoDepartmentPayrollWorld() {
   const secondDepartmentId = fixtureId('DEPTPROF', 2)
   await ownerPool().query(
     `INSERT INTO department
-       (id, legal_entity_id, site_id, code, name_ar, opened_on, created_by)
+       (id, legal_entity_id, site_id, series_id, name_ar, opened_on, created_by)
      VALUES ($1, $2, $3, 'DEP-PROF-B', 'قسم الربحية الثاني', '2026-01-01'::date, 'p7-t04')`,
     [secondDepartmentId, base.org.legalEntityId, base.org.siteId],
   )

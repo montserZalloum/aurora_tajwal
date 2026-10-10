@@ -61,9 +61,9 @@ const SITE_ROW: SiteRow = {
   created_at: LEDGER,
 }
 
-function department(id: string, code: string, name: string): DepartmentRow {
+function department(id: string, name: string): DepartmentRow {
   return {
-    id, legal_entity_id: 'TAJWAL', site_id: SITE_ID, code, name_ar: name, name_en: null,
+    id, legal_entity_id: 'TAJWAL', site_id: SITE_ID, series_id: `series-${id}`, name_ar: name, name_en: null,
     opened_on: '2026-01-01', closed_on: null, outside_base_contract: false, price_list_override_id: null,
     cost_centre: null, headcount: 1, created_by: 'seed', created_at: LEDGER,
   }
@@ -132,7 +132,7 @@ function serveP1() {
   serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, { body: PERIODS })
   serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
   serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-    body: { rows: [department(DEP_A_ID, 'P1NV', DEP_A_NAME)], total_row_count: 1, totals: {} },
+    body: { rows: [department(DEP_A_ID, DEP_A_NAME)], total_row_count: 1, totals: {} },
   })
 }
 
@@ -233,7 +233,7 @@ describe('R02-008 · P-1 steps its 3-month window within [earliest-data, current
     serve('GET', /^\/api\/payroll\/periods(\?.*)?$/, { body: gated })
     serve('GET', /^\/api\/sites(\?.*)?$/, { body: { rows: [SITE_ROW], total_row_count: 1, totals: {} } })
     serve('GET', /^\/api\/sites\/[^/]+\/departments(\?.*)?$/, {
-      body: { rows: [department(DEP_A_ID, 'P1NV', DEP_A_NAME)], total_row_count: 1, totals: {} },
+      body: { rows: [department(DEP_A_ID, DEP_A_NAME)], total_row_count: 1, totals: {} },
     })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-15T07:00:00Z'))
