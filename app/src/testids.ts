@@ -345,6 +345,8 @@ export const TESTIDS = {
     readinessPanel: 't2-readiness', readinessBlocker: 't2-readiness-blocker', readinessLink: 't2-readiness-link', readinessReason: 't2-readiness-reason',
     routeDestination: 't2-route-destination-1', routeDestinationNext: 't2-route-destination-2',
     unstaffedClientStationWarning: 't2-unstaffed-client-station-warning',
+    // PD-720 §2: the chain that governs the sheet (one line), and the missing or invalid chain callouts.
+    chainLine: 't2-chain-line', chainMissing: 't2-chain-missing', chainInvalid: 't2-chain-invalid',
     signUnstaffedClientStationWarning: 't2-sign-unstaffed-client-station-warning',
   },
   /**
@@ -412,13 +414,20 @@ export const TESTIDS = {
     workerSegments: 'c2-worker-segments', workerSegment: 'c2-worker-segment', workerSegmentOrigin: 'c2-worker-segment-origin',
   },
   a14: {
-    client: 'a14-client', create: 'a14-create', createForClient: 'a14-create-for-client', versions: 'a14-versions',
+    client: 'a14-client', create: 'a14-create', versions: 'a14-versions',
     version: 'a14-version', detail: 'a14-detail', fork: 'a14-fork', editLive: 'a14-edit-live', dialog: 'dialog-a14-chain', save: 'a14-save', saveStation: 'a14-save-station',
     name: 'a14-name', validFrom: 'a14-valid-from', stations: 'a14-stations', station: 'a14-station',
     moveUp: 'a14-move-up', moveDown: 'a14-move-down', remove: 'a14-remove', kind: 'a14-kind', role: 'a14-role',
     required: 'a14-required', mode: 'a14-mode', sla: 'a14-sla', escalation: 'a14-escalation', preview: 'a14-preview',
-    add: 'a14-add', coverageRow: 'a14-coverage-row',
+    add: 'a14-add', coverageRow: 'a14-coverage-row', coverageGroup: 'a14-coverage-group', coverageAction: 'a14-coverage-action',
+    coverageEmpty: 'a14-coverage-empty', scopeKind: 'a14-scope-kind',
     unstaffedClientRepStationWarning: 'a14-unstaffed-client-rep-station-warning',
+    // PD-720 §5-§6: the inheritance tree, its node badges, the node's title and inherited note.
+    tree: 'a14-tree', chainName: 'a14-chain-name', treeNode: 'a14-tree-node', nodeBadge: 'a14-node-badge', nodeTitle: 'a14-node-title',
+    inheritedNote: 'a14-inherited-note', noChain: 'a14-no-chain', governsNone: 'a14-governs-none',
+    createOverride: 'a14-create-override', overrideImpact: 'a14-override-impact',
+    endOverride: 'a14-end-override', endDate: 'a14-end-date', endText: 'a14-end-text', endConfirm: 'a14-end-confirm', dialogEnd: 'dialog-a14-end',
+    removeOverride: 'a14-remove-override', removeConfirm: 'a14-remove-confirm', removeInUse: 'a14-remove-in-use', dialogRemove: 'dialog-a14-remove',
   },
   t4: {
     personSearch: 't4-person-search', personSearchInput: 't4-person-search-input', personSearchOption: 't4-person-search-option',

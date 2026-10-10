@@ -343,6 +343,9 @@ describe('P-11 classification readiness (PD-542 · plan §E)', () => {
     const link = summary.querySelector('a')
     expect(link?.textContent).toBe('إعداد سلسلة الاعتماد')
     expect(link?.getAttribute('href')).toBe('/admin/approval-chains')
+    // The per-day link names the day's department, so A-14 opens that department's row (PD-720 §6).
+    const dayLinks = screen.getAllByRole('link', { name: 'إعداد سلسلة الاعتماد' })
+    expect(dayLinks.map((dayLink) => dayLink.getAttribute('href'))).toContain(`/admin/approval-chains?department=${DEPARTMENT_ID}`)
   })
 
   it('does not show the no-chain summary when the selected period has no no-chain days', async () => {

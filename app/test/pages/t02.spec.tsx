@@ -591,6 +591,11 @@ let fetchMock: ReturnType<typeof vi.fn>
 let approvalReply: DailySheetApprovalResponse = DAILY_SHEET_APPROVAL
 let readinessReply: DailySheetReadinessResponse = DAILY_SHEET_READINESS
 let permissionsReply: string[] = []
+
+/** The A-14 deep link for the fixture's department, which names its client too. */
+function deepLinkToDepartment(): string {
+  return `/admin/approval-chains?client=${DAILY_SHEET_APPROVAL.client_id}&department=${DEPARTMENT_ID}`
+}
 let unsignedDaysCount = 1
 let dailySheetRowsReply: Array<typeof DAILY_SHEET_ROW> = [DAILY_SHEET_ROW]
 let prepareMissingSheetOnT2Read = false
@@ -1153,9 +1158,9 @@ describe('T-2 signs through the server, not a local flag', () => {
     })
     mount()
 
-    await screen.findByText('لا توجد سلسلة اعتماد سارية لهذا العميل')
+    await screen.findByTestId(TESTIDS.t2.chainMissing)
     const pointer = screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' })
-    expect(pointer.getAttribute('href')).toBe('/admin/approval-chains')
+    expect(pointer.getAttribute('href')).toBe(deepLinkToDepartment())
     expect(pointer.className).toContain('min-h-[44px]')
     expect(callsTo('POST', /^\/api\/daily-sheets\/[^/]+\/sign$/)).toHaveLength(0)
 
@@ -1232,7 +1237,7 @@ describe('T-2 signs through the server, not a local flag', () => {
   it('hides the chain setup link when the caller lacks chain-read permission', async () => {
     approvalReply = { ...DAILY_SHEET_APPROVAL, chain_status: 'missing', chain_id: null, chain_stations: [], allowed_next: [], route_options: [] }
     mount()
-    await screen.findByText('لا توجد سلسلة اعتماد سارية لهذا العميل')
+    await screen.findByTestId(TESTIDS.t2.chainMissing)
     expect(screen.queryByRole('link', { name: 'إعداد سلسلة الاعتماد' })).toBeNull()
   })
 
@@ -1441,7 +1446,7 @@ describe('T-2 displays the completed-approval reconciliation diff on the restart
 
     const changes = await screen.findByTestId(TESTIDS.t2.changes)
     expect(changes.textContent).toContain('بلا سلسلة اعتماد')
-    expect(screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' }).getAttribute('href')).toBe('/admin/approval-chains')
+    expect(screen.getByRole('link', { name: 'إعداد سلسلة الاعتماد' }).getAttribute('href')).toBe(deepLinkToDepartment())
   })
 })
 
@@ -1609,5 +1614,51 @@ describe("T-2's row editor states a day as times, or as an R8 adjustment — nev
     const wire = JSON.parse(String(post!.init.body)) as Record<string, unknown>
     expect(manualEntrySchema.parse(wire).segments).toEqual([{ in_at: '07:30', out_at: '15:30' }])
     expect(Object.hasOwn(wire, 'seconds'), 'the manual entry stated the day in hours alone').toBe(false)
+  })
+})
+
+describe('T-2 names the chain that governs the sheet (PD-720 §2)', () => {
+  beforeEach(() => {
+    permissionsReply = ['workflow.approval_chain.read']
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows the department chain on one muted line with its level', async () => {
+    approvalReply = { ...DAILY_SHEET_APPROVAL, chain_scope_kind: 'department', chain_name_ar: 'سلسلة قسم الصيانة', chain_scope_name_ar: 'قسم الصيانة' }
+    mount()
+    const line = await screen.findByTestId(TESTIDS.t2.chainLine)
+    expect(line.textContent).toBe('سلسلة الاعتماد: سلسلة قسم الصيانة — خاصة بالقسم')
+  })
+
+  it('shows a site chain and the client chain by their levels', async () => {
+    approvalReply = { ...DAILY_SHEET_APPROVAL, chain_scope_kind: 'site', chain_name_ar: 'سلسلة الموقع', chain_scope_name_ar: 'الموقع' }
+    mount()
+    expect((await screen.findByTestId(TESTIDS.t2.chainLine)).textContent).toBe('سلسلة الاعتماد: سلسلة الموقع — خاصة بالموقع')
+    cleanup()
+    approvalReply = { ...DAILY_SHEET_APPROVAL, chain_scope_kind: 'client', chain_name_ar: 'سلسلة اعتماد العميل', chain_scope_name_ar: 'العميل' }
+    mount()
+    expect((await screen.findByTestId(TESTIDS.t2.chainLine)).textContent).toBe('سلسلة الاعتماد: سلسلة اعتماد العميل — سلسلة العميل')
+  })
+
+  it('blocks an invalid effective chain with its own callout and never falls back to a line for it', async () => {
+    approvalReply = {
+      ...DAILY_SHEET_APPROVAL,
+      chain_status: 'invalid',
+      chain_id: null,
+      chain_scope_kind: 'department',
+      chain_name_ar: 'سلسلة قسم الصيانة',
+      chain_scope_name_ar: 'قسم الصيانة',
+      chain_stations: [],
+      allowed_next: [],
+      route_options: [],
+    }
+    mount()
+    const callout = await screen.findByTestId(TESTIDS.t2.chainInvalid)
+    expect(callout.textContent).toContain('سلسلة الاعتماد المطبّقة على هذا القسم غير صالحة')
+    expect(within(callout).getByRole('link', { name: 'فتح السلسلة' }).getAttribute('href')).toBe(deepLinkToDepartment())
+    expect(screen.queryByTestId(TESTIDS.t2.chainMissing)).toBeNull()
+    expect(screen.queryByTestId(TESTIDS.t2.chainLine)).toBeNull()
   })
 })

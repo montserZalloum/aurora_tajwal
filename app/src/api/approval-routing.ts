@@ -27,6 +27,7 @@ import {
   chainsQuerySchema,
   createApprovalChainSchema,
   dailySheetApprovalResponseSchema,
+  endApprovalChainSchema,
   dailySheetRowSchema,
   dailySheetReadinessQuerySchema,
   dailySheetReadinessResponseSchema,
@@ -61,6 +62,7 @@ import {
   type DailySheetApprovalResponse,
   type DailySheetReadinessResponse,
   type DailySheetRow,
+  type EndApprovalChainInput,
   type HistoryResponse,
   type ListDailySheetsResponse,
   type RejectInput,
@@ -181,7 +183,8 @@ export function useApprovalHistory(id: string | undefined, page = 1, limit = 100
 
 export function useApprovalChains(clientId: string | undefined, page = 1, limit = 50): UseQueryResult<ApprovalChainsResponse, ApiError> {
   const { client, hasProvider } = useAmbientClient()
-  const query = chainsQuerySchema.parse({ page, limit, scope_kind: clientId ? 'client' : undefined, scope_ref: clientId })
+  // A client's chains at all three levels (PD-720 §5): the client, its sites and its departments.
+  const query = chainsQuerySchema.parse({ page, limit, client_id: clientId })
   return useQuery({
     queryKey: keys.chains(clientId, page, limit),
     queryFn: async () => approvalChainsResponseSchema.parse(await api.get<unknown>(`/approval-chains?${searchParams(query)}`)),
@@ -355,6 +358,27 @@ export function useForkApprovalChain(): UseMutationResult<ApprovalChainWithStati
       const parsed = updateApprovalChainSchema.parse(body)
       return approvalChainWithStationsSchema.parse(await api.put<unknown>(`/approval-chains/${id}`, parsed))
     },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: keys.all }) },
+  }, client)
+}
+
+/** Ends a site or department chain from a date (PD-720 §3): the scope falls back from `valid_to`. */
+export function useEndApprovalChain(): UseMutationResult<ApprovalChainWithStations, ApiError, { id: string; body: EndApprovalChainInput }> {
+  const { client } = useAmbientClient()
+  return useMutation({
+    mutationFn: async ({ id, body }) => {
+      const parsed = endApprovalChainSchema.parse(body)
+      return approvalChainWithStationsSchema.parse(await api.post<unknown>(`/approval-chains/${id}/end`, parsed))
+    },
+    onSuccess: () => { void client.invalidateQueries({ queryKey: keys.all }) },
+  }, client)
+}
+
+/** Removes a site or department chain no approval has used (PD-720 §3). The server refuses a used one with `chain_in_use`. */
+export function useRemoveApprovalChain(): UseMutationResult<void, ApiError, { id: string }> {
+  const { client } = useAmbientClient()
+  return useMutation({
+    mutationFn: async ({ id }) => { await api.delete<unknown>(`/approval-chains/${id}`) },
     onSuccess: () => { void client.invalidateQueries({ queryKey: keys.all }) },
   }, client)
 }
