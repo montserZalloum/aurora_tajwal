@@ -212,6 +212,8 @@ billing: billing run excludes records whose client station has not approved; inv
 
 ### 6.1 One ordered chain per client
 
+> **Superseded by PD-720 (10 Oct 2026); see attendance-chain-scope-override.md.** The bullets below state the earlier client-only rule and are kept as history.
+
 - `approval_chain` keeps its shape, but for attendance **`scope_kind = 'client'` is the only allowed scope**. Other scope kinds are refused at save.
 - The chain stays **dated** (`valid_from`/`valid_to`, no overlap). Editing it creates a new version (fork), as today.
 - Each client has **at most one live chain per date** (the existing EXCLUDE) and **at least one** for any date on which it has attendance (F-9, §6.4).

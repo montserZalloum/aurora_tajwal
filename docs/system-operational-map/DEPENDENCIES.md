@@ -247,7 +247,7 @@ Each row: the screen, the entities that must already exist for it to be usable, 
 | A-11 Site profiles | seeded profiles; sites to apply to | seed; A-2 (sites) |
 | A-12 Completeness | a draft/dry_run_ready rule set (or any active) | A-9 |
 | A-13 Users/roles/grants | an account; roles (seeded); for ESS a `person` | A-13 (invite); E-7/E-8 (person) |
-| A-14 Approval chains | roles (seeded); a chain per (entity, scope) can be created via API (no A-14 UI) | seed/API; A-13 (roles) |
+| A-14 Approval chains | roles (seeded); a dated chain per (legal entity, scope) created in A-14: the client default, or a site or department override | A-13 (roles); A-1/A-2 for the client, site and department |
 | A-15 Devices | `site`; `GET /sites` resolves | A-2 |
 | A-16 Tags | none (catalogue); for membership, a subject | A-16 itself |
 | A-17 OT authorisations | `site`, `department`, persons/contracts, staff accounts, reason code; a document file | A-2; E-7/E-8; A-13; A-21 |
