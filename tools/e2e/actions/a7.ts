@@ -29,7 +29,7 @@ export type LeaveTypeDraft = {
 
 type LeaveTypeResponse = { leave_type?: { id?: string; code?: string }; id?: string }
 
-function setBoolean(container: Locator, id: string, value: boolean | undefined) {
+async function setBoolean(container: Locator, id: string, value: boolean | undefined) {
   const labels: Record<string, string> = {
     'a7-carries-over': 'يُرحَّل الرصيد غير المستخدم',
     'a7-expires-with-contract-year': 'ينتهي مع سنة العقد',
@@ -37,12 +37,28 @@ function setBoolean(container: Locator, id: string, value: boolean | undefined) 
     'a7-counts-toward-rest': 'يُحتسب ضمن أيام الراحة',
     'a7-direct-grant': 'منح مباشر',
   }
-  if (value !== undefined) return container.getByTestId(id).or(container.getByLabel(labels[id] ?? '', { exact: true })).first().setChecked(value)
+  if (value !== undefined) return (await field(container, id, labels[id] ?? '')).setChecked(value)
 }
 
-function field(container: Locator, testId: string, label: string): Locator {
+async function uniqueControl(preferred: Locator, fallback: Locator, description: string): Promise<Locator> {
+  const preferredCount = await preferred.count()
+  if (preferredCount === 1) return preferred
+  if (preferredCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `${description} test id matched multiple controls.`)
+  const fallbackCount = await fallback.count()
+  if (fallbackCount === 1) return fallback
+  if (fallbackCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `${description} fallback matched multiple controls.`)
+  throw new HarnessError('SELECTOR_NOT_FOUND', `${description} control was not found.`)
+}
+
+async function field(container: Locator, testId: string, label: string): Promise<Locator> {
+  const preferred = container.getByTestId(testId)
+  const preferredCount = await preferred.count()
+  if (preferredCount === 1) return preferred
+  if (preferredCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `A-7 field ${label} matched multiple test ids.`)
+  const labelled = container.getByLabel(label, { exact: true })
+  if (await labelled.count()) return uniqueControl(labelled, container.locator('label').filter({ hasText: label }).last().locator('xpath=..').locator('input, select, textarea').first(), `A-7 ${label}`)
   const fallback = container.locator('label').filter({ hasText: label }).last().locator('xpath=..').locator('input, select, textarea').first()
-  return container.getByTestId(testId).or(container.getByLabel(label, { exact: true })).or(fallback).first()
+  return uniqueControl(preferred, fallback, `A-7 ${label}`)
 }
 
 function typeRows(page: ActionPage): Locator {
@@ -120,11 +136,12 @@ async function saveTiers(page: ActionPage, id: string, tiers: LeaveTierDraft[], 
 }
 
 async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeoutMs = 30_000): Promise<void> {
-  const table = dialog.locator('table').filter({ has: dialog.getByRole('columnheader', { name: 'من يوم', exact: true }) }).first()
+  const table = dialog.locator('table').first()
   const rows = table.locator('tbody tr')
   while (await rows.count() < tiers.length) {
     const before = await rows.count()
-    await dialog.getByTestId('a7-create-add-tier').or(dialog.getByRole('button', { name: 'إضافة شريحة', exact: true })).first().click()
+    const addButton = await uniqueControl(dialog.getByTestId('a7-create-add-tier'), dialog.getByRole('button', { name: 'إضافة شريحة', exact: true }), 'A-7 add tier')
+    await addButton.click()
     await dialog.page().waitForFunction((count) => {
       const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
       return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) > count
@@ -133,7 +150,8 @@ async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeout
   while (await rows.count() > tiers.length) {
     const last = rows.last()
     const before = await rows.count()
-    await last.getByTestId('a7-create-tier-remove').or(last.getByRole('button').last()).first().click()
+    const removeButton = await uniqueControl(last.getByTestId('a7-create-tier-remove'), last.getByRole('button').last(), 'A-7 remove tier')
+    await removeButton.click()
     await dialog.page().waitForFunction((count) => {
       const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
       return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) < count
@@ -142,13 +160,13 @@ async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeout
   for (let index = 0; index < tiers.length; index += 1) {
     const row = rows.nth(index)
     const tier = tiers[index]!
-    const control = (id: string, column: number, selector: string) => row.getByTestId(id).or(row.locator('td').nth(column).locator(selector)).first()
-    await control('a7-create-tier-from', 1, 'input').fill(String(tier.fromDay))
-    await control('a7-create-tier-to', 2, 'input').fill(tier.toDay === null ? '' : String(tier.toDay))
-    await control('a7-create-tier-percentage', 3, 'input').fill(tier.percentage)
-    await control('a7-create-tier-condition', 4, 'select').selectOption(tier.conditionKind ?? 'none')
+    const control = (id: string, column: number, selector: string) => uniqueControl(row.getByTestId(id), row.locator('td').nth(column).locator(selector), `A-7 tier ${id}`)
+    await (await control('a7-create-tier-from', 1, 'input')).fill(String(tier.fromDay))
+    await (await control('a7-create-tier-to', 2, 'input')).fill(tier.toDay === null ? '' : String(tier.toDay))
+    await (await control('a7-create-tier-percentage', 3, 'input')).fill(tier.percentage)
+    await (await control('a7-create-tier-condition', 4, 'select')).selectOption(tier.conditionKind ?? 'none')
     if (tier.evidenceRequired !== undefined) {
-      await control('a7-create-tier-evidence', 5, 'input[type="checkbox"]').setChecked(tier.evidenceRequired)
+      await (await control('a7-create-tier-evidence', 5, 'input[type="checkbox"]')).setChecked(tier.evidenceRequired)
     }
   }
 }
@@ -163,18 +181,26 @@ export async function readTypes(page: ActionPage, _input: object = {}, opts: Act
 
 export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: ActionOptions = {}) {
   return onScreen(page, 'A-7', 'createType', opts, async () => {
-    await byTestIdOrText(page, 'a7-create', 'button', 'نوع إجازة جديد').click()
-    const dialog = page.getByTestId('dialog-a7-create')
-      .or(page.getByRole('dialog', { name: 'نوع إجازة جديد' }))
-      .or(page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: 'نوع إجازة جديد' }))
-      .first()
+    const openButton = await uniqueControl(page.getByTestId('a7-create'), page.getByRole('button', { name: 'نوع إجازة جديد', exact: true }), 'A-7 create')
+    await openButton.click()
+    const dialogById = page.getByTestId('dialog-a7-create')
+    const dialogByIdCount = await dialogById.count()
+    if (dialogByIdCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', 'A-7 create dialog test id matched multiple dialogs.')
+    const roleDialog = page.getByRole('dialog', { name: 'نوع إجازة جديد' })
+    const roleDialogCount = await roleDialog.count()
+    const legacyDialog = page.locator('.fixed.inset-0.z-50 > div').filter({ hasText: 'نوع إجازة جديد' })
+    const dialog = dialogByIdCount === 1
+      ? dialogById
+      : roleDialogCount === 1
+        ? roleDialog
+        : await uniqueControl(roleDialog, legacyDialog.first(), 'A-7 create dialog')
     await dialog.waitFor({ state: 'visible' })
-    await field(dialog, 'a7-code', 'الكود').fill(input.code)
-    await field(dialog, 'a7-name', 'اسم النوع').fill(input.name)
-    if (input.annualEntitlement !== undefined) await field(dialog, 'a7-annual-entitlement', 'الاستحقاق السنوي (يوم)').fill(input.annualEntitlement)
-    if (input.accrualRule) await field(dialog, 'a7-accrual-rule', 'طريقة التراكم').selectOption(input.accrualRule)
-    if (input.windowKind) await field(dialog, 'a7-create-window-kind', 'نافذة الاستحقاق').selectOption(input.windowKind)
-    if (input.balanceCap !== undefined) await field(dialog, 'a7-balance-cap', 'سقف الرصيد (يوم)').fill(input.balanceCap ?? '')
+    await (await field(dialog, 'a7-code', 'الكود')).fill(input.code)
+    await (await field(dialog, 'a7-name', 'اسم النوع')).fill(input.name)
+    if (input.annualEntitlement !== undefined) await (await field(dialog, 'a7-annual-entitlement', 'الاستحقاق السنوي (يوم)')).fill(input.annualEntitlement)
+    if (input.accrualRule) await (await field(dialog, 'a7-accrual-rule', 'طريقة التراكم')).selectOption(input.accrualRule)
+    if (input.windowKind) await (await field(dialog, 'a7-create-window-kind', 'نافذة الاستحقاق')).selectOption(input.windowKind)
+    if (input.balanceCap !== undefined) await (await field(dialog, 'a7-balance-cap', 'سقف الرصيد (يوم)')).fill(input.balanceCap ?? '')
     await setBoolean(dialog, 'a7-carries-over', input.carriesOver)
     await setBoolean(dialog, 'a7-expires-with-contract-year', input.expiresWithContractYear)
     await setBoolean(dialog, 'a7-requires-document', input.requiresDocument)
@@ -182,14 +208,15 @@ export async function createType(page: ActionPage, input: LeaveTypeDraft, opts: 
     await setBoolean(dialog, 'a7-direct-grant', input.directGrant)
     const tiers = input.tiers?.length ? input.tiers : [{ fromDay: 1, toDay: null, percentage: '100.00' }]
     await fillCreateTiers(dialog, tiers, opts.config?.timeoutMs)
-    const saveButton = dialog.getByTestId('a7-save-type')
-      .or(dialog.getByRole('button', { name: 'حفظ', exact: true }))
-      .first()
+    const saveButton = await uniqueControl(dialog.getByTestId('a7-save-type'), dialog.getByRole('button', { name: 'حفظ', exact: true }), 'A-7 save type')
     const created = await clickAndWaitForApi(saveButton, {
       page, method: 'POST', urlPattern: /\/api\/leave-types(?:\?|$)/,
     })
     const json = created.json as LeaveTypeResponse
     const id = json.leave_type?.id ?? json.id
+    const createdRow = typeRows(page).filter({ hasText: input.code.toUpperCase() })
+    await createdRow.first().waitFor({ state: 'visible', timeout: opts.config?.timeoutMs ?? 30_000 })
+    if (await createdRow.count() !== 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `A-7 created leave type ${input.code} is not a unique row.`)
     return { status: created.status, typeCode: input.code.toUpperCase(), typeId: id ?? null, tierCount: tiers.length }
   })
 }

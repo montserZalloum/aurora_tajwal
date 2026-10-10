@@ -30,6 +30,7 @@ import * as a3 from './a3.js'
 import * as a4 from './a4.js'
 import * as a5 from './a5.js'
 import * as a6 from './a6.js'
+import * as a7 from './a7.js'
 import * as a12 from './a12.js'
 import * as a13 from './a13.js'
 import * as a18 from './a18.js'
@@ -93,7 +94,7 @@ if (only && approvalRoutingTokens.has(only)) {
   process.exit(0)
 }
 
-const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
+const needsLegacyFixture = !only || !['a1', 'a1-successor', 'a2', 'a3-work-package', 'a4', 'a4-grade-picker', 'a5', 'a6', 'a6-negative-category', 'a7-create-scheduled-type', 'e2-hire-date', 'a8', 'a9', 'a11', 'a12', 'a13', 'a15', 'a18-invite', 'a21', 'e3-primary', 'e3-work-package', 'e7', 'p2-freeze', 'p3', 'p10', 'p11-reopen', 'r03-roster', 'r03-t7-site-filter', 'r03-t2-accepted-status', 'r03-t5-duplicate-confirm-guard', 't1-segments', 't1-out-of-roster', 't2-suggestion', 't3-segments', 't6-conflict-resolution'].includes(only)
 const aliasSql = `WITH alias_src AS (
  SELECT DISTINCT CASE d.code WHEN 'CEM-D04' THEN 'A' WHEN 'CEM-D03' THEN 'B' WHEN 'CEM-D02' THEN 'C' END prefix, s.person_id
  FROM payslip s JOIN payroll_run r ON r.id=s.payroll_run_id JOIN accounting_period ap ON ap.id=r.accounting_period_id
@@ -383,6 +384,43 @@ const cases: Record<string, () => Promise<void>> = {
     const admin = await createContext(browser, { config, userId: 'U-152' })
     try { await a6.readLookup(await loginAs(admin, 'U-152', config), { domain: 'nationalities', label: 'الجنسيات' }, { config }) }
     finally { await closeContext(admin) }
+  },
+  'a6-negative-category': async () => {
+    const admin = await createContext(browser, { config, userId: 'U-152' })
+    const code = `QA-R02-SMOKE-MINUS-${Date.now()}`
+    try {
+      const adminPage = await loginAs(admin, 'U-152', config)
+      const result = await a6.createLookup(adminPage, {
+        domain: 'settlement-categories', label: 'فئات التسويات', nameLabel: 'الفئة',
+        code, nameAr: 'اختبار فئة استقطاع', sign: '-1',
+      }, { config })
+      if (result.status < 200 || result.status >= 300) throw new Error('A-6 negative category action failed')
+      const sign = readonlyQuery(`SELECT sign FROM settlement_category WHERE code='${code}'`, { name: 'smoke-a6-negative-category-readback', config }).result.trim()
+      if (sign !== '-1') throw new Error('A-6 negative category sign read-back failed')
+    } finally { await closeContext(admin) }
+  },
+  'a7-create-scheduled-type': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    const code = 'QA-R02-A7-SCHEDULED'
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const exists = Number(readonlyQuery(`SELECT count(*) FROM leave_type WHERE code='${code}' AND archived_at IS NULL`, { name: 'smoke-a7-existing-type', config }).result.trim())
+      if (!exists) {
+        const created = await a7.createType(hrPage, {
+          code, name: 'QA إجازة اختبار A7', annualEntitlement: '1', accrualRule: 'annual_grant',
+          windowKind: 'per_contract_year', carriesOver: false, requiresDocument: false,
+          tiers: [{ fromDay: 1, toDay: null, percentage: '100.00', conditionKind: 'none', evidenceRequired: false }],
+        }, { config })
+        if (created.status < 200 || created.status >= 300) throw new Error('A-7 scheduled create action failed')
+      }
+      const schedule = await a7.readTypeTiers(hrPage, { typeCode: code }, { config })
+      if (schedule.tiers.length !== 1 || schedule.tiers[0]?.fromDay !== 1 || schedule.tiers[0]?.toDay !== null || schedule.tiers[0]?.percentage !== '100.00' || schedule.tiers[0]?.conditionKind !== 'none' || schedule.tiers[0]?.evidenceRequired !== false) {
+        throw new Error('A-7 scheduled create read-back did not match the requested tier')
+      }
+      const readback = Number(readonlyQuery(`SELECT count(*) FROM leave_type lt JOIN leave_tier t ON t.leave_type_id=lt.id WHERE lt.code='${code}' AND t.from_day=1 AND t.to_day IS NULL AND t.pay_percentage='100.00' AND t.condition_kind='none' AND t.condition_evidence_required=false`, { name: 'smoke-a7-scheduled-type-readback', config }).result.trim())
+      if (readback !== 1) throw new Error('A-7 scheduled type SQL read-back failed')
+      writeFileSync(path.join(config.runDir, 'data/action-smoke-a7-scheduled-type.json'), `${JSON.stringify({ actor: 'U-133', action: 'a7.createType + readTypeTiers', typeCode: code, tiers: schedule.tiers }, null, 2)}\n`, { mode: 0o600 })
+    } finally { await closeContext(hr) }
   },
   a9: async () => {
     const ruleSet = 'QA-R03-PHOSPHATE-SHIFTS'
@@ -720,6 +758,20 @@ FROM person WHERE id='${C1.id}'`
         const channel = await e2.setDisbursement(hrPage, { person: C1.job, personId: C1.id, channel: 'cash', validFrom: '2026-10-01' }, { config })
         if (channel.status < 200 || channel.status >= 300) throw new Error('E-2 disbursement save failed')
       }
+    } finally { await closeContext(hr) }
+  },
+  'e2-hire-date': async () => {
+    const hr = await createContext(browser, { config, userId: 'U-133' })
+    try {
+      const hrPage = await loginAs(hr, 'U-133', config)
+      const personId = readonlyQuery("SELECT id FROM person WHERE name_ar='موظف اختبار E18' ORDER BY created_at DESC LIMIT 1", { name: 'smoke-e2-hire-date-person', config }).result.trim()
+      if (!personId) throw new Error('E-2 hire-date smoke could not find the active E18 alias.')
+      const result = await e2.setHireDate(hrPage, {
+        person: 'E18', personId, hireDate: '2026-07-02', reason: 'QA action smoke on disposable clone.',
+      }, { config })
+      if (result.status < 200 || result.status >= 300) throw new Error('E-2 hire-date action failed')
+      const verified = Number(readonlyQuery(`SELECT count(*) FROM person WHERE id='${personId}' AND hire_date=DATE '2026-07-02'`, { name: 'smoke-e2-hire-date-readback', config }).result.trim())
+      if (verified !== 1) throw new Error('E-2 hire-date read-back failed')
     } finally { await closeContext(hr) }
   },
   e3: async () => {

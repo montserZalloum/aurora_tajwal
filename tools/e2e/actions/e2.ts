@@ -52,3 +52,19 @@ export async function setDisbursement(page: ActionPage, input: DisbursementInput
     return clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
   })
 }
+
+export async function setHireDate(page: ActionPage, input: PersonKey & { hireDate: string; reason: string }, opts: ActionOptions = {}) {
+  return action(page, 'setHireDate', opts, async () => {
+    await enter(page, input, opts)
+    await page.getByTestId('e2-section-tab').filter({ hasText: 'البيانات الأساسية' }).click()
+    const hireDate = page.getByTestId('e2-hire-date')
+    const current = await hireDate.inputValue()
+    if (current !== input.hireDate) {
+      await hireDate.fill(input.hireDate)
+      const reason = page.getByTestId('e2-change-reason')
+      await reason.waitFor({ state: 'visible' })
+      await reason.fill(input.reason)
+    }
+    return clickAndWaitForApi(page.getByTestId('e2-save'), { page, method: 'PUT', urlPattern: '/api/persons/' })
+  })
+}

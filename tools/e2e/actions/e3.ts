@@ -5,18 +5,36 @@ import { businessRow, choose, openPersonScreen, readTable, withEvidence } from '
 import type { ActionOptions, ActionPage } from './types.js'
 
 type PersonKey = { person: string; personId?: string }
-async function chooseSearchableField(control: import('playwright-core').Locator, value: string): Promise<void> {
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+async function chooseSearchableField(control: import('playwright-core').Locator, value: string, optionTestId: string, matchHint?: string): Promise<void> {
   const combobox = control.locator('input[role="combobox"]').first()
   if (!await combobox.count()) {
     await choose(control, value)
     return
   }
-  await combobox.fill(value)
-  const options = control.getByRole('option').filter({ hasText: value })
+  await combobox.fill(matchHint ?? value)
+  const options = control.getByTestId(optionTestId)
   await options.first().waitFor({ state: 'visible' })
-  const count = await options.count()
-  if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option for ${value}.`)
-  await options.first().click()
+  if (matchHint) {
+    const matches = options.filter({ hasText: matchHint })
+    const count = await matches.count()
+    if (count !== 1) throw new HarnessError(count ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option by its catalogue hint.`)
+    await matches.click()
+    return
+  }
+  const exactLabel = options.locator(':scope > span:first-child').filter({ hasText: new RegExp(`^${escapeRegExp(value)}$`) })
+  const exactCount = await exactLabel.count()
+  if (exactCount === 1) {
+    await exactLabel.locator('xpath=..').click()
+    return
+  }
+  if (exactCount > 1) throw new HarnessError('SELECTOR_AMBIGUOUS', `More than one E-3 catalogue option has the exact label ${value}.`)
+  const partial = options.filter({ hasText: value })
+  const partialCount = await partial.count()
+  if (partialCount !== 1) throw new HarnessError(partialCount ? 'SELECTOR_AMBIGUOUS' : 'SELECTOR_NOT_FOUND', `Could not identify one E-3 option for ${value}.`)
+  await partial.click()
 }
 async function enter(page: ActionPage, input: PersonKey, opts: ActionOptions) {
   const id = input.personId ?? await openPersonScreen(page, input.person, 'E-3', opts)
@@ -45,7 +63,7 @@ export async function inspectWorkPackagePicker(page: ActionPage, input: PersonKe
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
     let optionsApiStatus: number | null = null
-    if (input.site) await chooseSearchableField(form.getByTestId('e3-site'), input.site)
+    if (input.site) await chooseSearchableField(form.getByTestId('e3-site'), input.site, 'e3-site-option')
     if (input.effectiveFrom) {
       const optionsResponse = input.site ? page.waitForResponse((response) => {
         const url = new URL(response.url())
@@ -111,14 +129,14 @@ async function selectGrade(form: import('playwright-core').Locator, testId: stri
   if (!id) throw new HarnessError('SELECTOR_NOT_FOUND', `Could not identify E-3 grade ${value}.`)
   await control.selectOption(id)
 }
-export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
+export async function createContract(page: ActionPage, input: PersonKey & { site: string; department: string; jobTitle: string; jobTitleCode?: string; attendanceType: string; payRate: string; effectiveFrom: string; effectiveTo?: string; payRateKind?: string; isPrimary?: boolean; workPackage?: string; grade?: string | null }, opts: ActionOptions = {}) {
   return action(page, 'createContract', opts, async () => {
     await enter(page, input, opts)
     await page.getByTestId('e3-add-contract').click()
     const form = page.getByTestId('dialog-add-contract')
-    await chooseSearchableField(form.getByTestId('e3-site'), input.site)
-    await chooseSearchableField(form.getByTestId('e3-department'), input.department)
-    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle)
+    await chooseSearchableField(form.getByTestId('e3-site'), input.site, 'e3-site-option')
+    await chooseSearchableField(form.getByTestId('e3-department'), input.department, 'e3-department-option')
+    await chooseSearchableField(form.getByTestId('e3-job-title'), input.jobTitle, 'e3-job-title-option', input.jobTitleCode)
     if (input.grade !== undefined) await selectGrade(form, 'e3-grade', 'الدرجة', input.grade)
     await form.getByTestId('e3-attendance-type').selectOption({ label: input.attendanceType })
     await form.getByTestId('e3-pay-rate').fill(input.payRate)
