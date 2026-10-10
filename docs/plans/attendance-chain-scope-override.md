@@ -35,8 +35,11 @@ unless this note changes it.
 
 - A site or department chain can be **ended** from a date (`valid_to`, which must be > `valid_from`).
   From that date the scope falls back to the next level. This uses the same dated mechanics as a fork.
-- A site or department chain that **no approval instance references** can be **removed** (deleted with its
-  stations). This fixes a mistaken override. A referenced chain can only be ended.
+- A site or department chain that **no approval instance references** can be **removed**. This fixes a
+  mistaken override. Removal **archives** the chain (`archived_at`/`archived_by`; INV-10 forbids hard delete):
+  an archived chain never resolves, is hidden from every chain read, and frees its dates for a new version of
+  that scope (the overlap EXCLUDE ignores archived rows). A referenced chain can only be ended. `resolve()`
+  locks the chain `FOR SHARE`, so an archive and a sign racing on one chain serialise.
 - Client chains cannot be ended or removed (A-14 chain end stays out of scope, per the owner on 2 Oct).
 - Both actions are audited and need `workflow.approval_chain.update`.
 
