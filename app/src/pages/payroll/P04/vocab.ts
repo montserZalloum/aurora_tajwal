@@ -85,9 +85,9 @@ export const DEDUCTION_TYPES = new Set<PayslipLineType>([
  * Buckets a slip's lines into the five groups `SlipCards` renders, with the same
  * predicates and the same in-group order as the inline filters it replaced.
  * `ss_employee` and `advance_repayment` are DEDUCTION_TYPES members but render in
- * their own sections, so they are excluded from `otherDeductions`;
- * `settlement_component` belongs to no set and lands in no group. Pure — reads
- * only `lines`.
+ * their own sections, so they are excluded from `otherDeductions`. Settlement
+ * components are signed: positive amounts render with earnings, negative amounts
+ * with other deductions. Pure — reads only `lines`.
  */
 export function groupSlipLines(lines: PayslipLineWire[]): {
   earn: PayslipLineWire[]
@@ -96,12 +96,16 @@ export function groupSlipLines(lines: PayslipLineWire[]): {
   advances: PayslipLineWire[]
   otherDeductions: PayslipLineWire[]
 } {
-  const earn = lines.filter((l) => EARNING_TYPES.has(l.line_type))
+  const earn = lines.filter((l) =>
+    EARNING_TYPES.has(l.line_type) ||
+    (l.line_type === 'settlement_component' && !l.amount.startsWith('-')),
+  )
   const ssEmployee = lines.filter((l) => l.line_type === 'ss_employee')
   const ssEmployer = lines.filter((l) => l.line_type === 'ss_employer_display')
   const advances = lines.filter((l) => l.line_type === 'advance_repayment')
   const otherDeductions = lines.filter(
-    (l) => DEDUCTION_TYPES.has(l.line_type) && l.line_type !== 'ss_employee' && l.line_type !== 'advance_repayment',
+    (l) => (DEDUCTION_TYPES.has(l.line_type) && l.line_type !== 'ss_employee' && l.line_type !== 'advance_repayment') ||
+      (l.line_type === 'settlement_component' && l.amount.startsWith('-')),
   )
   return { earn, ssEmployee, ssEmployer, advances, otherDeductions }
 }

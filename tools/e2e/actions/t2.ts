@@ -136,8 +136,13 @@ export async function readDailySheetGridCell(page: ActionPage, input: DailySheet
           locked: typeof cell.locked === 'boolean' ? cell.locked : null,
           segmentCount: Array.isArray(cell.segments) ? cell.segments.length : 0,
           segments: Array.isArray(cell.segments) ? cell.segments.map((segment) => {
-            const value = segment as { in_at?: unknown; out_at?: unknown; crosses_midnight?: unknown }
-            return { in_at: typeof value.in_at === 'string' ? value.in_at : null, out_at: typeof value.out_at === 'string' ? value.out_at : null, crosses_midnight: value.crosses_midnight === true }
+            const value = segment as { in_at?: unknown; out_at?: unknown; origin?: unknown; crosses_midnight?: unknown }
+            return {
+              in_at: typeof value.in_at === 'string' ? value.in_at : null,
+              out_at: typeof value.out_at === 'string' ? value.out_at : null,
+              origin: typeof value.origin === 'string' ? value.origin : null,
+              crosses_midnight: value.crosses_midnight === true,
+            }
           }) : [],
         },
       }

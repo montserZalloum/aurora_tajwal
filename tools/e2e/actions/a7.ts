@@ -120,24 +120,24 @@ async function saveTiers(page: ActionPage, id: string, tiers: LeaveTierDraft[], 
 }
 
 async function fillCreateTiers(dialog: Locator, tiers: LeaveTierDraft[], timeoutMs = 30_000): Promise<void> {
-  const table = dialog.locator('table').filter({ has: dialog.getByRole('columnheader', { name: 'من يوم', exact: true }) }).first()
+  const table = dialog.getByTestId('a7-create-tier-table')
+    .or(dialog.locator('table').filter({ hasText: 'من يوم' }))
+    .first()
+  await table.waitFor({ state: 'visible', timeout: timeoutMs })
   const rows = table.locator('tbody tr')
+  if (await rows.count() === 0) {
+    throw new HarnessError('SELECTOR_NOT_FOUND', 'A-7 create tier editor did not render its initial row.')
+  }
   while (await rows.count() < tiers.length) {
     const before = await rows.count()
     await dialog.getByTestId('a7-create-add-tier').or(dialog.getByRole('button', { name: 'إضافة شريحة', exact: true })).first().click()
-    await dialog.page().waitForFunction((count) => {
-      const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
-      return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) > count
-    }, before, { timeout: timeoutMs })
+    await rows.nth(before).waitFor({ state: 'visible', timeout: timeoutMs })
   }
   while (await rows.count() > tiers.length) {
     const last = rows.last()
     const before = await rows.count()
     await last.getByTestId('a7-create-tier-remove').or(last.getByRole('button').last()).first().click()
-    await dialog.page().waitForFunction((count) => {
-      const dialogNode = [...document.querySelectorAll('.fixed.inset-0.z-50 > div')].at(-1)
-      return (dialogNode?.querySelector('table tbody')?.querySelectorAll('tr').length ?? 0) < count
-    }, before, { timeout: timeoutMs })
+    await rows.nth(before - 1).waitFor({ state: 'detached', timeout: timeoutMs })
   }
   for (let index = 0; index < tiers.length; index += 1) {
     const row = rows.nth(index)

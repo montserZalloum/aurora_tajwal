@@ -50,7 +50,7 @@ import type {
 } from '../index.js'
 import { readPayrollInputs, type PayrollInputs } from './inputs.js'
 import { runFinishedHooks } from './run-hooks.js'
-import { readSlipTotals, slipTotalsOf } from '../slip-totals.js'
+import { readSlipTotals, rederiveSlipTotals, slipTotalsOf } from '../slip-totals.js'
 import {
   applyPayrollDecisionLineOverride,
   reapplyPayrollLineOverride,
@@ -154,6 +154,190 @@ type PersistedSlip = {
   input: PayrollInputs
   net: string
   status: 'computed' | 'halted' | 'suspended'
+}
+
+type CarriedSettlementComponent = {
+  sourceLineId: string
+  personId: string
+  contractId: string
+  periodRef: string
+  hourClass: string | null
+  quantitySeconds: number | null
+  quantity: string | null
+  unitRate: string | null
+  exactAmount: string
+  amount: string
+  ruleId: string | null
+  ruleSetId: string | null
+  ruleSetVersion: number | null
+  traceId: string | null
+  isOverride: boolean
+  overrideId: string | null
+  overrideReasonCodeId: string | null
+  overrideActorId: string | null
+  settlementCategoryId: string
+  transferId: string | null
+  attendanceRecordId: string | null
+  payable: boolean
+  sourceStatus: 'transferred' | null
+  leaveTypeId: string | null
+}
+
+/**
+ * P-7 writes a signed component onto the current payslip. A replacement payment run
+ * writes new payslip ids, so carry the immediately preceding completed, unfrozen run's
+ * P-7 lines onto their matching new slips before final-net checks. Frozen runs remain a
+ * closed history boundary (PD-374).
+ */
+async function carryForwardUnfrozenSettlementComponents(
+  tx: Tx,
+  runId: string,
+  legalEntityId: string,
+  slips: PersistedSlip[],
+  ctx: WriteContext,
+): Promise<void> {
+  const previousResult = await tx.query<{ id: string; sequence: number; status: string; frozen: boolean }>(
+    `SELECT previous.id, previous.sequence, previous.status, previous.frozen
+       FROM payroll_run current_run
+       JOIN LATERAL (
+         SELECT candidate.id, candidate.sequence, candidate.status, candidate.frozen
+           FROM payroll_run candidate
+          WHERE candidate.accounting_period_id IS NOT DISTINCT FROM current_run.accounting_period_id
+            AND candidate.pay_cycle_id IS NOT DISTINCT FROM current_run.pay_cycle_id
+            AND candidate.version_kind = 'payment'
+            AND candidate.sequence < current_run.sequence
+          ORDER BY candidate.sequence DESC
+          LIMIT 1
+       ) previous ON true
+      WHERE current_run.id = $1 AND current_run.version_kind = 'payment'`,
+    [runId],
+  )
+  const previous = previousResult.rows[0]
+  if (!previous || previous.status !== 'completed' || previous.frozen) return
+
+  const { rows: components } = await tx.query<CarriedSettlementComponent>(
+    `SELECT l.id AS "sourceLineId", p.person_id AS "personId",
+            p.employment_contract_id AS "contractId", trim(p.period_ref::text) AS "periodRef",
+            l.hour_class AS "hourClass", l.quantity_seconds AS "quantitySeconds",
+            l.quantity::text AS quantity, l.unit_rate::text AS "unitRate",
+            l.exact_amount::text AS "exactAmount", l.amount::text AS amount,
+            l.rule_id AS "ruleId", l.rule_set_id AS "ruleSetId",
+            l.rule_set_version AS "ruleSetVersion", l.trace_id AS "traceId",
+            l.is_override AS "isOverride", l.override_id AS "overrideId",
+            l.override_reason_code_id AS "overrideReasonCodeId",
+            l.override_actor_id AS "overrideActorId",
+            l.settlement_category_id AS "settlementCategoryId",
+            l.transfer_id AS "transferId", l.attendance_record_id AS "attendanceRecordId",
+            l.payable, l.source_status AS "sourceStatus", l.leave_type_id AS "leaveTypeId"
+       FROM payslip_line l
+       JOIN payslip p ON p.id = l.payslip_id
+      WHERE p.payroll_run_id = $1 AND l.line_type = 'settlement_component'
+      ORDER BY p.person_id, p.employment_contract_id, p.period_ref, l.sequence, l.id`,
+    [previous.id],
+  )
+  if (components.length === 0) return
+
+  const traceStore = createTraceStore()
+  for (const component of components) {
+    const target = slips.find((slip) =>
+      slip.personId === component.personId &&
+      slip.contractId === component.contractId &&
+      slip.input.periodRef === component.periodRef,
+    )
+    if (!target) continue
+
+    const lineId = ulid()
+    const { rows: sequenceRows } = await tx.query<{ next_sequence: number }>(
+      'SELECT COALESCE(MAX(sequence), 0) + 1 AS next_sequence FROM payslip_line WHERE payslip_id = $1',
+      [target.payslipId],
+    )
+    const sequence = sequenceRows[0]?.next_sequence ?? 1
+    const sourceTrace = component.traceId ? await traceStore.get(component.traceId) : undefined
+    const traceId = sourceTrace
+      ? await traceStore.record({
+          subject: { payslip_line: lineId, payslip_id: target.payslipId },
+          producedValue: sourceTrace.producedValue,
+          steps: [
+            ...sourceTrace.steps,
+            {
+              kind: 'input',
+              label: 'source_payment_run_sequence',
+              value: String(previous.sequence),
+              from: 'the immediately preceding completed, unfrozen payment run',
+            },
+          ],
+          ruleSetId: sourceTrace.ruleSetId,
+          ruleSetVersion: sourceTrace.ruleSetVersion,
+        })
+      : null
+
+    await tx.query(
+      `INSERT INTO payslip_line
+         (id, legal_entity_id, payslip_id, line_type, hour_class, quantity_seconds, quantity,
+          unit_rate, exact_amount, amount, rule_id, rule_set_id, rule_set_version, trace_id,
+          is_override, override_id, override_reason_code_id, override_actor_id,
+          settlement_category_id, transfer_id, attendance_record_id, payable, source_status,
+          sequence, leave_type_id)
+       VALUES ($1, $2, $3, 'settlement_component', $4, $5, $6::numeric, $7::numeric,
+               $8::numeric, $9::numeric, $10, $11, $12, $13, $14, $15, $16, $17,
+               $18, $19, $20, $21, $22, $23, $24)`,
+      [
+        lineId,
+        legalEntityId,
+        target.payslipId,
+        component.hourClass,
+        component.quantitySeconds,
+        component.quantity,
+        component.unitRate,
+        component.exactAmount,
+        component.amount,
+        component.ruleId,
+        component.ruleSetId,
+        component.ruleSetVersion,
+        traceId,
+        component.isOverride,
+        component.overrideId,
+        component.overrideReasonCodeId,
+        component.overrideActorId,
+        component.settlementCategoryId,
+        component.transferId,
+        component.attendanceRecordId,
+        component.payable,
+        component.sourceStatus,
+        sequence,
+        component.leaveTypeId,
+      ],
+    )
+    const totals = await rederiveSlipTotals(tx, target.payslipId)
+    target.net = totals.net
+
+    const reasonStep = sourceTrace?.steps.find((step) => step.label === 'reason')
+    const reason = reasonStep?.value ?? `Carried from payment run sequence ${previous.sequence}`
+    await createAuditWriter().write({
+      actorId: ctx.actorId,
+      legalEntityId,
+      actorRole: ctx.actorRole,
+      realm: ctx.realm,
+      entityType: 'payslip_line',
+      entityId: lineId,
+      action: 'create',
+      before: null,
+      after: {
+        id: lineId,
+        payslip_id: target.payslipId,
+        line_type: 'settlement_component',
+        settlement_category_id: component.settlementCategoryId,
+        exact_amount: component.exactAmount,
+        carried_from_payslip_line_id: component.sourceLineId,
+        source_payment_run_sequence: previous.sequence,
+      },
+      reason,
+      reasonCodeId: null,
+      ip: ctx.ip ?? null,
+      station: ctx.station ?? null,
+      requestId: ctx.requestId,
+    })
+  }
 }
 
 function moneyOf(value: string): Money {
@@ -1454,6 +1638,7 @@ export async function runComputeInline(
 
     const overrideHalts = await reapplyRunOverrides(tx, legalEntityId, inputs, slips, ctx)
     halts.push(...overrideHalts)
+    await carryForwardUnfrozenSettlementComponents(tx, runId, legalEntityId, slips, ctx)
     const unmatchedPeople = new Set(
       overrideHalts.flatMap((halt) =>
         halt.reason === 'override_unmatched' && halt.person_id ? [halt.person_id] : [],

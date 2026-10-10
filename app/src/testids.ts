@@ -85,6 +85,7 @@ export const TESTIDS = {
     createTierFrom: 'a7-create-tier-from', createTierTo: 'a7-create-tier-to', createTierPercentage: 'a7-create-tier-percentage',
     createTierCondition: 'a7-create-tier-condition', createTierEvidence: 'a7-create-tier-evidence',
     createTierRemove: 'a7-create-tier-remove', createTierErrors: 'a7-create-tier-errors',
+    createTierTable: 'a7-create-tier-table',
   },
   a8: {
     year: 'a8-year', calendar: 'a8-calendar', addCalendar: 'a8-add-calendar', addHoliday: 'a8-add-holiday',

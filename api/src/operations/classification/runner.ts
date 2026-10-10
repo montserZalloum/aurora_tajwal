@@ -1356,6 +1356,38 @@ export function buildClassificationRunner(
             queueItems,
             (kind) => slaByKind.get(kind) ?? EMPTY_QUEUE_ITEM_SLA,
           )
+    const overtimeEvidence = queueItems
+      .filter((item) => item.kind === 'unauthorised_overtime')
+      .map((item) => {
+        const subject = item.subjectRef as { employment_contract_id: string; entry_date: string }
+        return {
+          legal_entity_id: item.legalEntityId,
+          employment_contract_id: subject.employment_contract_id,
+          entry_date: subject.entry_date,
+          evidence: item.evidence,
+        }
+      })
+    if (overtimeEvidence.length > 0) {
+      // `raiseQueueItems` deliberately locks an existing unresolved subject without changing
+      // its evidence. Refresh only this classifier-owned quantity snapshot after taking that
+      // lock; resolved rows stay immutable history, and the latest classification remains the
+      // source of truth for payroll pricing.
+      await tx.query(
+        `UPDATE review_queue_item AS q
+            SET evidence = current.evidence,
+                updated_at = now()
+           FROM jsonb_to_recordset($1::jsonb) AS current(
+             legal_entity_id text, employment_contract_id text, entry_date text, evidence jsonb
+           )
+          WHERE q.legal_entity_id = current.legal_entity_id
+            AND q.kind = 'unauthorised_overtime'
+            AND q.subject_ref->>'employment_contract_id' = current.employment_contract_id
+            AND q.subject_ref->>'entry_date' = current.entry_date
+            AND q.status <> 'resolved'
+            AND q.evidence IS DISTINCT FROM current.evidence`,
+        [JSON.stringify(overtimeEvidence)],
+      )
+    }
     const closed = await reconcileQueuedAuthorisations(tx, legalEntityId, reconciles, ctx.actorId)
     const mootMidnight = plans.flatMap((plan) => (plan.midnightMoot === null ? [] : [plan.midnightMoot]))
     const closedMidnight = await resolveMootMidnightChoices(tx, legalEntityId, mootMidnight, ctx.actorId)
