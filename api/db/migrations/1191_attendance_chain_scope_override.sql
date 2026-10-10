@@ -88,9 +88,11 @@ SELECT ar.id AS attendance_record_id,
        instance.current_station_since,
        instance.approved_fingerprint,
        station_role.name_ar AS current_station_name_ar,
+       -- A live instance keeps its pinned chain (PD-720 §2): today's configuration decides
+       -- `no_chain` only for a day with no instance.
        CASE
          WHEN ar.department_id IS NULL THEN 'no_department'
-         WHEN chain.id IS NULL THEN 'no_chain'
+         WHEN instance.id IS NULL AND chain.id IS NULL THEN 'no_chain'
          WHEN ds.id IS NULL THEN 'no_sheet'
          WHEN instance.state = 'returned' THEN 'returned'
          WHEN instance.state = 'at_station' THEN 'in_chain'

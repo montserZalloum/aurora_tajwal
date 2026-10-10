@@ -132,7 +132,9 @@ export async function readAttendanceDayApprovals(
   // dated and present after its preparer role loses the manage permission required
   // by §6.3; such a day is a chain blocker, not an unsigned sheet.
   const chainValidity = new Map<string, boolean>()
-  const chainIds = [...new Set(rows.flatMap((row) => row.effective_chain_id ? [row.effective_chain_id] : []))]
+  // A live instance keeps the chain it started on (PD-720 §2): today's configuration is only
+  // checked for a day that has no instance yet.
+  const chainIds = [...new Set(rows.flatMap((row) => !row.approval_instance_id && row.effective_chain_id ? [row.effective_chain_id] : []))]
   for (const chainId of chainIds) {
     chainValidity.set(chainId, await isAttendanceChainValid(tx, chainId))
   }
@@ -157,7 +159,7 @@ export async function readAttendanceDayApprovals(
       : null
     if (!row.department_id) {
       reason = 'no_department'
-    } else if (!row.effective_chain_id || !chainValidity.get(row.effective_chain_id)) {
+    } else if (!row.approval_instance_id && (!row.effective_chain_id || !chainValidity.get(row.effective_chain_id))) {
       reason = 'no_chain'
     } else if (!row.daily_sheet_id) {
       reason = 'no_sheet'
