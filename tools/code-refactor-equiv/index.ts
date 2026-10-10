@@ -148,14 +148,19 @@ async function capture(args: string[]): Promise<void> {
   // Fresh audit runs use the same compute function as payment runs without finalising payroll.
   const payroll: unknown[] = []
   const employeeIds = new Set<string>()
-  for (const department of departments.rows ?? []) {
+  const siteName = new Map((sites.rows ?? []).map((site: any) => [site.id, site.name_ar]))
+  const departmentKey = (d: any) => `${siteClientName.get(d.site_id) ?? ''}|${siteName.get(d.site_id) ?? ''}|${d.name_ar}|${d.opened_on ?? ''}`
+  const orderedDepartments = [...(departments.rows ?? [])].sort((a: any, b: any) => departmentKey(a).localeCompare(departmentKey(b)))
+  for (const department of orderedDepartments) {
     const period = '2026-08'
     try {
       const started = await post('payroll/runs', { department_id: department.id, year_month: period, version_kind: 'audit' })
       let runResult: any
-      for (let attempt = 0; attempt < 90; attempt++) {
+      // Wait for a terminal state: a run still computing when the next one starts races on classification.
+      for (let attempt = 0; ; attempt++) {
         runResult = await get(`payroll/runs/${started.run_id}`)
         if (runResult.run?.status !== 'queued' && runResult.run?.status !== 'running') break
+        if (attempt > 1800) throw new Error(`payroll run ${started.run_id} still ${runResult.run?.status} after 30 min`)
         await new Promise((done) => setTimeout(done, 1000))
       }
       if (runResult.run?.status === 'failed') throw new Error(JSON.stringify(runResult.halts ?? runResult))
@@ -189,21 +194,23 @@ async function capture(args: string[]): Promise<void> {
           },
         })
       }
-      payroll.push({ period, department: department.name_ar, run: scrub(runResult), payslips: shapedSlips.sort((a: any, b: any) => `${a.employee}:${a.contract.client}:${a.contract.start_date}`.localeCompare(`${b.employee}:${b.contract.client}:${b.contract.start_date}`)) })
-    } catch (error) { payroll.push({ period, department: department.name_ar, error: errorSummary(error) }) }
+      payroll.push({ period, department: `${siteName.get(department.site_id) ?? "?"} / ${department.name_ar} / ${department.opened_on ?? ""}`, run: scrub(runResult), payslips: shapedSlips.sort((a: any, b: any) => `${a.employee}:${a.contract.client}:${a.contract.start_date}`.localeCompare(`${b.employee}:${b.contract.client}:${b.contract.start_date}`)) })
+    } catch (error) { payroll.push({ period, department: `${siteName.get(department.site_id) ?? "?"} / ${department.name_ar} / ${department.opened_on ?? ""}`, error: errorSummary(error) }) }
   }
   data.payroll = payroll
 
   // Billing run POST recomputes the contract/month snapshot; lines are read with B-1's route.
   const billing: unknown[] = []
-  for (const contract of contracts.rows ?? []) {
+  const orderedContracts = [...(contracts.rows ?? [])].sort((a: any, b: any) => `${clientName.get(a.client_id)}|${a.valid_from}`.localeCompare(`${clientName.get(b.client_id)}|${b.valid_from}`))
+  for (const contract of orderedContracts) {
     for (const period of ['2026-08']) {
       try {
         const started = await post('billing/runs', { scope: { commercial_contract_id: contract.id }, period })
         let runResult: any
-        for (let attempt = 0; attempt < 90; attempt++) {
+        for (let attempt = 0; ; attempt++) {
           runResult = await get(`billing/runs/${started.run_id}`)
           if (runResult.status !== 'queued' && runResult.status !== 'running') break
+          if (attempt > 1800) throw new Error(`billing run ${started.run_id} still ${runResult.status} after 30 min`)
           await new Promise((done) => setTimeout(done, 1000))
         }
         const lines = await getAll(`billing/lines?contract=${contract.id}&period=${period}`)
